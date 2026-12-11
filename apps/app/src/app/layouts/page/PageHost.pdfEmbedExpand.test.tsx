@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { EditorView } from '@codemirror/view';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -199,6 +200,11 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     );
     expect(expandButton).not.toBeNull();
 
+    const editor = document.querySelector<HTMLElement>('.cm-editor .cm-content')!;
+    const editorView = EditorView.findFromDOM(editor.closest<HTMLElement>('.cm-editor')!)!;
+    expect(editorView).not.toBeNull();
+    editor.focus();
+    const original = editorView.state.doc.toString();
     fireEvent.click(expandButton!);
 
     // The actual bug this regression guards: the widget-level callback
@@ -208,6 +214,28 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
       expect(document.querySelector('.pdf-overlay .pdf-viewer')).not.toBeNull();
     });
     expect(document.querySelector('.pdf-overlay .pdf-viewer__title')?.textContent).toBe('document.pdf');
+    const surface = document.querySelector<HTMLElement>('.pdf-overlay')!.closest<HTMLElement>('[data-overlay-modal]')!;
+    expect(surface.contains(document.activeElement)).toBe(true);
+    expect(editor.closest('[inert]')).not.toBeNull();
+    const delivered = vi.fn();
+    editor.addEventListener('keydown', delivered);
+    editor.addEventListener('beforeinput', delivered);
+    for (const key of ['Enter', 'Backspace', 'Delete', 'a']) {
+      expect(fireEvent.keyDown(editor, { key })).toBe(false);
+    }
+    for (const inputType of ['insertText', 'insertParagraph', 'deleteContentBackward', 'historyUndo']) {
+      expect(editor.dispatchEvent(new InputEvent('beforeinput', {
+        bubbles: true, cancelable: true, inputType, data: 'a',
+      }))).toBe(false);
+    }
+    expect(delivered).not.toHaveBeenCalled();
+    expect(editorView.state.doc.toString()).toBe(original);
+    editor.removeEventListener('keydown', delivered);
+    editor.removeEventListener('beforeinput', delivered);
+    fireEvent.keyDown(surface, { key: 'Escape' });
+    expect(document.querySelector('.pdf-overlay')).toBeNull();
+    expect(editor.closest('[inert]')).toBeNull();
+    expect(editorView.state.doc.toString()).toBe(original);
   });
 
   it('works for a PDF whose filename contains spaces', async () => {

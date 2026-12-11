@@ -459,4 +459,45 @@ describe('Dialog', () => {
     expect(backgroundKey).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(screen.getByText('Remaining'));
   });
+  it('suspends background interaction across nested modals and restores only inert attributes it owns', () => {
+    const existing = document.createElement('div');
+    existing.setAttribute('inert', '');
+    document.body.appendChild(existing);
+    function Nested() {
+      const [parent, setParent] = useState(false);
+      const [child, setChild] = useState(false);
+      return <>
+        <button onClick={() => setParent(true)}>Open parent</button>
+        <Dialog open={parent} onClose={() => setParent(false)}>
+          <button onClick={() => setChild(true)}>Open child</button>
+          <Dialog open={child} onClose={() => setChild(false)}><input aria-label="Child field" autoFocus /></Dialog>
+        </Dialog>
+      </>;
+    }
+    const view = render(<Nested />);
+    const trigger = screen.getByText('Open parent');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    expect(view.container.hasAttribute('inert')).toBe(true);
+    const childTrigger = screen.getByText('Open child');
+    const parentSurface = childTrigger.closest('.overlay')!;
+    childTrigger.focus();
+    fireEvent.click(childTrigger);
+    const input = screen.getByLabelText('Child field');
+    expect(document.activeElement).toBe(input);
+    expect(parentSurface.hasAttribute('inert')).toBe(true);
+    expect(input.closest('[inert]')).toBeNull();
+    expect(input.dispatchEvent(new InputEvent('beforeinput', {
+      bubbles: true, cancelable: true, inputType: 'insertText', data: 'x',
+    }))).toBe(true);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(parentSurface.hasAttribute('inert')).toBe(false);
+    expect(view.container.hasAttribute('inert')).toBe(true);
+    fireEvent.keyDown(childTrigger, { key: 'Escape' });
+    expect(view.container.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(existing.hasAttribute('inert')).toBe(true);
+    existing.remove();
+  });
 });

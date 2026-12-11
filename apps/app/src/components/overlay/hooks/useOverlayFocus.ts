@@ -50,7 +50,9 @@ function trackInputModality(): void {
   document.addEventListener('pointerdown', pointer, true);
   document.addEventListener('mousedown', pointer, true);
   document.addEventListener('contextmenu', pointer, true);
-  document.addEventListener('keydown', keyboard, true);
+  // The modal dispatcher guards background keys at window capture.
+  // Modality must be observed before that guard can consume the key.
+  window.addEventListener('keydown', keyboard, true);
 }
 
 export function wasKeyboardOverlayInput(): boolean {

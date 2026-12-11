@@ -43,6 +43,29 @@ const externalImage: ImageOverlayImage = {
 };
 
 describe('ImageOverlay', () => {
+  it('suspends background editor input while an image without actions is open and releases it on close', () => {
+    const handler = vi.fn();
+    const view = render(<div contentEditable suppressContentEditableWarning tabIndex={0} onKeyDown={handler}>Editor</div>);
+    const editor = screen.getByText('Editor');
+    editor.focus();
+    view.rerender(<><div contentEditable suppressContentEditableWarning tabIndex={0} onKeyDown={handler}>Editor</div><ImageOverlay image={externalImage} onClose={vi.fn()} /></>);
+    const surface = screen.getByRole('dialog', { name: 'External image' });
+    expect(surface).toHaveFocus();
+    const background = screen.getByText('Editor');
+    expect(background.closest('[inert]')).not.toBeNull();
+    for (const key of ['Enter', 'Backspace', 'Delete', 'a']) {
+      expect(fireEvent.keyDown(background, { key })).toBe(false);
+    }
+    expect(handler).not.toHaveBeenCalled();
+    expect(background.dispatchEvent(new InputEvent('beforeinput', {
+      bubbles: true, cancelable: true, inputType: 'insertText', data: 'x',
+    }))).toBe(false);
+    view.rerender(<><div contentEditable suppressContentEditableWarning tabIndex={0} onKeyDown={handler}>Editor</div><ImageOverlay image={null} onClose={vi.fn()} /></>);
+    expect(screen.getByText('Editor').closest('[inert]')).toBeNull();
+    fireEvent.keyDown(screen.getByText('Editor'), { key: 'a' });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the image', () => {
     render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
 

@@ -55,6 +55,38 @@ function inModalFamily(target: EventTarget | null): boolean {
     openOverlays.slice(index).some(entry => portal(entry)?.contains(target));
 }
 
+// Native inert is the modal's actual interaction boundary. Track only
+// attributes introduced here, never remove a caller's pre-existing inert.
+// Portals are body siblings: the active modal and newer child layers stay
+// interactive. Pending portals may mount autofocus before registration.
+const inertBackground = new Set<HTMLElement>();
+function reconcileModalBackground(): void {
+  const index = modalIndex();
+  const blocked = new Set<HTMLElement>();
+  if (index >= 0) {
+    const active = new Set(openOverlays.slice(index).map(portal));
+    const older = new Set(openOverlays.slice(0, index).map(portal));
+    for (const node of Array.from(document.body.children)) {
+      if (!(node instanceof HTMLElement) || node.matches('script, style, link, template') ||
+          active.has(node as HTMLDivElement)) continue;
+      if (node.matches('.overlay') && !older.has(node as HTMLDivElement)) continue;
+      blocked.add(node);
+    }
+  }
+  for (const node of inertBackground) {
+    if (!blocked.has(node)) {
+      node.removeAttribute('inert');
+      inertBackground.delete(node);
+    }
+  }
+  for (const node of blocked) {
+    if (!node.hasAttribute('inert')) {
+      node.setAttribute('inert', '');
+      inertBackground.add(node);
+    }
+  }
+}
+
 export function mayRestoreOverlayFocus(target: HTMLElement): boolean {
   return !hasModalOverlay() || inModalFamily(target);
 }
@@ -149,6 +181,15 @@ function onContextMenu(event: MouseEvent): void {
 // Snapshot ownership before target handlers can open or close a layer.
 // The opening key must never be replayed as a new dialog's default.
 const keyOwners = new WeakMap<KeyboardEvent, OpenOverlay>();
+
+// Native WebKit can deliver an edit directly via beforeinput (including
+// undo/redo and IME), without a keydown. Reject it at the same boundary
+// before document-level editor listeners see it.
+function onBackgroundEdit(event: Event): void {
+  if (!hasModalOverlay() || inModalFamily(event.target)) return;
+  consume(event);
+  repairRemainingModalFocus();
+}
 
 function onKeyCapture(event: KeyboardEvent): void {
   const top = topOverlay();
@@ -272,14 +313,24 @@ function onKeyDown(event: KeyboardEvent): void {
 function listen(): void {
   document.addEventListener('focusin', onFocusIn, true);
   document.addEventListener('contextmenu', onContextMenu, true);
-  document.addEventListener('keydown', onKeyCapture, true);
+  window.addEventListener('keydown', onKeyCapture, true);
+  window.addEventListener('beforeinput', onBackgroundEdit, true);
+  window.addEventListener('compositionstart', onBackgroundEdit, true);
+  window.addEventListener('paste', onBackgroundEdit, true);
+  window.addEventListener('cut', onBackgroundEdit, true);
+  window.addEventListener('drop', onBackgroundEdit, true);
   document.addEventListener('keydown', onKeyDown);
 }
 
 function unlisten(): void {
   document.removeEventListener('focusin', onFocusIn, true);
   document.removeEventListener('contextmenu', onContextMenu, true);
-  document.removeEventListener('keydown', onKeyCapture, true);
+  window.removeEventListener('keydown', onKeyCapture, true);
+  window.removeEventListener('beforeinput', onBackgroundEdit, true);
+  window.removeEventListener('compositionstart', onBackgroundEdit, true);
+  window.removeEventListener('paste', onBackgroundEdit, true);
+  window.removeEventListener('cut', onBackgroundEdit, true);
+  window.removeEventListener('drop', onBackgroundEdit, true);
   document.removeEventListener('keydown', onKeyDown);
 }
 
@@ -295,13 +346,20 @@ export function useEscape(options: UseEscapeOptions) {
     entryRef.current = entry;
     if (!openOverlays.length) listen();
     openOverlays.push(entry);
+    reconcileModalBackground();
     return () => {
       const index = openOverlays.indexOf(entry);
       if (index !== -1) openOverlays.splice(index, 1);
       entryRef.current = null;
+      reconcileModalBackground();
       if (!openOverlays.length) unlisten();
     };
   }, [open, portalRef]);
+
+  // Modal eligibility can change on an already-mounted surface.
+  useLayoutEffect(() => {
+    if (open) reconcileModalBackground();
+  }, [open, options.modal]);
 
   useEffect(() => {
     const entry = entryRef.current;

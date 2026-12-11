@@ -63,6 +63,18 @@ export function Overlay(props: OverlayProps) {
     ? returnFocusRef
     : (returnFocusRef ?? props.anchorRef);
 
+  // Capture the opening focus before modal registration makes the
+  // background inert and the browser blurs its active control.
+  useOverlayFocus({
+    open,
+    modal,
+    portalRef,
+    mayRestoreFocus: mayRestoreOverlayFocus,
+    repairRemainingFocus: repairRemainingModalFocus,
+    returnFocusRef: focusRestoreRef,
+    suppressReturnFocusRef,
+  });
+
   useEscape({
     open,
     onClose,
@@ -86,16 +98,6 @@ export function Overlay(props: OverlayProps) {
     // The opening instance, not later anchor identity, owns this scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-
-  useOverlayFocus({
-    open,
-    modal,
-    portalRef,
-    mayRestoreFocus: mayRestoreOverlayFocus,
-    repairRemainingFocus: repairRemainingModalFocus,
-    returnFocusRef: focusRestoreRef,
-    suppressReturnFocusRef,
-  });
 
   const anchoredPosition = useOverlayPosition({
     open: open && !isCentered,
