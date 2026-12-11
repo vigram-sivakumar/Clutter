@@ -3,6 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { repairRootTextCaret } from './rootCaretAdmission';
+import { isSafeDeletionCaret } from './semanticDeletionLanding';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
 import { semanticSelectionTransition, semanticHistoryProof, semanticReplayIntent, type SemanticHistoryTransition } from './semanticHistoryIntent';
@@ -15,6 +16,7 @@ export { semanticSelectionTransition } from './semanticHistoryIntent';
 function invertTransition(value: SemanticHistoryTransition): SemanticHistoryTransition {
   return { before: value.after, after: value.before,
     beforeProof: value.afterProof, afterProof: value.beforeProof,
+    beforeDeletionCaret: value.afterDeletionCaret, afterDeletionCaret: value.beforeDeletionCaret,
     beforeInvalidated: value.afterInvalidated, afterInvalidated: value.beforeInvalidated };
 }
 
@@ -60,8 +62,15 @@ export const semanticBlockHistory = [
     const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
     if (!before && !after) return [];
     const beforeProof = semanticHistoryProof(tr.startState, before), afterProof = semanticHistoryProof(tr.state, after);
+    // CM6 replay may map the native caret to the surviving atom's edge,
+    // rather than the editable landing that the deletion planner proved.
+    // Capture only this explicit, admitted root deletion destination.
+    const deletionCaret = beforeProof && !after && tr.isUserEvent('delete.semanticBlock') &&
+      tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
+      isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;
     const forward: SemanticHistoryTransition = {
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
+      ...(deletionCaret === undefined ? {} : { afterDeletionCaret: deletionCaret }),
       ...(before && !beforeProof ? { beforeInvalidated: true } : {}),
       ...(after && !afterProof ? { afterInvalidated: true } : {}),
     };
@@ -94,6 +103,21 @@ export const semanticBlockHistory = [
           !update.state.selection.main.empty)) {
       clearInvalidReplay(update.view);
       return;
+    }
+    if (intent.kind === 'native' && intent.deletionCaret !== undefined &&
+        update.state.selection.ranges.length === 1 && update.state.selection.main.empty &&
+        isSafeDeletionCaret(update.state, intent.deletionCaret)) {
+      const selection = EditorSelection.cursor(intent.deletionCaret);
+      if (update.state.selection.eq(selection)) return;
+      const repair = update.state.update({
+        selection, annotations: Transaction.addToHistory.of(false),
+        userEvent: 'select.rootCaretRepair', scrollIntoView: false,
+      });
+      if (!repair.docChanged && repair.newSelection.eq(selection) &&
+          !inSemanticBlockMode(repair.state) && isSafeDeletionCaret(repair.state, selection.main.head)) {
+        update.view.dispatch(repair);
+        return;
+      }
     }
     repairRootTextCaret(update.view, false, false);
   }),

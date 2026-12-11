@@ -15,6 +15,11 @@ export interface SemanticHistoryTransition {
    * effects may assert ranges but cannot supply replay authority. */
   readonly beforeProof?: readonly SemanticHistoryMember[];
   readonly afterProof?: readonly SemanticHistoryMember[];
+  /** Validated native deletion landing, in the corresponding revision.
+   * Stored only in CM6's existing semantic history effect; a nonempty
+   * rebase discards it along with the semantic coordinates. */
+  readonly beforeDeletionCaret?: number;
+  readonly afterDeletionCaret?: number;
   /** A rebase invalidated the coordinates, but not the root's ownership. */
   readonly beforeInvalidated?: boolean;
   readonly afterInvalidated?: boolean;
@@ -62,7 +67,7 @@ export function matchesSemanticHistoryProof(state: EditorState, selection: Edito
  * intent. Duplicate records are ambiguous, never replay authority. */
 export type SemanticReplayIntent =
   | { readonly kind: 'unrecorded' }
-  | { readonly kind: 'native' }
+  | { readonly kind: 'native'; readonly deletionCaret?: number }
   | { readonly kind: 'invalid' }
   | { readonly kind: 'semantic'; readonly selection: EditorSelection };
 
@@ -72,9 +77,11 @@ export function semanticReplayIntent(tr: Transaction): SemanticReplayIntent {
   if (records.length !== 1) return { kind: 'invalid' };
   const record = records[0]!;
   if (!record.is(semanticSelectionTransition)) return { kind: 'invalid' };
-  const { after, afterProof, afterInvalidated } = record.value;
+  const { after, afterProof, afterInvalidated, afterDeletionCaret } = record.value;
   if (afterInvalidated) return { kind: 'invalid' };
-  if (!after) return afterProof === undefined ? { kind: 'native' } : { kind: 'invalid' };
+  if (!after) return afterProof === undefined
+    ? afterDeletionCaret === undefined ? { kind: 'native' } : { kind: 'native', deletionCaret: afterDeletionCaret }
+    : { kind: 'invalid' };
   return matchesSemanticHistoryProof(tr.state, after, afterProof)
     ? { kind: 'semantic', selection: after } : { kind: 'invalid' };
 }

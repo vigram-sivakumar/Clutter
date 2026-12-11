@@ -3486,12 +3486,29 @@ describe('single semantic history owner', () => {
     view.dispatch({ changes: { from: 6, insert: '\n\n' + grid },
       selection: { anchor: 8 + grid.length }, userEvent: 'input.paste' });
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    syncMarkdownIntoView(view, 'Updated\n\n' + grid);
+    // Change only the unselected prefix. Removing the terminal writing
+    // line in the same external snapshot would widen the minimal diff
+    // across the table and invalidate occurrence identity.
+    expect(view.state.doc.toString()).toBe('Before\n\n' + grid + '\n');
+    syncMarkdownIntoView(view, 'Updated\n\n' + grid + '\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('Updated');
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe('Updated\n\n' + grid);
+    expect(view.state.doc.toString()).toBe('Updated\n\n' + grid + '\n');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+  });
+  it('does not assume table identity across a snapshot changing both prefix and terminal line', () => {
+    const view = mount('Before');
+    const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    view.dispatch({ changes: { from: 6, insert: '\n\n' + grid },
+      selection: { anchor: 8 + grid.length }, userEvent: 'input.paste' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n' + grid + '\n');
+    const next = 'Updated\n\n' + grid;
+    syncMarkdownIntoView(view, next);
+    expect(view.state.doc.toString()).toBe(next);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
   });
@@ -3499,7 +3516,8 @@ describe('single semantic history owner', () => {
     const state = EditorState.create({ doc: 'One\n\nTwo' });
     const selection = EditorSelection.single(0, 3);
     const effect = semanticSelectionTransition.of({ before: selection, after: null,
-      beforeProof: [{ from: 0, to: 3, kind: 'Paragraph', source: 'One' }] });
+      beforeProof: [{ from: 0, to: 3, kind: 'Paragraph', source: 'One' }],
+      afterDeletionCaret: 0 });
     const changes = state.changes({ from: 0, insert: 'Updated ' });
     const mapped = StateEffect.mapEffects([effect], changes)[0];
     expect(mapped?.is(semanticSelectionTransition)).toBe(true);
@@ -3635,9 +3653,20 @@ describe('editable root landing after semantic deletion', () => {
     expect(view.state.doc.toString()).toBe(doc);
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(block + '\n');
-    expect(view.state.selection.main.head).toBe(block.length + 1);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(block + '\n');
+      expect(view.state.selection.main.head).toBe(block.length + 1);
+      expect(safeTextPosition(view.state, block.length + 1)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(undoDepth(view.state)).toBe(1);
+      if (cycle === 0) {
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+      }
+    }
   });
 
   it.each(['Backspace', 'Delete', 'cut'])('uses the same safe landing for %s', action => {
