@@ -175,9 +175,10 @@ describe('document block ownership layering', () => {
       expect(code(path)).toContain('requiresStructuralSeparator(');
     }
     expect(code('./logicalBlockSequence.ts')).toContain('structuralSeparatorSide(');
-    expect(code('./sourceBlockPartition.ts')).toContain('STRUCTURAL_SEPARATOR_REQUIREMENTS');
-    expect(code('./structuralBlockPolicy.ts')).toContain('export const STRUCTURAL_SEPARATOR_REQUIREMENTS:');
-    expect(code('./sourceBlockPartition.ts')).not.toContain('const STRUCTURAL_SEPARATOR_REQUIREMENTS');
+    expect(code('./sourceBlockPartition.ts')).toContain('BLOCK_DEFINITIONS');
+    expect(code('./structuralBlockPolicy.ts')).toContain('export const BLOCK_DEFINITIONS');
+    expect(code('./sourceBlockPartition.ts')).not.toMatch(/const (?:ROOT_KINDS|TERMINAL_WRITING_LINE_KINDS|STRUCTURAL_SEPARATOR_REQUIREMENTS)\b/);
+    expect(code('./nativeTerminalLineAdmission.ts')).toContain('requiresTerminalEditableLine(node.name)');
     expect(code('./structuralBlockPolicy.ts')).not.toMatch(/EditorState|EditorView|StateEffect|Facet\.define|registerBlock/);
     for (const path of ['./blockInsertionBoundaries.ts', '../paste/pasteTableBoundaries.ts']) {
       expect(code(path)).toContain('planStructuralGapEdit(');

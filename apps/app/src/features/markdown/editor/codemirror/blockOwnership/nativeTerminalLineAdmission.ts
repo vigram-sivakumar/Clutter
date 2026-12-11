@@ -4,6 +4,7 @@ import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
+import { isParsedRootBlockKind, requiresTerminalEditableLine } from './sourceBlockPartition';
 
 /** Native text edits, external text drop and ordinary line movement. Explicit paste, semantic, widget and table
  * producers own their validated source plans. Never change authoritative
@@ -30,11 +31,12 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   const nearEnd = tr.newDoc.line(Math.max(1, lastLine.number - 1)).from;
   const oldTail = syntaxTree(old).topNode.lastChild;
   const nextTail = syntaxTree(tr.state).topNode.lastChild;
-  const multiLineTail = (node: typeof nextTail) => node?.name === 'Table' || node?.name === 'FencedCode';
+  const terminalRootTail = (node: typeof nextTail) =>
+    !!node && isParsedRootBlockKind(node.name) && requiresTerminalEditableLine(node.name);
   let touchesEnd = false;
   tr.changes.iterChangedRanges((_a, oldTo, _c, to) => {
-    if (to >= nearEnd || (oldTail && multiLineTail(oldTail) && oldTo >= oldTail.from) ||
-        (nextTail && multiLineTail(nextTail) && to >= nextTail.from)) touchesEnd = true;
+    if (to >= nearEnd || (oldTail && terminalRootTail(oldTail) && oldTo >= oldTail.from) ||
+        (nextTail && terminalRootTail(nextTail) && to >= nextTail.from)) touchesEnd = true;
   });
   // A header, delimiter or fence opener edit may change terminal
   // ownership without touching the last physical line. Use the parser's
@@ -42,7 +44,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   if (!touchesEnd) return tr;
   if (!lastLine.text.includes('![') && !lastLine.text.includes('|') &&
       !/^ {0,3}(?:`{3,}|~{3,})/.test(lastLine.text) &&
-      !multiLineTail(oldTail) && !multiLineTail(nextTail)) return tr;
+      !terminalRootTail(oldTail) && !terminalRootTail(nextTail)) return tr;
   if (!affectsTerminalOwner(old, tr.state, tr.changes)) return tr;
   // A move that displaces the sole required blank cannot be repaired
   // by generating another: that would accumulate interior whitespace.

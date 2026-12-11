@@ -13,10 +13,10 @@ vi.mock('./structuralBlockPolicy', async importOriginal => {
   const actual = await importOriginal<typeof import('./structuralBlockPolicy')>();
   return {
     ...actual,
-    ROOT_KIND_NAMES: [...actual.ROOT_KIND_NAMES, 'TestBoundaryBlock'],
-    STRUCTURAL_SEPARATOR_REQUIREMENTS: {
-      ...actual.STRUCTURAL_SEPARATOR_REQUIREMENTS,
-      TestBoundaryBlock: { before: true, after: true },
+    BLOCK_DEFINITIONS: {
+      ...actual.BLOCK_DEFINITIONS,
+      TestBoundaryBlock: { source: 'root', separator: { before: true, after: true } },
+      TestTerminalBlock: { source: 'root', terminalWritingLine: true },
     },
   };
 });
@@ -27,22 +27,28 @@ vi.mock('./structuralBlockPolicy', async importOriginal => {
 // rule, not necessary to make the synthetic parser recognise the node.
 vi.mock('@core/vault/ingest/grammar/markdownGrammarExtensions', async importOriginal => {
   const actual = await importOriginal<typeof import('@core/vault/ingest/grammar/markdownGrammarExtensions')>();
-  const matches = (line: Line) => /^::fixture:: [^\s].*$/.test(line.text.slice(line.pos));
+  const parsers = [
+    { name: 'TestBoundaryBlock', pattern: /^::fixture:: [^\s].*$/ },
+    { name: 'TestTerminalBlock', pattern: /^::terminal:: [^\s].*$/ },
+  ];
   const fixture: MarkdownConfig = {
-    defineNodes: ['TestBoundaryBlock'],
-    parseBlock: [{
-      name: 'TestBoundaryBlock',
-      before: 'HorizontalRule',
-      parse(cx: BlockContext, line: Line) {
-        if (!matches(line)) return false;
-        const from = cx.lineStart + line.pos;
-        const to = cx.lineStart + line.text.length;
-        cx.nextLine();
-        cx.addElement(cx.elt('TestBoundaryBlock', from, to));
-        return true;
-      },
-      endLeaf(_cx: BlockContext, line: Line) { return matches(line); },
-    }],
+    defineNodes: parsers.map(({ name }) => name),
+    parseBlock: parsers.map(({ name, pattern }) => {
+      const matches = (line: Line) => pattern.test(line.text.slice(line.pos));
+      return {
+        name,
+        before: 'HorizontalRule',
+        parse(cx: BlockContext, line: Line) {
+          if (!matches(line)) return false;
+          const from = cx.lineStart + line.pos;
+          const to = cx.lineStart + line.text.length;
+          cx.nextLine();
+          cx.addElement(cx.elt(name, from, to));
+          return true;
+        },
+        endLeaf(_cx: BlockContext, line: Line) { return matches(line); },
+      };
+    }),
   };
   return { ...actual, markdownGrammarFor: (emojiLists: boolean) => [actual.markdownGrammarFor(emojiLists), fixture] };
 });
@@ -50,7 +56,7 @@ vi.mock('@core/vault/ingest/grammar/markdownGrammarExtensions', async importOrig
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
 import { planStructuralNormalization } from './structuralNormalization';
-import { sourceBoundaryRoles } from './sourceBlockPartition';
+import { isAtomicSourceBlockKind, isReplacementBlockKind, sourceBoundaryRoles, requiresTerminalEditableLine } from './sourceBlockPartition';
 import { applySemanticSelection } from '../semanticBlockSelection/semanticBlockMode';
 import { selectionForBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { runSemanticBlockOperation } from '../semanticBlockSelection/semanticBlockOperations';
@@ -156,6 +162,17 @@ describe('new static structural policy through production editor consumers', () 
     const blank = [...roles(view).structural][0]!;
     expect(selectionForBlocks(view.state, [blank], blank)).toBeNull();
     expect(roles(view).selectable.map(unit => unit.kind)).toEqual(['Paragraph', 'TestBoundaryBlock', 'Paragraph']);
+  });
+
+  it('inherits terminal writing-line admission without inheriting atomic or replacement eligibility', () => {
+    const view = mount('Sample');
+    view.dispatch({ changes: { from: 0, insert: '::terminal:: ' }, userEvent: 'input.type' });
+    expectSource(view, '::terminal:: Sample\n', ['TestTerminalBlock', 'BlankLine'], 0);
+    expect(roles(view).terminal?.from).toBe(view.state.doc.length);
+    expect(roles(view).selectable.map(unit => unit.kind)).toEqual(['TestTerminalBlock']);
+    expect(requiresTerminalEditableLine('TestTerminalBlock')).toBe(true);
+    expect(isAtomicSourceBlockKind('TestTerminalBlock')).toBe(false);
+    expect(isReplacementBlockKind('TestTerminalBlock')).toBe(false);
   });
 
   it('preserves document edges and literal fenced content', () => {

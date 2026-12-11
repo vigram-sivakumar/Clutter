@@ -1,18 +1,24 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
-import { ROOT_KIND_NAMES, STRUCTURAL_SEPARATOR_REQUIREMENTS, type ParsedRootBlockKind,
-  type CanonicalBlockKind, type StructuralSeparatorSide } from './structuralBlockPolicy';
-export type { CanonicalBlockKind, StructuralSeparatorSide } from './structuralBlockPolicy';
+import { BLOCK_DEFINITIONS, type ParsedRootBlockKind, type CanonicalBlockKind,
+  type StructuralSeparatorSide, type StructuralBlockDefinition, type AtomicSourceBlockKind,
+  type ReplacementBlockKind } from './structuralBlockPolicy';
+export type { CanonicalBlockKind, StructuralSeparatorSide, AtomicSourceBlockKind } from './structuralBlockPolicy';
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
 
-const ROOT_KINDS: ReadonlySet<string> = new Set(ROOT_KIND_NAMES);
+/** Unknown syntax remains unsupported. An own-property check is
+ * essential: parser names must not resolve inherited object members. */
+export function blockDefinition(kind: string | undefined): StructuralBlockDefinition | undefined {
+  return kind !== undefined && Object.prototype.hasOwnProperty.call(BLOCK_DEFINITIONS, kind)
+    ? BLOCK_DEFINITIONS[kind as CanonicalBlockKind] : undefined;
+}
 
 /** Only recognised parser roots may enter the canonical partition.
  * Derived source kinds are emitted by physical-line ownership, not admitted here. */
 export function isParsedRootBlockKind(kind: string): kind is ParsedRootBlockKind {
-  return ROOT_KINDS.has(kind);
+  return blockDefinition(kind)?.source === 'root';
 }
 
 /**
@@ -29,16 +35,15 @@ export interface SemanticBlockRange {
 /** Canonical kinds that may be projected as root replacement widgets.
  * This is eligibility only: actual projection, hit and source proof stay
  * with the existing view owners. Fences retain native text geometry. */
-export function isReplacementBlockKind(kind: string): kind is 'Table' | 'Embed' | 'Image' {
-  return kind === 'Table' || kind === 'Embed' || kind === 'Image';
+export function isReplacementBlockKind(kind: string): kind is ReplacementBlockKind {
+  return blockDefinition(kind)?.replacement === true;
 }
 
 /** Whole-source atom eligibility for exact source admission and boundary
  * selection/removal. A fence is native text inside; actual rendered media,
  * folds and transaction admission are proven independently by callers. */
-export type AtomicSourceBlockKind = 'Embed' | 'Image' | 'Table' | 'FencedCode';
 export function isAtomicSourceBlockKind(kind: string): kind is AtomicSourceBlockKind {
-  return kind === 'Embed' || kind === 'Image' || kind === 'Table' || kind === 'FencedCode';
+  return blockDefinition(kind)?.atomic === true;
 }
 
 /**
@@ -169,9 +174,8 @@ export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number)
 /** A derived role of an existing source unit, not a new block kind or
  * persisted record. Raw units stay intact for source coverage, validation
  * and migration; logical consumers use the very same unit objects. */
-const TERMINAL_WRITING_LINE_KINDS: ReadonlySet<CanonicalBlockKind> = new Set(['Embed', 'Image', 'Table', 'FencedCode']);
-export function requiresTerminalEditableLine(kind: CanonicalBlockKind): boolean {
-  return TERMINAL_WRITING_LINE_KINDS.has(kind);
+export function requiresTerminalEditableLine(kind: string): boolean {
+  return blockDefinition(kind)?.terminalWritingLine === true;
 }
 
 /** An unfinished fence owns its final line; never reserve a line inside it. */
@@ -209,7 +213,7 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
 /** Source grammar separation, independent of visual spacing and EOF writing
  * lines. A side-less query identifies boundary-sensitive source owners. */
 export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined, side?: StructuralSeparatorSide): boolean {
-  const requirement = kind === undefined ? undefined : STRUCTURAL_SEPARATOR_REQUIREMENTS[kind];
+  const requirement = blockDefinition(kind)?.separator;
   return requirement !== undefined && (side === undefined ? requirement.before || requirement.after : requirement[side]);
 }
 
@@ -222,9 +226,9 @@ export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefin
   afterSource?: string): StructuralSeparatorSide | null {
   if (beforeKind === undefined) return null;
   if (afterKind === undefined) return trailingWritingLine &&
-    STRUCTURAL_SEPARATOR_REQUIREMENTS[beforeKind]?.beforeWritingLine ? 'after' : null;
+    blockDefinition(beforeKind)?.separator?.beforeWritingLine ? 'after' : null;
   if (requiresStructuralSeparator(beforeKind, 'after')) return 'after';
-  const requirement = STRUCTURAL_SEPARATOR_REQUIREMENTS[afterKind];
+  const requirement = blockDefinition(afterKind)?.separator;
   return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
     (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))
     ? 'before' : null;

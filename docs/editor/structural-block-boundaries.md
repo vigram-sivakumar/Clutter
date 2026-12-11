@@ -168,3 +168,7 @@ The reconciliation trigger compares the actual old/new contextual requirement, n
 ### Static extension declarations (2026-12-11)
 
 `structuralBlockPolicy.ts` owns the existing closed root-kind declarations and structural boundary requirements. Canonical partitioning and policy evaluation still use the same static data, with no runtime registration or permissive unknown-node fallback. A new supported grammar node can be admitted with its optional boundary requirement in that module. The test-only full-stack fixture augments these declarations and the configured Lezer grammar to exercise shared editor consumers; it is not a shipped feature or an executed acceptance result. Do not add generic machinery until lifecycle evidence identifies a real blocker.
+
+### Independent block capabilities (2026-12-11)
+
+The static `BLOCK_DEFINITIONS` declaration now owns canonical source identity, atomic-source eligibility, replacement geometry eligibility, terminal writing-line requirement and structural separator policy. These are independent opt-in capabilities, not mutually exclusive categories. Root/canonical and capability-specific types derive from the literal definition; unknown nodes remain unsupported. Existing partition, measured presentation, mutation admission, exact widget proof and selection/history owners remain. Native terminal admission consumes declared root/terminal eligibility instead of an explicit Table/FencedCode kind list. Candidate tests cover existing capability equivalence and a terminal-only hypothetical block. Execution pending.
