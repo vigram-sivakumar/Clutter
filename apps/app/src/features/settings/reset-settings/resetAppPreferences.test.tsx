@@ -87,11 +87,6 @@ import {
   writeEnableEmojiLists,
 } from '@shared/helpers/enableEmojiListsPreference';
 import {
-  DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX,
-  readPreferClutterQuoteSyntax,
-  writePreferClutterQuoteSyntax,
-} from '@shared/helpers/preferClutterQuoteSyntaxPreference';
-import {
   DEFAULT_PRESERVE_BULLET_STYLE,
   readPreserveBulletStyle,
   writePreserveBulletStyle,
@@ -139,7 +134,6 @@ function customizeEveryPreference() {
   writeMarkdownItalicFont(true);
   writePreserveBulletStyle(false);
   writeEnableEmojiLists(false);
-  writePreferClutterQuoteSyntax(true);
   writeTableHeaderRow(true);
   writeTableHeaderColumn(true);
 }
@@ -183,7 +177,6 @@ describe('resetAppPreferences', () => {
     expect(readMarkdownItalicFont()).toBe(DEFAULT_MARKDOWN_ITALIC_FONT);
     expect(readPreserveBulletStyle()).toBe(DEFAULT_PRESERVE_BULLET_STYLE);
     expect(readEnableEmojiLists()).toBe(DEFAULT_ENABLE_EMOJI_LISTS);
-    expect(readPreferClutterQuoteSyntax()).toBe(DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX);
     expect(readTableHeaderRow()).toBe(DEFAULT_TABLE_HEADER_ROW);
     expect(readTableHeaderColumn()).toBe(DEFAULT_TABLE_HEADER_COLUMN);
   });

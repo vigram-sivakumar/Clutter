@@ -51,7 +51,6 @@ import { HeaderSeparatorStyleSetting } from './header-separator-style-setting/He
 import { MarkdownItalicFontSetting } from './markdown-setting/MarkdownItalicFontSetting';
 import { PreserveBulletStyleSetting } from './markdown-setting/PreserveBulletStyleSetting';
 import { EnableEmojiListsSetting } from './markdown-setting/EnableEmojiListsSetting';
-import { PreferClutterQuoteSyntaxSetting } from './markdown-setting/PreferClutterQuoteSyntaxSetting';
 import { TableHeaderSettings } from './markdown-setting/TableHeaderSettings';
 import { ResetSettings } from './reset-settings/ResetSettings';
 import { SupportPage } from './support-page/SupportPage';
@@ -241,7 +240,6 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
               <MarkdownItalicFontSetting />
               <PreserveBulletStyleSetting />
               <EnableEmojiListsSetting />
-              <PreferClutterQuoteSyntaxSetting />
             </SettingsGroup>
             <SettingsGroup title="Table">
               <TableHeaderSettings />
