@@ -7,13 +7,20 @@ describe('shared usable scroll viewport', () => {
     const page = document.createElement('div');
     Object.defineProperties(page, {clientWidth:{value:400},clientHeight:{value:500},clientTop:{value:2},clientLeft:{value:1}});
     page.getBoundingClientRect = () => new DOMRect(10,20,410,510);
-    page.setAttribute('data-scroll-viewport','');
-    page.style.setProperty('--scroll-viewport-bottom-inset','48px');
-    expect(scrollViewportBounds(page)).toEqual({left:11,right:411,top:22,bottom:474});
-    page.style.setProperty('--scroll-viewport-bottom-inset','36px');
-    expect(scrollViewportBounds(page).bottom).toBe(486);
-    page.removeAttribute('data-scroll-viewport');
-    expect(scrollViewportBounds(page).bottom).toBe(522);
+    // Test live layout style invalidation on a connected scroll port.
+    // jsdom caches computed style for detached elements.
+    document.body.append(page);
+    try {
+      page.setAttribute('data-scroll-viewport','');
+      page.style.setProperty('--scroll-viewport-bottom-inset','48px');
+      expect(scrollViewportBounds(page)).toEqual({left:11,right:411,top:22,bottom:474});
+      page.style.setProperty('--scroll-viewport-bottom-inset','36px');
+      expect(scrollViewportBounds(page).bottom).toBe(486);
+      page.removeAttribute('data-scroll-viewport');
+      expect(scrollViewportBounds(page).bottom).toBe(522);
+    } finally {
+      page.remove();
+    }
   });
   it('does not return a negative usable height', () => {
     const port = document.createElement('div');

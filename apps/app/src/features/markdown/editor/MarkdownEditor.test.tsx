@@ -1474,7 +1474,10 @@ describe('MarkdownEditor: Fit/Fill toggle never corrupts imageUiState position m
         selectMode('Fill');
 
         expect(view.state.doc.toString()).toContain('![Photo|11,380](');
-        expect(getImagePresentation(view.state, view.state.doc.length)).toMatchObject({
+        // The terminal image owns the preceding line, not the EOF writing line.
+        expect(view.state.doc.line(view.state.doc.lines).text).toBe('');
+        const imageEnd = view.state.doc.line(view.state.doc.lines - 1).to;
+        expect(getImagePresentation(view.state, imageEnd)).toMatchObject({
           width: 11,
           height: 380,
           mode: 'fill',
@@ -1508,7 +1511,10 @@ describe('MarkdownEditor: Fit/Fill toggle never corrupts imageUiState position m
         selectMode('Fit');
 
         expect(view.state.doc.toString()).toContain('![Photo|600,400,fit](');
-        expect(getImagePresentation(view.state, view.state.doc.length)).toMatchObject({
+        // The terminal image owns the preceding line, not the EOF writing line.
+        expect(view.state.doc.line(view.state.doc.lines).text).toBe('');
+        const imageEnd = view.state.doc.line(view.state.doc.lines - 1).to;
+        expect(getImagePresentation(view.state, imageEnd)).toMatchObject({
           width: 600,
           height: 400,
           mode: 'fit',
@@ -1580,7 +1586,7 @@ describe('MarkdownEditor: Fit/Fill toggle never corrupts imageUiState position m
 
       const token = label.toLowerCase();
       if (token === 'fill') {
-        expect(view.state.doc.toString()).toBe('Some text before.\n\n![[image.png]]');
+        expect(view.state.doc.toString()).toBe('Some text before.\n\n![[image.png]]\n');
       } else {
         expect(view.state.doc.toString()).toContain(`image.png|${token}`);
       }

@@ -181,7 +181,7 @@ describe('automatic table sizing stylesheet', () => {
   it('suppresses only the original selection and controls during reordering, not the ghost', () => {
     expect(rule('.cm-editor [data-table-engine-cells="true"] .cm-table-dragging-active > .cm-table-scroll > .cm-table-selection-overlay')).toContain('visibility: hidden');
     expect(css).not.toContain('.cm-table-dragging-active .cm-table-selection-overlay {');
-    const track = rule('.cm-editor .cm-table-dragging-active .cm-table-quick-add-track');
+    const track = rule('.cm-editor :is(.cm-table-dragging-active, [data-table-quick-add-suppressed]) .cm-table-quick-add-track');
     expect(track).toContain('visibility: hidden');
     expect(track).toContain('pointer-events: none');
     const handleCss = readFileSync(join(__dirname, 'tableHandleOverlay.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');

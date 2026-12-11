@@ -292,9 +292,13 @@ describe('PdfViewer — ready state', () => {
   it('destroys the loading task on unmount', async () => {
     const { unmount } = await renderReady(1);
 
+    const destroy = lastDestroy!;
+    expect(destroy).not.toHaveBeenCalled();
     unmount();
 
-    expect(lastDestroy).toHaveBeenCalled();
+    // The shared loading handle retires the native task in its
+    // single-flight asynchronous teardown.
+    await waitFor(() => expect(destroy).toHaveBeenCalledTimes(1));
   });
 });
 
@@ -541,7 +545,10 @@ describe('PDF reader request lifetime', () => {
     act(() => stubAvailableWidth(container, 822));
     await act(async () => { pendingDocResolve!(makeFakeDoc(2)); });
     await waitFor(() => expect(renderedWidths).toHaveLength(2));
-    expect(renderedWidths).toEqual([822, 822]);
+    // PDF.js viewport scale arithmetic is floating point; distinguish
+    // sub-pixel rounding from an incorrectly rendered provisional width.
+    expect(renderedWidths).toHaveLength(2);
+    for (const width of renderedWidths) expect(width).toBeCloseTo(822, 8);
     expect(screen.getByText('137%')).toBeInTheDocument();
   });
 
