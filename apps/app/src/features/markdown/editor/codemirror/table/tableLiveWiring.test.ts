@@ -566,7 +566,7 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const depth = undoDepth(view.state);
     expect(insertTableOnShortcutSpace(view)).toBe(true);
     const source = buildTableShortcutMarkdown();
-    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.doc.toString()).toBe(source + '\n');
     expect(selected(view)).toEqual([]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
@@ -577,14 +577,14 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(view.state.doc.toString()).toBe(trigger);
     expect(selected(view)).toEqual([]);
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.doc.toString()).toBe(source + '\n');
     expect(selected(view)).toEqual([]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
     clickCell(view.dom.querySelector('td')!);
     expect(view.plugin(tableCellEditor)!.nested).not.toBeNull();
     expect(selected(view)).toEqual([]);
-    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.doc.toString()).toBe(source + '\n');
   });
 
   it('selects a newly inserted Markdown table but not an existing table or external refresh', () => {
@@ -627,7 +627,7 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
       ctrlKey: !/Mac|iPhone|iPad/i.test(navigator.platform),
       bubbles: true, cancelable: true,
     }));
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'Paragraph']);
     expect(view.state.doc.toString()).toBe(doc);
   });
 
@@ -1244,14 +1244,14 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     blank.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     blank.focus();
     expect(fire(blank.contentDOM, 'paste', { 'text/plain': copied }).event.defaultPrevented).toBe(true);
-    expect(blank.state.doc.toString()).toBe(copied);
+    expect(blank.state.doc.toString()).toBe(copied + '\n');
     expect(inSemanticBlockMode(blank.state)).toBe(true);
     expect(blank.state.sliceDoc(blank.state.selection.main.from, blank.state.selection.main.to)).toBe(copied);
     expect(undoDepth(blank.state)).toBe(1);
     expect(undo(blank)).toBe(true);
     expect(blank.state.doc.toString()).toBe('');
     expect(redo(blank)).toBe(true);
-    expect(blank.state.doc.toString()).toBe(copied);
+    expect(blank.state.doc.toString()).toBe(copied + '\n');
 
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
@@ -1287,12 +1287,12 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     const paste = fire(view.contentDOM, 'paste', { 'text/plain': 'A\tB\nx\ty' });
     expect(paste.event.defaultPrevented).toBe(true);
     const created = view.state.doc.toString();
-    expect(created).toBe(doc + '\n\n| A | B |\n| --- | --- |\n| x | y |');
+    expect(created).toBe(doc + '\n\n| A | B |\n| --- | --- |\n| x | y |\n');
     expect(view.dom.querySelectorAll('[data-table-engine-cells="true"]')).toHaveLength(2);
     expect(selected(view)).toEqual([]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.selection.main.from).toBe(doc.length + 2);
-    expect(view.state.selection.main.to).toBe(created.length);
+    expect(view.state.selection.main.to).toBe(created.length - 1);
     expect(document.activeElement).toBe(view.contentDOM);
     expect(view.plugin(tableCellEditor)!.nested).toBeNull();
     expect(undo(view)).toBe(true);
@@ -1303,7 +1303,7 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     expect(selected(view)).toEqual([]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.selection.main.from).toBe(doc.length + 2);
-    expect(view.state.selection.main.to).toBe(created.length);
+    expect(view.state.selection.main.to).toBe(created.length - 1);
   });
 });
 
@@ -1590,7 +1590,7 @@ describe('engine staged structural commands (M8 candidate)', () => {
     action(view, 0, 0, 'Delete row');
     expect(view.state.doc.toString()).toBe(doc.replace(TABLE, '| Vik | Designer |\n| --- | --- |'));
     action(view, 0, 0, 'Delete row');
-    expect(view.state.doc.toString()).toBe('Before\n\n\n\nAfter');
+    expect(view.state.doc.toString()).toBe('Before\nAfter');
     expect(view.dom.querySelector('[data-table-engine-cells="true"]')).toBeNull();
     expect(undo(view)).toBe(true);
     expect(select(view)).toEqual(['0,0','0,1']);
@@ -1679,7 +1679,7 @@ describe('engine automatic column sizing (M11 simplification)', () => {
       expect(wrapper.querySelector('.cm-table-scroll')).toBe(scroll);
       expect(wrapper.querySelector('.cm-table-sizing-probe')).toBeNull();
       expect(view.dom.querySelectorAll('.cm-table-cell-wrapper .cm-editor')).toHaveLength(1);
-      expect(view.state.doc.toString()).toBe(source.replace('short', 'short' + insert));
+      expect(view.state.doc.toString()).toBe(source.replace('short', 'short' + insert) + '\n');
       expect(undoDepth(view.state)).toBe(1);
 
       expect(undo(view)).toBe(true);
@@ -1700,13 +1700,13 @@ describe('engine automatic column sizing (M11 simplification)', () => {
     expect(view.state.doc.toString()).toBe(source);
     expect(undoDepth(view.state)).toBe(0);
     nested.dispatch({ changes: { from: 3, insert: '!' }, userEvent: 'input.type' });
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik!'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik!') + '\n');
     expect(nested.state.doc.toString()).toBe('Vik!');
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik!'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik!') + '\n');
   });
   it('preserves the scrollport and horizontal scroll position during engine cell activation and typing', () => {
     const view = mountHistory('| A | B | C | D |\n| --- | --- | --- | --- |\n| one | two | three | four |');
@@ -1757,7 +1757,7 @@ describe('engine original table handles (M9b candidate)', () => {
     expect(view.dom.querySelectorAll('.cm-table-engine-selected')).toHaveLength(2);
     const c = view.plugin(tableCellEditor)!;
     expect(c.axisCommand(selection, { kind: 'setAlignment', col: 0, alignment: 'center' })).toBe(true);
-    expect(view.state.doc.toString()).toBe(TABLE.replace('| --- | --- |', '| :---: | --- |'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('| --- | --- |', '| :---: | --- |') + '\n');
     expect(notify).toHaveBeenCalledWith(null);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(TABLE);
@@ -1805,7 +1805,7 @@ describe('engine original table handles (M9b candidate)', () => {
     pointer('pointermove', view.dom.querySelectorAll('th')[1]!, 100, 10);
     expect(view.state.doc.toString()).toBe(source);
     pointer('pointerup', document, 100, 10);
-    expect(view.state.doc.toString()).toBe('| Role | Name |\n| :---: | --- |\n| Designer | Vik |');
+    expect(view.state.doc.toString()).toBe('| Role | Name |\n| :---: | --- |\n| Designer | Vik |\n');
     expect(view.plugin(tableCellEditor)!.currentAxisSelection()).toEqual({kind: 'column', tableFrom: 0, columnIndex: 1});
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
@@ -1817,7 +1817,7 @@ describe('engine original table handles (M9b candidate)', () => {
     pointer('pointerdown', view.dom.querySelector('.cm-table-row-handle-hit')!, 10, 10);
     pointer('pointermove', view.dom.querySelector('tbody td')!, 10, 100);
     pointer('pointerup', document, 10, 100);
-    const moved = '| Vik | Designer |\n| --- | --- |\n| Name | Role |';
+    const moved = '| Vik | Designer |\n| --- | --- |\n| Name | Role |\n';
     expect(view.state.doc.toString()).toBe(moved);
     pointer('pointerdown', view.dom.querySelector('.cm-table-row-handle-hit')!, 10, 10);
     pointer('pointermove', view.dom.querySelector('tbody td')!, 10, 100);
@@ -1836,10 +1836,10 @@ describe('engine original table handles (M9b candidate)', () => {
     const row = { kind: 'row' as const, tableFrom: 0, rowIndex: 1 };
     expect(c.selectAxis(0, {row: 1, col: 0}, 'row')).toBe(true);
     expect(c.axisCommand(row, {kind: 'format'})).toBe(true);
-    expect(view.state.doc.toString()).toBe('| A   | B   |\n| --- | --- |\n| one | two |');
+    expect(view.state.doc.toString()).toBe('| A   | B   |\n| --- | --- |\n| one | two |\n');
     expect(c.axisCommand({...row, rowIndex: 0}, 'clear')).toBe(false);
     expect(c.axisCommand(row, 'clear')).toBe(true);
-    expect(view.state.doc.toString()).toBe('| A | B |\n| --- | --- |\n|  |  |');
+    expect(view.state.doc.toString()).toBe('| A | B |\n| --- | --- |\n|  |  |\n');
     expect(undo(view)).toBe(true);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
@@ -1898,10 +1898,10 @@ describe('shared bracket pairing inside the active cell', () => {
     const nested = controller.nested!;
     type(nested, '[');
     expect(nested.state.doc.toString()).toBe('Vik[]');
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik[]'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik[]') + '\n');
     press(nested.contentDOM, 'Backspace');
     expect(nested.state.doc.toString()).toBe('Vik');
-    expect(view.state.doc.toString()).toBe(TABLE);
+    expect(view.state.doc.toString()).toBe(TABLE + '\n');
   });
 
   it('starts a WikiLink from a selected host without wrapping the old cell text or adding a separate clear edit', () => {
@@ -1915,12 +1915,12 @@ describe('shared bracket pairing inside the active cell', () => {
     const nested = controller.nested!;
     expect(nested.state.doc.toString()).toBe('[]');
     expect(nested.state.selection.main.head).toBe(1);
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', '[]'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', '[]') + '\n');
     expect(undoDepth(view.state)).toBe(1);
     type(nested, '[');
     expect(nested.state.doc.toString()).toBe('[[]]');
     expect(nested.state.selection.main.head).toBe(2);
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', '[[]]'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', '[[]]') + '\n');
   });
 
   it('wraps a text selection with the native pair while preserving existing pipe transport', () => {
@@ -1934,7 +1934,7 @@ describe('shared bracket pairing inside the active cell', () => {
     type(nested, '[');
     expect(nested.state.doc.toString()).toBe('[' + raw + ']');
     expect(nested.contentDOM.textContent).toBe('[A|B]');
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', '[' + raw + ']'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', '[' + raw + ']') + '\n');
   });
 
   it('does not commit a bracket pair or its child state if the host refuses the root transaction', () => {
@@ -2015,7 +2015,7 @@ describe('shared completion inside the active cell', () => {
     expect(controller.nested).toBe(nested);
     expect(nested.state.doc.toString()).toBe(accepted);
     expect(completionStatus(nested.state)).toBeNull();
-    expect(view.state.doc.toString()).toBe(source.replace('Before', accepted));
+    expect(view.state.doc.toString()).toBe(source.replace('Before', accepted) + '\n');
     expect(view.dom.querySelector('[data-cell="1,1"]')?.textContent).toBe('Designer');
     if (key === 'Tab') {
       expect(nested.state.selection.main.head).toBe(accepted.indexOf('\\|'));
@@ -2050,7 +2050,7 @@ describe('shared completion inside the active cell', () => {
     await settle();
     press(nested, 'Enter');
     expect(nested.state.doc.toString()).toBe('[[Note#Setup\\|Custom]] ');
-    expect(view.state.doc.toString()).toBe(source.replace(raw, '[[Note#Setup\\|Custom]] '));
+    expect(view.state.doc.toString()).toBe(source.replace(raw, '[[Note#Setup\\|Custom]] ') + '\n');
     expect(controller.nested).toBe(nested);
     expect(view.dom.querySelector('[data-cell="1,1"]')?.textContent).toBe('Designer');
   });
@@ -2251,7 +2251,7 @@ describe('rich inline cell presentation', () => {
       ...nested.state.replaceSelection('|'),
       userEvent: 'input.type',
     });
-    const expected = TABLE.replace('Vik', after);
+    const expected = TABLE.replace('Vik', after) + '\n';
     expect(nested.state.doc.toString()).toBe(after);
     expect(nested.state.selection.main.head).toBe(from + 2);
     expect(view.state.doc.toString()).toBe(expected);
@@ -2268,7 +2268,7 @@ describe('rich inline cell presentation', () => {
     const text = '[[Test note]]';
     const source = '| ' + text + ' |   |   |\n| ---- | - | - |\n|      |   |   |';
     const expectedCell = '[[Test note\\|]]';
-    const expected = source.replace(text, expectedCell);
+    const expected = source.replace(text, expectedCell) + '\n';
     const view = mount(source, false, undefined, resolverOptions);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     const cell = view.dom.querySelector<HTMLElement>('[data-cell="0,0"]')!;
@@ -2597,7 +2597,7 @@ describe('engine active-cell arrow and source padding regressions', () => {
     press(nested, 'ArrowDown');
     expect(nested.dom.isConnected).toBe(false);
     expect(view.hasFocus).toBe(true);
-    expect(view.state.selection.main.head).toBe(source.indexOf('\n\nAfter') + 1);
+    expect(view.state.selection.main.head).toBe(source.indexOf('\n\nAfter') + 2);
     expect(view.state.doc.toString()).toBe(source);
   });
 
@@ -2611,16 +2611,16 @@ describe('engine active-cell arrow and source padding regressions', () => {
     expect(nested.state.doc.toString()).toBe('Vik ');
     nested.dispatch({ changes: { from: 4, insert: 'more' } });
     expect(nested.state.doc.toString()).toBe('Vik more');
-    expect(view.state.doc.toString()).toBe(source.replace('Vik  ', 'Vik more  '));
+    expect(view.state.doc.toString()).toBe(source.replace('Vik  ', 'Vik more  ') + '\n');
     const blank = view.dom.querySelector<HTMLElement>('[data-cell="2,0"]')!;
     blank.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
     const empty = view.plugin(tableCellEditor)!.nested!;
     expect(empty).not.toBe(nested);
     expect(empty.state.doc.toString()).toBe('');
-    expect(view.state.doc.toString()).toBe(source.replace('Vik  ', 'Vik more  '));
+    expect(view.state.doc.toString()).toBe(source.replace('Vik  ', 'Vik more  ') + '\n');
     empty.dispatch({ changes: { from: 0, insert: 'x' } });
     expect(empty.state.doc.toString()).toBe('x');
-    expect(view.state.doc.toString()).toBe(source.replace('Vik  ', 'Vik more  ').replace('|      |', '| x     |'));
+    expect(view.state.doc.toString()).toBe(source.replace('Vik  ', 'Vik more  ').replace('|      |', '| x     |') + '\n');
   });
 });
 
@@ -2678,10 +2678,10 @@ describe('engine editable cell projection', () => {
     host.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     const nested = view.plugin(tableCellEditor)!.nested!;
     expect(nested.state.doc.toString()).toBe('');
-    expect(view.state.doc.toString()).toBe('| A | B |\n| --- | --- |\n| one |  |');
+    expect(view.state.doc.toString()).toBe('| A | B |\n| --- | --- |\n| one |  |\n');
     nested.dispatch({ changes: { from: 0, insert: 'new' } });
     expect(nested.state.doc.toString()).toBe('new');
-    expect(view.state.doc.toString()).toBe('| A | B |\n| --- | --- |\n| one | new |');
+    expect(view.state.doc.toString()).toBe('| A | B |\n| --- | --- |\n| one | new |\n');
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'External' } });
     expect(nested.dom.isConnected).toBe(false);
     expect(view.state.doc.toString()).toBe('External');
@@ -2774,7 +2774,7 @@ describe('table live wiring — editable top-level table', () => {
     const press = (key: string) => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     press('Backspace');
     expect(view.dom.querySelector('.cm-table-wrapper-selected')).not.toBeNull();
-    expect(view.state.doc.toString()).toBe(TABLE);
+    expect(view.state.doc.toString()).toBe(doc);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.selection.main.empty).toBe(false);
     expect(view.plugin(tableCellEditor)!.nested).toBeNull();
@@ -2796,7 +2796,7 @@ describe('table live wiring — editable top-level table', () => {
       expect(nested.dom.isConnected).toBe(true);
     }
     expect(nested.state.doc.toString()).toBe('Vik one two');
-    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik one two'));
+    expect(view.state.doc.toString()).toBe(TABLE.replace('Vik', 'Vik one two') + '\n');
   });
 
   it('activates an empty real cell without materialising source until typing', () => {
@@ -3439,6 +3439,7 @@ describe('axis-range controller and history', () => {
   });
   it('deletes a row group in one transaction and restores its range on undo', () => {
     const view = mount(source, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     const c = view.plugin(tableCellEditor)!;
     expect(c.selectAxis(0, {row:1,col:0}, 'row')).toBe(true);
     expect(c.resizeAxis(0,'row',1,2)).toBe(true);
@@ -3446,7 +3447,7 @@ describe('axis-range controller and history', () => {
     expect(c.axisCommand({kind:'row',tableFrom:0,rowIndex:1}, {kind:'deleteRow',index:1})).toBe(false);
     expect(c.axisCommand(sel, {kind:'deleteRow',index:1})).toBe(false);
     expect(c.axisCommand(sel, {kind:'deleteRow',index:1,count:2})).toBe(true);
-    const changed = '| A | B | C |\n| --- | :---: | ---: |\n| g | h | i |';
+    const changed = '| A | B | C |\n| --- | :---: | ---: |\n| g | h | i |\n';
     expect(view.state.doc.toString()).toBe(changed);
     expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:1});
     expect(undoDepth(view.state)).toBe(1);
@@ -3458,6 +3459,7 @@ describe('axis-range controller and history', () => {
   });
   it('applies alignment to the full column span, then removes the whole table explicitly', () => {
     const view = mount(source, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     const c = view.plugin(tableCellEditor)!;
     expect(c.selectAxis(0, {row:0,col:1}, 'column')).toBe(true);
     expect(c.resizeAxis(0,'column',1,2)).toBe(true);
@@ -3526,7 +3528,7 @@ describe('shared axis controls', () => {
     expect(view.state.doc.toString()).toBe(source);
     expect(view.dom.querySelectorAll('.cm-table-drag-ghost-cell')).toHaveLength(8);
     pointer(document,'pointerup',350,10);
-    expect(view.state.doc.toString()).toBe('| A | D | B | C |\n| --- | --- | --- | --- |\n| a | d | b | c |\n| e | h | f | g |\n| i | l | j | k |');
+    expect(view.state.doc.toString()).toBe('| A | D | B | C |\n| --- | --- | --- | --- |\n| a | d | b | c |\n| e | h | f | g |\n| i | l | j | k |\n');
     expect(c.currentAxisSelection()).toEqual({kind:'column',tableFrom:0,columnIndex:2,rangeEnd:3});
     expect(view.dom.querySelector('.cm-table-drag-ghost')).toBeNull();
   });
@@ -3543,12 +3545,13 @@ describe('column alignment projection', () => {
   it('updates all selected cells from the Markdown delimiter and restores classes on undo', () => {
     const source = '| A | B | C |\n| --- | --- | --- |\n| a | b | c |';
     const view = mount(source, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     const controller = view.plugin(tableCellEditor)!;
     expect(controller.selectAxis(0, {row:0,col:1}, 'column')).toBe(true);
     expect(controller.resizeAxis(0, 'column', 1, 2)).toBe(true);
     const selection = controller.currentAxisSelection()!;
     expect(controller.axisCommand(selection,{kind:'setAlignment',col:1,count:2,alignment:'right'})).toBe(true);
-    expect(view.state.doc.toString()).toBe(source.replace('| --- | --- | --- |','| --- | ---: | ---: |'));
+    expect(view.state.doc.toString()).toBe(source.replace('| --- | --- | --- |','| --- | ---: | ---: |') + '\n');
     for (const row of Array.from(view.dom.querySelector('table')!.rows)) {
       expect(row.cells[0]!.classList.contains('cm-table-widget-align-right')).toBe(false);
       expect(row.cells[1]!.classList.contains('cm-table-widget-align-right')).toBe(true);

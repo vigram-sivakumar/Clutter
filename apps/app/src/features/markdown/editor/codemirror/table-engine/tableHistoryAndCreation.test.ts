@@ -83,7 +83,7 @@ describe('table engine history bookmarks and creation', () => {
     ensureSyntaxTree(state, doc.length, 1000);
     const grid = [['A', 'B']];
     const tr = createPastedTable(state, grid, parse);
-    expect(tr?.newDoc.toString()).toBe(doc + '\n\n| A | B |\n| --- | --- |');
+    expect(tr?.newDoc.toString()).toBe(doc + '\n\n| A | B |\n| --- | --- |\n');
     const inside = state.update({ selection: { anchor: 4 } }).state;
     expect(createPastedTable(inside, grid, parse)).toBeNull();
   });
