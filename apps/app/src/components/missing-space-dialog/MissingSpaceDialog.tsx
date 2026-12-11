@@ -1,5 +1,3 @@
-import { useEffect, useRef } from 'react';
-
 import { Button } from '@components/button/Button';
 import { RoundIconButton } from '@components/button/RoundIconButton';
 import { Dialog } from '@components/dialog/Dialog';
@@ -40,15 +38,8 @@ export function MissingSpaceDialog({
   onRemove,
   onClose,
 }: MissingSpaceDialogProps) {
-  const changeRef = useRef<HTMLButtonElement>(null);
-
-  // The safe action takes the focus, as Cancel does in the app's other confirmations: Enter never removes.
-  useEffect(() => {
-    if (open) changeRef.current?.focus();
-  }, [open]);
-
   return (
-    <Dialog open={open} onClose={onClose} size="large">
+    <Dialog aria-label="Space not found" open={open} onClose={onClose} size="large">
       <div className="confirmation missing-space">
         <div className="missing-space__title">
           <div className="confirmation__header">Space not found</div>
@@ -86,7 +77,7 @@ export function MissingSpaceDialog({
             Remove space
           </Button>
           <Button
-            ref={changeRef}
+            data-overlay-default-action=""
             variant="primary"
             size="large"
             onClick={onChangeLocation}

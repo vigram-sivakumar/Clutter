@@ -27,7 +27,7 @@ export function UnsavedCloseDialog({
       : unsavedCloseCopy(unsavedCount, action);
 
   return (
-    <Dialog
+    <Dialog aria-label={copy?.title}
       open={copy !== null}
       onClose={() => onAnswer('cancel')}
       size="medium"

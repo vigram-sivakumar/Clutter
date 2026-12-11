@@ -2663,7 +2663,7 @@ export function PageHost({
                 <AppIcon icon="brush" />
               </Button>
             )}
-            <Dialog
+            <Dialog aria-label="Tidy up Inbox?"
               open={tidyOpen}
               onClose={() => {
                 if (!tidying) setTidyOpen(false);
@@ -3809,7 +3809,7 @@ export function PageHost({
           </>
         }
       />
-      <Dialog
+      <Dialog aria-label={propertiesConfirmation.pending?.title}
         open={propertiesConfirmation.pending !== null}
         onClose={propertiesConfirmation.cancel}
         size="medium"
@@ -3824,7 +3824,7 @@ export function PageHost({
           />
         )}
       </Dialog>
-      <Dialog
+      <Dialog aria-label="Restore daily note"
         open={restoreConflict !== null}
         onClose={() => setRestoreConflict(null)}
         size="medium"

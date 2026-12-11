@@ -62,8 +62,8 @@ export function RecoveryDialog({ open, candidates, onRestore, onDiscard, onClose
   const current = candidates[shownIndex];
 
   return (
-    <Dialog open={open && candidates.length > 0} onClose={onClose} size="large">
-      <div className="recovery-dialog" role="dialog" aria-label="Unsaved changes found">
+    <Dialog aria-label="Unsaved changes found" open={open && candidates.length > 0} onClose={onClose} size="large">
+      <div className="recovery-dialog">
         <RoundIconButton className="recovery-dialog__dismiss" icon="dismiss" aria-label="Close" onClick={onClose} />
         <div className="recovery-dialog__header">Unsaved changes found</div>
         <div className="recovery-dialog__intro">

@@ -37,7 +37,7 @@ export function NewTaskDialog(props: NewTaskDialogProps) {
   const [isDirty, setIsDirty] = useState(false);
 
   return (
-    <Dialog open={open} onClose={onClose} dismissible={isEditing ? !isDirty : true} size="large" top={240} scrim="strong">
+    <Dialog aria-label={isEditing ? 'Edit task' : 'New task'} open={open} onClose={onClose} dismissible={isEditing ? !isDirty : true} size="large" top={240} scrim="strong">
       <NewTaskContent
         onClose={onClose}
         onDirtyChange={setIsDirty}

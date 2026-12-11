@@ -3799,11 +3799,11 @@ describe('AppShell: switching Spaces', () => {
       expect(change).not.toHaveClass('button--danger');
     });
 
-    it('the safe action takes the focus, so Enter never deletes', async () => {
+    it('declares Change location as the safe default action, never Remove space', async () => {
       await chooseMissing();
-      expect(
-        screen.getByRole('button', { name: 'Change location' })
-      ).toHaveFocus();
+      expect(screen.getByRole('dialog', { name: 'Space not found' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Change location' })).toHaveAttribute('data-overlay-default-action');
+      expect(screen.getByRole('button', { name: 'Remove space' })).not.toHaveAttribute('data-overlay-default-action');
     });
 
     it('closing it (Escape) changes nothing', async () => {

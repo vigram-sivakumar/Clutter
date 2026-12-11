@@ -199,7 +199,7 @@ export function ResourceMenuDialogs({
           alignment={alignment}
         />
       )}
-      <Dialog
+      <Dialog aria-label={confirmation.pending?.title}
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}
         returnFocusRef={returnFocusRef ?? anchorRef}

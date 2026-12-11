@@ -685,7 +685,7 @@ export function AppLayout({
           }
         }}
       />
-      <Dialog open={assetPendingDelete !== null} onClose={() => setAssetPendingDelete(null)} size="medium">
+      <Dialog aria-label="Delete permanently?" open={assetPendingDelete !== null} onClose={() => setAssetPendingDelete(null)} size="medium">
         {assetPendingDelete && (
           <Confirmation
             title="Delete permanently?"

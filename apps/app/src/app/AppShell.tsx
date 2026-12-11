@@ -1669,7 +1669,7 @@ function AppShellContent() {
         />
         </SnapshotConsumerContext.Provider>
         {pendingSpace && (
-          <Dialog
+          <Dialog aria-label="New space"
             open
             onClose={() => setPendingSpace(null)}
             // The chosen folder and the settings made for it are not thrown away by Escape or a click outside:

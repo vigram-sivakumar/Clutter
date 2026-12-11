@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { useRef } from 'react';
+import { useEscape } from '@components/overlay/hooks/useEscape';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -60,5 +62,23 @@ describe('useNativeGoMenu', () => {
     tauri = false;
     renderHook(() => useNativeGoMenu({ onBack: vi.fn(), onForward: vi.fn() }));
     expect(listeners.size).toBe(0);
+  });
+  it('does not dispatch background native actions while a modal owns interaction', async () => {
+    const onBack = vi.fn(), onForward = vi.fn();
+    const { rerender, unmount } = renderHook(({ modalOpen }) => {
+      const surfaceRef = useRef<HTMLDivElement>(null);
+      useEscape({ open: modalOpen, modal: true, dismissible: true, blocksBackgroundEscape: true,
+        portalRef: surfaceRef, surfaceRef, onClose: () => {} });
+      useNativeGoMenu({ onBack, onForward });
+    }, { initialProps: { modalOpen: true } });
+    await waitFor(() => expect(listeners.size).toBe(2));
+    for (const handler of listeners.values()) handler();
+    expect(onBack).not.toHaveBeenCalled();
+    expect(onForward).not.toHaveBeenCalled();
+    rerender({ modalOpen: false });
+    for (const handler of listeners.values()) handler();
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onForward).toHaveBeenCalledOnce();
+    unmount();
   });
 });

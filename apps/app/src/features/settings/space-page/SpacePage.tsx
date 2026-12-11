@@ -327,7 +327,7 @@ export function SpacePage({
         />
       </SettingsGroup>
     )}
-    <Dialog open={confirmingRename} onClose={cancelRename} size="medium">
+    <Dialog aria-label="Rename space?" open={confirmingRename} onClose={cancelRename} size="medium">
       <Confirmation
         title="Rename space?"
         description={`Clutter will close and reopen “${name}” to rename its folder to “${trimmed}”. Your changes are saved first`}
@@ -338,7 +338,7 @@ export function SpacePage({
       />
     </Dialog>
     {/* Removing is confirmed first, for the open Space too. */}
-    <Dialog open={confirmingRemoval} onClose={() => setConfirmingRemoval(false)} size="medium">
+    <Dialog aria-label="Remove space?" open={confirmingRemoval} onClose={() => setConfirmingRemoval(false)} size="medium">
       <Confirmation
         title="Remove space?"
         description="Remove this Space from Clutter? Its files and folders will remain on your device. You can add it again later"

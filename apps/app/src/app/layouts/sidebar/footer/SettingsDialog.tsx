@@ -70,7 +70,7 @@ export function SettingsDialog({
   if (!state) return null;
 
   return (
-    <Dialog open={state.open} onClose={() => state.setOpen(false)} className="settings-dialog">
+    <Dialog aria-label="Settings" open={state.open} onClose={() => state.setOpen(false)} className="settings-dialog">
       <Settings
         templates={templates}
         noteLocation={noteLocation}

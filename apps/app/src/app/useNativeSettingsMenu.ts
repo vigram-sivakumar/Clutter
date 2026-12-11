@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 
 /** Emitted by the native Clutter menu's "Settings…" item (src-tauri/src/app_menu.rs). */
 export const OPEN_SETTINGS_MENU_EVENT = 'menu:open-settings';
@@ -23,7 +24,7 @@ export function useNativeSettingsMenu(available: boolean, openSettings: () => vo
     const subscribe = async () => {
       try {
         const fn = await listen(OPEN_SETTINGS_MENU_EVENT, () => {
-          if (!cancelled && latest.current.available) latest.current.openSettings();
+          if (!cancelled && !hasModalOverlay() && latest.current.available) latest.current.openSettings();
         });
         if (cancelled) fn();
         else unlisten = fn;

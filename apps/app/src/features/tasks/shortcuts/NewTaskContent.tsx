@@ -121,11 +121,11 @@ export function NewTaskContent({ onClose, onSubmit, editing, onDirtyChange }: Ne
           isEditing
             ? undefined
             : (event) => {
-                if (event.key !== 'Enter') {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
                   return;
                 }
                 event.preventDefault();
-                if (!event.shiftKey) {
+                if (!event.shiftKey && !event.repeat) {
                   void handleSubmit();
                 }
               }

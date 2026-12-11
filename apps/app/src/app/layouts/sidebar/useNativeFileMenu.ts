@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 
 /** Events emitted by the native File menu (src-tauri/src/app_menu.rs, FILE_ACTIONS). */
 export const FILE_MENU_EVENTS = {
@@ -36,7 +37,9 @@ export function useNativeFileMenu(actions: FileMenuActions): void {
     void Promise.all(
       routes.map(async ([event, run]) => {
         try {
-          const unlisten = await listen(event, run);
+          const unlisten = await listen(event, () => {
+            if (!cancelled && !hasModalOverlay()) run();
+          });
           if (cancelled) unlisten();
           else unlisteners.push(unlisten);
         } catch (error) {

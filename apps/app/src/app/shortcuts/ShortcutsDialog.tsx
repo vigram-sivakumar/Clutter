@@ -20,10 +20,10 @@ interface ShortcutsDialogProps {
  */
 export function ShortcutsDialog({ open, onClose, title, groups }: ShortcutsDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} size="large" className="shortcuts-dialog">
+    <Dialog aria-label={title} open={open} onClose={onClose} size="large" className="shortcuts-dialog">
       <div className="confirmation shortcuts-dialog__card">
         {/* Outside the scrolling page, as in Settings, so the button stays in the corner. */}
-        <RoundIconButton className="shortcuts-dialog__close" icon="dismiss" aria-label="Close" onClick={onClose} />
+        <RoundIconButton className="shortcuts-dialog__close" icon="dismiss" aria-label="Close" data-overlay-default-action="" onClick={onClose} />
         <div className="shortcuts-dialog__page">
           <h1 className="settings-page__title shortcuts-dialog__heading">{title}</h1>
           <div className="shortcuts-dialog__list">

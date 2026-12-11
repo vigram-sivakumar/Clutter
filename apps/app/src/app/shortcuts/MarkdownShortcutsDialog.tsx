@@ -39,7 +39,7 @@ function MarkdownShortcutsContent({ onClose }: { onClose: () => void }) {
     // Settings' own frame: the `.settings` container, `.settings-sidebar` with Section / Navigation rows, a
     // SettingsPage for the selected category, and the corner close button.
     <div className="settings">
-      <div className="settings-sidebar">
+      <div className="settings-sidebar" data-overlay-tab-scope="">
         <Section hasHeader title="Markdown guide">
           {MARKDOWN_SHORTCUT_GROUPS.map((group, index) => (
             <Navigation
@@ -68,7 +68,7 @@ function MarkdownShortcutsContent({ onClose }: { onClose: () => void }) {
 /** The Markdown editor's own keys and typing triggers, opened from the footer's Help menu. */
 export function MarkdownShortcutsDialog({ open, onClose }: MarkdownShortcutsDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} className="settings-dialog">
+    <Dialog aria-label="Markdown guide" open={open} onClose={onClose} className="settings-dialog">
       <MarkdownShortcutsContent onClose={onClose} />
     </Dialog>
   );

@@ -617,7 +617,7 @@ export function Notes({
         />
       </FavoritesSection>
       {renderSelectionMenu ? renderSelectionMenu(selection, renderFolders) : renderFolders()}
-      <Dialog
+      <Dialog aria-label={confirmation.pending?.title}
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}
         size="medium"

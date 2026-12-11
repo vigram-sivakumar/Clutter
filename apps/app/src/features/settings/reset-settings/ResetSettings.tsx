@@ -73,7 +73,7 @@ export function ResetSettings({ onReset = resetAppPreferencesOnly, busy = false 
           }
         />
       </SettingsGroup>
-      <Dialog open={confirming} onClose={() => setConfirming(false)} size="medium">
+      <Dialog aria-label={CONFIRM_TITLE} open={confirming} onClose={() => setConfirming(false)} size="medium">
         <Confirmation
           title={CONFIRM_TITLE}
           description={CONFIRM_DESCRIPTION}

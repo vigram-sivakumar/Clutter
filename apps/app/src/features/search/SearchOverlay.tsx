@@ -64,7 +64,7 @@ export function SearchOverlay({
   ...contentProps
 }: SearchOverlayProps) {
   return (
-    <Dialog
+    <Dialog aria-label="Search"
       open={open}
       onClose={onClose}
       size="large"

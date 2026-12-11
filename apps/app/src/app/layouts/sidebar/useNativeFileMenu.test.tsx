@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { useRef } from 'react';
+import { useEscape } from '@components/overlay/hooks/useEscape';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -72,5 +74,21 @@ describe('useNativeFileMenu', () => {
     tauri = false;
     renderHook(() => useNativeFileMenu(actions()));
     expect(listeners.size).toBe(0);
+  });
+  it('does not dispatch background native actions while a modal owns interaction', async () => {
+    const a = actions();
+    const { rerender, unmount } = renderHook(({ modalOpen }) => {
+      const surfaceRef = useRef<HTMLDivElement>(null);
+      useEscape({ open: modalOpen, modal: true, dismissible: true, blocksBackgroundEscape: true,
+        portalRef: surfaceRef, surfaceRef, onClose: () => {} });
+      useNativeFileMenu(a);
+    }, { initialProps: { modalOpen: true } });
+    await waitFor(() => expect(listeners.size).toBe(3));
+    for (const handler of listeners.values()) handler();
+    for (const handler of Object.values(a)) expect(handler).not.toHaveBeenCalled();
+    rerender({ modalOpen: false });
+    for (const handler of listeners.values()) handler();
+    for (const handler of Object.values(a)) expect(handler).toHaveBeenCalledOnce();
+    unmount();
   });
 });

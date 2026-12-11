@@ -68,7 +68,7 @@ export function WelcomeScreenDialog({
     // The default tinted backdrop is the one scrim over the app frame's background image. It also covers
     // the frame's own drag strip; the overlay's backdrop carries one (its default), so the window moves from
     // the top edge.
-    <Dialog
+    <Dialog aria-label={draft === null ? 'Welcome' : 'New space'}
       key={draft === null ? 'welcome' : 'details'}
       className="welcome-dialog"
       open

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 
 /** Emitted by the native Edit menu's "Copy Link to Current Page" (src-tauri/src/app_menu.rs). */
 export const COPY_PAGE_LINK_MENU_EVENT = 'menu:copy-page-link';
@@ -19,7 +20,9 @@ export function useNativeEditMenu(hasPage: boolean, onCopyPageLink: () => void):
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     // A failed subscription only costs the menu item; the same action stays reachable from the page's menu.
-    void listen(COPY_PAGE_LINK_MENU_EVENT, () => latest.current())
+    void listen(COPY_PAGE_LINK_MENU_EVENT, () => {
+      if (!cancelled && !hasModalOverlay()) latest.current();
+    })
       .then((fn) => {
         if (cancelled) fn();
         else unlisten = fn;

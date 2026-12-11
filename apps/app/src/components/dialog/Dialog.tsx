@@ -14,6 +14,7 @@ export interface DialogProps extends Pick<
   | 'top'
   | 'dismissible'
   | 'dragRegion'
+  | 'aria-label'
 > {
   size?: 'small' | 'medium' | 'large';
 
