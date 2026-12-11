@@ -1,6 +1,6 @@
 # Adding a Markdown block in Clutter
 
-**Status:** implementation guide, based on the source-reviewed architecture candidate `43ded893f3cdec3142e1da2c2572e0b13bf7b336`. Not a new product decision, plugin API or verified stability claim. Follow the accepted editor decisions, [implementation workflow](../engineering/implementation-workflow.md), [parser contract](parser.md), [structural boundaries](structural-block-boundaries.md), [selection lifecycle](semantic-selection-lifecycle.md), [clipboard architecture](clipboard-architecture.md), [presentation contract](presentation.md) and ADR-034. The architecture batch must be accepted before implementing deferred features.
+**Status:** implementation guide, updated for the source-reviewed structural extensibility candidate `b9dbe226ef39e09d968f0bac848d89c60866f9fa`. Not a new product decision, plugin API or verified stability claim. Follow the accepted editor decisions, [implementation workflow](../engineering/implementation-workflow.md), [parser contract](parser.md), [structural boundaries](structural-block-boundaries.md), [selection lifecycle](semantic-selection-lifecycle.md), [clipboard architecture](clipboard-architecture.md), [presentation contract](presentation.md) and ADR-034. The architecture batch must be accepted before implementing deferred features.
 
 ## 1. Establish the contract first
 
@@ -67,4 +67,4 @@ This exercise is a contract checklist, not proof that callouts currently exist o
 
 ## 5. Stop conditions
 
-Do not ship a renderer without source/interaction ownership, add hidden persisted metadata for a presentation-only effect, normalise imported source or change old syntax meaning without an explicit approved contract. Do not bypass a failed architecture or acceptance check. The [architecture programme ledger](markdown-block-architecture.md) records the actual candidate and outstanding evidence.
+Do not ship a renderer without source/interaction ownership, add hidden persisted metadata for a presentation-only effect, normalise imported source or change old syntax meaning without an explicit approved contract. Do not bypass a failed architecture or acceptance check. The [structural boundary acceptance record](structural-block-boundaries.md#final-batch-source-review-and-acceptance-candidate-2026-12-11) records the current candidate, limitations and outstanding verification. The [architecture programme record](markdown-block-architecture.md) retains prior evidence.
