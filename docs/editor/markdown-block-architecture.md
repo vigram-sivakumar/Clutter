@@ -637,3 +637,7 @@ The follow-on quote milestone from promoted main `5ecb4894b55794f7e6457db19084a6
 ### Regression recovery follow-up (2026-12-11)
 
 See the [second acceptance candidate and recovery inventory](structural-block-boundaries.md#regression-recovery-and-second-acceptance-candidate-2026-12-11) for the failed local verification, owner-approved standard-only quote grammar, corrective commits and exact-candidate gate. This is source-reviewed implementation, not evidence of a passing regression run. Prior architecture checkpoint results remain historical.
+
+### Third acceptance candidate (2026-12-11)
+
+The exact second candidate failed local portable verification with 26 assertion failures and repeated listener exceptions. See the [second regression recovery and third acceptance candidate](structural-block-boundaries.md#second-regression-recovery-and-third-acceptance-candidate-2026-12-11) for the actual result, archived recovery ledger, source-reviewed corrections and outstanding gate. This is not a passing verification record.
