@@ -166,45 +166,72 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   return null;
 }
 
-/** Backspace can explicitly unformat one physical paragraph line inside a
- * root quote. The old root proves the intended split before CommonMark's
- * lazy continuation absorbs the unmarked line. Only an exact, collapsed
- * prefix deletion is admitted by the caller; all other edits retain their
- * normal owners. Undefined delegates, null refuses an unproven split.
- * Coordinates address the proposed (marker-deleted) source. */
+/** Recognise a physical line within an editable root quote. This is a
+ * grammar adapter: no separator count, source mutation or key policy.
+ * A standalone quote has no preceding fragment to detach from. */
+export function rootQuoteExitLine(state: EditorState, position: number) {
+  const line = state.doc.lineAt(position);
+  const prefix = quotePrefixOf(line.text);
+  const blank = !line.text.slice(prefix.end).trim();
+  const offset = position - line.from;
+  if (line.number === 1 || prefix.count !== 1 ||
+      (offset !== prefix.end && !(blank && offset >= prefix.end))) return undefined;
+  const tree = ensureSyntaxTree(state, state.doc.length, 100);
+  if (!tree) return undefined;
+  const previous = sourceBoundaryRoles(state);
+  const owner = previous?.raw[blockIndexAt(previous.raw, line.from)];
+  if (!previous || !owner || !isQuoteNodeName(owner.kind) || owner.from >= line.from) return undefined;
+  let quote = tree.resolveInner(line.from + /^[ \t]*/.exec(line.text)![0].length, 1);
+  while (quote.parent && quote.parent.name !== 'Document') quote = quote.parent;
+  if (!isQuoteNodeName(quote.name) || quote.parent?.name !== 'Document') return undefined;
+  // Nonempty list/code/nested content retains its current editing owner.
+  if (!blank && !quote.getChildren('Paragraph').some(node =>
+    node.from <= position && node.to >= line.from + line.text.trimEnd().length)) return undefined;
+  return { line, prefix, blank, owner, previous, quote };
+}
+
+/** Admit the exact root marker removal produced by either empty-line
+ * Enter or native Backspace. Other syntax adapters may prove their own
+ * detach intent and use the same structural split below. No keyboard
+ * event is allowed to independently manufacture a structural gap. */
 export function planQuoteLineExit(old: EditorState, changes: ChangeSet, next: EditorState,
   position: number): ChangeSet | null | undefined {
   const line = old.doc.lineAt(position);
   const prefix = quotePrefixOf(line.text);
-  if (line.number === 1 || line.text[0] !== '>' || prefix.count !== 1 ||
-      position !== line.from + prefix.end) return undefined;
-  let exactDeletion = false, count = 0;
+  if (prefix.count !== 1 || position < line.from + prefix.end) return undefined;
+  const markerFrom = line.from + /^[ \t]*/.exec(line.text)![0].length;
+  let exactDeletion = false, count = 0, deletedFrom = line.from;
   changes.iterChanges((from, to, _fromB, _toB, inserted) => {
     count++;
-    exactDeletion = from === line.from && to === position && inserted.length === 0;
+    deletedFrom = from;
+    exactDeletion = (from === markerFrom || from === line.from) && to === position && inserted.length === 0;
   });
   if (count !== 1 || !exactDeletion) return undefined;
-  const tree = ensureSyntaxTree(old, old.doc.length, 100);
-  if (!tree) return undefined;
-  const previous = sourceBoundaryRoles(old);
-  if (!previous) return undefined;
-  const index = blockIndexAt(previous.raw, line.from);
-  const owner = previous.raw[index];
-  if (!owner || owner.kind !== 'Blockquote' || owner.from >= line.from) return undefined;
-  let quote = tree.resolveInner(line.from, 1);
-  while (quote.parent && quote.parent.name !== 'Document') quote = quote.parent;
-  if (quote.name !== 'Blockquote' || quote.parent?.name !== 'Document') return undefined;
-  const content = line.text.slice(prefix.end);
-  const blank = !content.trim();
-  // Lists, code and nested quote content keep their established editing
-  // contracts. Never cut a protected hard break or spanning inline node.
-  if (!blank && !quote.getChildren('Paragraph').some(node =>
-    node.from <= position && node.to >= line.from + line.text.trimEnd().length)) return undefined;
+  const context = rootQuoteExitLine(old, position);
+  if (!context) return undefined;
+  const { owner, previous, quote } = context;
   const facts = sourceLineBoundaries(old, quote);
   if (facts.joinedAfter.has(line.number - 1) || facts.joinedAfter.has(line.number)) return null;
-  if (next.doc.lineAt(line.from).text !== content) return null;
-  const kind = blank ? 'BlankLine' : 'Paragraph';
-  const side = structuralSeparatorSide(owner.kind, blank ? undefined : kind, true);
+  const content = next.doc.lineAt(line.from).text;
+  if (content !== old.sliceDoc(line.from, deletedFrom) + line.text.slice(position - line.from)) return null;
+  return planStructuralLineSplit(old, changes, next, previous, owner, line,
+    content.trim() ? 'Paragraph' : 'BlankLine', content);
+}
+
+/** A syntax-independent split of one previously owned, physical line.
+ * The caller proves the original construct and protected joins. This
+ * owner reconciles the newly independent line and old outer gap using
+ * the same directional policy as logical block mutations. Preserve
+ * exact unaffected source, all intentional blanks and both surviving
+ * fragments; a scratch parse proves the new partition and hidden gaps.
+ * Undefined is reserved for nonapplicable syntax adapters; null refuses
+ * an unproven structural mutation. */
+function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: EditorState,
+  previous: NonNullable<ReturnType<typeof sourceBoundaryRoles>>, owner: SemanticBlockRange,
+  line: { from: number; to: number }, kind: SemanticBlockRange['kind'], content: string): ChangeSet | null {
+  const index = previous.raw.indexOf(owner);
+  if (index < 0 || owner.from >= line.from || owner.to < line.to) return null;
+  const side = structuralSeparatorSide(owner.kind, kind === 'BlankLine' ? undefined : kind, true);
   if (side !== 'after') return null;
   const firstGap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, line.from, line.from);
   const specs = [...firstGap.changes];
@@ -222,7 +249,7 @@ export function planQuoteLineExit(old: EditorState, changes: ChangeSet, next: Ed
       from: changes.mapPos(original.from, 1), to: changes.mapPos(original.to, -1) }));
     const candidates = new Set(mapped.filter(item => previous.structural.has(item.original)));
     candidates.forEach(item => affectedSeparators.add(item.original));
-    const trailingSide = blank ? null : structuralSeparatorSide(kind, following?.kind,
+    const trailingSide = kind === 'BlankLine' ? null : structuralSeparatorSide(kind, following?.kind,
       blanks.some(item => !previous.structural.has(item)),
       following && old.sliceDoc(following.from, following.to));
     const after = next.doc.lineAt(line.from).to + 1;
@@ -244,9 +271,9 @@ export function planQuoteLineExit(old: EditorState, changes: ChangeSet, next: Ed
       final.structural.has(actual) === structural && checked.sliceDoc(from, to) === source;
   };
   const target = repair.mapPos(line.from, 1);
-  if (!matches('Blockquote', owner.from, line.from - 1, old.sliceDoc(owner.from, line.from - 1)) ||
+  if (!matches(owner.kind, owner.from, line.from - 1, old.sliceDoc(owner.from, line.from - 1)) ||
       !matches(kind, target, target + content.length, content)) return null;
-  if (hasSuffix && !matches('Blockquote', composed.mapPos(line.to + 1, 1),
+  if (hasSuffix && !matches(owner.kind, composed.mapPos(line.to + 1, 1),
       composed.mapPos(owner.to, -1), old.sliceDoc(line.to + 1, owner.to))) return null;
   for (const unit of previous.raw) {
     if (unit === owner || affectedSeparators.has(unit)) continue;

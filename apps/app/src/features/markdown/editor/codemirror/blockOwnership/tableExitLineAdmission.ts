@@ -21,8 +21,9 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
 
   const plan = planStructuralExitLineEdit(old, tr.changes, tr.newDoc);
   if (!plan) {
-    // Native marker Backspace reports a collapsed deletion. Prove the
-    // quote split from old source before the generic type transition.
+    // Empty quote Enter and native marker Backspace both request the
+    // same collapsed marker deletion. The grammar adapter proves the
+    // old owner; the structural planner owns the resulting gaps.
     const quoteRepair = tr.isUserEvent('delete') && old.selection.ranges.length === 1 &&
       old.selection.main.empty && tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
       ? planQuoteLineExit(old, tr.changes, tr.state, old.selection.main.head) : undefined;

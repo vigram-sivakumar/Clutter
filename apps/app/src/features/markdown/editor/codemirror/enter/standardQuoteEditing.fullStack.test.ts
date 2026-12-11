@@ -515,6 +515,48 @@ describe('editable quote separation through the real root keymap', () => {
 });
 
 
+describe('one structural line exit for Enter, Shift+Enter and Backspace', () => {
+  it.each([
+    ['EOF', '> First|', '> First\n\n|', 1],
+    ['following paragraph', '> First|\n\nAfter', '> First\n\n|\nAfter', 1],
+    ['following paragraph and intentional blank', '> First|\n\n\nAfter', '> First\n\n|\n\nAfter', 1],
+    ['following independent quote', '> First|\n\n> Second', '> First\n\n|\n> Second', 1],
+    ['existing EOF writing line', '> First|\n', '> First\n\n|\n', 1],
+  ] as const)('keeps exactly one new editable line and preserves existing blanks: %s',
+    (_name, before, after, separators) => {
+      for (const exit of [enter, backspace, (view: EditorView) => key(view, 'Enter', 13, true)]) {
+        const view = mount(before);
+        view.focus();
+        enter(view);
+        const continued = show(view);
+        expect(continued).toContain('> First\n> |');
+        const depth = undoDepth(view.state);
+        exit(view);
+        expect(show(view)).toBe(after);
+        expect(view.state.selection.main.empty).toBe(true);
+        expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(separators);
+        expect(quoteLineCount(view)).toBe(after.includes('> Second') ? 2 : 1);
+        expect(undoDepth(view.state)).toBe(depth + 1);
+        expect(undo(view)).toBe(true);
+        expect(show(view)).toBe(continued);
+        expect(redo(view)).toBe(true);
+        expect(show(view)).toBe(after);
+        type(view, 'X');
+        expect(show(view)).toBe(after.replace('|', 'X|'));
+      }
+    });
+
+  it.each(['Enter', 'Backspace'] as const)('splits an empty middle quote line with %s',
+    (name) => {
+      const view = mount('> First\n> |\n> Second\n\nAfter');
+      view.focus();
+      if (name === 'Enter') enter(view); else backspace(view);
+      expect(show(view)).toBe('> First\n\n|\n> Second\n\nAfter');
+      expect(blocks(view)).toEqual(['Blockquote', 'Blockquote', 'Paragraph']);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(2);
+    });
+});
+
 describe('Backspace unformats one root quote line without lazy absorption', () => {
   it.each([
     ['middle of the quote', '> First\n> |Second\n> Third\n\nAfter', '> First\n\n|Second\n> Third\n\nAfter', 2],

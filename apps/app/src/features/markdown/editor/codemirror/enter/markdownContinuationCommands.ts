@@ -3,7 +3,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree, getIndentUnit, indentString, syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
-import { semanticBlocks, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+import { rootQuoteExitLine } from '../blockOwnership/blockInsertionBoundaries';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 
 /** Native Markdown continuation declines nonempty selections. Preserve
@@ -38,15 +38,6 @@ export const continueSelectedQuoteText: StateCommand = ({ state, dispatch }) => 
   }));
   return true;
 };
-
-/** An outer quote exit with preceding root content needs a source gap
- * and a separate writing line. Nested container exits keep their own
- * prefix rules; never insert a raw root blank inside a list or quote. */
-function rootQuoteExitNeedsSeparator(state: EditorState, lineFrom: number): boolean {
-  if (!ensureSyntaxTree(state, state.doc.length, 100)) return false;
-  return semanticBlocks(state)?.some(unit => unit.from < lineFrom && lineFrom <= unit.to &&
-    structuralSeparatorSide(unit.kind, undefined, true) === 'after') ?? false;
-}
 
 /** A line whose text before the cursor is nothing but blockquote markup. */
 const QUOTE_MARKUP_ONLY = /^[ \t]*>[ \t>]*$/;
@@ -107,22 +98,10 @@ function hasAncestor(state: EditorState, pos: number, name: string): boolean {
   return false;
 }
 
-/**
- * Empty blockquote continuation (`> Text` / `> |`, `>> Text` / `>> |`,
- * `> - Text` / `> |`): drop one quote level in one press, and leave the source
- * so the quote really ends there.
- *
- * Markdown only ends a quoted paragraph at a blank line: text on the line
- * straight after `> Text` is a *lazy continuation* of that quote (confirmed:
- * `> Text⏎this i` is one blockquote in the editor and the read-only renderer
- * alike). So when the line above has content, the empty quoted line becomes
- * the blank separator and the caret moves to a fresh line after it
- * (`> Text⏎|` becomes `> Text⏎⏎|`); for a nested level the separator is a
- * blank line at the *outer* level (`>> Text⏎>> |` becomes `>> Text⏎>⏎>|`), which
- * ends the inner quote and leaves the caret in the outer one.
- * When the line above is already blank or quote-only (`> Text⏎>⏎> |`) the
- * paragraph is already closed, so dropping the innermost `>` level is enough.
- */
+/** Empty quote Enter requests the same marker removal as Backspace.
+ * Root separation and existing blank ownership belong to structural
+ * admission, not a keyboard command. Nested quote/list exits still
+ * require their existing container-local prefix handling. */
 export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch }) => {
   const context = emptyContinuationAt(state);
   if (
@@ -133,12 +112,20 @@ export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch 
     return false;
   }
 
+  const root = rootQuoteExitLine(state, context.pos);
+  if (root?.blank) {
+    const from = root.line.from + /^[ \t]*/.exec(root.line.text)![0].length;
+    dispatch(state.update({ changes: { from, to: context.pos },
+      selection: EditorSelection.cursor(from), scrollIntoView: true, userEvent: 'delete' }));
+    return true;
+  }
+
   const lastMark = context.before.lastIndexOf('>');
   const previous = context.lineFrom > 0 ? state.doc.lineAt(context.lineFrom - 1) : null;
   const previousClosesParagraph = !previous || !/\S/.test(previous.text.replace(/^[ \t>]*/, ''));
 
   const outer = context.before.slice(0, lastMark);
-  if (previousClosesParagraph && (outer.includes('>') || !rootQuoteExitNeedsSeparator(state, context.lineFrom))) {
+  if (previousClosesParagraph) {
     const from = context.lineFrom + lastMark;
     dispatch(
       state.update({
