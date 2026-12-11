@@ -17,6 +17,8 @@ export interface StructuralBlockDefinition {
   readonly replacement?: boolean;
   readonly terminalWritingLine?: boolean;
   readonly separator?: StructuralSeparatorRequirement;
+  /** Independent editing permission; absent means protect. */
+  readonly boundary?: Readonly<{ backspace?: 'merge' | 'protect' }>;
 }
 
 const root = { source: 'root' } as const;
@@ -36,7 +38,8 @@ function ordinaryRoots<K extends string>(names: readonly K[]): Readonly<Record<K
 export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['Paragraph', ...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES,
     'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem'] as const),
-  Blockquote: { ...root, separator: { before: false, after: true, beforeWritingLine: true } },
+  Blockquote: { ...root, separator: { before: false, after: true, beforeWritingLine: true },
+    boundary: { backspace: 'merge' } },
   FencedCode: { ...root, atomic: true, terminalWritingLine: true },
   Table: { ...root, atomic: true, replacement: true, terminalWritingLine: true,
     separator: { before: true, after: true } },

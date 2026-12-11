@@ -9,6 +9,7 @@ import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation }
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
@@ -137,6 +138,32 @@ export function planBoundaryBlankRemoval(
   if (!atomic) return isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr : null;
   const actual = selectedSemanticBlocks(tr.state);
   return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
+}
+
+/** Admit a policy-driven text join through the existing root transaction. */
+export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
+  right: SemanticBlockRange): Transaction | null | undefined {
+  const plan = planStructuralBoundaryMerge(state, left, right);
+  if (!plan) return plan;
+  if (inSemanticBlockMode(state) || state.selection.ranges.length !== 1 ||
+      !state.selection.main.empty || state.selection.main.head !== right.from ||
+      intersectsSemanticFold(state, left.from, right.to)) return null;
+  let folded = false;
+  plan.changes.iterChangedRanges((from, to) => {
+    if (intersectsSemanticFold(state, from, to)) folded = true;
+  });
+  if (folded) return null;
+  const terminal = planTerminalEditableLine(state, plan.changes);
+  if (!terminal) return null;
+  const selection = EditorSelection.single(plan.caret);
+  const tr = state.update({
+    changes: terminal.changes, selection, annotations: isolateHistory.of('full'),
+    userEvent: 'delete.boundary.merge', scrollIntoView: true,
+  });
+  if (!tr.docChanged || !tr.newDoc.eq(terminal.preview.doc) ||
+      !tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state) ||
+      !isSafeDeletionCaret(tr.state, plan.caret)) return null;
+  return tr;
 }
 
 /** Swap one proven contiguous run with its adjacent member. The physical

@@ -61,14 +61,16 @@ export const semanticBlockHistory = [
     const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
     const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
     const beforeProof = semanticHistoryProof(tr.startState, before), afterProof = semanticHistoryProof(tr.state, after);
-    // Explicit, isolated root commands that replace selected content may
+    // Explicit, isolated root commands that merge or replace content may
     // specify a different final caret than CM6's mapped original ranges.
     // Do not change ordinary typing, paste, grid or selection history.
     const selectedQuoteContinuation = !before && !after &&
       tr.isUserEvent('input.quote.continuation') &&
       tr.startState.selection.ranges.length === 1 && !tr.startState.selection.main.empty;
     const semanticDeletion = !!beforeProof && !after && tr.isUserEvent('delete.semanticBlock');
-    const rootCaret = (semanticDeletion || selectedQuoteContinuation) &&
+    const boundaryMerge = !before && !after && tr.isUserEvent('delete.boundary.merge') &&
+      tr.startState.selection.ranges.length === 1 && tr.startState.selection.main.empty;
+    const rootCaret = (semanticDeletion || selectedQuoteContinuation || boundaryMerge) &&
       tr.annotation(isolateHistory) === 'full' &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
       isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;

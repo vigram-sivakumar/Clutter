@@ -4,7 +4,7 @@ import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { sourceLineBoundaries } from './sourceLineBoundaries';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blankRunEnd, blankRunStart, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange } from './sourceBlockPartition';
+import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -287,6 +287,76 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
     if (!unit || !final.structural.has(unit)) return null;
   }
   return repair;
+}
+
+/** Join adjacent compatible root text when the preceding kind opts in.
+ * The old partition proves the consumed units; the shared gap policy
+ * reconciles the new outgoing boundary. No key dispatch or syntax spelling
+ * participates. Undefined delegates; null refuses an applicable merge. */
+export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBlockRange,
+  right: SemanticBlockRange): { changes: ChangeSet; caret: number } | null | undefined {
+  if (blockDefinition(left.kind)?.boundary?.backspace !== 'merge' || right.kind !== 'Paragraph') return undefined;
+  if (state.readOnly) return null;
+  const tree = ensureSyntaxTree(state, state.doc.length, 100);
+  if (!tree) return null;
+  const roles = sourceBoundaryRoles(state);
+  if (!roles || state.doc.lineAt(right.from).to !== right.to) return null;
+  const leftIndex = roles.raw.indexOf(left), rightIndex = roles.raw.indexOf(right);
+  if (leftIndex < 0 || rightIndex <= leftIndex ||
+      roles.raw.slice(leftIndex + 1, rightIndex).some(unit => !roles.structural.has(unit)) ||
+      !structuralSeparatorSide(left.kind, right.kind, false, state.sliceDoc(right.from, right.to))) return null;
+  // Only a direct final paragraph is compatible with an ordinary text
+  // join. Nested list/code/heading content is not a merge destination.
+  const rootParagraphAtEnd = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
+    from: number, to: number) => {
+    const owner = parsed.topNode.getChildren(left.kind).find(node =>
+      revision.doc.lineAt(node.from).from === from && revision.doc.lineAt(node.to - 1).to === to);
+    const paragraph = owner?.lastChild;
+    return paragraph?.name === 'Paragraph' && revision.doc.lineAt(paragraph.to - 1).to === to
+      ? paragraph : null;
+  };
+  const destination = rootParagraphAtEnd(state, tree, left.from, left.to);
+  if (!destination) return null;
+  const gapEnd = blankRunEnd(roles.raw, rightIndex + 1);
+  const blanks = roles.raw.slice(rightIndex + 1, gapEnd);
+  const following = roles.raw[gapEnd];
+  const candidates = new Set(blanks.filter(unit => roles.structural.has(unit)));
+  const side = structuralSeparatorSide(left.kind, following?.kind,
+    blanks.some(unit => !roles.structural.has(unit)),
+    following && state.sliceDoc(following.from, following.to));
+  const gap = planStructuralGapEdit(blanks, candidates, side, right.to + 1,
+    following?.from ?? state.doc.length);
+  if (gap.removed.some(unit => unit.to >= state.doc.length) ||
+      (gap.insertedAt !== null && gap.insertedAt > state.doc.length)) return null;
+  const changes = state.changes([{ from: left.to, to: right.from, insert: '' }, ...gap.changes]);
+  const checked = state.update({ changes, filter: false }).state;
+  const nextTree = ensureSyntaxTree(checked, checked.doc.length, 100);
+  if (!nextTree) return null;
+  const final = sourceBoundaryRoles(checked);
+  if (!final) return null;
+  const mergedSource = state.sliceDoc(left.from, left.to) + state.sliceDoc(right.from, right.to);
+  const mergedEnd = left.from + mergedSource.length;
+  const paragraph = rootParagraphAtEnd(checked, nextTree, left.from, mergedEnd);
+  if (!paragraph || paragraph.from !== destination.from) return null;
+  const expected = roles.editable.filter(unit => unit !== right);
+  if (expected.length !== final.editable.length) return null;
+  for (let i = 0; i < expected.length; i++) {
+    const unit = expected[i]!, actual = final.editable[i]!;
+    const from = unit === left ? left.from : changes.mapPos(unit.from, 1);
+    const to = unit === left ? mergedEnd : changes.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+    const source = unit === left ? mergedSource : state.sliceDoc(unit.from, unit.to);
+    if (actual.kind !== unit.kind || actual.from !== from || actual.to !== to ||
+        checked.sliceDoc(from, to) !== source) return null;
+  }
+  const structural = new Map(final.raw.filter(unit => final.structural.has(unit)).map(unit => [unit.from, unit]));
+  for (const unit of roles.structural) {
+    if ((unit.from > left.to && unit.to < right.from) || gap.removed.includes(unit)) continue;
+    const from = changes.mapPos(unit.from, 1), to = changes.mapPos(unit.to, -1);
+    const actual = structural.get(from);
+    if (!actual || actual.to !== to || checked.sliceDoc(from, to) !== state.sliceDoc(unit.from, unit.to)) return null;
+  }
+  if (gap.insertedAt !== null && !structural.has(changes.mapPos(gap.insertedAt, -1))) return null;
+  return { changes, caret: left.to };
 }
 
 /** Reconcile the directional gaps of a root type transition. The old

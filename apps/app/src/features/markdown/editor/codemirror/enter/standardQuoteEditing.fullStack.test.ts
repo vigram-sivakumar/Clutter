@@ -472,19 +472,56 @@ describe('Shift+Enter follows Enter through quote exit', () => {
 
 
 describe('editable quote separation through the real root keymap', () => {
-  it.each(['>'])('protects both directions, leaves the caret and creates no block selection (%s)', marker => {
-    const source = marker + ' a\n\nb';
-    const view = mount(marker + ' a\n\n|b');
+  it('merges on backward deletion but retains forward Delete protection', () => {
+    const view = mount('> a|\n\nb');
+    view.focus();
+    del(view);
+    expect(show(view)).toBe('> a|\n\nb');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    view.dispatch({ selection: EditorSelection.cursor('> a\n\n'.length) });
+    backspace(view);
+    expect(show(view)).toBe('> a|b');
+    expect(blocks(view)).toEqual(['Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> a\n\n|b');
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> a|b');
+  });
+
+  it.each([
+    ['> First \n> Second \n\n|Third', '> First \n> Second |Third', 0],
+    ['> First \n\n|Second\nThird', '> First |Second\n\nThird', 1],
+    ['> First \n\n|Second\n\nThird', '> First |Second\n\n\nThird', 1],
+    ['> First \n\n|Second\n', '> First |Second\n\n', 1],
+    ['> First \n\n|Second\n\n> Third', '> First |Second\n\n\n> Third', 1],
+  ] as const)('keeps untouched blocks and intentional blank lines: %s', (before, after, separators) => {
+    const view = mount(before);
     view.focus();
     backspace(view);
-    expect(show(view)).toBe(marker + ' a\n\n|b');
-    expect(view.state.selection.main.empty).toBe(true);
-    view.dispatch({ selection: EditorSelection.cursor(marker.length + 2) });
-    del(view);
-    expect(show(view)).toBe(marker + ' a|\n\nb');
-    expect(view.state.doc.toString()).toBe(source);
-    expect(view.state.selection.main.empty).toBe(true);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(show(view)).toBe(after);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(separators);
+    expect(undoDepth(view.state)).toBe(1);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(after);
+    }
+  });
+
+  it.each([
+    ['> First\n\n\n|Second', '> First\n\n|Second'],
+    ['> First\n\n|# Heading', '> First\n\n|# Heading'],
+    ['> - Item\n\n|Text', '> - Item\n\n|Text'],
+    ['> First\n\n|**Second\nThird**', '> First\n\n|**Second\nThird**'],
+  ] as const)('does not merge over an editable blank or incompatible structure: %s', (before, after) => {
+    const view = mount(before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe(after);
   });
 
   it.each(['>'])('removes an extra editable blank without removing the protected separator (%s)', marker => {

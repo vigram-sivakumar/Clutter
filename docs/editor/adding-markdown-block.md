@@ -18,6 +18,7 @@ These are decision questions, not a requirement to enable every capability for e
 | Canonical selection unit | Is the entire block one unit, or are its physical lines independently editable? | `blockOwnership/structuralBlockPolicy.ts`, `sourceBlockPartition.ts`, `sourceLineBoundaries.ts` |
 | Exact source atom | Must a destructive action prove the complete parsed source span? | `isAtomicSourceBlockKind`, `atomicBlockForSource` |
 | Replacement geometry | Is content replaced by a measured widget rather than an editable text projection? | `isReplacementBlockKind`, `semanticBlockGeometry.ts`, `blockRangeSelection.ts` |
+| Boundary editing | Does Backspace protect the boundary or intentionally merge adjacent compatible text? | `structuralBlockPolicy.ts`, `planStructuralBoundaryMerge`, existing boundary deletion controller |
 | Structural separators | Does valid independent syntax require a blank line before and/or after, and which interior blank is non-editable? | `requiresStructuralSeparator`, `sourceBoundaryRoles`, `planLogicalBlockSequence` |
 | Terminal writing line | Must a new terminal occurrence leave an editable paragraph below? | `requiresTerminalEditableLine`, `terminalEditableLine.ts` |
 | Caret entry | Can the caret enter editable text, enter a nested editor, or skip a concealed atom? | `caretNavigation.ts`, existing caret provider facet and root admission |

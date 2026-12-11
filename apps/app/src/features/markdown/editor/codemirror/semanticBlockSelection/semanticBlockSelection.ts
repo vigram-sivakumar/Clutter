@@ -11,7 +11,7 @@ import {
   allSemanticSelection, applySemanticSelection, enterSemanticBlockMode,
   inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { planBoundaryBlankRemoval, planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planBoundaryMerge, planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { selectionAfterOwnedBlockMutation } from './ownedBlockMutation';
@@ -177,9 +177,8 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       current.doc.lineAt(direction < 0 ? Math.max(unit.from, unit.to - 1) : unit.from).number === adjacent);
     const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&
       unit.from === line.from && unit.to === line.to);
-    // Source separation and atomic selection are independent policies.
-    // Quotes remain ordinary text: at an outgoing protected boundary
-    // do not merge or arm the quote, even for compact imported source.
+    // Source separation, intentional text merge and atomic selection
+    // are independent policies. A protected gap is never blindly erased.
     if (!block || !isAtomicSourceBlockKind(block.kind)) {
       const own = blocks?.find(unit => unit.kind !== 'BlankLine' &&
         main.head === (direction < 0 ? unit.from : unit.to));
@@ -192,6 +191,13 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
         right && current.sliceDoc(right.from, right.to));
       const protectedGap = side !== null ||
         (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
+      if (direction < 0 && protectedGap && !reserved && block && own) {
+        const merge = planBoundaryMerge(current, block, own);
+        if (merge !== undefined) {
+          if (merge) view.dispatch(merge);
+          return true; // refused merges retain the original protected boundary
+        }
+      }
       if (protectedGap && blank && !reserved && block) {
         const tr = planBoundaryBlankRemoval(current, blank, block, direction);
         if (tr) view.dispatch(tr);
