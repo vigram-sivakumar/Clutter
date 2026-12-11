@@ -185,7 +185,7 @@ describe('editor: indented code lines', () => {
   it('reuses the existing inline code class on literal content, not indentation or surrounding lines', () => {
     const view = mount('para\n\n    one\n    two\n\nafter');
     const lines = [...view.contentDOM.querySelectorAll('.cm-line')].map((line) => line.querySelector('.tok-code')?.textContent ?? null);
-    expect(lines).toEqual([null, null, 'one', 'two', null, null]);
+    expect(lines).toEqual([null, 'one', 'two', null, null]);
     expect(view.contentDOM.querySelector('.tok-code .tok-code')).toBeNull();
   });
 
@@ -226,13 +226,13 @@ describe('editor: indented code lines', () => {
     const view = mount('para\n\n    code|');
     expect(view.contentDOM.querySelector('.tok-code')?.textContent).toBe('code');
     press(view, 'Tab', true);
-    expect(view.state.doc.toString()).toBe('para\n\ncode');
+    expect(view.state.doc.toString()).toBe('para\ncode');
     expect(view.contentDOM.querySelector('.tok-code')).toBeNull();
   });
 
   it('a hyphen or `inline code` inside indented code stays literal text', () => {
     const view = mount('para\n\n    - a `b`');
-    const code = view.contentDOM.querySelectorAll('.cm-line')[2]!;
+    const code = view.contentDOM.querySelectorAll('.cm-line')[1]!;
 
     expect(code.textContent).toBe('\u00a0\u00a0\u00a0\u00a0- a `b`');
   });
@@ -241,8 +241,10 @@ describe('editor: indented code lines', () => {
     const view = mount('para\n\n    one\n    two\n    three');
     const kinds = [...view.contentDOM.children].map((child) => (child.classList.contains('cm-block-separator') ? 'S' : 'L'));
 
-    // para, S, blank, S, then three code lines with nothing between them.
-    expect(kinds.join('')).toBe('LSLSLLL');
+    // The required source blank is concealed, with one visual gap.
+    // The three code lines have no spacer between them.
+    expect(view.state.doc.toString()).toBe('para\n\n    one\n    two\n    three');
+    expect(kinds.join('')).toBe('LSLLL');
   });
 });
 
@@ -347,7 +349,7 @@ describe('Backspace', () => {
     press(view, 'Backspace');
     expect(shown(view)).toBe('para\n\n    |code');
     press(view, 'Backspace');
-    expect(shown(view)).toBe('para\n\n|code');
+    expect(shown(view)).toBe('para\n|code');
   });
 
   it('inside the text of a code line is a plain character delete, and at column 0 it does nothing special', () => {

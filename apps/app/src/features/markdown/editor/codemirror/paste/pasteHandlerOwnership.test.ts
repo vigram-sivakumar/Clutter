@@ -76,9 +76,17 @@ describe('paste handler ownership', () => {
     expect(output).not.toContain('clipboardTextTables');
     const cell = files.find(file => file.path === 'codemirror/table-engine/tableCellEditor.ts')!.code;
     expect(cell).not.toContain("from '../paste/rootPasteTransaction'");
-    for (const path of ['codemirror/paste/rootPasteTransaction.ts', 'codemirror/paste/selectedTextCut.ts',
-      'codemirror/table-engine/tableCellEditor.ts']) {
+    for (const path of ['codemirror/paste/rootPasteTransaction.ts', 'codemirror/paste/selectedTextCut.ts']) {
       expect(files.find(file => file.path === path)!.code).toMatch(/from ['"][^'"]*clipboardTransaction['"]/);
+    }
+    // The clipboard facade re-exports the same general mutation admission
+    // used directly by the table controller. Neither owns another writer.
+    const facade = files.find(file => file.path === 'codemirror/paste/clipboardTransaction.ts')!.code;
+    expect(facade).toContain("export { dispatchEditorTransaction as dispatchClipboardTransaction } from '../editorTransactionAdmission'");
+    expect(cell).toContain("import { dispatchEditorTransaction } from '../editorTransactionAdmission'");
+    expect(cell).toContain('dispatchEditorTransaction(this.root, tr)');
+    for (const path of ['codemirror/paste/rootPasteTransaction.ts', 'codemirror/paste/selectedTextCut.ts']) {
+      expect(files.find(file => file.path === path)!.code).toContain('dispatchClipboardTransaction(view, tr)');
     }
   });
 

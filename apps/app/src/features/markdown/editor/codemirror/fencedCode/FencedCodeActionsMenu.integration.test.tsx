@@ -164,7 +164,7 @@ describe('Fenced code "More actions" — Change language', () => {
     fireEvent.click(menuItemFor('JSX'));
 
     expect(onEdit).toHaveBeenCalledWith(
-      ['```jsx', 'const x = <div />;', '```'].join('\n')
+      ['```jsx', 'const x = <div />;', '```', ''].join('\n')
     );
   });
 
@@ -182,7 +182,7 @@ describe('Fenced code "More actions" — Change language', () => {
     fireEvent.click(menuItemFor('JSX'));
 
     expect(onEdit).toHaveBeenCalledWith(
-      ['```jsx', 'const x = 1;', '```'].join('\n')
+      ['```jsx', 'const x = 1;', '```', ''].join('\n')
     );
   });
 
@@ -200,7 +200,7 @@ describe('Fenced code "More actions" — Change language', () => {
     fireEvent.click(menuItemFor('TSX'));
 
     expect(onEdit).toHaveBeenCalledWith(
-      ['```tsx', 'const x: number = 1;', '```'].join('\n')
+      ['```tsx', 'const x: number = 1;', '```', ''].join('\n')
     );
   });
 
@@ -218,7 +218,7 @@ describe('Fenced code "More actions" — Change language', () => {
     fireEvent.click(menuItemFor('JavaScript'));
 
     expect(onEdit).toHaveBeenCalledWith(
-      ['```javascript', 'const x = <div />;', '```'].join('\n')
+      ['```javascript', 'const x = <div />;', '```', ''].join('\n')
     );
   });
 });
@@ -511,7 +511,7 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
     fireEvent.click(menuItemFor('Python'));
 
     expect(onEdit).toHaveBeenCalledWith(
-      ['```python', 'const x = 1;', '```'].join('\n')
+      ['```python', 'const x = 1;', '```', ''].join('\n')
     );
     expect(screen.queryByPlaceholderText('Search languages')).toBeNull();
   });

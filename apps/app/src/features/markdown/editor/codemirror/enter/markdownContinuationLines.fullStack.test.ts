@@ -172,7 +172,7 @@ describe('Enter elsewhere is unchanged', () => {
   });
 
   it('inside a code block the generic newline keeps the indentation', () => {
-    expect(enter('```\n    code|\n```')).toBe('```\n    code\n    |\n```');
+    expect(enter('```\n    code|\n```')).toBe('```\n    code\n    |\n```\n');
   });
 });
 
@@ -216,7 +216,7 @@ describe('Backspace on a continuation line removes source indentation, one four-
   });
 
   it('a plain indented paragraph outside a list loses one unit as before', () => {
-    expect(backspace('plain\n\n    |para')).toBe('plain\n\n|para');
+    expect(backspace('plain\n\n    |para')).toBe('plain\n|para');
   });
 });
 

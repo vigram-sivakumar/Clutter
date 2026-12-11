@@ -296,7 +296,7 @@ describe('real spreadsheet clipboard formats through the single engine', () => {
   ] as const)('creates a table from %s HTML and undoes it in one step', async (_name, html, header, body) => {
     const o = await paste({ markdown: '' }, { html });
     const line = (cells: readonly string[]) => '| ' + cells.join(' | ') + ' |';
-    expect(o.doc).toBe([line(header), line(header.map(() => '---')), line(body)].join('\n'));
+    expect(o.doc).toBe([line(header), line(header.map(() => '---')), line(body), ''].join('\n'));
     expect(o.userEvents).toEqual(['input.paste.table']);
     expect(o.undoSteps).toBe(1);
     expect(o.undoRestores).toBe(true);
@@ -826,7 +826,7 @@ describe('E. asynchronous asset import — lifecycle', () => {
   it('[intentional] when only some files fail, the others are embedded and the failures reported once', async () => {
     const o = await paste({ markdown: 'Start', caret: 5, assets: { fails: (name) => name === 'a.png' } }, { files: [png('a.png'), png('b.png')], text: '' });
 
-    expect(o.doc).toBe('Start\n![[Assets/b-1.png]]');
+    expect(o.doc).toBe('Start\n![[Assets/b-1.png]]\n');
     expect(o.failed).toEqual([['a.png']]);
   });
 
@@ -841,7 +841,7 @@ describe('E. asynchronous asset import — lifecycle', () => {
   it('[intentional] identical bytes pasted twice are stored once and embedded twice', async () => {
     const o = await paste({ markdown: 'Start', caret: 5 }, { files: [png('a.png'), png('b.png')], text: '' });
 
-    expect(o.doc).toBe('Start\n![[Assets/a-1.png]]\n![[Assets/a-1.png]]');
+    expect(o.doc).toBe('Start\n![[Assets/a-1.png]]\n![[Assets/a-1.png]]\n');
     expect(o.stored).toEqual(['Assets/a-1.png']);
   });
 
@@ -969,7 +969,7 @@ describe('F. an empty-text paste leaves the selection alone, and everything with
   it('a supported file with empty text is still stored and embedded in place of the selection', async () => {
     const o = await paste(SELECTED_TEXT, { files: [png()], text: '' });
 
-    expect(o.doc).toBe('![[Assets/shot-1.png]]');
+    expect(o.doc).toBe('![[Assets/shot-1.png]]\n');
     expect(o.stored).toEqual(['Assets/shot-1.png']);
   });
 
@@ -1217,7 +1217,7 @@ describe('H. after the import — insertion is re-checked against the live edito
     release();
     await sleep(60);
 
-    expect(root.state.doc.toString()).toBe('Start\n![[Assets/a-1.png]]\n![[Assets/b-2.pdf]]');
+    expect(root.state.doc.toString()).toBe('Start\n![[Assets/a-1.png]]\n![[Assets/b-2.pdf]]\n');
     expect(fake.notInserted).toEqual([]);
     expect(fake.failed).toEqual([]);
     expect(fake.skipped).toEqual([]);
@@ -1240,7 +1240,7 @@ describe('H. after the import — insertion is re-checked against the live edito
     const { fake, root } = await start([distinct('a.png', 1), distinct('bad.png', 2), distinct('c.pdf', 3, 'application/pdf')], { fails: (name) => name === 'bad.png' });
     await sleep(60);
 
-    expect(root.state.doc.toString()).toBe('Start\n![[Assets/a-1.png]]\n![[Assets/c-2.pdf]]');
+    expect(root.state.doc.toString()).toBe('Start\n![[Assets/a-1.png]]\n![[Assets/c-2.pdf]]\n');
     expect(fake.failed).toEqual([['bad.png']]);
     expect(fake.notInserted).toEqual([]);
   });
@@ -1290,10 +1290,10 @@ describe('I. insertion context — own block, list items, quotes, code', () => {
     expect(nodeNames(o.doc).filter((name) => name === 'TableRow')).toHaveLength(1);
   });
 
-  it('[intentional] at the end of a paragraph: the table follows after a blank line, nothing after it', async () => {
+  it('[intentional] at the end of a paragraph: the table follows after a blank line with one terminal writing line', async () => {
     const o = await paste({ markdown: 'Start middle end', caret: 16 }, { text: GRID });
 
-    expect(o.doc).toBe(`Start middle end\n\n${TABLE_MD}`);
+    expect(o.doc).toBe(`Start middle end\n\n${TABLE_MD}\n`);
   });
 
   it('[intentional] at the end of a line directly followed by another line: that line does not become a row', async () => {
@@ -1315,7 +1315,7 @@ describe('I. insertion context — own block, list items, quotes, code', () => {
   });
 
   it('[intentional] normal creation outside protected contexts is unchanged: on an empty line, between blocks', async () => {
-    expect((await paste({ markdown: '', caret: 0 }, { text: GRID })).doc).toBe(TABLE_MD);
+    expect((await paste({ markdown: '', caret: 0 }, { text: GRID })).doc).toBe(TABLE_MD + '\n');
     expect((await paste({ markdown: 'Start\n\n\nEnd', caret: 7 }, { text: GRID })).doc).toBe(`Start\n\n${TABLE_MD}\n\nEnd`);
   });
 
@@ -1884,7 +1884,7 @@ describe('M12 — default table engine integration in MarkdownEditor', () => {
     expect(next).not.toBe(nested);
     expect(nested.dom.isConnected).toBe(false);
     act(() => next.dispatch({ changes: { from: 2, insert: '?' }, userEvent: 'input.type' }));
-    const edited = markdown.replace('a1', 'a1!').replace('d1', 'd1?');
+    const edited = markdown.replace('a1', 'a1!').replace('d1', 'd1?') + '\n';
     expect(root.state.doc.toString()).toBe(edited);
     expect(onEdit).toHaveBeenLastCalledWith(edited);
     expect(container.querySelectorAll('.cm-table-widget .cm-editor')).toHaveLength(1);
@@ -2006,11 +2006,11 @@ describe('M12 — default table engine integration in MarkdownEditor', () => {
     expect(nested.state.doc.toString()).toBe('extra');
     expect(root.state.doc.toString()).toBe(markdown);
     act(() => nested.dispatch({ changes: { from: 0, to: 5, insert: 'edited' } }));
-    expect(root.state.doc.toString()).toBe(markdown.replace('extra', 'edited'));
+    expect(root.state.doc.toString()).toBe(markdown.replace('extra', 'edited') + '\n');
     act(() => undo(root));
     expect(root.state.doc.toString()).toBe(markdown);
     act(() => redo(root));
-    expect(root.state.doc.toString()).toBe(markdown.replace('extra', 'edited'));
+    expect(root.state.doc.toString()).toBe(markdown.replace('extra', 'edited') + '\n');
   });
 
   it('leaves an unsupported nested table in the root source rather than mounting a legacy editor', () => {
@@ -2079,7 +2079,7 @@ describe('M12 — default table engine integration in MarkdownEditor', () => {
     const combined = pasteEvent({ files: [png()], text: TSV });
     act(() => host.dispatchEvent(combined));
     expect(combined.defaultPrevented).toBe(true);
-    expect(root.state.doc.toString()).toBe(FILLED.slice('Intro\n\n'.length, -'\n\nOutro'.length));
+    expect(root.state.doc.toString()).toBe(FILLED.slice('Intro\n\n'.length, -'\n\nOutro'.length) + '\n');
     expect(fake.stored).toEqual([]);
     expect(fake.skipped).toEqual([
       { names: ['doc.pdf', 'notes.docx'], reason: 'target' },

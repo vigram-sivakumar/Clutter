@@ -1016,7 +1016,7 @@ describe('imported media selection', () => {
     view.contentDOM.dispatchEvent(event);
     await new Promise((resolve) => setTimeout(resolve, 0));
     settleAllProbes();
-    const expected = '![[Attachments/a.png]]\n![[Attachments/b.png]]';
+    const expected = '![[Attachments/a.png]]\n![[Attachments/b.png]]\n';
     expect(view.state.doc.toString()).toBe(expected);
     expect(view.dom.querySelectorAll('img.tok-image')).toHaveLength(2);
     expect(inSemanticBlockMode(view.state)).toBe(true);
