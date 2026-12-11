@@ -91,6 +91,8 @@ export function PdfOverlay({
       onClose={onClose}
       backdrop="tinted"
       className="pdf-overlay"
+      modal
+      aria-label={resource?.name || 'PDF viewer'}
     >
       {resource && url && (
         <PdfViewer

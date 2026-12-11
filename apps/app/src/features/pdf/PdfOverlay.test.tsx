@@ -97,6 +97,18 @@ describe('PdfOverlay', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('uses the shared modal boundary and prevents background focus', () => {
+    render(<><button>Background</button><PdfOverlay resource={resource} onClose={vi.fn()} resolveResourceUrl={(p) => p} /></>);
+    const dialog = screen.getByRole('dialog', { name: resource.name });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toContainElement(screen.getByTestId('fake-pdf-viewer'));
+    dialog.focus();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(dialog).toHaveFocus();
+    screen.getByText('Background').focus();
+    expect(dialog).toHaveFocus();
+  });
+
   it('does not render ImageOverlay-only markup — a separate, independent overlay mount', () => {
     render(
       <PdfOverlay resource={resource} onClose={vi.fn()} resolveResourceUrl={(p) => p} />

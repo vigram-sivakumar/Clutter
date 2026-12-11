@@ -21,34 +21,14 @@
   max-height: calc(100vh - 104px);
   object-fit: contain;
 }
-/* The More Actions control's real positioning context — portaled straight
-   to document.body (ImageOverlay.tsx), sibling to Overlay's own portal,
-   specifically to escape `.image-overlay__frame`'s image-sized box and
-   `.overlay__content--animated`'s permanent post-animation `transform`
-   (which would otherwise hijack a plain `position: fixed` on a nested
-   descendant — see ImageOverlay.tsx's own doc comment for the full
-   mechanism). Mirrors `Overlay.css`'s own `.overlay` box (`position:
-   fixed; inset: 0`, same `pointer-events: none` +
-   auto-on-the-interactive-child pattern `.overlay`/`.overlay__backdrop`
-   already establish) so this container's own top-right corner is always
-   the real viewport's top-right corner, independent of the image's size,
-   aspect ratio, or position.
-   `z-index` is deliberately ONE HIGHER than `--z-overlay`, not equal to
-   it: confirmed directly (real browser) that with an equal z-index, this
-   portal and `.overlay`'s own (both siblings under `document.body`, same
-   stacking context) fall back to plain DOM order to break the tie — this
-   portal's own `createPortal` call is evaluated as *part of* `Overlay`'s
-   own children, which commits before `Overlay`'s wrapping portal insertion
-   completes, so this element actually lands *before* `.overlay` in the
-   DOM, not after. That put `.overlay__backdrop` (same effective stacking
-   level, later in DOM within `.overlay`) visually and pointer-events-wise
-   on top of the button — clickable-looking but silently swallowed by the
-   backdrop's own `pointer-events: auto`. A strictly higher z-index removes
-   the dependency on that DOM-order tiebreak entirely. */
+/* Viewport positioning without leaving the modal's DOM or stacking context.
+   The slot is outside the animated content (which retains a transform),
+   inside the untransformed overlay surface. A local z-index sits above
+   the image, but cannot cover a later independent overlay. */
 .image-overlay__controls-viewport {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-overlay, 1000) + 1);
+  z-index: 1;
   pointer-events: none;
 }
 /* The More Actions control's own class — deliberately NOT `.cm-media-control`

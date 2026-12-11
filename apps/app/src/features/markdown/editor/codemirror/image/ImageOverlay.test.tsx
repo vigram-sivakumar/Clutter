@@ -309,40 +309,45 @@ describe('ImageOverlay', () => {
     });
 
     describe('top-right-of-viewport positioning', () => {
-      it('portals the control straight to document.body — a sibling of Overlay\'s own portal, not nested inside .image-overlay__frame', () => {
+      it('keeps viewport controls inside the modal surface but outside the animated image content', () => {
         render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
-
+        const dialog = screen.getByRole('dialog', { name: 'Hero image' });
         const button = screen.getByRole('button', { name: 'More actions' });
+        const controls = button.closest('.image-overlay__controls-viewport');
+        expect(dialog).toContainElement(button);
         expect(button.closest('.image-overlay__frame')).toBeNull();
-        expect(button.closest('.image-overlay__controls-viewport')).not.toBeNull();
-        expect(button.closest('.image-overlay__controls-viewport')?.parentElement).toBe(
-          document.body
-        );
+        expect(button.closest('.overlay__content')).toBeNull();
+        expect(controls?.parentElement).toBe(dialog);
+        expect(dialog).toHaveAttribute('aria-modal', 'true');
       });
 
-      it('regression: the controls-viewport\'s own z-index must be strictly higher than --z-overlay, never merely equal to it', () => {
-        // Equal was the original (buggy) value — confirmed directly (real
-        // browser) that with equal z-index, this portal and Overlay's own
-        // `.overlay` (both siblings under document.body, same stacking
-        // context) fall back to DOM insertion order to break the tie, and
-        // this portal's own createPortal call — evaluated as part of
-        // Overlay's children — actually lands *before* `.overlay` in the
-        // DOM, not after. That put `.overlay__backdrop` (pointer-events:
-        // auto, full-viewport) visually and pointer-events-wise on top of
-        // the button: it rendered, looked clickable, but every click was
-        // silently swallowed by the backdrop instead. A bare `/z-index\s*:
-        // \s*var\(--z-overlay/` regex (no exclusion) would still match the
-        // buggy equal-value form too, since it's a substring of the fixed
-        // `calc(var(--z-overlay, 1000) + 1)` form — this asserts the `calc(
-        // ... + 1)` wrapper specifically, not just the variable's presence.
+      it('keeps viewport positioning and local stacking without an independent global overlay z-index', () => {
         const css = readFileSync(join(__dirname, 'ImageOverlay.css'), 'utf8');
         const match = css.match(/\.image-overlay__controls-viewport\s*\{([^}]*)\}/);
-
-        expect(match, '.image-overlay__controls-viewport rule not found').not.toBeNull();
+        expect(match).not.toBeNull();
         const body = match![1]!;
+        expect(body).toMatch(/position\s*:\s*fixed\s*;/);
+        expect(body).toMatch(/inset\s*:\s*0\s*;/);
+        expect(body).toMatch(/z-index\s*:\s*1\s*;/);
+        expect(body).toMatch(/pointer-events\s*:\s*none\s*;/);
+        expect(body).not.toContain('--z-overlay');
+      });
 
-        expect(body).toMatch(/z-index\s*:\s*calc\(\s*var\(--z-overlay,\s*1000\)\s*\+\s*1\s*\)\s*;/);
-        expect(body).not.toMatch(/z-index\s*:\s*var\(--z-overlay,\s*1000\)\s*;/);
+      it('includes More actions in modal Tab navigation and prevents background focus', () => {
+        render(<><button>Background</button><ImageOverlay image={localImage} onClose={vi.fn()} /></>);
+        const dialog = screen.getByRole('dialog', { name: 'Hero image' });
+        const action = screen.getByRole('button', { name: 'More actions' });
+        dialog.focus();
+        fireEvent.keyDown(dialog, { key: 'Tab' });
+        expect(action).toHaveFocus();
+        fireEvent.keyDown(action, { key: 'Tab', shiftKey: true });
+        expect(action).toHaveFocus();
+        screen.getByText('Background').focus();
+        expect(action).toHaveFocus();
+        fireEvent.click(action);
+        expect(screen.getByRole('menu')).toHaveFocus();
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+        expect(action).toHaveFocus();
       });
     });
 

@@ -1,5 +1,4 @@
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
-import { createPortal } from 'react-dom';
 
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { Overlay } from '@components/overlay/Overlay';
@@ -103,42 +102,11 @@ export interface ImageOverlayProps {
  * when `open` is false, so there's nothing to gate here — matches how
  * `Dialog`/`Confirmation` consumers already use `Overlay` elsewhere.
  *
- * **More Actions control** (resource-action enhancement): positioned at the
- * *overlay's own* top-right corner — the viewport-fixed `.overlay` box
- * `Overlay` itself renders — never the image/frame's own top-right corner,
- * which would otherwise move with the image's own dimensions/aspect ratio
- * (a tall/narrow image would put the button close to a narrow edge, a wide
- * image somewhere else entirely). `.image-overlay__frame` is `position:
- * relative` but is deliberately *not* this control's containing block: it
- * shrink-wraps to the image's own natural size (`useOverlayCenteredPosition`
- * measures exactly that box to center it), and `Overlay.css`'s
- * `.overlay__content--animated` rule leaves a permanent, non-`none`
- * `transform` applied after its entrance animation completes (confirmed
- * directly — `animation-fill-mode` defaults to `forwards`-equivalent
- * retention of the final keyframe's `transform: translate(0, 0) scale(1)`,
- * which computes to `matrix(1, 0, 0, 1, 0, 0)`, not the keyword `none`),
- * which per the CSS spec makes `.overlay__content` a containing block for
- * any `position: fixed` descendant — so a plain `position: fixed` button
- * left inside `.image-overlay__frame` would still track the image-sized
- * box, not the true viewport, exactly the bug this fixes. Portaling
- * straight to `document.body` (sibling to `Overlay`'s own portal, not
- * nested inside it) is what actually escapes that containing block — its
- * own `.image-overlay__controls-viewport` wrapper mirrors `Overlay.css`'s
- * `.overlay` box exactly (`position: fixed; inset: 0`), so the button's
- * `top`/`right` are always relative to the real screen corner, regardless
- * of image size, aspect ratio, or viewport size. `Overlay`'s own submenu/
- * move-destination-picker positioning (inside `ImageOverlayMoreActions`)
- * is unaffected by this move — both already anchor via `anchorRef`'s real
- * measured `getBoundingClientRect()`, never DOM nesting.
- *
- * Rendered only when `image.resourceId` is present — the resource menu's
- * actions all act on a vault file, so an external URL with no resource behind
- * it never gets an empty one. (An image with no resource instead gets the same
- * menu adapted to a URL, when the caller supplies `remoteImageActions`.) And —
- * unlike the inline widget's hover-reveal control — always visible: no
- * opacity toggle, no `:hover`/`:focus-within` rule, since there is no
- * underlying document to accidentally engage the way CM6's own
- * reveal-on-engagement contract cares about.
+ * More Actions uses Overlay's viewportControls slot: a fixed viewport-sized
+ * container inside the untransformed surface, outside the animated image
+ * content. It stays top-right regardless of image geometry, participates
+ * in modal focus containment, and stacks beneath subsequent overlays.
+ * A local resource or a supplied remote capability exposes the same actions.
  */
 export function ImageOverlay({
   image,
@@ -163,21 +131,11 @@ export function ImageOverlay({
       onClose={onClose}
       backdrop="tinted"
       className="image-overlay"
-    >
-      {image && (
-        <div className="image-overlay__frame">
-          <img
-            key={JSON.stringify([image.url, image.resourceKey])}
-            src={mediaResourceRequestUrl(image.url, image.resourceKey)}
-            alt={image.alt}
-            className="image-overlay__img"
-          />
-        </div>
-      )}
-      {image &&
-        image.resourceId &&
-        createPortal(
-          <div className="image-overlay__controls-viewport">
+      modal
+      aria-label={image?.alt || 'Image viewer'}
+      viewportControls={image && (image.resourceId || remoteImageActions) ? (
+        <div className="image-overlay__controls-viewport">
+          {image.resourceId ? (
             <ImageOverlayMoreActions
               resourceId={image.resourceId}
               onArchiveResource={onArchiveResource}
@@ -192,21 +150,25 @@ export function ImageOverlay({
               onCreateFolder={onCreateFolder}
               onSetCoverImage={onSetCoverImage}
             />
-          </div>,
-          document.body
-        )}
-      {image &&
-        !image.resourceId &&
-        remoteImageActions &&
-        createPortal(
-          <div className="image-overlay__controls-viewport">
+          ) : remoteImageActions ? (
             <ImageOverlayMoreActions
               remote={{ url: image.url, actions: remoteImageActions }}
               onSetCoverImage={onSetCoverImage}
             />
-          </div>,
-          document.body
-        )}
+          ) : null}
+        </div>
+      ) : null}
+    >
+      {image && (
+        <div className="image-overlay__frame">
+          <img
+            key={JSON.stringify([image.url, image.resourceKey])}
+            src={mediaResourceRequestUrl(image.url, image.resourceKey)}
+            alt={image.alt}
+            className="image-overlay__img"
+          />
+        </div>
+      )}
     </Overlay>
   );
 }

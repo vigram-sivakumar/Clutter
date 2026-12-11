@@ -38,6 +38,10 @@ interface OverlayBaseProps {
   animate?: boolean;
   /** Contain keyboard focus within a modal surface; anchored menus remain non-modal. */
   modal?: boolean;
+  /** Accessible name for the modal surface. */
+  'aria-label'?: string;
+  /** Viewport-positioned controls outside the animated content, but inside its focus and stacking owner. */
+  viewportControls?: ReactNode;
 
   /**
    * When `false`, Escape and a backdrop click no longer call `onClose` —

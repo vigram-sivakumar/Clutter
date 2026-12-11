@@ -38,6 +38,8 @@ export function Overlay(props: OverlayProps) {
     dismissOnContextMenu = true,
     dragRegion = true,
     modal = false,
+    viewportControls,
+    'aria-label': ariaLabel,
   } = props;
 
   const isCentered = props.position === 'centered';
@@ -175,6 +177,7 @@ export function Overlay(props: OverlayProps) {
         data-overlay-modal={modal ? '' : undefined}
         role={modal ? 'dialog' : undefined}
         aria-modal={modal ? true : undefined}
+        aria-label={modal ? ariaLabel : undefined}
         style={{
           top: overlayLayout.top,
           bottom: overlayLayout.bottom,
@@ -196,6 +199,7 @@ export function Overlay(props: OverlayProps) {
         >
           {children}
         </div>
+        {viewportControls}
       </div>
     </div>,
     document.body
