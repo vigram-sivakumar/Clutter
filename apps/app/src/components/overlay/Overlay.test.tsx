@@ -967,9 +967,32 @@ describe('Overlay — a right-click while open dismisses it', () => {
     expect(closeParent).not.toHaveBeenCalled();
     expect(closeChild).not.toHaveBeenCalled();
 
-    // The exception applies only to a text field inside an overlay.
+    // Only the top layer may consume the same right-click.
     expect(rightClick(document.body).defaultPrevented).toBe(true);
-    expect(closeParent).toHaveBeenCalled();
+    expect(closeChild).toHaveBeenCalledTimes(1);
+    expect(closeParent).not.toHaveBeenCalled();
+  });
+
+  it('does not let an older backdrop or Escape dismiss a parent behind a non-dismissible child', () => {
+    const closeParent = vi.fn();
+    const closeChild = vi.fn();
+    function Nested() {
+      const [child, setChild] = useState(false);
+      return <Overlay position="centered" open onClose={closeParent}>
+        <button onClick={() => setChild(true)}>Open blocking child</button>
+        <Overlay position="centered" open={child} dismissible={false} modal onClose={closeChild}>
+          <button>Blocking child</button>
+        </Overlay>
+      </Overlay>;
+    }
+    render(<Nested />);
+    fireEvent.click(screen.getByText('Open blocking child'));
+    const parentBackdrop = screen.getByText('Open blocking child').closest('.overlay')!.querySelector('.overlay__backdrop')!;
+    fireEvent.click(parentBackdrop);
+    fireEvent.keyDown(screen.getByText('Blocking child'), { key: 'Escape' });
+    rightClick(document.body);
+    expect(closeParent).not.toHaveBeenCalled();
+    expect(closeChild).not.toHaveBeenCalled();
   });
 
   it('adds no listener while nothing is open', () => {

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppIcon } from '@shared/icon';
 
+import { Dialog } from '../dialog/Dialog';
 import { OverflowMenu } from './OverflowMenu';
 import type { OverflowMenuItemConfig } from './OverflowMenu';
 
@@ -276,6 +277,32 @@ describe('OverflowMenu', () => {
     });
   });
 
+  it('hands focus to a dialog opened by the menu instead of restoring the closing menu trigger', () => {
+    function Example() {
+      const [menuOpen, setMenuOpen] = useState(false);
+      const [dialogOpen, setDialogOpen] = useState(false);
+      const triggerRef = useRef<HTMLButtonElement>(null);
+      return <><OverflowMenu items={[{ id: 'confirm', label: 'Confirm action' }]}
+        open={menuOpen} onOpenChange={setMenuOpen} onSelect={() => setDialogOpen(true)} triggerRef={triggerRef} />
+        <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} returnFocusRef={triggerRef}>
+          <button data-overlay-default-action="">Confirm</button>
+        </Dialog></>;
+    }
+    render(<Example />);
+    const trigger = screen.getByRole('button');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    const confirm = screen.getByText('Confirm');
+    expect(document.activeElement).toBe(confirm);
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+
   describe('submenu', () => {
     const itemsWithSubmenu: OverflowMenuItemConfig[] = [
       { id: 'rename', label: 'Rename', icon: 'notePencil' },
@@ -389,6 +416,18 @@ describe('OverflowMenu', () => {
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByText('Rename')).not.toBeInTheDocument();
+    });
+
+    it('Tab exits the entire menu chain and advances from the trigger', () => {
+      render(<><Harness onSelect={vi.fn()} itemsOverride={itemsWithSubmenu} /><button>Next control</button></>);
+      const trigger = screen.getAllByRole('button')[0]!;
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
+      fireEvent.mouseEnter(screen.getByText('Copy path'));
+      const submenu = screen.getByText('From vault').closest('[role="menu"]')!;
+      fireEvent.keyDown(submenu, { key: 'Tab' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(screen.getByText('Next control'));
     });
 
     it('opening the submenu does not move keyboard ownership to whatever is behind the menu — focus stays inside the menu system', () => {

@@ -3,6 +3,10 @@ import type { MutableRefObject, RefObject } from 'react';
 
 interface UseOverlayFocusOptions {
   open: boolean;
+  modal?: boolean;
+  portalRef?: RefObject<HTMLElement>;
+  mayRestoreFocus?: (target: HTMLElement) => boolean;
+  repairRemainingFocus?: () => void;
   returnFocusRef?: RefObject<HTMLElement>;
   /**
    * Set `.current = true` right before the state change that closes the
@@ -54,6 +58,10 @@ export function wasKeyboardOverlayInput(): boolean {
 
 export function useOverlayFocus({
   open,
+  modal = false,
+  portalRef,
+  mayRestoreFocus,
+  repairRemainingFocus,
   returnFocusRef,
   suppressReturnFocusRef,
 }: UseOverlayFocusOptions) {
@@ -63,6 +71,8 @@ export function useOverlayFocus({
   // its trigger when it closes, so no keyboard-style focus ring is drawn around a button the user only clicked.
   const openedByRef = useRef<InputModality>('keyboard');
   const openingFocusRef = useRef<Element | null>(null);
+  const latest = useRef({ modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, suppressReturnFocusRef });
+  latest.current = { modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, suppressReturnFocusRef };
   useLayoutEffect(() => {
     if (open) {
       openedByRef.current = lastInputModality;
@@ -70,30 +80,52 @@ export function useOverlayFocus({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (wasOpen.current && !open) {
-      if (suppressReturnFocusRef?.current) {
-        suppressReturnFocusRef.current = false;
-      } else {
-        const target = returnFocusRef?.current;
-        // A text field keeps getting focus back (typing carries on); a control only when the overlay was
-        // opened AND closed from the keyboard (where the focus indicator is the right feedback).
-        const isTextEntry = target?.matches?.('input, textarea, [contenteditable="true"]') ?? false;
-        const keyboardInteraction = openedByRef.current === 'keyboard' && lastInputModality === 'keyboard';
-        if (target?.isConnected && (keyboardInteraction || isTextEntry)) {
-          const doc = target.ownerDocument;
-          const active = doc.activeElement;
-          // Closing removes the portal before this effect. A newly focused,
-          // connected control is a newer ownership decision, not lost focus.
-          // Preserve explicit return when focus stayed at its opening owner
-          // or fell back to the document.
-          const newerOwner = active !== null && active !== doc.body &&
-            active !== doc.documentElement && active !== openingFocusRef.current;
-          if (active !== target && !newerOwner) target.focus();
-        }
-      }
+  // One restoration path for controlled close and unmount. Respect explicit
+  // null return targets (Search navigation), and never steal newer focus.
+  const restore = useRef(() => {
+    const options = latest.current;
+    if (options.suppressReturnFocusRef?.current) {
+      options.suppressReturnFocusRef.current = false;
+      return;
     }
+    const opening = openingFocusRef.current;
+    const target = options.returnFocusRef
+      ? options.returnFocusRef.current
+      : options.modal && opening instanceof HTMLElement ? opening : null;
+    const keyboardInteraction = openedByRef.current === 'keyboard' && lastInputModality === 'keyboard';
+    const isTextEntry = target?.matches('input, textarea, [contenteditable="true"]') ?? false;
+    // Modal keyboard navigation may begin after pointer opening. Restore
+    // on keyboard close for modals; retain anchored overlay modality rules.
+    if (target?.isConnected && (keyboardInteraction || isTextEntry ||
+        (options.modal && lastInputModality === 'keyboard')) &&
+        (options.mayRestoreFocus?.(target) ?? true)) {
+      const doc = target.ownerDocument;
+      const active = doc.activeElement;
+      const newerOwner = active !== null && active !== doc.body &&
+        active !== doc.documentElement && active !== opening;
+      if (active !== target && !newerOwner) target.focus({ preventScroll: true });
+    }
+    options.repairRemainingFocus?.();
+  });
 
+  useEffect(() => {
+    if (wasOpen.current && !open) restore.current();
     wasOpen.current = open;
-  }, [open, returnFocusRef, suppressReturnFocusRef]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const portal = portalRef?.current;
+    return () => {
+      // Actual unmount removes the portal; StrictMode's effect replay
+      // keeps it connected. The controlled-close effect runs synchronously
+      // and clears wasOpen before this deferred unmount fallback.
+      queueMicrotask(() => {
+        if (portal && !portal.isConnected && wasOpen.current && !latest.current.portalRef?.current) {
+          wasOpen.current = false;
+          restore.current();
+        }
+      });
+    };
+  }, [open, portalRef]);
 }

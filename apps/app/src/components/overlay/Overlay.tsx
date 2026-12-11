@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { TauriDragStrip } from '../tauri-drag-strip/TauriDragStrip';
 import type { OverlayProps } from './Overlay.types';
-import { useEscape } from './hooks/useEscape';
+import { useEscape, mayRestoreOverlayFocus, ownsOverlayBackdrop, repairRemainingModalFocus } from './hooks/useEscape';
 import { useOverlayPosition } from './hooks/useOverlayPosition';
 import { useOverlayCenteredPosition } from './hooks/useOverlayCenteredPosition';
 import { useOverlayFocus } from './hooks/useOverlayFocus';
@@ -65,33 +65,15 @@ export function Overlay(props: OverlayProps) {
     open,
     onClose,
     dismissible,
+    dismissOnContextMenu,
+    hasBackdrop: backdrop !== false,
+    anchorRef: isCentered ? undefined : props.anchorRef,
+    returnFocusRef: focusRestoreRef,
     modal,
     portalRef,
     surfaceRef,
     blocksBackgroundEscape: isCentered && backdrop !== false,
   });
-
-  // Capture phase on the document: it runs before any row's or card's own `contextmenu` handler, and
-  // stopping the event there is what keeps a second menu from opening in the same interaction.
-  useEffect(() => {
-    if (!open || !dismissible || !dismissOnContextMenu) {
-      return;
-    }
-    const dismiss = (event: Event) => {
-      // A text field inside an overlay keeps its native menu (copy, paste…).
-      // Nested overlays are portalled siblings; an ancestor's document listener
-      // must not dismiss the parent while a child overlay's field is right-clicked.
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('.overlay__surface') && target.closest('input, textarea, [contenteditable="true"]')) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener('contextmenu', dismiss, true);
-    return () => document.removeEventListener('contextmenu', dismiss, true);
-  }, [open, dismissible, dismissOnContextMenu, onClose]);
 
   // Register before Menu's passive autofocus and any child pointer
   // event. Keep the initial owner through widget rebuilds until close.
@@ -105,6 +87,10 @@ export function Overlay(props: OverlayProps) {
 
   useOverlayFocus({
     open,
+    modal,
+    portalRef,
+    mayRestoreFocus: mayRestoreOverlayFocus,
+    repairRemainingFocus: repairRemainingModalFocus,
     returnFocusRef: focusRestoreRef,
     suppressReturnFocusRef,
   });
@@ -156,7 +142,7 @@ export function Overlay(props: OverlayProps) {
             const press = pressRef.current;
             pressRef.current = null;
             if (!press && !isInDragRegion(event.target)) {
-              if (dismissible) {
+              if (dismissible && ownsOverlayBackdrop(portalRef.current)) {
                 onClose();
               }
               return;
@@ -166,7 +152,7 @@ export function Overlay(props: OverlayProps) {
             const moved =
               press !== null &&
               Math.hypot(event.screenX - press.screenX, event.screenY - press.screenY) > DRAG_MOVE_THRESHOLD_PX;
-            if (!dismissible || moved || event.detail >= 2) {
+            if (!dismissible || !ownsOverlayBackdrop(portalRef.current) || moved || event.detail >= 2) {
               return;
             }
             // The first click of a double-click is indistinguishable from a single click, so dismissal waits out the
@@ -174,7 +160,7 @@ export function Overlay(props: OverlayProps) {
             clearDragRegionDismissal();
             dragRegionDismissTimerRef.current = setTimeout(() => {
               dragRegionDismissTimerRef.current = null;
-              onCloseRef.current();
+              if (ownsOverlayBackdrop(portalRef.current)) onCloseRef.current();
             }, DOUBLE_CLICK_WINDOW_MS);
           }}
         >

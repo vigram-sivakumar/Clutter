@@ -352,4 +352,41 @@ describe('Dialog', () => {
     expect(parentAction).not.toHaveBeenCalled();
   });
 
+  it('returns to the surviving parent dialog after a nested dialog closes without an explicit return ref', () => {
+    function Nested() {
+      const [child, setChild] = useState(false);
+      return <Dialog open onClose={vi.fn()}>
+        <button onClick={() => setChild(true)}>Open nested dialog</button>
+        <Dialog open={child} onClose={() => setChild(false)}><button>Nested action</button></Dialog>
+      </Dialog>;
+    }
+    render(<Nested />);
+    const trigger = screen.getByText('Open nested dialog');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const child = screen.getByText('Nested action');
+    child.focus();
+    fireEvent.keyDown(child, { key: 'Escape' });
+    expect(screen.queryByText('Nested action')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('restores an opening control when a keyboard-opened modal unmounts', async () => {
+    function Example() {
+      const [open, setOpen] = useState(false);
+      return <><button onClick={() => setOpen(true)}>Open</button>
+        {open && <Dialog open onClose={() => setOpen(false)}><button>Dismiss</button></Dialog>}
+      </>;
+    }
+    render(<Example />);
+    const trigger = screen.getByText('Open');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const dismiss = screen.getByText('Dismiss');
+    dismiss.focus();
+    fireEvent.keyDown(dismiss, { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
 });
