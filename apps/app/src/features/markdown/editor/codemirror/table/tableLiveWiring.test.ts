@@ -1067,6 +1067,28 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     expect(view.state.doc.toString()).toBe(cleared);
     expect(selected(view)).toEqual(['1,0','1,1']);
   });
+  it('does not restore a grid selection or take focus when another editor owns focus during replay', () => {
+    const view = mount(doc, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    selectRange(view);
+    fire(host(view, 1, 0), 'cut');
+    const changed = view.state.doc.toString();
+    expect(changed).not.toBe(doc);
+    const other = mount(doc, false);
+    selectRange(other);
+    const focused = document.activeElement;
+    expect(other.dom.contains(focused)).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(selected(view)).toEqual([]);
+    expect(document.activeElement).toBe(focused);
+    expect(selected(other)).toEqual(['1,0', '1,1']);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(changed);
+    expect(selected(view)).toEqual([]);
+    expect(document.activeElement).toBe(focused);
+  });
+
   it('does not clear selected cells when the primary clipboard write throws', () => {
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });

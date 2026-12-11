@@ -1045,11 +1045,16 @@ export class TableCellEditor {
   }
 
   /** A newer external focus acquisition must win over a replay bookmark.
-   * Body/root are valid transient targets during widget reconciliation. */
+   * Body/root are valid transient targets during widget reconciliation.
+   * An old cell host can also remain focused after sync closes its logical
+   * interaction. Check ownership by the live projection, not the discarded
+   * selection bookmark. This does not widen native history key routing. */
   private mayRestoreHistoryFocus(): boolean {
     const active = this.root.root.activeElement;
+    const widget = active instanceof Element
+      ? active.closest('.cm-table-widget[data-table-engine-cells="true"]') : null;
     return active === this.root.contentDOM || active === this.root.dom.ownerDocument.body ||
-      this.ownsHistoryTarget(active);
+      widget?.closest('.cm-editor') === this.root.dom;
   }
 
   /** Run after CM6 reconciles its block widgets, not during plugin update.
