@@ -7,7 +7,7 @@ vi.hoisted(() => {
 
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { insertNewlineAndIndent } from '@codemirror/commands';
+import { insertNewlineAndIndent, redo, undo } from '@codemirror/commands';
 import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree, indentUnit } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
@@ -237,17 +237,29 @@ describe('one-press blockquote exit — the complete interaction', () => {
     expect(snapshot(view).quoteLines).toBe('Q---');
   });
 
-  it('Backspace on the sole writing destination retains the protected separator', () => {
+  it('Backspace on the sole writing destination returns to the quote and consumes the obsolete separator', () => {
     const view = mountFull('> a');
     enter(view);
     enter(view);
     expect(view.state.doc.toString()).toBe('> a\n\n');
+    expect(view.state.selection.main.head).toBe('> a\n\n'.length);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
 
     view.focus();
     backspace(view);
 
+    expect(view.state.doc.toString()).toBe('> a');
+    expect(view.state.selection.main.head).toBe('> a'.length);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(blocks(view.state.doc.toString())).toBe('Blockquote');
+    expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('> a\n\n');
     expect(view.state.selection.main.head).toBe('> a\n\n'.length);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> a');
+    expect(view.state.selection.main.head).toBe('> a'.length);
   });
 });
 

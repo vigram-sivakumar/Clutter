@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { structuralExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
 import { markdownEnterCommand } from './markdownEnterKeymap';
 
 /**
@@ -16,14 +17,14 @@ import { markdownEnterCommand } from './markdownEnterKeymap';
  * see. `_` stands for a trailing space, which would otherwise be invisible
  * (and stripped by editors) in these fixtures.
  */
-function parse(source: string): EditorState {
+function parse(source: string, rootAdmission = false): EditorState {
   const doc = source.replace(/_/g, ' ');
   const pos = doc.indexOf('|');
   const text = doc.slice(0, pos) + doc.slice(pos + 1);
   const state = EditorState.create({
     doc: text,
     selection: EditorSelection.cursor(pos),
-    extensions: [markdownLanguageExtension()],
+    extensions: [markdownLanguageExtension(), ...(rootAdmission ? [structuralExitLineAdmission] : [])],
   });
   ensureSyntaxTree(state, text.length, 5000);
   return state;
@@ -69,8 +70,8 @@ function pressEnter(state: EditorState): {
 }
 
 /** Presses Enter `times` times, returning the rendered document each press. */
-function pressEnterTimes(source: string, times: number): string[] {
-  let state = parse(source);
+function pressEnterTimes(source: string, times: number, rootAdmission = false): string[] {
+  let state = parse(source, rootAdmission);
   const steps: string[] = [];
   for (let i = 0; i < times; i += 1) {
     state = pressEnter(state).state;
@@ -145,17 +146,20 @@ describe('markdownEnterCommand', () => {
     });
   });
 
+  // Quote exit now emits marker deletion; the production root admission
+  // owns the structural separator. Keep the exact end-to-end source
+  // assertions, with that actual filter installed in these state fixtures.
   describe('empty blockquote continuation removes one quote level', () => {
     it('leaves a blank line, then a normal line, below a single-level quote', () => {
       // The blank line is what ends the quote: text typed straight after `> Text` would be a lazy continuation of it.
-      expect(pressEnterTimes('> Text|', 2)).toEqual([
+      expect(pressEnterTimes('> Text|', 2, true)).toEqual([
         '> Text\n> |',
         '> Text\n\n|',
       ]);
     });
 
     it('unwinds a nested quote one level per press', () => {
-      expect(pressEnterTimes('>> Text|', 3)).toEqual([
+      expect(pressEnterTimes('>> Text|', 3, true)).toEqual([
         '>> Text\n>> |',
         '>> Text\n>\n>|',
         '>> Text\n>\n\n|',
@@ -163,7 +167,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('unwinds a triple-nested quote one level per press', () => {
-      expect(pressEnterTimes('>>> Text|', 4)).toEqual([
+      expect(pressEnterTimes('>>> Text|', 4, true)).toEqual([
         '>>> Text\n>>> |',
         '>>> Text\n>>\n>>|',
         '>>> Text\n>>\n>|',
@@ -174,7 +178,7 @@ describe('markdownEnterCommand', () => {
 
   describe('quote + list unwinds the list level before the quote level', () => {
     it('drops the bullet, then the quote', () => {
-      expect(pressEnterTimes('> - Text|', 3)).toEqual([
+      expect(pressEnterTimes('> - Text|', 3, true)).toEqual([
         '> - Text\n> - |',
         '> - Text\n> |',
         '> - Text\n\n|',
@@ -182,7 +186,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('drops the ordered marker, then the quote', () => {
-      expect(pressEnterTimes('> 1. Text|', 3)).toEqual([
+      expect(pressEnterTimes('> 1. Text|', 3, true)).toEqual([
         '> 1. Text\n> 2. |',
         '> 1. Text\n> |',
         '> 1. Text\n\n|',
@@ -190,7 +194,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('drops the bullet, then one quote level at a time', () => {
-      expect(pressEnterTimes('>> - Text|', 4)).toEqual([
+      expect(pressEnterTimes('>> - Text|', 4, true)).toEqual([
         '>> - Text\n>> - |',
         '>> - Text\n>> |',
         '>> - Text\n>\n>|',
