@@ -3,7 +3,7 @@ import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import { findEmbedAt } from './embedEngagement';
-import { normalizeEmbedInsertion } from './embedBlockBoundaries';
+import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 import { wikiLinkRow } from '../wikilink/wikiLinkCompletionRow';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
@@ -52,7 +52,7 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
   const original = state.changes({ from, to, insert });
   const originalStart = existing?.from ?? from;
   const provisionalEnd = existing ? existing.to + insert.length - (to - from) : from + insert.length;
-  const normalized = normalizeEmbedInsertion(state, original);
+  const normalized = normalizeStructuralInsertion(state, original);
   let changes = normalized.changes;
   const embedStart = normalized.boundaries.mapPos(original.mapPos(originalStart, -1), 1);
   const embedEnd = normalized.boundaries.mapPos(provisionalEnd, -1);

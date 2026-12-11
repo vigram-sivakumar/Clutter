@@ -38,7 +38,7 @@ import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/
 import { axisSelectionSpan } from './codemirror/table-engine/tableInteraction';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/tableHandleMenuSync';
 import { isolateHistory } from '@codemirror/commands';
-import { planImportedEmbedBoundaries } from './codemirror/embed/embedBlockBoundaries';
+import { planStructuralNormalization } from './codemirror/blockOwnership/structuralNormalization';
 import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
@@ -1749,7 +1749,7 @@ export const MarkdownEditor = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingReveal]);
 
-  // On opening an editable note, admit imported mixed media through the
+  // On opening an editable note, admit imported structural boundaries through the
   // normal root edit/history/session path, after restoring any reveal.
   // The microtask is cancelled by a synthetic StrictMode cleanup or a
   // note switch. Never overwrite a newer document or echo external sync.
@@ -1761,8 +1761,8 @@ export const MarkdownEditor = forwardRef<
     queueMicrotask(() => {
       if (cancelled || viewRef.current !== view || view.state.doc !== opened ||
           view.state.readOnly || !onEditRef.current || !(canEditRef.current?.() ?? true)) return;
-      const changes = planImportedEmbedBoundaries(view.state);
-      if (!changes.empty) view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.normalize.embeds' });
+      const changes = planStructuralNormalization(view.state, null);
+      if (!changes.empty) view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.normalize.structure' });
     });
     return () => { cancelled = true; };
     // Same actual note-open lifecycle as the editor mount, not a prop-sync normalizer.

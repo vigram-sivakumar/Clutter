@@ -1,6 +1,6 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { ensureSyntaxTree, language } from '@codemirror/language';
-import { EditorState, type ChangeSet, type Extension, type Line } from '@codemirror/state';
+import type { EditorState, ChangeSet, Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
 import { scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
@@ -11,7 +11,6 @@ import { listItemMarker, isListItemNode } from '../blockOwnership/listMarkerSour
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 
-import { externalSync } from '../externalMarkdownSync';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 type LinePolicy =
@@ -326,42 +325,3 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet 
   return state.changes([...edits.values()].sort((a, b) => a.from - b.from || a.to - b.to));
 }
 
-/** An explicit opening edit uses precisely the existing media planner.
- * Passive views and external reconciliation never invoke this entry. */
-export function planImportedEmbedBoundaries(state: EditorState): ChangeSet {
-  return state.readOnly ? state.changes([]) : planEmbedBlockBoundaries(state, null);
-}
-
-/** Completion/import producers need the final positions before constructing
- * their existing occurrence-selection effects. Compose the same boundary
- * plan into their original change set; never dispatch a scratch state. */
-export function normalizeEmbedInsertion(state: EditorState, changes: ChangeSet) {
-  const provisional = state.update({ changes, filter: false }).state;
-  const boundaries = planEmbedBlockBoundaries(provisional, changes);
-  return { provisional, boundaries, changes: changes.compose(boundaries) };
-}
-
-/** Native typing, text paste, formatting and deletion use the same plan in one root CM6
- * transaction. Initial state construction stays pure; no filter for external sync, undo/redo or
- * in-progress IME composition. Explicit insertion producers already plan
- * their boundaries before creating post-change effects. */
-export function embedBlockBoundaryNormalization(): Extension {
-  return EditorState.transactionFilter.of(tr => {
-    if (!tr.docChanged || tr.startState.readOnly || tr.annotation(externalSync) === true ||
-        tr.isUserEvent('input.type.compose') ||
-        !(tr.isUserEvent('input') || tr.isUserEvent('delete'))) return tr;
-    let spaceExit: number | undefined;
-    if (tr.isUserEvent('input.type') && tr.startState.selection.ranges.length === 1 &&
-        tr.startState.selection.main.empty && tr.newSelection.main.empty) {
-      let count = 0;
-      tr.changes.iterChanges((fromA, toA, _fromB, toB, inserted) => {
-        count++;
-        if (fromA === toA && fromA === tr.startState.selection.main.head &&
-            inserted.toString() === ' ' && tr.newSelection.main.head === toB) spaceExit = toB;
-      });
-      if (count !== 1) spaceExit = undefined;
-    }
-    const changes = planEmbedBlockBoundaries(tr.state, tr.changes, spaceExit);
-    return changes.empty ? tr : [tr, { changes, sequential: true }];
-  });
-}

@@ -2,7 +2,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection, Transaction, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
-import { normalizeEmbedInsertion } from '../embed/embedBlockBoundaries';
+import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { preservesUnselectedBlocks } from '../semanticBlockSelection/semanticBlockOperations';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
@@ -64,7 +64,7 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
   }
   const text = leading + body + trailing;
   const original = state.changes({ ...at, insert: text });
-  const normalized = inTable ? null : normalizeEmbedInsertion(state, original);
+  const normalized = inTable ? null : normalizeStructuralInsertion(state, original);
   const changes = normalized?.changes ?? original;
   const map = (pos: number, assoc: -1 | 1) => normalized?.boundaries.mapPos(pos, assoc) ?? pos;
   const selection = EditorSelection.cursor(map(at.from + leading.length + body.length, -1));

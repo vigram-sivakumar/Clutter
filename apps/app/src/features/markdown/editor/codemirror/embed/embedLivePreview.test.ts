@@ -12,7 +12,7 @@ import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPr
 import { getImageUiState, presentationOnlyEdit, setImageUiState } from '../image/imageUiState';
 import { findAllTables } from '../table/tableGeometry';
 import { embedLivePreview } from './embedLivePreview';
-import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
+import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
 import { blockRangeSelection } from '../blockRangeSelection';
 import { embedCompletionSource } from './embedCompletionSource';
 import { embedAutocomplete } from './embedAutocomplete';
@@ -90,7 +90,7 @@ function mountView(
     extensions: [
       history(),
       markdownLanguageExtension(),
-      embedBlockBoundaryNormalization(),
+      structuralBlockNormalization(),
       blockRangeSelection(),
       embedLivePreview({
         hostPageId: 'test-host-page',

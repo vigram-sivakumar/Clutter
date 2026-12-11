@@ -7,7 +7,7 @@ import { EditorView } from '@codemirror/view';
 import { history, undo, redo, isolateHistory } from '@codemirror/commands';
 import { CompletionContext, completionStatus, currentCompletions, startCompletion, type CompletionResult } from '@codemirror/autocomplete';
 import { semanticCompletionExtensions } from '../completion';
-import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
+import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
 import { embedCompletionSource } from './embedCompletionSource';
 import { foldable, foldEffect, foldState, forceParsing } from '@codemirror/language';
 
@@ -187,7 +187,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     const view = mountView(source, resolverFor({
       'Backlog/Bugs#Heading 3': { status: 'resolved', pageId: 'bugs', title: 'Bugs', markdown: '### Heading 3\nBody.', icon: 'note', emoji: null },
     }), { extensions: [
-      embedBlockBoundaryNormalization(),
+      structuralBlockNormalization(),
       semanticCompletionExtensions({
         getEmbedSuggestions: () => () => [],
         getHeadingSuggestions: () => () => [{ kind: 'heading', heading: 'Heading 3', level: 3 }],

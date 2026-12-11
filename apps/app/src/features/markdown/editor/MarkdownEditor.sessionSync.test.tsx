@@ -287,3 +287,18 @@ describe('editable note opening normalisation', () => {
     expect(session.currentRevision.markdown).toBe('External ![[Other]] text');
   });
 });
+
+
+it('normalises quotes, tables and embeds on opening through one session edit', async () => {
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const source = '![[Attachments/Pasted image 2.png]]\n> Quote\nParagraph\n\n# Heading\n' + table + '\nBefore ![[Other]] After';
+  const expected = '![[Attachments/Pasted image 2.png]]\n> Quote\n\nParagraph\n\n# Heading\n\n' + table + '\n\nBefore\n![[Other]]\nAfter';
+  const { session, view, onEdit } = mount(source);
+  await act(async () => {});
+  expect(view.state.doc.toString()).toBe(expected);
+  expect(session.currentRevision.markdown).toBe(expected);
+  expect(onEdit).toHaveBeenCalledTimes(1);
+  expect(undoDepth(view.state)).toBe(1);
+  act(() => { undo(view); });
+  expect(session.currentRevision.markdown).toBe(source);
+});

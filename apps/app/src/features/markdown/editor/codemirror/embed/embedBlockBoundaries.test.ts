@@ -5,7 +5,7 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import type { SyntaxNode } from '@lezer/common';
 import * as languageSupport from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { embedBlockBoundaryNormalization, normalizeEmbedInsertion, planImportedEmbedBoundaries } from './embedBlockBoundaries';
+import { structuralBlockNormalization, normalizeStructuralInsertion, planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 
 // ESM namespace properties are immutable. Preserve the real language
 // module and intercept only the budgeted query in the controlled test.
@@ -15,7 +15,7 @@ vi.mock('@codemirror/language', async importOriginal => {
 });
 
 function state(doc = '') {
-  return EditorState.create({ doc, extensions: [markdownLanguageExtension(), embedBlockBoundaryNormalization()] });
+  return EditorState.create({ doc, extensions: [markdownLanguageExtension(), structuralBlockNormalization()] });
 }
 
 describe('standalone embed boundaries', () => {
@@ -123,7 +123,7 @@ describe('standalone embed boundaries', () => {
     ['# ![[Note]] #', '# Note #\n![[Note]]'],
     ['- [ ] Task\n# Heading ![[Note]]', '- [ ] Task\n# Heading\n![[Note]]'],
     ['> Quote ![[Note]] text', '> Quote\n\n![[Note]]\n\n> text'],
-    ['" Quote ![[Note]] text', '" Quote\n![[Note]]\n" text'],
+    ['" Quote ![[Note]] text', '" Quote\n\n![[Note]]\n" text'],
     ['>> Quote ![[Note]] text', '>> Quote\n\n![[Note]]\n\n>> text'],
     ['> Quote\nLazy ![[Note]] text', '> Quote\n> Lazy\n\n![[Note]]\n\n> text'],
     ['> Quote ![[Note]]\nLazy', '> Quote\n\n![[Note]]\n\n> Lazy'],
@@ -136,7 +136,7 @@ describe('standalone embed boundaries', () => {
       expect(tr.newDoc.toString()).toBe(expected);
     }
     const s = state();
-    const result = normalizeEmbedInsertion(s, s.changes({ from: 0, insert: input }));
+    const result = normalizeStructuralInsertion(s, s.changes({ from: 0, insert: input }));
     expect(result.changes.apply(s.doc).toString()).toBe(expected);
     const source = result.provisional.doc.toString();
     for (const raw of source.matchAll(/!\[\[[^\n]*?\]\]/g)) {
@@ -148,7 +148,7 @@ describe('standalone embed boundaries', () => {
   });
 
   it('uses the configured emoji list grammar and preserves its marker', () => {
-    const s = EditorState.create({ doc: '', extensions: [markdownLanguageExtension({ emojiLists: true }), embedBlockBoundaryNormalization()] });
+    const s = EditorState.create({ doc: '', extensions: [markdownLanguageExtension({ emojiLists: true }), structuralBlockNormalization()] });
     expect(s.update({ changes: { from: 0, insert: '🍎 Item ![[Note]] text' }, userEvent: 'input.type' }).newDoc.toString())
       .toBe('🍎 Item text\n![[Note]]');
   });
@@ -243,7 +243,7 @@ describe('standalone embed boundaries', () => {
   it('keeps insertion and both boundary edits in one change set', () => {
     const s = state('before after');
     const insert = '![[Note]]';
-    const result = normalizeEmbedInsertion(s, s.changes({ from: 7, insert }));
+    const result = normalizeStructuralInsertion(s, s.changes({ from: 7, insert }));
     expect(result.changes.apply(s.doc).toString()).toBe('before\n![[Note]]\nafter');
     expect(result.boundaries.mapPos(7, 1)).toBe(7);
     expect(result.boundaries.mapPos(7 + insert.length, -1)).toBe(7 + insert.length);
@@ -284,15 +284,15 @@ describe('editable note import and formatting activation', () => {
   it('normalises all eligible mixed lines once and preserves literal code', () => {
     const source = 'Before ![[One]] After\n\n`![[Literal]]`\n\nMore ![[Two]] text';
     const before = state(source);
-    const changes = planImportedEmbedBoundaries(before);
+    const changes = planStructuralNormalization(before, null);
     const after = before.update({ changes, filter: false }).state;
     expect(after.doc.toString()).toBe('Before\n![[One]]\nAfter\n\n`![[Literal]]`\n\nMore\n![[Two]]\ntext');
-    expect(planImportedEmbedBoundaries(after).empty).toBe(true);
+    expect(planStructuralNormalization(after, null).empty).toBe(true);
   });
 
   it('does not normalise a read-only note', () => {
     const before = EditorState.create({ doc: 'Before ![[Note]] After', extensions: [markdownLanguageExtension(), EditorState.readOnly.of(true)] });
-    expect(planImportedEmbedBoundaries(before).empty).toBe(true);
+    expect(planStructuralNormalization(before, null).empty).toBe(true);
   });
 
   it('isolates a newly active embed when the literal delimiters are removed', () => {

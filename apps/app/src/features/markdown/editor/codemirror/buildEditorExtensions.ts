@@ -12,7 +12,7 @@ import { editorRevealHighlight } from './highlight/editorRevealHighlight';
 import { urlPasteChoiceField } from './link/urlPaste/urlPasteChoiceState';
 import { urlPasteAnchorDecoration } from './link/urlPaste/urlPasteAnchorDecoration';
 import { taskCheckboxMouseHandlers } from './task/taskCheckboxMouseHandlers';
-import { embedBlockBoundaryNormalization } from './embed/embedBlockBoundaries';
+import { structuralBlockNormalization } from './blockOwnership/structuralNormalization';
 import { fencedCodeFenceAutoClose } from './fencedCode/fencedCodeFenceAutoClose';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
 import { caretNavigation, fencedCodeCaretNavigation, mediaCaretNavigation } from './caretNavigation';
@@ -111,7 +111,7 @@ function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOn
     markdownEnterKeymap(),
     markdownIndentKeymap(),
     orderedListStructuralNormalization(),
-    embedBlockBoundaryNormalization(),
+    structuralBlockNormalization(),
     rootPaste,
     externalPasteNormalization(),
     // Canonical semantic boundary selection runs first. The leading-line

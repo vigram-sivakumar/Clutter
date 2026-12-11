@@ -7,7 +7,7 @@ import { EditorView, keymap } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageUiStateField } from '../image/imageUiState';
-import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
+import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
 
 import {
   embedObjectSelectionField,
@@ -26,7 +26,7 @@ function mount(doc: string, anchor = 0, readOnly = false): EditorView {
     selection: { anchor },
     extensions: [
       markdownLanguageExtension(),
-      embedBlockBoundaryNormalization(),
+      structuralBlockNormalization(),
       history(),
       imageUiStateField,
       ...(readOnly ? [EditorState.readOnly.of(true)] : []),

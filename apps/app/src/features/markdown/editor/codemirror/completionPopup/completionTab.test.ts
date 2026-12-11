@@ -10,7 +10,7 @@ import { markdownIndentKeymap } from '../indent/markdownIndentKeymap';
 import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { embedCompletionHistory } from '../embed/insertedEmbedEffects';
 import { imageUiStateField, getImageUiState } from '../image/imageUiState';
-import { embedBlockBoundaryNormalization } from '../embed/embedBlockBoundaries';
+import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
 import type { WikiLinkSuggestion } from '../wikilink/wikiLinkSuggestion';
 
 const project = { kind: 'page' as const, path: 'Work/Projects', title: 'Projects', breadcrumb: 'Work' };
@@ -27,7 +27,7 @@ function mount(doc: string, pos = doc.length, wiki: WikiLinkSuggestion[] = [proj
   const view = new EditorView({ parent, state: EditorState.create({
     doc, selection: { anchor: pos }, extensions: [
       EditorState.readOnly.of(readOnly), history(), markdownLanguageExtension(),
-      embedObjectSelectionField, imageUiStateField, embedCompletionHistory, embedBlockBoundaryNormalization(), markdownIndentKeymap(),
+      embedObjectSelectionField, imageUiStateField, embedCompletionHistory, structuralBlockNormalization(), markdownIndentKeymap(),
       semanticCompletionExtensions({
         getWikiLinkSuggestions: () => query => wiki.filter(item => !query.includes('/') || item.path.startsWith(query)),
         getEmbedSuggestions: () => () => [project, other],

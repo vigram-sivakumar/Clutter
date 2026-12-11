@@ -1,4 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
+import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
+import { sourceLineBoundaries } from './sourceLineBoundaries';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
 import { blankRunEnd, blankRunStart, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange } from './sourceBlockPartition';
 
@@ -246,6 +248,114 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   for (const at of insertions) {
     const unit = byStart.get(repair.mapPos(at, -1));
     if (!unit || !final.structural.has(unit)) return null;
+  }
+  return repair;
+}
+
+
+/** Insert missing gaps between already independent source units. The
+ * same directional policy drives sequence planning and measured hiding.
+ * Opening checks the whole document; an edit checks only affected gaps.
+ * Existing blanks and document edges are never rewritten here. */
+export function planRequiredStructuralSeparators(state: EditorState, changed: ChangeSet | null): ChangeSet {
+  const empty = state.changes([]);
+  if (changed?.empty || !ensureSyntaxTree(state, state.doc.length, 100)) return empty;
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return empty;
+  const affected: { from: number; to: number }[] = [];
+  changed?.iterChangedRanges((_fromA, _toA, from, to) => { affected.push({ from, to }); });
+  const at: number[] = [];
+  for (let i = 1; i < roles.raw.length; i++) {
+    const left = roles.raw[i - 1]!, right = roles.raw[i]!;
+    if (left.kind === 'BlankLine' || right.kind === 'BlankLine' ||
+        left.to + 1 !== right.from || !structuralSeparatorSide(left.kind, right.kind)) continue;
+    if (changed && !affected.some(range => range.from <= right.to && range.to >= left.from)) continue;
+    at.push(right.from);
+  }
+  if (!at.length) return empty;
+  const repair = state.changes(at.map(from => ({ from, insert: '\n' })));
+  const checked = state.update({ changes: repair, filter: false }).state;
+  if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return empty;
+  const final = sourceBoundaryRoles(checked);
+  if (!final || final.raw.length !== roles.raw.length + at.length) return empty;
+  const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
+  // Adding separation must not reclassify content or claim an existing
+  // intentional blank. The new lines alone must be structural.
+  for (const unit of roles.raw) {
+    const from = repair.mapPos(unit.from, 1);
+    const to = repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+    const actual = byStart.get(from);
+    if (!actual || actual.kind !== unit.kind || actual.to !== to ||
+        final.structural.has(actual) !== roles.structural.has(unit) ||
+        checked.sliceDoc(from, to) !== state.sliceDoc(unit.from, unit.to)) return empty;
+  }
+  for (const pos of at) {
+    const blank = byStart.get(repair.mapPos(pos, -1));
+    if (!blank || !final.structural.has(blank)) return empty;
+  }
+  return repair;
+}
+
+/** Opening a legacy note has no pre-edit ownership to recover. Adopt
+ * Clutter's explicit root quote boundary for a terminal flush-left
+ * unmarked prose run. A later marked line, a nested container, leading
+ * indentation or a parsed multiline join is not evidence of an exit.
+ * The existing grammar remains authoritative; validate the actual split.
+ * This deliberately changes the meaning of eligible CommonMark lazy
+ * continuation on import, not the Markdown parser or its code contexts. */
+export function planImportedQuoteExits(state: EditorState): ChangeSet {
+  const empty = state.changes([]);
+  const tree = ensureSyntaxTree(state, state.doc.length, 100);
+  if (!tree) return empty;
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return empty;
+  const exits = new Map<number, number>();
+  for (let quote = tree.topNode.firstChild; quote; quote = quote.nextSibling) {
+    if (quote.name !== 'Blockquote') continue;
+    const paragraph = quote.lastChild;
+    if (paragraph?.name !== 'Paragraph') continue;
+    const unit = roles.raw.find(candidate => candidate.kind === 'Blockquote' &&
+      candidate.from === state.doc.lineAt(quote.from).from &&
+      candidate.to === state.doc.lineAt(quote.to - 1).to);
+    if (!unit) continue;
+    const first = state.doc.lineAt(paragraph.from).number;
+    const last = state.doc.lineAt(paragraph.to - 1).number;
+    let n = last;
+    while (n >= first) {
+      const text = state.doc.line(n).text;
+      if (!text.trim() || /^[ \t]/.test(text) || quotePrefixOf(text).tokens.length) break;
+      n--;
+    }
+    if (n < first || n === last || !quotePrefixOf(state.doc.line(n).text).tokens.length) continue;
+    if (sourceLineBoundaries(state, paragraph).joinedAfter.has(n)) continue;
+    const split = state.doc.line(n + 1).from;
+    exits.set(unit.from, split);
+  }
+  if (!exits.size) return empty;
+  const repair = state.changes([...exits.values()].map(from => ({ from, insert: '\n' })));
+  const checked = state.update({ changes: repair, filter: false }).state;
+  if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return empty;
+  const final = sourceBoundaryRoles(checked);
+  if (!final) return empty;
+  const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
+  for (const original of roles.raw) {
+    const from = repair.mapPos(original.from, 1);
+    const to = repair.mapPos(original.to, original.from === original.to ? 1 : -1);
+    const actual = byStart.get(from);
+    const split = exits.get(original.from);
+    if (split === undefined) {
+      if (!actual || actual.kind !== original.kind || actual.to !== to ||
+          checked.sliceDoc(from, to) !== state.sliceDoc(original.from, original.to)) return empty;
+      continue;
+    }
+    const blankAt = repair.mapPos(split, -1);
+    const proseAt = repair.mapPos(split, 1);
+    const blank = byStart.get(blankAt);
+    if (actual?.kind !== 'Blockquote' || actual.to !== blankAt - 1 ||
+        !blank || !final.structural.has(blank) || !byStart.has(proseAt)) return empty;
+    const tail = final.raw.filter(unit => unit.from >= proseAt && unit.from <= to);
+    if (!tail.length || tail[tail.length - 1]!.to !== to ||
+        tail.some(unit => !['Paragraph', 'Embed', 'Image'].includes(unit.kind))) return empty;
   }
   return repair;
 }
