@@ -8,7 +8,7 @@ function code(path: string): string {
 
 describe('document block ownership layering', () => {
   it('keeps source partition and boundary facts independent of selection, rendering and mutation', () => {
-    for (const name of ['sourceBlockPartition', 'sourceLineBoundaries', 'parsedHardBreak', 'listMarkerSource', 'standaloneMediaSource', 'logicalBlockSequence', 'blockInsertionBoundaries']) {
+    for (const name of ['structuralBlockPolicy', 'structuralGapReconciliation', 'sourceBlockPartition', 'sourceLineBoundaries', 'parsedHardBreak', 'listMarkerSource', 'standaloneMediaSource', 'logicalBlockSequence', 'blockInsertionBoundaries']) {
       expect(code('./' + name + '.ts')).not.toMatch(/@codemirror\/view|EditorSelection|StateField|StateEffect|semanticBlockSelection|listMarkerDecoration|embedBlockBoundaries|\.dispatch\(/);
     }
     expect(code('../list/listLineOwnership.ts')).toContain('blockOwnership/listMarkerSource');
@@ -30,7 +30,7 @@ describe('document block ownership layering', () => {
       '../highlight/separatorScope.ts', '../embed/embedBlockBoundaries.ts']) {
       expect(code(path)).toContain('isListContainerNode(');
     }
-    expect(code('./sourceBlockPartition.ts')).toContain('...DIVIDER_NODE_NAMES');
+    expect(code('./structuralBlockPolicy.ts')).toContain('...DIVIDER_NODE_NAMES');
     expect(code('../highlight/separatorScope.ts')).toContain('isDividerNode(node.name)');
     expect(code('../hr/horizontalRuleDecoration.ts')).toContain('dividerLabelForNode(');
     expect(code('../highlight/blockSpacingParticipants.ts')).toContain('allowsEmbedBlockPresentation(state, node)');
@@ -41,7 +41,7 @@ describe('document block ownership layering', () => {
   });
 
   it('shares exact heading identity and levels without sharing surface-specific policies', () => {
-    for (const path of ['./sourceBlockPartition.ts', '../highlight/headingMarkerDecoration.ts',
+    for (const path of ['./structuralBlockPolicy.ts', '../highlight/headingMarkerDecoration.ts',
       '../highlight/inlineLivePreviewRegion.ts', '../highlight/separatorScope.ts',
       '../fold/foldSemantics.ts', '../indent/markdownIndentContext.ts']) {
       expect(code(path)).toContain('grammar/headingNodes');
@@ -176,6 +176,9 @@ describe('document block ownership layering', () => {
     }
     expect(code('./logicalBlockSequence.ts')).toContain('structuralSeparatorSide(');
     expect(code('./sourceBlockPartition.ts')).toContain('STRUCTURAL_SEPARATOR_REQUIREMENTS');
+    expect(code('./structuralBlockPolicy.ts')).toContain('export const STRUCTURAL_SEPARATOR_REQUIREMENTS:');
+    expect(code('./sourceBlockPartition.ts')).not.toContain('const STRUCTURAL_SEPARATOR_REQUIREMENTS');
+    expect(code('./structuralBlockPolicy.ts')).not.toMatch(/EditorState|EditorView|StateEffect|Facet\.define|registerBlock/);
     for (const path of ['./blockInsertionBoundaries.ts', '../paste/pasteTableBoundaries.ts']) {
       expect(code(path)).toContain('planStructuralGapEdit(');
     }

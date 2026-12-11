@@ -1,18 +1,11 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
-import { DIVIDER_NODE_NAMES } from '@core/vault/ingest/grammar/dividerLabelMatch';
-import { HEADING_NODE_NAMES } from '@core/vault/ingest/grammar/headingNodes';
+import { ROOT_KIND_NAMES, STRUCTURAL_SEPARATOR_REQUIREMENTS, type ParsedRootBlockKind,
+  type CanonicalBlockKind, type StructuralSeparatorSide } from './structuralBlockPolicy';
+export type { CanonicalBlockKind, StructuralSeparatorSide } from './structuralBlockPolicy';
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
-
-const ROOT_KIND_NAMES = [
-  'Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'ClutterQuote', 'FencedCode',
-  'CodeBlock', ...DIVIDER_NODE_NAMES,
-  'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
-] as const;
-type ParsedRootBlockKind = typeof ROOT_KIND_NAMES[number];
-export type CanonicalBlockKind = ParsedRootBlockKind | 'Embed' | 'Image' | 'BlankLine';
 
 const ROOT_KINDS: ReadonlySet<string> = new Set(ROOT_KIND_NAMES);
 
@@ -212,30 +205,6 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
   while (index < units.length && units[index]!.kind === 'BlankLine') index++;
   return index;
 }
-
-export type StructuralSeparatorSide = 'before' | 'after';
-type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, boolean> & {
-  /** Some leading separators are required only after a particular source kind. */
-  beforeFrom?: readonly CanonicalBlockKind[];
-  /** Some grammars require separation only for a particular source spelling. */
-  beforeSource?: (source: string) => boolean;
-  /** Retain separation before a visible trailing writing line. */
-  beforeWritingLine?: boolean;
-}>;
-const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, StructuralSeparatorRequirement>> = {
-  Table: { before: true, after: true },
-  // An indented code block cannot interrupt paragraph grammar. Standalone
-  // media are canonical units of that same grammar. Other independent
-  // block kinds do not acquire an unnecessary leading separator.
-  CodeBlock: { before: true, after: false, beforeFrom: ['Paragraph', 'Embed', 'Image'] },
-  // An already parsed bare dash rule would become a Setext underline
-  // against paragraph grammar without a gap. Do not reinterpret headings
-  // as rules or claim the optional whitespace of other divider spellings.
-  HorizontalRule: { before: true, after: false, beforeFrom: ['Paragraph', 'Embed', 'Image'],
-    beforeSource: source => /^ {0,3}-{3,}[ \t]*$/.test(source) },
-  Blockquote: { before: false, after: true, beforeWritingLine: true },
-  ClutterQuote: { before: false, after: true, beforeWritingLine: true },
-};
 
 /** Source grammar separation, independent of visual spacing and EOF writing
  * lines. A side-less query identifies boundary-sensitive source owners. */
