@@ -28,9 +28,9 @@ type InputModality = 'pointer' | 'keyboard';
 
 /**
  * The most recent kind of user input, tracked once for the whole document (capture phase, so nothing can stop
- * it): a pointer press or right-click, or a key. WebKit draws a `:focus-visible` ring around a control that
- * receives script focus after keyboard use, and — for a right-click — even after pointer use; knowing the real
- * modality is what lets an overlay decide whether handing focus back to its trigger is wanted.
+ * it): a pointer press or right-click, or a key. The same modality is exposed to overlay focus styling because
+ * programmatic Tab navigation cannot depend on WebKit inferring :focus-visible. This is not another focus
+ * owner or selected-control state: CSS still uses the real DOM :focus.
  */
 let lastInputModality: InputModality = 'keyboard';
 let modalityTracked = false;
@@ -40,12 +40,13 @@ function trackInputModality(): void {
     return;
   }
   modalityTracked = true;
-  const pointer = () => {
-    lastInputModality = 'pointer';
+  const setModality = (modality: InputModality) => {
+    lastInputModality = modality;
+    document.documentElement.dataset.overlayInput = modality;
   };
-  const keyboard = () => {
-    lastInputModality = 'keyboard';
-  };
+  setModality(lastInputModality);
+  const pointer = () => setModality('pointer');
+  const keyboard = () => setModality('keyboard');
   document.addEventListener('pointerdown', pointer, true);
   document.addEventListener('mousedown', pointer, true);
   document.addEventListener('contextmenu', pointer, true);
