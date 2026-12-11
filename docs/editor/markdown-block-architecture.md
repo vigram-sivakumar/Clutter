@@ -633,3 +633,7 @@ Quote and other structural integrity investigation handover: [archived temporary
 ## Combined structural integrity and extensibility acceptance candidate (2026-12-11)
 
 The follow-on quote milestone from promoted main `5ecb4894b55794f7e6457db19084a69a6fe52875` consolidates independent block capabilities, structural gap reconciliation and admitted incoming-source normalization. Its implementation is source-reviewed at `b9dbe226ef39e09d968f0bac848d89c60866f9fa`. The [permanent structural boundary record](structural-block-boundaries.md#final-batch-source-review-and-acceptance-candidate-2026-12-11) owns the combined impact matrix, archived checkpoint link, scope limits and exact-candidate verification instructions; do not duplicate them here. Combined portable/native/advisory and applicable real-app execution remains outstanding. Previous architecture promotion was an explicit scheduling deviation, not acceptance. No further feature or promotion until the final gate succeeds and the owner approves.
+
+### Regression recovery follow-up (2026-12-11)
+
+See the [second acceptance candidate and recovery inventory](structural-block-boundaries.md#regression-recovery-and-second-acceptance-candidate-2026-12-11) for the failed local verification, owner-approved standard-only quote grammar, corrective commits and exact-candidate gate. This is source-reviewed implementation, not evidence of a passing regression run. Prior architecture checkpoint results remain historical.
