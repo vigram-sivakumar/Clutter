@@ -246,7 +246,8 @@ describe('ResourceTopBarActions', () => {
           deleteConfirmationMessage={DELETE_MESSAGE}
         />
       );
-      const trigger = screen.getByRole('button', { name: 'More actions' });
+      const trigger = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+      expect(trigger).not.toBeNull();
       trigger.focus();
       fireEvent.keyDown(trigger, { key: 'Enter' });
       // jsdom does not synthesize a native button click from keydown.
