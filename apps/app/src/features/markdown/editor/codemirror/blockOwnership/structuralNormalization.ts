@@ -4,10 +4,10 @@ import { externalSync } from '../externalMarkdownSync';
 import { planImportedQuoteExits, planRequiredStructuralSeparators } from './blockInsertionBoundaries';
 
 /** One source normalization entry point. First resolve the approved
- * opening-only interpretation of legacy quote exits; then isolate
+ * incoming-source interpretation of legacy quote exits; then isolate
  * eligible media; finally enforce the shared directional gap policy on
  * the resulting canonical source. Scratch states are never dispatched.
- * A null changed range is explicit note-open admission, not sync/history.
+ * A null changed range is explicit admitted incoming source, never raw sync/history.
  */
 export function planStructuralNormalization(state: EditorState, changed: ChangeSet | null, spaceExit?: number): ChangeSet {
   if (state.readOnly) return state.changes([]);

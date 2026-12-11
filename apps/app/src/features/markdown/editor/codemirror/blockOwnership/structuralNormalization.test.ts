@@ -26,10 +26,10 @@ describe('shared structural normalization', () => {
   });
 
   it.each(['>', '"'])('separates quotes, tables and mixed embeds in one opening plan (%s)', marker => {
-    const source = marker + ' Quote\n' + table + '\nBefore ![[Note]] After';
+    const source = marker + ' Quote\n# Heading\n' + table + '\nBefore ![[Note]] After';
     const after = normalized(source);
-    expect(after.doc.toString()).toBe(marker + ' Quote\n\n' + table + '\n\nBefore\n![[Note]]\nAfter');
-    expect(sourceBoundaryRoles(after)!.structural.size).toBe(2);
+    expect(after.doc.toString()).toBe(marker + ' Quote\n\n# Heading\n\n' + table + '\n\nBefore\n![[Note]]\nAfter');
+    expect(sourceBoundaryRoles(after)!.structural.size).toBe(3);
   });
 
   it('preserves extra blanks, explicit multiline quotes and literal code', () => {

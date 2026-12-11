@@ -3,7 +3,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, u
 import type { RefObject } from 'react';
 import { closeCompletion } from '@codemirror/autocomplete';
 import { EditorView } from '@codemirror/view';
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, type Text } from '@codemirror/state';
 import { isTauri } from '@tauri-apps/api/core';
 
 import {
@@ -218,6 +218,7 @@ export const MarkdownEditor = forwardRef<
     foldStateStore,
     onEdit,
     canEdit,
+    canNormalizeIncomingSource,
     onMetadataHistoryStep,
     onFlush,
     onExitUp,
@@ -347,6 +348,8 @@ export const MarkdownEditor = forwardRef<
   onFlushRef.current = onFlush;
   const canEditRef = useRef(canEdit);
   canEditRef.current = canEdit;
+  const canNormalizeIncomingSourceRef = useRef(canNormalizeIncomingSource);
+  canNormalizeIncomingSourceRef.current = canNormalizeIncomingSource;
   const onMetadataHistoryStepRef = useRef(onMetadataHistoryStep);
   onMetadataHistoryStepRef.current = onMetadataHistoryStep;
   const onExitUpRef = useRef(onExitUp);
@@ -1749,20 +1752,27 @@ export const MarkdownEditor = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingReveal]);
 
-  // On opening an editable note, admit imported structural boundaries through the
-  // normal root edit/history/session path, after restoring any reveal.
-  // The microtask is cancelled by a synthetic StrictMode cleanup or a
-  // note switch. Never overwrite a newer document or echo external sync.
+  // Both opening and accepted external revisions use the same ordinary
+  // undoable edit. External reconciliation itself remains non-editing.
+  // Recheck the live host and source immediately before dispatch.
+  function normalizeIncomingSource(view: EditorView, expected: Text, requireHostAdmission: boolean): void {
+    if (viewRef.current !== view || view.state.doc !== expected || view.composing ||
+        view.state.readOnly || !onEditRef.current || !(canEditRef.current?.() ?? true)) return;
+    const admit = canNormalizeIncomingSourceRef.current;
+    if ((!admit && requireHostAdmission) || (admit && !admit(expected.toString()))) return;
+    const changes = planStructuralNormalization(view.state, null);
+    if (!changes.empty) view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.normalize.structure' });
+  }
+
+  // Opening: run after restoring reveal, cancel synthetic StrictMode
+  // mounts and note switches. No rewrite of a newer/unsaved host revision.
   useEffect(() => {
     const view = viewRef.current;
     if (!view || view.state.readOnly || !onEditRef.current) return;
     const opened = view.state.doc;
     let cancelled = false;
     queueMicrotask(() => {
-      if (cancelled || viewRef.current !== view || view.state.doc !== opened ||
-          view.state.readOnly || !onEditRef.current || !(canEditRef.current?.() ?? true)) return;
-      const changes = planStructuralNormalization(view.state, null);
-      if (!changes.empty) view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.normalize.structure' });
+      if (!cancelled) normalizeIncomingSource(view, opened, false);
     });
     return () => { cancelled = true; };
     // Same actual note-open lifecycle as the editor mount, not a prop-sync normalizer.
@@ -1795,7 +1805,21 @@ export const MarkdownEditor = forwardRef<
       return;
     }
 
+    const incomingChanged = view.state.doc.toString() !== markdown;
     syncMarkdownIntoView(view, markdown);
+    // An editor edit round-trips with equal source and must not trigger
+    // normalization again (including undo). Only a host-admitted clean
+    // incoming revision may cause a new edit after the ordinary sync.
+    if (!incomingChanged || !canNormalizeIncomingSourceRef.current ||
+        view.state.doc.toString() !== markdown) return;
+    const incoming = view.state.doc;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) normalizeIncomingSource(view, incoming, true);
+    });
+    return () => { cancelled = true; };
+    // The callback reads current refs; this lifecycle is source-driven.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markdown]);
 
   const imageMenuCurrentMode = imageMenu && viewRef.current

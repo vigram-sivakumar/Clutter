@@ -16,6 +16,7 @@ import { EditorView } from '@codemirror/view';
 
 import { useDocumentSession } from '@app/hooks/useDocumentSession';
 import { DocumentSession } from '@core/engine/DocumentSession';
+import { DocumentState } from '@core/engine/DocumentState';
 import { DocumentTransaction } from '@core/engine/DocumentTransaction';
 
 import { MarkdownEditor } from './MarkdownEditor';
@@ -66,6 +67,8 @@ function Host({
     <MarkdownEditor
       pageId={session.id}
       markdown={session.currentRevision.markdown}
+      canNormalizeIncomingSource={expected => session.state === DocumentState.Clean &&
+        !session.isDirty && session.currentRevision.markdown === expected}
       onEdit={(markdown) => {
         onEdit?.(markdown);
         session.commit(new DocumentTransaction(markdown));
@@ -301,4 +304,36 @@ it('normalises quotes, tables and embeds on opening through one session edit', a
   expect(undoDepth(view.state)).toBe(1);
   act(() => { undo(view); });
   expect(session.currentRevision.markdown).toBe(source);
+});
+
+
+describe('settled external source normalization', () => {
+  it('normalizes an accepted installed revision through one ordinary edit without echoing sync', async () => {
+    const { session, view, onEdit } = mount('Original');
+    await act(async () => {});
+    const source = '> Quote\nParagraph\n\nBefore ![[Note]] After';
+    await act(async () => { session.publishInstalled(new DocumentTransaction(source), 'disk-version-2'); });
+    const expected = '> Quote\n\nParagraph\n\nBefore\n![[Note]]\nAfter';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(session.currentRevision.markdown).toBe(expected);
+    expect(session.savedRevision.markdown).toBe(source);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(undoDepth(view.state)).toBe(1);
+    await act(async () => { undo(view); });
+    expect(session.currentRevision.markdown).toBe(source);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(onEdit).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not normalize incoming text if the host revision is dirty', async () => {
+    const { session, view, onEdit, external } = mount('Original');
+    await act(async () => {});
+    const source = '> Quote\nParagraph\n\nBefore ![[Note]] After';
+    external(source);
+    await act(async () => {});
+    expect(session.isDirty).toBe(true);
+    expect(session.currentRevision.markdown).toBe(source);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(onEdit).not.toHaveBeenCalled();
+  });
 });

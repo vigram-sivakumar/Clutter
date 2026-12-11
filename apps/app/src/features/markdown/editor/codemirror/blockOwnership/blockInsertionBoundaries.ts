@@ -259,11 +259,32 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
  * Existing blanks and document edges are never rewritten here. */
 export function planRequiredStructuralSeparators(state: EditorState, changed: ChangeSet | null): ChangeSet {
   const empty = state.changes([]);
-  if (changed?.empty || !ensureSyntaxTree(state, state.doc.length, 100)) return empty;
-  const roles = sourceBoundaryRoles(state);
-  if (!roles) return empty;
+  if (changed?.empty) return empty;
   const affected: { from: number; to: number }[] = [];
   changed?.iterChangedRanges((_fromA, _toA, from, to) => { affected.push({ from, to }); });
+  // Don't force a whole-note parse/partition on unrelated ordinary typing.
+  // Inspect the actual grammar in the edited lines and adjacent lines first.
+  if (changed) {
+    const windows = affected.map(range => ({
+      from: state.doc.line(Math.max(1, state.doc.lineAt(range.from).number - 1)).from,
+      to: state.doc.line(Math.min(state.doc.lines, state.doc.lineAt(range.to).number + 1)).to,
+    }));
+    let end = 0;
+    for (const window of windows) end = Math.max(end, window.to);
+    const tree = ensureSyntaxTree(state, end, 100);
+    if (!tree) return empty;
+    let relevant = false;
+    for (const window of windows) {
+      tree.iterate({ ...window, enter(node) {
+        if (isParsedRootBlockKind(node.name) && requiresStructuralSeparator(node.name)) relevant = true;
+      } });
+      if (relevant) break;
+    }
+    if (!relevant) return empty;
+  }
+  if (!ensureSyntaxTree(state, state.doc.length, 100)) return empty;
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return empty;
   const at: number[] = [];
   for (let i = 1; i < roles.raw.length; i++) {
     const left = roles.raw[i - 1]!, right = roles.raw[i]!;

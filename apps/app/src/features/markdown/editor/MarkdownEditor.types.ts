@@ -125,6 +125,9 @@ export interface MarkdownEditorProps {
    * Read per edit, so it need not be stable.
    */
   readonly canEdit?: () => boolean;
+  /** Host proves that this exact incoming body is still the settled, clean revision.
+   * Required for automatic normalization of a live external change; ordinary edits do not use it. */
+  readonly canNormalizeIncomingSource?: (markdown: string) => boolean;
   /**
    * Fires when the user undoes or redoes an edit that was applied together with a metadata change
    * (`applyBodyWithMetadata`), with what to write and what those properties must still hold (`MetadataHistoryChange`). The host applies it

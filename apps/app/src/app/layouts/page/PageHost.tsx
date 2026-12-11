@@ -29,6 +29,7 @@ import { resolvePageIdentityIcon } from '@app/layouts/page/resolvePageIdentityIc
 import { useActivePage } from '@app/hooks/useActivePage';
 import { useReferencesDisplayStore } from '@app/hooks/useReferencesDisplayStore';
 import { useDocumentSession } from '@app/hooks/useDocumentSession';
+import { DocumentState } from '@core/engine/DocumentState';
 import { useWorkspace } from '@app/hooks/useWorkspace';
 import {
   buildBreadcrumbs,
@@ -3703,6 +3704,11 @@ export function PageHost({
                   return !application.pageOperations.isStructuralEditBlocked(activePageId) && !application.pageOperations.isNoteLocked(activePageId) && (
                     !current || !application.membershipSelector.isEntityEffectivelyArchived(current)
                   );
+                }}
+                canNormalizeIncomingSource={(expected) => {
+                  const live = application.pageOperations.getSession(activePageId);
+                  return !!live && live.state === DocumentState.Clean && !live.isDirty &&
+                    live.currentRevision.markdown === expected;
                 }}
                 pageId={activePageId}
                 ref={editorRef}
