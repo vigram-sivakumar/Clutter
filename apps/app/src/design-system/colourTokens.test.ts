@@ -253,7 +253,10 @@ describe('shared border colour contract', () => {
 
   it('shares accent colour without changing focus, selection or drop geometry', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
-    expect(read('design-system/styles/base.css')).toMatch(/button:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--border-accent\)/);
+    const base = read('design-system/styles/base.css');
+    expect(base).toMatch(/button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
+    expect(base).toMatch(/button\.clutter-interactive:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button\.clutter-interactive:focus\s*\{[^}]*outline:\s*2px solid var\(--border-strong\);[^}]*outline-offset:\s*2px;/);
+    expect(read('components/entry/Entry.css')).toMatch(/\.entry:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.entry:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*-2px;/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--inside\s*\{[^}]*border:\s*1\.5px solid var\(--border-accent\)/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--insert\s*\{[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\)/);
     for (const path of ['features/collection/selection/marquee.css', 'features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css']) {

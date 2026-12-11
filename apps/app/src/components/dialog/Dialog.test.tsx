@@ -397,7 +397,10 @@ describe('Dialog', () => {
     const view = render(<Dialog open onClose={onCancel}>
       <Confirmation title="Delete permanently?" confirmLabel="Delete" onConfirm={onConfirm} onCancel={onCancel} />
     </Dialog>);
-    expect(document.activeElement).toBe(screen.getByText('Delete'));
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(document.activeElement).toBe(deleteButton);
+    expect(deleteButton.getAttribute('data-overlay-default-action')).toBe('');
+    expect(onConfirm).not.toHaveBeenCalled();
     view.unmount();
     fireEvent.keyDown(document, { key: 'Enter' });
     render(<Dialog open onClose={onCancel}>

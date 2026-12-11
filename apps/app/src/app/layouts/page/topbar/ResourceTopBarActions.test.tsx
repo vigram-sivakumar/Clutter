@@ -237,12 +237,33 @@ describe('ResourceTopBarActions', () => {
       expect(screen.queryByText('Delete permanently?')).toBeNull();
     });
 
-    it('focuses Cancel when the confirmation dialog opens', () => {
-      openDeleteConfirmation();
-
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Cancel' })
+    it('focuses Delete as the declared default when opening a deliberate confirmation from the keyboard, without deleting on the opening key', () => {
+      const onDelete = vi.fn();
+      render(
+        <ResourceTopBarActions
+          menu={menuWithDelete}
+          handlers={{ delete: onDelete }}
+          deleteConfirmationMessage={DELETE_MESSAGE}
+        />
       );
+      const trigger = screen.getByRole('button', { name: 'More actions' });
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      // jsdom does not synthesize a native button click from keydown.
+      fireEvent.click(trigger);
+      const menu = screen.getByRole('menu');
+      fireEvent.keyDown(menu, { key: 'End' });
+      fireEvent.keyDown(menu, { key: 'Enter' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      const confirm = screen.getByRole('button', { name: 'Delete' });
+      expect(document.activeElement).toBe(confirm);
+      expect(confirm).toHaveAttribute('data-overlay-default-action', '');
+      expect(onDelete).not.toHaveBeenCalled();
+      fireEvent.keyDown(confirm, { key: 'Tab' });
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+      expect(screen.queryByText('Delete permanently?')).toBeNull();
+      expect(onDelete).not.toHaveBeenCalled();
     });
 
     it('Escape closes the confirmation dialog', () => {
