@@ -45,6 +45,28 @@ describe('semantic blank-line paste provenance', () => {
     expect(pasted('BeforeAfter', 6, 'new\n\nparagraph')).toBeNull();
   });
 
+  it('recognises a complete replacement when adjoining separator edits coalesce', () => {
+    const table = '| A | B |\n| --- | --- |\n| x | y |';
+    const doc = 'Before\n\n' + table + '\n\nAfter';
+    const from = doc.indexOf(table), to = from + table.length;
+    let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), semanticBlockMode] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    state = state.update({ selection: semanticBlockSpan(state, from, from)!,
+      effects: setSemanticBlockMode.of(true) }).state;
+    // The existing gap planner deletes one newline on each side.
+    const tr = state.update({ changes: { from: from - 1, to: to + 1, insert: 'Replacement' },
+      userEvent: 'input.paste' });
+    expect(tr.newDoc.toString()).toBe('Before\nReplacement\nAfter');
+    const selection = pastedBlockSelection(tr);
+    expect(selection).not.toBeNull();
+    expect(selection && selectedSemanticBlocks(tr.state, selection)?.map(unit =>
+      tr.state.sliceDoc(unit.from, unit.to))).toEqual(['Replacement']);
+    // The same provenance check must reject an actual neighbouring byte.
+    const invalid = state.update({ changes: { from: from - 3, to: to + 1, insert: 'Replacement' },
+      userEvent: 'input.paste' });
+    expect(pastedBlockSelection(invalid)).toBeNull();
+  });
+
   it('can replace a real selected blank with one complete paragraph', () => {
     expect(pasted('One\n\nTwo', 4, 'New', true)).toEqual([
       { kind: 'Paragraph', text: 'New', from: 4 },

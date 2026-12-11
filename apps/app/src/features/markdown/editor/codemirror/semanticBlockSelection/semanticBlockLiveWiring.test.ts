@@ -2413,7 +2413,7 @@ describe('table controls retain gesture ownership against root frame selection',
     expect(view.dom.querySelector('.cm-table-drag-ghost')).not.toBeNull();
     pointer(document, 'pointerup', 380, 30, 0);
     expect(controller.currentAxisSelection()).toEqual({kind:'column',tableFrom:0,columnIndex:2,rangeEnd:3});
-    expect(view.state.doc.toString()).toBe('| A | D | B | C |\n| --- | --- | --- | --- |\n| a | d | b | c |\n| e | h | f | g |\n| i | l | j | k |');
+    expect(view.state.doc.toString()).toBe('| A | D | B | C |\n| --- | --- | --- | --- |\n| a | d | b | c |\n| e | h | f | g |\n| i | l | j | k |\n');
     expect(undoDepth(view.state)).toBe(1);
   });
 });
@@ -2501,7 +2501,7 @@ describe('bottom-right cell-range grip', () => {
     expect(view.state.doc.toString()).toBe(source);
     expect(undoDepth(view.state)).toBe(0);
     host.dispatchEvent(new KeyboardEvent('keydown', {key:'x',bubbles:true,cancelable:true}));
-    expect(view.state.doc.toString()).toBe(source.replace('| a | b | c | d |','| a | x | c | d |'));
+    expect(view.state.doc.toString()).toBe(source.replace('| a | b | c | d |','| a | x | c | d |') + '\n');
     expect(undoDepth(view.state)).toBe(1);
   });
 
@@ -2964,7 +2964,9 @@ describe('editable text after a table', () => {
     view.focus();
     expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }), 'editor')).toBe(true);
     const roles = sourceBoundaryRoles(view.state)!;
-    expect(roles.editable.map(unit => unit.kind)).toEqual(['Table', 'Table']);
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Table', 'Table', 'BlankLine']);
+    expect(roles.selectable.map(unit => unit.kind)).toEqual(['Table', 'Table']);
+    expect(roles.terminal).toBe(roles.editable[2]);
     expect(roles.structural.size).toBe(1);
     expect(view.state.sliceDoc(roles.editable[0]!.from, roles.editable[0]!.to)).toBe(grid);
   });

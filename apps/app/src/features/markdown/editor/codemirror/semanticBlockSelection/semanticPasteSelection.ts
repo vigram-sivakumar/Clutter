@@ -14,8 +14,20 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
   const ranges: { from: number; to: number }[] = [];
   let outside = false;
   tr.changes.iterChanges((fromA, toA, from, to) => {
-    if (fromA < toA && !old.selection.ranges.some(r => r.from <= fromA && r.to >= toA) &&
-        old.sliceDoc(fromA, toA).trim()) outside = true;
+    // Composing separator repair with replacement can coalesce adjacent
+    // changes into a single old-source range. Check the bytes outside
+    // the original selections, not whether one range contains the entire
+    // composed change. The root admission independently proves unchanged
+    // unselected logical members (including intentional blank lines).
+    let cursor = fromA;
+    for (const selected of old.selection.ranges) {
+      if (selected.to <= cursor) continue;
+      if (selected.from >= toA) break;
+      if (selected.from > cursor && old.sliceDoc(cursor, selected.from).trim()) outside = true;
+      cursor = Math.min(toA, selected.to);
+      if (cursor >= toA) break;
+    }
+    if (cursor < toA && old.sliceDoc(cursor, toA).trim()) outside = true;
     if (from < to) ranges.push({ from, to });
   });
   if (outside || !ranges.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;

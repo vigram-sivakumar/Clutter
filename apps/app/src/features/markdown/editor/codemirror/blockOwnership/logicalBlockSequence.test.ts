@@ -57,7 +57,9 @@ describe('logical block sequence source planning', () => {
   });
   it('retains unchanged whitespace outside the edit and supplies relocated coordinates', () => {
     const source = 'Top\n\nBefore\n\n' + table + '\n\nAfter\n\nEnd';
-    const plan = check(source, [0, 1, 3, 2, 4, 5, 6], 'Top\n\n' + table + '\n\nBefore\nAfter\n\nEnd');
+    // The original editable blank after Top is still a logical member;
+    // moving a table beside it requires a separate structural blank.
+    const plan = check(source, [0, 1, 3, 2, 4, 5, 6], 'Top\n\n\n' + table + '\n\nBefore\nAfter\n\nEnd');
     expect(plan.change!.from).toBeGreaterThan(0);
     expect(plan.change!.to).toBeLessThan(source.length);
   });
