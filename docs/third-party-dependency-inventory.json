@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "applicationRevision": "83159340152326a8584868ff01790d72406935a4",
+  "applicationRevision": "4e9039339d46c15d39f1998ccd26ae7b0bfa680d",
   "components": [
     {
       "ecosystem": "Rust",
@@ -3352,18 +3352,18 @@
     {
       "ecosystem": "Rust",
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/serde/1.0.229/download",
+      "source": "https://crates.io/api/v1/crates/serde/1.0.230/download",
       "notices": [
         {
           "file": "LICENSE-APACHE",
-          "source": "https://crates.io/api/v1/crates/serde/1.0.229/download",
+          "source": "https://crates.io/api/v1/crates/serde/1.0.230/download",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
         },
         {
           "file": "LICENSE-MIT",
-          "source": "https://crates.io/api/v1/crates/serde/1.0.229/download",
+          "source": "https://crates.io/api/v1/crates/serde/1.0.230/download",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
@@ -3390,18 +3390,18 @@
     {
       "ecosystem": "Rust",
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/serde_core/1.0.229/download",
+      "source": "https://crates.io/api/v1/crates/serde_core/1.0.230/download",
       "notices": [
         {
           "file": "LICENSE-APACHE",
-          "source": "https://crates.io/api/v1/crates/serde_core/1.0.229/download",
+          "source": "https://crates.io/api/v1/crates/serde_core/1.0.230/download",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
         },
         {
           "file": "LICENSE-MIT",
-          "source": "https://crates.io/api/v1/crates/serde_core/1.0.229/download",
+          "source": "https://crates.io/api/v1/crates/serde_core/1.0.230/download",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
@@ -3409,18 +3409,18 @@
     {
       "ecosystem": "Rust",
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/serde_derive/1.0.229/download",
+      "source": "https://crates.io/api/v1/crates/serde_derive/1.0.230/download",
       "notices": [
         {
           "file": "LICENSE-APACHE",
-          "source": "https://crates.io/api/v1/crates/serde_derive/1.0.229/download",
+          "source": "https://crates.io/api/v1/crates/serde_derive/1.0.230/download",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
         },
         {
           "file": "LICENSE-MIT",
-          "source": "https://crates.io/api/v1/crates/serde_derive/1.0.229/download",
+          "source": "https://crates.io/api/v1/crates/serde_derive/1.0.230/download",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
@@ -3447,18 +3447,18 @@
     {
       "ecosystem": "Rust",
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/serde_json/1.0.151/download",
+      "source": "https://crates.io/api/v1/crates/serde_json/1.0.157/download",
       "notices": [
         {
           "file": "LICENSE-APACHE",
-          "source": "https://crates.io/api/v1/crates/serde_json/1.0.151/download",
+          "source": "https://crates.io/api/v1/crates/serde_json/1.0.157/download",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
         },
         {
           "file": "LICENSE-MIT",
-          "source": "https://crates.io/api/v1/crates/serde_json/1.0.151/download",
+          "source": "https://crates.io/api/v1/crates/serde_json/1.0.157/download",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
@@ -6008,7 +6008,7 @@
     }
   ],
   "lockfileSha256": {
-    "package-lock.json": "54df55ee3806adab84c82537f0d27215495c87dec6b0dfda526e8033192e2e05",
-    "apps/app/src-tauri/Cargo.lock": "dd158f73f7bfa0ef712ed8a7c9f3875c6acf48af4238bb7a9beac96b53c98f3d"
+    "package-lock.json": "48adb2c14367ec35ded27fba49802f8286926eb453731a78cc99f9f44e890d7d",
+    "apps/app/src-tauri/Cargo.lock": "7f4c0e7dc9854f788be74443cb3097de444d08cefdfb7366a316a969fdab1c81"
   }
 }
