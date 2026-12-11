@@ -2,6 +2,7 @@
 
 import { act, cleanup, render } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
@@ -35,7 +36,21 @@ describe('MarkdownEditor — Enable emoji lists', () => {
   it('on by default: emoji lines are list items with marker boxes', () => {
     const { container } = render(<MarkdownEditor pageId="p" markdown={SOURCE} />);
 
-    expect(markers(container)).toEqual(['🚀 ', '🎨 ', '🧪 ']);
+    // Capture the immediate DOM before inspecting the published parser state.
+    // Keep the original assertions; no forced parse, retry or timing change.
+    const actualMarkers = markers(container);
+    const view = EditorView.findFromDOM(container)!;
+    const state = view.state;
+    const tree = syntaxTree(state);
+    const initialEvidence = JSON.stringify({
+      source: state.doc.toString(),
+      completeTree: syntaxTreeAvailable(state, state.doc.length),
+      treeLength: tree.length,
+      tree: tree.toString(),
+      visibleRanges: view.visibleRanges,
+      listLines: container.querySelectorAll('.cm-list-line').length,
+    });
+    expect(actualMarkers, initialEvidence).toEqual(['🚀 ', '🎨 ', '🧪 ']);
     expect(container.querySelectorAll('.cm-list-line')).toHaveLength(3);
   });
 
