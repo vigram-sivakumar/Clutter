@@ -325,6 +325,22 @@ describe('settled external source normalization', () => {
     expect(onEdit).toHaveBeenCalledTimes(2);
   });
 
+  it('does not apply an obsolete queued opening repair to a newer installed revision', async () => {
+    const { session, view, onEdit } = mount('Before ![[Old]] After');
+    const latest = '> New quote\nOutside';
+    await act(async () => {
+      session.publishInstalled(new DocumentTransaction(latest), 'disk-version-new');
+    });
+    const expected = '> New quote\n\nOutside';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(session.currentRevision.markdown).toBe(expected);
+    expect(session.savedRevision.markdown).toBe(latest);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenLastCalledWith(expected);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(view.state.doc.toString()).not.toContain('Old');
+  });
+
   it('does not normalize incoming text if the host revision is dirty', async () => {
     const { session, view, onEdit, external } = mount('Original');
     await act(async () => {});

@@ -2801,6 +2801,49 @@ describe('clipboard structural table boundaries', () => {
   });
 });
 
+describe('clipboard structural quote boundaries', () => {
+  it.each(['>', '"'])('preserves an untouched editable blank when replacing prose with a quote and back (%s)', marker => {
+    const source = 'Before\n\nReplace\n \t\nAfter';
+    const quote = marker + ' Quote';
+    const expected = 'Before\n\n' + quote + '\n\n \t\nAfter';
+    const view = mount(source);
+    const at = source.indexOf('Replace');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    view.dispatch({ changes: { from: at, to: at + 'Replace'.length, insert: quote },
+      selection: { anchor: at + quote.length }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind))
+      .toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote']);
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual(['Paragraph', 'BlankLine', marker === '>' ? 'Blockquote' : 'ClutterQuote', 'BlankLine', 'Paragraph']);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: 'Replace' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it.each(['>', '"'])('retains a separator required by an unselected following table (%s)', marker => {
+    const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    const source = marker + ' Quote\n\n' + grid + '\n\nAfter';
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: 'Replacement' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe('Replacement\n\n' + grid + '\n\nAfter');
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(2);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+});
+
 describe('measured structural gaps in the production root', () => {
   const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
   it('keeps a single measured gap on either side of the table replacement', () => {
