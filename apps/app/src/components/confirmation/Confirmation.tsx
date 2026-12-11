@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Button } from '../button/Button';
 import { RoundIconButton } from '../button/RoundIconButton';
@@ -48,21 +48,11 @@ export function Confirmation({
   onAlternate,
   children,
 }: ConfirmationProps) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
   const hasAlternate = onAlternate !== undefined && alternateLabel !== undefined;
-
-  // The modal owner chooses initial focus according to input modality.
-  // Keep standalone Confirmation usable without installing a second
-  // focus/keyboard owner inside a dialog.
-  useEffect(() => {
-    const target = defaultAction === 'confirm' ? confirmRef.current
-      : defaultAction === 'cancel' && !hasAlternate ? cancelRef.current : null;
-    if (target && !target.disabled && !target.closest('[data-overlay-modal]')) target.focus();
-  }, [defaultAction, hasAlternate]);
 
   return (
     <div
+      data-overlay-no-default={defaultAction === 'none' ? '' : undefined}
       className={['confirmation', hasAlternate && 'confirmation--has-dismiss']
         .filter(Boolean)
         .join(' ')}
@@ -91,13 +81,12 @@ export function Confirmation({
             {alternateLabel}
           </Button>
         ) : (
-          <Button ref={cancelRef} data-overlay-default-action={defaultAction === 'cancel' ? '' : undefined} variant={'outline'} size={'large'} onClick={onCancel}>
+          <Button data-overlay-default-action={defaultAction === 'cancel' ? '' : undefined} variant={'outline'} size={'large'} onClick={onCancel}>
             {cancelLabel}
           </Button>
         )}
 
         <Button
-          ref={confirmRef}
           data-overlay-default-action={defaultAction === 'confirm' ? '' : undefined}
           variant={confirmVariant === 'danger' ? 'danger' : 'primary'}
           size={'large'}

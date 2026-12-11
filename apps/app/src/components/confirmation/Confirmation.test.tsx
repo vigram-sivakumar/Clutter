@@ -14,7 +14,6 @@ describe('Confirmation', () => {
     const onConfirm = vi.fn();
     render(<Confirmation title="Delete?" confirmLabel="Delete" onConfirm={onConfirm} onCancel={onCancel} />);
 
-    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('data-overlay-default-action');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -89,12 +88,12 @@ describe('Confirmation', () => {
       expect(onCancel).toHaveBeenCalledTimes(1);
     });
 
-    it('styles Replace as the destructive action and Move to Inbox as the primary one; the primary takes focus', () => {
+    it('styles Replace as the destructive action and declares Move to Inbox as the default', () => {
       setup();
 
       expect(screen.getByRole('button', { name: 'Replace' })).toHaveClass('button--danger');
       expect(screen.getByRole('button', { name: 'Move to Inbox' })).not.toHaveClass('button--danger');
-      expect(screen.getByRole('button', { name: 'Move to Inbox' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Move to Inbox' })).toHaveAttribute('data-overlay-default-action');
     });
   });
 });

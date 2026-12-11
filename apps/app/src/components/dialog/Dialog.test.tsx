@@ -20,6 +20,8 @@ import {
 } from 'vitest';
 
 import { Dialog } from './Dialog';
+import { Confirmation } from '../confirmation/Confirmation';
+import { flushSync } from 'react-dom';
 import type { OverlayBackdrop } from '../overlay/Overlay.types';
 
 type RectInput = {
@@ -388,5 +390,73 @@ describe('Dialog', () => {
     dismiss.focus();
     fireEvent.keyDown(dismiss, { key: 'Escape' });
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+  it('a real Confirmation declares the primary keyboard default and respects an explicit no-default warning', () => {
+    const onConfirm = vi.fn(), onCancel = vi.fn();
+    fireEvent.keyDown(document, { key: 'Enter' });
+    const view = render(<Dialog open onClose={onCancel}>
+      <Confirmation title="Delete permanently?" confirmLabel="Delete" onConfirm={onConfirm} onCancel={onCancel} />
+    </Dialog>);
+    expect(document.activeElement).toBe(screen.getByText('Delete'));
+    view.unmount();
+    fireEvent.keyDown(document, { key: 'Enter' });
+    render(<Dialog open onClose={onCancel}>
+      <Confirmation title="Read this warning" confirmLabel="Continue" defaultAction="none" onConfirm={onConfirm} onCancel={onCancel} />
+    </Dialog>);
+    const surface = screen.getByRole('dialog');
+    expect(document.activeElement).toBe(surface);
+    fireEvent.keyDown(surface, { key: 'Enter' });
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('keeps the initial autofocus of a child dialog mounted while the parent is open', () => {
+    function Nested() {
+      const [child, setChild] = useState(false);
+      return <Dialog open onClose={vi.fn()}>
+        <button onClick={() => setChild(true)}>Open form</button>
+        <Dialog open={child} onClose={() => setChild(false)}>
+          <input autoFocus aria-label="Child name" />
+        </Dialog>
+      </Dialog>;
+    }
+    render(<Nested />);
+    fireEvent.click(screen.getByText('Open form'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Child name'));
+  });
+
+  it('does not replay a key that opens a new dialog as the new dialog default', () => {
+    const confirm = vi.fn();
+    function Nested() {
+      const [child, setChild] = useState(false);
+      return <Dialog open onClose={vi.fn()}>
+        <button onKeyDown={(event) => {
+          if (event.key === 'Enter') flushSync(() => setChild(true));
+        }}>Open warning</button>
+        <Dialog open={child} onClose={() => setChild(false)}>
+          <Confirmation title="Warning" confirmLabel="Confirm" onConfirm={confirm} onCancel={() => setChild(false)} />
+        </Dialog>
+      </Dialog>;
+    }
+    render(<Nested />);
+    const trigger = screen.getByText('Open warning');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(screen.getByText('Warning')).toBeDefined();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('recovers focus after the active control is removed, without dispatching a background key', () => {
+    const backgroundKey = vi.fn();
+    const view = render(<><button onKeyDown={backgroundKey}>Background</button><Dialog open onClose={vi.fn()}>
+      <button>Temporary</button><button>Remaining</button>
+    </Dialog></>);
+    screen.getByText('Temporary').focus();
+    view.rerender(<><button onKeyDown={backgroundKey}>Background</button><Dialog open onClose={vi.fn()}>
+      <button>Remaining</button>
+    </Dialog></>);
+    fireEvent.keyDown(screen.getByText('Background'), { key: 'Tab' });
+    expect(backgroundKey).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByText('Remaining'));
   });
 });
