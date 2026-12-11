@@ -24,6 +24,11 @@
   position: absolute;
   pointer-events: auto;
 }
+.overlay__surface[data-overlay-modal]:focus {
+  /* Neutral programmatic focus is not a navigated action. Descendant
+     controls retain their existing :focus-visible indicators. */
+  outline: none;
+}
 .overlay__backdrop--transparent {
   background: transparent;
 }

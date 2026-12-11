@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -147,8 +147,13 @@ describe('Escape stands aside for whatever else answers it', () => {
   /** A dialog open the way every real overlay is: registered with `useEscape`, closing itself on Escape. */
   function Dialog({ onClose, sync = false }: { onClose: () => void; sync?: boolean }) {
     const [open, setOpen] = useState(true);
+    const surfaceRef = useRef<HTMLDivElement>(null);
     useEscape({
       open,
+      dismissible: true,
+      modal: false,
+      portalRef: surfaceRef,
+      surfaceRef,
       // Exercise the anchored overlay's bubble-phase ownership, including synchronous close.
       blocksBackgroundEscape: false,
       onClose: () => {
@@ -159,7 +164,7 @@ describe('Escape stands aside for whatever else answers it', () => {
         onClose();
       },
     });
-    return open ? <div role="dialog">dialog</div> : null;
+    return open ? <div ref={surfaceRef} role="dialog">dialog</div> : null;
   }
 
   it('an open overlay takes the key: it closes, the selection stays, and the next Escape clears it', () => {

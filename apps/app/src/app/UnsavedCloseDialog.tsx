@@ -38,6 +38,7 @@ export function UnsavedCloseDialog({
           description={copy.description}
           confirmLabel={copy.confirmLabel}
           cancelLabel={copy.cancelLabel}
+          defaultAction="cancel"
           onConfirm={() => onAnswer('close')}
           onCancel={() => onAnswer('cancel')}
         />

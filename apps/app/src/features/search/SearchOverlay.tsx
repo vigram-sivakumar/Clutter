@@ -151,15 +151,6 @@ function moreMatchesLabel(result: SearchResult): string | undefined {
   return count === 0 ? undefined : `${count} more`;
 }
 
-/** A menu or dialog opened from inside the overlay's own tree (none today) must keep the focus it takes. */
-function isInsideAnotherOverlay(target: Node): boolean {
-  return (
-    target instanceof Element &&
-    target.closest('.overlay') !== null &&
-    target.closest('.search-overlay') === null
-  );
-}
-
 function resultId(result: SearchResult): string {
   return `search-result-${result.id}`;
 }
@@ -193,7 +184,6 @@ function SearchOverlayContent({
   const [preferredId, setPreferredId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const keyboard = useMenuKeyboard(listRef, { preferredActiveId: preferredId });
 
   // The one search in progress. A new query (or a change in what a search reads) replaces it; the replaced job is
@@ -215,21 +205,9 @@ function SearchOverlayContent({
     inputRef.current?.focus();
     inputRef.current?.select();
 
-    // Focus cannot leave the overlay: anything outside it that would take focus hands it straight back to the input.
-    const keepFocusInside = (event: FocusEvent): void => {
-      if (
-        event.target instanceof Node &&
-        !panelRef.current?.contains(event.target) &&
-        !isInsideAnotherOverlay(event.target)
-      ) {
-        inputRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('focusin', keepFocusInside);
-
+    // Shared modal ownership contains focus; Search only owns its
+    // deliberate initial input focus, selection and search lifecycle.
     return () => {
-      document.removeEventListener('focusin', keepFocusInside);
       clearTimeout(sliceTimerRef.current);
     };
   }, []);
@@ -381,34 +359,12 @@ function SearchOverlayContent({
   }
 
   /**
-   * Keys that belong to the overlay while it is open. Tab stays inside it; a global shortcut (⌘N, ⌘1, ⇧⌘T…) must not
-   * act on the page behind it, so it is claimed here — the dispatcher skips what is already handled. Editing keys
+   * Search-specific shortcut handling (especially refocusing on ⌘K). Shared modal ownership handles Tab
+   * and the global dispatcher blocks background actions. Editing keys
    * (⌘A, ⌘C, ⌘V…) are not shortcuts and keep working in the field. (The desktop menu bar's own accelerators are the
    * OS's, and cannot be claimed from the page.)
    */
   function handlePanelKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === 'Tab') {
-      const focusable = Array.from(
-        panelRef.current?.querySelectorAll<HTMLElement>(
-          'input:not([disabled]), button:not([disabled])'
-        ) ?? []
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (first && last) {
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-
-      return;
-    }
-
     const shortcut = matchShortcut(event.nativeEvent);
 
     if (shortcut) {
@@ -470,7 +426,6 @@ function SearchOverlayContent({
     <div
       className="search-overlay__panel"
       role="search"
-      ref={panelRef}
       onKeyDown={handlePanelKeyDown}
     >
       <Search

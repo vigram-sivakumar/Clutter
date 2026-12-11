@@ -419,3 +419,29 @@ describe('Settings dialog: About legal links and contact', () => {
     expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
   });
 });
+
+// Real Settings wiring: the shared Dialog owns the navigation scope.
+describe('Settings dialog: sidebar-only sequential keyboard navigation', () => {
+  it('wraps Tab within sidebar rows, activates a section with Enter, and never reaches background controls', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const view = renderHarness();
+    fireEvent.click(view.container.querySelector('.space-selector') as HTMLElement);
+    fireEvent.click(screen.getByText('Settings'));
+    const sidebar = document.querySelector('.settings-sidebar')!;
+    const rows = Array.from(sidebar.querySelectorAll<HTMLElement>('.entry[tabindex="0"]'));
+    expect(rows.length).toBeGreaterThan(1);
+    const first = rows[0]!;
+    const last = rows[rows.length - 1]!;
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
+    const notes = within(sidebar as HTMLElement).getByText('Notes').closest<HTMLElement>('.entry')!;
+    notes.focus();
+    fireEvent.keyDown(notes, { key: 'Enter' });
+    expect(within(document.querySelector('.settings-page') as HTMLElement).getByRole('heading', { name: 'Notes', exact: true })).toBeInTheDocument();
+    fireEvent.keyDown(notes, { key: 'Escape' });
+    expect(document.querySelector('.settings')).toBeNull();
+  });
+});

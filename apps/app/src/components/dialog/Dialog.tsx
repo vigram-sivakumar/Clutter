@@ -37,6 +37,7 @@ export function Dialog({
     <Overlay
       {...overlayProps}
       position="centered"
+      modal={backdrop !== false}
       backdrop={backdrop}
       animate={animate}
       className={dialogClassName}

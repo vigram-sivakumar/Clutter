@@ -37,6 +37,7 @@ export function Overlay(props: OverlayProps) {
     dismissible = true,
     dismissOnContextMenu = true,
     dragRegion = true,
+    modal = false,
   } = props;
 
   const isCentered = props.position === 'centered';
@@ -61,8 +62,12 @@ export function Overlay(props: OverlayProps) {
     : (returnFocusRef ?? props.anchorRef);
 
   useEscape({
-    open: open && dismissible,
+    open,
     onClose,
+    dismissible,
+    modal,
+    portalRef,
+    surfaceRef,
     blocksBackgroundEscape: isCentered && backdrop !== false,
   });
 
@@ -180,6 +185,10 @@ export function Overlay(props: OverlayProps) {
       <div
         ref={surfaceRef}
         className="overlay__surface"
+        tabIndex={modal ? -1 : undefined}
+        data-overlay-modal={modal ? '' : undefined}
+        role={modal ? 'dialog' : undefined}
+        aria-modal={modal ? true : undefined}
         style={{
           top: overlayLayout.top,
           bottom: overlayLayout.bottom,

@@ -14,6 +14,8 @@ export interface ConfirmationProps {
   /** The confirm button's treatment: 'danger' (default) or the standard 'primary' button. */
   confirmVariant?: 'danger' | 'primary';
   confirmDisabled?: boolean;
+  /** Deliberate confirmations default to confirm; exceptional warnings can choose a safe action or none. */
+  defaultAction?: 'confirm' | 'cancel' | 'none';
 
   onConfirm: () => void;
   onCancel: () => void;
@@ -36,6 +38,7 @@ export function Confirmation({
   description,
   confirmLabel = 'Delete',
   confirmDisabled = false,
+  defaultAction = 'confirm',
   cancelLabel = 'Cancel',
   confirmVariant = 'danger',
   onConfirm,
@@ -49,13 +52,14 @@ export function Confirmation({
   const confirmRef = useRef<HTMLButtonElement>(null);
   const hasAlternate = onAlternate !== undefined && alternateLabel !== undefined;
 
-  // Runs after Overlay's open effect so Cancel receives focus once the
-  // confirmation popover has mounted — without special-casing Confirmation
-  // inside useOverlayFocus. With an alternate action there is no Cancel, so the
-  // (non-destructive-by-convention) confirm button takes the focus instead.
+  // The modal owner chooses initial focus according to input modality.
+  // Keep standalone Confirmation usable without installing a second
+  // focus/keyboard owner inside a dialog.
   useEffect(() => {
-    (hasAlternate ? confirmRef : cancelRef).current?.focus();
-  }, [hasAlternate]);
+    const target = defaultAction === 'confirm' ? confirmRef.current
+      : defaultAction === 'cancel' && !hasAlternate ? cancelRef.current : null;
+    if (target && !target.disabled && !target.closest('[data-overlay-modal]')) target.focus();
+  }, [defaultAction, hasAlternate]);
 
   return (
     <div
@@ -87,13 +91,14 @@ export function Confirmation({
             {alternateLabel}
           </Button>
         ) : (
-          <Button ref={cancelRef} variant={'outline'} size={'large'} onClick={onCancel}>
+          <Button ref={cancelRef} data-overlay-default-action={defaultAction === 'cancel' ? '' : undefined} variant={'outline'} size={'large'} onClick={onCancel}>
             {cancelLabel}
           </Button>
         )}
 
         <Button
           ref={confirmRef}
+          data-overlay-default-action={defaultAction === 'confirm' ? '' : undefined}
           variant={confirmVariant === 'danger' ? 'danger' : 'primary'}
           size={'large'}
           onClick={onConfirm}

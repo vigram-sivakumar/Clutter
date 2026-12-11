@@ -259,4 +259,97 @@ describe('Dialog', () => {
     );
     expect(content.classList.contains('overlay__content--center')).toBe(false);
   });
+  it('opens pointer confirmations on a neutral surface and Return invokes the declared default exactly once', () => {
+    const confirm = vi.fn();
+    const cancel = vi.fn();
+    function Example() {
+      const [open, setOpen] = useState(false);
+      return <><button onClick={() => setOpen(true)}>Open confirmation</button>
+        <Dialog open={open} onClose={cancel}>
+          <button onClick={cancel}>Cancel</button>
+          <button data-overlay-default-action="" onClick={confirm}>Confirm</button>
+        </Dialog></>;
+    }
+    render(<Example />);
+    const opener = screen.getByText('Open confirmation');
+    fireEvent.pointerDown(opener);
+    fireEvent.click(opener);
+    const surface = screen.getByRole('dialog');
+    expect(document.activeElement).toBe(surface);
+    fireEvent.keyDown(surface, { key: 'Enter', repeat: true });
+    fireEvent.keyDown(surface, { key: 'Enter', isComposing: true });
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.keyDown(surface, { key: 'Enter' });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(surface, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByText('Cancel'));
+    fireEvent.keyDown(screen.getByText('Cancel'), { key: 'Enter' });
+    expect(confirm).toHaveBeenCalledTimes(1); // native button activation is not a synthetic keydown
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('contains Tab and Shift+Tab, skips disabled controls and restores attempted background focus', () => {
+    render(<><button>Background</button><Dialog open onClose={vi.fn()}>
+      <button>First</button><button disabled>Disabled</button>
+      <div hidden><button>Hidden</button></div><input aria-label="Last" />
+    </Dialog></>);
+    const first = screen.getByText('First');
+    const last = screen.getByLabelText('Last');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab' });
+    expect(document.activeElement).toBe(last);
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    screen.getByText('Background').focus();
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('honours a declared sequential scope without blocking pointer interaction elsewhere in the dialog', () => {
+    render(<Dialog open onClose={vi.fn()}>
+      <div data-overlay-tab-scope=""><button>Section one</button><button>Section two</button></div>
+      <input aria-label="Content field" />
+    </Dialog>);
+    const first = screen.getByText('Section one');
+    const second = screen.getByText('Section two');
+    const field = screen.getByLabelText('Content field');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab' });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(second);
+    field.focus();
+    expect(document.activeElement).toBe(field);
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it('does not invoke a disabled default or a parent default from a nested dialog', () => {
+    const parentAction = vi.fn();
+    const childAction = vi.fn();
+    function Nested() {
+      const [child, setChild] = useState(false);
+      return <Dialog open onClose={vi.fn()}>
+        <button onClick={() => setChild(true)}>Open child</button>
+        <button data-overlay-default-action="" onClick={parentAction}>Parent confirm</button>
+        <Dialog open={child} onClose={() => setChild(false)}>
+          <button data-overlay-default-action="" disabled onClick={childAction}>Child confirm</button>
+        </Dialog>
+      </Dialog>;
+    }
+    render(<Nested />);
+    const trigger = screen.getByText('Open child');
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    const child = screen.getByText('Child confirm').closest('[role="dialog"]')!;
+    expect(document.activeElement).toBe(child);
+    fireEvent.keyDown(child, { key: 'Enter' });
+    expect(childAction).not.toHaveBeenCalled();
+    expect(parentAction).not.toHaveBeenCalled();
+  });
+
 });

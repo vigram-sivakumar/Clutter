@@ -127,7 +127,7 @@ export function SettingsSidebar({
   space,
 }: SettingsSidebarProps) {
   return (
-    <div className="settings-sidebar">
+    <div className="settings-sidebar" data-overlay-tab-scope="">
       {space?.spaces && space.spaces.length > 0 && (
         <Section hasHeader title="Spaces">
           {space.spaces.map((item) => (

@@ -3,6 +3,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
 import { MarkdownShortcutsDialog } from './MarkdownShortcutsDialog';
 import { matchShortcut, type ShortcutId } from './shortcuts';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 
 type Handler = () => void;
 
@@ -57,7 +58,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const desktop = isTauri();
     function onKeyDown(event: KeyboardEvent): void {
-      if (event.defaultPrevented || event.repeat || event.isComposing) return;
+      if (event.defaultPrevented || event.repeat || event.isComposing || hasModalOverlay()) return;
       const shortcut = matchShortcut(event);
       if (!shortcut) return;
       if (isEditableTarget(event.target) && !event.metaKey && !event.ctrlKey) return;

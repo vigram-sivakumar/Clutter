@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { useRef } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useItemSelection } from './useItemSelection';
@@ -102,8 +103,10 @@ describe('opt-in outside-click dismissal', () => {
 
   it('does not clear on secondary presses, while dragging, or while an overlay owns the interaction', () => {
     function OverlayFixture() {
-      useEscape({ open: true, onClose: () => {}, blocksBackgroundEscape: false });
-      return <button>Overlay action</button>;
+      const surfaceRef = useRef<HTMLDivElement>(null);
+      useEscape({ open: true, onClose: () => {}, blocksBackgroundEscape: false,
+        dismissible: true, modal: false, portalRef: surfaceRef, surfaceRef });
+      return <div ref={surfaceRef}><button>Overlay action</button></div>;
     }
     const { rerender } = render(<Surface name="tree" ids={ids} clearOnOutsideClick />);
     selectTree();

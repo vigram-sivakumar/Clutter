@@ -14,6 +14,8 @@ describe('Confirmation', () => {
     const onConfirm = vi.fn();
     render(<Confirmation title="Delete?" confirmLabel="Delete" onConfirm={onConfirm} onCancel={onCancel} />);
 
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('data-overlay-default-action');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 

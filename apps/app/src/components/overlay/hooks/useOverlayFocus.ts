@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
 
 interface UseOverlayFocusOptions {
@@ -48,6 +48,10 @@ function trackInputModality(): void {
   document.addEventListener('keydown', keyboard, true);
 }
 
+export function wasKeyboardOverlayInput(): boolean {
+  return lastInputModality === 'keyboard';
+}
+
 export function useOverlayFocus({
   open,
   returnFocusRef,
@@ -59,7 +63,7 @@ export function useOverlayFocus({
   // its trigger when it closes, so no keyboard-style focus ring is drawn around a button the user only clicked.
   const openedByRef = useRef<InputModality>('keyboard');
   const openingFocusRef = useRef<Element | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       openedByRef.current = lastInputModality;
       openingFocusRef.current = document.activeElement;

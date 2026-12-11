@@ -39,6 +39,8 @@ describe('UnsavedCloseDialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep editing' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close anyway' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveAttribute('data-overlay-default-action');
+    expect(screen.getByRole('button', { name: 'Close anyway' })).not.toHaveAttribute('data-overlay-default-action');
   });
 
   it('answers cancel for the safe button and close only for the destructive one', () => {

@@ -36,6 +36,8 @@ interface OverlayBaseProps {
   backdrop?: OverlayBackdrop;
   scrim?: OverlayScrim;
   animate?: boolean;
+  /** Contain keyboard focus within a modal surface; anchored menus remain non-modal. */
+  modal?: boolean;
 
   /**
    * When `false`, Escape and a backdrop click no longer call `onClose` —
