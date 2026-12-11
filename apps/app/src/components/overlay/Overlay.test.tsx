@@ -23,6 +23,7 @@ import {
 } from 'vitest';
 
 import { Overlay } from './Overlay';
+import { Menu } from '../menu/Menu';
 import type { OverlayAlignment, OverlayScrim, OverlaySide } from './Overlay.types';
 
 type RectInput = {
@@ -998,6 +999,88 @@ describe('Overlay — a right-click while open dismisses it', () => {
   it('adds no listener while nothing is open', () => {
     render(<Harness initiallyOpen={false} />);
     expect(rightClick(document.body).defaultPrevented).toBe(false);
+  });
+});
+
+
+describe('Overlay — stable opening interaction ownership', () => {
+  function RetargetingMenu({ initiallyOwned, onParentClose, onChildClose }: {
+    initiallyOwned: boolean;
+    onParentClose: () => void;
+    onChildClose: () => void;
+  }) {
+    const [parentOpen, setParentOpen] = useState(true);
+    const [childOpen, setChildOpen] = useState(false);
+    const [ownedAnchor, setOwnedAnchor] = useState(initiallyOwned);
+    const outsideAnchor = useRef<HTMLButtonElement>(null);
+    const insideAnchor = useRef<HTMLButtonElement>(null);
+    return <>
+      <button ref={outsideAnchor}>Root trigger</button>
+      <button>Next control</button>
+      <Overlay open={parentOpen} anchorRef={outsideAnchor} onClose={() => {
+        onParentClose();
+        setParentOpen(false);
+      }}>
+        <Menu>
+          <button ref={insideAnchor} onClick={() => setChildOpen(true)}>Open child</button>
+          <Overlay open={childOpen} anchorRef={ownedAnchor ? insideAnchor : outsideAnchor}
+            backdrop={false} onClose={() => { onChildClose(); setChildOpen(false); }}>
+            <Menu>
+              <button onClick={() => setOwnedAnchor(value => !value)}>Change geometry anchor</button>
+            </Menu>
+          </Overlay>
+        </Menu>
+      </Overlay>
+    </>;
+  }
+
+  function openAndRetarget(initiallyOwned: boolean) {
+    const onParentClose = vi.fn(), onChildClose = vi.fn();
+    render(<RetargetingMenu initiallyOwned={initiallyOwned}
+      onParentClose={onParentClose} onChildClose={onChildClose} />);
+    const trigger = screen.getByText('Open child');
+    fireEvent.click(trigger);
+    const childAction = screen.getByText('Change geometry anchor');
+    const childMenu = childAction.closest<HTMLElement>('[role="menu"]')!;
+    const parentBackdrop = trigger.closest('.overlay')!.querySelector('.overlay__backdrop')!;
+    fireEvent.click(childAction);
+    // Positioning inputs changed without closing or replacing this menu.
+    expect(screen.getByText('Change geometry anchor')).toBe(childAction);
+    expect(childMenu.isConnected).toBe(true);
+    return { onParentClose, onChildClose, childMenu, parentBackdrop };
+  }
+
+  it('retains the shared parent backdrop when an owned child changes geometry anchor', () => {
+    const { onParentClose, onChildClose, parentBackdrop } = openAndRetarget(true);
+    fireEvent.click(parentBackdrop);
+    expect(onParentClose).toHaveBeenCalledTimes(1);
+    expect(onChildClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('Change geometry anchor')).toBeNull();
+    expect(screen.queryByText('Open child')).toBeNull();
+  });
+
+  it('does not grant an independent child the parent backdrop by moving its geometry anchor', () => {
+    const { onParentClose, onChildClose, childMenu, parentBackdrop } = openAndRetarget(false);
+    fireEvent.click(parentBackdrop);
+    expect(onParentClose).not.toHaveBeenCalled();
+    expect(onChildClose).not.toHaveBeenCalled();
+    expect(childMenu.isConnected).toBe(true);
+    fireEvent.keyDown(childMenu, { key: 'Escape' });
+    expect(onChildClose).toHaveBeenCalledTimes(1);
+    expect(onParentClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('Change geometry anchor')).toBeNull();
+    fireEvent.click(parentBackdrop);
+    expect(onParentClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('exits the original owned menu chain on Tab after an anchor change', () => {
+    const { onParentClose, onChildClose, childMenu } = openAndRetarget(true);
+    childMenu.focus();
+    fireEvent.keyDown(childMenu, { key: 'Tab' });
+    expect(onChildClose).toHaveBeenCalledTimes(1);
+    expect(onParentClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('Next control'));
   });
 });
 

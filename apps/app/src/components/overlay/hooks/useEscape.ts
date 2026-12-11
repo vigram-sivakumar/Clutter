@@ -19,6 +19,9 @@ interface OpenOverlay {
   options: () => UseEscapeOptions;
   lastFocus: HTMLElement | null;
   ready: boolean;
+  // Stable opening relationship, independent of the live positioning anchor.
+  // Undefined means the opening ref was not attached yet.
+  parentPortal: HTMLElement | null | undefined;
 }
 
 // One stack, one document dispatcher. Editor portal ownership remains a
@@ -27,8 +30,22 @@ const openOverlays: OpenOverlay[] = [];
 const topOverlay = () => openOverlays[openOverlays.length - 1];
 const portal = (entry: OpenOverlay) => entry.options().portalRef.current;
 const surface = (entry: OpenOverlay) => entry.options().surfaceRef.current;
-const origin = (entry: OpenOverlay) => entry.options().anchorRef?.current ??
-  entry.options().returnFocusRef?.current ?? null;
+const origin = (options: UseEscapeOptions) => options.anchorRef?.current ??
+  options.returnFocusRef?.current ?? null;
+
+function captureParentPortal(options: UseEscapeOptions): HTMLElement | null | undefined {
+  const anchor = origin(options);
+  if (!anchor?.isConnected) return options.anchorRef || options.returnFocusRef ? undefined : null;
+  return anchor.closest<HTMLElement>('.overlay');
+}
+
+function parentPortal(entry: OpenOverlay): HTMLElement | null {
+  // An opening ref can be attached later in the same commit. Bind it once
+  // when available; neither a rebuilt trigger nor a new geometry anchor
+  // may subsequently turn an existing layer into another layer's child.
+  if (entry.parentPortal === undefined) entry.parentPortal = captureParentPortal(entry.options());
+  return entry.parentPortal ?? null;
+}
 const contains = (entry: OpenOverlay, target: EventTarget | null) =>
   target instanceof Node && !!surface(entry)?.contains(target);
 const close = (entry: OpenOverlay) => entry.options().onClose();
@@ -120,9 +137,9 @@ export function ownsOverlayBackdrop(node: HTMLElement | null): boolean {
   for (let i = index + 1; i < openOverlays.length; i++) {
     const child = openOverlays[i]!;
     const options = child.options();
-    const anchor = origin(child);
-    if (options.modal || !options.dismissible || options.hasBackdrop !== false || !anchor ||
-        !openOverlays.slice(index, i).some(parent => portal(parent)?.contains(anchor))) return false;
+    const owner = parentPortal(child);
+    if (options.modal || !options.dismissible || options.hasBackdrop !== false || !owner ||
+        !openOverlays.slice(index, i).some(parent => portal(parent) === owner)) return false;
   }
   return true;
 }
@@ -245,14 +262,14 @@ function exitMenuChain(entry: OpenOverlay, event: KeyboardEvent): void {
   let root = entry;
   for (let i = openOverlays.indexOf(entry) - 1; i >= 0; i--) {
     const parent = openOverlays[i]!;
-    const anchor = origin(root);
-    if (parent.options().modal || !parent.options().dismissible || !anchor ||
-        !portal(parent)?.contains(anchor) || !surface(parent)?.querySelector('[role="menu"]')) break;
+    const owner = parentPortal(root);
+    if (parent.options().modal || !parent.options().dismissible || !owner ||
+        portal(parent) !== owner || !surface(parent)?.querySelector('[role="menu"]')) break;
     chain.push(parent);
     root = parent;
   }
   // Coordinate-only context anchors may have an explicit return target.
-  const anchor = root.options().returnFocusRef?.current ?? origin(root);
+  const anchor = root.options().returnFocusRef?.current ?? origin(root.options());
   const modal = openOverlays[modalIndex()];
   const modalRoot = modal ? surface(modal) : null;
   const stops = tabStops(modalRoot ?? document.body)
@@ -348,7 +365,12 @@ export function useEscape(options: UseEscapeOptions) {
 
   useLayoutEffect(() => {
     if (!open) return;
-    const entry: OpenOverlay = { options: () => latest.current, lastFocus: null, ready: false };
+    const entry: OpenOverlay = {
+      options: () => latest.current,
+      lastFocus: null,
+      ready: false,
+      parentPortal: captureParentPortal(latest.current),
+    };
     entryRef.current = entry;
     if (!openOverlays.length) listen();
     openOverlays.push(entry);
