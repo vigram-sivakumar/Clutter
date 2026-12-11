@@ -110,14 +110,14 @@ describe('standard Markdown quote creation', () => {
     expect(blocks(view)).toEqual(['Blockquote']);
   });
 
-  it('does not convert a `>` in the middle of text, in code, or after text', () => {
+  it('preserves literal `>` in prose and code', () => {
     const mid = mount('a |');
     type(mid, '> ');
     expect(mid.state.doc.toString()).toBe('a > ');
 
     const fenced = mount('```\n|\n```');
     type(fenced, '> ');
-    expect(fenced.state.doc.toString()).toBe('```\n> \n```');
+    expect(fenced.state.doc.toString()).toBe('```\n> \n```\n');
 
     const inline = mount('`|`');
     type(inline, '> ');

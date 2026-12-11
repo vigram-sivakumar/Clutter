@@ -383,7 +383,7 @@ describe('the Markdown guide dialog’s typing triggers', () => {
     const handlers = view.state.facet(EditorView.inputHandler);
     const handled = handlers.some((handler) => handler(view, 2, 2, '`', () => view.state.update({ changes: { from: 2, insert: '`' } })));
     expect(handled).toBe(true);
-    expect(view.state.doc.toString()).toBe('```\n```');
+    expect(view.state.doc.toString()).toBe('```\n```\n');
     expect(view.state.selection.main.head).toBe(3);
   });
 

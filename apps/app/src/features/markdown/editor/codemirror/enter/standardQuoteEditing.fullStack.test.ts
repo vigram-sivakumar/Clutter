@@ -235,7 +235,18 @@ describe('standard quote editing and history', () => {
   it('does not apply quote Enter inside fenced code', () => {
     const view = mount('```\n" code|\n```');
     enter(view);
-    expect(view.state.doc.toString()).toBe('```\n" code\n\n```');
+    expect(view.state.doc.toString()).toBe('```\n" code\n\n```\n');
+  });
+
+  it('undo and redo restore the standard Enter continuation without changing quote syntax', () => {
+    const view = mount('> first|');
+    enter(view);
+    expect(show(view)).toBe('> first\n> |');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> first');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> first\n> ');
+    expect(blocks(view)).toEqual(['Blockquote']);
   });
 
   it('undo restores the marker removed by Backspace, and redo removes it again', () => {
@@ -326,7 +337,9 @@ describe('copy and paste', () => {
   it('pastes standard quote text into the middle of a document without disturbing the rest', () => {
     const view = mount('before\n\n|\n\nafter');
     pasteText(view, '> quoted');
-    expect(view.state.doc.toString()).toBe('before\n\n> quoted\n\nafter');
+    // Preserve the untouched editable blank in addition to the new quote's separator.
+    expect(view.state.doc.toString()).toBe('before\n\n> quoted\n\n\nafter');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(blocks(view)).toEqual(['Paragraph', 'Blockquote', 'Paragraph']);
   });
 
