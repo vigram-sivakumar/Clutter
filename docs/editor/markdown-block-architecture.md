@@ -641,3 +641,7 @@ See the [second acceptance candidate and recovery inventory](structural-block-bo
 ### Third acceptance candidate (2026-12-11)
 
 The exact second candidate failed local portable verification with 26 assertion failures and repeated listener exceptions. See the [second regression recovery and third acceptance candidate](structural-block-boundaries.md#second-regression-recovery-and-third-acceptance-candidate-2026-12-11) for the actual result, archived recovery ledger, source-reviewed corrections and outstanding gate. This is not a passing verification record.
+
+### Fourth acceptance candidate (2026-12-11)
+
+The third candidate passed preliminary checks but failed ten root history selection assertions. See the [third regression recovery and fourth acceptance candidate](structural-block-boundaries.md#third-regression-recovery-and-fourth-acceptance-candidate-2026-12-11) for actual verification evidence, the existing-history correction, archived ledger and outstanding gate. No passing acceptance result is implied.
