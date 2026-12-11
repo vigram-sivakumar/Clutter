@@ -158,7 +158,7 @@ describe('markdownEnterCommand', () => {
       expect(pressEnterTimes('>> Text|', 3)).toEqual([
         '>> Text\n>> |',
         '>> Text\n>\n>|',
-        '>> Text\n>\n|',
+        '>> Text\n>\n\n|',
       ]);
     });
 
@@ -167,7 +167,7 @@ describe('markdownEnterCommand', () => {
         '>>> Text\n>>> |',
         '>>> Text\n>>\n>>|',
         '>>> Text\n>>\n>|',
-        '>>> Text\n>>\n|',
+        '>>> Text\n>>\n\n|',
       ]);
     });
   });
@@ -194,7 +194,7 @@ describe('markdownEnterCommand', () => {
         '>> - Text\n>> - |',
         '>> - Text\n>> |',
         '>> - Text\n>\n>|',
-        '>> - Text\n>\n|',
+        '>> - Text\n>\n\n|',
       ]);
     });
   });

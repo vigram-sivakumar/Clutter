@@ -970,7 +970,7 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('dismisses directly into one new bottom line with intentional clearance', () => {
+  it('dismisses directly into one new bottom line without keyboard clearance', () => {
     const { view, body } = pageFixture();
     const end = view.state.doc.length + 1;
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
@@ -983,7 +983,7 @@ describe('empty page drag ownership', () => {
     const point = vi.spyOn(view, 'posAtCoords');
     mouse(body, 'mousedown', 900, 240, 1);
     mouse(document, 'mouseup', 900, 240, 0);
-    expect(observed).toEqual([{ head: end, reveal: true, changed: true }]);
+    expect(observed).toEqual([{ head: end, reveal: false, changed: true }]);
     expect(point).not.toHaveBeenCalled();
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree\n');
@@ -1462,7 +1462,10 @@ describe('shared two-step deletion for canonical blocks', () => {
     const table = '| A | B |\n| --- | --- |\n| x | y |';
     const source = table + '\n\n' + table;
     const view = mount(source);
-    view.dispatch({ selection: { anchor: table.length + 1 } });
+    // Normal admission skips the reserved separator. Exercise the
+    // boundary command with a legacy caret, as in the Enter fixture.
+    view.dispatch({ selection: { anchor: table.length + 1 }, filter: false });
+    expect(view.state.selection.main.head).toBe(table.length + 1);
     expect(press(view, key)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
     expect(inSemanticBlockMode(view.state)).toBe(true);

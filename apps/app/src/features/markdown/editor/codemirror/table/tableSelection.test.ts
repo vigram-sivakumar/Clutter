@@ -102,7 +102,7 @@ describe('table surrounding whitespace', () => {
       selectAll(view);
       down(view.dom.querySelector(selector)!);
       expect(view.state.selection.main.empty).toBe(true);
-      expect(view.state.selection.main.head).toBe(source.indexOf('\n\nAfter') + 1);
+      expect(view.state.selection.main.head).toBe(source.indexOf('\n\nAfter') + 2);
       expect(view.dom.querySelector('.cm-table-wrapper-selected')).toBeNull();
       expect(view.state.doc.toString()).toBe(source);
       expect(undoDepth(view.state)).toBe(0);
@@ -115,15 +115,27 @@ describe('table surrounding whitespace', () => {
     expect(view.state.selection.main.empty).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
   });
-  it('clears axis selection and any deletion arm on whitespace', () => {
+  it('clears axis selection on whitespace and skips the hidden separator', () => {
     const { view, engine } = mount();
     expect(engine.selectAxis(0, { row: 0, col: 1 }, 'column')).toBe(true);
     down(view.dom.querySelector('.cm-table-wrapper')!);
     expect(engine.currentAxisSelection()).toBeNull();
+    expect(view.state.selection.main.head).toBe(source.indexOf('After'));
+    // A legacy deletion arm cannot claim a non-adjacent caret.
+    view.dispatch({ effects: tableDeletionSelectionChanged.of(0) });
+    expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+  });
+  it('clears a valid legacy deletion arm on table whitespace', () => {
+    const { view } = mount();
+    // Exercise the legacy state-field owner at an actual adjacent source
+    // boundary, not the visible caret reached after the concealed gap.
+    view.dispatch({ selection: { anchor: source.indexOf('\n\nAfter') + 1 }, filter: false });
     view.dispatch({ effects: tableDeletionSelectionChanged.of(0) });
     expect(view.state.field(tableDeletionSelectionField)).toBe(0);
     down(view.dom.querySelector('.cm-table-scroll')!);
     expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    expect(view.state.selection.main.head).toBe(source.indexOf('After'));
     expect(view.state.doc.toString()).toBe(source);
   });
   it('does not intercept an actual cell or quick-add control', () => {

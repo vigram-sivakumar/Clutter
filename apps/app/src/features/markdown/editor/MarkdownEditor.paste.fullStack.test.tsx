@@ -1740,9 +1740,14 @@ describe('M. two tables on a real browser-style clipboard', () => {
   it('[intentional] pasted between two paragraphs the tables get their own blocks', async () => {
     const o = await paste({ markdown: 'Start\n\nEnd', caret: 5 }, { html: TWO, text: TWO_TEXT });
 
-    expect(o.doc.startsWith('Start\n\n| A | B |')).toBe(true);
-    expect(o.doc.endsWith('| 3 | 4 |\n\nEnd')).toBe(true);
+    // The original editable blank after Start survives the insertion,
+    // after the second table's required structural separator.
+    expect(o.doc).toBe('Start\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n' +
+      '| C | D |\n| --- | --- |\n| 3 | 4 |\n\n\nEnd');
     expect(count(o.doc, 'Table')).toBe(2);
+    expect(o.undoSteps).toBe(1);
+    expect(o.undoRestores).toBe(true);
+    expect(o.redoRestores).toBe(true);
   });
 
   it('[intentional] into an active cell the tabular text still fills the table from that cell', async () => {
