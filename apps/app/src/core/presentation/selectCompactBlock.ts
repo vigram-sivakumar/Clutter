@@ -52,7 +52,7 @@ import { sharedMarkdownParser } from './sharedMarkdownParser';
 
 
 
-const LEAF_BLOCK_NODE_NAMES: ReadonlySet<string> = new Set(['Paragraph', 'Blockquote', 'ClutterQuote', ...HEADING_NODE_NAMES]);
+const LEAF_BLOCK_NODE_NAMES: ReadonlySet<string> = new Set(['Paragraph', 'Blockquote', ...HEADING_NODE_NAMES]);
 
 
 

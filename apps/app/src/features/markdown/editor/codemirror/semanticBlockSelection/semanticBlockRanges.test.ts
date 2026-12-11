@@ -24,7 +24,7 @@ describe('canonical parsed root kind admission', () => {
   it.each([
   'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
   'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',
-  'SetextHeading2', 'Blockquote', 'ClutterQuote', 'FencedCode',
+  'SetextHeading2', 'Blockquote', 'FencedCode',
   'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
   'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
   'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
@@ -47,7 +47,7 @@ describe('whole-source atom eligibility', () => {
   it.each([
     'Paragraph', 'BlankLine', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
     'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
-    'Blockquote', 'ClutterQuote', 'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
+    'Blockquote', 'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
     'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule', 'EmojiList',
     'ListItem', 'HTMLBlock', 'LinkReference', 'Task', 'Unknown', '',
   ])('rejects %s', kind => {

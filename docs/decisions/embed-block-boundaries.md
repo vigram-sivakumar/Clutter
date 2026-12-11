@@ -194,3 +194,7 @@ The 2026-12-11 structural opening consolidation replaces the media-only opening 
 Accepted live external revisions also use the shared coordinator after external reconciliation, subject to the host's exact current clean-source admission and ordinary edit guards. This does not rewrite dirty/conflicted sessions or change external-sync ownership. Execution pending.
 
 Optional incoming normalization must pass the same exact source-plan and selection/fold admission described in [structural boundaries](../editor/structural-block-boundaries.md#incoming-edits-and-selection-admission-2026-12-11). If selected source identity cannot survive, keep the admitted incoming source and selection; do not bypass history or auto-retry on selection dismissal. Execution evidence remains pending.
+
+## Amendment — standard quote syntax only (2026-12-11)
+
+Owner-approved proprietary quote retirement supersedes the custom quote single-newline placement case and mixed-syntax coverage. All quotes now use the existing standard-quote policy: actual blank separation for standalone media and preserved quote prefixes for remaining prose. The shared planner, protected compound cases, task metadata, occurrence mapping and source-integrity requirements are unchanged. See [editor decision log](editor-decision-log.md#standard-markdown-is-the-only-quote-syntax-2026-12-11).

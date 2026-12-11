@@ -123,7 +123,6 @@ describe('standalone embed boundaries', () => {
     ['# ![[Note]] #', '# Note #\n![[Note]]'],
     ['- [ ] Task\n# Heading ![[Note]]', '- [ ] Task\n# Heading\n![[Note]]'],
     ['> Quote ![[Note]] text', '> Quote\n\n![[Note]]\n\n> text'],
-    ['" Quote ![[Note]] text', '" Quote\n\n![[Note]]\n" text'],
     ['>> Quote ![[Note]] text', '>> Quote\n\n![[Note]]\n\n>> text'],
     ['> Quote\nLazy ![[Note]] text', '> Quote\n> Lazy\n\n![[Note]]\n\n> text'],
     ['> Quote ![[Note]]\nLazy', '> Quote\n\n![[Note]]\n\n> Lazy'],

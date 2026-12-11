@@ -49,9 +49,9 @@ export function isPendingBreak(state: EditorState, lineFrom: number, lineTo: num
   }
 
   // A marker-only line in a different quote is not this paragraph's pending
-  // continuation. Use the same parsed quote ownership for either syntax;
+  // continuation. Use parsed quote ownership;
   // do not conceal a literal backslash across a real block boundary.
-  if (quotePrefixOf(next.text).tokens.length > 0) {
+  if (quotePrefixOf(next.text).count > 0) {
     const previousQuote = quoteOwnerAtLineEnd(state, lineTo);
     const nextQuote = quoteOwnerAtLineEnd(state, next.to);
     if (!previousQuote || !nextQuote || previousQuote.name !== nextQuote.name ||

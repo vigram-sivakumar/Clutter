@@ -231,20 +231,20 @@ describe('document block ownership layering', () => {
     const keymap = code('../enter/markdownEnterKeymap.ts');
     const continuation = code('../enter/markdownContinuationCommands.ts');
     expect(keymap).toContain("from './markdownContinuationCommands'");
-    for (const command of ['exitEmptyBlockquoteContinuation', 'continueClutterQuote', 'deleteClutterQuoteMarker', 'exitEmptyIndentContinuation']) {
+    for (const command of ['exitEmptyBlockquoteContinuation', 'exitEmptyIndentContinuation']) {
       expect(continuation).toContain('export const ' + command);
       expect(keymap).not.toContain('const ' + command + ':');
     }
     const enter = keymap.slice(keymap.indexOf('export const markdownEnterCommand:'), keymap.indexOf('export function markdownEnterKeymap('));
     const chain = ['continueHardBreak', 'insertEditableStructuralBoundaryLine', 'exitEmptyBlockquoteContinuation',
-      'continueClutterQuote', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
+      'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel',
       'continueMarkupPreservingStructure', 'exitEmptyIndentContinuation'];
     expect(chain.map(name => enter.indexOf(name + '(target)'))).toEqual(
       chain.map(name => enter.indexOf(name + '(target)')).filter(index => index >= 0).sort((a, b) => a - b));
     const backspace = keymap.slice(keymap.indexOf("key: 'Backspace'"), keymap.indexOf("key: 'Delete'"));
     const deletion = ['deleteAroundHardBreakBackward', 'deleteCharInSameLineChain', 'deleteBulletMarkerSeparator',
-      'deleteCompleteListItemSelection', 'deleteClutterQuoteMarker', 'deleteMarkupBackwardOnMarkerLines'];
+      'deleteCompleteListItemSelection', 'deleteMarkupBackwardOnMarkerLines'];
     expect(deletion.map(name => backspace.indexOf(name + '(target)'))).toEqual(
       deletion.map(name => backspace.indexOf(name + '(target)')).filter(index => index >= 0).sort((a, b) => a - b));
     expect(continuation).not.toMatch(/keymap\.of|Prec\./);

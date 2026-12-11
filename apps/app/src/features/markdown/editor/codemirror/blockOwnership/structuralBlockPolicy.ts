@@ -37,7 +37,6 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['Paragraph', ...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES,
     'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem'] as const),
   Blockquote: { ...root, separator: { before: false, after: true, beforeWritingLine: true } },
-  ClutterQuote: { ...root, separator: { before: false, after: true, beforeWritingLine: true } },
   FencedCode: { ...root, atomic: true, terminalWritingLine: true },
   Table: { ...root, atomic: true, replacement: true, terminalWritingLine: true,
     separator: { before: true, after: true } },

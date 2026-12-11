@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cursorCharLeft, cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo } from '@codemirror/commands';
+import { cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -16,7 +16,7 @@ import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
 
 /**
- * Clutter-native quotes (`" text`) through the real editor stack: real keymap, real `closeBrackets()` setup,
+ * Standard Markdown quotes through the real editor stack: real keymap, real `closeBrackets()` setup,
  * real parse tree and decorations. Carets are written as `|` in the document string.
  */
 const REQUIRED: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
@@ -95,7 +95,7 @@ function blocks(view: EditorView): string[] {
 const quoteLineCount = (view: EditorView) => view.contentDOM.querySelectorAll('.cm-quote-line').length;
 
 describe('quote typing — marker activation and source-backed caret boundary', () => {
-  for (const marker of ['>', '"']) {
+  for (const marker of ['>']) {
     it(`keeps ${marker} plain until space, then keeps one marker box through each edit`, () => {
       const view = mount('|');
       const markerSpans = () => [...view.contentDOM.querySelectorAll('.cm-quote-marker')].map(el => el.textContent);
@@ -144,52 +144,22 @@ describe('quote typing — marker activation and source-backed caret boundary', 
   }
 });
 
-describe('typing a native quote', () => {
-  it('a `"` and a space make a quote; the user types the text right after, with no extra space', () => {
+describe('ordinary quotation marks and bracket autocomplete', () => {
+  it('a quotation mark followed by a space is ordinary text, not a quote', () => {
     const view = mount('|');
-    type(view, '" ');
-    expect(show(view)).toBe('" |');
-    type(view, 'hello');
-    expect(show(view)).toBe('" hello|');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-    expect(Array.from(view.contentDOM.querySelectorAll('.cm-quote')).map((el) => el.textContent)).toEqual(['hello']);
+    view.dispatch({ changes: { from: 0, insert: '" plain' }, userEvent: 'input.type' });
+    expect(blocks(view)).toEqual(['Paragraph']);
+    expect(quoteLineCount(view)).toBe(0);
+    expect(view.state.doc.toString()).toBe('" plain');
   });
 
-  it('a lone `"` is inserted once, with no closing quote added', () => {
-    const view = mount('|');
-    type(view, '"');
-    expect(show(view)).toBe('"|');
-    expect(view.state.doc.toString()).toBe('"');
-  });
-
-  it('inserts one `"` in the middle of text and after a word', () => {
-    expect(show((() => { const v = mount('ab|cd'); type(v, '"'); return v; })())).toBe('ab"|cd');
-    expect(show((() => { const v = mount('word|'); type(v, '"'); return v; })())).toBe('word"|');
-  });
-
-  it('typing `"Hello"` by hand leaves exactly those characters', () => {
+  it('typing a complete quoted word retains its literal characters', () => {
     const view = mount('|');
     type(view, '"Hello"');
     expect(view.state.doc.toString()).toBe('"Hello"');
     expect(blocks(view)).toEqual(['Paragraph']);
   });
 
-  it('inserts a `"` even right before an existing one (no type-over skip)', () => {
-    const view = mount('|"');
-    type(view, '"');
-    expect(view.state.doc.toString()).toBe('""');
-    expect(view.state.selection.main.head).toBe(1);
-  });
-
-  it('inserts one `"` at each of several carets', () => {
-    const view = mount('a\nb');
-    view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(1), EditorSelection.cursor(3)]) });
-    type(view, '"');
-    expect(view.state.doc.toString()).toBe('a"\nb"');
-  });
-});
-
-describe('selected text and the other brackets keep their autocomplete', () => {
   it('selecting Orange and typing `"` produces "Orange"', () => {
     const view = mount('|Orange|');
     type(view, '"');
@@ -220,233 +190,54 @@ describe('selected text and the other brackets keep their autocomplete', () => {
   });
 });
 
-describe('Enter in a native quote', () => {
-  it('continues the quote with the same marker', () => {
-    const view = mount('" abc|');
+describe('standard quote editing and history', () => {
+  it('splits quoted text at the caret while retaining its marker', () => {
+    const view = mount('> a|bc');
     enter(view);
-    expect(show(view)).toBe('" abc\n" |');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
+    expect(show(view)).toBe('> a\n> |bc');
+    expect(blocks(view)).toEqual(['Blockquote']);
   });
 
-  it('splits the text at the caret and keeps the marker on the new line', () => {
-    const view = mount('" a|bc');
+  it('replaces a selection with a newline and the standard marker', () => {
+    const view = mount('> a|bc|d');
     enter(view);
-    expect(show(view)).toBe('" a\n" |bc');
+    expect(show(view)).toBe('> a\n> |d');
   });
 
-  it('at the start of the text leaves an empty quote line above it', () => {
-    const view = mount('" |abc');
-    enter(view);
-    expect(show(view)).toBe('" \n" |abc');
+  it('removes only the innermost marker of a nested quote', () => {
+    const view = mount('>> |');
+    backspace(view);
+    expect(show(view)).toBe('>|');
   });
 
-  it('before the marker pushes the line down', () => {
-    const view = mount('|" abc');
-    enter(view);
-    expect(show(view)).toBe('\n|" abc');
+  it('uses ordinary character deletion inside quote content', () => {
+    const view = mount('> ab|c');
+    backspace(view);
+    expect(show(view)).toBe('> a|c');
+    expect(blocks(view)).toEqual(['Blockquote']);
   });
 
-  it('replaces a selection with the line break and the marker', () => {
-    const view = mount('" a|bc|d');
-    enter(view);
-    expect(show(view)).toBe('" a\n" |d');
-  });
-
-  it('builds several consecutive quote lines', () => {
-    const view = mount('" one|');
-    enter(view);
-    type(view, 'two');
-    enter(view);
-    type(view, 'three');
-    expect(view.state.doc.toString()).toBe('" one\n" two\n" three');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-    expect(quoteLineCount(view)).toBe(3);
-  });
-
-  it('Enter on an empty quote line exits the quote in one press, with a structural separator', () => {
-    const view = mount('" abc|');
-    enter(view);
-    enter(view);
-    expect(show(view)).toBe('" abc\n\n|');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-  });
-
-  it('what is typed after the exit is a plain paragraph, not part of the quote', () => {
-    const view = mount('" abc|');
-    enter(view);
-    enter(view);
-    type(view, 'plain text');
-    expect(view.state.doc.toString()).toBe('" abc\n\nplain text');
-    expect(blocks(view)).toEqual(['ClutterQuote', 'Paragraph']);
-    expect(quoteLineCount(view)).toBe(1);
-  });
-
-  it('after the exit Enter is an ordinary newline and no marker comes back', () => {
-    const view = mount('" abc|');
-    enter(view);
-    enter(view);
-    enter(view);
-    expect(show(view)).toBe('" abc\n\n\n|');
-    enter(view);
-    expect(show(view)).toBe('" abc\n\n\n\n|');
-  });
-
-  it('an empty `" ` line on its own exits to an empty line', () => {
-    const view = mount('" |');
-    enter(view);
-    expect(show(view)).toBe('|');
-  });
-
-  it('exits a nested quote one level at a time', () => {
-    const view = mount('" " in|');
-    enter(view);
-    expect(show(view)).toBe('" " in\n" " |');
-    enter(view);
-    expect(show(view)).toBe('" " in\n" |');
-    enter(view);
-    expect(show(view)).toBe('" " in\n\n|');
-  });
-
-  it('exits the native level of a mixed quote and keeps the standard one', () => {
-    const view = mount('> " in|');
-    enter(view);
-    expect(show(view)).toBe('> " in\n> " |');
-    enter(view);
-    expect(show(view)).toBe('> " in\n> |');
-  });
-
-  it('Shift+Enter inside a native quote continues the quote exactly like Enter', () => {
-    const view = mount('" abc|');
-    key(view, 'Enter', 13, true);
-    expect(show(view)).toBe('" abc\n" |');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-  });
-
-  it('does not touch Enter after ordinary text that starts with a quotation mark', () => {
+  it('does not apply quote Enter to a literal quotation mark in prose', () => {
     const view = mount('"Hello|');
     enter(view);
     expect(show(view)).toBe('"Hello\n|');
   });
 
-  it('does not touch Enter inside fenced code', () => {
+  it('does not apply quote Enter inside fenced code', () => {
     const view = mount('```\n" code|\n```');
     enter(view);
     expect(view.state.doc.toString()).toBe('```\n" code\n\n```');
   });
 
-  it('leaves a standard `>` quote exactly as it was', () => {
-    const view = mount('> a|');
-    enter(view);
-    expect(show(view)).toBe('> a\n> |');
-    enter(view);
-    expect(show(view)).toBe('> a\n\n|');
-  });
-
-  it('a list inside a native quote is left to the list commands (known limitation: no quote prefix)', () => {
-    const view = mount('" - a|');
-    enter(view);
-    expect(view.state.doc.toString().startsWith('" - a\n')).toBe(true);
-    expect(view.state.doc.toString().split('\n')[1]).not.toMatch(/^" /);
-  });
-});
-
-describe('Backspace in a native quote', () => {
-  it('removes the marker and its space right after it, leaving the text outside the quote', () => {
-    const view = mount('" |abc');
-    backspace(view);
-    expect(show(view)).toBe('|abc');
-    expect(blocks(view)).toEqual(['Paragraph']);
-  });
-
-  it('removes the marker from an empty quote line', () => {
-    const view = mount('" |');
-    backspace(view);
-    expect(show(view)).toBe('|');
-  });
-
-  it('leaves the line empty after the quote it was continuing', () => {
-    const view = mount('" a\n" |');
-    backspace(view);
-    expect(show(view)).toBe('" a\n|');
-  });
-
-  it('takes the marker out from between the quotation mark and its space as well', () => {
-    const view = mount('"| abc');
-    backspace(view);
-    expect(show(view)).toBe('|abc');
-  });
-
-  it('removes only the innermost marker of a nested quote', () => {
-    const view = mount('" " |abc');
-    backspace(view);
-    expect(show(view)).toBe('" |abc');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-  });
-
-  it('removes the native marker of a mixed quote and keeps the standard one', () => {
-    const view = mount('> " |abc');
-    backspace(view);
-    expect(show(view)).toBe('> |abc');
-  });
-
-  it('inside the text is an ordinary character delete', () => {
-    const view = mount('" ab|c');
-    backspace(view);
-    expect(show(view)).toBe('" a|c');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-  });
-
-  it('protects the boundary of a compact imported native quote without rewriting its source', () => {
-    const view = mount('" a\n|b');
-    view.focus();
-    backspace(view);
-    expect(show(view)).toBe('" a\n|b');
-  });
-
-  it('does not touch ordinary text starting with a quotation mark', () => {
-    const view = mount('"|Hello');
-    backspace(view);
-    expect(show(view)).toBe('|Hello');
-  });
-
-  it('leaves a standard `>` quote as it was', () => {
+  it('undo restores the marker removed by Backspace, and redo removes it again', () => {
     const view = mount('> |abc');
     backspace(view);
-    expect(show(view)).toBe('|abc');
-    const nested = mount('>> |');
-    backspace(nested);
-    expect(show(nested)).toBe('>|');
-  });
-
-  it('Delete is an ordinary forward delete', () => {
-    const view = mount('" a|\n" b');
-    del(view);
-    expect(view.state.doc.toString()).toBe('" a" b');
-  });
-});
-
-describe('undo and redo', () => {
-  it('undo restores the marker removed by Backspace, and redo removes it again', () => {
-    const view = mount('" |abc');
-    backspace(view);
     expect(view.state.doc.toString()).toBe('abc');
     undo(view);
-    expect(view.state.doc.toString()).toBe('" abc');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
+    expect(view.state.doc.toString()).toBe('> abc');
+    expect(blocks(view)).toEqual(['Blockquote']);
     redo(view);
     expect(view.state.doc.toString()).toBe('abc');
-  });
-
-  it('undo and redo take back and restore the Enter continuation and the exit (history groups quick edits)', () => {
-    const view = mount('" abc|');
-    enter(view);
-    enter(view);
-    expect(view.state.doc.toString()).toBe('" abc\n\n');
-    undo(view);
-    expect(view.state.doc.toString()).toBe('" abc');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
-    redo(view);
-    expect(view.state.doc.toString()).toBe('" abc\n\n');
   });
 
   it('undo takes back a wrapped selection in one step', () => {
@@ -468,30 +259,23 @@ describe('cursor navigation', () => {
     return positions;
   }
 
-  it('Left and Right step through the same positions as in the equivalent `>` quote', () => {
-    const native = mount('|" one\n" two\nplain');
-    const standard = mount('|> one\n> two\nplain');
-    expect(walk(native, cursorCharRight)).toEqual(walk(standard, cursorCharRight));
-    expect(walk(native, cursorCharLeft)).toEqual(walk(standard, cursorCharLeft));
-  });
-
   it('every position is reachable: the caret never skips a character', () => {
-    const view = mount('|" one\n" two\nplain');
+    const view = mount('|> one\n> two\n\nplain');
     const positions = walk(view, cursorCharRight);
     expect(positions.slice(0, view.state.doc.length + 1)).toEqual(Array.from({ length: view.state.doc.length + 1 }, (_, i) => i));
   });
 
   it('Up and Down move between the lines of the quote and out of it', () => {
-    const view = mount('" one\n" tw|o\nplain');
+    const view = mount('> one\n> tw|o\n\nplain');
     cursorLineUp(view);
-    expect(view.state.selection.main.head).toBeLessThanOrEqual('" one'.length);
-    const down = mount('" one|\n" two\nplain');
+    expect(view.state.selection.main.head).toBeLessThanOrEqual('> one'.length);
+    const down = mount('> one|\n> two\n\nplain');
     cursorLineDown(down);
     expect(down.state.doc.lineAt(down.state.selection.main.head).number).toBeGreaterThanOrEqual(1);
   });
 
   it('select-all and extending a selection across the marker work as on any text', () => {
-    const view = mount('|" one\n" two');
+    const view = mount('|> one\n> two');
     selectAll(view);
     expect(view.state.selection.main.from).toBe(0);
     expect(view.state.selection.main.to).toBe(view.state.doc.length);
@@ -518,31 +302,31 @@ describe('copy and paste', () => {
     return view.state.facet(EditorView.clipboardOutputFilter).reduce((text, filter) => filter(text, view.state), view.state.sliceDoc(from, to));
   }
 
-  it('copies the literal native syntax, markers included', () => {
-    const view = mount('|" one\n" two|');
-    expect(copyText(view)).toBe('" one\n" two');
+  it('copies the literal standard syntax, markers included', () => {
+    const view = mount('|> one\n> two|');
+    expect(copyText(view)).toBe('> one\n> two');
   });
 
-  it('pastes native quote text as typed, and it parses as a quote', () => {
+  it('pastes standard quote text as typed, and it parses as a quote', () => {
     const view = mount('|');
-    pasteText(view, '" one\n" two');
-    expect(view.state.doc.toString()).toBe('" one\n" two');
-    expect(blocks(view)).toEqual(['ClutterQuote']);
+    pasteText(view, '> one\n> two');
+    expect(view.state.doc.toString()).toBe('> one\n> two');
+    expect(blocks(view)).toEqual(['Blockquote']);
   });
 
-  it('pastes native quote text into the middle of a document without disturbing the rest', () => {
+  it('pastes standard quote text into the middle of a document without disturbing the rest', () => {
     const view = mount('before\n\n|\n\nafter');
-    pasteText(view, '" quoted');
-    expect(view.state.doc.toString()).toBe('before\n\n" quoted\n\nafter');
-    expect(blocks(view)).toEqual(['Paragraph', 'ClutterQuote', 'Paragraph']);
+    pasteText(view, '> quoted');
+    expect(view.state.doc.toString()).toBe('before\n\n> quoted\n\nafter');
+    expect(blocks(view)).toEqual(['Paragraph', 'Blockquote', 'Paragraph']);
   });
 
   it('a copy then paste round-trips the quote exactly', () => {
-    const source = mount('|" one\n" two|');
+    const source = mount('|> one\n> two|');
     const copied = copyText(source);
     const target = mount('|');
     pasteText(target, copied);
-    expect(target.state.doc.toString()).toBe('" one\n" two');
+    expect(target.state.doc.toString()).toBe('> one\n> two');
   });
 
   it('pasting text that merely starts with a quotation mark stays a paragraph', () => {
@@ -552,12 +336,6 @@ describe('copy and paste', () => {
     expect(blocks(view)).toEqual(['Paragraph']);
   });
 
-  it('pasting standard `>` text is unchanged', () => {
-    const view = mount('|');
-    pasteText(view, '> one\n> two');
-    expect(view.state.doc.toString()).toBe('> one\n> two');
-    expect(blocks(view)).toEqual(['Blockquote']);
-  });
 });
 
 describe('quote line spacing — ordinary Enter and explicit hard breaks', () => {
@@ -565,7 +343,7 @@ describe('quote line spacing — ordinary Enter and explicit hard breaks', () =>
     Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-block-separator'))
       .map(el => parseInt(el.style.height, 10));
 
-  for (const marker of ['>', '"']) {
+  for (const marker of ['>']) {
     it('retains the ordinary 6px separator throughout typing, deletion and re-entry for ' + marker, () => {
       const view = mount(marker + ' first|');
       const prefix = marker + ' first\n' + marker + ' ';
@@ -618,7 +396,7 @@ describe('quote line spacing — ordinary Enter and explicit hard breaks', () =>
 });
 
 describe('Shift+Enter follows Enter through quote exit', () => {
-  it.each(['>', '"'])('does not leave a backslash after Shift+Enter, Enter, Enter (%s)', (marker) => {
+  it.each(['>'])('does not leave a backslash after Shift+Enter, Enter, Enter (%s)', (marker) => {
     const shifted = mount(marker + ' This is here|');
     const plain = mount(marker + ' This is here|');
     key(shifted, 'Enter', 13, true);
@@ -633,13 +411,13 @@ describe('Shift+Enter follows Enter through quote exit', () => {
     }
     expect(quoteLineCount(shifted)).toBe(1);
     type(shifted, 'outside');
-    expect(blocks(shifted)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(blocks(shifted)).toEqual(['Blockquote', 'Paragraph']);
   });
 });
 
 
 describe('editable quote separation through the real root keymap', () => {
-  it.each(['>', '"'])('protects both directions, leaves the caret and creates no block selection (%s)', marker => {
+  it.each(['>'])('protects both directions, leaves the caret and creates no block selection (%s)', marker => {
     const source = marker + ' a\n\nb';
     const view = mount(marker + ' a\n\n|b');
     view.focus();
@@ -654,19 +432,19 @@ describe('editable quote separation through the real root keymap', () => {
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
   });
 
-  it.each(['>', '"'])('removes an extra editable blank without removing the protected separator (%s)', marker => {
+  it.each(['>'])('removes an extra editable blank without removing the protected separator (%s)', marker => {
     const view = mount(marker + ' a\n\n|\nb');
     view.focus();
     backspace(view);
     expect(show(view)).toBe(marker + ' a|\n\nb');
-    expect(blocks(view)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
     undo(view);
     expect(view.state.doc.toString()).toBe(marker + ' a\n\n\nb');
     redo(view);
     expect(view.state.doc.toString()).toBe(marker + ' a\n\nb');
   });
 
-  it.each(['>', '"'])('keeps the writing line visible after exit and the source stable on first typing (%s)', marker => {
+  it.each(['>'])('keeps the writing line visible after exit and the source stable on first typing (%s)', marker => {
     const view = mount(marker + ' a|');
     view.focus();
     enter(view);
@@ -677,13 +455,13 @@ describe('editable quote separation through the real root keymap', () => {
     expect(show(view)).toBe(marker + ' a\n\n|');
     type(view, 'outside');
     expect(show(view)).toBe(marker + ' a\n\noutside|');
-    expect(blocks(view)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
   });
 });
 
 
 describe('structural type transition through the real editor', () => {
-  it.each(['>', '"'])('removes and restores the quote separator in the same indent/dedent transactions (%s)', marker => {
+  it.each(['>'])('removes and restores the quote separator in the same indent/dedent transactions (%s)', marker => {
     const view = mount(marker + ' Quote|\n\nParagraph');
     view.focus();
     key(view, 'Tab', 9);
@@ -692,12 +470,12 @@ describe('structural type transition through the real editor', () => {
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     key(view, 'Tab', 9, true);
     expect(view.state.doc.toString()).toBe(marker + ' Quote\n\nParagraph');
-    expect(blocks(view)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(view.state.selection.main.head).toBe(view.state.doc.line(1).to);
   });
 
-  it.each(['>', '"'])('removes the obsolete gap after Backspace removes the quote marker (%s)', marker => {
+  it.each(['>'])('removes the obsolete gap after Backspace removes the quote marker (%s)', marker => {
     const view = mount(marker + ' |Quote\n\nParagraph');
     view.focus();
     backspace(view);
@@ -710,7 +488,7 @@ describe('structural type transition through the real editor', () => {
     expect(view.state.doc.toString()).toBe('Quote\nParagraph');
   });
 
-  it.each(['>', '"'])('preserves intentional blank lines through indentation and dedentation (%s)', marker => {
+  it.each(['>'])('preserves intentional blank lines through indentation and dedentation (%s)', marker => {
     const view = mount(marker + ' Quote|\n\n\nParagraph');
     view.focus();
     key(view, 'Tab', 9);
@@ -721,7 +499,7 @@ describe('structural type transition through the real editor', () => {
 });
 
 describe('contextual indented code boundaries through the real editor', () => {
-  it.each(['>', '"'])('keeps Tab and Shift-Tab consistent immediately below media (%s)', marker => {
+  it.each(['>'])('keeps Tab and Shift-Tab consistent immediately below media (%s)', marker => {
     const media = '![[Attachments/Pasted image 2.png]]';
     const source = media + '\n' + marker + ' This is here\n\nThis is para line here';
     const view = mount(media + '\n' + marker + ' This is here|\n\nThis is para line here');
@@ -732,7 +510,7 @@ describe('contextual indented code boundaries through the real editor', () => {
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     key(view, 'Tab', 9, true);
     expect(view.state.doc.toString()).toBe(source);
-    expect(blocks(view)).toContain(marker === '>' ? 'Blockquote' : 'ClutterQuote');
+    expect(blocks(view)).toContain('Blockquote');
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(view.state.selection.main.head).toBe(view.state.doc.line(2).to);
   });

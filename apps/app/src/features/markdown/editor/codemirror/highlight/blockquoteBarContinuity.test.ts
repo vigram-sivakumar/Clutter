@@ -75,7 +75,6 @@ describe('quote bar: the DOM sequence the rules read', () => {
 
   it('separate quotes have a single structural separator, not a visible blank line', () => {
     expect(sequence('> a\n\n> b')).toBe('QSQ');
-    expect(sequence('" a\n\n" b')).toBe('QSQ');
   });
 
   it('after exiting a quote the blank line carries no quote class', () => {

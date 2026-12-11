@@ -25,7 +25,7 @@ describe('shared structural normalization', () => {
     expect(sourceBoundaryRoles(after)!.structural.size).toBe(1);
   });
 
-  it.each(['>', '"'])('separates quotes, tables and mixed embeds in one opening plan (%s)', marker => {
+  it.each(['>'])('separates quotes, tables and mixed embeds in one opening plan (%s)', marker => {
     const source = marker + ' Quote\n# Heading\n' + table + '\nBefore ![[Note]] After';
     const after = normalized(source);
     expect(after.doc.toString()).toBe(marker + ' Quote\n\n# Heading\n\n' + table + '\n\nBefore\n![[Note]]\nAfter');
@@ -49,15 +49,15 @@ describe('shared structural normalization', () => {
   });
 
   it('uses the same directional gap policy during an ordinary edit and paste', () => {
-    const source = '" Quote\nParagraph';
+    const source = '> Quote\n# Heading';
     const old = parsed(source);
-    expect(old.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe('" Quote\n\nParagraph!');
+    expect(old.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe('> Quote\n\n# Heading!');
     const before = parsed('');
     expect(before.update({ changes: { from: 0, insert: '# Heading\n' + table + '\nParagraph' }, userEvent: 'input.paste' }).newDoc.toString()).toBe('# Heading\n\n' + table + '\n\nParagraph');
   });
 
   it('does not rewrite an unrelated compact boundary during typing', () => {
-    const source = '" Quote\nParagraph\n\nOther';
+    const source = '> Quote\n# Heading\n\nOther';
     expect(parsed(source).update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe(source + '!');
   });
 });

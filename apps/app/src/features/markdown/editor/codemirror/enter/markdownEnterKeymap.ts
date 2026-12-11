@@ -8,7 +8,7 @@ import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition'
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
-import { continueClutterQuote, deleteClutterQuoteMarker, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation } from './markdownContinuationCommands';
+import { exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation } from './markdownContinuationCommands';
 import { continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
 import { deleteCharInSameLineChain, deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
@@ -39,7 +39,6 @@ export const markdownEnterCommand: StateCommand = (target) =>
   continueHardBreak(target) ||
   insertEditableStructuralBoundaryLine(target) ||
   exitEmptyBlockquoteContinuation(target) ||
-  continueClutterQuote(target) ||
   continueEmojiListItem(target) ||
   preserveListMarkerOnContentStartSplit(target) ||
   preserveTaskContentOnContentStartSplit(target) ||
@@ -74,7 +73,6 @@ export function markdownEnterKeymap(): Extension {
           deleteCharInSameLineChain(target) ||
           deleteBulletMarkerSeparator(target) ||
           deleteCompleteListItemSelection(target) ||
-          deleteClutterQuoteMarker(target) ||
           deleteMarkupBackwardOnMarkerLines(target),
       },
       {

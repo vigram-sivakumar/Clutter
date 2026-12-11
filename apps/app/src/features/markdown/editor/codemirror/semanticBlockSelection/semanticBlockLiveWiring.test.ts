@@ -2870,7 +2870,7 @@ describe('incoming structural normalization with semantic selection', () => {
 });
 
 describe('clipboard structural quote boundaries', () => {
-  it.each(['>', '"'])('preserves an untouched editable blank when replacing prose with a quote and back (%s)', marker => {
+  it.each(['>'])('preserves an untouched editable blank when replacing prose with a quote and back (%s)', marker => {
     const source = 'Before\n\nReplace\n \t\nAfter';
     const quote = marker + ' Quote';
     const expected = 'Before\n\n' + quote + '\n\n \t\nAfter';
@@ -2881,10 +2881,10 @@ describe('clipboard structural quote boundaries', () => {
       selection: { anchor: at + quote.length }, userEvent: 'input.paste' });
     expect(view.state.doc.toString()).toBe(expected);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind))
-      .toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote']);
+      .toEqual(['Blockquote']);
     expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
     expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
-      .toEqual(['Paragraph', 'BlankLine', marker === '>' ? 'Blockquote' : 'ClutterQuote', 'BlankLine', 'Paragraph']);
+      .toEqual(['Paragraph', 'BlankLine', 'Blockquote', 'BlankLine', 'Paragraph']);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
@@ -2898,7 +2898,7 @@ describe('clipboard structural quote boundaries', () => {
     expect(view.state.doc.toString()).toBe(expected);
   });
 
-  it.each(['>', '"'])('retains a separator required by an unselected following table (%s)', marker => {
+  it.each(['>'])('retains a separator required by an unselected following table (%s)', marker => {
     const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
     const source = marker + ' Quote\n\n' + grid + '\n\nAfter';
     const view = mount(source);

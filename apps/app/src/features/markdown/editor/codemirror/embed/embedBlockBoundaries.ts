@@ -15,8 +15,8 @@ import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 type LinePolicy =
   | { kind: 'prose' }
-  | { kind: 'structured'; markerEnd: number | null; closingMark: number | null; embedIndent: string; standardQuote: boolean; task: boolean }
-  | { kind: 'quote'; prefix: string; explicitEnd: number; standard: boolean };
+  | { kind: 'structured'; markerEnd: number | null; closingMark: number | null; embedIndent: string; quoted: boolean; task: boolean }
+  | { kind: 'quote'; prefix: string; explicitEnd: number };
 
 interface BoundaryEdit {
   from: number;
@@ -42,7 +42,6 @@ function linePolicy(state: EditorState, node: SyntaxNode, line: Line): LinePolic
   let enclosingListEnd = line.to;
   let embedIndent = '';
   let quoteCount = 0;
-  let standardQuote = false;
   let outerQuote: SyntaxNode | null = null;
   if (heading) {
     const mark = block.firstChild;
@@ -74,7 +73,6 @@ function linePolicy(state: EditorState, node: SyntaxNode, line: Line): LinePolic
     }
     if (!isQuoteNodeName(ancestor.name)) return null;
     quoteCount++;
-    standardQuote ||= ancestor.name === 'Blockquote';
     outerQuote = ancestor;
     ancestor = ancestor.parent;
   }
@@ -86,22 +84,22 @@ function linePolicy(state: EditorState, node: SyntaxNode, line: Line): LinePolic
     // representation, do not rewrite it. Simple quoted marker lines and
     // headings use the same title policy as their unquoted counterparts.
     if (quoteCount && ownedList && outerQuote && (outerQuote.to > line.to || enclosingListEnd > line.to)) return null;
-    return { kind: 'structured', markerEnd, closingMark, task, standardQuote, embedIndent: quoteCount ? '' : embedIndent };
+    return { kind: 'structured', markerEnd, closingMark, task, quoted: quoteCount > 0, embedIndent: quoteCount ? '' : embedIndent };
   }
   if (quoteCount && outerQuote) {
     const current = quotePrefixOf(line.text);
-    if (current.tokens.length === quoteCount) {
-      return { kind: 'quote', prefix: line.text.slice(0, current.end), explicitEnd: current.end, standard: standardQuote };
+    if (current.count === quoteCount) {
+      return { kind: 'quote', prefix: line.text.slice(0, current.end), explicitEnd: current.end };
     }
     // Lazy continuation: recover the real earlier marker chain, not a
     // guessed quote prefix. A partially marked nested continuation is
     // ambiguous and cannot safely be rewritten as a new quote.
-    if (current.tokens.length !== 0 || !standardQuote) return null;
+    if (current.count !== 0) return null;
     for (let n = line.number - 1; n >= state.doc.lineAt(outerQuote.from).number; n--) {
       const previous = state.doc.line(n);
       const prefix = quotePrefixOf(previous.text);
-      if (prefix.tokens.length === quoteCount) {
-        return { kind: 'quote', prefix: previous.text.slice(0, prefix.end), explicitEnd: 0, standard: true };
+      if (prefix.count === quoteCount) {
+        return { kind: 'quote', prefix: previous.text.slice(0, prefix.end), explicitEnd: 0 };
       }
     }
     return null;
@@ -161,7 +159,7 @@ function planStructuredLine(state: EditorState, line: Line, nodes: readonly Embe
     if (prior && (!next || prior.completed !== next.completed || prior.dueDate !== next.dueDate ||
         prior.dueTime !== next.dueTime || prior.completedAt !== next.completedAt)) return [];
   }
-  const beforeEmbed = (policy.standardQuote ? '\n\n' : '\n') + policy.embedIndent;
+  const beforeEmbed = (policy.quoted ? '\n\n' : '\n') + policy.embedIndent;
   return [
     gapEdit(state, line.from, first.from, title + beforeEmbed),
     ...nodes.slice(0, -1).map((node, index) => ({ from: node.to, to: nodes[index + 1]!.from, insert: '\n' + policy.embedIndent })),
@@ -172,7 +170,7 @@ function planStructuredLine(state: EditorState, line: Line, nodes: readonly Embe
 function planQuoteLine(state: EditorState, line: Line, nodes: readonly EmbedObjectRange[], policy: Extract<LinePolicy, { kind: 'quote' }>, followingQuote: boolean): BoundaryEdit[] {
   const first = nodes[0]!;
   const leading = state.sliceDoc(line.from + policy.explicitEnd, first.from).replace(/[ \t]+$/, '');
-  const boundary = policy.standard ? '\n\n' : '\n';
+  const boundary = '\n\n';
   const edits: BoundaryEdit[] = [
     gapEdit(state, line.from, first.from, policy.prefix + leading + boundary),
   ];
@@ -295,7 +293,7 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet 
       lineEdits.forEach(add);
     } else if (selectedPolicy.kind === 'quote') {
       const last = nodes[nodes.length - 1]!;
-      const followingQuote = selectedPolicy.standard && !/\S/.test(state.sliceDoc(last.to, line.to)) &&
+      const followingQuote = !/\S/.test(state.sliceDoc(last.to, line.to)) &&
         line.number < state.doc.lines && paragraphEnd > line.to;
       planQuoteLine(state, line, nodes, selectedPolicy, followingQuote).forEach(add);
       planned.add(n);
@@ -303,7 +301,7 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet 
       // when the newly independent embed would otherwise detach it.
       if (followingQuote) {
         const next = state.doc.line(line.number + 1);
-        if (next.from < paragraphEnd && quotePrefixOf(next.text).tokens.length === 0) {
+        if (next.from < paragraphEnd && quotePrefixOf(next.text).count === 0) {
           quoteContinuations.set(next.number, selectedPolicy.prefix);
         }
       }

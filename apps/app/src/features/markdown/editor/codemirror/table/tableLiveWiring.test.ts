@@ -1848,7 +1848,7 @@ describe('engine original table handles (M9b candidate)', () => {
 
 describe('shared bracket pairing inside the active cell', () => {
   // Drive the actual installed input handlers, like the main-editor
-  // clutterQuoteEditing.fullStack suite. A raw dispatch bypasses CM6's
+  // standardQuoteEditing.fullStack suite. A raw dispatch bypasses CM6's
   // closeBrackets input handler and would not exercise the feature.
   function type(nested: EditorView, text: string): void {
     for (const char of text) {

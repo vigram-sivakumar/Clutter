@@ -138,7 +138,7 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   // the line as independent prose. An unmarked lazy continuation does
   // not qualify: the old editable writing line still needs protection.
   if (fills && !blanks.length && isQuoteNodeName(owner.kind) &&
-      quotePrefixOf(nextLine.text).tokens.length > 0) {
+      quotePrefixOf(nextLine.text).count > 0) {
     const proposed = state.update({ changes, filter: false }).state;
     if (ensureSyntaxTree(proposed, proposed.doc.length, 100)) {
       const from = changes.mapPos(owner.from, 1);
@@ -259,7 +259,7 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     // the candidate after inserting its policy-required leading gap.
     const source = next.sliceDoc(range.from, range.to);
     const codeCandidate = indentationChanged && unit.kind !== 'CodeBlock' &&
-      ['Paragraph', 'Blockquote', 'ClutterQuote'].includes(unit.kind) &&
+      ['Paragraph', 'Blockquote'].includes(unit.kind) &&
       /^(?: {4}| {0,3}\t)[ \t]*\S/.test(source);
     const candidate = codeCandidate ? 'CodeBlock' : isDividerNode(unit.kind) ? 'HorizontalRule' : undefined;
     if (candidate && kind !== candidate && old.doc.lineAt(unit.from).to === unit.to &&
@@ -457,10 +457,10 @@ export function planImportedQuoteExits(state: EditorState): ChangeSet {
     let n = last;
     while (n >= first) {
       const text = state.doc.line(n).text;
-      if (!text.trim() || /^[ \t]/.test(text) || quotePrefixOf(text).tokens.length) break;
+      if (!text.trim() || /^[ \t]/.test(text) || quotePrefixOf(text).count) break;
       n--;
     }
-    if (n < first || n === last || !quotePrefixOf(state.doc.line(n).text).tokens.length) continue;
+    if (n < first || n === last || !quotePrefixOf(state.doc.line(n).text).count) continue;
     if (sourceLineBoundaries(state, paragraph).joinedAfter.has(n)) continue;
     const split = state.doc.line(n + 1).from;
     exits.set(unit.from, split);

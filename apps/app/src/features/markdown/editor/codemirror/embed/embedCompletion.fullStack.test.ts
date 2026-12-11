@@ -38,7 +38,7 @@ describe('embed completion through the production root editor', () => {
     ['heading', 'Enter', '- [x] Task\n'], ['heading', 'click', '- [ ] Task\n'],
     ['page', 'Enter', '- [ ] Task '], ['heading', 'click', '- [x] Task '],
     ['page', 'Tab', '- [ ] Task '], ['heading', 'Tab', '> Quote '],
-    ['page', 'Enter', '> Quote '], ['heading', 'click', '" Quote '],
+    ['page', 'Enter', '> Quote '], ['heading', 'click', '> Quote '],
     ['page', 'Enter', '12. Item '], ['heading', 'Enter', '# Heading '],
   ] as const)('accepts a %s via %s between a WikiLink and prose (prefix %j)', async (kind, key, prefix) => {
     const query = kind === 'heading' ? '![[Backlog/Bugs#Head]]' : '![[Backlog/Bu]]';
@@ -47,11 +47,9 @@ describe('embed completion through the production root editor', () => {
     const source = prefix + wiki + ' ' + query + ' This is here';
     const embed = '![[' + target + ']]';
     const standardQuote = prefix.startsWith('> ');
-    const nativeQuote = prefix.startsWith('" ');
-    const grouped = prefix.endsWith(' ') && !standardQuote && !nativeQuote;
+    const grouped = prefix.endsWith(' ') && !standardQuote;
     const expected = grouped ? prefix + wiki + ' This is here\n' + embed + '\n'
       : standardQuote ? prefix + wiki + '\n\n' + embed + '\n\n> This is here'
-      : nativeQuote ? prefix + wiki + '\n' + embed + '\n" This is here'
       : prefix + wiki + '\n' + embed + '\nThis is here';
     const parent = document.createElement('div');
     document.body.appendChild(parent);

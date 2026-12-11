@@ -6,12 +6,12 @@ import { isParsedRootBlockKind, isAtomicSourceBlockKind, isReplacementBlockKind,
   requiresTerminalEditableLine, requiresStructuralSeparator } from './sourceBlockPartition';
 
 describe('static block capabilities', () => {
-  const roots = ['Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'ClutterQuote', 'FencedCode',
+  const roots = ['Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'FencedCode',
     'CodeBlock', ...DIVIDER_NODE_NAMES, 'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem'];
   const atoms = ['Embed', 'Image', 'Table', 'FencedCode'];
   const replacements = ['Embed', 'Image', 'Table'];
   const terminal = ['Embed', 'Image', 'Table', 'FencedCode'];
-  const separated = ['Table', 'Blockquote', 'ClutterQuote', 'CodeBlock', 'HorizontalRule'];
+  const separated = ['Table', 'Blockquote', 'CodeBlock', 'HorizontalRule'];
 
   it('preserves every existing canonical kind and independent capability', () => {
     expect(Object.keys(BLOCK_DEFINITIONS).sort()).toEqual([...roots, 'Embed', 'Image', 'BlankLine'].sort());

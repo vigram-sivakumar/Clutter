@@ -296,7 +296,7 @@ const SYNTAX: Record<string, { readonly source: string; readonly node: string }>
   'inline-code-typed': { source: '`text`', node: 'InlineCode' },
   highlight: { source: '==text==', node: 'Highlight' },
   strikethrough: { source: '~~text~~', node: 'Strikethrough' },
-  quote: { source: '" text', node: 'ClutterQuote' },
+  quote: { source: '> text', node: 'Blockquote' },
   'task-list': { source: '- [ ] t', node: 'TaskMarker' },
   'wiki-link': { source: '[[Page]]', node: 'WikiLink' },
   'wiki-link-alias': { source: '[[Page|alias]]', node: 'WikiLink' },
@@ -334,10 +334,10 @@ describe('the Markdown guide dialog’s typing triggers', () => {
     expect(await nodesOf(source)).toContain(node);
   });
 
-  it('a quote starts with either > or " and a space', async () => {
+  it('only the standard Markdown marker starts a quote', async () => {
     expect(await nodesOf('> text')).toContain('Blockquote');
-    expect(await nodesOf('" text')).toContain('ClutterQuote');
-    expect(await nodesOf('"Hello" she said')).not.toContain('ClutterQuote');
+    expect(await nodesOf('" text')).toContain('Paragraph');
+    expect(await nodesOf('"Hello" she said')).not.toContain('Blockquote');
   });
 
   it('a divider straight under a paragraph is a heading, which is why the row says to leave a blank line', async () => {

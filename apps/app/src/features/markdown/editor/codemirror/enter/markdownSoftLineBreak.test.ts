@@ -74,7 +74,6 @@ describe('Shift+Enter uses ordinary Enter, never inserts a hard-break marker', (
     ['task', '- [x] item|', '- [x] item\n- [ ] |'],
     ['emoji', '🍒 item|', '🍒 item\n🍒 |'],
     ['standard quote', '> quote|', '> quote\n> |'],
-    ['native quote', '" quote|', '" quote\n" |'],
     ['nested quote', '>> quote|', '>> quote\n>> |'],
     ['list in quote', '> - item|', '> - item\n> - |'],
   ])('%s', (_name, source, expected) => {
@@ -96,7 +95,6 @@ describe('Shift+Enter where a hard break cannot live behaves exactly like Enter'
     ['raw table source', '| a | b |\n| - | - |\n| 1 | 2¦|'],
     ['an empty list item', '- |'],
     ['an empty standard quote', '> |'],
-    ['an empty native quote', '" |'],
   ])('%s', (_label, source) => {
     const soft = mount(source);
     const plain = mount(source);

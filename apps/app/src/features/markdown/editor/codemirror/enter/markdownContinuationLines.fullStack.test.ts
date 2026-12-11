@@ -468,7 +468,6 @@ describe('Enter at the text start of a populated hard-break continuation', () =>
     ['nested list', '- parent\n  - first\\\n    |second', '- parent\n  - first\n  - |second'],
     ['quoted list', '> - first\\\n>   |second', '> - first\n> - |second'],
     ['standard quote', '> first\\\n> |second', '> first\n> |second'],
-    ['native quote', '" first\\\n" |second', '" first\n" |second'],
     ['nested quote', '>> first\\\n>> |second', '>> first\n>> |second'],
     ['multiple breaks', '- [ ] first\\\n  second\\\n  |third', '- [ ] first\\\n  second\n- [ ] |third'],
     ['suffix whitespace', '- first\\\n  | second', '- first\n- | second'],

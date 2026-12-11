@@ -339,7 +339,7 @@ describe('blockSeparatorDecoration — emoji list ownership', () => {
 });
 
 describe('blockSeparatorDecoration — blockquotes', () => {
-  it.each(['>', '"'])('keeps 6px inside the quote and one measured 12px gap at its exit (%s)', marker => {
+  it.each(['>'])('keeps 6px inside the quote and one measured 12px gap at its exit (%s)', marker => {
     const source = 'Above\n' + marker + ' Quote line 1\n' + marker + ' Quote line 2\n' + marker + ' Quote line 3\n\nBelow';
     const view = mountView(source);
     expect(view.state.doc.toString()).toBe(source);
@@ -349,13 +349,13 @@ describe('blockSeparatorDecoration — blockquotes', () => {
     destroyView(view);
   });
 
-  it.each(['>', '"'])('keeps an extra intentional blank editable after the structural quote gap (%s)', marker => {
+  it.each(['>'])('keeps an extra intentional blank editable after the structural quote gap (%s)', marker => {
     const source = marker + ' Quote\n\n\nBelow';
     const view = mountView(source);
     expect(view.state.doc.toString()).toBe(source);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
-      .toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'BlankLine', 'Paragraph']);
+      .toEqual(['Blockquote', 'BlankLine', 'Paragraph']);
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
@@ -366,8 +366,8 @@ describe('blockSeparatorDecoration — blockquotes', () => {
     destroyView(view);
   });
 
-  it('keeps ordinary quote spacing when text is added and removed, for both syntaxes', () => {
-    for (const marker of ['>', '"']) {
+  it('keeps ordinary quote spacing when text is added and removed, for standard Markdown', () => {
+    for (const marker of ['>']) {
       const doc = marker + ' first\n' + marker + ' ';
       const view = mountView(doc);
       expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);

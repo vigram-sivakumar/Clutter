@@ -12,7 +12,6 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
  */
 export function isPresentedQuoteNode(state: EditorState, node: SyntaxNode): boolean {
   if (!isQuoteNodeName(node.name)) return false;
-  if (node.name !== 'Blockquote') return true;
 
   const mark = node.firstChild;
   if (mark?.name !== 'QuoteMark' || mark.from !== node.from) return true;

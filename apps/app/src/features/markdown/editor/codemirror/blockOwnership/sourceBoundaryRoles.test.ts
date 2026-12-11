@@ -86,7 +86,7 @@ describe('directional structural separator requirements', () => {
   const kinds = [
     'Paragraph', 'BlankLine', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
     'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
-    'Blockquote', 'ClutterQuote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
+    'Blockquote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
     'LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule',
     'DottedHorizontalRule', 'Table', 'EmojiList', 'HTMLBlock', 'LinkReference',
     'ListItem', 'Embed', 'Image',
@@ -94,19 +94,19 @@ describe('directional structural separator requirements', () => {
   const neighbours = [...kinds, undefined];
 
   it.each(neighbours)('preserves existing separator requirements for %s', kind => {
-    const after = kind === 'Table' || kind === 'Blockquote' || kind === 'ClutterQuote';
+    const after = kind === 'Table' || kind === 'Blockquote';
     expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
     expect(structuralSeparatorSide(kind, undefined, true)).toBe(
-      kind === 'Blockquote' || kind === 'ClutterQuote' ? 'after' : null);
+      kind === 'Blockquote' ? 'after' : null);
   });
 
   it('preserves every pairwise gap decision, including edges and left precedence', () => {
     for (const before of neighbours) {
       for (const after of neighbours) {
         const expected = before === undefined || after === undefined ? null
-          : before === 'Table' || before === 'Blockquote' || before === 'ClutterQuote' ? 'after'
+          : before === 'Table' || before === 'Blockquote' ? 'after'
           : after === 'Table' || (after === 'CodeBlock' && ['Paragraph', 'Embed', 'Image'].includes(before)) ? 'before' : null;
         expect(structuralSeparatorSide(before, after)).toBe(expected);
       }
@@ -256,7 +256,7 @@ describe('terminal writing line role', () => {
 
 
 describe('editable quote structural boundaries', () => {
-  it.each(['>', '"'])('reserves only the trailing separator for %s, preserving source and intentional blanks', marker => {
+  it.each(['>'])('reserves only the trailing separator for %s, preserving source and intentional blanks', marker => {
     const quote = marker + ' quoted';
     const source = 'Before\n\n' + quote + '\n \t\n\nAfter';
     const state = parsed(source);
@@ -271,7 +271,7 @@ describe('editable quote structural boundaries', () => {
     expect(structuralLines(parsed(quote + '\n\n' + table))).toEqual([2]);
   });
 
-  it.each(['>', '"'])('keeps one editable writing destination and does not duplicate an existing separator on first typing (%s)', marker => {
+  it.each(['>'])('keeps one editable writing destination and does not duplicate an existing separator on first typing (%s)', marker => {
     const quote = marker + ' quoted';
     const existing = parsed(quote + '\n\n');
     const fill = existing.changes({ from: existing.doc.length, insert: 'Text' });
@@ -281,14 +281,11 @@ describe('editable quote structural boundaries', () => {
     const continued = continuation.update({ changes: marked, filter: false }).state;
     expect(ensureSyntaxTree(continued, continued.doc.length, 1000)).not.toBeNull();
     expect(sourceBoundaryRoles(continued)?.raw.map(unit => unit.kind)).toEqual(
-      [marker === '>' ? 'Blockquote' : 'ClutterQuote']);
+      ['Blockquote']);
     expect(planStructuralExitLineEdit(continuation, marked, continued.doc)).toBeNull();
-    if (marker === '>') {
-      // The first keystroke is already a standard quote marker even
-      // before the preferred-syntax space handler runs.
-      const initial = continuation.changes({ from: continuation.doc.length, insert: '>' });
-      expect(planStructuralExitLineEdit(continuation, initial, initial.apply(continuation.doc))).toBeNull();
-    }
+    // A bare marker also continues the same quote before its space arrives.
+    const initial = continuation.changes({ from: continuation.doc.length, insert: '>' });
+    expect(planStructuralExitLineEdit(continuation, initial, initial.apply(continuation.doc))).toBeNull();
     const legacy = parsed(quote + '\n');
     const typed = legacy.changes({ from: legacy.doc.length, insert: 'Text' });
     const next = typed.apply(legacy.doc);
@@ -302,7 +299,7 @@ describe('editable quote structural boundaries', () => {
 
 
 describe('structural type transitions', () => {
-  it.each(['>', '"'])('restores the required separator on dedent (%s)', marker => {
+  it.each(['>'])('restores the required separator on dedent (%s)', marker => {
     const old = parsed('    ' + marker + ' Quote\nParagraph');
     const changes = old.changes({ from: 0, to: 4 });
     const next = old.update({ changes, filter: false }).state;
@@ -311,7 +308,7 @@ describe('structural type transitions', () => {
     const final = next.update({ changes: repair, filter: false }).state;
     expect(final.doc.toString()).toBe(marker + ' Quote\n\nParagraph');
     expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
-    expect(sourceBoundaryRoles(final)!.editable.map(unit => unit.kind)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(sourceBoundaryRoles(final)!.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'Paragraph']);
     expect(structuralLines(final)).toEqual([2]);
   });
 
@@ -353,7 +350,7 @@ describe('contextual leading separation for indented code', () => {
       expect(sourceBoundaryRoles(after)!.editable.map(unit => unit.kind)).toContain('CodeBlock');
     });
 
-  it.each(['>', '"'])('removes the obsolete leading gap and restores the quote exit (%s)', marker => {
+  it.each(['>'])('removes the obsolete leading gap and restores the quote exit (%s)', marker => {
     const prefix = '![[Note]]\n\n';
     const source = prefix + '    ' + marker + ' Quote\nAfter';
     const after = transition(source, prefix.length, prefix.length + 4, '');
@@ -393,7 +390,7 @@ describe('symmetric structural separator reconciliation', () => {
     return next.update({ changes: repair!, filter: false }).state;
   }
 
-  it.each(['>', '"'])('removes an obsolete quote gap on marker deletion (%s)', marker => {
+  it.each(['>'])('removes an obsolete quote gap on marker deletion (%s)', marker => {
     const after = transition(marker + ' Quote\n\nParagraph', { from: 0, to: 2 });
     expect(after.doc.toString()).toBe('Quote\nParagraph');
     expect(structuralLines(after)).toEqual([]);
@@ -431,7 +428,7 @@ describe('symmetric structural separator reconciliation', () => {
   });
 
   it('reconciles a shared gap using both resulting kinds when both units change', () => {
-    const old = parsed('> First\n\n" Second\n\nAfter');
+    const old = parsed('> First\n\n> Second\n\nAfter');
     const changes = old.changes([{ from: 0, to: 2 }, { from: old.doc.line(3).from, to: old.doc.line(3).from + 2 }]);
     const next = old.update({ changes, filter: false }).state;
     const repair = planStructuralTypeTransition(old, changes, next);

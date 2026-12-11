@@ -67,7 +67,7 @@ describe('canonical replacement block kind eligibility', () => {
   it.each([
     'Paragraph', 'BlankLine', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
     'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
-    'Blockquote', 'ClutterQuote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
+    'Blockquote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
     'LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule',
     'DottedHorizontalRule', 'EmojiList', 'ListItem', 'HTMLBlock', 'LinkReference',
     'BulletList', 'OrderedList', 'Task', 'Unknown', '',
