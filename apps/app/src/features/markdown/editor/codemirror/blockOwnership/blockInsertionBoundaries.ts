@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { sourceLineBoundaries } from './sourceLineBoundaries';
+import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
 import { blankRunEnd, blankRunStart, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange } from './sourceBlockPartition';
 
@@ -60,7 +61,9 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   if (roles.structural.has(unit)) {
     const first = blankRunStart(roles.raw, index);
     const end = blankRunEnd(roles.raw, index);
-    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, roles.raw[end]?.kind, end - first > 1);
+    const after = roles.raw[end];
+    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, after?.kind, end - first > 1,
+      after && state.sliceDoc(after.from, after.to));
     // Insert before a separator owned by the following table, or after
     // one owned by the preceding table. Preserve its exact whitespace.
     if (side === 'before') return { from: unit.from, insert: '\n', anchor: unit.from };
@@ -83,8 +86,10 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   // Explicit Enter at the end of root prose or selected media, followed
   // by a compact table without an intervening blank. Two newlines
   // produce one editable blank plus the now-required separator.
+  const following = roles.raw[index + 1];
   if (position === unit.to && ['Paragraph', 'Embed', 'Image'].includes(unit.kind) &&
-      structuralSeparatorSide(unit.kind, roles.raw[index + 1]?.kind) === 'before') {
+      structuralSeparatorSide(unit.kind, following?.kind, false,
+        following && state.sliceDoc(following.from, following.to)) === 'before') {
     return { from: position, insert: '\n\n', anchor: position + 1 };
   }
   return null;
@@ -262,32 +267,26 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
       if (handledGaps.has(start)) continue;
       handledGaps.add(start);
       const neighbourKind = neighbour ? resultingKinds.get(neighbour) ?? neighbour.kind : undefined;
-      const oldSide = side === 'before'
-        ? structuralSeparatorSide(neighbour?.kind, unit.kind)
-        : structuralSeparatorSide(unit.kind, neighbour?.kind, blanks.length > 1);
+      const right = side === 'before' ? range : neighbour && mapped(neighbour);
+      const rightSource = right && next.sliceDoc(right.from, right.to);
       const newSide = side === 'before'
-        ? structuralSeparatorSide(neighbourKind, kind)
-        : structuralSeparatorSide(kind, neighbourKind, blanks.length > 0);
-      const reserved = blanks.find(blank => previous.structural.has(blank));
-      // Reconcile the same policy on both sides: remove only an old
-      // structural line that neither resulting neighbour needs. Keep
-      // every original editable blank and a real EOF writing destination.
-      const remove = !newSide && !!oldSide && !!reserved;
-      const relocate = !!newSide && !!reserved && oldSide !== newSide && blanks.length > 1;
-      const add = !!newSide && (!reserved || relocate);
-      if (!remove && !relocate && !add) continue;
-
-      if ((remove || relocate) && reserved) {
-        removals.set(changes.mapPos(reserved.from, -1), changes.mapPos(reserved.to + 1, -1));
+        ? structuralSeparatorSide(neighbourKind, kind, false, rightSource)
+        : structuralSeparatorSide(kind, neighbourKind, blanks.some(blank => !previous.structural.has(blank)), rightSource);
+      const mappedBlanks = blanks.map(original => ({ ...mapped(original), original }));
+      const candidates = new Set(mappedBlanks.filter(blank => previous.structural.has(blank.original)));
+      const leftEnd = side === 'before' ? mapped(neighbour!).to : range.to;
+      const gap = planStructuralGapEdit(mappedBlanks, candidates, newSide, leftEnd + 1, right?.from ?? next.doc.length);
+      if (!gap.changes.length) continue;
+      for (const removal of gap.removed) {
+        if (removal.to >= next.doc.length) return null;
+        removals.set(removal.from, removal.to + 1);
       }
-      if (add) {
-        const leftEnd = side === 'before' ? mapped(neighbour!).to : range.to;
-        const rightStart = side === 'before' ? range.from : neighbour ? mapped(neighbour).from : next.doc.length;
-        const at = newSide === 'after' ? leftEnd + 1 : rightStart;
+      if (gap.insertedAt !== null) {
+        const at = gap.insertedAt;
         if (at > next.doc.length || next.doc.lineAt(at).from !== at) return null;
         insertions.add(at);
       }
-      blanks.filter(blank => blank !== reserved).forEach(blank => protectedUnits.add(blank));
+      blanks.filter(blank => !previous.structural.has(blank)).forEach(blank => protectedUnits.add(blank));
       if (neighbour) {
         if (touched.has(neighbour)) transformed.set(neighbour, neighbourKind!);
         else protectedUnits.add(neighbour);
@@ -367,12 +366,14 @@ export function planRequiredStructuralSeparators(state: EditorState, changed: Ch
   for (let i = 1; i < roles.raw.length; i++) {
     const left = roles.raw[i - 1]!, right = roles.raw[i]!;
     if (left.kind === 'BlankLine' || right.kind === 'BlankLine' ||
-        left.to + 1 !== right.from || !structuralSeparatorSide(left.kind, right.kind)) continue;
+        left.to + 1 !== right.from || !structuralSeparatorSide(left.kind, right.kind, false,
+          state.sliceDoc(right.from, right.to))) continue;
     if (changed && !affected.some(range => range.from <= right.to && range.to >= left.from)) continue;
     at.push(right.from);
   }
   if (!at.length) return empty;
-  const repair = state.changes(at.map(from => ({ from, insert: '\n' })));
+  const repair = state.changes(at.flatMap(from =>
+    planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'before', from, from).changes));
   const checked = state.update({ changes: repair, filter: false }).state;
   if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return empty;
   const final = sourceBoundaryRoles(checked);

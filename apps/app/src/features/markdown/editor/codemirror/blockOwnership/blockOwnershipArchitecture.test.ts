@@ -176,6 +176,10 @@ describe('document block ownership layering', () => {
     }
     expect(code('./logicalBlockSequence.ts')).toContain('structuralSeparatorSide(');
     expect(code('./sourceBlockPartition.ts')).toContain('STRUCTURAL_SEPARATOR_REQUIREMENTS');
+    for (const path of ['./blockInsertionBoundaries.ts', '../paste/pasteTableBoundaries.ts']) {
+      expect(code(path)).toContain('planStructuralGapEdit(');
+    }
+    expect(code('./logicalBlockSequence.ts')).toContain('reconcileStructuralGap(');
   });
 
   it('shares canonical blank-run traversal and a single local exit-line planner', () => {
@@ -183,7 +187,7 @@ describe('document block ownership layering', () => {
     expect(code('./logicalBlockSequence.ts')).toContain('blankRunEnd(desired, i)');
     expect(code('./blockInsertionBoundaries.ts')).toContain('blankRunStart(roles.raw, index)');
     expect(code('./blockInsertionBoundaries.ts')).toContain('blankRunEnd(roles.raw, index)');
-    expect(code('../paste/pasteTableBoundaries.ts')).toContain('blankRunStart(proposed.raw, index)');
+    expect(code('../paste/pasteTableBoundaries.ts')).toContain('blankRunEnd(proposed.raw, i)');
     const admission = code('./tableExitLineAdmission.ts');
     expect(admission).toContain('planStructuralExitLineEdit(old, tr.changes, tr.newDoc)');
     expect(admission).not.toContain('iterChanges(');

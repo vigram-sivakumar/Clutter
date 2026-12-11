@@ -31,7 +31,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt, requiresStructuralSeparator } from '../blockOwnership/sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
@@ -181,11 +181,19 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     // Quotes remain ordinary text: at an outgoing protected boundary
     // do not merge or arm the quote, even for compact imported source.
     if (!block || !isAtomicSourceBlockKind(block.kind)) {
-      const incoming = block && requiresStructuralSeparator(block.kind, direction < 0 ? 'after' : 'before');
-      const outgoing = blocks?.some(unit => !isAtomicSourceBlockKind(unit.kind) &&
-        requiresStructuralSeparator(unit.kind, direction < 0 ? 'before' : 'after') &&
+      const own = blocks?.find(unit => unit.kind !== 'BlankLine' &&
         main.head === (direction < 0 ? unit.from : unit.to));
-      if (incoming && blank && !reserved) {
+      const units = blocks ?? [];
+      const blankIndex = blank ? units.indexOf(blank) : -1;
+      const left = blankIndex >= 0 ? units[blankRunStart(units, blankIndex) - 1] : direction < 0 ? block : own;
+      const right = blankIndex >= 0 ? units[blankRunEnd(units, blankIndex)] : direction < 0 ? own : block;
+      const side = structuralSeparatorSide(left?.kind, right?.kind,
+        blankIndex >= 0 && blankRunEnd(units, blankIndex) - blankRunStart(units, blankIndex) > 1,
+        right && current.sliceDoc(right.from, right.to));
+      const incoming = side === (direction < 0 ? 'after' : 'before') ||
+        (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
+      const outgoing = side === (direction < 0 ? 'before' : 'after');
+      if (incoming && blank && !reserved && block) {
         const tr = planBoundaryBlankRemoval(current, blank, block, direction);
         if (tr) view.dispatch(tr);
       }

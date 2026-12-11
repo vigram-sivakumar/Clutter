@@ -213,10 +213,12 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
   return index;
 }
 
-type StructuralSeparatorSide = 'before' | 'after';
+export type StructuralSeparatorSide = 'before' | 'after';
 type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, boolean> & {
   /** Some leading separators are required only after a particular source kind. */
   beforeFrom?: readonly CanonicalBlockKind[];
+  /** Some grammars require separation only for a particular source spelling. */
+  beforeSource?: (source: string) => boolean;
   /** Retain separation before a visible trailing writing line. */
   beforeWritingLine?: boolean;
 }>;
@@ -226,6 +228,11 @@ const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, Stru
   // media are canonical units of that same grammar. Other independent
   // block kinds do not acquire an unnecessary leading separator.
   CodeBlock: { before: true, after: false, beforeFrom: ['Paragraph', 'Embed', 'Image'] },
+  // An already parsed bare dash rule would become a Setext underline
+  // against paragraph grammar without a gap. Do not reinterpret headings
+  // as rules or claim the optional whitespace of other divider spellings.
+  HorizontalRule: { before: true, after: false, beforeFrom: ['Paragraph', 'Embed', 'Image'],
+    beforeSource: source => /^ {0,3}-{3,}[ \t]*$/.test(source) },
   Blockquote: { before: false, after: true, beforeWritingLine: true },
   ClutterQuote: { before: false, after: true, beforeWritingLine: true },
 };
@@ -242,13 +249,15 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
  * writing gap can reserve one only if another editable line remains;
  * the caller supplies that fact, never reserve the sole EOF line. */
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
-  afterKind: CanonicalBlockKind | undefined, trailingWritingLine = false): StructuralSeparatorSide | null {
+  afterKind: CanonicalBlockKind | undefined, trailingWritingLine = false,
+  afterSource?: string): StructuralSeparatorSide | null {
   if (beforeKind === undefined) return null;
   if (afterKind === undefined) return trailingWritingLine &&
     STRUCTURAL_SEPARATOR_REQUIREMENTS[beforeKind]?.beforeWritingLine ? 'after' : null;
   if (requiresStructuralSeparator(beforeKind, 'after')) return 'after';
   const requirement = STRUCTURAL_SEPARATOR_REQUIREMENTS[afterKind];
-  return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind))
+  return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
+    (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))
     ? 'before' : null;
 }
 
@@ -276,7 +285,8 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
     i = blankRunEnd(raw, i);
     const before = raw[start - 1];
     const after = raw[i];
-    const side = structuralSeparatorSide(before?.kind, after?.kind, i - start > 1);
+    const side = structuralSeparatorSide(before?.kind, after?.kind, i - start > 1,
+      after && state.sliceDoc(after.from, after.to));
     if (side === 'after') structural.add(raw[start]!);
     else if (side === 'before') structural.add(raw[i - 1]!);
   }

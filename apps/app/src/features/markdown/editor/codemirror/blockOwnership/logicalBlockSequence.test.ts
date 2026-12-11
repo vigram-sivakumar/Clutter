@@ -67,3 +67,13 @@ describe('logical block sequence source planning', () => {
     expect(planLogicalBlockSequence(state, roles.raw)).toBeNull();
   });
 });
+
+
+describe('contextual separator reconstruction', () => {
+  it('moves an independent dash divider after prose without turning it into a Setext heading', () => {
+    check('---\nText', [1, 0], 'Text\n\n---');
+  });
+  it('does not add a gap before a non-ambiguous rule when moving it after prose', () => {
+    check('***\nText', [1, 0], 'Text\n***');
+  });
+});

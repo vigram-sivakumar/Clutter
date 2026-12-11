@@ -7,7 +7,7 @@ import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
-import { blockIndexAt, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -79,10 +79,18 @@ export function planBoundaryBlankRemoval(
   const original = roles?.raw;
   const atomic = isAtomicSourceBlockKind(block.kind);
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
-      roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank ||
-      (!atomic && !requiresStructuralSeparator(block.kind, direction < 0 ? 'after' : 'before'))) return null;
+      roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank) return null;
 
-  const structural = requiresStructuralSeparator(block.kind);
+  const blankIndex = original.indexOf(blank);
+  if (blankIndex < 0) return null;
+  const first = blankRunStart(original, blankIndex);
+  const end = blankRunEnd(original, blankIndex);
+  const left = original[first - 1];
+  const right = original[end];
+  const side = structuralSeparatorSide(left?.kind, right?.kind, end - first > 1,
+    right && state.sliceDoc(right.from, right.to));
+  if (!atomic && side !== (direction < 0 ? 'after' : 'before')) return null;
+  const structural = side !== null || requiresStructuralSeparator(block.kind);
   const units = structural ? roles.editable : original;
   const index = units.indexOf(blank);
   if (index < 0 || units[index + direction] !== block ||

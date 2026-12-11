@@ -95,8 +95,8 @@ describe('directional structural separator requirements', () => {
 
   it.each(neighbours)('preserves existing separator requirements for %s', kind => {
     const after = kind === 'Table' || kind === 'Blockquote' || kind === 'ClutterQuote';
-    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock');
-    expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock');
+    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
+    expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
     expect(structuralSeparatorSide(kind, undefined, true)).toBe(
       kind === 'Blockquote' || kind === 'ClutterQuote' ? 'after' : null);
@@ -426,5 +426,27 @@ describe('symmetric structural separator reconciliation', () => {
     const after = next.update({ changes: repair!, filter: false }).state;
     expect(after.doc.toString()).toBe('First\nSecond\nAfter');
     expect(structuralLines(after)).toEqual([]);
+  });
+});
+
+
+describe('contextual divider separation', () => {
+  it('keeps a proven dash divider independent when the preceding quote becomes prose', () => {
+    const old = parsed('> Quote\n\n---');
+    const changes = old.changes({ from: 0, to: 2 });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+    expect(sourceBoundaryRoles(next)!.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'HorizontalRule']);
+    expect(structuralLines(next)).toEqual([2]);
+  });
+
+  it('does not reclassify a Setext heading or reserve optional gaps around other rule spellings', () => {
+    expect(sourceBoundaryRoles(parsed('Text\n---'))!.editable.map(unit => unit.kind)).toEqual(['SetextHeading2']);
+    for (const raw of ['***', '___', '- - -', '~---~', '---Label---']) {
+      expect(structuralLines(parsed('Text\n\n' + raw))).toEqual([]);
+    }
+    expect(structuralLines(parsed('Text\n\n---'))).toEqual([2]);
+    expect(structuralLines(parsed('# Heading\n\n---'))).toEqual([]);
   });
 });

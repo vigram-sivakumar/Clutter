@@ -1,5 +1,6 @@
 import type { EditorState } from '@codemirror/state';
 import { blankRunEnd, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
+import { reconcileStructuralGap } from './structuralGapReconciliation';
 
 interface SourcePart {
   readonly text: string;
@@ -48,26 +49,31 @@ export function planLogicalBlockSequence(state: EditorState,
     readonly after: SemanticBlockRange | undefined;
     readonly blanks: readonly SemanticBlockRange[];
     readonly separator: SemanticBlockRange | null;
+    readonly separatorIndex: number;
   }
   const gaps = new Map<SemanticBlockRange, Gap>();
   let previous: SemanticBlockRange | undefined;
   let blanks: SemanticBlockRange[] = [];
   let separator: SemanticBlockRange | null = null;
+  let separatorIndex = 0;
   for (const unit of roles.raw) {
     if (unit.kind === 'BlankLine') {
-      if (roles.structural.has(unit)) separator = unit;
-      else blanks.push(unit);
+      if (roles.structural.has(unit)) {
+        separator = unit;
+        separatorIndex = blanks.length;
+      } else blanks.push(unit);
       continue;
     }
-    if (previous) gaps.set(previous, { after: unit, blanks, separator });
+    if (previous) gaps.set(previous, { after: unit, blanks, separator, separatorIndex });
     previous = unit;
     blanks = [];
     separator = null;
+    separatorIndex = 0;
   }
   // Retain the identity of a trailing gap too. An unchanged legacy EOF
   // with a single editable line stays compact; a new writing gap follows
   // the same directional policy as classification.
-  if (previous) gaps.set(previous, { after: undefined, blanks, separator });
+  if (previous) gaps.set(previous, { after: undefined, blanks, separator, separatorIndex });
 
   const parts: SourcePart[] = [];
   const used = new Set<SemanticBlockRange>();
@@ -80,38 +86,30 @@ export function planLogicalBlockSequence(state: EditorState,
   };
 
   let left: SemanticBlockRange | undefined;
-  for (let i = 0; i < desired.length;) {
-    const unit = desired[i]!;
-    if (unit.kind !== 'BlankLine') {
-      // A gap may contain zero intentional blank units.
-      if (left && structuralSeparatorSide(left.kind, unit.kind)) {
-        const old = gaps.get(left);
-        const samePair = old?.after === unit;
-        if (!(samePair && old!.blanks.length === 0 && !old!.separator)) {
-          appendSeparator(samePair ? old!.separator : null);
-        }
-      }
-      append(unit, i++);
-      left = unit;
-      continue;
-    }
+  for (let i = 0; i <= desired.length;) {
     const start = i;
     i = blankRunEnd(desired, i);
     const right = desired[i];
-    const side = structuralSeparatorSide(left?.kind, right?.kind, i > start);
+    const editable = desired.slice(start, i);
+    const side = structuralSeparatorSide(left?.kind, right?.kind, editable.length > 0, right && text(right));
     const old = left ? gaps.get(left) : undefined;
     const samePair = old !== undefined && old.after === right;
-    const unchanged = samePair && old!.blanks.length === i - start &&
-      old!.blanks.every((blank, index) => blank === desired[start + index]);
-    const reserve = side !== null && !(unchanged && !old!.separator);
-    if (reserve && side === 'after') appendSeparator(samePair ? old!.separator : null);
+    const unchanged = samePair && old!.blanks.length === editable.length &&
+      old!.blanks.every((blank, index) => blank === editable[index]);
+    const reusable = samePair && old!.separator && !used.has(old!.separator) ? old!.separator : null;
+    const physical = [...editable];
+    if (reusable) physical.splice(Math.min(old!.separatorIndex, physical.length), 0, reusable);
+    const gap = reconcileStructuralGap(physical, new Set(reusable ? [reusable] : []), side,
+      unchanged && !old!.separator);
+    // Reuse original structural text where possible, even when the
+    // sequence puts it at the other edge. Never duplicate its identity.
+    const reserve = gap.retained !== undefined || gap.insertSide !== null;
+    if (reserve && side === 'after') appendSeparator(reusable);
     for (let n = start; n < i; n++) append(desired[n]!, n);
-    if (reserve && side === 'before') appendSeparator(samePair ? old!.separator : null);
-    // Consume the right block here: its gap has already been emitted.
-    if (right) {
-      append(right, i++);
-      left = right;
-    }
+    if (reserve && side === 'before') appendSeparator(reusable);
+    if (!right) break;
+    append(right, i++);
+    left = right;
   }
 
   const placements: LogicalBlockPlacement[] = [];

@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Transaction } from '@codemirror/state';
-import { blankRunStart, requiresStructuralSeparator, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { blankRunEnd, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { planStructuralGapEdit } from '../blockOwnership/structuralGapReconciliation';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -32,12 +33,15 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
   const replacingBoundaryOwner = [...selected].some(unit => requiresStructuralSeparator(unit.kind));
   const byStart = new Map(proposed.raw.map(unit => [unit.from, unit]));
   const removed = new Set<SemanticBlockRange>();
-  const rescued = new Set<SemanticBlockRange>();
+  const retained = new Set<SemanticBlockRange>();
   const changes: { from: number; to: number; insert?: string }[] = [];
+  const insertedAt: number[] = [];
   const mapUnit = (unit: SemanticBlockRange, map: ChangeSet) => ({
     from: map.mapPos(unit.from, 1),
     to: map.mapPos(unit.to, unit.from === unit.to ? 1 : -1),
   });
+  // Only untouched, exact mapped blanks carry old source identity.
+  const provenance = new Map<SemanticBlockRange, boolean>();
   for (const unit of previous.raw) {
     if (unit.kind !== 'BlankLine' || selected.has(unit)) continue;
     let touched = false;
@@ -49,25 +53,33 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
     const candidate = byStart.get(mapped.from);
     if (!candidate || candidate.kind !== 'BlankLine' || candidate.to !== mapped.to ||
         old.sliceDoc(unit.from, unit.to) !== next.sliceDoc(candidate.from, candidate.to)) continue;
-    const wasReserved = previous.structural.has(unit);
-    const nowReserved = proposed.structural.has(candidate);
-    if (wasReserved && !nowReserved && replacingBoundaryOwner) {
-      // Remove only the now-obsolete original separator, never a
-      // clipboard-created blank or an originally intentional blank.
-      if (candidate.to >= next.doc.length) return null;
-      changes.push({ from: candidate.from, to: candidate.to + 1 });
-      removed.add(candidate);
-    } else if (!wasReserved && nowReserved) {
-      // The existing blank was not part of the target. Place a new
-      // separator on the reserved side, preserving the old line's
-      // source identity and right-affinity mapping.
-      const index = proposed.raw.indexOf(candidate);
-      const first = blankRunStart(proposed.raw, index);
-      const afterOwner = requiresStructuralSeparator(proposed.raw[first - 1]?.kind, 'after');
-      const at = afterOwner ? candidate.from : candidate.to + 1;
-      changes.push({ from: at, to: at, insert: '\n' });
-      rescued.add(candidate);
-    }
+    provenance.set(candidate, previous.structural.has(unit));
+  }
+
+  // Reconcile each affected gap once, rather than independently deleting
+  // and adding individual blanks. A clipboard-provided separator can be
+  // retained, but an unchanged originally editable blank is not eligible.
+  for (let i = 0; i < proposed.raw.length;) {
+    if (proposed.raw[i]!.kind !== 'BlankLine') { i++; continue; }
+    const start = i;
+    i = blankRunEnd(proposed.raw, i);
+    const blanks = proposed.raw.slice(start, i);
+    if (!blanks.some(blank => provenance.has(blank))) continue;
+    const left = proposed.raw[start - 1];
+    const right = proposed.raw[i];
+    const candidates = new Set(blanks.filter(blank =>
+      provenance.get(blank) !== false &&
+      (proposed.structural.has(blank) || (replacingBoundaryOwner && provenance.get(blank) === true))));
+    // When the paste does not replace a boundary owner, preserve an old
+    // separator that has already become editable, as in the prior contract.
+    const side = structuralSeparatorSide(left?.kind, right?.kind, i - start > 1,
+      right && next.sliceDoc(right.from, right.to));
+    const gap = planStructuralGapEdit(blanks, candidates, side, blanks[0]!.from, right?.from ?? next.doc.length);
+    if (gap.removed.some(blank => blank.to >= next.doc.length)) return null;
+    changes.push(...gap.changes);
+    gap.removed.forEach(blank => removed.add(blank));
+    if (gap.retained) retained.add(gap.retained);
+    if (gap.insertedAt !== null) insertedAt.push(gap.insertedAt);
   }
   if (!changes.length) return undefined;
   changes.sort((a, b) => a.from - b.from || a.to - b.to);
@@ -79,14 +91,17 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
   if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
   const final = sourceBoundaryRoles(checked);
   if (!final) return null;
-  const expected = proposed.raw.filter(unit => !removed.has(unit) &&
-    (!proposed.structural.has(unit) || rescued.has(unit)));
+  const expected = proposed.raw.filter(unit => !removed.has(unit) && !retained.has(unit) &&
+    (!proposed.structural.has(unit) || provenance.get(unit) === false));
   if (final.editable.length !== expected.length) return null;
   for (let i = 0; i < expected.length; i++) {
     const original = expected[i]!, actual = final.editable[i]!;
     const mapped = mapUnit(original, repair);
     if (actual.kind !== original.kind || actual.from !== mapped.from || actual.to !== mapped.to ||
         checked.sliceDoc(actual.from, actual.to) !== next.sliceDoc(original.from, original.to)) return null;
+  }
+  for (const pos of insertedAt) {
+    if (!final.raw.some(unit => unit.from === repair.mapPos(pos, -1) && final.structural.has(unit))) return null;
   }
   return repair;
 }

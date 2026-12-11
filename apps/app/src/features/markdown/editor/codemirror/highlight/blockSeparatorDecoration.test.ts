@@ -663,8 +663,9 @@ describe('blockSeparatorDecoration — horizontal rules', () => {
 
   it('gives the separators above and below a rule the horizontal-rule height (24px), and the rest the normal height', () => {
     const view = mountView('Paragraph A\n\n---\n\nParagraph B\nLine two');
-    // A→blank, blank→rule, rule→blank, blank→B, B→line two
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, rule, rule, SEPARATOR.normal, SEPARATOR.normal]);
+    // The required blank before the dash rule is a measured rule gap,
+    // not an editable line. The optional blank below remains editable.
+    expect(separatorHeights(view)).toEqual([rule, rule, SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 
@@ -704,7 +705,7 @@ describe('blockSeparatorDecoration — horizontal rules', () => {
 
   it('gives consecutive rules one horizontal-rule separator between them, never stacked', () => {
     const view = mountView('a\n\n---\n***\n___\n\nb');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, rule, rule, rule, rule, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([rule, rule, rule, rule, SEPARATOR.normal]);
     destroyView(view);
   });
 });
