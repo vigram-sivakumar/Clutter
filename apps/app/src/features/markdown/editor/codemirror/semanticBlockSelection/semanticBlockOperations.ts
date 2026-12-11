@@ -97,9 +97,10 @@ export function planBoundaryBlankRemoval(
   if (index < 0 || units[index + direction] !== block ||
       intersectsSemanticFold(state, block.from, block.to)) return null;
 
-  // A sole writing destination after an editable quote is not an extra
-  // blank. Keep it visible and keep the user's caret there.
-  if (!atomic && blank === units[units.length - 1]) return null;
+  // Additional editable blanks remain removable even at EOF. The sole
+  // writing destination beside an editable owner is governed by its
+  // boundary merge policy; this ordinary blank path must not bypass it.
+  if (!atomic && blank === units[units.length - 1] && block.kind !== 'BlankLine') return null;
   const expected = units.filter(unit => unit !== blank);
   let changes: ReturnType<EditorState['changes']>;
   let selection: EditorSelection;

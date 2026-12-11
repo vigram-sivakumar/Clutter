@@ -295,16 +295,20 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
  * participates. Undefined delegates; null refuses an applicable merge. */
 export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   right: SemanticBlockRange): { changes: ChangeSet; caret: number } | null | undefined {
-  if (blockDefinition(left.kind)?.boundary?.backspace !== 'merge' || right.kind !== 'Paragraph') return undefined;
+  const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length;
+  if (blockDefinition(left.kind)?.boundary?.backspace !== 'merge' ||
+      (right.kind !== 'Paragraph' && !terminalBlank)) return undefined;
   if (state.readOnly) return null;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return null;
   const roles = sourceBoundaryRoles(state);
-  if (!roles || state.doc.lineAt(right.from).to !== right.to) return null;
+  if (!roles || state.doc.lineAt(right.from).to !== right.to ||
+      roles.structural.has(right) || roles.terminal === right) return null;
   const leftIndex = roles.raw.indexOf(left), rightIndex = roles.raw.indexOf(right);
   if (leftIndex < 0 || rightIndex <= leftIndex ||
       roles.raw.slice(leftIndex + 1, rightIndex).some(unit => !roles.structural.has(unit)) ||
-      !structuralSeparatorSide(left.kind, right.kind, false, state.sliceDoc(right.from, right.to))) return null;
+      !structuralSeparatorSide(left.kind, terminalBlank ? undefined : right.kind, terminalBlank,
+        state.sliceDoc(right.from, right.to))) return null;
   // Only a direct final paragraph is compatible with an ordinary text
   // join. Nested list/code/heading content is not a merge destination.
   const rootParagraphAtEnd = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
@@ -328,13 +332,16 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     following?.from ?? state.doc.length);
   if (gap.removed.some(unit => unit.to >= state.doc.length) ||
       (gap.insertedAt !== null && gap.insertedAt > state.doc.length)) return null;
-  const changes = state.changes([{ from: left.to, to: right.from, insert: '' }, ...gap.changes]);
+  // A sole terminal blank has no text to join. Remove its complete
+  // writing line and obsolete structural gap, including horizontal whitespace.
+  const changes = state.changes([{ from: left.to, to: terminalBlank ? right.to : right.from, insert: '' }, ...gap.changes]);
   const checked = state.update({ changes, filter: false }).state;
   const nextTree = ensureSyntaxTree(checked, checked.doc.length, 100);
   if (!nextTree) return null;
   const final = sourceBoundaryRoles(checked);
   if (!final) return null;
-  const mergedSource = state.sliceDoc(left.from, left.to) + state.sliceDoc(right.from, right.to);
+  const mergedSource = state.sliceDoc(left.from, left.to) +
+    (terminalBlank ? '' : state.sliceDoc(right.from, right.to));
   const mergedEnd = left.from + mergedSource.length;
   const paragraph = rootParagraphAtEnd(checked, nextTree, left.from, mergedEnd);
   if (!paragraph || paragraph.from !== destination.from) return null;

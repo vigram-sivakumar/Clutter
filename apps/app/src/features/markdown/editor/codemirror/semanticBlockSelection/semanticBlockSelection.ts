@@ -191,8 +191,9 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
         right && current.sliceDoc(right.from, right.to));
       const protectedGap = side !== null ||
         (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
-      if (direction < 0 && protectedGap && !reserved && block && own) {
-        const merge = planBoundaryMerge(current, block, own);
+      const mergeTarget = own ?? (blank?.to === current.doc.length ? blank : undefined);
+      if (direction < 0 && protectedGap && !reserved && block && mergeTarget) {
+        const merge = planBoundaryMerge(current, block, mergeTarget);
         if (merge !== undefined) {
           if (merge) view.dispatch(merge);
           return true; // refused merges retain the original protected boundary

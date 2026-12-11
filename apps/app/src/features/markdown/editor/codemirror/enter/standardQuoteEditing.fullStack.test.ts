@@ -536,6 +536,46 @@ describe('editable quote separation through the real root keymap', () => {
     expect(view.state.doc.toString()).toBe(marker + ' a\n\nb');
   });
 
+  it('deletes each extra trailing writing line from EOF, then merges the final one', () => {
+    const text = '> Quote block';
+    const view = mount(text + '\n'.repeat(5) + '|');
+    view.focus();
+    for (let visible = 4; visible > 0; visible--) {
+      const before = text + '\n'.repeat(visible + 1) + '|';
+      const after = text + (visible > 1 ? '\n'.repeat(visible) : '') + '|';
+      expect(show(view)).toBe(before);
+      backspace(view);
+      expect(show(view)).toBe(after);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(visible > 1 ? 1 : 0);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(after);
+    }
+    expect(blocks(view)).toEqual(['Blockquote']);
+  });
+
+  it.each([
+    ['> First\n|', '> First|'],
+    ['> First\n\n|', '> First|'],
+    ['> First\n\n|  ', '> First|'],
+    ['> First\n> Second\n\n|', '> First\n> Second|'],
+    ['> - Item\n\n|', '> - Item\n\n|'],
+  ] as const)('applies the same compatible terminal merge policy: %s', (before, after) => {
+    const view = mount(before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe(after);
+    expect(view.state.selection.main.empty).toBe(true);
+    if (before !== after) {
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(after);
+    }
+  });
+
   it.each(['>'])('keeps the writing line visible after exit and the source stable on first typing (%s)', marker => {
     const view = mount(marker + ' a|');
     view.focus();
@@ -543,8 +583,6 @@ describe('editable quote separation through the real root keymap', () => {
     enter(view);
     expect(show(view)).toBe(marker + ' a\n\n|');
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
-    backspace(view);
-    expect(show(view)).toBe(marker + ' a\n\n|');
     type(view, 'outside');
     expect(show(view)).toBe(marker + ' a\n\noutside|');
     expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
