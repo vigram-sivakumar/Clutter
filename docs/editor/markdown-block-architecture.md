@@ -645,3 +645,7 @@ The exact second candidate failed local portable verification with 26 assertion 
 ### Fourth acceptance candidate (2026-12-11)
 
 The third candidate passed preliminary checks but failed ten root history selection assertions. See the [third regression recovery and fourth acceptance candidate](structural-block-boundaries.md#third-regression-recovery-and-fourth-acceptance-candidate-2026-12-11) for actual verification evidence, the existing-history correction, archived ledger and outstanding gate. No passing acceptance result is implied.
+
+### Fifth verification candidate (2026-12-11)
+
+The fourth full portable gate failed one initial emoji-list rendering assertion; both previous root-history suites passed. Five subsequent focused invocations passed without runtime changes. See the [fourth regression investigation and fifth verification candidate](structural-block-boundaries.md#fourth-regression-investigation-and-fifth-verification-candidate-2026-12-11) for exact revisions, diagnostic evidence, outstanding gate and unresolved intermittent failure. No verified acceptance is implied.
