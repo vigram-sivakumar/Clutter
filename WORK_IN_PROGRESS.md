@@ -1,0 +1,13 @@
+# Structural integrity — second regression recovery
+
+Branch: `testing/quote-structural-boundaries`. Starting main: `5ecb4894b55794f7e6457db19084a69a6fe52875`. Exact failed candidate: `7d5141065884aa8db1e6af0ad166c29819a8122f`. Prior ledger and architecture decisions: [acceptance record](docs/editor/structural-block-boundaries.md#regression-recovery-and-second-acceptance-candidate-2026-12-11). Standard Markdown only, no compatibility/migration, no additional UX changes beyond approved contracts. No intermediate full regression; no promotion until exact final gate and owner approval.
+
+## Actual second verification evidence
+
+Owner's macOS uploaded clutter-regression(1).txt includes exact candidate SHA. `npm run verify:portable`: 15 preliminary checks passed; architecture audit completed; Vitest 4.1.12: 20,215 passed, 26 failed, 1,048 passed/9 failed files (1,057), 234.17s; exit 1 at test:run. Later portable stages, native/advisory/real-app evidence missing. 27 update-listener TypeErrors at semanticBlockHistory.ts:111. Do not count removed proprietary tests as verified fixes. Main unchanged. No local runtime or independent reviewer.
+
+## This checkpoint
+
+- 7 native deletion replay failures and repeated listener errors: concrete API mismatch. EditorSelection.cursor returns SelectionRange, whereas EditorSelection.eq expects an EditorSelection. Use EditorSelection.single for the existing selection-only replay repair (same existing root admission API); keep source proof, no-scroll, no-history and original repeated replay assertions. Do not catch/suppress the exception. Runtime verification still required.
+- 15 failed proprietary fixture instances: migrate hard-break marker/spacing tests to standard nested quote prefixes (retain pending/populated, both deletion directions, undo, exact source and gap assertions); parser-only decoration update retains both directions, adds literal double quote paragraph negative; paste classification checks standard nested quote and literal double-quote prose. Remove residual proprietary marker recognition in separatorScope's existing grouping owner. No new parser, renderer or state. Prior indexed-name audit missed these because the fixtures used raw syntax without removed identifiers. Need search literal marker contexts and changed consumers, not only old names.
+- Remaining 4 failure instances: selected-content Enter in quote (native continuation declines nonempty ranges), table paste before existing editable blank, reselect same code language no callback, mixed table Undo/Redo focus. Trace actual owner and contracts before modifying. No new test execution in this checkpoint. Recheck type/build and exact runtime results at final gate; no verified pass count claimed.

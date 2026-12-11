@@ -51,7 +51,7 @@ describe('the hard-break backslash is hidden but stays in the document', () => {
     expect(mount('> one\\\n> two|').contentDOM.textContent).not.toContain('\\');
   });
 
-  it.each(['> ', '" ', '> " ', '" > ', '" " '])('hides the pending and populated break for %s', (prefix) => {
+  it.each(['> ', '>> ', '> > ', '>>> ', '> > > '])('hides the pending and populated break for %s', (prefix) => {
     const pending = prefix + 'one\\\n' + prefix;
     const view = mount(pending + '|');
     expect(shown(view)).toBe(pending + '|');
@@ -69,7 +69,7 @@ describe('the hard-break backslash is hidden but stays in the document', () => {
     view.destroy();
   });
 
-  it.each(['> ', '" '])('does not hide a literal backslash before a separate empty quote %s', (prefix) => {
+  it.each(['> ', '>> '])('does not hide a literal backslash before a separate empty quote %s', (prefix) => {
     const view = mount('plain\\\n' + prefix + '|');
     expect(view.contentDOM.textContent).toContain('\\');
     view.destroy();
@@ -147,7 +147,7 @@ describe('editing around the hidden marker', () => {
     expect(shown(quote)).toBe('> one|two');
   });
 
-  it.each(['> ', '" ', '> " ', '" > ', '" " '])('joins both directions through the complete quote prefix %s', (prefix) => {
+  it.each(['> ', '>> ', '> > ', '>>> ', '> > > '])('joins both directions through the complete quote prefix %s', (prefix) => {
     const backward = mount(prefix + 'one\\\n' + prefix + '|two');
     expect(run(backward, deleteAroundHardBreakBackward)).toBe(true);
     expect(shown(backward)).toBe(prefix + 'one|two');

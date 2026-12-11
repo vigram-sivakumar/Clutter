@@ -113,7 +113,7 @@ describe('Existing Markdown hard-break spacing is the same before and after the 
     view.destroy();
   });
 
-  it.each(['" ', '> " ', '" > ', '" " '])('shares pending and committed break spacing for %s', (prefix) => {
+  it.each(['> ', '>> ', '> > ', '>>> '])('shares pending and committed break spacing for %s', (prefix) => {
     const view = mountView(prefix + 'quoted');
     view.dispatch(view.state.replaceSelection('\\\n' + prefix));
     const pending = prefix + 'quoted\\\n' + prefix;

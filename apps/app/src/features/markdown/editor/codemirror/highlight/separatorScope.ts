@@ -122,9 +122,7 @@ function isOwnMarkerLine(
 ): boolean {
   const line = state.doc.lineAt(pos);
   if (isQuoteNodeName(ancestorNode.name)) {
-    // Either marker: a quote line may carry its own `>` or `" ` (and a nested quote can be the other kind).
-    const text = line.text.trimStart();
-    return text.startsWith('>') || text.startsWith('" ');
+    return line.text.trimStart().startsWith('>');
   }
   return resolveLineIndentContext(state, line).kind === 'list';
 }

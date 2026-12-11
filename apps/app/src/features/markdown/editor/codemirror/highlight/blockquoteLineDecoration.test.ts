@@ -194,7 +194,7 @@ describe('quote line and marker projections share activation and parse lifetime'
   });
 
   it('reconciles both quote projections after a parser-only update, in both directions', () => {
-    const doc = '> first\n\n" second';
+    const doc = '> first\n\n> second\n\n" ordinary text';
     const language = new Compartment();
     const parent = document.createElement('div');
     document.body.appendChild(parent);
@@ -207,15 +207,15 @@ describe('quote line and marker projections share activation and parse lifetime'
     });
     try {
       const initialTree = syntaxTree(view.state);
-      expect(lines(view).map(hasQuoteLine)).toEqual([false, false, false]);
+      expect(lines(view).map(hasQuoteLine)).toEqual([false, false, false, false, false]);
       expect(view.dom.querySelectorAll('.cm-quote-marker')).toHaveLength(0);
       view.dispatch({ effects: language.reconfigure(markdownLanguageExtension()) });
       forceParsing(view);
       expect(syntaxTree(view.state)).not.toBe(initialTree);
-      expect(lines(view).map(hasQuoteLine)).toEqual([true, false, true]);
-      expect(Array.from(view.dom.querySelectorAll('.cm-quote-marker')).map(el => el.textContent)).toEqual(['> ', '" ']);
+      expect(lines(view).map(hasQuoteLine)).toEqual([true, false, true, false, false]);
+      expect(Array.from(view.dom.querySelectorAll('.cm-quote-marker')).map(el => el.textContent)).toEqual(['> ', '> ']);
       view.dispatch({ effects: language.reconfigure([]) });
-      expect(lines(view).map(hasQuoteLine)).toEqual([false, false, false]);
+      expect(lines(view).map(hasQuoteLine)).toEqual([false, false, false, false, false]);
       expect(view.dom.querySelectorAll('.cm-quote-marker')).toHaveLength(0);
       expect(view.state.doc.toString()).toBe(doc);
       expect(view.state.selection.main.head).toBe(0);

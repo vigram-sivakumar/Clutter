@@ -107,7 +107,7 @@ export const semanticBlockHistory = [
     if (intent.kind === 'native' && intent.deletionCaret !== undefined &&
         update.state.selection.ranges.length === 1 && update.state.selection.main.empty &&
         isSafeDeletionCaret(update.state, intent.deletionCaret)) {
-      const selection = EditorSelection.cursor(intent.deletionCaret);
+      const selection = EditorSelection.single(intent.deletionCaret);
       if (update.state.selection.eq(selection)) return;
       const repair = update.state.update({
         selection, annotations: Transaction.addToHistory.of(false),

@@ -105,14 +105,22 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     expect(result).toMatchObject({ strategy: 'tableCreate', context: null });
   });
 
-  it('keeps genuinely owned continuation and both quote grammars contextual', () => {
-    for (const doc of ['1. Parent\n    Child', '> Quote', '" Quote']) {
+  it('keeps genuinely owned list and standard quote continuations contextual', () => {
+    for (const doc of ['1. Parent\n    Child', '> Quote', '>> Quote']) {
       const result = classifyPaste(clipboard({ text: TSV }), {
         state: stateAt(doc, doc.length), canEmbed: true,
       });
       expect(result.strategy).toBe('default');
       expect(result.context).toBe(doc.startsWith('1.') ? 'list' : 'quote');
     }
+  });
+
+  it('classifies a leading literal quotation mark as ordinary root prose', () => {
+    const doc = '" Quote';
+    const result = classifyPaste(clipboard({ text: TSV }), {
+      state: stateAt(doc, doc.length), canEmbed: true,
+    });
+    expect(result).toMatchObject({ strategy: 'tableCreate', context: null });
   });
 
   it('in a fenced code block nothing is converted, but files are still embedded', () => {
