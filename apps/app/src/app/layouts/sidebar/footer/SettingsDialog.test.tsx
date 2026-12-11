@@ -430,6 +430,12 @@ describe('Settings dialog: sidebar-only sequential keyboard navigation', () => {
     const sidebar = document.querySelector('.settings-sidebar')!;
     const rows = Array.from(sidebar.querySelectorAll<HTMLElement>('.entry[tabindex="0"]'));
     expect(rows.length).toBeGreaterThan(1);
+    const surface = screen.getByRole('dialog', { name: 'Settings' });
+    expect(surface).toHaveFocus();
+    const selected = sidebar.querySelector<HTMLElement>('[data-overlay-tab-origin]')!;
+    expect(selected).toHaveTextContent('Preferences');
+    fireEvent.keyDown(surface, { key: 'Tab' });
+    expect(within(sidebar as HTMLElement).getByText('Notes').closest('.entry')).toHaveFocus();
     const first = rows[0]!;
     const last = rows[rows.length - 1]!;
     last.focus();
@@ -443,5 +449,19 @@ describe('Settings dialog: sidebar-only sequential keyboard navigation', () => {
     expect(within(document.querySelector('.settings-page') as HTMLElement).getByRole('heading', { name: /^Notes$/ })).toBeInTheDocument();
     fireEvent.keyDown(notes, { key: 'Escape' });
     expect(document.querySelector('.settings')).toBeNull();
+    // Shared Settings state retains Notes on reopen. Do not confuse it
+    // with the active Space's Current badge, or reset to the first row.
+    fireEvent.click(view.container.querySelector('.space-selector') as HTMLElement);
+    fireEvent.click(screen.getByText('Settings'));
+    const reopened = screen.getByRole('dialog', { name: 'Settings' });
+    expect(reopened).toHaveFocus();
+    const reopenedSidebar = reopened.querySelector<HTMLElement>('.settings-sidebar')!;
+    const current = reopenedSidebar.querySelector<HTMLElement>('[data-overlay-tab-origin]')!;
+    expect(current).toHaveTextContent('Notes');
+    fireEvent.keyDown(reopened, { key: 'Tab' });
+    expect(within(reopenedSidebar).getByText('Daily notes').closest('.entry')).toHaveFocus();
+    reopened.focus();
+    fireEvent.keyDown(reopened, { key: 'Tab', shiftKey: true });
+    expect(within(reopenedSidebar).getByText('Preferences').closest('.entry')).toHaveFocus();
   });
 });

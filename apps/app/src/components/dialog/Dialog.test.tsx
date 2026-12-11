@@ -398,9 +398,13 @@ describe('Dialog', () => {
       <Confirmation title="Delete permanently?" confirmLabel="Delete" onConfirm={onConfirm} onCancel={onCancel} />
     </Dialog>);
     const deleteButton = screen.getByRole('button', { name: 'Delete' });
-    expect(document.activeElement).toBe(deleteButton);
+    const confirmationSurface = screen.getByRole('dialog');
+    expect(document.activeElement).toBe(confirmationSurface);
     expect(deleteButton.getAttribute('data-overlay-default-action')).toBe('');
     expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.keyDown(confirmationSurface, { key: 'Enter' });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    onConfirm.mockClear();
     view.unmount();
     fireEvent.keyDown(document, { key: 'Enter' });
     render(<Dialog open onClose={onCancel}>
@@ -502,5 +506,28 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(trigger);
     expect(existing.hasAttribute('inert')).toBe(true);
     existing.remove();
+  });
+  it('starts neutral on keyboard opening and traverses from a declared current navigation row in both directions', () => {
+    fireEvent.keyDown(document, { key: 'Enter' });
+    render(<Dialog open onClose={vi.fn()}>
+      <div data-overlay-tab-scope="">
+        <button>First</button>
+        <button data-overlay-tab-origin="">Current</button>
+        <button>Next</button>
+      </div>
+      <button>Content</button>
+    </Dialog>);
+    const surface = screen.getByRole('dialog');
+    const current = screen.getByText('Current');
+    expect(document.activeElement).toBe(surface);
+    fireEvent.keyDown(surface, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByText('Next'));
+    fireEvent.keyDown(screen.getByText('Next'), { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(current);
+    fireEvent.keyDown(current, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByText('Next'));
+    surface.focus();
+    fireEvent.keyDown(surface, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByText('First'));
   });
 });

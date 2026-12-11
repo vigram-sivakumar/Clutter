@@ -237,7 +237,7 @@ describe('ResourceTopBarActions', () => {
       expect(screen.queryByText('Delete permanently?')).toBeNull();
     });
 
-    it('focuses Delete as the declared default when opening a deliberate confirmation from the keyboard, without deleting on the opening key', () => {
+    it('opens deliberate confirmations neutrally from the keyboard, declares Delete, and never deletes on the opening key', () => {
       const onDelete = vi.fn();
       render(
         <ResourceTopBarActions
@@ -257,10 +257,11 @@ describe('ResourceTopBarActions', () => {
       fireEvent.keyDown(menu, { key: 'Enter' });
       expect(screen.queryByRole('menu')).toBeNull();
       const confirm = screen.getByRole('button', { name: 'Delete' });
-      expect(document.activeElement).toBe(confirm);
+      const surface = screen.getByRole('dialog');
+      expect(document.activeElement).toBe(surface);
       expect(confirm).toHaveAttribute('data-overlay-default-action', '');
       expect(onDelete).not.toHaveBeenCalled();
-      fireEvent.keyDown(confirm, { key: 'Tab' });
+      fireEvent.keyDown(surface, { key: 'Tab' });
       expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
       fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
       expect(screen.queryByText('Delete permanently?')).toBeNull();

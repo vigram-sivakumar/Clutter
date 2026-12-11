@@ -135,6 +135,7 @@ export function SettingsSidebar({
               key={item.path}
               leading={item.avatar}
               selected={selectedId === spacePageId(item.path)}
+              data-overlay-tab-origin={selectedId === spacePageId(item.path) ? '' : undefined}
               trailing={item.active ? <Pill size="small" variant="accent-subtle">Current</Pill> : undefined}
               aria-current={item.active ? 'true' : undefined}
               title={item.path}
@@ -151,6 +152,7 @@ export function SettingsSidebar({
             <Navigation
               key={entry.id}
               selected={entry.id === selectedId}
+              data-overlay-tab-origin={entry.id === selectedId ? '' : undefined}
               title={entry.title}
               leading={
                 entry.icon ? (

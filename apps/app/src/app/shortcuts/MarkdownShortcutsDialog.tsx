@@ -46,6 +46,7 @@ function MarkdownShortcutsContent({ onClose }: { onClose: () => void }) {
               key={group.title}
               title={group.title}
               selected={index === selected}
+              data-overlay-tab-origin={index === selected ? '' : undefined}
               leading={CATEGORY_ICONS[group.title] && <AppIcon icon={CATEGORY_ICONS[group.title]!} />}
               onClick={() => setSelected(index)}
             />

@@ -52,7 +52,6 @@ export function Confirmation({
 
   return (
     <div
-      data-overlay-no-default={defaultAction === 'none' ? '' : undefined}
       className={['confirmation', hasAlternate && 'confirmation--has-dismiss']
         .filter(Boolean)
         .join(' ')}

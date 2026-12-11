@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { wasKeyboardOverlayInput } from './useOverlayFocus';
 
 interface UseEscapeOptions {
   open: boolean;
@@ -146,6 +145,16 @@ function tabStops(root: HTMLElement): HTMLElement[] {
     .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity));
 }
 
+/** Actual focused control wins. A selected navigation row may declare a
+ * logical starting point without receiving DOM focus on opening. */
+function nextTabStop(root: HTMLElement, stops: HTMLElement[], reverse: boolean, active: Element | null): HTMLElement {
+  let index = stops.indexOf(active as HTMLElement);
+  if (index < 0) index = stops.findIndex(stop => stop.hasAttribute('data-overlay-tab-origin'));
+  const next = index < 0 ? (reverse ? stops.length - 1 : 0)
+    : (index + (reverse ? -1 : 1) + stops.length) % stops.length;
+  return stops[next] ?? root;
+}
+
 function defaultAction(root: HTMLElement): HTMLButtonElement | null {
   return root.querySelector<HTMLButtonElement>('button[data-overlay-default-action]');
 }
@@ -218,7 +227,7 @@ function onKeyCapture(event: KeyboardEvent): void {
       const root = owner ? surface(owner) : null;
       if (root) {
         const stops = tabStops(root);
-        (stops[event.shiftKey ? stops.length - 1 : 0] ?? root).focus();
+        nextTabStop(root, stops, event.shiftKey, document.activeElement).focus();
       }
     }
     return;
@@ -292,11 +301,8 @@ function onKeyDown(event: KeyboardEvent): void {
       repairRemainingModalFocus();
       return;
     }
-    const index = stops.indexOf(document.activeElement as HTMLElement);
-    const next = index < 0 ? (event.shiftKey ? stops.length - 1 : 0)
-      : (index + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
     consume(event);
-    (stops[next] ?? root).focus();
+    nextTabStop(root, stops, event.shiftKey, document.activeElement).focus();
     return;
   }
   // Only the neutral modal surface invokes a declared default; all
@@ -373,10 +379,9 @@ export function useEscape(options: UseEscapeOptions) {
       return;
     }
     if (!latest.current.modal || topOverlay() !== entry) return;
-    const action = defaultAction(root);
-    const target = wasKeyboardOverlayInput() && !root.querySelector('[data-overlay-no-default]')
-      ? action ? (isAvailable(action) ? action : root) : (tabStops(root)[0] ?? root)
-      : root;
-    target.focus({ preventScroll: true });
+    // Neutral opening is independent of input modality. A declared
+    // default is an Enter action, not an instruction to focus a button.
+    // Explicit child autofocus above remains authoritative.
+    root.focus({ preventScroll: true });
   }, [open, surfaceRef]);
 }

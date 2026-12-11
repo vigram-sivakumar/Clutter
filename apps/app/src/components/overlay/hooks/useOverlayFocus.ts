@@ -55,10 +55,6 @@ function trackInputModality(): void {
   window.addEventListener('keydown', keyboard, true);
 }
 
-export function wasKeyboardOverlayInput(): boolean {
-  return lastInputModality === 'keyboard';
-}
-
 export function useOverlayFocus({
   open,
   modal = false,
