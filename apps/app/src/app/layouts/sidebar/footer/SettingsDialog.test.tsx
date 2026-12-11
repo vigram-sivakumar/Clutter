@@ -440,7 +440,7 @@ describe('Settings dialog: sidebar-only sequential keyboard navigation', () => {
     const notes = within(sidebar as HTMLElement).getByText('Notes').closest<HTMLElement>('.entry')!;
     notes.focus();
     fireEvent.keyDown(notes, { key: 'Enter' });
-    expect(within(document.querySelector('.settings-page') as HTMLElement).getByRole('heading', { name: 'Notes', exact: true })).toBeInTheDocument();
+    expect(within(document.querySelector('.settings-page') as HTMLElement).getByRole('heading', { name: /^Notes$/ })).toBeInTheDocument();
     fireEvent.keyDown(notes, { key: 'Escape' });
     expect(document.querySelector('.settings')).toBeNull();
   });
