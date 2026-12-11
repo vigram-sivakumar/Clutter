@@ -207,10 +207,28 @@ describe('standard quote editing and history', () => {
     expect(blocks(view)).toEqual(['Blockquote']);
   });
 
-  it('replaces a selection with a newline and the standard marker', () => {
-    const view = mount('> a|bc|d');
+  it.each(['> ', '>> ', '> > '])('replaces selected text with a newline and the same quote prefix (%s)', prefix => {
+    for (const backwards of [false, true]) {
+      const source = prefix + 'abcd';
+      const view = mount(prefix + 'a|bc|d');
+      if (backwards) view.dispatch({ selection: EditorSelection.single(prefix.length + 3, prefix.length + 1) });
+      const previous = view.state.selection;
+      enter(view);
+      expect(show(view)).toBe(prefix + 'a\n' + prefix + '|d');
+      expect(blocks(view)).toEqual(['Blockquote']);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(view.state.selection.eq(previous)).toBe(true);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(prefix + 'a\n' + prefix + '|d');
+    }
+  });
+
+  it('does not add quote markup when replacing selected ordinary quotation text', () => {
+    const view = mount('" a|bc|d');
     enter(view);
-    expect(show(view)).toBe('> a\n> |d');
+    expect(show(view)).toBe('" a\n|d');
+    expect(blocks(view)).not.toContain('Blockquote');
   });
 
   it('removes only the innermost marker of a nested quote', () => {

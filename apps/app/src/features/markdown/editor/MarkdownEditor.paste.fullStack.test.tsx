@@ -1316,7 +1316,13 @@ describe('I. insertion context — own block, list items, quotes, code', () => {
 
   it('[intentional] normal creation outside protected contexts is unchanged: on an empty line, between blocks', async () => {
     expect((await paste({ markdown: '', caret: 0 }, { text: GRID })).doc).toBe(TABLE_MD + '\n');
-    expect((await paste({ markdown: 'Start\n\n\nEnd', caret: 7 }, { text: GRID })).doc).toBe(`Start\n\n${TABLE_MD}\n\nEnd`);
+    // The caret consumes only the second blank. Keep the untouched
+    // first editable blank as well as the new table's leading separator.
+    const between = await paste({ markdown: 'Start\n\n\nEnd', caret: 7 }, { text: GRID });
+    expect(between.doc).toBe(`Start\n\n\n${TABLE_MD}\n\nEnd`);
+    expect(between.undoSteps).toBe(1);
+    expect(between.undoRestores).toBe(true);
+    expect(between.redoRestores).toBe(true);
   });
 
   it('[intentional] existing-table range paste is unchanged', async () => {

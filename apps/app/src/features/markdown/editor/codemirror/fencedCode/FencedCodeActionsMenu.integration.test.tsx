@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
+import { EditorView } from '@codemirror/view';
+import { undoDepth } from '@codemirror/commands';
 
 // jsdom has no real ResizeObserver — needed by Overlay's own positioning
 // hook, same stub `NoteEmbedMoreActions.integration.test.tsx` already
@@ -161,11 +163,16 @@ describe('Fenced code "More actions" — Change language', () => {
     );
     openChangeLanguageSubmenu();
 
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    const before = view.state.doc.toString();
+    const depth = undoDepth(view.state);
     fireEvent.click(menuItemFor('JSX'));
 
-    expect(onEdit).toHaveBeenCalledWith(
-      ['```jsx', 'const x = <div />;', '```', ''].join('\n')
-    );
+    // An unchanged info string is not an edit, even on a compact terminal fence.
+    expect(view.state.doc.toString()).toBe(before);
+    expect(before).toBe(['```jsx', 'const x = <div />;', '```'].join('\n'));
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(undoDepth(view.state)).toBe(depth);
   });
 
   it('selecting JSX from a plain `js` block rewrites the fence to `jsx`', () => {

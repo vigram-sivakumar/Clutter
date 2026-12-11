@@ -8,7 +8,7 @@ import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition'
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
-import { exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation } from './markdownContinuationCommands';
+import { continueSelectedQuoteText, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation } from './markdownContinuationCommands';
 import { continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
 import { deleteCharInSameLineChain, deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
@@ -44,6 +44,7 @@ export const markdownEnterCommand: StateCommand = (target) =>
   preserveTaskContentOnContentStartSplit(target) ||
   continueFirstSameLineListLevel(target) ||
   continueMarkupPreservingStructure(target) ||
+  continueSelectedQuoteText(target) ||
   exitEmptyIndentContinuation(target);
 
 /** Root Markdown keyboard registration. The command chain retains its

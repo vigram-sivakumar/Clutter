@@ -1445,9 +1445,15 @@ describe('engine staged structural commands (M8 candidate)', () => {
     press(true); expect(view.state.doc.toString()).toBe(edited);
     press(true); expect(view.state.doc.toString()).toBe(row);
     expect(redoDepth(view.state)).toBe(1);
-    expect(document.activeElement).toBe(view.contentDOM);
+    // Quick-add retains the active cell. Replay restores it as a cell
+    // selection, not a mounted nested editor or the parked root caret.
+    expect(select(view)).toEqual(['1,0']);
+    expect(document.activeElement).toBe(host(view, 1, 0));
+    expect(view.plugin(tableCellEditor)!.nested).toBeNull();
     press(true); expect(view.state.doc.toString()).toBe(col);
     expect(redoDepth(view.state)).toBe(0);
+    expect(select(view)).toEqual(['1,0']);
+    expect(document.activeElement).toBe(host(view, 1, 0));
   });
   it('routes native history events from an explicitly selected cell through one root history', async () => {
     const source = 'Before\n\n| Name | Sex | Age |\n| --- | --- | --- |\n| Sow |  | 28 |\n| Vigram | Male | 32 |\n| Ram | Male | 31 |\n\nAfter';

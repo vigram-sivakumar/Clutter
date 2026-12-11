@@ -3,6 +3,39 @@ import { ensureSyntaxTree, getIndentUnit, indentString, syntaxTree } from '@code
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
 import { semanticBlocks, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
+
+/** Native Markdown continuation declines nonempty selections. Preserve
+ * the explicit quote prefix when replacing selected paragraph text on a
+ * single marked line. Ordinary collapsed Enter remains native; list,
+ * code, cross-line and marker-spanning selections retain their owners. */
+export const continueSelectedQuoteText: StateCommand = ({ state, dispatch }) => {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || ranges.length !== 1 || main.empty) return false;
+  const line = state.doc.lineAt(main.from);
+  if (main.to > line.to) return false;
+  const prefix = quotePrefixOf(line.text);
+  if (!prefix.count || main.from < line.from + prefix.end ||
+      !ensureSyntaxTree(state, state.doc.length, 100)) return false;
+
+  let paragraph: SyntaxNode | null = syntaxTree(state).resolveInner(main.from, 1);
+  while (paragraph && paragraph.name !== 'Paragraph') paragraph = paragraph.parent;
+  if (!paragraph || main.from < paragraph.from || main.to > paragraph.to) return false;
+  let depth = 0;
+  for (let owner = paragraph.parent; owner; owner = owner.parent) {
+    if (owner.name === 'Blockquote') depth++;
+    else if (owner.name !== 'Document') return false;
+  }
+  if (depth !== prefix.count) return false;
+
+  const insert = state.lineBreak + line.text.slice(0, prefix.end);
+  dispatch(state.update({
+    changes: { from: main.from, to: main.to, insert },
+    selection: EditorSelection.cursor(main.from + insert.length),
+    userEvent: 'input', scrollIntoView: true,
+  }));
+  return true;
+};
 
 /** An outer quote exit with preceding root content needs a source gap
  * and a separate writing line. Nested container exits keep their own
