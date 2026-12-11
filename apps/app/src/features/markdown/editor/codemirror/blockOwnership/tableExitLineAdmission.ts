@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { planStructuralExitLineEdit } from './blockInsertionBoundaries';
+import { planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { sourceBoundaryRoles } from './sourceBlockPartition';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
@@ -14,12 +14,22 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
   const old = tr.startState;
   if (!tr.docChanged || old.readOnly || tr.annotation(externalSync) === true || inSemanticBlockMode(old) ||
       (!tr.isUserEvent('input') && !tr.isUserEvent('delete')) ||
-      tr.isUserEvent('input.table') || tr.isUserEvent('input.paste.table') ||
+      tr.isUserEvent('input.type.compose') || tr.isUserEvent('input.table') || tr.isUserEvent('input.paste.table') ||
       tr.isUserEvent('delete.table') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return tr;
 
   const plan = planStructuralExitLineEdit(old, tr.changes, tr.newDoc);
-  if (!plan) return tr;
+  if (!plan) {
+    const repair = planStructuralTypeTransition(old, tr.changes, tr.state);
+    if (repair === undefined) return tr;
+    if (repair === null) return [];
+    const inverse = tr.changes.invertedDesc;
+    let folded = false;
+    repair.iterChangedRanges((from, to) => {
+      if (intersectsSemanticFold(old, inverse.mapPos(from, -1), inverse.mapPos(to, 1))) folded = true;
+    });
+    return folded ? [] : [tr, { changes: repair, selection: tr.newSelection.map(repair, 1), sequential: true }];
+  }
   const repair = tr.state.changes(plan.change);
   const composed = tr.changes.compose(repair);
   const ownerFrom = composed.mapPos(plan.owner.from, 1);

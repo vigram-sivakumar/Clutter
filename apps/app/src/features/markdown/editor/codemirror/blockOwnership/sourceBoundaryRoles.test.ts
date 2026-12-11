@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
-import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit } from './blockInsertionBoundaries';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -283,5 +283,38 @@ describe('editable quote structural boundaries', () => {
     const cleared = parsed(quote + '\n\nText');
     const deletion = cleared.changes({ from: cleared.doc.length - 4, to: cleared.doc.length });
     expect(planStructuralExitLineEdit(cleared, deletion, deletion.apply(cleared.doc))).toBeNull();
+  });
+});
+
+
+describe('structural type transitions', () => {
+  it.each(['>', '"'])('restores the required separator on dedent (%s)', marker => {
+    const old = parsed('    ' + marker + ' Quote\\nParagraph');
+    const changes = old.changes({ from: 0, to: 4 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next)!;
+    expect(repair).toBeTruthy();
+    const final = next.update({ changes: repair, filter: false }).state;
+    expect(final.doc.toString()).toBe(marker + ' Quote\\n\\nParagraph');
+    expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
+    expect(sourceBoundaryRoles(final)!.editable.map(unit => unit.kind)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(structuralLines(final)).toEqual([2]);
+  });
+
+  it('preserves an intentional blank when typing a quote marker', () => {
+    const old = parsed('Quote\\n\\nParagraph');
+    const changes = old.changes({ from: 0, insert: '> ' });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next)!;
+    expect(repair.apply(next.doc).toString()).toBe('> Quote\\n\\n\\nParagraph');
+  });
+
+  it('does not normalise an existing quote or a deliberate newline deletion', () => {
+    for (const [source, edit] of [['> Quote\\nParagraph', { from: 3, insert: 'x' }], ['a\\nb', { from: 1, to: 2 }]] as const) {
+      const old = parsed(source);
+      const changes = old.changes(edit);
+      const next = old.update({ changes, filter: false }).state;
+      expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    }
   });
 });

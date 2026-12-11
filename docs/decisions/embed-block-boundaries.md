@@ -183,3 +183,8 @@ Post-migration UI/Features (frozen specification §12); rules 5–8, 10, 13–14
 | Shared icon / iconRegistry, systemIconSvg, CollectionViewMenu | One theme-aware geometry; reset icon only | Registry markup and actual menu icon assertion, existing reset handler/disabled tests, light/dark native appearance |
 
 Candidate is isolated on `testing/circular-embed-handling`. Source and test-diff review only; no local build, automated tests, architecture execution or native acceptance in this remote session. Required before promotion: production build, affected tests, complete regression, architecture policy/resolution checks and native acceptance on exact SHA. No release.
+
+
+## 2026-12-11 — approved opening normalization amendment
+
+The owner now requires eligible mixed-line embeds in externally authored Markdown to be isolated when opening an editable root note. This narrowly supersedes the prior no-source-rewrite-on-open rule for eligible media. Use the existing parser-aware boundary planner, with an explicit opening scan, and submit an ordinary isolated undoable edit through the host session. Preserve actual literal code, escaped/incomplete references, unsupported/ambiguous structural contexts, task metadata, existing standalone source and read-only documents. Formatting removal is an ordinary source edit and uses the same planner. No automatic rewrite of the vault, no reconciliation echo for external sync, no rewriting on selection, undo or redo. Candidate implementation and tests are not yet execution-verified.

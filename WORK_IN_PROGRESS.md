@@ -1,7 +1,7 @@
 # Work in progress — Quote structural boundaries
 
 Branch: `testing/quote-structural-boundaries`. Starting main: `5ecb4894b55794f7e6457db19084a69a6fe52875`. Actual Git HEAD is authoritative.
-Updated: 2026-12-10 IST.
+Updated: 2026-12-11 IST.
 Owner authorised implementing the quote milestone after the architecture/governance promotion. No regression execution until quote implementation is complete. Main is the explicitly owner-promoted, unverified architecture baseline. No quote merge or release yet.
 
 ## Scope and accepted UX
@@ -29,3 +29,10 @@ See [prior quote audit](https://github.com/vigram-sivakumar/Clutter/blob/8af9ea1
 - [ ] Final source review; record exact candidate and outstanding execution. Combined full regression deferred per owner, not passed. Remove temporary ledger only once durable decisions/evidence and next actions are retained; do not merge without owner instruction.
 
 Verification: source review only. No runtime tests executed. No local macOS/WebKit execution available in this GitHub connector session. Implementation candidate prepared; read the exact commit diff. Audit remaining consumers, especially native quote marker creation/removal in existing text, paste into compact boundaries, source-only source selection, quote-to-quote transitions, all existing fixture expectations and native move. Do not infer complete behaviour or test success from this checkpoint.
+
+
+## Shared structural integrity extension — 2026-12-11
+
+Owner reproduced: indent a root quote into CodeBlock, remove the now-editable blank, dedent; the following independently owned paragraph becomes a lazy quote continuation. Owner approved a shared transformation policy rather than key-specific fixes, and explicitly approved eligible mixed-line embed normalization on opening editable imported notes. Source-only import fidelity now has that narrow exception; literal code/ambiguous structure/read-only remain protected. Opening uses the normal undoable host edit, not external-sync echo or a vault-wide rewrite.
+
+Implementation checkpoint based on `996e481`: extend the existing root structural admission with a canonical old/proposed unit transition planner. It covers newly required declared before/after gaps for line-local edits, preserves untouched neighbour and blank source, checks actual structural role and validates reparsed ranges. Existing blank-fill/clear admission, indentation arithmetic, list hierarchy, semantic operations and paste owners remain. New helper is not a second filter or parser. Multiline/source-spanning transformations, contextual divider/Setext/indented code requirements and remaining native/semantic/paste cases need further audit; do not claim universal repair. The existing embed planner handles formatting activation and now also accepts an explicit whole-note scan on open. The host uses a cancelled microtask after mount/reveal and the normal edit/history path; read-only, missing edit callback, canEdit refusal, changed source and live external reconciliation remain excluded. Reuse existing parser ancestry and protected context rules. New tests cover dedent, intentional blanks, formatting activation, import planning and session/history. No tests executed. Review full diff, real keymap acceptance, performance/parse limits, quote-to-embed directional spacing, protected constructs and open/reveal/history/StrictMode/host failure paths before acceptance. Main remains unchanged.

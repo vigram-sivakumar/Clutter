@@ -37,6 +37,8 @@ import type { TableColumnAlignment } from './codemirror/table/tableAlignment';
 import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/TableHandleMenu';
 import { axisSelectionSpan } from './codemirror/table-engine/tableInteraction';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/tableHandleMenuSync';
+import { isolateHistory } from '@codemirror/commands';
+import { planImportedEmbedBoundaries } from './codemirror/embed/embedBlockBoundaries';
 import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
@@ -1746,6 +1748,26 @@ export const MarkdownEditor = forwardRef<
     onRevealApplied?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingReveal]);
+
+  // On opening an editable note, admit imported mixed media through the
+  // normal root edit/history/session path, after restoring any reveal.
+  // The microtask is cancelled by a synthetic StrictMode cleanup or a
+  // note switch. Never overwrite a newer document or echo external sync.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || view.state.readOnly || !onEditRef.current) return;
+    const opened = view.state.doc;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || viewRef.current !== view || view.state.doc !== opened ||
+          view.state.readOnly || !onEditRef.current || !(canEditRef.current?.() ?? true)) return;
+      const changes = planImportedEmbedBoundaries(view.state);
+      if (!changes.empty) view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.normalize.embeds' });
+    });
+    return () => { cancelled = true; };
+    // Same actual note-open lifecycle as the editor mount, not a prop-sync normalizer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Re-aligns the view with the `markdown` prop when it differs from the view's own document — an external
   // change (a template applied, a task toggled elsewhere, a tag rename), whether or not the editor has focus.

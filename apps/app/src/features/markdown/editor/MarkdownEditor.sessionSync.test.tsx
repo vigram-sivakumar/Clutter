@@ -265,3 +265,25 @@ describe('selection mapping for an external change', () => {
     expect(view.state.selection.main.empty).toBe(true);
   });
 });
+
+
+describe('editable note opening normalisation', () => {
+  it('commits one ordinary undoable edit and leaves live external sync independent', async () => {
+    const original = 'Before ![[Note]] After';
+    const { session, view, onEdit, external } = mount(original);
+    await act(async () => {});
+    const normalized = 'Before\n![[Note]]\nAfter';
+    expect(view.state.doc.toString()).toBe(normalized);
+    expect(session.currentRevision.markdown).toBe(normalized);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(undoDepth(view.state)).toBe(1);
+    act(() => { undo(view); });
+    expect(view.state.doc.toString()).toBe(original);
+    expect(session.currentRevision.markdown).toBe(original);
+    act(() => { redo(view); });
+    expect(view.state.doc.toString()).toBe(normalized);
+    external('External ![[Other]] text');
+    expect(view.state.doc.toString()).toBe('External ![[Other]] text');
+    expect(session.currentRevision.markdown).toBe('External ![[Other]] text');
+  });
+});

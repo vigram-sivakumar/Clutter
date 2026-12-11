@@ -189,15 +189,13 @@ function planQuoteLine(state: EditorState, line: Line, nodes: readonly EmbedObje
   return edits;
 }
 
-/** Plan only in changed physical lines, on the actual post-edit syntax
- * tree. One policy for every insertion producer. No rewrite on open,
- * external sync, selection or history; protected syntax remains owned
- * by its existing grammar and command paths. */
-export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet, spaceExit?: number): ChangeSet {
+/** Plan eligible physical lines on the actual syntax tree. Ordinary edits
+ * supply their changed ranges; the explicit editable-note opening pass
+ * supplies null to inspect the document once. Protected syntax keeps its
+ * existing grammar and command owners. */
+export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet | null, spaceExit?: number): ChangeSet {
   const lines = new Set<number>();
-  changed.iterChangedRanges((_fromA, _toA, fromB, toB) => {
-    const first = state.doc.lineAt(fromB).number;
-    const last = state.doc.lineAt(toB).number;
+  const considerLines = (first: number, last: number) => {
     for (let n = first; n <= last; n++) {
       const line = state.doc.line(n);
       // This is only an inexpensive prefilter. A non-empty, complete
@@ -221,9 +219,17 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet,
         }
       }
     }
-  });
+  };
+  if (changed) {
+    changed.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+      considerLines(state.doc.lineAt(fromB).number, state.doc.lineAt(toB).number);
+    });
+  } else {
+    considerLines(1, state.doc.lines);
+  }
   if (!lines.size) return state.changes([]);
-  const end = Math.max(...Array.from(lines, n => state.doc.line(n).to));
+  let end = 0;
+  for (const n of lines) end = Math.max(end, state.doc.line(n).to);
   // CM6's time-budgeted incremental parse can decline before reaching the
   // edited line (for example in a long note). A timeout is not evidence
   // that the candidate is protected syntax. Finish with the *same active
@@ -320,6 +326,12 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet,
   return state.changes([...edits.values()].sort((a, b) => a.from - b.from || a.to - b.to));
 }
 
+/** An explicit opening edit uses precisely the existing media planner.
+ * Passive views and external reconciliation never invoke this entry. */
+export function planImportedEmbedBoundaries(state: EditorState): ChangeSet {
+  return state.readOnly ? state.changes([]) : planEmbedBlockBoundaries(state, null);
+}
+
 /** Completion/import producers need the final positions before constructing
  * their existing occurrence-selection effects. Compose the same boundary
  * plan into their original change set; never dispatch a scratch state. */
@@ -329,8 +341,8 @@ export function normalizeEmbedInsertion(state: EditorState, changes: ChangeSet) 
   return { provisional, boundaries, changes: changes.compose(boundaries) };
 }
 
-/** Native typing, text paste and deletion use the same plan in one root CM6
- * transaction. No filter for initial state, external sync, undo/redo or
+/** Native typing, text paste, formatting and deletion use the same plan in one root CM6
+ * transaction. Initial state construction stays pure; no filter for external sync, undo/redo or
  * in-progress IME composition. Explicit insertion producers already plan
  * their boundaries before creating post-change effects. */
 export function embedBlockBoundaryNormalization(): Extension {

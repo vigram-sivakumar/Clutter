@@ -5,7 +5,7 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import type { SyntaxNode } from '@lezer/common';
 import * as languageSupport from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { embedBlockBoundaryNormalization, normalizeEmbedInsertion } from './embedBlockBoundaries';
+import { embedBlockBoundaryNormalization, normalizeEmbedInsertion, planImportedEmbedBoundaries } from './embedBlockBoundaries';
 
 // ESM namespace properties are immutable. Preserve the real language
 // module and intercept only the budgeted query in the controlled test.
@@ -277,4 +277,29 @@ describe('shared media source boundaries', () => {
       expect(before.update({ changes: { from: raw.length, insert: ' ' },
         selection: { anchor: raw.length + 1 }, userEvent: 'input.type' }).newDoc.toString()).toBe(raw + ' ');
     });
+});
+
+
+describe('editable note import and formatting activation', () => {
+  it('normalises all eligible mixed lines once and preserves literal code', () => {
+    const source = 'Before ![[One]] After\n\n`![[Literal]]`\n\nMore ![[Two]] text';
+    const before = state(source);
+    const changes = planImportedEmbedBoundaries(before);
+    const after = before.update({ changes, filter: false }).state;
+    expect(after.doc.toString()).toBe('Before\n![[One]]\nAfter\n\n`![[Literal]]`\n\nMore\n![[Two]]\ntext');
+    expect(planImportedEmbedBoundaries(after).empty).toBe(true);
+  });
+
+  it('does not normalise a read-only note', () => {
+    const before = EditorState.create({ doc: 'Before ![[Note]] After', extensions: [markdownLanguageExtension(), EditorState.readOnly.of(true)] });
+    expect(planImportedEmbedBoundaries(before).empty).toBe(true);
+  });
+
+  it('isolates a newly active embed when the literal delimiters are removed', () => {
+    const source = 'Before `![[Note]]` After';
+    const before = state(source);
+    const opening = source.indexOf('`'), closing = source.lastIndexOf('`');
+    const tr = before.update({ changes: [{ from: opening, to: opening + 1 }, { from: closing, to: closing + 1 }], userEvent: 'input.format' });
+    expect(tr.newDoc.toString()).toBe('Before\n![[Note]]\nAfter');
+  });
 });
