@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Vault } from '@core/vault/models/Vault';
@@ -638,5 +638,28 @@ describe('Contextual Tidy', () => {
     fireEvent.click(action);
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(operations.deleteUnusedTags).toHaveBeenCalledWith(expect.objectContaining({ isStillReferenced: expect.any(Function) }));
+  });
+});
+
+describe('Sidebar Tags keyboard row controls', () => {
+  it('keeps one current tag and its controls in Tab order, and opens a tag only on activation', () => {
+    const navigation = fakeNavigation();
+    render(<Tags vault={makeVault([makePage('p1', ['design', 'research'])])}
+      navigation={navigation} tagOperations={fakeTagOperations(() => Promise.resolve())} {...extraPanelProps()} />);
+    const row = (name: string) => screen.getByText(name).closest<HTMLElement>('[data-roving-navigation-item]')!;
+    const design = row('design'), research = row('research');
+    const controls = (element: HTMLElement) => Array.from(element.querySelectorAll('button'));
+    expect(design.tabIndex).toBe(0);
+    expect(research.tabIndex).toBe(-1);
+    expect(controls(design).map(button => button.getAttribute('aria-label'))).toEqual(['Expand tag', 'New note', 'More actions']);
+    expect(controls(design).map(button => button.tabIndex)).toEqual([0, 0, 0]);
+    expect(controls(research).map(button => button.tabIndex)).toEqual([-1, -1, -1]);
+    act(() => design.focus());
+    fireEvent.keyDown(design, { key: 'ArrowDown' });
+    expect(research).toHaveFocus();
+    expect(controls(research).map(button => button.tabIndex)).toEqual([0, 0, 0]);
+    expect(navigation.openTag).not.toHaveBeenCalled();
+    fireEvent.keyDown(research, { key: 'Enter' });
+    expect(navigation.openTag).toHaveBeenCalledExactlyOnceWith('research');
   });
 });

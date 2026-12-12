@@ -492,6 +492,15 @@ export function Notes({
     effectivePageState,
     (folderId) => membershipSelector.getMoveZoneOfFolder(folderId)
   );
+  const favoritesHeaderRef = useRef<HTMLDivElement>(null);
+  const favoriteRows = favoriteItems.filter(item => item.id !== favoriteEditingId);
+  const activeFavorite = favoriteRows.find(item =>
+    item.id === (item.type === 'note' ? workspace.activePageId : workspace.activeFolderId));
+  const favoriteNavigation = useRovingNavigation(favoriteRows.map(item => item.id), activeFavorite?.id ?? '', 'vertical', {
+    rowControls: true,
+    recoverFocus: { enabled: () => !hasModalOverlay(), fallback: () => favoritesHeaderRef.current },
+  });
+
   const isFoldersEmpty = tree.levels.get(null)!.items.length === 0;
 
   // The section's "+" uses the same dialog as global New folder.
@@ -626,6 +635,8 @@ export function Notes({
         />}>
       <FavoritesSection
         isEmpty={favoriteItems.length === 0}
+        contentProps={favoriteNavigation.groupProps}
+        headerRef={favoritesHeaderRef}
         title={getSystemLocationPresentation('favorites').label}
         isCollapsible
         isTitleToggle
@@ -634,6 +645,7 @@ export function Notes({
       >
         <FavoriteList
           items={favoriteItems}
+          rowNavigation={favoriteNavigation.rowProps}
           workspace={workspace}
           resolveWikiLink={resolveWikiLink}
           resolveTag={resolveTag}

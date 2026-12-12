@@ -783,6 +783,36 @@ describe('DailyNotesList — Earlier/Upcoming expansion (owned by DailyNotesSide
     return { ...setup([currentNote, pastNote], folders), pastMonthIso };
   }
 
+  it('navigates only the visible timeline and preserves independent disclosure actions', () => {
+    const { vault, query, membershipSelector, workspace, pastMonthIso } = setupWithPastMonth();
+    const onOpen = vi.fn();
+    const onOpenDate = vi.fn();
+    const { container } = renderList({ vault, query, membershipSelector, workspace, onOpen, onOpenDate });
+    const row = (date: string) => container.querySelector<HTMLElement>(`[data-roving-navigation-item="${date}"]`)!;
+    const current = row(dayInMonth(TODAY, 15));
+    const today = row(TODAY);
+    expect(current.tabIndex).toBe(0);
+    expect(today.tabIndex).toBe(-1);
+    expect(row(dayInMonth(pastMonthIso, 10))).toBeNull();
+    act(() => current.focus());
+    fireEvent.keyDown(current, { key: 'ArrowDown' });
+    expect(today).toHaveFocus();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onOpenDate).not.toHaveBeenCalled();
+    const disclosure = screen.getByRole('button', { name: 'Show earlier' });
+    act(() => disclosure.focus());
+    fireEvent.click(disclosure);
+    expect(disclosure).toHaveFocus();
+    const earlier = row(dayInMonth(pastMonthIso, 10));
+    expect(earlier).toBeInTheDocument();
+    act(() => today.focus());
+    fireEvent.keyDown(today, { key: 'Home' });
+    expect(earlier).toHaveFocus();
+    fireEvent.keyDown(earlier, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('daily-past');
+    expect(onOpenDate).not.toHaveBeenCalled();
+  });
+
   it('starts collapsed on first render — only the current month is visible', () => {
     const { vault, query, membershipSelector, workspace, pastMonthIso } = setupWithPastMonth();
 

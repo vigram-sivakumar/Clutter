@@ -24,7 +24,9 @@ import { DragGhost } from '@components/drag-ghost/DragGhost';
 import { DropFeedback } from '@components/drag-ghost/DropFeedback';
 import { useGroupTasksByDueDate } from '@shared/helpers/groupTasksByDueDatePreference';
 import { useTaskItemLimit } from '@shared/helpers/taskItemLimitPreference';
-import { renderTasksByDate } from '../helpers/renderTasksByDate';
+import { projectTaskSections, renderTasksByDate } from '../helpers/renderTasksByDate';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import type { TaskDisplayConfig, TaskExpansionKey } from '../helpers/groupTasks';
 
 interface TasksPanelProps {
@@ -111,8 +113,14 @@ export function Tasks({
     }
   };
 
+  const projection = projectTaskSections({ tasks, workspace, displayConfig: tasksViewConfig,
+    expandedGroups, groupTasksByDueDate, itemLimit });
+  const rowNavigation = useRovingNavigation(projection.ids, '', 'vertical', {
+    rowControls: true, recoverFocus: { enabled: () => !hasModalOverlay() },
+  });
   return (
     <View
+      contentProps={rowNavigation.groupProps}
       navigation={
         <TasksShortcuts
           onShortcut={onShortcut}
@@ -140,7 +148,7 @@ export function Tasks({
         onToggleGroup,
         groupTasksByDueDate,
         itemLimit,
-      })}
+      }, projection, rowNavigation.rowProps)}
       {drag && <DragGhost session={drag.session} />}
       {drag && feedback && <DropFeedback shape={{ kind: 'inside', rect: feedback }} />}
     </View>

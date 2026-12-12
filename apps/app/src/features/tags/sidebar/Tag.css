@@ -37,3 +37,15 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* Match the existing composite folder caret's keyboard reveal without
+ * changing the resting icon or pointer treatment. */
+.entry:where([data-entry-row-navigation]):is(:focus-visible, :has(:focus)) .tag__leading--has-caret .tag__caret,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus .tag__leading--has-caret .tag__caret {
+  opacity: 1;
+  pointer-events: auto;
+}
+.entry:where([data-entry-row-navigation]):is(:focus-visible, :has(:focus)) .tag__leading--has-caret .tag__icon,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus .tag__leading--has-caret .tag__icon {
+  opacity: 0;
+}

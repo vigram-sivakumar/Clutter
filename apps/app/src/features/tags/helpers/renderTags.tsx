@@ -1,5 +1,6 @@
 import { projectTagContext } from '@features/markdown/render/projectInlineText';
 import { Fragment } from 'react/jsx-runtime';
+import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { TidyTagsDivider } from '../sidebar/TidyTagsDivider';
 import { EmptyEntry } from '@components/entry/EmptyEntry';
@@ -147,10 +148,57 @@ interface RenderTagsOptions {
 
 const REVEAL_IN_NOTES_SIDEBAR_ITEM_ID = 'reveal-in-notes-sidebar';
 
+type ProjectedTag = {
+  readonly tag: TagModel;
+  readonly isEmpty: boolean;
+  readonly isExpanded: boolean;
+  readonly children: ReturnType<EffectivePageState['getTagChildren']>;
+};
+const tagRowId = (name: string) => JSON.stringify(['tag', name]);
+const noteRowId = (name: string, page: string) => JSON.stringify(['tag-note', name, page]);
+const contextRowId = (name: string, page: string, index: number) => JSON.stringify(['tag-context', name, page, index]);
+
+/** Render-local visible projection: each expanded tag's membership is queried
+ * once, and the same objects drive rendering and row identities. */
+export function projectTagSections(tags: readonly TagModel[], options: RenderTagsOptions) {
+  const { favorites, others } = groupTagsByFavorite(tags);
+  const unused = options.onTidy ? others.filter(tag => options.unusedNames?.has(normalizeTagName(tag.name))) : [];
+  const used = options.onTidy ? others.filter(tag => !options.unusedNames?.has(normalizeTagName(tag.name))) : others;
+  const othersHaveHeader = favorites.length > 0;
+  const pinnedExpanded = favorites.length > 0 && options.workspace.isSectionExpanded(TAGS_PINNED_SECTION_ID);
+  const othersExpanded = !othersHaveHeader || options.workspace.isSectionExpanded(TAGS_OTHERS_SECTION_ID);
+  const project = (tag: TagModel): ProjectedTag => {
+    const isEmpty = tag.usageCount === 0 && !options.effectivePageState.hasDraftForTag(tag.name);
+    const isExpanded = !isEmpty && options.tagExpansionStore.isExpanded(tag.name);
+    return { tag, isEmpty, isExpanded,
+      children: isExpanded ? options.effectivePageState.getTagChildren(tag.name) : [] };
+  };
+  const pinned = pinnedExpanded ? favorites.map(project) : [];
+  const regular = othersExpanded ? used.map(project) : [];
+  const tidy = unused.map(project);
+  const ids: string[] = [];
+  const parents = new Map<string, string>();
+  const byId = new Map<string, ProjectedTag>();
+  for (const item of [...pinned, ...regular, ...tidy]) {
+    const id = tagRowId(item.tag.name);
+    byId.set(id, item);
+    if (options.rowActions?.editingId !== item.tag.name) ids.push(id);
+    for (const child of item.children) {
+      const addChild = (childId: string) => { ids.push(childId); parents.set(childId, id); };
+      if (child.hasFrontmatterMembership && options.noteRowActions?.editingId !== child.note.id)
+        addChild(noteRowId(item.tag.name, child.note.id));
+      child.lineContexts.forEach((_, index) => addChild(contextRowId(item.tag.name, child.note.id, index)));
+    }
+  }
+  return { pinned, regular, tidy, hasPinned: favorites.length > 0, hasRegular: used.length > 0,
+    pinnedExpanded, othersHaveHeader, othersExpanded, ids, parents, byId };
+}
+
 function renderTagRow(
-  tag: TagModel,
+  { tag, isEmpty, isExpanded, children }: ProjectedTag,
   isFavorite: boolean,
-  options: RenderTagsOptions
+  options: RenderTagsOptions,
+  rowNavigation?: (id: string) => RovingRowProps
 ) {
   const {
     onOpenTag,
@@ -158,7 +206,6 @@ function renderTagRow(
     onOpenContextEntry,
     tagExpansionStore,
     workspace,
-    effectivePageState,
     noteRowActions,
     onRevealInNotesSidebar,
     onCreateNoteForTag,
@@ -173,26 +220,11 @@ function renderTagRow(
     ? buildResourceActionMenu('tag', { isPinned: tag.favorite }, 'sidebar')
     : undefined;
   const isEditing = rowActions?.editingId === tag.name;
-  // A tag with zero occurrences has nothing to expand into — same
-  // "isEmpty forces the caret collapsed" rule as Folder's own isEmpty — unless
-  // an open draft carries it (a tag's "new note"). Only an unused tag needs
-  // that check, and it reads the open pages, never the vault, so rendering
-  // many tags costs nothing per tag.
-  const hasDraft =
-    tag.usageCount === 0 && effectivePageState.hasDraftForTag(tag.name);
-  const isEmpty = tag.usageCount === 0 && !hasDraft;
-  const isExpanded = isEmpty ? false : tagExpansionStore.isExpanded(tag.name);
-  // Only resolved while actually expanded — satisfies "don't parse/query
-  // every note repeatedly every time a tag is expanded" by not querying
-  // at all for a collapsed or empty tag; every read here is an existing
-  // index/already-computed analysis, never a fresh Markdown parse.
-  const children = isExpanded
-    ? effectivePageState.getTagChildren(tag.name)
-    : [];
 
   return (
     <Fragment key={tag.name}>
       <Tag
+        rowNavigation={rowNavigation?.(tagRowId(tag.name))}
         title={formatTagDisplayLabel(tag.name, isEditing ? 'original' : options.tagDisplayStyle)}
         emoji={tag.icon}
         count={tag.usageCount}
@@ -250,6 +282,7 @@ function renderTagRow(
                 per the module's own stated ordering rule. */}
               {hasFrontmatterMembership && (
                 <PageEntry
+                  rowNavigation={rowNavigation?.(noteRowId(tag.name, note.id))}
                   entry={note}
                   level={1}
                   workspace={workspace}
@@ -296,6 +329,7 @@ function renderTagRow(
                   // only ever (re)computed fresh per render, never diffed
                   // against a previous one.
                   key={`${note.id}-context-${index}`}
+                  rowNavigation={rowNavigation?.(contextRowId(tag.name, note.id, index))}
                   level={1}
                   lineText={projectTagContext(context, snapshot.markdown, {
                     resolveWikiLink,
@@ -328,16 +362,12 @@ export const TAGS_OTHERS_SECTION_ID = 'tags-others';
 
 export function renderTags(
   tags: readonly TagModel[],
-  options: RenderTagsOptions
+  options: RenderTagsOptions,
+  projection = projectTagSections(tags, options),
+  rowNavigation?: (id: string) => RovingRowProps
 ) {
-  const { favorites, others } = groupTagsByFavorite(tags);
-  const unused = options.onTidy ? others.filter(tag => options.unusedNames?.has(normalizeTagName(tag.name))) : [];
-  const used = options.onTidy ? others.filter(tag => !options.unusedNames?.has(normalizeTagName(tag.name))) : others;
   const { workspace } = options;
-  // "Others" only has a header (so can only be collapsed) while something is
-  // pinned; with no header, a collapsed state stored earlier must never hide
-  // the whole list.
-  const othersHaveHeader = favorites.length > 0;
+  const { pinned, regular, tidy, hasPinned, hasRegular, pinnedExpanded, othersHaveHeader, othersExpanded } = projection;
 
   if (tags.length === 0) {
     return (
@@ -350,37 +380,33 @@ export function renderTags(
   return (
     <>
       <FavoritesSection
-        isEmpty={favorites.length === 0}
+        isEmpty={!hasPinned}
         title="Pinned"
         isCollapsible
         isTitleToggle
-        isExpanded={workspace.isSectionExpanded(TAGS_PINNED_SECTION_ID)}
+        isExpanded={pinnedExpanded}
         onExpandedChange={(expanded) =>
           workspace.setSectionExpanded(TAGS_PINNED_SECTION_ID, expanded)
         }
       >
-        {favorites.map((tag) => renderTagRow(tag, true, options))}
+        {pinned.map(item => renderTagRow(item, true, options, rowNavigation))}
       </FavoritesSection>
-      {used.length > 0 && <Section
+      {hasRegular && <Section
         hasHeader={othersHaveHeader}
         title="Others"
         isCollapsible
         isTitleToggle
-        isExpanded={
-          othersHaveHeader
-            ? workspace.isSectionExpanded(TAGS_OTHERS_SECTION_ID)
-            : true
-        }
+        isExpanded={othersExpanded}
         onExpandedChange={(expanded) =>
           workspace.setSectionExpanded(TAGS_OTHERS_SECTION_ID, expanded)
         }
       >
-        {used.map((tag) => renderTagRow(tag, false, options))}
+        {regular.map(item => renderTagRow(item, false, options, rowNavigation))}
       </Section>}
-      {unused.length > 0 && options.onTidy && (
+      {tidy.length > 0 && options.onTidy && (
         <Section>
           <TidyTagsDivider onClick={options.onTidy} />
-          {unused.map(tag => renderTagRow(tag, false, options))}
+          {tidy.map(item => renderTagRow(item, false, options, rowNavigation))}
         </Section>
       )}
     </>

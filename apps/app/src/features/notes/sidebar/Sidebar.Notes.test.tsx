@@ -1737,3 +1737,31 @@ describe('Notes tree shared bulk context menu', () => {
     expect(row('Beta')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('Sidebar Favorites keyboard group', () => {
+  it('keeps its row focus independent from the duplicate tree rows', () => {
+    const deps = setup([], [
+      makePage('a', ROOT + '/Alpha.md', { favorite: true }),
+      makePage('b', ROOT + '/Beta.md', { favorite: true }),
+    ]);
+    const onOpen = vi.fn();
+    renderNotes(deps, { onOpen });
+    const [aFavorite, aTree] = screen.getAllByText('Alpha').map(title => title.closest<HTMLElement>('[data-roving-navigation-item]')!);
+    const [bFavorite, bTree] = screen.getAllByText('Beta').map(title => title.closest<HTMLElement>('[data-roving-navigation-item]')!);
+    expect(aFavorite!.closest('[data-roving-navigation]')).not.toBe(aTree!.closest('[data-roving-navigation]'));
+    expect(aFavorite!.tabIndex).toBe(0);
+    expect(aTree!.tabIndex).toBe(0);
+    expect(bFavorite!.tabIndex).toBe(-1);
+    expect(bTree!.tabIndex).toBe(-1);
+    act(() => aFavorite!.focus());
+    fireEvent.keyDown(aFavorite!, { key: 'ArrowDown' });
+    expect(bFavorite).toHaveFocus();
+    expect(bFavorite!.tabIndex).toBe(0);
+    expect(aTree!.tabIndex).toBe(0);
+    expect(overflowButtonForEntry(bFavorite!).tabIndex).toBe(0);
+    expect(overflowButtonForEntry(bTree!).tabIndex).toBe(-1);
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.keyDown(bFavorite!, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('b');
+  });
+});

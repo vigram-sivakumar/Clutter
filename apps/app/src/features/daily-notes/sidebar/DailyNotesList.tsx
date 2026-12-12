@@ -17,6 +17,8 @@ import { useDailyNotesSidebarState } from '@app/hooks/useDailyNotesSidebarState'
 import type { EffectivePage } from '@core/application/page/EffectivePageState';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import { Section } from '@app/layouts/sidebar/section/Section';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import { formatDate, isCurrentYear, isToday } from '@shared/helpers/time';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
 import type { ISODate } from '@shared/helpers/time/types';
@@ -394,6 +396,17 @@ export const DailyNotesList = forwardRef<
     .filter((section) => section.monthIsoDate < currentMonthIso)
     .reverse();
 
+  const visiblePages = [
+    ...(isEarlierExpanded ? earlierSections.flatMap(section => section.pages) : []),
+    ...(currentMonthSection?.pages ?? []),
+    ...(isUpcomingExpanded ? upcomingSections.flatMap(section => section.pages) : []),
+  ];
+  // Dates are the existing logical timeline identity, including virtual Today.
+  const activeEntry = visiblePages.find(entry => entry.id === workspace.activePageId);
+  const navigation = useRovingNavigation(visiblePages.map(entry => entry.name), activeEntry?.name ?? '', 'vertical', {
+    rowControls: true, recoverFocus: { enabled: () => !hasModalOverlay() },
+  });
+
   useImperativeHandle(
     ref,
     () => ({
@@ -483,7 +496,7 @@ export const DailyNotesList = forwardRef<
           }}
         >
           <DailyNote
-            key={entry.id}
+            rowNavigation={navigation.rowProps(entry.name)}
             title={label.text}
             titleStyle={getPageDisplayLabelStyle(label)}
             date={entry.name}
@@ -538,7 +551,7 @@ export const DailyNotesList = forwardRef<
     });
 
   return (
-    <Section>
+    <Section contentProps={navigation.groupProps}>
       {isEarlierExpanded && renderMonthSections(earlierSections)}
 
       {earlierSections.length > 0 && (

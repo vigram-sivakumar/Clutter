@@ -27,7 +27,9 @@ import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemp
 import { buildNoteRowActions } from '@features/notes/helpers/buildNoteRowActions';
 import { normalizeTagName, serializeTagName } from '@core/vault/models/Tag';
 import { TagsShortcuts } from '@features/tags/shortcuts/TagsShortcuts';
-import { renderTags } from '../helpers/renderTags';
+import { projectTagSections, renderTags } from '../helpers/renderTags';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import {
   applyPendingTagRenames,
   type PendingTagRename,
@@ -203,125 +205,144 @@ export function Tags({
     }
   };
 
-  return (
-    <View
-      navigation={
-        <TagsShortcuts onRequestNewTag={onRequestNewTag} />
-      }
-    >
-      {renderTags(tags, {
-        tagDisplayStyle,
-        unusedNames,
-        onTidy: requestTidy,
-        onOpenTag: (name) => navigation.openTag(name),
-        onOpenNoteEntry,
-        onOpenContextEntry,
-        onOpenDraftEntry: (pageId) => {
-          setDirectlyOpenedNoteId(pageId);
-          void pageOperations.open(pageId);
-        },
-        directlyOpenedNoteId,
-        tagExpansionStore,
-        workspace,
-        effectivePageState,
-        noteRowActions,
-        onRevealInNotesSidebar,
-        onCreateNoteForTag: (tagName) =>
-          void createNoteForTag(pageOperations, tagExpansionStore, tagName),
-        resolveWikiLink,
-        resolveTag,
-        resolveEmbed,
-        rowActions: {
-          openMenuId,
-          onOpenMenu: (name) => setOpenMenuId(name),
-          onCloseMenu: () => setOpenMenuId(null),
-          onChangeTagIcon: (name, emoji) =>
-            void tagOperations.updateMetadata(
-              name,
-              emoji === null ? { icon: undefined } : { icon: emoji }
-            ),
+  const options: Parameters<typeof renderTags>[1] = {
+    tagDisplayStyle,
+    unusedNames,
+    onTidy: requestTidy,
+    onOpenTag: (name) => navigation.openTag(name),
+    onOpenNoteEntry,
+    onOpenContextEntry,
+    onOpenDraftEntry: (pageId) => {
+      setDirectlyOpenedNoteId(pageId);
+      void pageOperations.open(pageId);
+    },
+    directlyOpenedNoteId,
+    tagExpansionStore,
+    workspace,
+    effectivePageState,
+    noteRowActions,
+    onRevealInNotesSidebar,
+    onCreateNoteForTag: (tagName) =>
+      void createNoteForTag(pageOperations, tagExpansionStore, tagName),
+    resolveWikiLink,
+    resolveTag,
+    resolveEmbed,
+    rowActions: {
+      openMenuId,
+      onOpenMenu: (name) => setOpenMenuId(name),
+      onCloseMenu: () => setOpenMenuId(null),
+      onChangeTagIcon: (name, emoji) =>
+        void tagOperations.updateMetadata(
+          name,
+          emoji === null ? { icon: undefined } : { icon: emoji }
+        ),
 
-          onTogglePinTag: (name, pinned) =>
-            void tagOperations.updateMetadata(name, { favorite: pinned }),
+      onTogglePinTag: (name, pinned) =>
+        void tagOperations.updateMetadata(name, { favorite: pinned }),
 
-          onDeleteTag: (name) =>
-            confirmation.request({
-              title: getTagDeleteConfirmationTitle(name),
-              message: TAG_DELETE_CONFIRMATION_MESSAGE,
-              confirmLabel: 'Delete',
-              onConfirm: () =>
-                void createTagCollectionDeleteHandler(
-                  {
-                    tagOperations,
-                    navigation,
-                    workspace,
-                    collectionViewConfigStore,
-                    tagExpansionStore,
-                  },
-                  name
-                )()
-                  .then((result) => reportTagBatch(toast, result, 'delete'))
-                  .catch((error: unknown) =>
-                    toast.fail('Couldn’t delete the tag', error)
-                  ),
-            }),
-
-          editingId,
-          onStartRename: (name) => {
-            setOpenMenuId(null);
-            setEditingId(name);
-          },
-          onRenameEnd: () => setEditingId(null),
-          // `canRename()` mirrors rename()'s own validation exactly (same
-          // normalizeTagName rules, same collision scan) — empty AND a
-          // duplicate-identity collision both return `false` here now,
-          // synchronously, before ever calling rename(). Returning `false`
-          // is required, not just defensive: EditableText treats anything
-          // other than `false` as an accepted commit (undefined included),
-          // so silently `return`ing — the previous shape — exited edit
-          // mode immediately with nothing persisted, indistinguishable
-          // from a successful rename. Returning `false` instead keeps
-          // EditableText's own rejected-commit behavior (stay open,
-          // refocus with the caret at the end, shake — no error message
-          // yet, that's a separate, later task) doing the work, rather
-          // than this callback reimplementing any of it.
-          onCommitRename: (oldName, value) => {
-            if (!tagOperations.canRename(oldName, value)) {
-              // An empty or malformed name just shakes; only a name another tag already has is announced.
-              if (tagOperations.isNameTaken(oldName, value)) {
-                showNameTaken(toast, value);
-              }
-              return false;
-            }
-
-            const newName = serializeTagName(value.trim());
-
-            // rename() re-validates internally, so this can still reject
-            // in principle (e.g. a tag created by someone else between
-            // the check above and this call) — same fire-and-forget,
-            // caught-and-silent convention as onArchiveNote/onDeleteNote
-            // in Sidebar.Notes.tsx. By this point EditableText has
-            // already exited edit mode (canRename already said yes), so a
-            // late rejection here has no stay-open/shake path — only the
-            // synchronous canRename() check above can reject-and-stay-open.
-            // Drawn as renamed right away; what the Vault says takes over once the rename settles, whatever the outcome
-            // (a failure simply shows the tag as it was, the existing behaviour).
-            const pending: PendingTagRename = { oldName, newName };
-            setPendingRenames((current) => [...current, pending]);
-            void tagOperations
-              .rename(oldName, newName)
-              .then((result) => reportTagBatch(toast, result, 'rename'))
+      onDeleteTag: (name) =>
+        confirmation.request({
+          title: getTagDeleteConfirmationTitle(name),
+          message: TAG_DELETE_CONFIRMATION_MESSAGE,
+          confirmLabel: 'Delete',
+          onConfirm: () =>
+            void createTagCollectionDeleteHandler(
+              {
+                tagOperations,
+                navigation,
+                workspace,
+                collectionViewConfigStore,
+                tagExpansionStore,
+              },
+              name
+            )()
+              .then((result) => reportTagBatch(toast, result, 'delete'))
               .catch((error: unknown) =>
-                toast.fail('Couldn’t rename the tag', error)
-              )
-              .finally(() =>
-                setPendingRenames((current) =>
-                  current.filter((entry) => entry !== pending)
-                )
-              );
-          },
-        },
-      })}
+                toast.fail('Couldn’t delete the tag', error)
+              ),
+        }),
+
+      editingId,
+      onStartRename: (name) => {
+        setOpenMenuId(null);
+        setEditingId(name);
+      },
+      onRenameEnd: () => setEditingId(null),
+      // `canRename()` mirrors rename()'s own validation exactly (same
+      // normalizeTagName rules, same collision scan) — empty AND a
+      // duplicate-identity collision both return `false` here now,
+      // synchronously, before ever calling rename(). Returning `false`
+      // is required, not just defensive: EditableText treats anything
+      // other than `false` as an accepted commit (undefined included),
+      // so silently `return`ing — the previous shape — exited edit
+      // mode immediately with nothing persisted, indistinguishable
+      // from a successful rename. Returning `false` instead keeps
+      // EditableText's own rejected-commit behavior (stay open,
+      // refocus with the caret at the end, shake — no error message
+      // yet, that's a separate, later task) doing the work, rather
+      // than this callback reimplementing any of it.
+      onCommitRename: (oldName, value) => {
+        if (!tagOperations.canRename(oldName, value)) {
+          // An empty or malformed name just shakes; only a name another tag already has is announced.
+          if (tagOperations.isNameTaken(oldName, value)) {
+            showNameTaken(toast, value);
+          }
+          return false;
+        }
+
+        const newName = serializeTagName(value.trim());
+
+        // rename() re-validates internally, so this can still reject
+        // in principle (e.g. a tag created by someone else between
+        // the check above and this call) — same fire-and-forget,
+        // caught-and-silent convention as onArchiveNote/onDeleteNote
+        // in Sidebar.Notes.tsx. By this point EditableText has
+        // already exited edit mode (canRename already said yes), so a
+        // late rejection here has no stay-open/shake path — only the
+        // synchronous canRename() check above can reject-and-stay-open.
+        // Drawn as renamed right away; what the Vault says takes over once the rename settles, whatever the outcome
+        // (a failure simply shows the tag as it was, the existing behaviour).
+        const pending: PendingTagRename = { oldName, newName };
+        setPendingRenames((current) => [...current, pending]);
+        void tagOperations
+          .rename(oldName, newName)
+          .then((result) => reportTagBatch(toast, result, 'rename'))
+          .catch((error: unknown) =>
+            toast.fail('Couldn’t rename the tag', error)
+          )
+          .finally(() =>
+            setPendingRenames((current) =>
+              current.filter((entry) => entry !== pending)
+            )
+          );
+      },
+    },
+  };
+  const projection = projectTagSections(tags, options);
+  const rowNavigation = useRovingNavigation(projection.ids, '', 'vertical', {
+    rowControls: true,
+    recoverFocus: { enabled: () => !hasModalOverlay() },
+    onHierarchyKey: (id, key, focusItem) => {
+      const item = projection.byId.get(id);
+      if (key === 'ArrowRight') {
+        if (!item || item.isEmpty) return;
+        if (!item.isExpanded) tagExpansionStore.toggleExpanded(item.tag.name);
+        else {
+          const child = projection.ids.find(candidate => projection.parents.get(candidate) === id);
+          if (child) focusItem(child);
+        }
+      } else if (item?.isExpanded) tagExpansionStore.toggleExpanded(item.tag.name);
+      else {
+        const parent = projection.parents.get(id);
+        if (parent) focusItem(parent);
+      }
+    },
+  });
+
+  return (
+    <View contentProps={rowNavigation.groupProps}
+      navigation={<TagsShortcuts onRequestNewTag={onRequestNewTag} />}>
+      {renderTags(tags, options, projection, rowNavigation.rowProps)}
       <Dialog aria-label={confirmation.pending?.title}
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}

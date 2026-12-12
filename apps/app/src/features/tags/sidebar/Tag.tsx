@@ -93,6 +93,7 @@ export function Tag({
             hasCaret={hasCaret}
             isExpanded={isExpanded}
             onExpandToggle={onExpandToggle}
+            controlTabIndex={entryProps.rowNavigation?.tabIndex}
           />
         }
         trailing={<CountBadge size="small" count={count} className="count-badge--on-sidebar-hover" />}
@@ -102,6 +103,8 @@ export function Tag({
               <Button
                 size="xs"
                 isIconOnly
+                tabIndex={entryProps.rowNavigation?.tabIndex}
+                aria-label={entryProps.rowNavigation ? 'New note' : undefined}
                 onClick={onAddClick}
               >
                 <AppIcon icon={'plus'} />
@@ -110,6 +113,7 @@ export function Tag({
             {menuItems && menuItems.length > 0 && (
               <OverflowMenu
                 buttonSize="xs"
+                buttonProps={entryProps.rowNavigation ? { tabIndex: entryProps.rowNavigation.tabIndex, 'aria-label': 'More actions' } : undefined}
                 items={menuItems}
                 triggerRef={triggerRef}
                 open={menuOpen}

@@ -88,7 +88,9 @@ export function Task({
         // row-owned overlays.
         forceHover={entryProps.forceHover || menuOpen || isDatePickerOpen}
         leading={
-          <Checkbox isChecked={isChecked} disabled={readOnly} onCheckedChange={onCheckedChange} />
+          <Checkbox isChecked={isChecked} disabled={readOnly} onCheckedChange={onCheckedChange}
+            tabIndex={entryProps.rowNavigation?.tabIndex}
+            ariaLabel={entryProps.rowNavigation ? `Complete task: ${title ?? ''}` : undefined} />
         }
         trailing={
           dueDate && (
@@ -100,6 +102,7 @@ export function Task({
         actions={
           <OverflowMenu
             buttonSize="xs"
+            buttonProps={entryProps.rowNavigation ? { tabIndex: entryProps.rowNavigation.tabIndex, 'aria-label': 'More actions' } : undefined}
             items={menuItems}
             open={menuOpen}
             onOpenChange={setMenuOpen}

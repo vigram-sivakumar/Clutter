@@ -74,6 +74,7 @@ export function DailyNote({
         actions={
           <OverflowMenu
             buttonSize="xs"
+            buttonProps={entryProps.rowNavigation ? { tabIndex: entryProps.rowNavigation.tabIndex, 'aria-label': 'More actions' } : undefined}
             items={menuItems ?? []}
             triggerRef={changeIconTrigger.triggerRef}
             open={menuOpen}

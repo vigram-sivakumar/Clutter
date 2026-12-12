@@ -1,5 +1,6 @@
 import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 import { Fragment, type PointerEvent } from 'react';
+import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { groupByTaskDueDate } from './groupByTaskDueDate';
 import './renderTasksByDate.css';
 
@@ -62,6 +63,7 @@ interface TaskRowResolvers {
 interface TaskRowOptions {
   /** Leaves the due-date label out of the row's trailing slot — for a row under a heading that already says the date. */
   readonly hideDueDate?: boolean;
+  readonly rowNavigation?: RovingRowProps;
 }
 
 // A due date is never worth showing when it's today — whichever section a
@@ -90,6 +92,7 @@ export function renderTaskRow<T extends TaskOccurrence>(
     resolveTag,
     resolveEmbed,
     hideDueDate = false,
+    rowNavigation,
   }: TaskRowCallbacks<T> & TaskRowResolvers & TaskRowOptions
 ) {
   const locked = 'sourceLocked' in task && task.sourceLocked === true;
@@ -112,7 +115,8 @@ export function renderTaskRow<T extends TaskOccurrence>(
       // Positional, not task.text — two textually-identical tasks (e.g. one
       // just made by Duplicate, or the same line in two notes) must never
       // share a React key. See TaskOccurrence's own positional-identity note.
-      key={`${task.sourcePageId}:${task.startOffset ?? task.text}`}
+      key={taskRowId(task)}
+      rowNavigation={rowNavigation}
       title={projectSelectedText(formatTaskTitle(task.text, dueDate, task.dueTime), { resolveWikiLink, resolveTag, resolveEmbed })}
       dueDate={dueDateLabel}
       isOverdue={isOverdue}
@@ -134,16 +138,6 @@ export function renderTaskRow<T extends TaskOccurrence>(
   );
 }
 
-/** Renders a flat list of task rows — shared by Today and Upcoming, whose content is otherwise identical (just a different source array). */
-function renderTaskList<T extends TaskOccurrence>(
-  tasks: readonly T[],
-  callbacks: TaskRowCallbacks<T> & TaskRowResolvers & TaskRowOptions
-) {
-  return (
-    <Fragment>{tasks.map((task) => renderTaskRow(task, callbacks))}</Fragment>
-  );
-}
-
 interface RenderTasksByDateProps<T extends TaskOccurrence> extends TaskRowCallbacks<T>, TaskRowResolvers {
   readonly tasks: readonly T[];
   readonly workspace: Workspace;
@@ -161,160 +155,91 @@ interface RenderTasksByDateProps<T extends TaskOccurrence> extends TaskRowCallba
   readonly itemLimit?: number;
 }
 
-export function renderTasksByDate<T extends TaskOccurrence>({
-  tasks,
-  workspace,
-  onToggleComplete,
-  onOpenTask,
-  inboxPageId,
-  onChangeDueDate,
-  onDuplicateTask,
-  onDeleteTask,
-  onEditTask,
-  onStartDrag,
-  resolveWikiLink,
-  resolveTag,
-  resolveEmbed,
-  displayConfig = DEFAULT_TASK_DISPLAY_CONFIG,
-  expandedGroups = [],
-  onToggleGroup,
-  groupTasksByDueDate = false,
-  itemLimit = SIDEBAR_GROUP_TASK_LIMIT,
-}: RenderTasksByDateProps<T>) {
-  const groups = groupTasks(tasks);
-  const { today, overdue, unscheduled } = groups;
-  // Unplanned is the guaranteed tail of the legacy upcoming array, and has its
-  // own section here. Slice once instead of scanning unscheduled for every row.
-  const upcoming = groups.upcoming.slice(0, groups.upcoming.length - unscheduled.length);
-  // Only Overdue and Upcoming honour legacy hidden-group overrides.
-  // Today is always present; Unplanned appears when it has active tasks.
+
+interface TaskList<T extends TaskOccurrence> {
+  readonly key: TaskExpansionKey;
+  readonly title?: string;
+  readonly tasks: readonly T[];
+  readonly hiddenCount: number;
+  readonly expanded: boolean;
+}
+interface TaskSection<T extends TaskOccurrence> {
+  readonly id: TaskGroupId;
+  readonly title: string;
+  readonly expanded: boolean;
+  readonly lists: readonly TaskList<T>[];
+}
+const taskRowId = (task: TaskOccurrence) => `task:${task.sourcePageId}:${task.startOffset ?? task.text}`;
+const capRowId = (key: TaskExpansionKey) => `cap:${key}`;
+
+/** One render-local projection for layout and navigation. No task data or
+ * expansion state is stored here; Workspace and the existing cap owner remain authoritative. */
+export function projectTaskSections<T extends TaskOccurrence>({
+  tasks, workspace, displayConfig = DEFAULT_TASK_DISPLAY_CONFIG,
+  expandedGroups = [], groupTasksByDueDate = false, itemLimit = SIDEBAR_GROUP_TASK_LIMIT,
+}: Pick<RenderTasksByDateProps<T>, 'tasks' | 'workspace' | 'displayConfig' | 'expandedGroups' | 'groupTasksByDueDate' | 'itemLimit'>) {
+  const { today, overdue, upcoming, unscheduled } = groupTasks(tasks);
   const hidden = displayConfig.hiddenGroups ?? [];
+  const sections: TaskSection<T>[] = [];
+  const makeList = (key: TaskExpansionKey, items: readonly T[], title?: string): TaskList<T> => {
+    const expanded = expandedGroups.includes(key);
+    return { key, title, tasks: expanded ? items : items.slice(0, itemLimit),
+      hiddenCount: Math.max(0, items.length - itemLimit), expanded };
+  };
+  const add = (id: TaskGroupId, title: string, items: readonly T[]) => {
+    if (id !== 'today' && !items.length) return;
+    if ((id === 'overdue' || id === 'upcoming') && hidden.includes(id)) return;
+    const expanded = id === 'today' || workspace.isSectionExpanded(`tasks-${id}`);
+    const lists = !expanded ? [] : groupTasksByDueDate && id !== 'today' && id !== 'unscheduled'
+      ? groupByTaskDueDate(items, task => task.dueDate).map(({ date, items }) =>
+          makeList(`${id}:${date}`, items, date ? formatTaskDueDateLong(date) : 'Unplanned'))
+      : [makeList(id, items)];
+    sections.push({ id, title, expanded, lists });
+  };
+  add('today', 'Today', today);
+  add('overdue', 'Overdue', overdue);
+  add('upcoming', 'Upcoming', upcoming.slice(0, upcoming.length - unscheduled.length));
+  add('unscheduled', 'Unplanned', unscheduled);
+  const ids = sections.flatMap(section => section.lists.flatMap(list => [
+    ...list.tasks.map(taskRowId), ...(list.hiddenCount > 0 ? [capRowId(list.key)] : []),
+  ]));
+  return { sections, ids };
+}
 
-  // A list over the limit shows its first `itemLimit` tasks, then a "N more" row that expands it in full. A list is a
-  // section, or — grouped by due date — one date group; each is keyed (and so expanded) on its own.
-  const capped = (key: TaskExpansionKey, list: readonly T[]) =>
-    expandedGroups.includes(key) ? list : list.slice(0, itemLimit);
-  const moreRow = (key: TaskExpansionKey, list: readonly T[]) => {
-    if (list.length <= itemLimit) {
-      return null;
-    }
-    return (
-      <ShowMoreEntry
-        hiddenCount={list.length - itemLimit}
-        isExpanded={expandedGroups.includes(key)}
-        onToggle={() => onToggleGroup?.(key)}
-      />
-    );
-  };
-  const rowProps = {
-    onToggleComplete,
-    onOpenTask,
-    inboxPageId,
-    onChangeDueDate,
-    onDuplicateTask,
-    onDeleteTask,
-    onEditTask,
-    onStartDrag,
-    resolveWikiLink,
-    resolveTag,
-    resolveEmbed,
-  };
-  // A section's rows. Flat: the section's own tasks, capped as one list. Grouped by due date: one non-collapsible Section
-  // per date (the sidebar's shared grouping component), oldest first, headed by the date in the app's long label, each
-  // capped and expanded on its own; the heading says the date, so its rows leave out the trailing one. A section with
-  // nothing to group by stays flat: Today is one date (its title says so), Unplanned has none.
-  const sectionBody = (id: TaskGroupId, list: readonly T[]) => {
-    if (!groupTasksByDueDate || id === 'today' || id === 'unscheduled') {
-      return (
-        <>
-          {renderTaskList(capped(id, list), rowProps)}
-          {moreRow(id, list)}
-        </>
-      );
-    }
-    return (
-      <>
-        {groupByTaskDueDate(list, (task) => task.dueDate).map(({ date, items: tasks }) => {
-          const key: TaskExpansionKey = `${id}:${date}`;
-          return (
-            <Section
-              key={key}
-              hasHeader
-              interaction="subtle"
-              title={date ? formatTaskDueDateLong(date) : 'Unplanned'}
-            >
-              {renderTaskList(capped(key, tasks), {
-                ...rowProps,
-                hideDueDate: true,
-              })}
-              {moreRow(key, tasks)}
-            </Section>
-          );
-        })}
-      </>
-    );
-  };
-
+export function renderTasksByDate<T extends TaskOccurrence>(
+  props: RenderTasksByDateProps<T>,
+  projection = projectTaskSections(props),
+  rowNavigation?: (id: string) => RovingRowProps
+) {
+  const { workspace, onToggleGroup } = props;
+  const renderList = (list: TaskList<T>) => (
+    <>
+      {list.tasks.map(task => renderTaskRow(task, {
+        ...props, hideDueDate: list.title !== undefined,
+        rowNavigation: rowNavigation?.(taskRowId(task)),
+      }))}
+      {list.hiddenCount > 0 && <ShowMoreEntry hiddenCount={list.hiddenCount}
+        isExpanded={list.expanded} onToggle={() => onToggleGroup?.(list.key)}
+        rowNavigation={rowNavigation?.(capRowId(list.key))} />}
+    </>
+  );
   return (
     <Fragment>
-      <Section
-        hasHeader
-        title="Today"
-        // Not collapsible: Today is always open. The hook is for the accent-pill title style (renderTasksByDate.css).
-        data-section="today"
-      >
-        {/* Nothing due today says one line. */}
-        {today.length === 0 ? (
-          <EmptyEntry>You’re all clear for today</EmptyEntry>
-        ) : (
-          sectionBody('today', today)
-        )}
-      </Section>
-      {!hidden.includes('overdue') && overdue.length > 0 && (
-        <Section
-          data-section="overdue"
-          hasHeader
-          title="Overdue"
-          isCollapsible
-          isTitleToggle
-          isEmpty={overdue.length === 0}
-          isExpanded={workspace.isSectionExpanded('tasks-overdue')}
-          onExpandedChange={(expanded) =>
-            workspace.setSectionExpanded('tasks-overdue', expanded)
-          }
-        >
-          {sectionBody('overdue', overdue)}
+      {projection.sections.map(section => (
+        <Section key={section.id}
+          data-section={section.id === 'today' || section.id === 'overdue' ? section.id : undefined}
+          hasHeader title={section.title}
+          isCollapsible={section.id !== 'today'} isTitleToggle={section.id !== 'today'}
+          isExpanded={section.expanded}
+          onExpandedChange={section.id === 'today' ? undefined : expanded =>
+            workspace.setSectionExpanded(`tasks-${section.id}`, expanded)}>
+          {section.id === 'today' && section.lists.every(list => list.tasks.length === 0 && list.hiddenCount === 0)
+            ? <EmptyEntry>You’re all clear for today</EmptyEntry>
+            : section.lists.map(list => list.title !== undefined
+              ? <Section key={list.key} hasHeader interaction="subtle" title={list.title}>{renderList(list)}</Section>
+              : <Fragment key={list.key}>{renderList(list)}</Fragment>)}
         </Section>
-      )}
-      {!hidden.includes('upcoming') && upcoming.length > 0 && (
-        <Section
-          hasHeader
-          title="Upcoming"
-          isCollapsible
-          isTitleToggle
-          isEmpty={upcoming.length === 0}
-          isExpanded={workspace.isSectionExpanded('tasks-upcoming')}
-          onExpandedChange={(expanded) =>
-            workspace.setSectionExpanded('tasks-upcoming', expanded)
-          }
-        >
-          {sectionBody('upcoming', upcoming)}
-        </Section>
-      )}
-      {unscheduled.length > 0 && (
-        <Section
-          hasHeader
-          title="Unplanned"
-          isCollapsible
-          isTitleToggle
-          isExpanded={workspace.isSectionExpanded('tasks-unscheduled')}
-          onExpandedChange={(expanded) =>
-            workspace.setSectionExpanded('tasks-unscheduled', expanded)
-          }
-        >
-          {sectionBody('unscheduled', unscheduled)}
-        </Section>
-      )}
+      ))}
     </Fragment>
   );
 }

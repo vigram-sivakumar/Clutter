@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderTasksByDate } from './renderTasksByDate';
+import { projectTaskSections, renderTasksByDate } from './renderTasksByDate';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { formatTaskDueDate, formatTaskDueDateLong } from './formatTaskDueDate';
 import type { TaskExpansionKey } from './groupTasks';
 import { Workspace } from '@core/workspace/Workspace';
@@ -257,5 +258,61 @@ describe('task row interactions are unchanged by grouping', () => {
 
     expect(onToggleComplete).toHaveBeenCalledTimes(1);
     expect(onToggleComplete.mock.calls[0]![0]).toMatchObject({ text: 'c1', dueDate: '2026-07-28' });
+  });
+});
+
+describe('sidebar task projection and real row navigation', () => {
+  it('projects exactly the rendered rows, including independent date-group caps and excluding collapsed sections', () => {
+    const workspace = new Workspace();
+    workspace.setSectionExpanded('tasks-upcoming', false);
+    const options = { tasks: TASKS, workspace, itemLimit: 2, groupTasksByDueDate: true };
+    const projection = projectTaskSections(options);
+    const props = { ...options, onToggleComplete: vi.fn(), onOpenTask: vi.fn(),
+      onChangeDueDate: vi.fn(), onDuplicateTask: vi.fn(), onDeleteTask: vi.fn() };
+    const { container } = render(<>{renderTasksByDate(props, projection, id => ({ id, tabIndex: -1 }))}</>);
+    const rendered = [...container.querySelectorAll<HTMLElement>('[data-roving-navigation-item]')]
+      .map(row => row.dataset.rovingNavigationItem);
+    expect(rendered).toEqual(projection.ids);
+    expect(rendered).toContain('cap:today');
+    expect(rendered).toContain('cap:overdue:2026-07-28');
+    expect(titles(container)).toEqual(['t1', 't2', 'c1', 'c2', 'd1', 'd2', 'n1']);
+    expect(container.querySelector('.section-header__title')?.textContent).toBe('Today');
+  });
+
+  it('moves between rows and cap controls, without completing or opening a task', () => {
+    const workspace = new Workspace();
+    const onToggleComplete = vi.fn();
+    const onOpenTask = vi.fn();
+    function Host() {
+      const [expandedGroups, setExpanded] = useState<readonly TaskExpansionKey[]>([]);
+      const props = { tasks: TASKS, workspace, itemLimit: 2, expandedGroups, groupTasksByDueDate: true,
+        onToggleComplete, onOpenTask, onChangeDueDate: vi.fn(), onDuplicateTask: vi.fn(), onDeleteTask: vi.fn(),
+        onToggleGroup: (key: TaskExpansionKey) => setExpanded(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key]) };
+      const projection = projectTaskSections(props);
+      const navigation = useRovingNavigation(projection.ids, '', 'vertical', { rowControls: true });
+      return <div {...navigation.groupProps}>{renderTasksByDate(props, projection, navigation.rowProps)}</div>;
+    }
+    const { container, getByText } = render(<Host />);
+    const row = (label: string) => getByText(label).closest<HTMLElement>('[data-roving-navigation-item]')!;
+    const first = row('t1'), second = row('t2');
+    const cap = container.querySelector<HTMLElement>('[data-roving-navigation-item="cap:today"]')!;
+    expect(first.tabIndex).toBe(0);
+    expect(second.tabIndex).toBe(-1);
+    const controls = (element: HTMLElement) => Array.from(element.querySelectorAll('button')).map(button => button.tabIndex);
+    expect(controls(first)).toEqual([0, 0]);
+    expect(controls(second)).toEqual([-1, -1]);
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(second).toHaveFocus();
+    expect(controls(second)).toEqual([0, 0]);
+    fireEvent.keyDown(second, { key: 'ArrowDown' });
+    expect(cap).toHaveFocus();
+    fireEvent.keyDown(cap, { key: 'Enter' });
+    expect(row('t3')).toBeInTheDocument();
+    expect(cap).toHaveFocus();
+    fireEvent.keyDown(cap, { key: 'ArrowUp' });
+    expect(row('t3')).toHaveFocus();
+    expect(onToggleComplete).not.toHaveBeenCalled();
+    expect(onOpenTask).not.toHaveBeenCalled();
   });
 });
