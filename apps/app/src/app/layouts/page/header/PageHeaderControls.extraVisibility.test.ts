@@ -19,7 +19,7 @@ function block(css: string, selector: string): string {
 }
 
 describe('the extra-controls slot follows the More actions button visibility', () => {
-  it('is hidden and inert at rest', () => {
+  it('is visually hidden and pointer-inactive at rest', () => {
     const rule = block(controlsCss, '.page-header-controls__extra');
     expect(rule).toMatch(/opacity:\s*0\s*;/);
     expect(rule).toMatch(/pointer-events:\s*none\s*;/);
@@ -31,9 +31,9 @@ describe('the extra-controls slot follows the More actions button visibility', (
     );
   });
 
-  it('both buttons stay visible while either menu in the row is open, and the slot while it has focus', () => {
+  it('both buttons stay visible while either menu is open, and each control reveals itself on keyboard focus', () => {
     const match = controlsCss.match(
-      /\.page-header-controls\[data-menu-open\] \.page-header-controls__menu,\s*\.page-header-controls\[data-menu-open\] \.page-header-controls__extra,\s*\.page-header-controls__extra:focus-within\s*\{([^}]*)\}/
+      /\.page-header-controls\[data-menu-open\] \.page-header-controls__menu,\s*\.page-header-controls\[data-menu-open\] \.page-header-controls__extra,\s*\.page-header-controls__menu:focus-visible,\s*\.page-header-controls__extra:focus-within\s*\{([^}]*)\}/
     );
     expect(match).not.toBeNull();
     expect(match![1]).toMatch(/opacity:\s*1\s*;/);

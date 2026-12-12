@@ -464,3 +464,7 @@ Owner requires the same visual treatment as each element's own hover state whene
 ## Owner manual-review amendment — stationary sidebar toggle (2026-12-12)
 
 The single native sidebar toggle precedes the sidebar and page in AppLayout DOM order, independent of its absolute visual position. It remains outside the collapsed sidebar's inert subtree and outside the two F6 regions. Expanded sequential order starts with toggle then eligible sidebar controls and page; collapsed order starts with toggle then page. Native activation retains the same focused button across visibility changes. Keep its existing stationary geometry, pressed state, and stable accessible name. No separate navigation policy or positive tabindex. Native verification remains pending.
+
+## Owner manual-review amendment — page header focus reveal (2026-12-12)
+
+The hover-revealed page header More actions button must also reveal itself on :focus-visible, alongside the existing extra-control focus-within rule. Preserve the resting opacity, hover/open-menu visibility, stable layout and native button activation. The focus ring and hover presentation remain shared Button responsibilities. Native verification pending.

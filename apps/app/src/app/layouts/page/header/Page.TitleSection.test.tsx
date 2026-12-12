@@ -119,7 +119,11 @@ describe('PageTitleSection — the controls wrapper stays mounted', () => {
     render(<PageTitleSection title="Untitled" onEditDescription={vi.fn()} />);
 
     const controls = document.querySelector('.page-header-controls')!;
-    expect(controls.querySelector('.page-header-controls__menu')).toBeInTheDocument();
+    const more = screen.getByRole('button', { name: 'More actions' });
+    expect(controls.querySelector('.page-header-controls__menu')).toBe(more);
+    expect(more.tabIndex).toBe(0);
+    more.focus();
+    expect(document.activeElement).toBe(more);
   });
 });
 

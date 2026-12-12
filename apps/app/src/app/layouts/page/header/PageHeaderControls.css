@@ -60,7 +60,7 @@
   width: var(--height-sm);
 
   /* Hidden at rest, revealed by the containing PageTitleSection's own
-     :hover rule (Page.TitleSection.css) — stays mounted throughout so
+     :hover rule (Page.TitleSection.css) or keyboard focus below — stays mounted throughout so
      revealing it never shifts layout. */
   opacity: 0;
   pointer-events: none;
@@ -113,9 +113,10 @@
 }
 
 /* While either menu in the row is open (data-menu-open, set by PageHeaderControls from its single open-menu state)
-   both buttons stay visible, wherever the pointer is; focus on the slot reveals it too. */
+   both buttons stay visible, wherever the pointer is; keyboard focus on More or focus within the extra slot reveals the respective control. */
 .page-header-controls[data-menu-open] .page-header-controls__menu,
 .page-header-controls[data-menu-open] .page-header-controls__extra,
+.page-header-controls__menu:focus-visible,
 .page-header-controls__extra:focus-within {
   opacity: 1;
   pointer-events: auto;
