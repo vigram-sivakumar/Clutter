@@ -12,6 +12,9 @@ describe('Checkbox optical focus geometry', () => {
     expect(tokens).toMatch(/--height-xs:\s*var\(--space-20\);/);
     expect(tokens).toMatch(/--space-20:\s*20px;/);
     expect(DEFAULT_ICON_SIZE).toBe(16);
+    expect(tokens).toMatch(/--radius-md:\s*var\(--space-8\);/);
+    expect(tokens).toMatch(/--space-8:\s*8px;/);
+    expect(css).toMatch(/\.checkbox\s*\{[^}]*border-radius:\s*var\(--radius-md\);/);
     expect(css).toMatch(/\.checkbox\s*\{[^}]*height:\s*var\(--height-xs\);[^}]*background:\s*transparent;/);
   });
 

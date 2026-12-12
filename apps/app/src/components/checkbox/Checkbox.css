@@ -7,7 +7,7 @@
   padding: 0;
   margin: 0;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   flex-shrink: 0;
   cursor: pointer;
@@ -49,8 +49,8 @@
 }
 
 /* The 16px glyph is centred in a transparent 20px button. A zero
- * offset leaves a 2px visual gap to the glyph, without changing the
- * shared outline colour or thickness. Match both shared focus paths. */
+ * offset leaves a 2px visual gap to the glyph. The 8px button radius
+ * follows the 6px glyph radius plus that gap. Match both shared focus paths. */
 .checkbox:focus-visible,
 :where(html[data-overlay-input='keyboard'] .overlay) .checkbox:focus {
   outline-offset: 0;

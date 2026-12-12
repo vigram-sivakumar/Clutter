@@ -11,10 +11,6 @@
 .collection-table-row[role='button'] {
   cursor: pointer;
 }
-.collection-table-row:focus-visible {
-  outline: 2px solid var(--border-accent);
-  outline-offset: -2px;
-}
 
 .collection-table-row:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard']) :where([data-collection-navigation-row]):focus, [data-context-menu-open='true']) {
   background: var(--surface-hover);
@@ -36,7 +32,29 @@
   pointer-events: none;
 }
 
+/* Focus follows the horizontal separators rather than framing the row.
+ * The regular separator occupies [0, 1] at each row's top; centre the
+ * 2px accent on that same half-pixel axis, including the next boundary.
+ * Raise only the two lines above adjacent row paint. */
+.collection-table-row:focus-visible,
 :where(html[data-overlay-input='keyboard']) .collection-table-row[data-collection-navigation-row]:focus {
-  outline: 2px solid var(--border-accent);
-  outline-offset: -2px;
+  outline: none;
+}
+
+.collection-table-row:is(:focus-visible, :where(html[data-overlay-input='keyboard']) :where([data-collection-navigation-row]):focus)::after {
+  top: -0.5px;
+  height: 2px;
+  background: var(--border-accent);
+  z-index: 1;
+}
+
+.collection-table-row:is(:focus-visible, :where(html[data-overlay-input='keyboard']) :where([data-collection-navigation-row]):focus)::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1.5px;
+  height: 2px;
+  background: var(--border-accent);
+  pointer-events: none;
+  z-index: 1;
 }

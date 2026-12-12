@@ -246,7 +246,9 @@ closes (see TaskTitleActions). */
 .collection-entry--layout-list[data-collection-navigation-row]:focus-visible,
 :where(html[data-overlay-input='keyboard']) .collection-entry--layout-list[data-collection-navigation-row]:focus {
   outline: 2px solid var(--border-accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
+  /* This flex item paints above the next row's background without changing the 1px list gap. */
+  z-index: 1;
 }
 
 /* Every eligible list/table row's actions accept reverse Tab from

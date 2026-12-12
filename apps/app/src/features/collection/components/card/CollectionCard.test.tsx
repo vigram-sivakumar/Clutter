@@ -289,6 +289,12 @@ describe('CollectionCard.css', () => {
     expect(css).not.toMatch(/\bmargin/);
   });
 
+  it('uses the shared outward 2px keyboard offset, retaining the resting checked inset', () => {
+    expect(css).toMatch(/\.collection-card--checked,\s*\.collection-card--checked:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{[^}]*outline-offset:\s*-2px;/);
+    expect(css).toMatch(/\.collection-card:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.collection-card\[data-collection-navigation-row\]:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
+    expect(css.indexOf('.collection-card:focus-visible,')).toBeGreaterThan(css.indexOf('.collection-card--checked:is(:hover,'));
+  });
+
   it('preserves outer card and media clipping independently of the shared leading focus slot', () => {
     expect(css).toMatch(/\.collection-card\s*\{[^}]*overflow:\s*hidden;/);
     expect(css).toMatch(/\.collection-card__media\s*\{[^}]*overflow:\s*hidden;/);

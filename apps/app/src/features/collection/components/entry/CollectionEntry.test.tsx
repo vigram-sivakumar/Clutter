@@ -239,6 +239,11 @@ describe('CollectionEntry — interaction', () => {
 
 
 describe('CollectionEntry leading focus geometry', () => {
+  it('uses the shared outward list-row focus geometry above adjacent rows', () => {
+    const css = readFileSync(join(__dirname, 'CollectionEntry.css'), 'utf8');
+    expect(css).toMatch(/\.collection-entry--layout-list\[data-collection-navigation-row\]:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.collection-entry--layout-list\[data-collection-navigation-row\]:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;[^}]*z-index:\s*1;/);
+  });
+
   it('keeps resting clipping but allows a focused leading control to paint outside its slot', () => {
     const css = readFileSync(join(__dirname, 'CollectionEntry.css'), 'utf8');
     expect(css).toMatch(/\.collection-entry__leading\s*\{[^}]*overflow:\s*hidden;/);

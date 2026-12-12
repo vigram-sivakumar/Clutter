@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -84,5 +86,16 @@ describe('CollectionTableRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(onClick).not.toHaveBeenCalled();
     expect(onNested).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CollectionTableRow focus separators', () => {
+  const css = readFileSync(join(__dirname, 'CollectionTableRow.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('keeps the resting 1px separator and centres two 2px accent lines on the row boundaries', () => {
+    expect(css).toMatch(/\.collection-table-row::after\s*\{[^}]*top:\s*0;[^}]*height:\s*1px;[^}]*background:\s*var\(--border-subtle\);/);
+    expect(css).toMatch(/\.collection-table-row:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.collection-table-row\[data-collection-navigation-row\]:focus\s*\{\s*outline:\s*none;\s*\}/);
+    expect(css).toMatch(/\.collection-table-row:is\(:focus-visible, :where\(html\[data-overlay-input='keyboard'\]\) :where\(\[data-collection-navigation-row\]\):focus\)::after\s*\{[^}]*top:\s*-0\.5px;[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\);[^}]*z-index:\s*1;/);
+    expect(css).toMatch(/\.collection-table-row:is\(:focus-visible, :where\(html\[data-overlay-input='keyboard'\]\) :where\(\[data-collection-navigation-row\]\):focus\)::before\s*\{[^}]*inset-inline:\s*0;[^}]*bottom:\s*-1\.5px;[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\);[^}]*pointer-events:\s*none;[^}]*z-index:\s*1;/);
   });
 });

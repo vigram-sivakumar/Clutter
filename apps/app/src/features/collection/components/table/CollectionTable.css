@@ -17,6 +17,8 @@
    */
   overflow-x: hidden;
   overflow-y: hidden;
+  /* Leave room for the last focused row's centred bottom separator. */
+  padding-block-end: var(--space-2);
   overscroll-behavior-y: auto;
   /* As a flex item, overflow != visible would let flex-shrink squeeze (and clip) the table; keep its natural height. */
   flex-shrink: 0;
@@ -25,7 +27,7 @@
 /*
  * Only a table whose columns really overflow is a scroller (CollectionTable measures it). Its scrollbar
  * is drawn over the bottom of the scroll box, so the box keeps room under the last row for it to sit in
- * rather than on the row — and a table that fits has neither a scrollbar nor the room.
+ * rather than on the row — a table that fits needs only the focus separator clearance.
  */
 .collection-table--scrolls {
   overflow-x: auto;
@@ -73,6 +75,7 @@
   width: fit-content;
   max-width: 100%;
   border: 0;
+  border-radius: var(--radius-xs);
   padding: 0;
   background: transparent;
   color: inherit;

@@ -84,7 +84,8 @@ describe('CollectionTable — horizontal scrolling only when the columns overflo
   it('keeps the scroll room and the scrolling together in the stylesheet', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(`${__dirname}/CollectionTable.css`, 'utf8');
-    expect(css).toMatch(/\.collection-table--scrolls\s*{[^}]*overflow-x:\s*auto;[^}]*padding-block-end:/);
+    expect(css).toMatch(/\.collection-table\s*\{[^}]*overflow-y:\s*hidden;[^}]*padding-block-end:\s*var\(--space-2\);/);
+    expect(css).toMatch(/\.collection-table--scrolls\s*{[^}]*overflow-x:\s*auto;[^}]*padding-block-end:\s*var\(--space-8\);/);
   });
 });
 
@@ -113,6 +114,13 @@ describe('CollectionTable — read-only sort indicator', () => {
 
 
 describe('CollectionTable — optional header sort trigger', () => {
+  it('uses the compact radius and shared outward focus geometry', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(__dirname + '/CollectionTable.css', 'utf8');
+    expect(css).toMatch(/\.collection-table__sort-trigger\s*\{[^}]*border-radius:\s*var\(--radius-xs\);/);
+    expect(css).toMatch(/\.collection-table__sort-trigger:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
+  });
+
   it('only activates the title and visible sort icon, never the cell padding or unsupported column', () => {
     const onSort = vi.fn();
     const { container, rerender } = render(<CollectionTable columns={[{ ...columns[0]!, onSort }, columns[1]!]} />);
