@@ -162,7 +162,7 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
         {...activation}
         role={activation.role ?? role}
         tabIndex={activation.tabIndex ?? tabIndex}
-        aria-disabled={disabled || undefined}
+        aria-disabled={disabled || (!onClick ? props['aria-disabled'] : undefined) || undefined}
       >
         {leading && <div className="entry__leading">{leading}</div>}
 

@@ -95,7 +95,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
   const sortId = (key: string) => `${idScope}-sort-${key}`;
   const currentSortKey = levelSort ? effectiveSidebarSort(levelSort.sort).key : view.explicitSort?.property;
   const preferredActiveId = panel === 'sort' && currentSortKey !== undefined
-    ? sortId(currentSortKey) : null;
+    ? sortId(currentSortKey) : undefined;
 
   // Every fresh open must start on the root view — CollectionViewMenu
   // itself never unmounts between opens (only its Overlay does), so

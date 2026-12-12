@@ -36,8 +36,14 @@ interface MenuProps extends HTMLAttributes<HTMLDivElement> {
    * target-ref API would solve a need nobody has yet.
    */
   autoFocus?: boolean;
-  /** A current-choice preference. Input-driven views retain the hook's existing live preference; a self-focused choice menu resolves it only for a keyboard opening, leaving pointer entry neutral. Undefined retains the action-menu entry policy. */
+  /** Ordinary keyboard-opened menus start at the first available item.
+   * True choice menus may name their current item. Input-driven views
+   * retain their existing live preference (undefined is neutral). */
   preferredActiveId?: string | null;
+  /** Automatic prompts and hover-opened submenus deliberately start
+   * neutral even if the most recent input was a key. Ordinary menus
+   * should omit this option. */
+  initialActive?: 'auto' | 'neutral';
 }
 
 export function Menu({
@@ -48,6 +54,7 @@ export function Menu({
   onArrowLeft,
   autoFocus = true,
   preferredActiveId,
+  initialActive = 'auto',
   className,
   ...props
 }: MenuProps) {
@@ -55,7 +62,9 @@ export function Menu({
   const menuRef = externalMenuRef ?? internalMenuRef;
 
   const openedByKeyboard = useRef(getLastInputModality() === 'keyboard');
-  const preference = !autoFocus || openedByKeyboard.current ? preferredActiveId : undefined;
+  const preference = !autoFocus ? preferredActiveId
+    : initialActive === 'auto' && openedByKeyboard.current ? preferredActiveId ?? null
+    : undefined;
   const keyboard = useMenuKeyboard(menuRef, { onArrowRight, onArrowLeft, preferredActiveId: preference });
 
   useEffect(() => {
@@ -83,7 +92,8 @@ export function Menu({
           // own activation. Input-driven views retain their key adapters.
           if (autoFocus) {
             if (event.target !== event.currentTarget || event.defaultPrevented ||
-                isComposingKey(event.nativeEvent)) return;
+                isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey ||
+                event.metaKey || event.shiftKey) return;
             if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
               event.preventDefault();
               event.stopPropagation();

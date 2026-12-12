@@ -462,3 +462,26 @@ describe('Footer Help keyboard entry', () => {
     expect(trigger).toHaveFocus();
   });
 });
+
+
+describe('Space menu semantic defaults', () => {
+  it('skips the current informational Space without dimming it or switching implicitly', () => {
+    const onSwitchSpace = vi.fn();
+    const view = render(<Footer vaultFolderName="Notes" activeSpacePath="/notes"
+      spaces={[{ path: '/notes', name: 'Notes' }, { path: '/work', name: 'Work' }]}
+      onSwitchSpace={onSwitchSpace} onNewSpace={vi.fn()} onOpenArchive={vi.fn()} />);
+    const trigger = view.container.querySelector<HTMLElement>('.space-selector')!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const menu = screen.getByRole('menu');
+    const current = within(menu).getByText('Notes', { selector: '.space__title' }).closest<HTMLElement>('[role="menuitem"]')!;
+    const next = within(menu).getByText('Work', { selector: '.space__title' }).closest<HTMLElement>('[role="menuitem"]')!;
+    expect(current).toHaveAttribute('aria-current', 'true');
+    expect(current).toHaveAttribute('aria-disabled', 'true');
+    expect(current).not.toHaveClass('entry-disabled');
+    expect(menu).toHaveAttribute('aria-activedescendant', next.id);
+    expect(onSwitchSpace).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(onSwitchSpace).toHaveBeenCalledExactlyOnceWith('/work');
+  });
+});

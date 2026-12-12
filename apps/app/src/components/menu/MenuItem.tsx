@@ -1,6 +1,7 @@
 import { useMenuContext } from './Menu.context';
 import { Entry, EntryProps } from '@components/entry/Entry';
 import { useId } from 'react';
+import { ownsActivationTarget } from '@shared/interaction';
 import './MenuItem.css';
 
 export interface MenuItemProps extends EntryProps {
@@ -19,7 +20,8 @@ export function MenuItem({
   // supplies a stable id itself; everyone else keeps the auto-generated one.
   const id = idProp ?? generatedId;
   const { activeId, setActiveId } = useMenuContext();
-  const isKeyboardActive = activeId === id;
+  const unavailable = props.disabled || !props.onClick;
+  const isKeyboardActive = !unavailable && activeId === id;
   return (
     <Entry
       className={['menu__item', `menu__item--${variant}`]
@@ -32,8 +34,21 @@ export function MenuItem({
       // one "force the hover appearance" concept, not two.
       forceHover={isKeyboardActive}
       {...props}
+      // A menu is an active-descendant composite: only its container (or
+      // the external search input) participates in sequential navigation.
+      tabIndex={-1}
+      aria-disabled={unavailable || undefined}
+      onMouseDown={(event) => {
+        props.onMouseDown?.(event);
+        // A pointer choice that keeps the menu open must not move DOM
+        // focus off its container/input. Nested native controls own their
+        // own focus; click activation remains unchanged.
+        if (event.button === 0 && ownsActivationTarget(event.currentTarget, event.target)) {
+          event.preventDefault();
+        }
+      }}
       onMouseEnter={(event) => {
-        setActiveId(id);
+        if (!unavailable) setActiveId(id);
         props.onMouseEnter?.(event);
       }}
     >

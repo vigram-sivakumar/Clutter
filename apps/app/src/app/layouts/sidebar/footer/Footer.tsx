@@ -150,7 +150,7 @@ export function Footer({
           side="top"
           alignment="start"
         >
-          <Menu size="medium" preferredActiveId={null}>
+          <Menu size="medium">
             <MenuItem
               leading={<AppIcon icon="keyboard" />}
               onClick={() => {

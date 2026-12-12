@@ -198,18 +198,11 @@ export function FencedCodeActionsMenu({
       alignment="end"
     >
       <Menu
+        key={view}
         size="medium"
         autoFocus={view === 'actions'}
-        // `undefined` while on the Actions view — that view's items
-        // (Change Language, Download code, Remove) never auto-highlight on
-        // open, exactly as before this option existed. While on the
-        // language view, this
-        // is always either the current language's name or `null` (never
-        // omitted), which is what tells `useMenuKeyboard` to actively
-        // resolve an active row (current language if still present after
-        // filtering, else the first result, else none) instead of leaving
-        // `activeId` untouched — see that hook's own doc comment for the
-        // full `undefined`-vs-`null`-vs-a-real-id contract this relies on.
+        // The Actions view uses ordinary menu entry. The input-driven
+        // language view keeps its live current-language/filter preference.
         preferredActiveId={view === 'language' ? (currentName ?? null) : undefined}
       >
         {view === 'actions' ? (

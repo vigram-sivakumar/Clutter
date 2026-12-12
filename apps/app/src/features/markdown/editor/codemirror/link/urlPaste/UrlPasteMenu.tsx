@@ -57,7 +57,7 @@ export function UrlPasteMenu({ anchor, onChooseMarkdownLink, onChooseUrl, onChoo
       side="bottom"
       alignment="start"
     >
-      <Menu size="small" className="cm-url-paste-menu">
+      <Menu size="small" className="cm-url-paste-menu" initialActive="neutral">
         <MenuGroupTitle>Paste as</MenuGroupTitle>
         <MenuItem
           onClick={(event) => {

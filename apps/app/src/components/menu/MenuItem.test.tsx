@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { trackInputModality } from '@shared/interaction/inputModality';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Menu } from './Menu';
 import { MenuItem } from './MenuItem';
@@ -76,5 +77,87 @@ describe('MenuItem danger variant', () => {
     const rule = css.match(/\.menu__item--danger\s*\{([^}]*)\}/)?.[1] ?? '';
 
     expect(rule).toMatch(/color:\s*var\(--foreground-danger\)/);
+  });
+});
+
+
+describe('Menu semantic defaults', () => {
+  function enterByKeyboard() {
+    trackInputModality();
+    fireEvent.keyDown(document, { key: 'Enter' });
+  }
+
+  it('starts ordinary menus at the first actionable row and exposes just the container as a Tab stop', () => {
+    enterByKeyboard();
+    const first = vi.fn();
+    const second = vi.fn();
+    render(<Menu>
+      <MenuItem aria-current="true">Current information</MenuItem>
+      <MenuItem disabled onClick={vi.fn()}>Unavailable</MenuItem>
+      <MenuItem onClick={first}>First action</MenuItem>
+      <MenuItem onClick={second} selected>Other choice</MenuItem>
+    </Menu>);
+    const menu = screen.getByRole('menu');
+    const rows = screen.getAllByRole('menuitem');
+    expect(menu).toHaveFocus();
+    expect(menu.tabIndex).toBe(0);
+    expect(rows.map(row => row.tabIndex)).toEqual([-1, -1, -1, -1]);
+    expect(rows[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(rows[0]).not.toHaveClass('entry-disabled');
+    expect(menu).toHaveAttribute('aria-activedescendant', rows[2]!.id);
+    expect(first).not.toHaveBeenCalled();
+    fireEvent.mouseEnter(rows[0]!);
+    fireEvent.mouseEnter(rows[1]!);
+    expect(menu).toHaveAttribute('aria-activedescendant', rows[2]!.id);
+    fireEvent.keyDown(menu, { key: 'Enter', metaKey: true });
+    expect(first).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(first).toHaveBeenCalledOnce();
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(menu).toHaveAttribute('aria-activedescendant', rows[3]!.id);
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('retains pointer-neutral and deliberately neutral automatic entry', () => {
+    trackInputModality();
+    fireEvent.pointerDown(document.body);
+    const view = render(<Menu><MenuItem onClick={vi.fn()}>Action</MenuItem></Menu>);
+    expect(screen.getByRole('menu')).not.toHaveAttribute('aria-activedescendant');
+    view.unmount();
+    enterByKeyboard();
+    const choose = vi.fn();
+    render(<Menu initialActive="neutral"><MenuItem onClick={choose}>Action</MenuItem></Menu>);
+    const menu = screen.getByRole('menu');
+    expect(menu).not.toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(choose).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(choose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps pointer selection in the active-descendant focus owner and lets nested buttons focus independently', () => {
+    enterByKeyboard();
+    const choose = vi.fn();
+    render(<Menu><MenuItem onClick={choose} trailing={<button>Nested</button>}>Action</MenuItem></Menu>);
+    const row = screen.getByRole('menuitem');
+    const menu = screen.getByRole('menu');
+    expect(fireEvent.mouseDown(row, { button: 0 })).toBe(false);
+    fireEvent.click(row);
+    expect(choose).toHaveBeenCalledOnce();
+    expect(menu).toHaveFocus();
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Nested' }), { button: 0 })).toBe(true);
+  });
+
+  it('preserves the live input-driven choice rather than focusing the menu', () => {
+    enterByKeyboard();
+    render(<Menu autoFocus={false} preferredActiveId="current">
+      <input autoFocus aria-label="Search" />
+      <MenuItem id="first" onClick={vi.fn()}>First</MenuItem>
+      <MenuItem id="current" onClick={vi.fn()}>Current</MenuItem>
+    </Menu>);
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus();
+    expect(screen.getByRole('menu')).toHaveAttribute('aria-activedescendant', 'current');
   });
 });

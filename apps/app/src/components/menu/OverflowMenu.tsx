@@ -303,7 +303,7 @@ export function OverflowMenuBody({
 
   if (openPanel) {
     return (
-      <Menu key={openPanelId} size={size} menuRef={parentMenuRef} preferredActiveId={null}
+      <Menu key={openPanelId} size={size} menuRef={parentMenuRef}
         onArrowLeft={() => setOpenPanelId(undefined)}>
         <MenuGroupTitle
           trailing={
@@ -355,7 +355,6 @@ export function OverflowMenuBody({
       key="root"
       size={size}
       menuRef={parentMenuRef}
-      preferredActiveId={null}
       onArrowRight={(activeId) => {
         const item = items.find(
           (candidate) =>
@@ -495,7 +494,7 @@ function OverflowSubmenuTrigger({
   const instanceId = useId();
   const leafDomId = (leafId: string) => `${instanceId}-${leafId}`;
   const selected = submenu.filter(leaf => leaf.selected);
-  const preferred = selected.length === 1 ? leafDomId(selected[0]!.id) : null;
+  const preferred = selected.length === 1 ? leafDomId(selected[0]!.id) : undefined;
 
   return (
     <div ref={anchorRef}>
@@ -539,7 +538,7 @@ function OverflowSubmenuTrigger({
         className={submenuClassName}
       >
         <Menu size="small" onArrowLeft={onCloseSubmenu}
-          preferredActiveId={keyboardEntry ? preferred : undefined}>
+          initialActive={keyboardEntry ? 'auto' : 'neutral'} preferredActiveId={preferred}>
           {submenu.map((leaf) => (
             <MenuItem
               key={leaf.id}

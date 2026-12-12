@@ -93,7 +93,7 @@ export function Controls({
         alignment="start"
         suppressReturnFocusRef={suppressReturnFocusRef}
       >
-        <Menu size="medium" preferredActiveId={null}>
+        <Menu size="medium">
           <MenuGroupTitle>Create new</MenuGroupTitle>
           <MenuItem
             leading={<AppIcon icon="note" />}
