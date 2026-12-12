@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
 import { isFocusAvailable } from './focusAvailability';
-import { classifyFocusChange, hasFocusHandoff, observeFocusChanges, ownedRovingRow, rovingItems, rovingRecoveryCandidates } from './focusNavigation';
+import { classifyFocusChange, hasFocusHandoff, isRovingFocusAvailable, observeFocusChanges, rovingItems, rovingRecoveryCandidates } from './focusNavigation';
 
 export interface RovingFocusRecoveryOptions {
   /** The surface's existing interaction owner decides whether local recovery is eligible. */
@@ -38,10 +38,7 @@ export function useRovingFocusRecovery(options?: RovingFocusRecoveryOptions) {
       return;
     }
     const { root, target, id } = current;
-    const row = ownedRovingRow(root, target);
-    const available = isFocusAvailable(target) && (target === root ||
-      (!!row && row.dataset.rovingNavigationItem === id && isFocusAvailable(row)));
-    const change = classifyFocusChange(target, available, records);
+    const change = classifyFocusChange(target, isRovingFocusAvailable(root, target, id), records);
     if (change === 'retained') {
       current.ids = rowIds(root);
       return;

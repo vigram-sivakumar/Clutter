@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
 import { useRef, useState } from 'react';
+import '@testing-library/jest-dom/vitest';
+import { Tabs, Tab } from '@components/tabs/Tabs';
+import { Entry } from '@components/entry/Entry';
+import { Button } from '@components/button/Button';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
 import {
   cleanup,
   fireEvent,
@@ -485,6 +491,59 @@ describe('Dialog', () => {
     await waitFor(() => expect(screen.getByText('Third')).toHaveFocus());
     view.rerender(<Controls items={[]} />);
     await waitFor(() => expect(surface).toHaveFocus());
+  });
+
+  it('recovers the same logical tab when its DOM node is replaced, then a surviving neighbour', async () => {
+    const change = vi.fn();
+    function Content({ generation, ids }: { generation: number; ids: string[] }) {
+      return <Dialog open onClose={vi.fn()}>
+        <Tabs value="a" onValueChange={change}>
+          {ids.map(id => <Tab key={id === 'b' ? `b-${generation}` : id} value={id}>{id}</Tab>)}
+        </Tabs>
+        <button>After tabs</button>
+      </Dialog>;
+    }
+    const view = render(<Content generation={1} ids={['a', 'b', 'c']} />);
+    const before = screen.getByRole('tab', { name: 'b' });
+    before.focus();
+    view.rerender(<Content generation={2} ids={['a', 'b', 'c']} />);
+    const after = screen.getByRole('tab', { name: 'b' });
+    expect(after).not.toBe(before);
+    await waitFor(() => expect(after).toHaveFocus());
+    expect(after).toHaveAttribute('aria-selected', 'false');
+    view.rerender(<Content generation={2} ids={['a', 'c']} />);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'c' })).toHaveFocus());
+    view.rerender(<Content generation={2} ids={[]} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'After tabs' })).toHaveFocus());
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('recovers a removed nested action to its own row, and a removed row to its logical neighbour', async () => {
+    const activate = vi.fn();
+    function Rows({ ids, showAction }: { ids: string[]; showAction: boolean }) {
+      const navigation = useRovingNavigation(ids, 'a', 'vertical', { rowControls: true });
+      return <div {...navigation.groupProps}>
+        <NavigationRows value={navigation.rowProps}>
+          {ids.map(id => <Entry key={id} navigationId={id} onClick={activate} forceHover
+            actions={showAction && <Button onClick={activate}>Action {id}</Button>}>{id}</Entry>)}
+        </NavigationRows>
+      </div>;
+    }
+    const viewFor = (ids: string[], showAction: boolean) => <Dialog open onClose={vi.fn()}>
+      <Rows ids={ids} showAction={showAction} />
+      <button>After rows</button>
+    </Dialog>;
+    const view = render(viewFor(['a', 'b', 'c'], true));
+    const b = screen.getByRole('button', { name: 'b', exact: true });
+    b.focus();
+    screen.getByRole('button', { name: 'Action b' }).focus();
+    view.rerender(viewFor(['a', 'b', 'c'], false));
+    await waitFor(() => expect(b).toHaveFocus());
+    view.rerender(viewFor(['a', 'b', 'c'], true));
+    screen.getByRole('button', { name: 'Action b' }).focus();
+    view.rerender(viewFor(['a', 'c'], true));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'c', exact: true })).toHaveFocus());
+    expect(activate).not.toHaveBeenCalled();
   });
 
   it('recovers a disabled or hidden focused control without executing its action', async () => {

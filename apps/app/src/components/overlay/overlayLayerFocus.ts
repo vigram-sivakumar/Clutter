@@ -1,5 +1,5 @@
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
-import { classifyFocusChange, observeFocusChanges, recoveryNeighbours } from '@shared/interaction/focusNavigation';
+import { captureRovingFocusPosition, classifyFocusChange, isRovingFocusAvailable, observeFocusChanges, rovingRecoveryCandidates, sequentialRecoveryNeighbours } from '@shared/interaction/focusNavigation';
 import {
   activeModal, contains, hasModalOverlay, inModalFamily, interactionLayers,
   isRegisteredPortal, layerForTarget, nearestPortal, ownedElements, surface,
@@ -10,11 +10,24 @@ import {
 // One scoped observation follows the actual focused surface.
 type FocusRepair = 'restored' | 'neighbour' | 'none';
 
+function isRememberedFocusAvailable(entry: OpenOverlay): boolean {
+  const target = entry.lastFocus;
+  if (!target || !contains(entry, target)) return false;
+  const position = entry.rowPosition;
+  return position ? isRovingFocusAvailable(position.root, target, position.id) : isFocusAvailable(target);
+}
+
 function repairFocus(entry: OpenOverlay, allowSurface = true): FocusRepair {
   const root = surface(entry);
   if (!root) return 'none';
   const last = entry.lastFocus;
-  for (const target of [last, ...entry.neighbours]) {
+  const position = entry.rowPosition;
+  // Resolve actual row identities at recovery time, just as ordinary
+  // groups and overlay return do. The modal still owns outside fallback.
+  const rows = position && contains(entry, position.root)
+    ? rovingRecoveryCandidates(position.root, position.id, position.ids).filter(target => target !== position.root)
+    : [];
+  for (const target of [isRememberedFocusAvailable(entry) ? last : null, ...rows, ...entry.neighbours]) {
     if (!target || !contains(entry, target) || !isFocusAvailable(target)) continue;
     target.focus({ preventScroll: true });
     if (target === document.activeElement) return target === last ? 'restored' : 'neighbour';
@@ -38,7 +51,7 @@ export function repairRemainingModalFocus(): FocusRepair {
   // focus memory, including when a key arrives before mutation delivery.
   const observed = observedEntry;
   if (observed?.ready && observed.lastFocus && interactionLayers().includes(observed) &&
-      (!contains(observed, observed.lastFocus) || !isFocusAvailable(observed.lastFocus))) {
+      !isRememberedFocusAvailable(observed)) {
     const recovered = repairFocus(observed, observed === modal);
     if (recovered !== 'none') return recovered;
   }
@@ -81,7 +94,10 @@ export function stopObservingFocus(): void {
 
 function rememberNeighbours(entry: OpenOverlay, target: HTMLElement): void {
   const root = surface(entry);
-  entry.neighbours = root && root !== target ? recoveryNeighbours(root, target, tabStops(root)) : [];
+  const position = captureRovingFocusPosition(target);
+  entry.rowPosition = position && contains(entry, position.root) ? position : undefined;
+  entry.neighbours = root && root !== target
+    ? sequentialRecoveryNeighbours(target, tabStops(root), entry.rowPosition) : [];
 }
 
 function reconcileFocusedControl(entry: OpenOverlay, records: readonly MutationRecord[]): void {
@@ -94,7 +110,7 @@ function reconcileFocusedControl(entry: OpenOverlay, records: readonly MutationR
   if (!entry.ready || !modal.ready) return;
   const last = entry.lastFocus;
   if (!last) return;
-  const change = classifyFocusChange(last, contains(entry, last) && isFocusAvailable(last), records);
+  const change = classifyFocusChange(last, isRememberedFocusAvailable(entry), records);
   if (change === 'retained') {
     rememberNeighbours(entry, last);
     return;
@@ -114,6 +130,7 @@ function reconcileFocusedControl(entry: OpenOverlay, records: readonly MutationR
 function rememberFocus(entry: OpenOverlay, target: HTMLElement): void {
   entry.lastFocus = target;
   if (!hasModalOverlay() || !interactionLayers().includes(entry)) {
+    entry.rowPosition = undefined;
     entry.neighbours = [];
     stopObservingFocus();
     return;

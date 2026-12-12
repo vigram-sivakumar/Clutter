@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import type { RovingFocusPosition } from '@shared/interaction/focusNavigation';
 
 export interface OverlayInteractionOptions {
   open: boolean;
@@ -19,6 +20,7 @@ export interface OverlayInteractionOptions {
 export interface OpenOverlay {
   options: () => OverlayInteractionOptions;
   lastFocus: HTMLElement | null;
+  rowPosition?: RovingFocusPosition;
   neighbours: HTMLElement[];
   ready: boolean;
   // Stable opening relationship, independent of the live positioning anchor.

@@ -74,19 +74,24 @@ export function rovingRecoveryCandidates(root: HTMLElement, id: string | undefin
   ])];
 }
 
-/** A real-focus composite can recover to its other rows (including
- * tabindex=-1) before leaving the group for ordinary sequential controls.
- * The caller retains interaction ownership and validates candidates again
- * when recovery is actually needed. */
-export function recoveryNeighbours(root: HTMLElement, current: HTMLElement,
-  stops: readonly HTMLElement[]): HTMLElement[] {
-  const group = current.closest<HTMLElement>(GROUP);
-  if (!group || !root.contains(group) || !ownedRovingItem(group, current)) {
-    return focusNeighbours(stops, current);
-  }
-  const entry = stops.find(stop => ownedRovingItem(group, stop));
-  const outside = entry ? focusNeighbours(stops, entry).filter(stop => !ownedRovingItem(group, stop)) : [];
-  return [...focusNeighbours(rovingItems(group), current), ...outside];
+/** Availability includes identity: a reused DOM node is not necessarily
+ * still the same logical row. A parked group is its own focus target. */
+export function isRovingFocusAvailable(root: HTMLElement, target: HTMLElement, id: string | undefined): boolean {
+  if (!isFocusAvailable(target)) return false;
+  if (target === root) return id === undefined;
+  const row = ownedRovingRow(root, target);
+  return !!row && row.dataset.rovingNavigationItem === id && isFocusAvailable(row);
+}
+
+/** Ordinary controls outside a remembered row group are the modal's
+ * fallback after resolving the group's live identities. Never include
+ * another nested control of the lost row as an outside neighbour. */
+export function sequentialRecoveryNeighbours(current: HTMLElement,
+  stops: readonly HTMLElement[], position?: RovingFocusPosition): HTMLElement[] {
+  if (!position) return focusNeighbours(stops, current);
+  const { root } = position;
+  const entry = stops.includes(current) ? current : stops.find(stop => ownedRovingRow(root, stop));
+  return entry ? focusNeighbours(stops, entry).filter(stop => !root.contains(stop)) : [];
 }
 
 /** BODY/documentElement can be the browser's neutral focus after loss. */
