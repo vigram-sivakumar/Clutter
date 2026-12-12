@@ -13,8 +13,24 @@ export function rovingItems(root: HTMLElement): HTMLElement[] {
     .filter(item => ownedRovingItem(root, item) && isFocusAvailable(item));
 }
 
+export type LinearNavigationKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
+
+/** One ordered projection, with symmetric neutral entry and wrapping.
+ * The caller decides which items are eligible and whether to focus a
+ * real element or update an active descendant. */
+export function linearDestination<T>(
+  items: readonly T[], current: T | undefined, key: LinearNavigationKey
+): T | undefined {
+  if (!items.length) return undefined;
+  if (key === 'Home') return items[0];
+  if (key === 'End') return items[items.length - 1];
+  const index = current === undefined ? -1 : items.indexOf(current);
+  if (index < 0) return key === 'ArrowUp' ? items[items.length - 1] : items[0];
+  return items[(index + (key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+}
+
 /** Remember identities, not a numerical index into a later projection. */
-export function focusNeighbours(items: readonly HTMLElement[], current: HTMLElement): HTMLElement[] {
+export function focusNeighbours<T>(items: readonly T[], current: T): T[] {
   const index = items.indexOf(current);
   if (index < 0) return [];
   return [...items.slice(index + 1), ...items.slice(0, index).reverse()];

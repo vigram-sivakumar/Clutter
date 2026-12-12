@@ -437,6 +437,7 @@ function SearchOverlayContent({
 
       <div
         className="search-overlay__list"
+        {...keyboard.listProps}
         ref={listRef}
         role="menu"
         aria-label="Search results"

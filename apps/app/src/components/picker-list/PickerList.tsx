@@ -265,6 +265,7 @@ export function PickerList({
 
       <div
         className="picker-list__list"
+        {...keyboard.listProps}
         ref={listRef}
         onScroll={updateCanScrollDown}
         data-can-scroll-down={canScrollDown || undefined}

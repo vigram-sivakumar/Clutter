@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
-import { ownedRovingItem, rovingItems } from './focusNavigation';
+import { linearDestination, ownedRovingItem, rovingItems, type LinearNavigationKey } from './focusNavigation';
 import { isComposingKey } from './keyboardEvent';
 
 /**
@@ -40,9 +40,7 @@ export function useRovingNavigation(ids: readonly string[], selectedId: string) 
     if (index < 0 || items.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-      : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
+    linearDestination(items, current, event.key as LinearNavigationKey)?.focus();
   }
 
   return {

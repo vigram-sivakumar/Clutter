@@ -26,10 +26,11 @@ function Harness({
   preferredActiveId?: string | null;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const { activeId, handleKeyDown } = useMenuKeyboard(menuRef, { preferredActiveId });
+  const { activeId, handleKeyDown, listProps } = useMenuKeyboard(menuRef, { preferredActiveId });
 
   return (
     <div
+      {...listProps}
       ref={menuRef}
       role="menu"
       tabIndex={0}

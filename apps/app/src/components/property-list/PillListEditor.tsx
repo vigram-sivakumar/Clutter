@@ -189,6 +189,7 @@ export function PillListEditor({
       >
         <MenuContext.Provider value={keyboard}>
           <div
+            {...keyboard.listProps}
             ref={listRef}
             role="menu"
             className="menu menu--small pill-list-editor__suggestions"

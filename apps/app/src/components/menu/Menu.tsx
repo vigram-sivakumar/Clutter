@@ -65,7 +65,10 @@ export function Menu({
   const preference = !autoFocus ? preferredActiveId
     : initialActive === 'auto' && openedByKeyboard.current ? preferredActiveId ?? null
     : undefined;
-  const keyboard = useMenuKeyboard(menuRef, { onArrowRight, onArrowLeft, preferredActiveId: preference });
+  const keyboard = useMenuKeyboard(menuRef, {
+    onArrowRight, onArrowLeft, preferredActiveId: preference,
+    reconciliation: autoFocus ? 'retain' : 'prefer',
+  });
 
   useEffect(() => {
     if (autoFocus) {
@@ -82,6 +85,7 @@ export function Menu({
     <MenuContext.Provider value={keyboard}>
       <div
         {...props}
+        {...keyboard.listProps}
         ref={menuRef}
         role="menu"
         className={['menu', `menu--${size}`, className].filter(Boolean).join(' ')}

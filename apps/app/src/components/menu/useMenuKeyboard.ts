@@ -1,271 +1,137 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { focusNeighbours, linearDestination } from '@shared/interaction/focusNavigation';
 
-const MENU_ITEM_SELECTOR = '[role="menuitem"]';
-
-function findNextEnabledItem(
-  items: HTMLElement[],
-  startIndex: number
-): HTMLElement | undefined {
-  for (let i = 1; i <= items.length; i++) {
-    const item = items[(startIndex + i) % items.length];
-    if (item?.getAttribute('aria-disabled') !== 'true') {
-      return item;
-    }
-  }
-}
-
-function findPreviousEnabledItem(
-  items: HTMLElement[],
-  startIndex: number
-): HTMLElement | undefined {
-  for (let i = 1; i <= items.length; i++) {
-    const item = items[(startIndex - i + items.length) % items.length];
-    if (item?.getAttribute('aria-disabled') !== 'true') {
-      return item;
-    }
-  }
-}
-
-function findFirstEnabledItem(items: HTMLElement[]): HTMLElement | undefined {
-  return findNextEnabledItem(items, -1);
-}
-
-function findLastEnabledItem(items: HTMLElement[]): HTMLElement | undefined {
-  return findPreviousEnabledItem(items, 0);
-}
+const LIST = '[data-active-navigation]';
+const ITEM = '[role="menuitem"]';
 
 interface UseMenuKeyboardOptions {
-  /**
-   * ArrowRight has no meaning to a plain roving menu — only a caller that
-   * knows about submenus (OverflowMenu) supplies this, to open one when the
-   * currently active item owns one. Receiving the raw `activeId` (rather
-   * than this hook trying to resolve "which item") keeps this hook itself
-   * ignorant of submenus entirely.
-   */
   onArrowRight?: (activeId: string | undefined) => void;
-  /**
-   * ArrowLeft, symmetrically, closes a submenu and hands keyboard ownership
-   * back to its parent menu — again, only ever supplied by a submenu's own
-   * Menu instance.
-   */
   onArrowLeft?: () => void;
-  /**
-   * Keeps the active item resolved to this id whenever it's among the
-   * currently navigable (non-`aria-disabled`) items, falling back to the
-   * first navigable item otherwise, or clearing entirely when there are
-   * none — recomputed automatically whenever the navigable item *set*
-   * itself changes (e.g. a caller re-filtering a searchable list), never
-   * on every render and never overriding an in-progress Arrow-key/hover
-   * navigation within a set that hasn't changed. See this hook's own
-   * internal effect for exactly how "changed" is detected.
-   *
-   * Omitting this option starts neutral: only an explicit Arrow key or
-   * caller setActiveId chooses a row. If that row disappears or becomes
-   * disabled, clear the stale reference rather than imply a choice.
-   *
-   * Pass `null` (not just omitting the option) to opt in with "no current
-   * preference" — e.g. an unrecognized selection — which still resolves
-   * to the first navigable item rather than leaving `activeId` untouched.
-   * `undefined` and `null` are deliberately distinct: `undefined` means
-   * "no implicit preference," `null` means "prefer the first eligible
-   * item without a specific current id."
-   *
-   * Deliberately generic — this hook has no notion of what "preferred"
-   * means to any particular caller (a selected language, a currently-open
-   * folder, ...); it only ever compares plain DOM element ids.
-   */
+  /** Undefined starts neutral, null prefers first, a string prefers that
+   * item when available. Filtered results re-resolve on projection change. */
   preferredActiveId?: string | null;
+  /** Ordinary menus retain a surviving active identity across updates;
+   * input-driven results retain the existing live preference policy. */
+  reconciliation?: 'retain' | 'prefer';
 }
 
-interface UseMenuKeyboardResult {
-  activeId?: string;
-  setActiveId: (id: string | undefined) => void;
-  handleKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-  /** Input keeps text-editing keys; only plain arrows and Enter address results. */
-  handleInputKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean;
+interface Projection {
+  ids: string[];
+  preference: string | null | undefined;
+  policy: 'retain' | 'prefer';
 }
 
 export function useMenuKeyboard(
   menuRef: RefObject<HTMLDivElement | null>,
-  { onArrowRight, onArrowLeft, preferredActiveId }: UseMenuKeyboardOptions = {}
-): UseMenuKeyboardResult {
-  const [activeId, setActiveId] = useState<string>();
-
-  const getMenuItems = useCallback(() => {
-    return Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR) ?? []
-    );
+  { onArrowRight, onArrowLeft, preferredActiveId, reconciliation = 'prefer' }: UseMenuKeyboardOptions = {}
+) {
+  const [activeId, updateActiveId] = useState<string>();
+  const projection = useRef<Projection | undefined>(undefined);
+  const getItems = useCallback(() => {
+    const root = menuRef.current;
+    return root ? Array.from(root.querySelectorAll<HTMLElement>(ITEM))
+      .filter(item => item.id && item.closest(LIST) === root && isFocusAvailable(item)) : [];
   }, [menuRef]);
 
-  // Resolves `preferredActiveId` against the *navigable* (non-disabled)
-  // item set — recomputed after every render, but only ever acts when
-  // that set (or `preferredActiveId` itself) has genuinely changed since
-  // the last time this ran, tracked via `resolutionKeyRef`. This is what
-  // makes it safe to run unconditionally on every render (no dependency
-  // array): a render caused by the user's own Arrow-key/hover navigation
-  // doesn't change the navigable id set, so the key comparison below
-  // bails out immediately and never stomps on that navigation — only a
-  // render that actually adds/removes/reorders navigable items (a caller
-  // re-filtering a searchable list) or changes `preferredActiveId` itself
-  // triggers a real re-resolution. With no preference, only discard
-  // invalid references; do not choose a replacement implicitly.
-  const resolutionKeyRef = useRef<string | null>(null);
+  const setActiveId = useCallback((id: string | undefined) => {
+    if (id === undefined || getItems().some(item => item.id === id)) updateActiveId(id);
+  }, [getItems]);
+
+  // Reconcile after the overlay's layout registration and portal attachment.
+  // A newly mounted child can otherwise be measured before its layer is eligible.
   useEffect(() => {
-    const navigableItems = getMenuItems().filter(
-      (item) => item.getAttribute('aria-disabled') !== 'true'
-    );
-    if (preferredActiveId === undefined) {
-      // Explicit-only inputs must not acquire an implicit choice, but
-      // neither may a removed/disabled id remain their active descendant.
-      resolutionKeyRef.current = null;
-      if (activeId && !navigableItems.some(item => item.id === activeId)) setActiveId(undefined);
-      return;
-    }
-    // A space can't appear in a real DOM id, so joining ids with it
-    // and appending the preferred value can't collide across different
-    // item-id/preferred-value splits.
-    const resolutionKey =
-      navigableItems.map((item) => item.id).join(' ') + '|' + String(preferredActiveId);
-    if (resolutionKey === resolutionKeyRef.current) {
-      return;
-    }
-    resolutionKeyRef.current = resolutionKey;
+    const root = menuRef.current;
+    function reconcile() {
+      // A temporarily suspended layer is not an empty list. Its own
+      // active identity remains meaningful when interaction resumes.
+      if (root && !isFocusAvailable(root)) return;
+      const ids = getItems().map(item => item.id);
+      const previous = projection.current;
+      const preferenceChanged = !previous || previous.preference !== preferredActiveId ||
+        previous.policy !== reconciliation;
+      const changed = !previous || ids.length !== previous.ids.length ||
+        ids.some((id, index) => id !== previous.ids[index]);
+      projection.current = { ids, preference: preferredActiveId, policy: reconciliation };
+      const preferred = preferredActiveId === undefined ? undefined
+        : preferredActiveId !== null && ids.includes(preferredActiveId) ? preferredActiveId : ids[0];
 
-    const firstNavigableItem = navigableItems[0];
-    if (!firstNavigableItem) {
-      setActiveId(undefined);
-      return;
+      // Reconciliation is not activation, selection, or a focus transfer.
+      // A functional update respects a newer explicit navigation update.
+      if (!preferenceChanged && !changed && (!activeId || ids.includes(activeId))) return;
+      updateActiveId(current => {
+        if (preferenceChanged) return preferredActiveId !== undefined
+          ? preferred : current && ids.includes(current) ? current : undefined;
+        if (reconciliation === 'prefer') {
+          if (preferredActiveId !== undefined && changed) return preferred;
+          return current && ids.includes(current) ? current : undefined;
+        }
+        if (current && ids.includes(current)) return current;
+        if (current) {
+          return focusNeighbours(previous?.ids ?? [], current).find(id => ids.includes(id)) ?? ids[0];
+        }
+        // A neutral pointer opening remains neutral. If a keyboard-opened
+        // menu initially had no eligible rows, use its entry preference
+        // when rows first become available.
+        return previous?.ids.length === 0 ? preferred : undefined;
+      });
     }
-
-    const preferredIsNavigable =
-      preferredActiveId !== null && navigableItems.some((item) => item.id === preferredActiveId);
-    setActiveId(preferredIsNavigable ? preferredActiveId! : firstNavigableItem.id);
+    reconcile();
+    if (!root) return;
+    // Observe only the owned list, not the document. A child can change
+    // visibility/availability independently of its parent's React render.
+    const observer = new MutationObserver(reconcile);
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden', 'disabled', 'aria-disabled', 'inert', 'class', 'style'],
+    });
+    return () => observer.disconnect();
   });
 
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
-      const items = getMenuItems();
-
-      if (items.length === 0) {
+  const handleKeyDown = useCallback((event: KeyboardEvent<HTMLElement>) => {
+    const items = getItems();
+    const current = items.find(item => item.id === activeId);
+    function consume() {
+      event.preventDefault();
+      // React portal ancestry is not DOM interaction ownership.
+      event.stopPropagation();
+    }
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+      case 'Home':
+      case 'End':
+        if (!items.length) return;
+        consume();
+        updateActiveId(linearDestination(items, current, event.key)?.id);
         return;
-      }
-
-      // Every handled key stops here rather than bubbling further — a
-      // submenu's Menu is a React *descendant* of its parent Menu (nested
-      // JSX), even though Overlay portals each one to a separate spot in
-      // the real DOM. React replays synthetic events along that React
-      // (fiber) ancestry regardless of DOM placement, so without this a
-      // single keypress handled by an inner Menu would also reach the
-      // outer Menu's own handleKeyDown and move its activeId at the same
-      // time — the "both menus react to one keystroke" bug. Each Menu
-      // instance owns the keys it consumes; only Escape (handled by
-      // useEscape, a raw document listener, not React's synthetic system)
-      // has its own separate nesting fix.
-      switch (event.key) {
-        case 'ArrowDown': {
-          event.preventDefault();
-          event.stopPropagation();
-
-          if (!activeId) {
-            const firstEnabledItem = findFirstEnabledItem(items);
-            if (firstEnabledItem) {
-              setActiveId(firstEnabledItem.id);
-            }
-            return;
-          }
-          const currentIndex = items.findIndex((item) => item.id === activeId);
-          const nextItem = findNextEnabledItem(items, currentIndex);
-          if (nextItem) {
-            setActiveId(nextItem.id);
-          }
-          return;
+      case 'Enter':
+      case ' ':
+        if (!items.length) return;
+        consume();
+        current?.click();
+        return;
+      case 'ArrowRight':
+        if (onArrowRight && items.length) {
+          consume();
+          onArrowRight(current?.id);
         }
-
-        case 'ArrowUp': {
-          event.preventDefault();
-          event.stopPropagation();
-
-          if (!activeId) {
-            const lastEnabledItem = findLastEnabledItem(items);
-            if (lastEnabledItem) {
-              setActiveId(lastEnabledItem.id);
-            }
-            return;
-          }
-          const currentIndex = items.findIndex((item) => item.id === activeId);
-          const previousItem = findPreviousEnabledItem(items, currentIndex);
-          if (previousItem) {
-            setActiveId(previousItem.id);
-          }
-          return;
+        return;
+      case 'ArrowLeft':
+        // Returning from a submenu is valid even if all its rows vanish.
+        if (onArrowLeft) {
+          consume();
+          onArrowLeft();
         }
-
-        case 'Home': {
-          event.preventDefault();
-          event.stopPropagation();
-
-          const firstEnabledItem = findFirstEnabledItem(items);
-          if (firstEnabledItem) {
-            setActiveId(firstEnabledItem.id);
-          }
-          return;
-        }
-
-        case 'End': {
-          event.preventDefault();
-          event.stopPropagation();
-
-          const lastEnabledItem = findLastEnabledItem(items);
-          if (lastEnabledItem) {
-            setActiveId(lastEnabledItem.id);
-          }
-          return;
-        }
-
-        case 'Enter':
-        case ' ': {
-          event.preventDefault();
-          event.stopPropagation();
-
-          if (!activeId) {
-            return;
-          }
-
-          const activeItem = items.find((item) => item.id === activeId);
-
-          if (activeItem?.getAttribute('aria-disabled') !== 'true') {
-            activeItem?.click();
-          }
-
-          return;
-        }
-
-        case 'ArrowRight': {
-          if (onArrowRight) {
-            event.preventDefault();
-            event.stopPropagation();
-            onArrowRight(activeId);
-          }
-          return;
-        }
-
-        case 'ArrowLeft': {
-          if (onArrowLeft) {
-            event.preventDefault();
-            event.stopPropagation();
-            onArrowLeft();
-          }
-          return;
-        }
-
-        default:
-          return;
-      }
-    },
-    [activeId, getMenuItems, onArrowRight, onArrowLeft]
-  );
+        return;
+      default:
+        return;
+    }
+  }, [activeId, getItems, onArrowLeft, onArrowRight]);
 
   const handleInputKeyDown = useCallback((event: KeyboardEvent<HTMLElement>): boolean => {
     if (!allowsInputCommand(event)) return false;
@@ -275,6 +141,8 @@ export function useMenuKeyboard(
   }, [handleKeyDown]);
 
   return {
+    // The actual list boundary is independent of its presentation role.
+    listProps: { 'data-active-navigation': '' },
     activeId,
     setActiveId,
     handleKeyDown,

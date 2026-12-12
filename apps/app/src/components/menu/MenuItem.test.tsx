@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { trackInputModality } from '@shared/interaction/inputModality';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -118,6 +119,82 @@ describe('Menu semantic defaults', () => {
     expect(menu).toHaveAttribute('aria-activedescendant', rows[3]!.id);
     fireEvent.keyDown(menu, { key: 'Enter' });
     expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('preserves a surviving active action on reorder, then recovers next, previous and empty without activating', () => {
+    enterByKeyboard();
+    const activate = vi.fn();
+    function Actions({ ids, disabled = [] }: { ids: string[]; disabled?: string[] }) {
+      return <Menu>{ids.map(id => <MenuItem id={id} key={id}
+        disabled={disabled.includes(id)} onClick={() => activate(id)}>{id}</MenuItem>)}</Menu>;
+    }
+    const view = render(<Actions ids={['a', 'b', 'c', 'd']} />);
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(menu).toHaveAttribute('aria-activedescendant', 'b');
+    view.rerender(<Actions ids={['d', 'b', 'c', 'a']} />);
+    expect(menu).toHaveAttribute('aria-activedescendant', 'b');
+    view.rerender(<Actions ids={['d', 'c', 'a']} />);
+    expect(menu).toHaveAttribute('aria-activedescendant', 'c');
+    view.rerender(<Actions ids={['d', 'c', 'a']} disabled={['c', 'a']} />);
+    expect(menu).toHaveAttribute('aria-activedescendant', 'd');
+    view.rerender(<Actions ids={[]} />);
+    expect(menu).not.toHaveAttribute('aria-activedescendant');
+    expect(menu).toHaveFocus();
+    expect(activate).not.toHaveBeenCalled();
+    view.rerender(<Actions ids={['new']} />);
+    expect(menu).toHaveAttribute('aria-activedescendant', 'new');
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(activate).toHaveBeenCalledExactlyOnceWith('new');
+  });
+
+  it('never traverses hidden, inert or independently owned descendant rows', () => {
+    enterByKeyboard();
+    const activate = vi.fn();
+    render(<Menu>
+      <MenuItem id="first" onClick={activate}>First</MenuItem>
+      <div hidden><MenuItem id="hidden" onClick={activate}>Hidden</MenuItem></div>
+      <div style={{ display: 'none' }}><MenuItem id="css" onClick={activate}>CSS hidden</MenuItem></div>
+      <div ref={node => { node?.setAttribute('inert', ''); }}><MenuItem id="inert" onClick={activate}>Inert</MenuItem></div>
+      <div data-active-navigation="" role="menu">
+        <MenuItem id="nested" onClick={activate}>Nested</MenuItem>
+      </div>
+      <MenuItem id="last" onClick={activate}>Last</MenuItem>
+    </Menu>);
+    const menu = screen.getAllByRole('menu')[0]!;
+    expect(menu).toHaveAttribute('aria-activedescendant', 'first');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(menu).toHaveAttribute('aria-activedescendant', 'last');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(menu).toHaveAttribute('aria-activedescendant', 'first');
+    expect(activate).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'End' });
+    expect(menu).toHaveAttribute('aria-activedescendant', 'last');
+    fireEvent.mouseEnter(screen.getByRole('menuitem', { name: 'Nested' }));
+    expect(menu).toHaveAttribute('aria-activedescendant', 'last');
+  });
+
+  it('recovers an independently hidden active row without a keypress or parent render', async () => {
+    enterByKeyboard();
+    const activate = vi.fn();
+    let hide: (() => void) | undefined;
+    function IndependentAction() {
+      const [hidden, setHidden] = useState(false);
+      hide = () => setHidden(true);
+      return <div hidden={hidden}><MenuItem id="independent" onClick={activate}>Independent</MenuItem></div>;
+    }
+    render(<Menu>
+      <MenuItem id="first" onClick={activate}>First</MenuItem>
+      <IndependentAction />
+      <MenuItem id="last" onClick={activate}>Last</MenuItem>
+    </Menu>);
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(menu).toHaveAttribute('aria-activedescendant', 'independent');
+    act(() => hide?.());
+    await waitFor(() => expect(menu).toHaveAttribute('aria-activedescendant', 'last'));
+    expect(menu).toHaveFocus();
+    expect(activate).not.toHaveBeenCalled();
   });
 
   it('retains pointer-neutral and deliberately neutral automatic entry', () => {
