@@ -3,12 +3,14 @@
  * Bind the scope at open time so a trigger rebuilt by a document edit
  * cannot transfer an existing menu to another editor.
  */
+import { nearestPortal } from './overlayLayers';
+
 const scopes = new Map<HTMLElement, HTMLElement>();
 const listeners = new Set<(owner: HTMLElement) => void>();
 
 export function overlayFocusScopeForTarget(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
-  const portal = target.closest<HTMLElement>('.overlay');
+  const portal = nearestPortal(target);
   if (portal) return scopes.get(portal) ?? null;
   const owner = target.closest<HTMLElement>('[data-overlay-focus-scope]');
   // A passive nested editor is a different interaction surface even
@@ -18,7 +20,7 @@ export function overlayFocusScopeForTarget(target: EventTarget | null): HTMLElem
 }
 
 export function targetInOwnedOverlay(target: EventTarget | null, owner: HTMLElement): boolean {
-  return target instanceof Element && !!target.closest('.overlay') &&
+  return target instanceof Element && !!nearestPortal(target) &&
     overlayFocusScopeForTarget(target) === owner;
 }
 

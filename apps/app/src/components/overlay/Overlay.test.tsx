@@ -23,6 +23,8 @@ import {
 } from 'vitest';
 
 import { Overlay } from './Overlay';
+import { hasOpenOverlay } from './hooks/useEscape';
+import { hasOwnedOverlayFocusScope, overlayFocusScopeForTarget } from './overlayFocusScope';
 import { Menu } from '../menu/Menu';
 import type { OverlayAlignment, OverlayScrim, OverlaySide } from './Overlay.types';
 
@@ -1002,6 +1004,45 @@ describe('Overlay — a right-click while open dismisses it', () => {
   });
 });
 
+
+describe('Overlay — layer and editor-scope lifecycle', () => {
+  it('keeps the opening editor scope across geometry retargeting and releases both lifetimes on close', () => {
+    function Fixture() {
+      const first = useRef<HTMLButtonElement>(null);
+      const second = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      const [retargeted, setRetargeted] = useState(false);
+      return <>
+        <div data-overlay-focus-scope="" data-testid="first-scope">
+          <button ref={first} onClick={() => setOpen(true)}>Open owned menu</button>
+        </div>
+        <div data-overlay-focus-scope="" data-testid="second-scope">
+          <button ref={second}>Other scope</button>
+        </div>
+        <Overlay open={open} anchorRef={retargeted ? second : first} onClose={() => setOpen(false)}>
+          <Menu><button onClick={() => setRetargeted(true)}>Retarget menu</button></Menu>
+        </Overlay>
+      </>;
+    }
+    render(<Fixture />);
+    const first = screen.getByTestId('first-scope');
+    const second = screen.getByTestId('second-scope');
+    fireEvent.click(screen.getByText('Open owned menu'));
+    const menu = screen.getByRole('menu');
+    expect(hasOpenOverlay()).toBe(true);
+    expect(overlayFocusScopeForTarget(menu)).toBe(first);
+    expect(hasOwnedOverlayFocusScope(first)).toBe(true);
+    fireEvent.click(screen.getByText('Retarget menu'));
+    expect(screen.getByRole('menu')).toBe(menu);
+    expect(overlayFocusScopeForTarget(menu)).toBe(first);
+    expect(hasOwnedOverlayFocusScope(second)).toBe(false);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(menu.isConnected).toBe(false);
+    expect(hasOpenOverlay()).toBe(false);
+    expect(hasOwnedOverlayFocusScope(first)).toBe(false);
+    expect(hasOwnedOverlayFocusScope(second)).toBe(false);
+  });
+});
 
 describe('Overlay — stable opening interaction ownership', () => {
   function RetargetingMenu({ initiallyOwned, onParentClose, onChildClose }: {
