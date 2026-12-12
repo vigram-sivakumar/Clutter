@@ -35,6 +35,18 @@ const itemLabels = () => screen.getAllByRole('menuitem').map((item) => item.text
 const customTypeLabels = ['Text', 'Date', 'URL', 'Number', 'Boolean', 'Multi-select'];
 
 describe('AddPropertyMenu — one picker', () => {
+  it('uses its first available creation action on keyboard entry, without adding anything until Enter', () => {
+    fireEvent.keyDown(document, { key: 'Enter' });
+    const { onAddCustomProperty, onAddSystemProperty } = renderMenu({ systemProperties: [created] });
+    const menu = screen.getByRole('menu', { name: 'Add properties' });
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Created' }).id);
+    expect(onAddSystemProperty).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(onAddSystemProperty).toHaveBeenCalledExactlyOnceWith('created');
+    expect(onAddCustomProperty).not.toHaveBeenCalled();
+  });
+
   it('is a menu of every custom type, in the registry order and with the registry labels', () => {
     renderMenu();
 

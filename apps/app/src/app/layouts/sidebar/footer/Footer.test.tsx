@@ -444,3 +444,21 @@ describe('Footer space selector: a space whose folder is missing', () => {
     expect(rows[2]!.querySelector('.space__badge')).toBeNull();
   });
 });
+
+
+describe('Footer Help keyboard entry', () => {
+  it('starts at Keyboard shortcuts without opening a dialog until activation', () => {
+    renderFooter({});
+    const trigger = screen.getByRole('button', { name: 'Help' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Keyboard shortcuts' }).id);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+});

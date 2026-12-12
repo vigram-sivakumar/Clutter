@@ -48,6 +48,7 @@ function renderMenu(
     /** A hand-made view, for a shape no definition produces. */
     view?: ResolvedCollectionView;
     resetView?: { enabled: boolean; onReset: () => void };
+    keyboard?: boolean;
   } = {}
 ) {
   const onLayoutChange = vi.fn();
@@ -73,7 +74,11 @@ function renderMenu(
     />
   );
   const trigger = utils.getByRole('button', { name: 'View options' });
-  fireEvent.click(trigger!);
+  if (overrides.keyboard) {
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+  } else fireEvent.pointerDown(trigger);
+  fireEvent.click(trigger);
   return { ...utils, onLayoutChange, onPropertyChange, onSortChange };
 }
 
@@ -97,6 +102,65 @@ const sortLabels = () => {
   fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
   return labels;
 };
+
+describe('CollectionViewMenu — keyboard entry', () => {
+  it('starts a mixed root at its first action and the sort view at the explicit choice', () => {
+    const { getByRole, onSortChange, onLayoutChange } = renderMenu({
+      layout: 'table', sort: { property: 'created', direction: 'down' }, keyboard: true,
+    });
+    const root = getByRole('menu');
+    expect(root).toHaveFocus();
+    expect(root).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'List' }).id);
+    fireEvent.keyDown(root, { key: 'End' });
+    expect(root).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Sort by' }).id);
+    fireEvent.keyDown(root, { key: 'Enter' });
+    const panel = getByRole('menu');
+    const created = getByRole('menuitem', { name: /Created/ });
+    expect(panel).toHaveFocus();
+    expect(panel).toHaveAttribute('aria-activedescendant', created.id);
+    expect(created).toHaveAttribute('aria-current', 'true');
+    expect(onSortChange).not.toHaveBeenCalled();
+    expect(onLayoutChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(panel, { key: 'Enter' });
+    expect(onSortChange).toHaveBeenCalledExactlyOnceWith({ property: 'created', direction: 'up' });
+    expect(panel).toBeInTheDocument();
+    fireEvent.keyDown(panel, { key: 'ArrowLeft' });
+    const returned = getByRole('menu');
+    expect(returned).toHaveFocus();
+    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'List' }).id);
+    expect(onLayoutChange).not.toHaveBeenCalled();
+  });
+
+  it('uses the first enabled property toggle and preserves neutral pointer reopen', () => {
+    const { getByRole, onPropertyChange } = renderMenu({ keyboard: true });
+    const root = getByRole('menu');
+    const properties = getByRole('menuitem', { name: 'Properties' });
+    for (let i = 0; i < 8 && root.getAttribute('aria-activedescendant') !== properties.id; i++) {
+      fireEvent.keyDown(root, { key: 'ArrowDown' });
+    }
+    expect(root).toHaveAttribute('aria-activedescendant', properties.id);
+    fireEvent.keyDown(root, { key: 'Enter' });
+    const panel = getByRole('menu');
+    expect(panel).toHaveFocus();
+    expect(getByRole('menuitem', { name: 'Name' })).toHaveAttribute('aria-disabled', 'true');
+    expect(panel).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Description' }).id);
+    expect(onPropertyChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    const trigger = getByRole('button', { name: 'View options' });
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    expect(getByRole('menu')).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('falls back to the first sort option when no explicit sort exists', () => {
+    const { getByRole, onSortChange } = renderMenu({ keyboard: true });
+    const root = getByRole('menu');
+    fireEvent.keyDown(root, { key: 'End' });
+    fireEvent.keyDown(root, { key: 'Enter' });
+    expect(getByRole('menu')).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Name' }).id);
+    expect(onSortChange).not.toHaveBeenCalled();
+  });
+});
 
 describe('CollectionViewMenu — root view', () => {
   it('shows Group by and Sort by sections for Tasks, with no Display, Layout or Properties controls', () => {

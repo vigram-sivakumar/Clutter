@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
 import './CollectionHeaderAction.css';
 import { Overlay } from '@components/overlay/Overlay';
@@ -74,8 +74,10 @@ type ConfigureMenuView = 'root' | 'properties' | 'sort';
  * Unlike the fenced-code language view, there's no search input here, so
  * none of that file's focus-juggling (`autoFocus={view === 'actions'}`,
  * a `Search` ref, `aria-activedescendant` mirrored onto it) applies —
- * `Menu`'s own default focus/keyboard handling already covers a plain
- * list of `MenuItem`s in all views unchanged.
+ * `Menu` owns focus and active-item navigation in all views. The existing
+ * panel identity scopes a fresh Menu instance; mixed root and independent
+ * property toggles start at the first available item on keyboard entry,
+ * while the sort choice prefers the current explicit sort.
  *
  * The rows themselves are never decided here. The root view's Layout rows are
  * `view.layouts`, Properties is `view.available` (with the layout's required ones locked)
@@ -89,6 +91,11 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<ConfigureMenuView>('root');
   const anchorRef = useRef<HTMLButtonElement>(null);
+  const idScope = useId();
+  const sortId = (key: string) => `${idScope}-sort-${key}`;
+  const currentSortKey = levelSort ? effectiveSidebarSort(levelSort.sort).key : view.explicitSort?.property;
+  const preferredActiveId = panel === 'sort' && currentSortKey !== undefined
+    ? sortId(currentSortKey) : null;
 
   // Every fresh open must start on the root view — CollectionViewMenu
   // itself never unmounts between opens (only its Overlay does), so
@@ -126,7 +133,8 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
         side="bottom"
         alignment="end"
       >
-        <Menu size="medium">
+        <Menu key={panel} size="medium" preferredActiveId={preferredActiveId}
+          onArrowLeft={panel === 'root' ? undefined : () => setPanel('root')}>
           {panel === 'root' ? (
             <>
               {view.layouts.length > 1 && (
@@ -241,6 +249,8 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                       return (
                         <MenuItem
                           key={key}
+                          id={sortId(key)}
+                          aria-current={isActive || undefined}
                           leading={isActive ? <AppIcon icon="tick" /> : <span className="app-icon" />}
                           trailing={
                             isActive && key !== 'manual' && key !== 'kind'
@@ -262,6 +272,8 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                     return (
                       <MenuItem
                         key={key}
+                        id={sortId(key)}
+                        aria-current={isActive || undefined}
                         leading={
                           isActive ? (
                             <AppIcon icon="tick" />

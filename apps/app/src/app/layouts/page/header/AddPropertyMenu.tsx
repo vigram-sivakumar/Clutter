@@ -50,6 +50,7 @@ export function AddPropertyMenu({
   return (
     <Menu
       size="medium"
+      preferredActiveId={null}
       aria-label="Add properties"
       className="add-property-menu"
     >

@@ -76,6 +76,22 @@ describe('Controls Search launcher', () => {
 });
 
 describe('Controls creation launcher', () => {
+  it('starts keyboard entry at Note and dispatches only the explicitly activated action', () => {
+    const handlers = renderControls();
+    const trigger = screen.getByRole('button', { name: 'Create' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Note' }).id);
+    expect(handlers.onNewNote).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(handlers.onNewNote).toHaveBeenCalledTimes(1);
+    expect(handlers.onNewFolder).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('uses the existing notePencil icon and no separate immediate-create button', () => {
     renderControls();
     const create = screen.getByRole('button', { name: 'Create' });
