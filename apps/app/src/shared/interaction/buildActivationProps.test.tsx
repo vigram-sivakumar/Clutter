@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildActivationProps, type ActivationOptions } from './buildActivationProps';
@@ -18,6 +19,10 @@ function Target(options: ActivationOptions<HTMLDivElement>) {
       <span role="button" tabIndex={0} data-testid="nested-role">
         role
       </span>
+      <span role="menuitem" tabIndex={-1} data-testid="nested-menu">menu</span>
+      <div contentEditable suppressContentEditableWarning data-testid="nested-editor">text</div>
+      <label data-testid="nested-label">Label<input /></label>
+      {createPortal(<span data-testid="portal-content">Outside row DOM</span>, document.body)}
     </div>
   );
 }
@@ -86,6 +91,53 @@ describe('buildActivationProps', () => {
 
     const notPrevented = fireEvent.keyDown(screen.getByTestId('target'), { key: ' ' });
     expect(notPrevented).toBe(false);
+  });
+
+  it('does not activate for composing, already claimed, modified or repeated keys', () => {
+    const onActivate = vi.fn();
+    render(<Target onActivate={onActivate} />);
+    const target = screen.getByTestId('target');
+    for (const key of ['Enter', ' ']) {
+      for (const extra of [{ isComposing: true }, { altKey: true },
+        { ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
+        expect(fireEvent.keyDown(target, { key, ...extra })).toBe(true);
+      }
+      const legacyComposition = createEvent.keyDown(target, { key });
+      Object.defineProperty(legacyComposition, 'keyCode', { value: 229 });
+      expect(fireEvent(target, legacyComposition)).toBe(true);
+      expect(fireEvent.keyDown(target, { key, repeat: true })).toBe(false);
+    }
+    const claim = (event: Event) => event.preventDefault();
+    target.addEventListener('keydown', claim);
+    fireEvent.keyDown(target, { key: 'Enter' });
+    target.removeEventListener('keydown', claim);
+    expect(onActivate).not.toHaveBeenCalled();
+    fireEvent.keyDown(target, { key: 'Enter' });
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps nested semantic controls, editable content and portaled DOM outside row activation', () => {
+    const onActivate = vi.fn((event: { shiftKey: boolean }) => event.shiftKey);
+    render(<Target onActivate={onActivate} />);
+    for (const id of ['nested-menu', 'nested-editor', 'nested-label', 'portal-content']) {
+      fireEvent.click(screen.getByTestId(id));
+    }
+    expect(onActivate).not.toHaveBeenCalled();
+    const target = screen.getByTestId('target');
+    target.addEventListener('click', event => event.preventDefault(), { once: true });
+    fireEvent.click(target);
+    expect(onActivate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('plain'), { shiftKey: true });
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate.mock.calls[0]?.[0].shiftKey).toBe(true);
+  });
+
+  it('does not let an outer interactive ancestor veto an inner owner with a different semantic role', () => {
+    const onActivate = vi.fn();
+    render(<div role="button"><Target role="tab" onActivate={onActivate} /></div>);
+    fireEvent.click(screen.getByTestId('plain'));
+    fireEvent.keyDown(screen.getByTestId('target'), { key: 'Enter' });
+    expect(onActivate).toHaveBeenCalledTimes(2);
   });
 
   it('ignores every other key', () => {

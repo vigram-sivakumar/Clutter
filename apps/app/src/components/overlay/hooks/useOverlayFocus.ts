@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { getLastInputModality, trackInputModality, type InputModality } from '@shared/interaction/inputModality';
 
 interface UseOverlayFocusOptions {
   open: boolean;
@@ -25,42 +26,6 @@ interface UseOverlayFocusOptions {
   suppressReturnFocusRef?: MutableRefObject<boolean>;
 }
 
-type InputModality = 'pointer' | 'keyboard';
-
-/**
- * The most recent kind of user input, tracked once for the whole document (capture phase, so nothing can stop
- * it): a pointer press or right-click, or a key. The same modality is exposed to overlay focus styling because
- * programmatic Tab navigation cannot depend on WebKit inferring :focus-visible. This is not another focus
- * owner or selected-control state: CSS still uses the real DOM :focus.
- */
-let lastInputModality: InputModality = 'keyboard';
-let modalityTracked = false;
-
-/** Read the existing input-modality owner when a transient opens. */
-export function getLastInputModality(): InputModality {
-  return lastInputModality;
-}
-
-function trackInputModality(): void {
-  if (modalityTracked || typeof document === 'undefined') {
-    return;
-  }
-  modalityTracked = true;
-  const setModality = (modality: InputModality) => {
-    lastInputModality = modality;
-    document.documentElement.dataset.overlayInput = modality;
-  };
-  setModality(lastInputModality);
-  const pointer = () => setModality('pointer');
-  const keyboard = () => setModality('keyboard');
-  document.addEventListener('pointerdown', pointer, true);
-  document.addEventListener('mousedown', pointer, true);
-  document.addEventListener('contextmenu', pointer, true);
-  // The modal dispatcher guards background keys at window capture.
-  // Modality must be observed before that guard can consume the key.
-  window.addEventListener('keydown', keyboard, true);
-}
-
 export function useOverlayFocus({
   open,
   modal = false,
@@ -80,7 +45,7 @@ export function useOverlayFocus({
   latest.current = { modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, suppressReturnFocusRef };
   useLayoutEffect(() => {
     if (open) {
-      openedByRef.current = lastInputModality;
+      openedByRef.current = getLastInputModality();
       openingFocusRef.current = document.activeElement;
     }
   }, [open]);
@@ -97,12 +62,12 @@ export function useOverlayFocus({
     const target = options.returnFocusRef
       ? options.returnFocusRef.current
       : options.modal && opening instanceof HTMLElement ? opening : null;
-    const keyboardInteraction = openedByRef.current === 'keyboard' && lastInputModality === 'keyboard';
+    const keyboardInteraction = openedByRef.current === 'keyboard' && getLastInputModality() === 'keyboard';
     const isTextEntry = target?.matches('input, textarea, [contenteditable="true"]') ?? false;
     // Modal keyboard navigation may begin after pointer opening. Restore
     // on keyboard close for modals; retain anchored overlay modality rules.
     if (target && isFocusAvailable(target) && (keyboardInteraction || isTextEntry ||
-        (options.modal && lastInputModality === 'keyboard')) &&
+        (options.modal && getLastInputModality() === 'keyboard')) &&
         (options.mayRestoreFocus?.(target) ?? true)) {
       const doc = target.ownerDocument;
       const active = doc.activeElement;

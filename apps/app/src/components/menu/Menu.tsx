@@ -3,7 +3,8 @@ import type { HTMLAttributes, ReactNode, RefObject } from 'react';
 
 import { MenuContext } from './Menu.context';
 import { useMenuKeyboard } from './useMenuKeyboard';
-import { getLastInputModality } from '../overlay/hooks/useOverlayFocus';
+import { getLastInputModality } from '@shared/interaction/inputModality';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
 
 import './Menu.css';
 
@@ -82,7 +83,7 @@ export function Menu({
           // own activation. Input-driven views retain their key adapters.
           if (autoFocus) {
             if (event.target !== event.currentTarget || event.defaultPrevented ||
-                event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                isComposingKey(event.nativeEvent)) return;
             if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
               event.preventDefault();
               event.stopPropagation();

@@ -99,7 +99,9 @@ export function selectionCaptureProps<E extends MouseEvent & { currentTarget: Ev
       if (!selection.active) {
         return;
       }
-      const target = event.target as HTMLElement;
+      const target = event.target;
+      if (!(target instanceof Element) || !(event.currentTarget instanceof Element) ||
+          !event.currentTarget.contains(target)) return;
       if (target.closest('.collection-entry__selection-checkbox')) {
         return;
       }

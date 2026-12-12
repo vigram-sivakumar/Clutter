@@ -14,7 +14,7 @@ import type { SystemIcon } from '@shared/icon';
 
 import { useEntryMenu } from '@components/entry/EntryMenuContext';
 import { Menu } from './Menu';
-import { getLastInputModality } from '../overlay/hooks/useOverlayFocus';
+import { getLastInputModality } from '@shared/interaction/inputModality';
 import { MenuGroupTitle } from './MenuGroupTitle';
 import { MenuItem } from './MenuItem';
 

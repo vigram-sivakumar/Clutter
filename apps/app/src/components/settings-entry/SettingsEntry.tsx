@@ -1,6 +1,6 @@
 import type { HTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { AppIcon } from '@shared/icon';
-import { NESTED_INTERACTIVE_SELECTOR } from '@shared/interaction';
+import { ownsActivationTarget } from '@shared/interaction';
 import './SettingsEntry.css';
 
 export interface SettingsEntryProps extends HTMLAttributes<HTMLDivElement> {
@@ -77,10 +77,7 @@ export function SettingsEntry({
   ...props
 }: SettingsEntryProps) {
   function handleClick(event: MouseEvent<HTMLDivElement>) {
-    const nested = (event.target as HTMLElement).closest(
-      NESTED_INTERACTIVE_SELECTOR
-    );
-    if (nested && nested !== event.currentTarget) return;
+    if (event.defaultPrevented || !ownsActivationTarget(event.currentTarget, event.target)) return;
     onClick?.(event);
   }
 

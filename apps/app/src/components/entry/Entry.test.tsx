@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Entry } from './Entry';
@@ -79,6 +80,20 @@ describe('Entry: keyboard activation', () => {
     // what matters is the row's onClick was never invoked a second time
     // via Entry's own handler.
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('Entry: shared activation ownership', () => {
+  it('keeps repeat and composing keys from replaying a row action and ignores portaled content', () => {
+    const activate = vi.fn();
+    render(<Entry onClick={activate}>Row{createPortal(<span>Portaled content</span>, document.body)}</Entry>);
+    const row = screen.getByRole('button', { name: 'Row' });
+    fireEvent.keyDown(row, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(row, { key: ' ', repeat: true });
+    fireEvent.click(screen.getByText('Portaled content'));
+    expect(activate).not.toHaveBeenCalled();
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(activate).toHaveBeenCalledOnce();
   });
 });
 

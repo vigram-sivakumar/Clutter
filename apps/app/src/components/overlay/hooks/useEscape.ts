@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import {
   activeModal, blocksBackgroundEscape, close, completeOpening, contains,
   hasModalOverlay, hasOpenOverlay, inModalFamily, interactionLayers,
@@ -54,7 +55,7 @@ function onKeyCapture(event: KeyboardEvent): void {
   const top = topOverlay();
   if (!top) return;
   keyOwners.set(event, top);
-  const composing = event.isComposing || event.keyCode === 229;
+  const composing = isComposingKey(event);
   const target = event.target;
   const modal = hasModalOverlay();
   const background = modal && (!inModalFamily(target) ||
@@ -125,7 +126,7 @@ function exitMenuChain(entry: OpenOverlay, event: KeyboardEvent): void {
 function onKeyDown(event: KeyboardEvent): void {
   const top = topOverlay();
   if (!top || keyOwners.get(event) !== top || event.defaultPrevented ||
-      event.isComposing || event.keyCode === 229) return;
+      isComposingKey(event)) return;
   if (event.key === 'Escape') {
     if (top.options().dismissible || top.options().modal) {
       consume(event);

@@ -2,6 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsEntry } from './SettingsEntry';
 
@@ -36,5 +37,22 @@ describe('SettingsEntry leading slot', () => {
     expect(rowClick).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Title'));
     expect(rowClick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('SettingsEntry activation ownership', () => {
+  it('preserves mouse-only convenience, without claiming label or portal clicks', () => {
+    const activate = vi.fn();
+    render(<SettingsEntry title="Field label" labelFor="field" onClick={activate}
+      footer={<><input id="field" />{createPortal(<span>Portaled content</span>, document.body)}</>} />);
+    fireEvent.click(screen.getByText('Field label'));
+    fireEvent.click(screen.getByText('Portaled content'));
+    expect(activate).not.toHaveBeenCalled();
+    const root = document.querySelector('.settings-entry')!;
+    expect(root).not.toHaveAttribute('tabindex');
+    fireEvent.keyDown(root, { key: 'Enter' });
+    expect(activate).not.toHaveBeenCalled();
+    fireEvent.click(root);
+    expect(activate).toHaveBeenCalledOnce();
   });
 });

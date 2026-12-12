@@ -20,8 +20,10 @@ function Handlers({ handlers }: { handlers: Partial<Record<ShortcutId, () => voi
   return <input aria-label="field" />;
 }
 
-const press = (init: KeyboardEventInit & { code: string }, target: Element | Window = window) => {
-  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+const press = (init: KeyboardEventInit & { code: string; keyCode?: number }, target: Element | Window = window) => {
+  const { keyCode, ...options } = init;
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...options });
+  if (keyCode !== undefined) Object.defineProperty(event, 'keyCode', { value: keyCode });
   target.dispatchEvent(event);
   return event;
 };
@@ -132,6 +134,7 @@ describe('ShortcutsProvider', () => {
     );
     press({ code: 'Backslash', metaKey: true, repeat: true });
     press({ code: 'Backslash', metaKey: true, isComposing: true });
+    press({ code: 'Backslash', metaKey: true, keyCode: 229 });
     expect(toggle).not.toHaveBeenCalled();
   });
 

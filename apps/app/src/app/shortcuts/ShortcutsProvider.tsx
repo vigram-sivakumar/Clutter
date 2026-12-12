@@ -4,6 +4,7 @@ import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
 import { MarkdownShortcutsDialog } from './MarkdownShortcutsDialog';
 import { matchShortcut, type ShortcutId } from './shortcuts';
 import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
 
 type Handler = () => void;
 
@@ -58,7 +59,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const desktop = isTauri();
     function onKeyDown(event: KeyboardEvent): void {
-      if (event.defaultPrevented || event.repeat || event.isComposing || hasModalOverlay()) return;
+      if (event.defaultPrevented || event.repeat || isComposingKey(event) || hasModalOverlay()) return;
       const shortcut = matchShortcut(event);
       if (!shortcut) return;
       if (isEditableTarget(event.target) && !event.metaKey && !event.ctrlKey) return;

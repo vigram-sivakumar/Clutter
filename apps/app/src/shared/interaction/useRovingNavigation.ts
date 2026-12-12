@@ -1,5 +1,6 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { ownedRovingItem, rovingItems } from './focusNavigation';
+import { isComposingKey } from './keyboardEvent';
 
 /**
  * Local, manual-activation navigation for a linear group of real focusable
@@ -29,8 +30,7 @@ export function useRovingNavigation(ids: readonly string[], selectedId: string) 
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.defaultPrevented || event.nativeEvent.isComposing ||
-        event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey ||
+    if (event.defaultPrevented || isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey ||
         event.metaKey || event.shiftKey) return;
     const current = ownedRovingItem(event.currentTarget, event.target);
     if (!current) return;

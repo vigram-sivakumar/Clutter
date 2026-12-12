@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionCard } from './CollectionCard';
@@ -237,6 +238,26 @@ describe('CollectionCard — interaction', () => {
       selection={{ ...selection, checked: true, active: true }} onClick={onOpen} />);
     expect(card(container)).toHaveClass('collection-card--checked', 'collection-card--selecting');
     expect(box).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('selection mode owns nested card controls but not external portal controls', () => {
+    const onOpen = vi.fn();
+    const onToggle = vi.fn();
+    const onNested = vi.fn();
+    const onPortal = vi.fn();
+    const selection = { id: 'n', label: 'Select Plan', active: true, checked: true, onToggle };
+    render(<CollectionCard header="Plan" selection={selection} onClick={onOpen}>
+      <button onClick={onNested}>Nested action</button>
+      {createPortal(<button onClick={onPortal}>External action</button>, document.body)}
+    </CollectionCard>);
+    fireEvent.click(screen.getByRole('button', { name: 'External action' }));
+    expect(onPortal).toHaveBeenCalledOnce();
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Nested action' }));
+    expect(onNested).not.toHaveBeenCalled();
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('a nested interactive element keeps its own click and never opens the card', () => {
