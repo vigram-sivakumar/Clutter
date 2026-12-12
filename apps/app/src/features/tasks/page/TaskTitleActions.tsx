@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AppIcon } from '@shared/icon';
 import { Button } from '@components/button/Button';
+import { useCollectionControlTabIndex } from '@features/collection/selection/collectionNavigation';
 import { TaskDatePicker } from '../sidebar/TaskDatePicker';
 
 interface TaskTitleActionsProps {
@@ -23,6 +24,7 @@ export function TaskTitleActions({
   onEdit,
   onChangeDueDate,
 }: TaskTitleActionsProps) {
+  const tabIndex = useCollectionControlTabIndex();
   const [pickerOpen, setPickerOpen] = useState(false);
   const dateButtonRef = useRef<HTMLButtonElement>(null);
   // How the picker was opened. Closing hands focus back to the button only for a keyboard open: handing it back after a
@@ -64,6 +66,7 @@ export function TaskTitleActions({
             variant="ghost"
             isIconOnly
             aria-label="Edit task"
+            tabIndex={tabIndex}
             title="Edit task"
             onClick={(event) => {
               // The row opens its note on click; this button only opens the editor.
@@ -81,6 +84,7 @@ export function TaskTitleActions({
           variant="ghost"
           isIconOnly
           aria-label={dateLabel}
+          tabIndex={tabIndex}
           title={dateLabel}
           aria-haspopup="dialog"
           aria-expanded={pickerOpen}

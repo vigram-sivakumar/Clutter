@@ -227,7 +227,7 @@ import {
 } from '@features/tasks/page/TasksCollectionBody';
 import { NewTaskDialog } from '@features/tasks/shortcuts/NewTaskDialog';
 import { EditTaskDialog } from '@features/tasks/shortcuts/EditTaskDialog';
-import type { SourcedTask } from '@core/application/page/EffectivePageState';
+import { useTaskEditSurface } from '@features/tasks/shortcuts/useTaskEditSurface';
 import {
   TASKS_TAB_VIEW,
   TasksTabs,
@@ -531,9 +531,7 @@ export function PageHost({
   // Whether the All Tasks page's New task dialog is open — local UI state, like the description-editor ids above.
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
   // The task open in the Edit task modal (the same dialog as New task, in edit mode), or none.
-  const [editingTask, setEditingTask] = useState<SourcedTask | undefined>(
-    undefined
-  );
+  const taskEdit = useTaskEditSurface();
   const collectionViewKey = deriveCollectionViewKey(workspace.activeView);
   // Which collection this is: its definition says which global properties it offers, which are
   // on by default, its layouts, default sort and which properties each layout requires. A page
@@ -2724,11 +2722,12 @@ export function PageHost({
                 )
               }
             />
-            {editingTask && (
+            {taskEdit.editing && (
               <EditTaskDialog
-                task={editingTask}
+                task={taskEdit.editing.task}
+                returnFocusRef={taskEdit.editing.returnFocusRef}
                 taskOperations={application.taskOperations}
-                onClose={() => setEditingTask(undefined)}
+                onClose={taskEdit.close}
               />
             )}
           </>
@@ -2741,11 +2740,11 @@ export function PageHost({
             inboxPageId={inboxPageId}
             onToggleComplete={taskActions.toggleComplete}
             onOpenTask={(task) => {
-              if (task.sourcePageId === inboxPageId) setEditingTask(task);
+              if (task.sourcePageId === inboxPageId) taskEdit.open(task);
               else void application.pageOperations.open(task.sourcePageId);
             }}
             onChangeDueDate={taskActions.changeDueDate}
-            onEditTask={setEditingTask}
+            onEditTask={taskEdit.open}
             onDuplicateTask={taskActions.duplicate}
             onDeleteTask={taskActions.remove}
             displayConfig={tasksViewConfig}

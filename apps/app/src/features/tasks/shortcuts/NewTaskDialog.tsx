@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { Dialog } from '@components/dialog/Dialog';
 import { NewTaskContent, type EditingTask } from './NewTaskContent';
 
 interface NewTaskDialogBaseProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly returnFocusRef?: RefObject<HTMLElement>;
 }
 
 /** The New Task modal. */
@@ -30,14 +31,14 @@ type NewTaskDialogProps = NewTaskModeProps | EditTaskModeProps;
  * header button) and, with `editing`, Edit task (opened from a task's Edit button in the Task Collection).
  */
 export function NewTaskDialog(props: NewTaskDialogProps) {
-  const { open, onClose } = props;
+  const { open, onClose, returnFocusRef } = props;
   const isEditing = props.editing !== undefined;
   // Edit mode: once something is typed or picked, Escape and a click outside no longer close the modal. New task
   // always dismisses on Escape (and outside click) — Enter creates from NewTaskContent.
   const [isDirty, setIsDirty] = useState(false);
 
   return (
-    <Dialog aria-label={isEditing ? 'Edit task' : 'New task'} open={open} onClose={onClose} dismissible={isEditing ? !isDirty : true} size="large" top={240} scrim="strong">
+    <Dialog aria-label={isEditing ? 'Edit task' : 'New task'} open={open} onClose={onClose} returnFocusRef={returnFocusRef} dismissible={isEditing ? !isDirty : true} size="large" top={240} scrim="strong">
       <NewTaskContent
         onClose={onClose}
         onDirtyChange={setIsDirty}

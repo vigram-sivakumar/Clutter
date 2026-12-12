@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import type { TaskOperations } from '@core/application/task/TaskOperations';
 import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import { formatTaskTitle } from '../helpers/formatTaskTitle';
@@ -12,15 +13,18 @@ export function EditTaskDialog({
   task,
   taskOperations,
   onClose,
+  returnFocusRef,
 }: {
   readonly task: SourcedTask;
   readonly taskOperations: Pick<TaskOperations, 'update'>;
   readonly onClose: () => void;
+  readonly returnFocusRef?: RefObject<HTMLElement>;
 }) {
   return (
     <NewTaskDialog
       open
       onClose={onClose}
+      returnFocusRef={returnFocusRef}
       editing={{ title: formatTaskTitle(task.text, task.dueDate, task.dueTime), dueDate: task.dueDate }}
       onSaveTask={(title, dueDate) => taskOperations.update(task, { title, dueDate })}
     />

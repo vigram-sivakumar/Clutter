@@ -12,19 +12,20 @@ const ControlTabIndexContext = createContext<0 | -1 | undefined>(undefined);
 export const CollectionNavigationProvider = NavigationContext.Provider;
 export const useCollectionControlTabIndex = () => useContext(ControlTabIndexContext);
 
-/** The actual PageBody composes navigation with its existing selection
- * scope; the same rendered identities drive both, without a new store. */
-export function useCollectionNavigation(ids: readonly string[], selectedId: string | undefined, selection: ItemSelection) {
+/** The actual PageBody composes navigation with selection only when that
+ * surface supports it. Tasks use the same real-focus owner without a
+ * resource bulk-selection store. */
+export function useCollectionNavigation(ids: readonly string[], selectedId: string | undefined, selection?: ItemSelection) {
   const navigation = useRovingNavigation(ids, selectedId ?? '', 'spatial', {
     rowControls: true, recoverFocus: { enabled: () => !hasModalOverlay() },
   });
   return {
     rowProps: navigation.rowProps,
     scopeProps: {
-      ...selection.scopeProps,
+      ...selection?.scopeProps,
       ...navigation.groupProps,
       onKeyDown: (event: Parameters<typeof navigation.groupProps.onKeyDown>[0]) => {
-        selection.scopeProps.onKeyDown(event);
+        selection?.scopeProps.onKeyDown(event);
         navigation.groupProps.onKeyDown(event);
       },
     },

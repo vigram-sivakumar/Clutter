@@ -4,6 +4,7 @@ import { PageBody } from '@app/layouts/page/body/Page.Body';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { CollectionSourceLink } from '@features/collection/components/entry/CollectionSourceLink';
 import { CollectionDataList } from '@features/collection/components/list/CollectionDataList';
+import { CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { groupByTaskDueDate } from '../helpers/groupByTaskDueDate';
 import { classifyDueDate } from '../helpers/taskDueDate';
@@ -86,15 +87,20 @@ export interface TasksCollectionBodyProps<T extends TaskOccurrence = TaskOccurre
  * The one collection PageBody wrapper every task view renders through.
  * The outer Page scroll container owns all trailing clearance.
  */
-function TasksPageBody({ children, panelProps, empty = false }: {
+function TasksPageBody({ children, panelProps, navigation, empty = false }: {
   readonly children: ReactNode;
   readonly panelProps?: ReturnType<typeof tabPanelProps>;
   readonly empty?: boolean;
+  readonly navigation: ReturnType<typeof useCollectionNavigation>;
 }) {
   return (
-    <PageBody {...panelProps} tabIndex={panelProps && empty ? 0 : undefined} className="collection__content" data-task-layout="list">
-      {children}
-    </PageBody>
+    <CollectionNavigationProvider value={navigation.rowProps}>
+      <PageBody {...panelProps} {...navigation.scopeProps}
+        tabIndex={panelProps && empty ? 0 : navigation.scopeProps.tabIndex}
+        className="collection__content" data-task-layout="list">
+        {children}
+      </PageBody>
+    </CollectionNavigationProvider>
   );
 }
 
@@ -130,14 +136,16 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
     view === 'tasks-inbox' ? TASK_INBOX_COLLECTION : view === 'tasks-completed' ? TASKS_COMPLETED_COLLECTION : TASKS_COLLECTION
   );
   const [collapsedGroups, setCollapsedGroups] = useState<readonly string[]>([]);
+  const groupKey = (id: string) => `${view}:${groupBy}:${id}`;
+  const isGroupExpanded = (id: string) => !collapsedGroups.includes(groupKey(id));
   const sectionProps = (id: string, title: string) => {
-    const key = `${view}:${groupBy}:${id}`;
+    const key = groupKey(id);
     return {
       hasHeader: true,
       title,
       isCollapsible: true,
       isTitleToggle: true,
-      isExpanded: !collapsedGroups.includes(key),
+      isExpanded: isGroupExpanded(id),
       onExpandedChange: (expanded: boolean) => setCollapsedGroups((current) =>
         expanded ? current.filter((id) => id !== key) : [...current.filter((id) => id !== key), key]),
     };
@@ -196,6 +204,13 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
       ? groupByTaskDueDate(entries, (entry) => entry.task.dueDate, sort.property === 'dueDate' ? sort.direction : view === 'tasks-today' ? 'down' : 'up')
       : undefined;
 
+  // Match the very same groups and expansion predicate used by Section.
+  // Collapsed tasks are not sequential or directional navigation targets.
+  const displayed = dateGroups
+    ? dateGroups.flatMap(group => isGroupExpanded(group.date) ? group.items : [])
+    : entries;
+  const navigation = useCollectionNavigation(displayed.map(entry => collectionNavigationId(entry.id)), undefined);
+
   if (entries.length === 0) {
     const hiddenInboxTasks = view === 'tasks-inbox' && tasksForView(view, tasks, { showCompleted: true }, inboxPageId).length > 0;
     const emptyMessage = view === 'tasks-completed'
@@ -208,7 +223,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
           ? 'No tasks to show with the current settings'
           : (view === 'tasks-inbox' ? TASK_INBOX_COLLECTION : TASKS_COLLECTION).emptyMessage;
     return (
-      <TasksPageBody panelProps={panelProps} empty>
+      <TasksPageBody panelProps={panelProps} navigation={navigation} empty>
         <CollectionEmptyState message={emptyMessage} />
       </TasksPageBody>
     );
@@ -219,8 +234,11 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
       {titleText}
     </span>
   );
-  const checkboxOf = ({ task }: TaskEntry<T>) => (
-    <Checkbox isChecked={task.completed} disabled={isLocked(task)} onCheckedChange={() => onToggleComplete(task)} />
+  const checkboxOf = ({ task, id, titleText }: TaskEntry<T>) => (
+    <Checkbox isChecked={task.completed} disabled={isLocked(task)}
+      ariaLabel={`Complete task: ${titleText}`}
+      tabIndex={navigation.rowProps(collectionNavigationId(id)).tabIndex}
+      onCheckedChange={() => onToggleComplete(task)} />
   );
 
   // The title (its own slot) and the actions drawn right after it (Edit and the due-date picker — never in an overflow menu), as
@@ -306,7 +324,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
 
   if (!dateGroups) {
     return (
-      <TasksPageBody panelProps={panelProps}>
+      <TasksPageBody panelProps={panelProps} navigation={navigation}>
         <CollectionDataList className="task-list" items={entries.map(itemOf)} />
         {menuOverlays}
       </TasksPageBody>
@@ -314,7 +332,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
   }
 
   return (
-    <TasksPageBody panelProps={panelProps}>
+    <TasksPageBody panelProps={panelProps} navigation={navigation}>
       {dateGroups.map(({ date, items }) => {
         const isOverdueGroup = (view === 'tasks-today' || view === 'tasks-all') && items.some(({ task }) =>
           !task.completed && classifyDueDate(task.dueDate) === 'past'

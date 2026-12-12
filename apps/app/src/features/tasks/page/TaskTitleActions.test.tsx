@@ -220,6 +220,16 @@ describe('the actions\' reveal rules (CollectionEntry.css — reusable by any co
     expect(joined).not.toContain('focus-visible');
   });
 
+  it('keeps only the current composite row’s resting actions reachable without a visible or hit-testable layout slot', () => {
+    const rule = rules.find(rule => rule.includes("data-collection-navigation-row][tabindex='0']") && rule.includes('clip-path:'))!;
+    expect(rule).toContain(':not(:hover, :focus-within)');
+    expect(rule).toContain(":not([data-keyboard-active], :has([aria-expanded='true']))");
+    expect(rule).toMatch(/display:\s*flex;/);
+    expect(rule).toMatch(/position:\s*absolute;/);
+    expect(rule).toMatch(/clip-path:\s*inset\(50%\);/);
+    expect(rule).toMatch(/pointer-events:\s*none;/);
+  });
+
   it('Task.css no longer carries any of it — the Tasks view only uses the class', () => {
     expect(read('..', '..', 'tasks', 'sidebar', 'Task.css')).not.toContain('collection-entry__actions');
   });

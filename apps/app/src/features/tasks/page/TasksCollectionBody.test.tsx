@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TasksCollectionBody } from './TasksCollectionBody';
@@ -13,6 +14,9 @@ import { resolveCollectionView } from '@core/presentation/collection/resolveColl
 import { formatTaskDueTime } from '../helpers/formatTaskDueDate';
 import { TASKS_COLLECTION, TASKS_COMPLETED_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { SourcedTask } from '@core/application/page/EffectivePageState';
+import { EditTaskDialog } from '../shortcuts/EditTaskDialog';
+import { useTaskEditSurface } from '../shortcuts/useTaskEditSurface';
 import { pinDateFormat } from '@shared/testing/pinDateFormat';
 
 pinDateFormat('full');
@@ -67,7 +71,9 @@ describe('TasksCollectionBody', () => {
     const panel = screen.getByRole('tabpanel', { name: 'Unplanned' });
     expect(panel).toHaveClass('collection__content');
     expect(panel).toHaveTextContent('Unplanned work');
-    expect(panel).not.toHaveAttribute('tabindex');
+    // The populated panel is a recovery target, not an extra sequential stop.
+    expect(panel.tabIndex).toBe(-1);
+    expect(panel.querySelector('[data-roving-navigation-item]')).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('tab', { name: 'Unplanned' })).toHaveAttribute('aria-controls', panel.id);
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -1452,5 +1458,138 @@ describe('task collection Markdown links', () => {
     expect(screen.queryByText('https://clutter.app/docs')).toBeNull();
     fireEvent.click(title);
     expect(onOpenTask).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Task collection real-focus navigation', () => {
+  const first = task({ text: 'Alpha', startOffset: 0, dueDate: '2026-08-02' });
+  const second = task({ text: 'Beta', startOffset: 20, dueDate: '2026-08-08' });
+  const third = task({ text: 'Gamma', startOffset: 40 });
+  const row = (text: string) => screen.getByText(text).closest<HTMLElement>('[data-roving-navigation-item]')!;
+  const controls = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>(
+    '[role="checkbox"], button[aria-label="Edit task"], button[aria-label="Change due date"], button[aria-label="Set due date"], .task-row__due[role="button"], [role="link"]'
+  )];
+  const indices = (element: HTMLElement) => controls(element).map(control => control.tabIndex);
+
+  it('uses one current row, exposes its actual controls, and keeps navigation separate from completion and activation', () => {
+    const onOpenTask = vi.fn();
+    const onToggleComplete = vi.fn();
+    const onEditTask = vi.fn();
+    render(<TasksCollectionBody view="tasks-all" tasks={[first, second]} collectionView={LIST_WITH_SOURCE}
+      onOpenTask={onOpenTask} onToggleComplete={onToggleComplete} onEditTask={onEditTask}
+      onChangeDueDate={vi.fn()} getSource={() => ({ label: 'Project', icon: 'note', emoji: null })} />);
+    const a = row('Alpha'), b = row('Beta');
+    expect(a.tabIndex).toBe(0);
+    expect(b.tabIndex).toBe(-1);
+    expect(indices(a)).toEqual([0, 0, 0, 0, 0]);
+    expect(indices(b)).toEqual([-1, -1, -1, -1, -1]);
+    act(() => a.focus());
+    fireEvent.keyDown(a, { key: 'ArrowDown' });
+    expect(b).toHaveFocus();
+    expect(indices(a)).toEqual([-1, -1, -1, -1, -1]);
+    expect(indices(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(onToggleComplete).not.toHaveBeenCalled();
+    expect(onOpenTask).not.toHaveBeenCalled();
+    expect(onEditTask).not.toHaveBeenCalled();
+    const checkbox = within(b).getByRole('checkbox', { name: 'Complete task: Beta' });
+    act(() => checkbox.focus());
+    fireEvent.keyDown(checkbox, { key: 'ArrowUp' });
+    expect(checkbox).toHaveFocus();
+    fireEvent.click(checkbox);
+    expect(onToggleComplete).toHaveBeenCalledExactlyOnceWith(second);
+    expect(onOpenTask).not.toHaveBeenCalled();
+    act(() => b.focus());
+    fireEvent.keyDown(b, { key: 'Enter' });
+    expect(onOpenTask).toHaveBeenCalledExactlyOnceWith(second);
+  });
+
+  it('moves across visible date sections and skips collapsed tasks without changing section activation', () => {
+    const onOpenTask = vi.fn();
+    const { container } = render(<TasksCollectionBody view="tasks-all" tasks={[first, second, third]}
+      collectionView={resolveCollectionView(TASKS_COLLECTION, { groupBy: 'dueDate' })}
+      onOpenTask={onOpenTask} onToggleComplete={vi.fn()} onChangeDueDate={vi.fn()} />);
+    act(() => row('Alpha').focus());
+    fireEvent.keyDown(row('Alpha'), { key: 'ArrowDown' });
+    expect(row('Beta')).toHaveFocus();
+    const header = row('Beta').closest('.section')!.querySelector<HTMLElement>('.section-header')!;
+    act(() => header.focus());
+    fireEvent.keyDown(header, { key: 'Enter' });
+    expect(header).toHaveFocus();
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Beta')).toBeNull();
+    act(() => row('Alpha').focus());
+    fireEvent.keyDown(row('Alpha'), { key: 'ArrowDown' });
+    expect(row('Gamma')).toHaveFocus();
+    expect(container.querySelectorAll('[data-roving-navigation-item][tabindex="0"]')).toHaveLength(1);
+    expect(onOpenTask).not.toHaveBeenCalled();
+    act(() => header.focus());
+    fireEvent.keyDown(header, { key: 'Enter' });
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(row('Beta').tabIndex).toBe(-1);
+    expect(row('Gamma').tabIndex).toBe(0);
+  });
+
+  it('recovers the surviving row when keyboard completion removes the current task from the active dataset', async () => {
+    function Host() {
+      const [tasks, setTasks] = useState([first, second]);
+      return <TasksCollectionBody view="tasks-all" tasks={tasks} collectionView={LIST_WITH_SOURCE}
+        onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
+        onToggleComplete={changed => setTasks(current => current.map(item => item === changed ? { ...item, completed: true } : item))} />;
+    }
+    render(<Host />);
+    const a = row('Alpha');
+    act(() => a.focus());
+    const checkbox = within(a).getByRole('checkbox');
+    act(() => checkbox.focus());
+    fireEvent.click(checkbox, { detail: 0 });
+    expect(screen.queryByText('Alpha')).toBeNull();
+    await waitFor(() => expect(row('Beta')).toHaveFocus());
+    expect(row('Beta').tabIndex).toBe(0);
+  });
+
+  it('restores the real task row when regrouping replaces its DOM node', async () => {
+    const props = { view: 'tasks-all' as const, tasks: [first, second], onOpenTask: vi.fn(),
+      onToggleComplete: vi.fn(), onChangeDueDate: vi.fn() };
+    const { rerender } = render(<TasksCollectionBody {...props} collectionView={LIST_WITH_SOURCE} />);
+    const beta = row('Beta');
+    act(() => beta.focus());
+    rerender(<TasksCollectionBody {...props} collectionView={resolveCollectionView(TASKS_COLLECTION, { groupBy: 'dueDate' })} />);
+    await waitFor(() => expect(row('Beta')).toHaveFocus());
+    expect(row('Beta')).not.toBe(beta);
+    expect(row('Beta').tabIndex).toBe(0);
+  });
+
+  it.each(['direct', 'menu'] as const)('returns from the shared Edit task modal to the %s keyboard origin', async origin => {
+    const sourced: SourcedTask = { ...first, snapshot: {
+      pageId: first.sourcePageId, source: { markdown: '- [ ] Alpha' }, markdown: '- [ ] Alpha',
+    } };
+    const update = vi.fn().mockResolvedValue(undefined);
+    function Host() {
+      const editing = useTaskEditSurface();
+      return <>
+        <TasksCollectionBody view="tasks-all" tasks={[sourced]} collectionView={LIST_WITH_SOURCE}
+          onOpenTask={vi.fn()} onToggleComplete={vi.fn()} onChangeDueDate={vi.fn()} onEditTask={editing.open} />
+        {editing.editing && <EditTaskDialog task={editing.editing.task} returnFocusRef={editing.editing.returnFocusRef}
+          taskOperations={{ update }} onClose={editing.close} />}
+      </>;
+    }
+    render(<Host />);
+    const a = row('Alpha');
+    act(() => a.focus());
+    let target: HTMLElement = a;
+    if (origin === 'direct') {
+      target = within(a).getByRole('button', { name: 'Edit task' });
+      act(() => target.focus());
+      fireEvent.keyDown(target, { key: 'Enter' });
+      fireEvent.click(target, { detail: 0 });
+    } else {
+      fireEvent.keyDown(a, { key: 'ContextMenu' });
+      expect(screen.getByRole('menu')).toHaveFocus();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }), { detail: 0 });
+    }
+    expect(screen.getByRole('dialog', { name: 'Edit task' })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(target).toHaveFocus());
+    expect(update).not.toHaveBeenCalled();
   });
 });

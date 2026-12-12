@@ -244,3 +244,17 @@ closes (see TaskTitleActions). */
   outline: 2px solid var(--border-accent);
   outline-offset: -2px;
 }
+
+/* In a real-focus list composite, the current row's actions also need
+ * to accept reverse Tab from outside the row. Keep only that resting
+ * action group in the sequential order, visually clipped and out of
+ * flow (no title shrink, no invisible pointer target). The existing
+ * hover/focus/open-picker rules remain the visible layout owner. */
+.collection-entry--layout-list[data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within)
+  .collection-entry__actions:not([data-keyboard-active], :has([aria-expanded='true'])) {
+  display: flex;
+  position: absolute;
+  inset-inline-start: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
