@@ -37,6 +37,15 @@ describe('radius composition', () => {
     expect(css).toContain('border-start-end-radius: var(--collection-card-media-radius);');
   });
 
+  it('derives collection thumbnail image corners from the frame and its existing inset', () => {
+    const css = read('features/collection/components/media/CollectionMedia.css');
+    expect(css).toContain('--collection-media-radius: var(--radius-sm);');
+    expect(css).toContain('--collection-media-inset: 1px;');
+    expect(css).toContain('padding: var(--collection-media-inset);');
+    expect(css).toContain('border-radius: var(--collection-media-radius);');
+    expect(css).toContain('border-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));');
+  });
+
   it('preserves coincident page and nested embed boundaries', () => {
     const page = read('app/layouts/page/Page.css');
     expect(page.split('.page__document {')[1]?.split('}')[0]).toContain('border-radius: inherit;');

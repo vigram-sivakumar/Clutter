@@ -50,6 +50,16 @@ describe('CollectionMedia', () => {
     expect(currentTarget).toBe(button);
   });
 
+  it('inherits the shared outward focus ring without replacing its resting inset edge', () => {
+    const css = readFileSync(join(__dirname, 'CollectionMedia.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const base = readFileSync(join(__dirname, '../../../../design-system/styles/base.css'), 'utf8');
+    expect(base).toMatch(/button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
+    expect(css).not.toMatch(/outline(?:-offset)?\s*:/);
+    expect(css).not.toMatch(/:focus-visible::after/);
+    expect(css).toMatch(/\.collection-media::after\s*\{[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(css).toMatch(/\.collection-media--interactive:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*background:\s*var\(--surface-hover\);/);
+  });
+
   it('has no size props: the parent sizes it through custom properties (default 20 × 20)', () => {
     const css = readFileSync(join(__dirname, 'CollectionMedia.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
