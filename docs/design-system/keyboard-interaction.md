@@ -508,3 +508,7 @@ Calendar mode toggle keeps its native 64x20 button as the only focus/activation 
 ## Owner manual-review amendment — task row date action (2026-12-12)
 
 The trailing task date mention uses the shared native Button's 2px accent focus outline and +2px offset. The title Edit action stays in place. Use the title calendar only if no trailing date button is visible. The source link follows the date. Preserve legacy explicit hidden-property intent, locked task semantics and existing picker/task operations. Native focus recovery when setting/clearing a date (especially regrouping) remains an acceptance check.
+
+## Owner manual-review amendment — shared Source button and expanded ghost menus (2026-12-12)
+
+Tasks and Tag matching-content Source values consume the native XS Ghost Button directly (link role, identity icon/emoji/image, underlined label only, unchanged source callback and propagation guard). A single CollectionSource.css owns metadata typography, neutral link colour and truncation; Button owns dimensions, hover, radius and focus. Retire CollectionSourceLink and the custom wiki property variant; CollectionEntryProperties is passive layout. Regular ghost menu buttons use their existing hover background while aria-expanded is true, excluding disabled, subtle and inline-link variants; selected state retains precedence. Collection View options and Add options already expose that state, so no extra state or toolbar-specific focus/hover implementation. Native verification pending.

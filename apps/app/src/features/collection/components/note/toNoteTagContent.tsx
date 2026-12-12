@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { AppIcon } from '@shared/icon';
-import { CollectionSourceLink } from '../entry/CollectionSourceLink';
+import { Button } from '@components/button/Button';
+import '../../properties/CollectionSource.css';
 import { TAG_CONTEXT_ICON } from '@features/tags/sidebar/TagContextEntry';
 
 import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
@@ -13,7 +14,7 @@ export interface NoteTagContent {
   /** The matching context's already-projected readable string. */
   readonly titleContent: ReactNode;
   /**
-   * The Source property's value, drawn exactly as the Task Collection draws its Source (`CollectionSourceLink`): the
+   * The Source property's value, drawn exactly as the Task Collection draws its Source (the same styled shared Button): the
    * source note's icon and label as a link that opens it. Absent when the entry has no Source.
    */
   readonly source: ReactNode | undefined;
@@ -48,13 +49,20 @@ export function toNoteTagContent(
     leading: <AppIcon icon={TAG_CONTEXT_ICON} />,
     titleContent: line,
     source: entry.values.source !== undefined && (
-      <CollectionSourceLink
-        label={entry.values.source}
-        icon={entry.icon}
-        emoji={entry.emoji}
-        iconImage={entry.iconImage}
-        onOpen={entry.onClick}
-      />
+      <Button
+        variant="ghost"
+        size="xs"
+        className="collection-source"
+        role="link"
+        aria-label={`Open ${entry.values.source}`}
+        leading={<AppIcon className="collection-source__icon" icon={entry.icon} emoji={entry.emoji} iconImage={entry.iconImage} size={14} slotSize={16} />}
+        onClick={(event) => {
+          event.stopPropagation();
+          entry.onClick();
+        }}
+      >
+        <span className="collection-source__label">{entry.values.source}</span>
+      </Button>
     ),
   };
 }

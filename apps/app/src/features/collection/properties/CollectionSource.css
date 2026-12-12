@@ -1,0 +1,29 @@
+/* Shared Source presentation for Tasks and Tag matches. The native Button
+ * owns height, padding, radius, hover, focus and activation. */
+.button.collection-source {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--foreground-primary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+
+.collection-source .button__content {
+  min-width: 0;
+}
+
+.collection-source__icon {
+  flex: none;
+  color: var(--foreground-tertiary);
+}
+
+.collection-source__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: var(--md-underline-thickness);
+  text-decoration-color: var(--underline-neutral);
+  text-underline-offset: var(--md-underline-offset);
+}

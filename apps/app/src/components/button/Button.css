@@ -115,7 +115,8 @@
 }
 
 /* State */
-.button:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+.button:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
+.button:not(:disabled):where(.button--ghost.button--default:not(.button--link)[aria-haspopup='menu'])[aria-expanded='true'] {
   background: var(--surface-hover);
 }
 .button--primary:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { noteEntry } from '@features/collection/testing/collectionEntry';
 import '@testing-library/jest-dom/vitest';
@@ -39,6 +41,20 @@ function renderActions(props: Partial<Parameters<typeof CollectionHeaderActions>
 }
 
 describe('CollectionHeaderActions', () => {
+  it.each(['View options', 'Add options'])('keeps the %s trigger in the shared hover presentation while expanded', label => {
+    const { getByLabelText } = renderActions({ onAdd: vi.fn(), onAddFolder: vi.fn() });
+    const trigger = getByLabelText(label);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveClass('button--ghost', 'button--default');
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(getByLabelText('New')).not.toHaveAttribute('aria-expanded');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const css = readFileSync(join(import.meta.dirname, '../../../../components/button/Button.css'), 'utf8');
+    expect(css).toContain(".button:not(:disabled):where(.button--ghost.button--default:not(.button--link)[aria-haspopup='menu'])[aria-expanded='true'] {\n  background: var(--surface-hover);");
+  });
+
   it('renders the Settings / view-mode control, then the Add action, in that order', () => {
     const { container } = renderActions({ onAdd: vi.fn() });
 

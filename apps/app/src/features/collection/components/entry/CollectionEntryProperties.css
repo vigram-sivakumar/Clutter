@@ -15,35 +15,3 @@
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
 }
-
-.collection-entry-properties__text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.collection-entry-properties__leading {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
-/* Wiki-link variant (the note a task lives in): identity icon/emoji + underlined title, like the editor's .tok-wikilink. */
-.collection-entry-properties--wiki {
-  color: var(--foreground-primary);
-  cursor: pointer;
-}
-.collection-entry-properties--wiki .collection-entry-properties__leading {
-  color: var(--foreground-tertiary);
-}
-.collection-entry-properties--wiki .collection-entry-properties__text {
-  text-decoration: underline;
-  text-decoration-thickness: var(--md-underline-thickness);
-  text-decoration-color: var(--underline-neutral);
-  text-underline-offset: var(--md-underline-offset);
-}
-
-.collection-entry-properties__leading {
-  font-size: var(--icon-emoji-inline);
-}

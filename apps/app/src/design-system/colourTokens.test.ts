@@ -429,7 +429,7 @@ describe('shared underline colour contract', () => {
     for (const path of [
       'components/wiki/Wiki.css',
       'app/layouts/page/reference/Reference.css',
-      'features/collection/components/entry/CollectionEntryProperties.css',
+      'features/collection/properties/CollectionSource.css',
       'features/collection/components/note/preview/NotePageCanvas.css',
       'features/markdown/editor/MarkdownEditor.css',
     ]) {
@@ -515,11 +515,12 @@ describe('shared link foreground contract', () => {
   it('preserves neutral internal link roles and uses the semantic accent foreground across app blue text consumers', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
-    const properties = read('features/collection/components/entry/CollectionEntryProperties.css');
+    const source = read('features/collection/properties/CollectionSource.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
     expect(editor).toMatch(/\.cm-editor \.tok-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
-    expect(properties).toMatch(/\.collection-entry-properties--wiki\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
-    expect(properties).toMatch(/\.collection-entry-properties--wiki \.collection-entry-properties__leading\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+    expect(source).toMatch(/\.button\.collection-source\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
+    expect(source).toMatch(/\.collection-source__icon\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+    expect(read('features/collection/components/entry/CollectionEntryProperties.css')).not.toContain('collection-entry-properties--wiki');
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
     expect(editor).toMatch(/\.cm-editor \.tok-link\s*\{[^}]*color:\s*var\(--foreground-accent\)/);
     for (const path of [

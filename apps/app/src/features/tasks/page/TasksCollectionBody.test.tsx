@@ -391,15 +391,19 @@ describe('TasksCollectionBody', () => {
     // Not a pill, and it sits in the metadata (trailing) slot.
     expect(container.querySelector('.pill')).toBeNull();
     const link = container.querySelector(
-      '.collection-entry__trailing .collection-entry-properties--wiki'
+      '.collection-entry__trailing .collection-source'
     );
     expect(link).toHaveTextContent('Trips');
     // Identity emoji first, like a WikiLink in the editor.
     expect(
-      link!.querySelector('.collection-entry-properties__leading')
+      link!.querySelector('.collection-source__icon')
     ).toHaveTextContent('✈️');
 
-    fireEvent.click(getByRole('link', { name: 'Open Trips' }));
+    const sourceButton = getByRole('link', { name: 'Open Trips' });
+    expect(sourceButton.tagName).toBe('BUTTON');
+    expect(sourceButton).toHaveClass('button--ghost', 'button--xs');
+    expect(sourceButton.querySelector('.collection-source__label')).toHaveTextContent('Trips');
+    fireEvent.click(sourceButton, { detail: 0 });
     expect(onOpenTask).toHaveBeenCalledTimes(1);
     expect(onOpenTask).toHaveBeenCalledWith(target);
   });
@@ -418,7 +422,7 @@ describe('TasksCollectionBody', () => {
     );
 
     expect(container.querySelector('.task-row__due')).toHaveTextContent('@20 August');
-    expect(container.querySelector('.collection-entry-properties--wiki')).toHaveTextContent('Trips');
+    expect(container.querySelector('.collection-source')).toHaveTextContent('Trips');
   });
 
   it('a task with a due time shows it after the date, as the sidebar does, in List, including an obsolete Table preference', () => {
@@ -462,7 +466,7 @@ describe('TasksCollectionBody', () => {
     const trailing = container.querySelector('.collection-entry-properties')!;
     expect(trailing.children).toHaveLength(1);
     expect(trailing.firstElementChild).toHaveClass(
-      'collection-entry-properties--wiki'
+      'collection-source'
     );
   });
 
@@ -525,7 +529,7 @@ describe('TasksCollectionBody', () => {
     );
     expect(trailing.firstElementChild).toHaveTextContent('@20 August');
     expect(trailing.lastElementChild).toHaveClass(
-      'collection-entry-properties--wiki'
+      'collection-source'
     );
   });
 
@@ -595,7 +599,7 @@ describe('TasksCollectionBody', () => {
       const row = container.querySelector('.collection-entry')!;
       expect(row).toHaveTextContent('Plan trip');
       expect(row.querySelector('.task-row__due')).toHaveTextContent('@20 August');
-      const link = row.querySelector('.collection-entry-properties--wiki');
+      const link = row.querySelector('.collection-source');
       expect(link).toHaveAttribute('role', 'link');
       expect(link).toHaveTextContent('Alpha note');
       expect(getAllByRole('checkbox')).toHaveLength(1);
@@ -641,7 +645,7 @@ describe('TasksCollectionBody', () => {
 
       expect(container.querySelector('.collection-list')).not.toBeNull();
       expect(container.querySelector('.task-row__due')).toBeNull();
-      expect(container.querySelector('.collection-entry-properties--wiki')).toBeNull();
+      expect(container.querySelector('.collection-source')).toBeNull();
     });
 
     it('List layout: the Due date and Source properties drive the due-date controls and the source link', () => {
@@ -664,7 +668,7 @@ describe('TasksCollectionBody', () => {
 
       expect(container.querySelector('.task-row__due')).toBeNull();
       expect(
-        container.querySelector('.collection-entry-properties--wiki')
+        container.querySelector('.collection-source')
       ).toBeNull();
       expect(container.querySelectorAll('.collection-entry')).toHaveLength(2);
       expect(container.querySelectorAll('button[aria-label="Change due date"]')).toHaveLength(1);
@@ -1075,7 +1079,7 @@ describe('TasksCollectionBody', () => {
         );
 
         expect(container.querySelector('.collection-list')).not.toBeNull();
-        expect(container.querySelector('.collection-entry-properties--wiki')).toBeNull();
+        expect(container.querySelector('.collection-source')).toBeNull();
         const shown = [
           ...container.querySelectorAll('.collection-list .task-title'),
         ].map((el) => el.textContent);
@@ -1104,7 +1108,7 @@ describe('TasksCollectionBody', () => {
         expect(queryByRole('button', { name: /more actions/i })).toBeNull();
         // the canonical trailing UX: the source link and a due-date control are still there
         expect(
-          container.querySelector('.collection-entry-properties--wiki')
+          container.querySelector('.collection-source')
         ).not.toBeNull();
       }
     );

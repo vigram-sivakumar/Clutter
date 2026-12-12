@@ -48,13 +48,15 @@ describe.each(['list', 'table'] as const)('Tag collection note entries — %s', 
 
   it('the Source is drawn exactly as the Task Collection draws it (the shared wiki-link-styled source link) — never a path', () => {
     const { container } = body([noteEntry({ id: 'a', tagLine: LINE, source: 'Bullets' })]);
-    const link = container.querySelector('.collection-entry-properties--wiki')!;
+    const link = container.querySelector('.collection-source')!;
 
     expect(container.querySelector('.collection-entry__description')).toBeNull();
+    expect(link.tagName).toBe('BUTTON');
+    expect(link).toHaveClass('button--ghost', 'button--xs');
     expect(link).toHaveAttribute('role', 'link');
     expect(link).toHaveAttribute('aria-label', 'Open Bullets');
-    expect(link.querySelector('.collection-entry-properties__text')).toHaveTextContent('Bullets');
-    expect(link.querySelector('.collection-entry-properties__leading svg')).not.toBeNull();
+    expect(link.querySelector('.collection-source__label')).toHaveTextContent('Bullets');
+    expect(link.querySelector('.collection-source__icon svg')).not.toBeNull();
     expect(container.textContent).not.toContain('/');
     if (viewMode === 'table') {
       expect(container).toHaveTextContent('Source');
@@ -65,7 +67,7 @@ describe.each(['list', 'table'] as const)('Tag collection note entries — %s', 
     const onClick = vi.fn();
     const { container } = body([noteEntry({ id: 'a', noteId: 'n', tagLine: LINE, source: 'Bullets', onClick })]);
 
-    fireEvent.click(container.querySelector('.collection-entry-properties--wiki')!);
+    fireEvent.click(container.querySelector('.collection-source')!);
 
     expect(onClick).toHaveBeenCalledTimes(1);
   });

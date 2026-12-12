@@ -2,7 +2,9 @@ import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { tabPanelProps } from '@components/tabs/Tabs';
 import { PageBody } from '@app/layouts/page/body/Page.Body';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
-import { CollectionSourceLink } from '@features/collection/components/entry/CollectionSourceLink';
+import { Button } from '@components/button/Button';
+import { AppIcon } from '@shared/icon';
+import '@features/collection/properties/CollectionSource.css';
 import { CollectionDataList } from '@features/collection/components/list/CollectionDataList';
 import { NavigationRows } from '@shared/interaction/rowNavigation';
 import { collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
@@ -269,13 +271,20 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
     );
   const sourceOf = ({ task, source }: TaskEntry<T>) =>
     source && (
-      <CollectionSourceLink
-        label={source.label}
-        icon={source.icon}
-        emoji={source.emoji}
-        iconImage={source.iconImage}
-        onOpen={() => onOpenTask(task)}
-      />
+      <Button
+        variant="ghost"
+        size="xs"
+        className="collection-source"
+        role="link"
+        aria-label={`Open ${source.label}`}
+        leading={<AppIcon className="collection-source__icon" icon={source.icon} emoji={source.emoji} iconImage={source.iconImage} size={14} slotSize={16} />}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenTask(task);
+        }}
+      >
+        <span className="collection-source__label">{source.label}</span>
+      </Button>
     );
 
   const menuOverlays = (
