@@ -237,9 +237,14 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
       expect(controller.nested!.dom.parentElement).toBe(host(view, row, col));
       expect(document.activeElement).toBe(controller.nested!.contentDOM);
     };
+    const sequential = () => Array.from(view.dom.querySelectorAll<HTMLElement>('button, [tabindex], [contenteditable="true"]'))
+      .filter(element => element.tabIndex >= 0);
+    expect(sequential()).toEqual([view.contentDOM]);
     expect(visible()).toBe(false);
     clickCell(findCell(view, 'Name'));
     editing(0, 0);
+    expect(controller.nested!.contentDOM.tabIndex).toBe(-1);
+    expect(sequential()).toEqual([view.contentDOM]);
     key(controller.nested!.contentDOM, 'Tab');
     editing(0, 1);
     key(controller.nested!.contentDOM, 'Enter');
@@ -252,6 +257,8 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(controller.nested).toBeNull();
     expect(selected(view)).toEqual(['1,1']);
     assertOutline(1, 1);
+    expect(host(view, 1, 1).tabIndex).toBe(-1);
+    expect(sequential()).toEqual([view.contentDOM]);
     key(host(view, 1, 1), 'F2');
     editing(1, 1);
     clickCell(findCell(view, 'Role'));

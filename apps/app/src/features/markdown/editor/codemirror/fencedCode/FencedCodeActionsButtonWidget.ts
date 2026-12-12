@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { WidgetType } from '@codemirror/view';
 import type { Rect } from '@codemirror/view';
 
@@ -46,8 +47,7 @@ export class FencedCodeActionsButtonWidget extends WidgetType {
   }
 
   override toDOM(): HTMLElement {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = createEditorWidgetButton();
     button.classList.add('cm-media-control', 'cm-code-block-actions');
     button.setAttribute('aria-label', 'More actions');
     button.title = 'More actions';

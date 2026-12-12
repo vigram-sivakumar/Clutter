@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 /**
  * The invalid-embed card — one small shared component used by every media
  * widget that can be broken (`ImageWidget.ts`, `PdfEmbedWidget.ts`,
@@ -70,8 +71,7 @@ export const EDIT_ICON =
   '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.625 4L3.64738 9.30947C3.22603 9.7589 2.95326 10.3272 2.86614 10.937L2.64142 12.5101C2.57071 13.005 2.99497 13.4293 3.48995 13.3586L4.95655 13.1491C5.63195 13.0526 6.25428 12.7288 6.7209 12.231L11.625 7M8.625 4L9.79364 2.75345C10.18 2.34132 10.831 2.33098 11.2304 2.73044C11.7865 3.28654 12.2541 3.75413 12.8152 4.31518C13.1968 4.69683 13.2069 5.31263 12.8378 5.70638L11.625 7M8.625 4L11.625 7" stroke="currentColor" stroke-linecap="round"/><path d="M8 13.5H13.5" stroke="currentColor" stroke-linecap="round"/></svg>';
 
 function buildControlButton(iconHtml: string, label: string, onActivate: () => void): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
+  const button = createEditorWidgetButton();
   button.classList.add('cm-invalid-embed__control');
   button.setAttribute('aria-label', label);
   button.title = label;

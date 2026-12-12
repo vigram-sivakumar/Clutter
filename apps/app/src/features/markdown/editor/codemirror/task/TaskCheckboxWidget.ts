@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { setTaskMarkerSeparatorMetric } from '../list/listMarkerWidth';
 
@@ -39,8 +40,7 @@ export class TaskCheckboxWidget extends WidgetType {
   }
 
   override toDOM(view: EditorView): HTMLElement {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = createEditorWidgetButton();
     button.setAttribute('role', 'checkbox');
     button.setAttribute('aria-checked', String(this.checked));
     button.classList.add('cm-list-marker', 'cm-task-checkbox');

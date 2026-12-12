@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { foldEffect, unfoldEffect } from '@codemirror/language';
 import { WidgetType, type EditorView } from '@codemirror/view';
 
@@ -76,8 +77,7 @@ export class FoldToggleWidget extends WidgetType {
   }
 
   override toDOM(view: EditorView): HTMLElement {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = createEditorWidgetButton();
     const classes = ['cm-fold-toggle'];
     if (this.headingFoldClass) {
       classes.push(this.headingFoldClass);

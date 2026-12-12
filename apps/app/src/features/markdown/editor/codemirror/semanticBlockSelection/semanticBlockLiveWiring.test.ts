@@ -1429,6 +1429,24 @@ describe('shared two-step deletion for canonical blocks', () => {
       ? { status: 'pdf', url: 'https://example.test/file.pdf', path, title: path, resourceId: 'pdf' }
       : { status: 'non-pdf' },
   };
+  it('exposes only the root content to application Tab order, even with interactive document widgets', () => {
+    const doc = 'Before\n\n# Heading\n\n- [ ] Task\n\n![[Other Note]]\n\n![[image.png]]\n\n![[file.pdf]]\n\n![[Missing Note]]\n\n| A | B |\n| --- | --- |\n| x | y |\n\n```js\nlet x = 1;\n```\n\nAfter';
+    const view = createEditorView({
+      doc, parent: document.body, enableFolding: true,
+      extensions: buildSwitchableEditorExtensions({ ...required, ...boundaryMedia, hostPageId: 'tab-admission' }, false),
+    });
+    views.push(view);
+    for (const selector of ['.cm-task-checkbox', '.cm-note-embed', '.cm-image-button', '.cm-pdf-control', '.cm-table-quick-add', '.cm-code-block-copy', '.cm-code-block-actions']) {
+      expect(view.dom.querySelector(selector), selector).not.toBeNull();
+    }
+    const candidates = () => Array.from(view.dom.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex], [contenteditable="true"]'))
+      .filter(element => element.tabIndex >= 0);
+    expect(candidates()).toEqual([view.contentDOM]);
+    expect(view.state.doc.toString()).toBe(doc);
+    // A later projection update must not introduce additional stops.
+    view.dispatch({ changes: { from: doc.length, insert: '\n\n- [x] Later task' } });
+    expect(candidates()).toEqual([view.contentDOM]);
+  });
   const blankBoundaryBlocks = [
     ['Note', '![[Other Note]]', 'Embed'],
     ['Image embed', '![[image.png]]', 'Embed'],

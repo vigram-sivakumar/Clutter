@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
@@ -593,8 +594,9 @@ export class ImageWidget extends WidgetType {
     // keyboard-only activation for THAT family was explicitly left an
     // open question and never built, per docs/editor-architecture-
     // decisions.md's "Keyboard-only activation gap" entry). A native
-    // <button> gets Tab-focusability and Enter/Space activation for free
-    // from browser semantics — no custom keydown code, and critically,
+    // <button> retains native activation when explicitly focused, but is
+    // deliberately excluded from application Tab traversal. No custom
+    // keydown code, and critically,
     // exactly one `click` event per activation regardless of whether it
     // was triggered by a mouse click or a keyboard Enter/Space (native
     // guarantee, not something this file has to coordinate itself), which
@@ -605,8 +607,7 @@ export class ImageWidget extends WidgetType {
     // (2026-09, "native broken-image icon" fix) for why the real `<img>`
     // is only ever created once a detached probe has already confirmed
     // `this.url` loads.
-    const imageButton = document.createElement('button');
-    imageButton.type = 'button';
+    const imageButton = createEditorWidgetButton();
     imageButton.classList.add('cm-image-button');
     imageButton.setAttribute(
       'aria-label',
@@ -931,8 +932,7 @@ export class ImageWidget extends WidgetType {
     label: string,
     onActivate: () => void
   ): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = createEditorWidgetButton();
     button.classList.add('cm-media-control');
     button.setAttribute('aria-label', label);
     button.title = label;

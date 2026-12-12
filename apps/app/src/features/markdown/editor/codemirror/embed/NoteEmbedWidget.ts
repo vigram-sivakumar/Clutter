@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
@@ -645,8 +646,7 @@ export class NoteEmbedWidget extends WidgetType {
     // the real source note), and both controls are reachable in the same
     // header at once, so a bare, identical label on two different buttons
     // would be a genuine accessibility ambiguity, not a cosmetic one.
-    const collapseButton = document.createElement('button');
-    collapseButton.type = 'button';
+    const collapseButton = createEditorWidgetButton();
     collapseButton.className = 'cm-fold-toggle';
     collapseButton.dataset.folded = String(this.ui.collapsed);
     const setCollapseButtonLabel = (collapsed: boolean) => {
@@ -780,6 +780,7 @@ export class NoteEmbedWidget extends WidgetType {
     body.append(hint);
     if (editable && this.missingNote?.getCreate) {
       const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed__create cm-note-embed-control--mutating' });
+      create.tabIndex = -1;
       create.setAttribute('aria-label', 'Create note');
       create.addEventListener('pointerdown', event => event.stopPropagation());
       create.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
@@ -895,8 +896,7 @@ export class NoteEmbedWidget extends WidgetType {
     label: string,
     onActivate: () => void
   ): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = createEditorWidgetButton();
     button.classList.add('cm-media-control');
     button.setAttribute('aria-label', label);
     button.title = label;

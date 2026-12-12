@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { markBlockRange } from '../blockRangeSelection';
 import { selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -37,8 +38,7 @@ function attachStructuralControls(root: HTMLElement, view: EditorView, table: HT
   const from = () => Number(root.dataset.tableFrom);
   const wrapper = root.firstElementChild as HTMLElement;
   const button = (label: string, axis: 'row' | 'column', run: () => void) => {
-    const b = doc.createElement('button');
-    b.type = 'button';
+    const b = createEditorWidgetButton(doc);
     b.className = 'cm-table-quick-add cm-table-quick-add-' + axis;
     b.setAttribute('aria-label', label);
     b.title = label;

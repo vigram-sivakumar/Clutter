@@ -98,9 +98,11 @@ function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOn
   const rootPaste = pasteRouting(getPasteAssets ?? (() => undefined));
   if (readOnly) return mode === 'readonly-root'
     ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), rootPaste, EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
-    : { before: [], table, after: [tableRootSelectionSnap()] };
+    : { before: [EditorView.contentAttributes.of({ tabindex: '-1' })], table, after: [tableRootSelectionSnap()] };
 
   const before: Extension[] = [
+    // Only the actual document root participates in application Tab order.
+    EditorView.contentAttributes.of({ tabindex: '0' }),
     tableRootSelectionSnap(),
     // Root selection and editable clipboard guards run after structural
     // normalization and before the existing final table endpoint filter.

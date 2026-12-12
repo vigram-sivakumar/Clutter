@@ -309,7 +309,6 @@ export class TableCellEditor {
     const hosts = widget.querySelectorAll<HTMLElement>('[data-cell]');
     const from = Number(widget.dataset.tableFrom);
     let bounds: ReturnType<typeof selectionBounds> = null;
-    let focus: CellAddress | null = null;
     let full = false;
     if (this.interactionTable === from && this.interaction.kind !== 'editing') {
       try {
@@ -317,7 +316,6 @@ export class TableCellEditor {
         bounds = selectionBounds(this.interaction, shape);
         full = !!bounds && bounds.top === 0 && bounds.left === 0 &&
           bounds.bottom === shape.rows - 1 && bounds.right === shape.cols - 1;
-        focus = focusCell(this.interaction);
       } catch (error) {
         if (!(error instanceof TableEngineError)) throw error;
       }
@@ -326,7 +324,6 @@ export class TableCellEditor {
       const [row, col] = host.dataset.cell!.split(',').map(Number);
       const selected = !!bounds && row! >= bounds.top && row! <= bounds.bottom &&
         col! >= bounds.left && col! <= bounds.right;
-      host.tabIndex = selected && focus?.row === row && focus?.col === col ? 0 : -1;
       const cell = host.parentElement!;
       const axis = this.interactionTable === from ? this.interaction.kind : 'none';
       cell.classList.toggle('cm-table-column-selected', selected && axis === 'column');
@@ -1240,6 +1237,9 @@ export class TableCellEditor {
         // displays a highlight rather than a separate range-end caret.
         drawSelection({ drawRangeCursor: false }),
         EditorView.lineWrapping,
+        // Internal caret owner, reached explicitly by the table controller.
+        // Never a second application-level sequential stop.
+        EditorView.contentAttributes.of({ tabindex: '-1' }),
         tableCellTransport(),
         // Same CM6 inline pair insertion and type-over as the main editor.
         // Block quote conversion is deliberately not a cell feature.

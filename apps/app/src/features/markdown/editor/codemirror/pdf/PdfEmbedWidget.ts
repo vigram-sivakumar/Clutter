@@ -1,3 +1,4 @@
+import { createEditorWidgetButton } from '../editorFocus';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
@@ -754,8 +755,7 @@ export class PdfEmbedWidget extends WidgetType {
 
   /** Builds one floating control button using PDF-specific `.cm-pdf-control` class with independent styling. */
   private makeButton(iconHtml: string, label: string, onActivate: () => void): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = createEditorWidgetButton();
     button.classList.add('cm-pdf-control');
     button.setAttribute('aria-label', label);
     button.title = label;
