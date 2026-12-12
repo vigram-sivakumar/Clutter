@@ -22,6 +22,8 @@ export function RestoreDestinationPicker({ open, items, onSelect, onClose }: Res
       open={open}
       onClose={onClose}
       position="centered"
+      modal
+      aria-label="Restore to…"
       top={Math.round(window.innerHeight * 0.2)}
       backdrop="tinted"
     >

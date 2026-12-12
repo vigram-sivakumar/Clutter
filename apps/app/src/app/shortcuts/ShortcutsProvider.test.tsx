@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { useRef, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,10 @@ vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => tauri }));
 
 import { ShortcutsProvider, isEditableTarget, useShortcutHandlers } from './ShortcutsProvider';
 import type { ShortcutId } from './shortcuts';
+import { CoverNotePicker } from '../layouts/app-layout/CoverNotePicker';
+import { RestoreDestinationPicker } from '../layouts/app-layout/RestoreDestinationPicker';
+import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 
 function Handlers({ handlers }: { handlers: Partial<Record<ShortcutId, () => void>> }) {
   useShortcutHandlers(handlers);
@@ -214,6 +219,122 @@ describe('ShortcutsProvider', () => {
     expect(screen.getAllByRole('heading', { name: 'Keyboard shortcuts' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull());
+  });
+});
+
+
+describe('Application commands and destination-picker interaction boundaries', () => {
+  const destinations = [{ id: 'destination', title: 'Destination', level: 0, parentId: null }];
+  const cases = [
+    { kind: 'cover', name: 'Set cover image', selection: { kind: 'note', id: 'destination' } },
+    { kind: 'restore', name: 'Restore to…', selection: 'destination' },
+    { kind: 'move', name: 'Move to', selection: 'destination' },
+  ] as const;
+
+  it.each(cases)('$name contains focus and editing, blocks background commands, and retains its own selection', ({ kind, name, selection }) => {
+    const goBack = vi.fn();
+    const search = vi.fn();
+    const onSelect = vi.fn();
+    const onDismiss = vi.fn();
+    const backgroundKey = vi.fn();
+    const backgroundEdit = vi.fn();
+
+    function Fixture() {
+      const [open, setOpen] = useState(false);
+      const close = () => { onDismiss(); setOpen(false); };
+      const choose = (value: unknown) => { onSelect(value); setOpen(false); };
+      return <>
+        <Handlers handlers={{ 'go-back': goBack, 'open-search': search }} />
+        <div contentEditable suppressContentEditableWarning tabIndex={0} onKeyDown={backgroundKey}>Background editor</div>
+        <button onClick={() => setOpen(true)}>Open picker</button>
+        {kind === 'cover' ? <CoverNotePicker open={open} notes={destinations} onClose={close} onSelect={choose} />
+          : kind === 'restore' ? <RestoreDestinationPicker open={open} items={destinations} onClose={close} onSelect={choose} />
+          : <MoveDestinationPicker open={open} items={destinations} onClose={close} onSelect={choose} />}
+      </>;
+    }
+
+    render(<ShortcutsProvider><Fixture /></ShortcutsProvider>);
+    const trigger = screen.getByRole('button', { name: 'Open picker' });
+    const background = screen.getByText('Background editor');
+    background.addEventListener('beforeinput', backgroundEdit);
+    function openPicker() {
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
+      return screen.getByRole('searchbox');
+    }
+
+    const field = openPicker();
+    const dialog = screen.getByRole('dialog', { name });
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(hasModalOverlay()).toBe(true);
+    expect(field).toHaveFocus();
+    expect(background.closest('[inert]')).not.toBeNull();
+
+    // Both input-originating commands and stale background input use the
+    // existing shared boundary; the native receivers read this same modal flag.
+    press({ code: 'KeyK', key: 'k', metaKey: true }, field);
+    press({ code: 'BracketLeft', key: '[', metaKey: true }, field);
+    expect(search).not.toHaveBeenCalled();
+    expect(goBack).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(background, { key: 'Backspace' })).toBe(false);
+    expect(background.dispatchEvent(new InputEvent('beforeinput', {
+      bubbles: true, cancelable: true, inputType: 'insertText', data: 'x',
+    }))).toBe(false);
+    expect(backgroundKey).not.toHaveBeenCalled();
+    expect(backgroundEdit).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(dismiss).toHaveFocus();
+    fireEvent.keyDown(dismiss, { key: 'Tab', shiftKey: true });
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name })).toBeNull();
+    expect(hasModalOverlay()).toBe(false);
+    expect(background.closest('[inert]')).toBeNull();
+    expect(trigger).toHaveFocus();
+
+    const nextField = openPicker();
+    fireEvent.keyDown(nextField, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(selection);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name })).toBeNull();
+    press({ code: 'BracketLeft', key: '[', metaKey: true }, trigger);
+    press({ code: 'KeyK', key: 'k', metaKey: true }, trigger);
+    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an anchored Move picker non-modal and retains its input focus and selection', () => {
+    const goBack = vi.fn();
+    const onSelect = vi.fn();
+    function Fixture() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      return <>
+        <Handlers handlers={{ 'go-back': goBack }} />
+        <button ref={anchor} onClick={() => setOpen(true)}>Open anchored picker</button>
+        <MoveDestinationPicker anchorRef={anchor} open={open} items={destinations}
+          onSelect={(id) => { onSelect(id); setOpen(false); }} onClose={() => setOpen(false)} />
+      </>;
+    }
+    render(<ShortcutsProvider><Fixture /></ShortcutsProvider>);
+    const trigger = screen.getByRole('button', { name: 'Open anchored picker' });
+    fireEvent.click(trigger);
+    const field = screen.getByRole('searchbox');
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(hasModalOverlay()).toBe(false);
+    expect(trigger.closest('[inert]')).toBeNull();
+    // Existing nonmodal command contract, not a blanket block on every popover.
+    press({ code: 'BracketLeft', key: '[', metaKey: true }, field);
+    expect(goBack).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('destination');
+    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 });
 

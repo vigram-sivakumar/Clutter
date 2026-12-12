@@ -118,7 +118,7 @@ export function MoveDestinationPicker({
       {card}
     </Popover>
   ) : (
-    <Overlay open={open} onClose={onClose} position="centered" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
+    <Overlay open={open} onClose={onClose} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
       {card}
     </Overlay>
   );
