@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { FocusEvent, KeyboardEvent } from 'react';
 
 import { Input } from '@components/input/Input';
-import { DatePickerOverlay } from '@components/date-picker/DatePicker';
+import { DatePickerOverlay, focusDatePickerCalendar } from '@components/date-picker/DatePicker';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import { parseDateInput } from '@shared/helpers/time/parseDateInput';
 
 import type { PropertyEditability } from './PropertyList.types';
@@ -80,6 +81,8 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
     anchorRef.current = node?.parentElement ?? null;
   }, []);
   const [open, setOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const [focusCalendarOnOpen, setFocusCalendarOnOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   // The last valid date typed in the current draft — what the Calendar
   // shows while typing. Never committed on its own; dropped with the draft.
@@ -123,6 +126,7 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
     // A later blur must not commit a date that the user already cancelled.
     resetDraft();
     ignoreNextFocusRef.current = true;
+    setFocusCalendarOnOpen(false);
     setOpen(false);
   }
 
@@ -149,8 +153,12 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.defaultPrevented || isComposingKey(event.nativeEvent) || event.altKey ||
+        event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
+      if (focusDatePickerCalendar(pickerRef.current)) return;
+      setFocusCalendarOnOpen(true);
       setOpen(true);
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -165,10 +173,11 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
     }
 
     resetDraft();
+    setFocusCalendarOnOpen(false);
     setOpen(false);
   }
 
-  function handleBlur() {
+  function finishBlur() {
     ignoreNextFocusRef.current = false;
 
     // A valid draft commits; an invalid one is simply discarded.
@@ -180,8 +189,33 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
 
     if (open) {
       suppressReturnFocusRef.current = true;
+      setFocusCalendarOnOpen(false);
       setOpen(false);
     }
+  }
+
+  function handleBlur(event: FocusEvent<HTMLInputElement>) {
+    if (event.relatedTarget && pickerRef.current?.contains(event.relatedTarget)) return;
+    finishBlur();
+  }
+
+  function handlePickerBlur(event: FocusEvent<HTMLDivElement>) {
+    const next = event.relatedTarget;
+    const root = event.currentTarget;
+    if (next && (root.contains(next) || next === fieldRef.current)) return;
+    if (next) {
+      finishBlur();
+      return;
+    }
+    // A date projection may replace the focused cell. Wait for that
+    // commit; only a genuine departure from the still-mounted control
+    // ends the property edit. The calendar owns structural recovery.
+    const target = event.target;
+    queueMicrotask(() => {
+      if (pickerRef.current !== root || !target.isConnected) return;
+      const active = root.ownerDocument.activeElement;
+      if (active !== fieldRef.current && !root.contains(active)) finishBlur();
+    });
   }
 
   function handleSelect(isoDate: string) {
@@ -222,9 +256,9 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
       {/*
         No backdrop: a backdrop would cover the input and swallow a click
         meant to place the caret (same reason as TableHandleMenu). The
-        input's blur closes the calendar instead, and mouse-down inside the
-        calendar is kept from taking focus, so the input stays focused (and
-        typeable) while the user browses months or picks a day.
+        input's blur closes the calendar on genuine departure. Pointer
+        browsing keeps the input focused and typeable; ArrowDown explicitly
+        transfers focus inside the same edit surface without committing.
       */}
       <DatePickerOverlay
         open={open}
@@ -237,6 +271,9 @@ function DatePropertyEditor({ name, value, display, onCommit }: DatePropertyEdit
         onSelectedDateChange={handleSelect}
         onClear={handleClear}
         clearDisabled={value === null}
+        pickerRef={pickerRef}
+        onBlur={handlePickerBlur}
+        focusOnOpen={focusCalendarOnOpen}
         keepFocusOnPress
       />
     </>

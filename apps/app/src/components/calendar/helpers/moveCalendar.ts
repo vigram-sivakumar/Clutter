@@ -1,5 +1,6 @@
-import { addMonths, addWeeks } from '@shared/helpers/time';
+import { addMonthsClamped, addWeeks } from '@shared/helpers/time';
 import type { CalendarMode } from '../models/CalendarMode';
+import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
 
 /**
  * Moves the calendar
@@ -12,9 +13,7 @@ export function moveCalendar(
 ) {
   const value = direction === 'next' ? 1 : -1;
 
-  if (mode === 'week') {
-    return addWeeks(date, value);
-  }
-
-  return addMonths(date, value);
+  if (!isValidCalendarDate(date)) return date;
+  const next = mode === 'week' ? addWeeks(date, value) : addMonthsClamped(date, value);
+  return isValidCalendarDate(next) ? next : date;
 }

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { DatePicker } from './DatePicker';
+import { DatePicker, DatePickerOverlay } from './DatePicker';
 
 describe('DatePicker', () => {
   afterEach(cleanup);
@@ -80,5 +81,53 @@ describe('DatePicker', () => {
 
     rerender(<DatePicker selectedDate={undefined} onSelectedDateChange={vi.fn()} keepFocusOnPress />);
     expect(fireEvent.mouseDown(document.querySelector('.date-picker')!)).toBe(false);
+  });
+});
+
+describe('DatePickerOverlay keyboard entry', () => {
+  beforeAll(() => vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }));
+  afterAll(() => vi.unstubAllGlobals());
+  afterEach(cleanup);
+
+  function Host({ onSelect = vi.fn() }: { onSelect?: (date: string) => void }) {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    return <>
+      <button ref={anchor} onClick={() => setOpen(true)}>Choose</button>
+      <DatePickerOverlay anchorRef={anchor} open={open} onClose={() => setOpen(false)}
+        selectedDate="2026-09-15" onSelectedDateChange={date => { onSelect(date); setOpen(false); }} />
+    </>;
+  }
+
+  it('enters the selected date on keyboard opening and returns on Escape', async () => {
+    const onSelect = vi.fn();
+    render(<Host onSelect={onSelect} />);
+    const trigger = screen.getByRole('button', { name: 'Choose' });
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger, { detail: 0 });
+    const date = screen.getByRole('grid').querySelector<HTMLElement>('[data-roving-navigation-item="2026-09-15"]')!;
+    expect(date).toHaveFocus();
+    fireEvent.keyDown(date, { key: 'ArrowRight' });
+    const next = screen.getByRole('grid').querySelector<HTMLElement>('[data-roving-navigation-item="2026-09-16"]')!;
+    expect(next).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(next, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole('grid')).toBeNull();
+  });
+
+  it('does not move focus to the date grid after pointer opening', () => {
+    render(<Host />);
+    const trigger = screen.getByRole('button', { name: 'Choose' });
+    fireEvent.mouseDown(trigger);
+    act(() => trigger.focus());
+    fireEvent.click(trigger, { detail: 1 });
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

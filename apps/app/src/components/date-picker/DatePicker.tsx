@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import type { MouseEvent, MutableRefObject, ReactNode, RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { FocusEventHandler, MouseEvent, MutableRefObject, ReactNode, RefObject } from 'react';
 
 import { Entry } from '@components/entry/Entry';
 import { Overlay } from '@components/overlay/Overlay';
 import type { OverlayBackdrop } from '@components/overlay/Overlay.types';
 import { AppIcon } from '@shared/icon';
 import { Calendar } from '@components/calendar/components/calendar/Calendar';
+import { getLastInputModality } from '@shared/interaction/inputModality';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
 import type { CalendarMode } from '@components/calendar/models/CalendarMode';
 import './DatePicker.css';
 
@@ -27,6 +29,19 @@ export interface DatePickerProps {
    * stays focused — and typeable — while the user browses months or picks a day.
    */
   keepFocusOnPress?: boolean;
+  /** Focus the date-grid entry when a keyboard opening mounts the picker. */
+  focusOnOpen?: boolean;
+  /** Input-driven owners need their own actual picker boundary for focus handoff. */
+  pickerRef?: RefObject<HTMLDivElement>;
+  onBlur?: FocusEventHandler<HTMLDivElement>;
+}
+
+/** Enter the one actual date-grid Tab stop, never a document-wide match. */
+export function focusDatePickerCalendar(root: HTMLElement | null): boolean {
+  const entry = root?.querySelector<HTMLElement>('.calendar-date-grid [data-roving-navigation-item][tabindex="0"]');
+  if (!entry || !isFocusAvailable(entry)) return false;
+  entry.focus({ preventScroll: true });
+  return entry.ownerDocument.activeElement === entry;
 }
 
 /**
@@ -41,13 +56,27 @@ export function DatePicker({
   clearDisabled = false,
   actions,
   keepFocusOnPress = false,
+  focusOnOpen = false,
+  pickerRef,
+  onBlur,
 }: DatePickerProps) {
   const [mode, setMode] = useState<CalendarMode>('month');
+  const localRef = useRef<HTMLDivElement>(null);
+  const rootRef = pickerRef ?? localRef;
+  // Passive, like Menu: the Overlay has captured its opener and registered
+  // modal/portal eligibility before the child moves focus.
+  useEffect(() => {
+    if (focusOnOpen && getLastInputModality() === 'keyboard') focusDatePickerCalendar(rootRef.current);
+  }, [focusOnOpen, rootRef]);
   const hasFooter = onClear !== undefined || actions !== undefined;
 
   return (
     <div
       className="date-picker"
+      ref={rootRef}
+      role="dialog"
+      aria-label="Choose date"
+      onBlur={onBlur}
       onMouseDown={
         keepFocusOnPress
           ? (event: MouseEvent) => event.preventDefault()
@@ -113,7 +142,7 @@ export function DatePickerOverlay({
       alignment="start"
       backdrop={backdrop}
     >
-      <DatePicker {...pickerProps} />
+      <DatePicker {...pickerProps} focusOnOpen={pickerProps.focusOnOpen ?? !pickerProps.keepFocusOnPress} />
     </Overlay>
   );
 }

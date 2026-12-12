@@ -67,3 +67,9 @@
   background: var(--foreground-tertiary);
   border-radius: 50%;
 }
+
+.calendar-cell:focus-visible,
+:where(html[data-overlay-input='keyboard']) .calendar-cell:focus {
+  outline: 2px solid var(--border-accent);
+  outline-offset: -2px;
+}

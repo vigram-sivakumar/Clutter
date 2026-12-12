@@ -48,6 +48,8 @@ const pointerOpen = (button: HTMLElement) => {
 /** A keyboard activation (Enter/Space) on a button that Tab already focused: a click with `detail` 0. */
 const keyboardOpen = (button: HTMLElement) => {
   button.focus();
+  // Deliver the real keyboard modality transition before the native click.
+  fireEvent.keyDown(button, { key: 'Enter' });
   fireEvent.click(button, { detail: 0 });
 };
 

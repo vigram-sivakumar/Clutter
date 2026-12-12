@@ -25,11 +25,14 @@ interface RovingNavigationOptions {
   recoverFocus?: RovingFocusRecoveryOptions;
   /** The feature supplies hierarchy semantics; shared navigation owns eligibility and focus. */
   onHierarchyKey?(id: string, key: 'ArrowLeft' | 'ArrowRight', focusItem: (id: string) => void): void;
+  /** A semantic composite (e.g. dates) resolves navigation from its own
+   * identities, including destinations that require a new projection. */
+  onNavigationKey?(id: string, key: string, shiftKey: boolean, focusItem: (id: string) => void): boolean;
 }
 
 export function useRovingNavigation(
   ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' | 'spatial' = 'vertical',
-  { rowControls = false, onHierarchyKey, recoverFocus }: RovingNavigationOptions = {}
+  { rowControls = false, onHierarchyKey, onNavigationKey, recoverFocus }: RovingNavigationOptions = {}
 ) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const recovery = useRovingFocusRecovery(recoverFocus);
@@ -62,11 +65,12 @@ export function useRovingNavigation(
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey ||
-        event.metaKey || event.shiftKey) return;
+        event.metaKey) return;
     const current = ownedRovingItem(event.currentTarget, event.target);
     // Selection may park focus on the actual group; never claim nested controls or rename fields.
     const parked = (rowControls || !!recoverFocus) && event.target === event.currentTarget;
     if (!current && !parked) return;
+    if (event.shiftKey && !onNavigationKey) return;
     const key = orientation === 'horizontal'
       ? event.key === 'ArrowLeft' ? 'ArrowUp' : event.key === 'ArrowRight' ? 'ArrowDown'
         : event.key === 'Home' || event.key === 'End' ? event.key : undefined
@@ -75,10 +79,18 @@ export function useRovingNavigation(
       ? event.key as SpatialNavigationKey : undefined;
     const hierarchy = current && onHierarchyKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
       ? event.key : undefined;
-    if (!key && !hierarchy && !spatial) return;
+    if (!key && !hierarchy && !spatial && !onNavigationKey) return;
     const items = rovingItems(event.currentTarget);
     if (!items.length || (current && !items.includes(current))) return;
     const focusItem = (id: string) => items.find(item => item.dataset.rovingNavigationItem === id)?.focus();
+    if (onNavigationKey) {
+      const id = current?.dataset.rovingNavigationItem ?? entryId;
+      if (id && onNavigationKey(id, event.key, event.shiftKey, focusItem)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     if (spatial) {

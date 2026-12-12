@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { SHAKE_DURATION_MS } from '@components/editable-text/EditableText';
@@ -113,7 +113,7 @@ describe('DatePropertyValue — editable', () => {
     fireEvent.click(getField());
 
     expect(isCalendarOpen()).toBe(true);
-    expect(getDay(15).getAttribute('aria-selected')).toBe('true');
+    expect(getDay(15).closest('[role="gridcell"]')?.getAttribute('aria-selected')).toBe('true');
   });
 
   it('opens the calendar overlay on focus', () => {
@@ -702,5 +702,53 @@ describe('PropertyList date Property', () => {
     );
 
     expect(getField().value).toBe('15 September 2025');
+  });
+});
+
+describe('DatePropertyValue keyboard calendar handoff', () => {
+  it('ArrowDown enters the previewed date without committing, then Escape cancels the whole draft and returns to the input', async () => {
+    const onCommit = vi.fn();
+    render(<DatePropertyValue name="Due" value="2025-09-15" format={formatDatePropertyValue} editable onCommit={onCommit} />);
+    act(() => getField().focus());
+    type('1/1/2026');
+    fireEvent.keyDown(getField(), { key: 'ArrowDown' });
+    expect(getDay(1)).toHaveFocus();
+    expect(getField().value).toBe('1/1/2026');
+    fireEvent.keyDown(getDay(1), { key: 'ArrowRight' });
+    expect(getDay(2)).toHaveFocus();
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.keyDown(getDay(2), { key: 'Escape' });
+    await waitFor(() => expect(getField()).toHaveFocus());
+    expect(isCalendarOpen()).toBe(false);
+    expect(getField().value).toBe('15 September 2025');
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('activating a browsed date commits that date only, not the typed preview', async () => {
+    const onCommit = vi.fn();
+    render(<DatePropertyValue name="Due" value="2025-09-15" format={formatDatePropertyValue} editable onCommit={onCommit} />);
+    act(() => getField().focus());
+    type('1/1/2026');
+    fireEvent.keyDown(getField(), { key: 'ArrowDown' });
+    fireEvent.keyDown(getDay(1), { key: 'ArrowRight' });
+    fireEvent.click(getDay(2), { detail: 0 });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('2026-01-02');
+    await waitFor(() => expect(getField()).toHaveFocus());
+    expect(isCalendarOpen()).toBe(false);
+  });
+
+  it('leaving the actual picker boundary commits a valid typed draft and preserves the destination focus', () => {
+    const onCommit = vi.fn();
+    render(<><DatePropertyValue name="Due" value="2025-09-15" format={formatDatePropertyValue} editable onCommit={onCommit} />
+      <button type="button">Elsewhere</button></>);
+    act(() => getField().focus());
+    type('1/1/2026');
+    fireEvent.keyDown(getField(), { key: 'ArrowDown' });
+    expect(getDay(1)).toHaveFocus();
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    act(() => elsewhere.focus());
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('2026-01-01');
+    expect(isCalendarOpen()).toBe(false);
+    expect(elsewhere).toHaveFocus();
   });
 });

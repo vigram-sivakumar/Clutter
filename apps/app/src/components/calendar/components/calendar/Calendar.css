@@ -38,3 +38,9 @@
 .calendar-toggle--button:hover .calendar-toggle--bar {
   width: 40px;
 }
+
+.calendar-date-grid {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}

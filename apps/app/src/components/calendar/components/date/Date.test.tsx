@@ -63,7 +63,7 @@ describe('CalendarDate', () => {
     expect(button.classList.contains('calendar-cell--outside-month')).toBe(true);
   });
 
-  it('reflects isSelected in aria-selected for accessibility', () => {
+  it('reflects selection on the semantic grid cell, not its native button', () => {
     render(
       <CalendarDate
         fullDate="2026-07-15"
@@ -75,7 +75,8 @@ describe('CalendarDate', () => {
       />
     );
 
-    expect(screen.getByRole('button').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('gridcell').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('button').hasAttribute('aria-selected')).toBe(false);
   });
 
   it('renders an indicator when provided, and omits it when not', () => {

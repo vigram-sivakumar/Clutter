@@ -11,9 +11,9 @@ export function CalendarWeekdays({
   const narrow = weekdayNames(weekStart, undefined, 'narrow');
 
   return (
-    <div className="calendar-weekdays-row">
+    <div className="calendar-weekdays-row" role="row">
       {weekdayNames(weekStart).map((name, index) => (
-        <span key={name} className="calendar-weekday" title={name}>
+        <span key={name} className="calendar-weekday" role="columnheader" aria-label={name} title={name}>
           {narrow[index]}
         </span>
       ))}
