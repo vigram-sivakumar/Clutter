@@ -536,7 +536,7 @@ describe('shared link foreground contract', () => {
     }
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('a { color: var(--accent);');
     const button = read('components/button/Button.css');
-    expect(button).toContain(".button.button--link:not(:disabled):is(:focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {\n  outline: none;\n  text-decoration-thickness: 2px;\n  text-decoration-color: var(--border-accent);\n}");
+    expect(button).toContain(".button.button--link:not(:disabled):is(:focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {\n  outline: none;\n  text-decoration: none;\n  box-shadow: inset 0 -2px 0 var(--border-accent);\n}");
     expect(read('features/settings/about-page/AboutPage.tsx')).toContain('isLink');
     expect(read('features/settings/about-page/AboutPage.css')).not.toContain('text-decoration-color:');
 

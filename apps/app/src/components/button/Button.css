@@ -221,11 +221,13 @@
   filter: brightness(1.15);
 }
 
-/* Inline links use the existing underline as their keyboard focus indicator. */
+/* Replace the text underline on keyboard focus with a solid bottom inset.
+   Unlike text-decoration thickness, this follows the button box and does
+   not depend on the font's underline metrics or change layout. */
 .button.button--link:not(:disabled):is(:focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   outline: none;
-  text-decoration-thickness: 2px;
-  text-decoration-color: var(--border-accent);
+  text-decoration: none;
+  box-shadow: inset 0 -2px 0 var(--border-accent);
 }
 
 /* Text size is independent of the inline emoji glyph. */
