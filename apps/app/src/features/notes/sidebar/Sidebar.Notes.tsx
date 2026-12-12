@@ -4,7 +4,7 @@ import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useItemSelection, type ItemSelection } from '@components/selection/useItemSelection';
 import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
-import { visibleTreeSelectionIds } from './treeVisibility';
+import { projectTree } from './treeVisibility';
 import { dragRevealStore } from './dragRevealStore';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
 import { useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
@@ -156,10 +156,11 @@ export function Notes({
   const folderItemLimit = useFolderItemLimit();
   const showAssets = useShowAssetsInFolders();
   const dragRevealedCaps = useSyncExternalStore(dragRevealStore.subscribe, dragRevealStore.get);
-  const selection = useItemSelection(visibleTreeSelectionIds({
+  const tree = projectTree({
     membershipSelector, showAssets, folderItemLimit, expandedFolders: expandedFolders ?? [],
     dragRevealedCaps, getFolderSort, getLevelOrder,
-  }, workspace, workspace.isSectionExpanded('folders')), { clearOnOutsideClick: true });
+  }, workspace, null, workspace.isSectionExpanded('folders'));
+  const selection = useItemSelection(tree.selectionIds, { clearOnOutsideClick: true });
 
   // "Reveal in Clutter" (Tags sidebar) target, once its required ancestor
   // folders have been force-expanded below but before the row they
@@ -463,10 +464,7 @@ export function Notes({
     effectivePageState,
     (folderId) => membershipSelector.getMoveZoneOfFolder(folderId)
   );
-  const isFoldersEmpty =
-    membershipSelector.getWorkspaceFolders().length === 0 &&
-    membershipSelector.getNotesChildPages(null).length === 0 &&
-    (!showAssets || membershipSelector.getRootResources().length === 0);
+  const isFoldersEmpty = tree.levels.get(null)!.items.length === 0;
 
   // The section's "+" uses the same dialog as global New folder.
   const startNewRootFolder = () => {
@@ -544,6 +542,7 @@ export function Notes({
         }
       >
         <FolderTree
+          projection={tree}
           membershipSelector={membershipSelector}
           workspace={workspace}
           parentId={null}
@@ -552,7 +551,6 @@ export function Notes({
           resolveWikiLink={resolveWikiLink}
           resolveTag={resolveTag}
           resolveEmbed={resolveEmbed}
-          expandedFolders={expandedFolders}
           onToggleFolderCap={onToggleFolderCap}
           enableDrag
           selection={selection}

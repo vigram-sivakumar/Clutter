@@ -16,7 +16,7 @@ import { buildResourceActionMenu } from '@core/presentation/resourceActions/buil
 import { buildPageMenuHandlers } from '../helpers/buildPageMenuHandlers';
 import { applyFolderSortSelection, buildFolderMenuHandlers } from '../helpers/buildFolderMenuHandlers';
 import { levelEntries } from './sidebarSort';
-import { treeLevel, treeSelectionId, type TreeLevelItem } from './treeVisibility';
+import { projectTree, treeSelectionId, type TreeLevelItem, type TreeProjection } from './treeVisibility';
 import type { ItemSelection } from '@components/selection/useItemSelection';
 import type { SidebarSort } from '@core/properties/sidebarSort';
 import { buildAssetMenuHandlers } from '../helpers/buildAssetMenuHandlers';
@@ -285,6 +285,8 @@ export interface SidebarRowActions extends NoteRowActions {
 }
 
 interface FolderTreeProps {
+  /** The Notes surface supplies its render-local projection so selection and rendering share it. */
+  projection?: TreeProjection;
   // ADR-023: the single owner of "is this folder part of Workspace" — used
   // for the true root's folder list (getWorkspaceFolders()) and, one layer
   // down, for dot-prefixed-name hiding via getVisibleChildFolders() — a
@@ -676,7 +678,28 @@ function ResourceRow({
   );
 }
 
-export function FolderTree({
+export function FolderTree(props: FolderTreeProps) {
+  return props.projection
+    ? <FolderTreeLevel {...props} projection={props.projection} />
+    : <StandaloneFolderTree {...props} />;
+}
+
+/** Existing standalone callers get exactly the same projection. The
+ * live Notes surface already owns preference subscriptions and supplies it. */
+function StandaloneFolderTree(props: FolderTreeProps) {
+  const folderItemLimit = useFolderItemLimit();
+  const showAssets = useShowAssetsInFolders();
+  const dragRevealedCaps = useSyncExternalStore(dragRevealStore.subscribe, dragRevealStore.get);
+  const projection = projectTree({
+    membershipSelector: props.membershipSelector, showAssets, folderItemLimit,
+    expandedFolders: props.expandedFolders ?? [], dragRevealedCaps,
+    getFolderSort: props.getFolderSort, getLevelOrder: props.getLevelOrder,
+  }, props.workspace, props.parentId);
+  return <FolderTreeLevel {...props} projection={projection} />;
+}
+
+function FolderTreeLevel({
+  projection,
   membershipSelector,
   workspace,
   parentId,
@@ -690,7 +713,6 @@ export function FolderTree({
   resolveWikiLink,
   resolveTag,
   resolveEmbed,
-  expandedFolders = [],
   onToggleFolderCap,
   enableDrag = false,
   selection,
@@ -698,7 +720,7 @@ export function FolderTree({
   getLevelOrder,
   onLevelOrderChange,
   onFolderSortChange,
-}: FolderTreeProps) {
+}: FolderTreeProps & { projection: TreeProjection }) {
   const uploadIcon = useResourceIconUpload();
   // Drag for the Notes section's folders and notes: one lifecycle, shared by both row kinds. While dragging,
   // `dropTarget` is what the user is shown; on release the move for THAT target runs (never a recalculation).
@@ -729,8 +751,6 @@ export function FolderTree({
   const dropTargetStoreRef = useRef<DropTargetStore>();
   dropTargetStoreRef.current ??= createDropTargetStore();
   const dropTargetStore = dropTargetStoreRef.current;
-  // Lists a drag has revealed by resting on their "N more" row (shared by every surface a drag can begin on).
-  const dragRevealedCaps = useSyncExternalStore(dragRevealStore.subscribe, dragRevealStore.get);
   // Where the drag would land, shown, scrolled and revealed — the one tracking every drag uses, whatever it began on.
   useDropTargetTracking(activeDrag, dropTargetStore, lastShownTargetRef, () => ({
     canMoveFolderInto: rowActionsRef.current?.canMoveFolderInto,
@@ -792,25 +812,8 @@ export function FolderTree({
       anchor,
       edge
     );
-  const showAssets = useShowAssetsInFolders();
-
   const renderFolder = (folder: Folder, tailHidden: boolean) => {
-        // Every page that should currently be shown as a child of this
-        // folder — durable and draft-only alike (ADR-020), narrowed to
-        // Notes membership (ADR-023); see the rootPages comment above for
-        // both why draft accumulation isn't a concern here and why the
-        // narrowing is necessary.
-        const childPages = membershipSelector.getNotesChildPages(folder.id);
-        const childResources = showAssets ? membershipSelector.getVisibleChildResources(folder.id) : [];
-        const subFolders = membershipSelector.getVisibleChildFolders(folder.id);
-        // Checks if the folder is empty
-        const isEmpty =
-          subFolders.length === 0 &&
-          childPages.length === 0 &&
-          childResources.length === 0;
-        // Empty folders default to collapsed rather than Workspace's normal
-        // expanded-by-default state, since there's nothing to reveal.
-        const isExpanded = isEmpty ? false : workspace.isFolderExpanded(folder.id);
+        const { isEmpty, isExpanded } = projection.folders.get(folder.id)!;
         const isEditingFolder = rowActions?.editingId === folder.id;
         const selectionId = treeSelectionId({ kind: 'folder', folder })!;
         const folderDragProps = dragFor('folder', folder.id, parentId, { disabled: isEditingFolder, tailHidden });
@@ -937,7 +940,8 @@ export function FolderTree({
                 (ADR-021) — a collapsed folder's pages and subfolders render
                 nothing, rather than only rotating the caret. */}
             {isExpanded && (
-                <FolderTree
+                <FolderTreeLevel
+                  projection={projection}
                   membershipSelector={membershipSelector}
                   workspace={workspace}
                   parentId={folder.id}
@@ -951,7 +955,6 @@ export function FolderTree({
                   resolveWikiLink={resolveWikiLink}
                   resolveTag={resolveTag}
                   resolveEmbed={resolveEmbed}
-                  expandedFolders={expandedFolders}
                   onToggleFolderCap={onToggleFolderCap}
                   enableDrag={enableDrag}
                   selection={selection}
@@ -965,10 +968,7 @@ export function FolderTree({
         );
   };
 
-  const folderItemLimit = useFolderItemLimit();
-  const { items, visibleItems, capKey, isCapExpanded } = treeLevel({
-    membershipSelector, showAssets, folderItemLimit, expandedFolders, dragRevealedCaps, getFolderSort, getLevelOrder,
-  }, parentId);
+  const { items, visibleItems, capKey, isCapExpanded, hiddenCount } = projection.levels.get(parentId)!;
 
   // A capped level hides siblings after its last visible folder/note; a position after that row would be
   // among rows we do not show, so the row is marked and never offered an "after" position.
@@ -1025,10 +1025,10 @@ export function FolderTree({
       ))}
       {activeDrag && <DragGhost session={activeDrag.session} others={sidebarDragElements(activeDrag.payload, activeDrag.session.source)} count={draggedItems(activeDrag.payload).length} />}
       {activeDrag && <DropFeedbackHost store={dropTargetStore} />}
-      {items.length > folderItemLimit && (
+      {hiddenCount > 0 && (
         <ShowMoreEntry
           level={level}
-          hiddenCount={items.length - folderItemLimit}
+          hiddenCount={hiddenCount}
           isExpanded={isCapExpanded}
           capKey={enableDrag && !isCapExpanded ? capKey : undefined}
           onToggle={() => onToggleFolderCap?.(capKey)}

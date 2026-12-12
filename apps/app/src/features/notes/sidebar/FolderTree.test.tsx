@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FolderTree } from './FolderTree';
+import { projectTree, type TreeVisibility } from './treeVisibility';
 import { writeFolderItemLimitChoice } from '@shared/helpers/folderItemLimitPreference';
 import { writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
 import { PageOperations } from '@core/application/page/PageOperations';
@@ -233,6 +234,52 @@ function renderTree(
     />
   );
 }
+
+describe('FolderTree: shared visible structure', () => {
+  it('projects actual depth-first rows, drafts and cap controls independently of bulk targets', async () => {
+    const folder = makeFolder('f', ROOT + '/Folder', null);
+    const pages = [
+      buildPersistedPage(ROOT + '/Folder/A.md', { id: 'a', parentId: 'f' }),
+      buildPersistedPage(ROOT + '/Folder/B.md', { id: 'b', parentId: 'f' }),
+    ];
+    const { workspace, membershipSelector, pageOperations } = setup(pages, [folder]);
+    const draftId = await pageOperations.openDraft({ folderId: null, title: 'Root draft' });
+    const options: TreeVisibility = { membershipSelector, showAssets: true, folderItemLimit: 1,
+      expandedFolders: [], dragRevealedCaps: [] };
+    const capped = projectTree(options, workspace);
+    expect(capped.rows.map(row => row.id)).toEqual(['folder:f', 'note:a', 'cap:f', 'cap:__root__']);
+    expect(capped.selectionIds).toEqual(['folder:f', 'note:a']);
+    const full = projectTree({ ...options, expandedFolders: ['__root__'], dragRevealedCaps: ['f'] }, workspace);
+    expect(full.rows.map(row => row.id)).toEqual(['folder:f', 'note:a', 'note:b', 'cap:f', `note:${draftId}`, 'cap:__root__']);
+    expect(full.selectionIds).toEqual(['folder:f', 'note:a', 'note:b']);
+    expect(full.rows.find(row => row.id === 'note:a')?.parentId).toBe('f');
+    expect(full.rows.find(row => row.id === `note:${draftId}`)?.selectionId).toBeUndefined();
+    const props = { membershipSelector, workspace, parentId: null, level: 0,
+      onPageClick: vi.fn(), onDraftPageClick: vi.fn(), onFolderClick: vi.fn(), onCreateNote: vi.fn() };
+    const view = render(<FolderTree {...props} projection={capped} />);
+    expect(screen.getByText('A')).toBeInTheDocument();
+    expect(screen.queryByText('B')).not.toBeInTheDocument();
+    expect(screen.getAllByText('1 more')).toHaveLength(2);
+    expect(screen.queryByText('Root draft')).not.toBeInTheDocument();
+    view.rerender(<FolderTree {...props} projection={full} />);
+    expect(screen.getByText('B')).toBeInTheDocument();
+    expect(screen.getByText('Root draft')).toBeInTheDocument();
+    expect(screen.getAllByText('Show less')).toHaveLength(2);
+    workspace.setFolderExpanded('f', false);
+    const collapsed = projectTree({ ...options, expandedFolders: ['__root__'] }, workspace);
+    expect(collapsed.rows.map(row => row.id)).toEqual(['folder:f', `note:${draftId}`, 'cap:__root__']);
+    expect(collapsed.selectionIds).toEqual(['folder:f']);
+    expect(collapsed.levels.has('f')).toBe(false);
+    view.rerender(<FolderTree {...props} projection={collapsed} />);
+    expect(screen.queryByText('A')).not.toBeInTheDocument();
+    expect(screen.queryByText('B')).not.toBeInTheDocument();
+    expect(screen.getByText('Root draft')).toBeInTheDocument();
+    const hidden = projectTree(options, workspace, null, false);
+    expect(hidden.rows).toEqual([]);
+    expect(hidden.selectionIds).toEqual([]);
+    expect(hidden.levels.get(null)?.items.length).toBe(2);
+  });
+});
 
 describe('FolderTree: draft-only entries appear immediately (ADR-020, M3)', () => {
   it('a freshly created draft appears in the tree before any save', async () => {
