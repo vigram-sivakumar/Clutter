@@ -234,12 +234,15 @@ describe('ImageOverlay', () => {
         />
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      const trigger = screen.getByRole('button', { name: 'More actions' });
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
       const parentMenu = screen.getByRole('menu');
       const owner = screen.getByRole('dialog', { name: 'Hero image' });
       expect(parentMenu.closest('.overlay')?.parentElement).toBe(owner);
 
-      fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Move to…
+      expect(parentMenu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Move to…' }).id);
       fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Reveal in Finder
       fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Copy path
       fireEvent.keyDown(parentMenu, { key: 'ArrowRight' });
@@ -251,7 +254,7 @@ describe('ImageOverlay', () => {
       expect(submenu.closest('.overlay')?.parentElement).toBe(owner);
       expect(parentMenu.contains(submenu)).toBe(false);
 
-      fireEvent.keyDown(submenu, { key: 'ArrowDown' });
+      expect(submenu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'From vault' }).id);
       fireEvent.keyDown(submenu, { key: 'Enter' });
 
       expect(onCopyResourcePath).toHaveBeenCalledWith('resource-1', 'at-vault');

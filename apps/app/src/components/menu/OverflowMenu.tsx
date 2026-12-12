@@ -14,6 +14,7 @@ import type { SystemIcon } from '@shared/icon';
 
 import { useEntryMenu } from '@components/entry/EntryMenuContext';
 import { Menu } from './Menu';
+import { getLastInputModality } from '../overlay/hooks/useOverlayFocus';
 import { MenuGroupTitle } from './MenuGroupTitle';
 import { MenuItem } from './MenuItem';
 
@@ -263,7 +264,7 @@ export interface OverflowMenuBodyProps {
  * exact same items/submenu/keyboard/focus behavior `OverflowMenu` gives
  * every other caller, with zero duplicated logic. Only ever meant to be
  * rendered as an `Overlay`'s child (its own submenu-open state depends on
- * mounting fresh each time the menu opens — see `openSubmenuId` below) —
+ * mounting fresh each time the menu opens — see `openSubmenu` below) —
  * `OverflowMenu` itself is still the right choice for any caller that's
  * fine with the standard "⋯" trigger.
  */
@@ -292,19 +293,18 @@ export function OverflowMenuBody({
   // split) had one: this component only ever exists while its own Overlay
   // is open (Overlay returns null and unmounts its children when closed),
   // so a fresh `OverflowMenuBody` instance — and therefore fresh,
-  // undefined `openSubmenuId` state — is exactly what the next open
+  // undefined `openSubmenu` state — is exactly what the next open
   // already produces on its own.
-  const [openSubmenuId, setOpenSubmenuId] = useState<string | undefined>(
-    undefined
-  );
+  const [openSubmenu, setOpenSubmenu] = useState<{ id: string; keyboard: boolean }>();
   // Which item's panel (if any) currently replaces the menu's contents. Fresh on every open for the
-  // same reason `openSubmenuId` is: this component mounts only while its Overlay is open.
+  // same reason `openSubmenu` is: this component mounts only while its Overlay is open.
   const [openPanelId, setOpenPanelId] = useState<string | undefined>(undefined);
   const openPanel = items.find((item) => item.id === openPanelId)?.panel;
 
   if (openPanel) {
     return (
-      <Menu size={size} menuRef={parentMenuRef}>
+      <Menu key={openPanelId} size={size} menuRef={parentMenuRef} preferredActiveId={null}
+        onArrowLeft={() => setOpenPanelId(undefined)}>
         <MenuGroupTitle
           trailing={
             <Button
@@ -352,15 +352,17 @@ export function OverflowMenuBody({
 
   return (
     <Menu
+      key="root"
       size={size}
       menuRef={parentMenuRef}
+      preferredActiveId={null}
       onArrowRight={(activeId) => {
         const item = items.find(
           (candidate) =>
-            candidate.submenu && menuItemDomId(candidate.id) === activeId
+            candidate.submenu && !candidate.disabled && menuItemDomId(candidate.id) === activeId
         );
         if (item) {
-          setOpenSubmenuId(item.id);
+          setOpenSubmenu({ id: item.id, keyboard: true });
         }
       }}
     >
@@ -373,9 +375,11 @@ export function OverflowMenuBody({
             id={menuItemDomId(item.id)}
             item={item}
             submenu={item.submenu}
-            isOpen={openSubmenuId === item.id}
-            onOpenSubmenu={() => setOpenSubmenuId(item.id)}
-            onCloseSubmenu={() => setOpenSubmenuId(undefined)}
+            isOpen={openSubmenu?.id === item.id}
+            keyboardEntry={openSubmenu?.id === item.id && openSubmenu.keyboard}
+            onOpenSubmenu={(keyboard) => setOpenSubmenu(previous => previous?.id === item.id
+              ? previous : { id: item.id, keyboard })}
+            onCloseSubmenu={() => setOpenSubmenu(undefined)}
             onSelectLeaf={(leafId) => {
               onSelect(leafId);
               onOpenChange(false);
@@ -394,7 +398,7 @@ export function OverflowMenuBody({
             // pointer has moved away from, while this item's own hover
             // state (via Menu.context's setActiveId, already wired
             // inside MenuItem) takes over.
-            onMouseEnter={() => setOpenSubmenuId(undefined)}
+            onMouseEnter={() => setOpenSubmenu(undefined)}
             onClick={(event) => {
               // Overlay renders this menu through a DOM portal, but React
               // still bubbles the click event
@@ -450,7 +454,7 @@ export function OverflowMenuBody({
  * with `backdrop={false}` — unlike the parent `OverflowMenu`'s own Overlay
  * — so it never covers/intercepts clicks on the parent menu's other items;
  * the parent's own backdrop is still there to close everything (this
- * submenu included, via the `openSubmenuId` reset above) on an actual
+ * submenu included, via the `openSubmenu` reset above) on an actual
  * outside click. This keeps the parent menu visibly open and interactive
  * while the submenu is open, per the sidebar "Copy path" design.
  *
@@ -468,6 +472,7 @@ function OverflowSubmenuTrigger({
   item,
   submenu,
   isOpen,
+  keyboardEntry,
   onOpenSubmenu,
   onCloseSubmenu,
   onSelectLeaf,
@@ -478,7 +483,8 @@ function OverflowSubmenuTrigger({
   item: OverflowMenuItemConfig;
   submenu: readonly OverflowMenuSubmenuItemConfig[];
   isOpen: boolean;
-  onOpenSubmenu(): void;
+  keyboardEntry: boolean;
+  onOpenSubmenu(keyboard: boolean): void;
   onCloseSubmenu(): void;
   onSelectLeaf(id: string): void;
   parentMenuRef: RefObject<HTMLDivElement>;
@@ -486,6 +492,10 @@ function OverflowSubmenuTrigger({
   submenuClassName?: string;
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
+  const instanceId = useId();
+  const leafDomId = (leafId: string) => `${instanceId}-${leafId}`;
+  const selected = submenu.filter(leaf => leaf.selected);
+  const preferred = selected.length === 1 ? leafDomId(selected[0]!.id) : null;
 
   return (
     <div ref={anchorRef}>
@@ -501,7 +511,7 @@ function OverflowSubmenuTrigger({
         // built-in guard, so the disabled check here mirrors it.
         onMouseEnter={() => {
           if (!item.disabled) {
-            onOpenSubmenu();
+            onOpenSubmenu(false);
           }
         }}
         onClick={(event) => {
@@ -510,7 +520,7 @@ function OverflowSubmenuTrigger({
           // Kept alongside onMouseEnter for mouse users who click without
           // pausing to hover first (e.g. a fast double-click-ish tap).
           event.stopPropagation();
-          onOpenSubmenu();
+          onOpenSubmenu(getLastInputModality() === 'keyboard');
         }}
         leading={item.icon ? <AppIcon icon={item.icon} /> : undefined}
         trailing={<AppIcon icon="chevronRight" />}
@@ -528,10 +538,12 @@ function OverflowSubmenuTrigger({
         returnFocusRef={parentMenuRef}
         className={submenuClassName}
       >
-        <Menu size="small" onArrowLeft={onCloseSubmenu}>
+        <Menu size="small" onArrowLeft={onCloseSubmenu}
+          preferredActiveId={keyboardEntry ? preferred : undefined}>
           {submenu.map((leaf) => (
             <MenuItem
               key={leaf.id}
+              id={leafDomId(leaf.id)}
               disabled={leaf.disabled}
               selected={leaf.selected}
               onClick={(event) => {

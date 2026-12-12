@@ -77,7 +77,20 @@ export function Menu({
         className={['menu', `menu--${size}`, className].filter(Boolean).join(' ')}
         tabIndex={0}
         aria-activedescendant={keyboard.activeId}
-        onKeyDown={keyboard.handleKeyDown}
+        onKeyDown={(event) => {
+          // A nested native control (e.g. a panel Back button) owns its
+          // own activation. Input-driven views retain their key adapters.
+          if (autoFocus) {
+            if (event.target !== event.currentTarget || event.defaultPrevented ||
+                event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault();
+              event.stopPropagation();
+              return;
+            }
+          }
+          keyboard.handleKeyDown(event);
+        }}
       >
         {children}
       </div>

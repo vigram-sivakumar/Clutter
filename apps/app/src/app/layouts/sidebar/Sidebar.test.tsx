@@ -119,10 +119,13 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
     switchToNotesTab();
 
     fireEvent.click(screen.getByText('photo'));
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
     const parentMenu = screen.getByRole('menu');
 
-    fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Move to…
+    expect(parentMenu.getAttribute('aria-activedescendant')).toBe(screen.getByRole('menuitem', { name: 'Move to…' }).id);
     fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Set as cover image
     fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Reveal in Finder
     fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Copy path
@@ -130,6 +133,7 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
 
     const submenu = screen.getAllByRole('menu').find((menu) => menu !== parentMenu)!;
     expect(document.activeElement).toBe(submenu);
+    expect(submenu.getAttribute('aria-activedescendant')).toBe(screen.getByRole('menuitem', { name: 'From vault' }).id);
     expect(screen.getByText('From vault')).toBeInTheDocument();
     expect(screen.getByText('Full path')).toBeInTheDocument();
     expect(screen.getByText('As Markdown')).toBeInTheDocument();

@@ -135,10 +135,11 @@ describe('OverflowMenu', () => {
     expect(screen.queryByText('Rename')).not.toBeInTheDocument();
   });
 
-  it('ArrowDown then Enter selects the first item — same useMenuKeyboard the page topbar menu uses', () => {
+  it('ArrowDown then Enter selects the first item after neutral pointer entry', () => {
     const onSelect = vi.fn();
     render(<Harness onSelect={onSelect} />);
 
+    fireEvent.pointerDown(screen.getByRole('button'));
     fireEvent.click(screen.getByRole('button'));
     const menu = screen.getByRole('menu');
 
@@ -146,6 +147,28 @@ describe('OverflowMenu', () => {
     fireEvent.keyDown(menu, { key: 'Enter' });
 
     expect(onSelect).toHaveBeenCalledWith('rename');
+  });
+
+  it('keyboard entry starts at the first enabled action, not an unrelated selected row', () => {
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} itemsOverride={[
+      { id: 'disabled', label: 'Unavailable', disabled: true },
+      { id: 'first', label: 'First action' },
+      { id: 'choice', label: 'Current choice', selected: true },
+    ]} />);
+    const trigger = screen.getByRole('button');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'First action' }).id);
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter', repeat: true });
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('first');
+    expect(trigger).toHaveFocus();
   });
 
   it('a disabled item never invokes onSelect', () => {
@@ -294,7 +317,7 @@ describe('OverflowMenu', () => {
     fireEvent.keyDown(trigger, { key: 'Enter' });
     fireEvent.click(trigger);
     const menu = screen.getByRole('menu');
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Confirm action' }).id);
     fireEvent.keyDown(menu, { key: 'Enter' });
     expect(screen.queryByRole('menu')).toBeNull();
     const confirm = screen.getByText('Confirm');
@@ -473,10 +496,13 @@ describe('OverflowMenu', () => {
     it('Right Arrow on a submenu-trigger item opens and focuses its submenu', () => {
       render(<Harness onSelect={vi.fn()} itemsOverride={itemsWithSubmenu} />);
 
-      fireEvent.click(screen.getByRole('button'));
+      const trigger = screen.getByRole('button');
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
       const parentMenu = screen.getByRole('menu');
 
-      fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Rename
+      expect(parentMenu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Rename' }).id);
       fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Copy path
       expect(screen.queryByText('From vault')).not.toBeInTheDocument();
 
@@ -487,6 +513,37 @@ describe('OverflowMenu', () => {
         .getAllByRole('menu')
         .find((menu) => menu !== parentMenu)!;
       expect(document.activeElement).toBe(submenu);
+      expect(submenu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'From vault' }).id);
+    });
+
+    it('keyboard submenu entry prefers its selected leaf, hover stays neutral', () => {
+      const onSelect = vi.fn();
+      render(<Harness onSelect={onSelect} itemsOverride={[
+        { id: 'choice', label: 'Alignment', submenu: [
+          { id: 'left', label: 'Left' },
+          { id: 'center', label: 'Centre', selected: true },
+        ] },
+      ]} />);
+      const trigger = screen.getByRole('button');
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
+      const parent = screen.getByRole('menu');
+      fireEvent.keyDown(parent, { key: 'ArrowRight' });
+      const child = screen.getAllByRole('menu').find(menu => menu !== parent)!;
+      expect(child).toHaveFocus();
+      expect(child).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Centre' }).id);
+      expect(onSelect).not.toHaveBeenCalled();
+      fireEvent.keyDown(child, { key: 'ArrowLeft' });
+      expect(parent).toHaveFocus();
+      expect(parent).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Alignment' }).id);
+      fireEvent.mouseEnter(screen.getByRole('menuitem', { name: 'Alignment' }));
+      const hoverChild = screen.getAllByRole('menu').find(menu => menu !== parent)!;
+      expect(hoverChild).not.toHaveAttribute('aria-activedescendant');
+      fireEvent.keyDown(hoverChild, { key: 'ArrowDown' });
+      expect(hoverChild).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Left' }).id);
+      fireEvent.keyDown(hoverChild, { key: 'Enter' });
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('left');
     });
 
     it('Left Arrow in the submenu closes it and returns focus to the parent menu', () => {
@@ -527,6 +584,7 @@ describe('OverflowMenu', () => {
       const onSelect = vi.fn();
       render(<Harness onSelect={onSelect} />);
 
+      fireEvent.pointerDown(screen.getByRole('button'));
       fireEvent.click(screen.getByRole('button'));
       const menu = screen.getByRole('menu');
 
@@ -645,6 +703,27 @@ describe('OverflowMenu — a row with a panel replaces the menu', () => {
 
     expect(screen.queryByText('Rename')).not.toBeInTheDocument();
     expect(screen.getByText('Kind')).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('keyboard panel entry and return start in the correct view without selecting', () => {
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} itemsOverride={withPanel} />);
+    const trigger = screen.getByRole('button');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const root = screen.getByRole('menu');
+    fireEvent.keyDown(root, { key: 'End' });
+    fireEvent.keyDown(root, { key: 'Enter' });
+    const panel = screen.getByRole('menu');
+    expect(panel).toHaveFocus();
+    expect(panel).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Name' }).id);
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(panel, { key: 'ArrowLeft' });
+    const returned = screen.getByRole('menu');
+    expect(returned).toHaveFocus();
+    expect(returned).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Rename' }).id);
     expect(onSelect).not.toHaveBeenCalled();
   });
 
