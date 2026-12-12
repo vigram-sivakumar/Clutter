@@ -3,7 +3,6 @@
 .button.collection-source {
   min-width: 0;
   max-width: 100%;
-  color: var(--foreground-primary);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
 }

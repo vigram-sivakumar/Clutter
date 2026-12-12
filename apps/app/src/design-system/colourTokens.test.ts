@@ -518,7 +518,11 @@ describe('shared link foreground contract', () => {
     const source = read('features/collection/properties/CollectionSource.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
     expect(editor).toMatch(/\.cm-editor \.tok-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
-    expect(source).toMatch(/\.button\.collection-source\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
+    // Collection Source is trailing metadata: inherit the shared Button foreground, like the due date.
+    expect(read('components/button/Button.css')).toMatch(/\.button\s*\{[^}]*color:\s*var\(--foreground-secondary\)/);
+    expect(source).not.toMatch(/\.button\.collection-source\s*\{[^}]*\bcolor\s*:/);
+    expect(source).not.toMatch(/\.collection-source__label\s*\{[^}]*?(?:^|[;{])\s*color\s*:/);
+    expect(read('features/tasks/helpers/renderTasksByDate.css')).toMatch(/\.button\.task-row__due\.is-overdue\s*\{[^}]*color:\s*var\(--foreground-danger\)/);
     expect(source).toMatch(/\.collection-source__icon\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
     expect(read('features/collection/components/entry/CollectionEntryProperties.css')).not.toContain('collection-entry-properties--wiki');
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
