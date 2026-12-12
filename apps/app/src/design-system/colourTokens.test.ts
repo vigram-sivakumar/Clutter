@@ -438,7 +438,6 @@ describe('shared underline colour contract', () => {
     for (const path of [
       'components/button/Button.css',
       'components/property-list/PropertyList.css',
-      'features/settings/about-page/AboutPage.css',
       'features/collection/components/note/preview/NotePageCanvas.css',
       'features/markdown/editor/MarkdownEditor.css',
     ]) {
@@ -531,12 +530,16 @@ describe('shared link foreground contract', () => {
       'components/entry/SearchEntry.css',
       'components/button/Button.css',
       'components/property-list/PropertyList.css',
-      'features/settings/about-page/AboutPage.css',
       'features/collection/components/note/preview/NotePageCanvas.css',
     ]) {
       expect(read(path)).toContain('color: var(--foreground-accent);');
     }
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('a { color: var(--accent);');
+    const button = read('components/button/Button.css');
+    expect(button).toContain(".button.button--link:not(:disabled):is(:focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {\n  outline: none;\n  text-decoration-thickness: 2px;\n  text-decoration-color: var(--border-accent);\n}");
+    expect(read('features/settings/about-page/AboutPage.tsx')).toContain('isLink');
+    expect(read('features/settings/about-page/AboutPage.css')).not.toContain('text-decoration-color:');
+
   });
 });
 

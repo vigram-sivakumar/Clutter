@@ -146,7 +146,7 @@ export function SettingsSidebar({
               role="tab"
               aria-selected={selectedId === spacePageId(item.path)}
               aria-controls={panelId}
-              trailing={item.active ? <Pill size="small" variant="accent-subtle">Current</Pill> : undefined}
+              trailing={item.active ? <Pill size="small">Current</Pill> : undefined}
               aria-current={item.active ? 'true' : undefined}
               title={item.path}
               onClick={() => onSelect(spacePageId(item.path))}

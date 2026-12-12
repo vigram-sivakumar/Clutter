@@ -1,3 +1,4 @@
+import { Button } from '@components/button/Button';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { useToast } from '@components/toast/ToastProvider';
 import { LEGAL_LINKS, isPublicHttpsUrl } from '@core/legalLinks';
@@ -41,16 +42,15 @@ export function AboutPage() {
       <SettingsGroup title="Legal" className="settings-group--bare">
         <div className="about-page__links">
           {legalDocuments.map(({ title, url }) => isPublicHttpsUrl(url) && (
-            <a
+            <Button
               key={title}
-              href={url}
-              onClick={(event) => {
-                event.preventDefault();
-                void open(url);
-              }}
+              variant="primary"
+              isLink
+              role="link"
+              onClick={() => void open(url)}
             >
               {title}
-            </a>
+            </Button>
           ))}
         </div>
       </SettingsGroup>

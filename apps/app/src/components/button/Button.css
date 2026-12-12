@@ -208,13 +208,24 @@
 }
 .button.button--link.button--primary:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: var(--foreground-accent);
-  filter: brightness(1.15);
 }
 .button.button--link.button--danger:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
 .button.button--link.button--outline-danger:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
 .button.button--link.button--ghost-danger:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: var(--foreground-danger);
+}
+
+/* Preserve the coloured link's pointer hover emphasis, but never filter
+   the keyboard focus indicator. */
+.button.button--link:is(.button--primary, .button--danger, .button--outline-danger, .button--ghost-danger):not(:disabled):hover:not(:is(:focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus)) {
   filter: brightness(1.15);
+}
+
+/* Inline links use the existing underline as their keyboard focus indicator. */
+.button.button--link:not(:disabled):is(:focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+  outline: none;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--border-accent);
 }
 
 /* Text size is independent of the inline emoji glyph. */

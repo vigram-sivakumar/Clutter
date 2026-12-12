@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Footer } from './Footer';
@@ -115,7 +115,9 @@ describe('Settings dialog: Spaces', () => {
     // The first entry is the section's own header.
     const rows = Array.from(sidebar.querySelectorAll('.entry')).slice(1, 3) as HTMLElement[];
     expect(rows.map((row) => row.textContent)).toEqual(['AAlphaCurrent', 'BBeta']);
-    expect(within(rows[0]!).getByText('Current')).toBeInTheDocument();
+    const current = within(rows[0]!).getByText('Current').closest('.pill');
+    expect(current).toHaveClass('pill', 'pill--small');
+    expect(current).not.toHaveClass('pill--accent-subtle', 'pill--accent-solid');
     expect(within(rows[1]!).queryByText('Current')).toBeNull();
     expect(screen.getByText('Spaces').compareDocumentPosition(screen.getByText('General'))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
@@ -406,10 +408,29 @@ describe('Settings dialog: About legal links and contact', () => {
     expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Join Discord' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send email' })).toBeInTheDocument();
+    const about = within(screen.getByRole('tablist', { name: 'Settings sections' })).getByRole('tab', { name: 'About' });
+    act(() => about.focus());
+    let previous: HTMLElement = about;
     for (const name of ['Software license', 'Privacy policy', 'Third-party licenses']) {
-      fireEvent.click(screen.getByRole('link', { name }));
+      const link = screen.getByRole('link', { name });
+      expect(link.tagName).toBe('BUTTON');
+      expect(link).toHaveClass('button--link', 'button--primary');
+      fireEvent.keyDown(previous, { key: 'Tab' });
+      expect(link).toHaveFocus();
+      fireEvent.click(link, { detail: 0 });
       expect(document.querySelector('.settings')).toBe(settings);
+      previous = link;
     }
+    const discord = screen.getByRole('button', { name: 'Join Discord' });
+    const email = screen.getByRole('button', { name: 'Send email' });
+    fireEvent.keyDown(previous, { key: 'Tab' });
+    expect(discord).toHaveFocus();
+    fireEvent.keyDown(discord, { key: 'Tab' });
+    expect(email).toHaveFocus();
+    fireEvent.keyDown(email, { key: 'Tab', shiftKey: true });
+    expect(discord).toHaveFocus();
+    fireEvent.keyDown(discord, { key: 'Tab', shiftKey: true });
+    expect(previous).toHaveFocus();
     expect(openExternalUrl.mock.calls).toEqual([[LEGAL_LINKS.softwareLicense], [LEGAL_LINKS.privacyPolicy], [LEGAL_LINKS.thirdPartyLicenses]]);
     expect(screen.queryByRole('dialog', { name: 'Software license' })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
