@@ -62,6 +62,7 @@ export function IconPickerContent({
       <div className="icon-picker__tabs">
         <Tabs
           value={tab}
+          tabOrder="all"
           variant="flat"
           id={tabsId}
           aria-label="Icon source"

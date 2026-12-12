@@ -9,6 +9,8 @@ type TabsProps = {
   /** Use ghost for strips rendered in PageTitleSection. Visual variants do not change navigation semantics. */
   variant?: 'filled' | 'ghost' | 'flat';
   children?: ReactNode;
+  /** Small source switchers may expose every tab to sequential navigation. */
+  tabOrder?: 'selected' | 'all';
   onValueChange: (value: string) => void;
   'aria-label'?: string;
   /** Stable instance identity when the panel is composed outside the strip. */
@@ -50,6 +52,7 @@ const TabsContext = createContext<TabsContextValue | null>(null);
 export function Tabs({
   value,
   variant = 'filled',
+  tabOrder = 'selected',
   children,
   onValueChange,
   'aria-label': ariaLabel,
@@ -61,6 +64,7 @@ export function Tabs({
   const ids = Children.toArray(children).flatMap(child =>
     isValidElement<TabProps>(child) && child.type === Tab ? [child.props.value] : []);
   const navigation = useRovingNavigation(ids, value, 'horizontal', {
+    sequential: tabOrder === 'all',
     recoverFocus: { enabled: () => !hasModalOverlay() },
   });
   const className = ['tabs', `tabs--${variant}`].filter(Boolean).join(' ');

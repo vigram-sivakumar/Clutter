@@ -23,6 +23,8 @@ interface RovingNavigationOptions {
   /** Ordinary row groups expose all available rows and native controls to Tab.
    * Remember the last row across ordinary exit and a portaled menu's lifetime. */
   rowControls?: boolean;
+  /** Explicit sequential admission, independent of nested row-control semantics. */
+  sequential?: boolean;
   recoverFocus?: RovingFocusRecoveryOptions;
   /** The feature supplies hierarchy semantics; shared navigation owns eligibility and focus. */
   onHierarchyKey?(id: string, key: 'ArrowLeft' | 'ArrowRight', focusItem: (id: string) => void): void;
@@ -33,7 +35,7 @@ interface RovingNavigationOptions {
 
 export function useRovingNavigation(
   ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' | 'spatial' = 'vertical',
-  { rowControls = false, onHierarchyKey, onNavigationKey, recoverFocus }: RovingNavigationOptions = {}
+  { rowControls = false, sequential = rowControls, onHierarchyKey, onNavigationKey, recoverFocus }: RovingNavigationOptions = {}
 ) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const recovery = useRovingFocusRecovery(recoverFocus);
@@ -41,7 +43,7 @@ export function useRovingNavigation(
   const entryId = focusedId !== null && available.has(focusedId) ? focusedId
     : available.has(selectedId) ? selectedId : ids[0];
   const itemTabIndex = (id: string): 0 | -1 =>
-    (rowControls ? available.has(id) : id === entryId) ? 0 : -1;
+    (sequential ? available.has(id) : id === entryId) ? 0 : -1;
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     const item = rowControls ? ownedRovingRow(event.currentTarget, event.target)

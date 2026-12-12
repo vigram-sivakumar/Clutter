@@ -36,6 +36,29 @@ describe('Tab indicator', () => {
 });
 
 describe('Tabs manual keyboard navigation', () => {
+  it('allows sequential source switchers without changing manual selection or wrapping arrows', () => {
+    const change = vi.fn();
+    const { getByRole } = render(<Tabs value="a" onValueChange={change} tabOrder="all">
+      <Tab value="a">A</Tab><Tab value="b">B</Tab>
+    </Tabs>);
+    const a = getByRole('tab', { name: 'A' });
+    const b = getByRole('tab', { name: 'B' });
+    expect([a.tabIndex, b.tabIndex]).toEqual([0, 0]);
+    act(() => a.focus());
+    expect(fireEvent.keyDown(a, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(b, { key: 'Tab', shiftKey: true })).toBe(true);
+    fireEvent.keyDown(a, { key: 'ArrowRight' });
+    expect(b).toHaveFocus();
+    expect([a.tabIndex, b.tabIndex]).toEqual([0, 0]);
+    expect(a).toHaveAttribute('aria-selected', 'true');
+    expect(b).toHaveAttribute('aria-selected', 'false');
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.keyDown(b, { key: 'ArrowRight' });
+    expect(a).toHaveFocus();
+    fireEvent.click(b);
+    expect(change).toHaveBeenCalledExactlyOnceWith('b');
+  });
+
   it('uses one Tab stop, wraps horizontally and activates only through the native button', () => {
     const onChange = vi.fn();
     const { getByRole, rerender } = render(<Tabs value="b" onValueChange={onChange} aria-label="Views">

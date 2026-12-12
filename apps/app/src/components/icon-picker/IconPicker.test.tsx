@@ -71,10 +71,12 @@ describe('IconPicker', () => {
     const image = screen.getByRole('tab', { name: 'Image' });
     const search = screen.getByPlaceholderText('Search emoji');
     const emojiPanel = screen.getByRole('tabpanel', { name: 'Emoji' });
+    expect([emoji.tabIndex, image.tabIndex]).toEqual([0, 0]);
     expect(emoji.getAttribute('aria-controls')).toBe(emojiPanel.id);
     emoji.focus();
     fireEvent.keyDown(emoji, { key: 'ArrowRight' });
     expect(image).toHaveFocus();
+    expect([emoji.tabIndex, image.tabIndex]).toEqual([0, 0]);
     expect(emoji).toHaveAttribute('aria-selected', 'true');
     expect(search).toBeVisible();
     fireEvent.click(image);

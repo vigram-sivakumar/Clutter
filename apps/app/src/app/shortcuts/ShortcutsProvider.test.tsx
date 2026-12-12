@@ -311,7 +311,7 @@ describe('Application commands and destination-picker interaction boundaries', (
     expect(search).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps an anchored Move picker non-modal and retains its input focus and selection', () => {
+  it('contains anchored Move like centered Move and retains its input focus and selection', () => {
     const goBack = vi.fn();
     const onSelect = vi.fn();
     function Fixture() {
@@ -329,15 +329,23 @@ describe('Application commands and destination-picker interaction boundaries', (
     fireEvent.click(trigger);
     const field = screen.getByRole('searchbox');
     expect(field).toHaveFocus();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(hasModalOverlay()).toBe(false);
-    expect(trigger.closest('[inert]')).toBeNull();
-    // Existing nonmodal command contract, not a blanket block on every popover.
+    expect(screen.getByRole('dialog', { name: 'Move to' })).toHaveAttribute('aria-modal', 'true');
+    expect(hasModalOverlay()).toBe(true);
+    expect(trigger.closest('[inert]')).not.toBeNull();
     press({ code: 'BracketLeft', key: '[', metaKey: true }, field);
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(goBack).not.toHaveBeenCalled();
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(dismiss).toHaveFocus();
+    fireEvent.keyDown(dismiss, { key: 'Tab', shiftKey: true });
+    expect(field).toHaveFocus();
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('destination');
     expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(hasModalOverlay()).toBe(false);
+    expect(trigger.closest('[inert]')).toBeNull();
+    press({ code: 'BracketLeft', key: '[', metaKey: true }, trigger);
+    expect(goBack).toHaveBeenCalledTimes(1);
   });
 });
 
