@@ -47,7 +47,7 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-tertiary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--border-inset-strong\);/);
     expect(read('components/button/Button.css')).not.toContain('var(--ring-outer)');
-    expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
+    expect(read('components/button/Button.css')).toContain(".button.button--outline-fill:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus)");
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
 });
@@ -665,7 +665,7 @@ describe('shared pill surface contract', () => {
     const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
     const avatar = readFileSync(join(src, 'components/space-avatar/SpaceAvatar.css'), 'utf8');
     expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-base:\s*var\(--surface-tertiary\);[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) 98%,\s*rgb\(var\(--state-base\)\) 2%\s*\);[^}]*background-color:\s*var\(--pill-surface\)/);
-    expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--pill-base\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
+    expect(pill).toMatch(/\.pill\[role='button'\]:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--pill-base\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
     expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
     expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--foreground-accent\)/);
     expect(pill).toMatch(/\.pill\.pill--accent-solid\s*\{[^}]*--pill-base:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\)/);
@@ -709,9 +709,9 @@ describe('shared interaction surface contract', () => {
     const buttons = read('components/button/Button.css');
     expect(tabs).toMatch(/\.tabs--ghost \.tab--active\s*\{[^}]*background:\s*var\(--surface-selected\)/);
     expect(tabs).not.toMatch(/\.tabs--ghost \.tab--active:hover\s*\{/);
-    expect(entry).toContain('.entry-interactive:not(.entry-disabled):not(.entry-selected):hover');
-    expect(buttons).toMatch(/\.button:not\(:disabled\):hover\s*\{[^}]*background:\s*var\(--surface-hover\)/);
-    expect(buttons).toMatch(/\.button\.button--active:not\(:disabled\):hover\s*\{[^}]*background:\s*var\(--surface-selected\)/);
+    expect(entry).toContain(".entry-interactive:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus)");
+    expect(buttons).toMatch(/\.button:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*background:\s*var\(--surface-hover\)/);
+    expect(buttons).toMatch(/\.button\.button--active:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*background:\s*var\(--surface-selected\)/);
     expect(read('components/switch/Switch.css')).toMatch(/\.switch\s*\{[^}]*background:\s*var\(--surface-tertiary\)/);
     expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
   });
@@ -733,7 +733,7 @@ describe('shared danger colour contract', () => {
     expect(read('components/missing-space-dialog/MissingSpaceDialog.css')).toMatch(/\.missing-space__error\s*\{[^}]*color:\s*var\(--foreground-danger\)/);
     const button = read('components/button/Button.css');
     expect(button).toMatch(/\.button--danger\s*\{[^}]*color:\s*var\(--foreground-on-danger\);[^}]*background:\s*var\(--surface-danger\)/);
-    expect(button).toMatch(/\.button--danger:not\(:disabled\):hover\s*\{[^}]*var\(--surface-danger\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)/);
+    expect(button).toMatch(/\.button--danger:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*var\(--surface-danger\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)/);
   });
 
   it('maintains at least 4.5:1 white text contrast on the danger fill at rest and on hover', () => {
@@ -806,7 +806,7 @@ describe('calendar colour and content indicator contract', () => {
   it('uses calendar fill only for selected today, neutral fill otherwise, and preserves neutral hover, press and 4px dots', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const css = read('components/calendar/components/date/Date.css');
-    expect(css).toMatch(/\.calendar-cell:hover:not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-hover\)/);
+    expect(css).toMatch(/\.calendar-cell:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\]\) :focus\):not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-hover\)/);
     expect(css).toMatch(/\.calendar-cell:active:not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-selected\)/);
     expect(css).toMatch(/\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--surface-selected\);[^}]*color:\s*var\(--foreground-primary\)/);
     expect(css).not.toMatch(/var\(--(?:surface-brand|foreground-on-brand|surface-accent-subtle|surface-selected-accent)\)/);
@@ -930,8 +930,8 @@ describe('shared theme-independent opacity contract', () => {
     }
     const picker = read('components/icon-picker/IconPicker.css');
     expect(picker).toMatch(/\.icon-picker-trigger\s+\.icon-picker-trigger__visual\s*\{[^}]*transition:\s*transform 180ms ease/);
-    expect(picker).toMatch(/\.icon-picker-trigger:hover\s+\.icon-picker-trigger__visual\s*\{[^}]*transform:\s*scale\(0\.94\)/);
-    expect(picker).not.toMatch(/\.icon-picker-trigger:hover\s*\{[^}]*transform:/);
+    expect(picker).toMatch(/\.icon-picker-trigger:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s+\.icon-picker-trigger__visual\s*\{[^}]*transform:\s*scale\(0\.94\)/);
+    expect(picker).not.toMatch(/\.icon-picker-trigger:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*transform:/);
     expect(picker).not.toMatch(/:hover[^{}]*\{[^}]*opacity:/);
     expect(picker).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?transition:\s*none;[\s\S]*?transform:\s*none;/);
     for (const path of [

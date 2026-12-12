@@ -37,7 +37,7 @@
   cursor: pointer;
 }
 
-.entry-interactive:not(.entry-disabled):not(.entry-selected):hover,
+.entry-interactive:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus),
 .entry-force-hover:not(.entry-disabled):not(.entry-selected) {
   background: var(--entry-hover-surface);
 }

@@ -83,12 +83,12 @@
 .icon-picker-trigger .icon-picker-trigger__visual {
   transition: transform 180ms ease;
 }
-.icon-picker-trigger:hover .icon-picker-trigger__visual {
+.icon-picker-trigger:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-picker-trigger__visual {
   transform: scale(0.94);
 }
 @media (prefers-reduced-motion: reduce) {
   .icon-picker-trigger .icon-picker-trigger__visual,
-  .icon-picker-trigger:hover .icon-picker-trigger__visual {
+  .icon-picker-trigger:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-picker-trigger__visual {
     transition: none;
     transform: none;
   }

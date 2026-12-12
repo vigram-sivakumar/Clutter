@@ -20,7 +20,7 @@
 .reference .section-header .section-header__caret {
   opacity: 1;
 }
-.reference .section-header:not(.entry-disabled):not(.entry-selected):hover {
+.reference .section-header:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus) {
   background: transparent;
   color: var(--foreground-secondary);
 }
@@ -93,12 +93,12 @@
 }
 
 /* interactions */
-.reference__heading:hover {
+.reference__heading:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   text-decoration: underline;
   text-underline-offset: var(--md-underline-offset);
   text-decoration-color: var(--underline-neutral);
 }
-.reference__entry:hover {
+.reference__entry:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 .wiki__emoji {

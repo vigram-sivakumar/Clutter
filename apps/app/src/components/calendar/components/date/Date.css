@@ -41,7 +41,7 @@
   color: var(--foreground-on-calendar);
 }
 
-.calendar-cell:hover:not(:disabled):not(.calendar-cell--selected) {
+.calendar-cell:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard']) :focus):not(:disabled):not(.calendar-cell--selected) {
   background: var(--surface-hover);
 }
 

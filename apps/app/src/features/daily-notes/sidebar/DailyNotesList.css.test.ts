@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
 // Source contract: native hover and focus timing still require WebKit acceptance.
-it('changes the Earlier action colour only on hover, retaining keyboard focus indication', () => {
+it('shares the Earlier action hover colour with keyboard focus, retaining keyboard focus indication', () => {
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'DailyNotesList.css'), 'utf8');
   const action = '.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action';
   const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]+)\}/g), ([, selector, declarations]) => {
@@ -21,7 +21,7 @@ it('changes the Earlier action colour only on hover, retaining keyboard focus in
   const buttonCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../components/button/Button.css'), 'utf8');
   expect(buttonCss.match(/\.button--subtle\s*\{([^{}]+)\}/)?.[1]).toContain('transition: color 160ms ease');
   const secondary = rules.filter(rule => rule.declarations.includes('color: var(--foreground-secondary)'));
-  expect(secondary.map(rule => rule.selector)).toEqual([action + ':not(:disabled):hover']);
+  expect(secondary.map(rule => rule.selector)).toEqual([action + ":not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus)"]);
   expect(secondary[0]?.declarations).toContain('background: transparent');
   const suppressed = rules.find(rule => rule.selector === action + ':not(:disabled)[data-hover-suppressed]:hover');
   expect(suppressed?.declarations).toContain('color: var(--foreground-tertiary)');

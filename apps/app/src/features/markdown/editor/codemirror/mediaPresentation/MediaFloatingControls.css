@@ -85,8 +85,8 @@
   border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 
-.cm-media-control:hover,
-.cm-invalid-embed__control:hover {
+.cm-media-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
+.cm-invalid-embed__control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 

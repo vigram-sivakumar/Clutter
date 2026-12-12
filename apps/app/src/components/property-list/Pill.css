@@ -120,7 +120,7 @@
 /* Hovered pill: a slightly lifted surface — only for a clickable one (Pill
    sets role="button" only then); a static pill (the Template pill) has
    nothing to hover. */
-.pill[role='button']:hover {
+.pill[role='button']:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   --pill-surface: color-mix(
     in srgb,
     var(--pill-base),
@@ -165,7 +165,7 @@
   gap: var(--space-4);
   overflow: visible;
 }
-.entry-interactive:not(.entry-disabled):hover .pill,
+.entry-interactive:not(.entry-disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus) .pill,
 .entry-force-hover:not(.entry-disabled) .pill {
   background: color-mix(
     in srgb,

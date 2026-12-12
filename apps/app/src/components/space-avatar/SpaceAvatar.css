@@ -18,7 +18,7 @@
     rgb(var(--state-base)) 4%
   );
 }
-.entry-interactive:not(.entry-disabled):hover .space__initial,
+.entry-interactive:not(.entry-disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus) .space__initial,
 .entry-force-hover:not(.entry-disabled) .space__initial {
   background: color-mix(
     in srgb,

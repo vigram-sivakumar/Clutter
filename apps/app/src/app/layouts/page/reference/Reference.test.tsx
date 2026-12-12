@@ -269,7 +269,7 @@ describe('Reference.css: hover and radius belong to each item', () => {
 
   it('uses the existing hover token and radius on each reference, never on the group', () => {
     expect(css).toMatch(
-      /\.reference__entry:hover\s*\{\s*background:\s*var\(--surface-hover\);\s*\}/
+      /\.reference__entry:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{\s*background:\s*var\(--surface-hover\);\s*\}/
     );
     expect(css).toMatch(
       /\.reference__entry\s*\{[^}]*border-radius:\s*var\(--radius-md\)/

@@ -305,16 +305,16 @@ describe('CollectionCard.css', () => {
     expect(css).not.toMatch(/gradient/);
   });
 
-  it('tints the existing pointer-inert overlay on hover or context menu open, not the card background', () => {
+  it('tints the existing pointer-inert overlay on hover, keyboard focus or context menu open, not the card background', () => {
     const overlay = css.match(/\.collection-card::after\s*\{([^}]+)\}/)?.[1] ?? '';
     expect(overlay).toMatch(/background:\s*transparent;/);
     expect(overlay).toMatch(/transition:\s*background-color 160ms ease;/);
-    expect(css).toMatch(/\.collection-card:not\(\.collection-card--selected\):is\(:hover, \[data-context-menu-open='true'\]\)::after\s*\{\s*background:\s*rgb\(var\(--state-base\) \/ 1%\);\s*\}/);
-    expect(css).not.toMatch(/\.collection-card:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{/);
+    expect(css).toMatch(/\.collection-card:not\(\.collection-card--selected\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\]\) :where\(\[data-collection-navigation-row\]\):focus, \[data-context-menu-open='true'\]\)::after\s*\{\s*background:\s*rgb\(var\(--state-base\) \/ 1%\);\s*\}/);
+    expect(css).not.toMatch(/\.collection-card:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\]\) :where\(\[data-collection-navigation-row\]\):focus, \[data-context-menu-open='true'\]\)\s*\{/);
     expect(css).toMatch(/\.collection-card__header\s*\{[^}]*--collection-actions-layer:\s*2;/);
     const entry = readFileSync(join(__dirname, '../entry/CollectionEntry.css'), 'utf8');
     expect(entry).toMatch(/\.collection-entry__actions\s*\{[^}]*z-index:\s*var\(--collection-actions-layer, auto\);/);
-    expect(css).toMatch(/\.collection-card--selected:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{\s*background:\s*var\(--collection-selected-surface\);/);
+    expect(css).toMatch(/\.collection-card--selected:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\]\) :where\(\[data-collection-navigation-row\]\):focus, \[data-context-menu-open='true'\]\)\s*\{\s*background:\s*var\(--collection-selected-surface\);/);
     expect(css).toMatch(/\.collection-card--checked::after\s*\{\s*box-shadow:\s*none;/);
   });
 

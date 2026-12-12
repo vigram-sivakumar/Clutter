@@ -29,6 +29,6 @@
   color: var(--foreground-tertiary);
 }
 
-.property-list__add-row .property-list__add-button:not(:disabled):hover {
+.property-list__add-row .property-list__add-button:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: var(--foreground-secondary);
 }

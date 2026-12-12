@@ -32,15 +32,15 @@
   fill: var(--surface-tertiary);
 }
 
-.checkbox:not(.checkbox--filled):not(.checkbox--checked):not(:disabled):hover {
+.checkbox:not(.checkbox--filled):not(.checkbox--checked):not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: var(--foreground-secondary);
 }
-.checkbox:not(.checkbox--filled):not(.checkbox--checked):not(:disabled):hover [data-icon='checkboxUnchecked'] rect {
+.checkbox:not(.checkbox--filled):not(.checkbox--checked):not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) [data-icon='checkboxUnchecked'] rect {
   fill: var(--surface-tertiary);
 }
 
 /* Match the primary button's brand hover recipe; the checkmark stays unchanged. */
-.checkbox--checked:not(:disabled):hover {
+.checkbox--checked:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: color-mix(
     in srgb,
     var(--surface-brand),

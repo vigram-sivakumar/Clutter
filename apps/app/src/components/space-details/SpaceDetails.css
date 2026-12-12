@@ -90,7 +90,7 @@
 .space-details .space-details__back {
   padding-inline: 0;
 }
-.space-details__back:hover .icon-badge {
+.space-details__back:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-badge {
   scale: 1;
 }
 /* The name card's "that name can't be used" feedback: the same quick shake as the rejected-text fields, a little

@@ -53,7 +53,7 @@
     border-color 160ms ease;
 }
 
-.tabs--filled .tab:hover {
+.tabs--filled .tab:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: var(--foreground-primary);
 }
 
@@ -82,7 +82,7 @@
   padding-inline: var(--space-12);
   white-space: nowrap;
 }
-.tabs--ghost .tab:hover {
+.tabs--ghost .tab:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 .tabs--ghost .tab--active {
@@ -94,7 +94,7 @@
   padding-inline: var(--space-12);
   box-shadow: none;
 }
-.tabs--flat .tab:hover {
+.tabs--flat .tab:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 

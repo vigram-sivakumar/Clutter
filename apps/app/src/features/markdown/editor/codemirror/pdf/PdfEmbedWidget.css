@@ -192,7 +192,7 @@
     color 150ms ease;
 }
 
-.cm-pdf-control:hover {
+.cm-pdf-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 
@@ -288,7 +288,7 @@
   cursor: default;
 }
 
-.cm-pdf-embed-pagination .cm-pdf-control--disabled:hover {
+.cm-pdf-embed-pagination .cm-pdf-control--disabled:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: none;
 }
 

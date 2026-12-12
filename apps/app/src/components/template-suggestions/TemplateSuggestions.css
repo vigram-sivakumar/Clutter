@@ -75,7 +75,7 @@
 /* Hover: the same slightly lifted surface a clickable Pill gets. Specific enough to beat Entry's own
    `.entry-interactive:not(...):not(...):hover` background. */
 .template-suggestions__list
-  .template-suggestions__item:not(.entry-disabled):not(.entry-selected):hover {
+  .template-suggestions__item:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus) {
   background: color-mix(
     in srgb,
     var(--surface-secondary) 97%,
@@ -85,7 +85,7 @@
 .template-suggestions__list
   .template-suggestions__item--overflow:not(.entry-disabled):not(
     .entry-selected
-  ):hover {
+  ):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus) {
   background: color-mix(
     in srgb,
     var(--surface-secondary) 94%,

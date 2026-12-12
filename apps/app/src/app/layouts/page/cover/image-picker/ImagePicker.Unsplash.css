@@ -62,7 +62,7 @@
   transition: transform 300ms ease;
 }
 
-.image-picker-unsplash__item:hover .image-picker-unsplash__image {
+.image-picker-unsplash__item:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .image-picker-unsplash__image {
   transform: scale(1);
 }
 
@@ -76,7 +76,7 @@
   box-shadow: var(--border-inset-subtle);
 }
 
-.image-picker-unsplash__item--shuffle:hover {
+.image-picker-unsplash__item--shuffle:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-selected);
   color: var(--foreground-primary);
 }

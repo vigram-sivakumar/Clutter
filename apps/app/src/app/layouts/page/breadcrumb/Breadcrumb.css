@@ -41,7 +41,7 @@
   letter-spacing: var(--ls-ui);
 }
 
-.breadcrumb-item:not(.breadcrumb-item--current):hover,
+.breadcrumb-item:not(.breadcrumb-item--current):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
 .breadcrumb-item[aria-expanded='true'] {
   background: var(--surface-hover);
   color: var(--foreground-primary);

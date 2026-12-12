@@ -64,6 +64,6 @@
  * moves `activeId` away without the mouse also moving, restoring the
  * single-active-item invariant `useMenuKeyboard`'s model already assumes.
  */
-.menu__item.entry-interactive:hover:not(.entry-force-hover) {
+.menu__item.entry-interactive:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus):not(.entry-force-hover) {
   background: transparent;
 }

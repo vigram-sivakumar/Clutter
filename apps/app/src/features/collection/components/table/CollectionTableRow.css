@@ -16,11 +16,11 @@
   outline-offset: -2px;
 }
 
-.collection-table-row:is(:hover, [data-context-menu-open='true']) {
+.collection-table-row:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard']) :where([data-collection-navigation-row]):focus, [data-context-menu-open='true']) {
   background: var(--surface-hover);
 }
 .collection-table-row--selected,
-.collection-table-row--selected:is(:hover, [data-context-menu-open='true']) {
+.collection-table-row--selected:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard']) :where([data-collection-navigation-row]):focus, [data-context-menu-open='true']) {
   background: var(--collection-selected-surface);
 }
 

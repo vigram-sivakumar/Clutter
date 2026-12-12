@@ -133,7 +133,7 @@ a::after {
 }
 
 /* Opt-in hover / pressed / focus ring for buttons (see sidebar controls). */
-button.clutter-interactive:hover {
+button.clutter-interactive:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 

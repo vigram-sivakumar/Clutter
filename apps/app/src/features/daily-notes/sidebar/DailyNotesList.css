@@ -16,7 +16,7 @@
   gap: var(--space-0);
 }
 
-.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled):hover {
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: transparent;
   color: var(--foreground-secondary);
 }

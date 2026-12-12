@@ -67,7 +67,7 @@
   outline-offset: -2px;
 }
 
-.emoji-tray__item:hover {
+.emoji-tray__item:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 
