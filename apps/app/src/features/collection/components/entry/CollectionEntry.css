@@ -37,6 +37,13 @@
 
   overflow: hidden;
 }
+
+/* Preserve resting icon/media clipping, but allow the focused leading
+ * control's shared outward outline to paint without resizing its slot. */
+.collection-entry__leading:focus-within {
+  overflow: visible;
+}
+
 /* Selection swap: whatever leads the entry (an icon, an asset's thumbnail) and the checkbox are stacked in ONE grid cell, so
 the box is always as large as the larger of the two and swapping them never shifts the row. The one not shown is
 `visibility: hidden` (so it is neither seen, clicked nor focused). The checkbox shows once the entry — or, for a table name

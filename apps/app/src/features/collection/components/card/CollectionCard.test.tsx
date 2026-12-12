@@ -289,6 +289,11 @@ describe('CollectionCard.css', () => {
     expect(css).not.toMatch(/\bmargin/);
   });
 
+  it('preserves outer card and media clipping independently of the shared leading focus slot', () => {
+    expect(css).toMatch(/\.collection-card\s*\{[^}]*overflow:\s*hidden;/);
+    expect(css).toMatch(/\.collection-card__media\s*\{[^}]*overflow:\s*hidden;/);
+  });
+
   it('only a card that opens something gets the pointer cursor', () => {
     expect(css).toMatch(/\.collection-card\[role='button'\]\s*\{\s*cursor:\s*pointer/);
   });

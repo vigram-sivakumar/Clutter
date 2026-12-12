@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   cleanup,
   createEvent,
@@ -232,5 +234,14 @@ describe('CollectionEntry — interaction', () => {
 
     expect(entry(container)).toHaveAttribute('role', 'link');
     expect(createEvent.click(entry(container))).toBeTruthy();
+  });
+});
+
+
+describe('CollectionEntry leading focus geometry', () => {
+  it('keeps resting clipping but allows a focused leading control to paint outside its slot', () => {
+    const css = readFileSync(join(__dirname, 'CollectionEntry.css'), 'utf8');
+    expect(css).toMatch(/\.collection-entry__leading\s*\{[^}]*overflow:\s*hidden;/);
+    expect(css).toMatch(/\.collection-entry__leading:focus-within\s*\{[^}]*overflow:\s*visible;/);
   });
 });

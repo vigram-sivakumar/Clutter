@@ -472,3 +472,7 @@ The hover-revealed page header More actions button must also reveal itself on :f
 ## Owner manual-review amendment — sequential text caret entry (2026-12-12)
 
 Tab and Shift+Tab into shared EditableText and selection-capable editable Input/textarea place a collapsed caret at the end of the current DOM text. Native unclaimed sequential focus and explicitly dispatched overlay Tab share one input-intent distinction in inputModality; do not apply the rule to general keyboard modality, pointer focus, recovery, autofocus or spatial arrow transfers. Explicit consumer focus selection takes precedence. Preserve unsupported input types, read-only fields, empty values, native selection/editing, commit and IME contracts. Native verification pending.
+
+## Owner manual-review amendment — collection leading focus clipping (2026-12-12)
+
+Shared collection leading controls must retain the existing outward 2px outline with positive 2px offset. The leading slot permits visible overflow while focus is within it, without changing its resting clipping or layout. Card outer/media clipping, selection visibility and shared Checkbox styling remain independent. Native visual verification pending.
