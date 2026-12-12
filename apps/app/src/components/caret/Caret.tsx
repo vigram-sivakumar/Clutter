@@ -4,6 +4,8 @@ import { AppIcon } from '@shared/icon';
 interface CaretProps {
   variant?: 'tree' | 'dropdown';
   isPlaceholder?: boolean;
+  /** The containing control already owns disclosure and activation. */
+  decorative?: boolean;
   isExpanded?: boolean;
   disabled?: boolean;
   className?: string;
@@ -16,6 +18,7 @@ interface CaretProps {
 export function Caret({
   variant = 'tree',
   isPlaceholder = false,
+  decorative = false,
   isExpanded = false,
   disabled = false,
   className,
@@ -29,6 +32,18 @@ export function Caret({
     return <span className={`caret-slot ${className ?? ''}`} aria-hidden />;
   }
 
+  const icon = (
+    <span
+      className={`caret-icon caret-icon--${variant} ${isExpanded ? 'caret-icon--expanded' : 'caret-icon--collapsed'}`}
+    >
+      <AppIcon icon="caretRight" size={12} slotSize={12} />
+    </span>
+  );
+
+  if (decorative) {
+    return <span className={`caret-slot ${className ?? ''}`} aria-hidden="true">{icon}</span>;
+  }
+
   return (
     <button
       type="button"
@@ -39,11 +54,7 @@ export function Caret({
       aria-expanded={ariaExpanded}
       onClick={onClick}
     >
-      <span
-        className={`caret-icon caret-icon--${variant} ${isExpanded ? 'caret-icon--expanded' : 'caret-icon--collapsed'}`}
-      >
-        <AppIcon icon="caretRight" size={12} slotSize={12} />
-      </span>
+      {icon}
     </button>
   );
 }

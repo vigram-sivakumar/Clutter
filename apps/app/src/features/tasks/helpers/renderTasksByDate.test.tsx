@@ -381,6 +381,12 @@ describe('renderTasksByDate', () => {
       const { getByText, queryByText, rerender, ui } = renderAll(workspace, navigation);
 
       expect(queryByText(child)).not.toBeNull();
+      const header = getByText(title).closest<HTMLElement>('.section-header')!;
+      const caret = header.querySelector('.section-header__caret');
+      expect(header.tabIndex).toBe(0);
+      expect(caret?.tagName).toBe('SPAN');
+      expect(caret?.getAttribute('aria-hidden')).toBe('true');
+      expect(header.querySelector('button.caret-slot')).toBeNull();
 
       fireEvent.click(getByText(title));
       rerender(ui());

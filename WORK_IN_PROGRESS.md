@@ -320,6 +320,10 @@ Owner screenshot at 18:21:43 after 0eaad81 reports all other tested rings good; 
 
 Owner reported missing radius on Entry caret focus ring. Pinned a87238d: Caret.css has no radius, Caret.tsx renders native button (placeholder span), --icon-wrapper and --height-xs both resolve to 20px; Folder actions use XS Button and --radius-sm resolves to 6px. Reuse that radius in .caret-slot across tree/dropdown consumers (including Section header), preserve actual size, alignment, rotation, pointer, focus and shared outline. No new CSS focus selectors, feature override or token. Existing colourTokens assertion extended. Source self-review only; native verification and targeted application tests pending. Main untouched.
 
+## Manual-review correction 9 — remove duplicate section disclosure stops (candidate)
+
+Owner requests decorative caret when entire section header already toggles. Pinned 2128f7d; shared Section.Header isTitleToggle used for Notes Folders/Favorites, Tags Pinned/Others and collapsible task groups. Source confirms actual FolderTree item click calls onFolderClick (opens collection), separate caret toggle controls children; tag rows likewise independent. Do not remove functional independent controls or convert row navigation. Today in Tasks explicitly noncollapsible, no caret; leave unchanged. Reuse shared Caret glyph/rotation/size with decorative span aria-hidden, no tabindex/click, selected by existing Header row-ownership condition. Preserve pointer activation via Entry, aria-expanded on header, independent Add/More, expanded child membership, existing navigation-header variant. Update source tests for shared Section and real Notes/task header. No new owner/dependency or per-section handler. Native and automated verification pending, main untouched.
+
 ## Historical delivery order (superseded by owner-directed simplification)
 
 1. Finish overlay responsibility review: explicit opening lifetime, modal eligibility, focus return/recovery and editor scope boundaries. Evaluate shared recovery against actual nonmodal navigation before adding generic machinery; retire only demonstrated duplication.

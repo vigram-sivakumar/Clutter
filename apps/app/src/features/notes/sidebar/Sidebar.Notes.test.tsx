@@ -331,7 +331,8 @@ describe('Sidebar Notes: keyboard tree', () => {
     const header = screen.getByText('Folders').closest<HTMLElement>('.section-header')!;
     expect(header.tabIndex).toBe(0);
     expect([...header.querySelectorAll<HTMLButtonElement>('button')].map(button => [button.getAttribute('aria-label'), button.tabIndex]))
-      .toEqual([['Collapse Folders', 0], ['New folder', 0], ['Folders actions', 0]]);
+      .toEqual([['New folder', 0], ['Folders actions', 0]]);
+    expect(header.querySelector('.section-header__caret')?.getAttribute('aria-hidden')).toBe('true');
     expect(root).toHaveAttribute('tabindex', '0');
     expect(note).toHaveAttribute('tabindex', '0');
     expect(controls().map(button => button.getAttribute('aria-label'))).toEqual(['Expand folder', 'New note', 'More actions']);
@@ -650,7 +651,7 @@ describe('Sidebar Notes: the "Folders" section header only expands/collapses', (
     expect(deps.navigation.openWorkspace).not.toHaveBeenCalled();
   });
 
-  it('the caret still toggles exactly once (it does not double-fire with the row), without navigating', () => {
+  it('clicking the decorative caret bubbles to the header exactly once, without navigating', () => {
     const deps = setup([makeFolder('folder-a', `${ROOT}/Alpha`)]);
     const { rerender } = renderNotes(deps);
 

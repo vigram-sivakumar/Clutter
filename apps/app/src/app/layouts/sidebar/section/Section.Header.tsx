@@ -15,8 +15,8 @@ export interface HeaderProps extends Omit<EntryProps, 'children'> {
   /**
    * Makes the whole header row the expand/collapse control (click, or
    * Enter/Space) instead of navigating — any `onClick` passed in
-   * `entryProps` is superseded. The caret and `actions` keep their own
-   * clicks (Entry ignores clicks that land on a nested button).
+   * `entryProps` is superseded. Its caret is decorative; independent
+   * actions keep their own clicks (Entry ignores nested controls).
    */
   isTitleToggle?: boolean;
 }
@@ -58,6 +58,7 @@ export function Header({
           <Caret
             className="section-header__caret"
             variant="dropdown"
+            decorative={Boolean(isTitleToggle && onExpandToggle)}
             isExpanded={isExpanded}
             aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${title ?? 'section'}`}
             aria-expanded={isExpanded}

@@ -450,3 +450,8 @@ Owner native report after outward Entry trial at 0eaad81 (screenshot 2026-12-12 
 
 
 Owner reported square focus corners on the Entry caret. Shared Caret renders a native 20px button but its .caret-slot lacked a radius; the adjacent 20px XS Button uses --radius-sm (6px). Apply that same existing radius to Caret globally, leaving shared 2px outward outline, size, rotation, disabled behavior, placeholders, focus admission and pointer handling unchanged. No per-Entry override or new token. Static assertion added; native visual verification pending.
+
+
+## Owner manual-review amendment — one disclosure action per section header (2026-12-12)
+
+Owner requested removing redundant caret buttons where a whole sidebar section header already expands/collapses. Actual Section.Header isTitleToggle owns disclosure on Folders, Favorites, Pinned, Others and collapsible task groups. Shared Caret now supports decorative rendering of the same rotating glyph with aria-hidden, no focus stop, no separate click handler; Header selects it only when the row owns expansion. Clicking the glyph uses the row's existing activation; Enter/Space and aria-expanded remain on the row. Folders header Tab sequence is now Header → Add → More → content (expanded only), not Header → Caret → Add → More. Preserve independent caret buttons when the row opens/navigates (actual FolderTree rows and tag hierarchy), and noncollapsible labels (Tasks Today explicitly has neither caret nor disclosure; daily month headings static). No change to expansion persistence, row selection, navigation or actions. Tests cover one stop, click/Enter/Space, independent action and independent caret; actual Notes/task expectations updated. Native verification pending.
