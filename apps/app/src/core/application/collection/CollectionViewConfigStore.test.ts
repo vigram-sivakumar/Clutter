@@ -524,7 +524,7 @@ describe('CollectionViewConfigStore — the Task Collection (one shared key, vie
 
       expect(view.layout, kind).toBe('list');
       expect(restarted.get(viewKey)?.layout).toBe('table');
-      expect(view.visible, kind).toEqual(['name']);
+      expect(view.visible, kind).toEqual(['name', 'dueDate']);
       expect(view.groupBy, kind).toBe('dueDate');
       expect(resolveCollectionView(TASKS_COLLECTION, { ...toCollectionViewConfig(TASKS_COLLECTION, restarted.get(viewKey)), groupBy: 'none' }).visible, kind).toEqual(['name', 'dueDate']);
       expect(view.sort, kind).toEqual({ property: 'dueDate', direction: 'up' });

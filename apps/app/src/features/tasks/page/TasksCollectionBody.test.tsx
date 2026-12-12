@@ -42,7 +42,7 @@ function task(overrides: Partial<TaskOccurrence>): TaskOccurrence {
   };
 }
 
-// The List starts as just Name and Due date; Source is one the user turns on.
+// Explicit Source visibility remains supported; it is now also visible by default.
 const LIST_WITH_SOURCE = resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none', listPropertyOverrides: { source: true } });
 
 describe('TasksCollectionBody', () => {
@@ -86,7 +86,7 @@ describe('TasksCollectionBody', () => {
       onToggleComplete={vi.fn()} onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
     />);
     expect(getByText('Correct this date')).toBeInTheDocument();
-    expect(getByText('2026-02-30')).toBeInTheDocument();
+    expect(getByText('@2026-02-30')).toBeInTheDocument();
     expect(container.querySelector('.task-row__due')).not.toHaveClass('is-overdue');
   });
 
@@ -122,10 +122,12 @@ describe('TasksCollectionBody', () => {
     />);
     expect(container.querySelectorAll('.section-header')).toHaveLength(3);
     expect(container.querySelectorAll('.section-header[data-section="overdue"]')).toHaveLength(1);
-    expect(container.querySelectorAll('.task-row__due.is-overdue')).toHaveLength(0);
+    expect(container.querySelectorAll('.task-row__due.is-overdue')).toHaveLength(2);
     expect([...container.querySelectorAll('.task-title')].map((node) => node.textContent)).toEqual(['Alpha', 'Zebra', 'Future', 'No date']);
     expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(0);
-    expect(container.querySelector('.task-row__due')).toBeNull();
+    expect(container.querySelectorAll('.task-row__due')).toHaveLength(3);
+    expect(container.querySelectorAll('button[aria-label="Set due date"]')).toHaveLength(1);
+    expect(container.querySelector('button[aria-label="Change due date"]')).toBeNull();
     expect(container.querySelector('.collection-table')).toBeNull();
     expect(container.querySelector('.collection-list')).not.toBeNull();
     fireEvent.click(getAllByRole('checkbox')[0]!);
@@ -204,7 +206,7 @@ describe('TasksCollectionBody', () => {
     rerender(<TasksCollectionBody {...props} collectionView={resolveCollectionView(TASKS_COMPLETED_COLLECTION)} />);
     expect(titles()).toEqual(['Recently completed Z', 'Recently completed A', 'Older completion', 'Missing completion', 'Invalid completion']);
     expect(container.querySelectorAll('.section-header')).toHaveLength(5);
-    expect(container.querySelectorAll('.task-row__due')).toHaveLength(0);
+    expect(container.querySelectorAll('.task-row__due')).toHaveLength(5);
   });
 
   it('Today combines overdue and due-today tasks, marks overdue date groups, and excludes future and completed tasks', () => {
@@ -273,7 +275,7 @@ describe('TasksCollectionBody', () => {
     expect(queryByText('Dated')).toBeInTheDocument();
     expect(queryByText('Undated')).toBeInTheDocument();
     expect(container).toHaveTextContent('No date');
-    expect(container.querySelector('.task-row__due')).toBeNull();
+    expect(container.querySelector('.task-row__due')).not.toBeNull();
     rerender(<TasksCollectionBody {...props}
       collectionView={resolveCollectionView(TASKS_COLLECTION, { layout: 'table', groupBy: 'none' })} />);
     expect(container.querySelector('.section-header')).toBeNull();
@@ -363,9 +365,10 @@ describe('TasksCollectionBody', () => {
     ).toBeNull();
     expect(
       container.querySelector('.collection-entry__trailing')
-    ).toHaveTextContent('20 August');
+    ).toHaveTextContent('@20 August');
     expect(container.querySelector('.pill')).toBeNull();
-    expect(queryByRole('button', { name: 'Add due date' })).toBeNull();
+    expect(queryByRole('button', { name: 'Set due date' })).toBeNull();
+    expect(queryByRole('button', { name: 'Change due date' })).toBeNull();
     expect(queryByRole('button', { name: /more actions/i })).toBeNull();
   });
 
@@ -401,7 +404,7 @@ describe('TasksCollectionBody', () => {
     expect(onOpenTask).toHaveBeenCalledWith(target);
   });
 
-  it('the List shows just the name and due date by default — no source link until it is turned on', () => {
+  it('the List shows due date followed by Source by default', () => {
     const { container } = render(
       <TasksCollectionBody
         view="tasks-all"
@@ -414,8 +417,8 @@ describe('TasksCollectionBody', () => {
       />
     );
 
-    expect(container.querySelector('.task-row__due')).toHaveTextContent('20 August');
-    expect(container.querySelector('.collection-entry-properties--wiki')).toBeNull();
+    expect(container.querySelector('.task-row__due')).toHaveTextContent('@20 August');
+    expect(container.querySelector('.collection-entry-properties--wiki')).toHaveTextContent('Trips');
   });
 
   it('a task with a due time shows it after the date, as the sidebar does, in List, including an obsolete Table preference', () => {
@@ -429,16 +432,16 @@ describe('TasksCollectionBody', () => {
     };
 
     const list = render(<TasksCollectionBody {...props} collectionView={resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none' })} />);
-    expect(list.container.querySelector('.task-row__due')).toHaveTextContent(`20 August, ${formatTaskDueTime('16:00')}`);
+    expect(list.container.querySelector('.task-row__due')).toHaveTextContent(`@20 August, ${formatTaskDueTime('16:00')}`);
     list.unmount();
 
     const table = render(
       <TasksCollectionBody {...props} collectionView={resolveCollectionView(TASKS_COLLECTION, { layout: 'table', groupBy: 'none' })} />
     );
-    expect(table.container.querySelector('.task-row__due')).toHaveTextContent(`20 August, ${formatTaskDueTime('16:00')}`);
+    expect(table.container.querySelector('.task-row__due')).toHaveTextContent(`@20 August, ${formatTaskDueTime('16:00')}`);
   });
 
-  it('an undated tasks-all row has no due-date control at all — only the wiki link trails the title', () => {
+  it('an undated tasks-all row retains the title calendar and only the wiki link trails the title', () => {
     const { container, queryByRole } = render(
       <TasksCollectionBody
         view="tasks-all"
@@ -451,7 +454,7 @@ describe('TasksCollectionBody', () => {
       />
     );
 
-    expect(queryByRole('button', { name: 'Add due date' })).toBeNull();
+    expect(queryByRole('button', { name: 'Set due date' })).toBeInTheDocument();
     expect(container.querySelector('.task-row__due')).toBeNull();
     expect(
       container.querySelector('.task-row-title')!.firstElementChild
@@ -487,13 +490,13 @@ describe('TasksCollectionBody', () => {
       />
     );
 
-    fireEvent.click(getByRole('button', { name: '20 August' }));
+    fireEvent.click(getByRole('button', { name: '@20 August' }));
     expect(onOpenTask).not.toHaveBeenCalled();
 
     fireEvent.click(getByText('Clear'));
     expect(onChangeDueDate).toHaveBeenLastCalledWith(target, null);
 
-    fireEvent.click(getByRole('button', { name: '20 August' }));
+    fireEvent.click(getByRole('button', { name: '@20 August' }));
     fireEvent.click(getByText('15'));
     expect(onChangeDueDate).toHaveBeenCalledTimes(2);
     expect(onChangeDueDate.mock.calls[1]![0]).toBe(target);
@@ -517,10 +520,10 @@ describe('TasksCollectionBody', () => {
 
     const trailing = container.querySelector('.collection-entry-properties')!;
     expect(trailing.firstElementChild).toHaveClass(
-      'collection-entry-properties--action',
+      'button', 'button--ghost', 'button--xs',
       'task-row__due'
     );
-    expect(trailing.firstElementChild).toHaveTextContent('20 August');
+    expect(trailing.firstElementChild).toHaveTextContent('@20 August');
     expect(trailing.lastElementChild).toHaveClass(
       'collection-entry-properties--wiki'
     );
@@ -591,7 +594,7 @@ describe('TasksCollectionBody', () => {
       expect(container.querySelector('.collection-list')).not.toBeNull();
       const row = container.querySelector('.collection-entry')!;
       expect(row).toHaveTextContent('Plan trip');
-      expect(row.querySelector('.task-row__due')).toHaveTextContent('20 August');
+      expect(row.querySelector('.task-row__due')).toHaveTextContent('@20 August');
       const link = row.querySelector('.collection-entry-properties--wiki');
       expect(link).toHaveAttribute('role', 'link');
       expect(link).toHaveTextContent('Alpha note');
@@ -664,6 +667,8 @@ describe('TasksCollectionBody', () => {
         container.querySelector('.collection-entry-properties--wiki')
       ).toBeNull();
       expect(container.querySelectorAll('.collection-entry')).toHaveLength(2);
+      expect(container.querySelectorAll('button[aria-label="Change due date"]')).toHaveLength(1);
+      expect(container.querySelectorAll('button[aria-label="Set due date"]')).toHaveLength(1);
     });
 
     it('sorts active tasks by the chosen property with the shared engine', () => {
@@ -892,15 +897,14 @@ describe('TasksCollectionBody', () => {
       }
     );
 
-    it('the due-date button reads "Set due date" for an undated task and "Change due date" for a dated one', () => {
-      expect(calendar(renderBody('list').container)).toHaveAttribute(
-        'aria-label',
-        'Set due date'
-      );
+    it('uses the title calendar only when the trailing date is absent', () => {
+      expect(calendar(renderBody('list').container)).toHaveAttribute('aria-label', 'Set due date');
       cleanup();
-      expect(
-        calendar(renderBody('list', { dueDate: '2026-08-20' }).container)
-      ).toHaveAttribute('aria-label', 'Change due date');
+      const { container } = renderBody('list', { dueDate: '2026-08-20', onEditTask: vi.fn() });
+      expect(calendar(container)).toBeNull();
+      expect(edit(container)).not.toBeNull();
+      expect(container.querySelector('button.task-row__due')).toHaveTextContent('@20 August');
+      expect(container.querySelector('.collection-entry__actions')!.children).toHaveLength(1);
     });
 
     it.each(['list', 'table'] as const)(
@@ -967,7 +971,7 @@ describe('TasksCollectionBody', () => {
         { dueDate: '2026-08-20' }
       );
 
-      fireEvent.click(calendar(container)!);
+      fireEvent.click(container.querySelector('button.task-row__due')!);
       fireEvent.click(getByText('Clear'));
 
       expect(onChangeDueDate).toHaveBeenCalledWith(target, null);
@@ -1467,7 +1471,7 @@ describe('Task collection real-focus navigation', () => {
   const third = task({ text: 'Gamma', startOffset: 40 });
   const row = (text: string) => screen.getByText(text).closest<HTMLElement>('[data-roving-navigation-item]')!;
   const controls = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>(
-    '[role="checkbox"], button[aria-label="Edit task"], button[aria-label="Change due date"], button[aria-label="Set due date"], .task-row__due[role="button"], [role="link"]'
+    '[role="checkbox"], button[aria-label="Edit task"], button[aria-label="Change due date"], button[aria-label="Set due date"], button.task-row__due, [role="link"]'
   )];
   const indices = (element: HTMLElement) => controls(element).map(control => control.tabIndex);
 
@@ -1481,13 +1485,13 @@ describe('Task collection real-focus navigation', () => {
     const a = row('Alpha'), b = row('Beta');
     expect(a.tabIndex).toBe(0);
     expect(b.tabIndex).toBe(0);
-    expect(indices(a)).toEqual([0, 0, 0, 0, 0]);
-    expect(indices(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(indices(a)).toEqual([0, 0, 0, 0]);
+    expect(indices(b)).toEqual([0, 0, 0, 0]);
     act(() => a.focus());
     fireEvent.keyDown(a, { key: 'ArrowDown' });
     expect(b).toHaveFocus();
-    expect(indices(a)).toEqual([0, 0, 0, 0, 0]);
-    expect(indices(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(indices(a)).toEqual([0, 0, 0, 0]);
+    expect(indices(b)).toEqual([0, 0, 0, 0]);
     expect(onToggleComplete).not.toHaveBeenCalled();
     expect(onOpenTask).not.toHaveBeenCalled();
     expect(onEditTask).not.toHaveBeenCalled();

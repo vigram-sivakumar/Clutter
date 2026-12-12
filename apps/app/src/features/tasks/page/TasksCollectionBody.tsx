@@ -244,17 +244,19 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
   // The title (its own slot) and the actions drawn right after it (Edit and the due-date picker — never in an overflow menu), as
   // the title's sibling inside the entry's content.
   const titleSlotOf = (entry: TaskEntry<T>) => <span className="task-row-title">{titleOf(entry)}</span>;
+  const showDueDate = visible.includes('dueDate');
+  const showSource = visible.includes('source');
   const actionsOf = (entry: TaskEntry<T>) => !isLocked(entry.task) && (
     <TaskTitleActions
       dueDate={entry.task.dueDate}
+      showDateAction={!showDueDate || entry.task.dueDate === undefined}
       onEdit={onEditTask && (() => onEditTask(entry.task))}
       onChangeDueDate={(date) => onChangeDueDate(entry.task, date)}
     />
   );
 
-  // The due-date control — the task's date, only for a dated task (an undated one has no control; its date is set in
-  // the Edit task modal) — and the source as a wiki-link-styled link;
-  // none of them opens the row's note.
+  // A visible dated task uses its trailing date button; otherwise the title calendar is the single direct date action.
+  // Source follows the date and opens the source note independently.
   const dueDateOf = ({ task }: TaskEntry<T>) =>
     task.dueDate !== undefined && (
       <TaskDueDateButton
@@ -297,9 +299,6 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
       )}
     </>
   );
-
-  const showDueDate = groupBy !== 'dueDate' && visible.includes('dueDate');
-  const showSource = visible.includes('source');
 
   const itemOf = (entry: TaskEntry<T>) => {
     const { task, source } = entry;

@@ -237,7 +237,7 @@ export const ASSETS_COLLECTION: CollectionDefinition = {
 /**
  * The Task Collection uses the generic List for every dataset. Layout and Properties controls are
  * not offered; saved property choices are retained, and obsolete Table selections resolve to List.
- * The default List shows Name and Due date; grouping by date hides the repeated due-date value.
+ * The default List shows Name, Due date and Source, including while grouped, so the trailing date remains the direct edit control.
  */
 export const TASKS_COLLECTION: CollectionDefinition = {
   kind: 'tasks',
@@ -245,7 +245,7 @@ export const TASKS_COLLECTION: CollectionDefinition = {
   emptyMessage: 'Tasks you create or add to notes will appear here',
   properties: ['name', 'dueDate', 'source'],
   defaultVisible: ['name', 'dueDate', 'source'],
-  defaultVisibleByLayout: { list: ['name', 'dueDate'] },
+  defaultVisibleByLayout: { list: ['name', 'dueDate', 'source'] },
   layouts: ['list'],
   defaultLayout: 'list',
   defaultGroupBy: 'dueDate',
@@ -269,6 +269,7 @@ export const TASK_INBOX_COLLECTION: CollectionDefinition = {
   defaultGroupBy: 'none',
   properties: ['name', 'dueDate'],
   defaultVisible: ['name', 'dueDate'],
+  defaultVisibleByLayout: { list: ['name', 'dueDate'] },
 };
 
 /**

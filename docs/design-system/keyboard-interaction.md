@@ -504,3 +504,7 @@ Asset and Unsplash image tiles retain the 8px frame radius and 1px inset, with i
 ## Owner manual-review amendment — calendar toggle optical focus (2026-12-12)
 
 Calendar mode toggle keeps its native 64x20 button as the only focus/activation target. Draw the standard 2px accent outline with +2px offset on the visible 6px-high bar, whose capsule radius is derived from half its height. The bar and its outline shrink together from 48px to 40px using the existing 300ms width transition on hover and keyboard focus; preserve the hit area and date/navigation behaviour. Native rendering verification pending.
+
+## Owner manual-review amendment — task row date action (2026-12-12)
+
+The trailing task date mention uses the shared native Button's 2px accent focus outline and +2px offset. The title Edit action stays in place. Use the title calendar only if no trailing date button is visible. The source link follows the date. Preserve legacy explicit hidden-property intent, locked task semantics and existing picker/task operations. Native focus recovery when setting/clearing a date (especially regrouping) remains an acceptance check.

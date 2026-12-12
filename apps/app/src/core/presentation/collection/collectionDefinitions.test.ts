@@ -118,8 +118,9 @@ describe('the Tasks collection', () => {
     expect(TASK_INBOX_COLLECTION.defaultGroupBy).toBe('none');
   });
 
-  it('the fixed Tasks List starts as Name and Due date without offering Properties', () => {
-    expect([...defaultVisibleFor(TASKS_COLLECTION, 'list')]).toEqual(['name', 'dueDate']);
+  it('the fixed Tasks List starts as Name, Due date and Source without offering Properties', () => {
+    expect([...defaultVisibleFor(TASKS_COLLECTION, 'list')]).toEqual(['name', 'dueDate', 'source']);
+    expect([...defaultVisibleFor(TASK_INBOX_COLLECTION, 'list')]).toEqual(['name', 'dueDate']);
     expect(TASKS_COLLECTION.configurableProperties).toBe(false);
   });
 });

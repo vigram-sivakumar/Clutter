@@ -17,8 +17,18 @@
   font-weight: var(--fw-medium);
 }
 
+/* The trailing date is compact metadata, but its interactive surface is the shared Button. */
+.button.task-row__due {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+.button.task-row__due[aria-expanded='true'] {
+  background: var(--surface-hover);
+}
+
 /* All Tasks: overdue date headings and individual due-date values use the same danger treatment. */
-.task-row__due.is-overdue {
+.task-row__due.is-overdue,
+.button.task-row__due.is-overdue {
   color: var(--foreground-danger);
   font-weight: var(--fw-medium);
 }

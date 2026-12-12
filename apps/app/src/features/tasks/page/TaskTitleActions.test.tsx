@@ -28,7 +28,7 @@ afterEach(cleanup);
 const wrapper = () => document.querySelector('.collection-entry__actions')!;
 
 const renderActions = (onChangeDueDate = vi.fn()) => {
-  render(<TaskTitleActions dueDate="2026-08-20" onEdit={vi.fn()} onChangeDueDate={onChangeDueDate} />);
+  render(<TaskTitleActions dueDate="2026-08-20" showDateAction onEdit={vi.fn()} onChangeDueDate={onChangeDueDate} />);
 
   return { onChangeDueDate, button: screen.getByRole('button', { name: 'Change due date' }) };
 };
@@ -117,6 +117,18 @@ describe('TaskTitleActions — what closing the due-date picker leaves behind', 
     keyboardOpen(button);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(button).toHaveFocus();
+  });
+});
+
+describe('when the trailing date provides the action', () => {
+  it('keeps Edit and does not mount a second calendar control', () => {
+    render(<TaskTitleActions dueDate="2026-08-20" showDateAction={false} onEdit={vi.fn()} onChangeDueDate={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Edit task' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change due date' })).toBeNull();
+  });
+  it('omits the empty action group if neither action is supplied', () => {
+    render(<TaskTitleActions dueDate="2026-08-20" showDateAction={false} onChangeDueDate={vi.fn()} />);
+    expect(wrapper()).toBeNull();
   });
 });
 

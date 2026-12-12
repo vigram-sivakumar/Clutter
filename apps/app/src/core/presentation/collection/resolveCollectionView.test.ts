@@ -43,11 +43,12 @@ describe('resolveCollectionView — order and membership', () => {
     expect(resolveCollectionView(FOLDER_COLLECTION, { layout: 'table' }).layout).toBe('table');
     expect(resolveCollectionView(FOLDER_COLLECTION).configurableProperties).not.toBe(false);
   });
-  it.each(['list', 'table'] as const)('%s hides and disables Due date only while grouping, retaining its visibility intent', (layout) => {
+  it.each(['list', 'table'] as const)('%s preserves the due-date action and saved visibility through grouping', (layout) => {
     const config = { layout, groupBy: 'dueDate' as const, propertyOverrides: { dueDate: true }, listPropertyOverrides: { dueDate: true } };
     const grouped = resolveCollectionView(TASKS_COLLECTION, config);
-    expect(grouped.visible).not.toContain('dueDate');
-    expect(grouped.disabled).toContain('dueDate');
+    expect(grouped.visible).toContain('dueDate');
+    expect(grouped.disabled).toBeUndefined();
+    expect(resolveCollectionView(TASKS_COLLECTION, { ...config, listPropertyOverrides: { dueDate: false } }).visible).not.toContain('dueDate');
     const flat = resolveCollectionView(TASKS_COLLECTION, { ...config, groupBy: 'none' });
     expect(flat.visible).toContain('dueDate');
     expect(flat.disabled).toBeUndefined();
@@ -401,7 +402,7 @@ describe('hasCustomCollectionView', () => {
     expect(hasCustomCollectionView(FOLDER_COLLECTION, {}, { key: 'name', direction: 'up' })).toBe(true);
   });
 
-  it('detects changed grouping and visibility temporarily masked by grouping', () => {
+  it('detects changed grouping and saved visibility', () => {
     expect(hasCustomCollectionView(TASKS_COLLECTION, { groupBy: 'none' })).toBe(true);
     expect(hasCustomCollectionView(TASKS_COLLECTION, { listPropertyOverrides: { dueDate: false } })).toBe(true);
     expect(hasCustomCollectionView(TASK_INBOX_COLLECTION, { groupBy: 'none' })).toBe(false);

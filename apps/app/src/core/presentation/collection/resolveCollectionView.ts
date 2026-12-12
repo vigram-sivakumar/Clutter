@@ -140,12 +140,11 @@ export function resolveCollectionView(
     ? (storedGrouping !== undefined && groupByOptions.includes(storedGrouping)
         ? storedGrouping : definition.defaultGroupBy ?? 'none')
     : undefined;
-  const disabled: readonly PropertyId[] = groupBy === 'dueDate' ? ['dueDate'] : [];
   const required = requiredProperties(definition, layout);
   const locked = available.filter((id) => required.includes(id));
   const overrides = propertyOverridesFor(definition, config, layout);
   const layoutDefault = defaultVisibleFor(definition, layout);
-  const visible = available.filter((id) => !disabled.includes(id) && (locked.includes(id) || (overrides?.[id] ?? layoutDefault.includes(id))));
+  const visible = available.filter((id) => locked.includes(id) || (overrides?.[id] ?? layoutDefault.includes(id)));
   const sortable = available.filter(isSortableProperty);
   const explicitSort =
     config.sort !== undefined && sortable.includes(config.sort.property) ? config.sort : undefined;
@@ -156,13 +155,12 @@ export function resolveCollectionView(
     ...(explicitSort !== undefined && { explicitSort }),
     ...(groupBy !== undefined && { groupBy, groupByOptions, groupByField }),
     ...(definition.configurableProperties === false && { configurableProperties: false }),
-    ...(disabled.length > 0 && { disabled }),
   };
 }
 
 /**
  * Reset is meaningful when an explicit sort exists or the effective view differs from its defaults, including
- * choices in other supported layouts and visibility hidden temporarily by grouping.
+ * choices in other supported layouts and saved visibility.
  * A folder uses its shared level sort, not its retired collection-specific sort.
  * Pass null for a shared folder level without an explicit sort, undefined for an independent collection.
  * The saved manual arrangement is not itself a view override.

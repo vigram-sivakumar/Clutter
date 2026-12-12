@@ -70,7 +70,7 @@ describe('CollectionEntryProperties — a clickable value', () => {
   it('with onClick it is one focusable button that opens on click, Enter and Space', () => {
     const onClick = vi.fn();
     render(
-      <CollectionEntryProperties className="collection-entry-properties--action" onClick={onClick}>
+      <CollectionEntryProperties onClick={onClick}>
         9 Oct 2026
       </CollectionEntryProperties>
     );

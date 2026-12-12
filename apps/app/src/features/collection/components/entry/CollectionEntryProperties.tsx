@@ -14,7 +14,7 @@ export interface CollectionEntryPropertiesProps extends HTMLAttributes<HTMLDivEl
   leading?: ReactNode;
   /** Extra class(es), added after `collection-entry-properties` — a host's hook to style one value differently. `collection-entry-properties--wiki` is the wiki-link look (with a `collection-entry-properties__text` child for the underlined title). */
   className?: string;
-  /** Makes the value clickable: one focusable button that opens on click, Enter and Space (pair it with `collection-entry-properties--action`). Without it the value is inert. */
+  /** Makes the value clickable: one focusable button that opens on click, Enter and Space; interactive buttons with their own visual surface should use shared Button. Without it the value is inert. */
   onClick?: HTMLAttributes<HTMLDivElement>['onClick'];
   children?: ReactNode;
 }

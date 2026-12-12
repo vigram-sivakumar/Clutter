@@ -175,10 +175,10 @@ describe('existing collection configurations still load', () => {
   });
 
   it('a collection whose own default layout is the List (Tasks) keeps choices saved before the List had its own', () => {
-    // Due date is hidden while grouped by date, but saved visibility still applies when ungrouped.
-    expect(resolveCollectionView(TASKS_COLLECTION, {}).visible).toEqual(['name']);
-    expect(resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none' }).visible).toEqual(['name', 'dueDate']);
-    expect(resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none', propertyOverrides: { dueDate: false } }).visible).toEqual(['name']);
+    // Grouping retains the direct date control; saved overrides still apply.
+    expect(resolveCollectionView(TASKS_COLLECTION, {}).visible).toEqual(['name', 'dueDate', 'source']);
+    expect(resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none' }).visible).toEqual(['name', 'dueDate', 'source']);
+    expect(resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none', propertyOverrides: { dueDate: false } }).visible).toEqual(['name', 'source']);
     expect(resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none', propertyOverrides: { source: true } }).visible).toEqual([
       'name',
       'dueDate',
@@ -191,6 +191,6 @@ describe('existing collection configurations still load', () => {
         propertyOverrides: { source: true },
         listPropertyOverrides: { dueDate: false },
       }).visible
-    ).toEqual(['name']);
+    ).toEqual(['name', 'source']);
   });
 });

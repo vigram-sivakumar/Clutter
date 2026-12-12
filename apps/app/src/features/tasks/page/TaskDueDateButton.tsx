@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
+import { Button } from '@components/button/Button';
 import { CollectionEntryProperties } from '@features/collection/components/entry/CollectionEntryProperties';
 import { TaskDatePicker } from '../sidebar/TaskDatePicker';
 import { formatTaskDueDateLong, formatTaskDueTime } from '../helpers/formatTaskDueDate';
 
 interface TaskDueDateButtonProps {
-  /** The task's raw ISO `YYYY-MM-DD` due date. A task with no due date has no control at all (it gets one in the Edit task modal). */
+  /** The task's raw ISO `YYYY-MM-DD` due date. Undated tasks use the title calendar. */
   readonly date: string;
   readonly readOnly?: boolean;
   /** The task's `HH:MM` due time, if it has one: shown after the date, as the sidebar's rows do ("9 October, 4:00 PM"). */
@@ -16,22 +17,25 @@ interface TaskDueDateButtonProps {
 }
 
 /**
- * A dated task's due date control: a clickable `CollectionEntryProperties` value that reads the full date
- * ("9 Oct 2026") and opens the same calendar (TaskDatePicker) the task row menu used, with that date
- * selected, to change or clear it. Its hover pill is a `::before` that extends past the text, so the text
- * lines up with the column title. Clicking never opens the row's note.
+ * The trailing date mention uses the shared Button and existing task date formatter.
+ * It opens the same TaskDatePicker as the title calendar. Locked tasks show plain metadata.
+ * The @ prefix is presentation only, not a change to Markdown or the stored date.
  */
 export function TaskDueDateButton({ date, time, isOverdue = false, readOnly = false, onChange }: TaskDueDateButtonProps) {
   const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const label = `@${formatTaskDueDateLong(date)}${time ? `, ${formatTaskDueTime(time)}` : ''}`;
+  const className = `task-row__due${isOverdue ? ' is-overdue' : ''}`;
 
-  if (readOnly) return <CollectionEntryProperties className={`task-row__due${isOverdue ? ' is-overdue' : ''}`}>{time ? `${formatTaskDueDateLong(date)}, ${formatTaskDueTime(time)}` : formatTaskDueDateLong(date)}</CollectionEntryProperties>;
+  if (readOnly) return <CollectionEntryProperties className={className}>{label}</CollectionEntryProperties>;
 
   return (
     <>
-      <CollectionEntryProperties
+      <Button
         ref={anchorRef}
-        className={`collection-entry-properties--action task-row__due${isOverdue ? ' is-overdue' : ''}`}
+        variant="ghost"
+        size="xs"
+        className={className}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(event) => {
@@ -40,8 +44,8 @@ export function TaskDueDateButton({ date, time, isOverdue = false, readOnly = fa
           setOpen(true);
         }}
       >
-        {time ? `${formatTaskDueDateLong(date)}, ${formatTaskDueTime(time)}` : formatTaskDueDateLong(date)}
-      </CollectionEntryProperties>
+        {label}
+      </Button>
       <TaskDatePicker
         anchorRef={anchorRef}
         open={open}

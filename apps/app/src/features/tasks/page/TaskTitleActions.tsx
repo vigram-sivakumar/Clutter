@@ -6,6 +6,8 @@ import { TaskDatePicker } from '../sidebar/TaskDatePicker';
 interface TaskTitleActionsProps {
   /** The task's raw ISO `YYYY-MM-DD` due date, if it has one. */
   readonly dueDate: string | undefined;
+  /** False when the trailing date property already provides the same action. */
+  readonly showDateAction: boolean;
   /** Opens the task in the Edit task modal. The Edit button is drawn only when this is given. */
   readonly onEdit?: () => void;
   /** A date string sets it, null clears it — never moves the task (the same contract as the row menu's Change due date). */
@@ -20,6 +22,7 @@ interface TaskTitleActionsProps {
  */
 export function TaskTitleActions({
   dueDate,
+  showDateAction,
   onEdit,
   onChangeDueDate,
 }: TaskTitleActionsProps) {
@@ -40,6 +43,8 @@ export function TaskTitleActions({
   };
   const dateLabel = dueDate === undefined ? 'Set due date' : 'Change due date';
   const actionStyle = { borderRadius: 'var(--collection-action-radius)' };
+
+  if (!onEdit && !showDateAction) return null;
 
   return (
     <>
@@ -74,7 +79,7 @@ export function TaskTitleActions({
             <AppIcon icon="edit" />
           </Button>
         )}
-        <Button
+        {showDateAction && <Button
           ref={dateButtonRef}
           size="small"
           style={actionStyle}
@@ -96,9 +101,9 @@ export function TaskTitleActions({
           }}
         >
           <AppIcon icon="calendarDots" />
-        </Button>
+        </Button>}
       </div>
-      <TaskDatePicker
+      {showDateAction && <TaskDatePicker
         anchorRef={dateButtonRef}
         open={pickerOpen}
         onClose={closePicker}
@@ -112,7 +117,7 @@ export function TaskTitleActions({
           closePicker();
           onChangeDueDate(null);
         }}
-      />
+      />}
     </>
   );
 }

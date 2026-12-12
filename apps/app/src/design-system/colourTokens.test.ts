@@ -270,8 +270,11 @@ describe('shared border colour contract', () => {
       expect(css).toContain('background: var(--surface-selected-accent);');
     }
     expect(read('features/markdown/editor/codemirror/table/tableSelectionOverlay.css')).toContain('border: 2px solid var(--border-accent)');
-    expect(read('features/collection/components/media/CollectionMedia.css')).toContain('inset 0 0 0 1px var(--border-accent)');
-    expect(read('features/collection/components/entry/CollectionEntryProperties.css')).toContain('inset 0 0 0 1px var(--border-accent)');
+    expect(read('design-system/styles/base.css')).toContain('outline: 2px solid var(--border-accent);');
+    expect(read('design-system/styles/base.css')).toContain('outline-offset: 2px;');
+    expect(read('features/collection/components/media/CollectionMedia.css')).not.toContain('inset 0 0 0 1px var(--border-accent)');
+    expect(read('features/collection/components/entry/CollectionEntryProperties.css')).not.toContain('collection-entry-properties--action');
+    expect(read('features/tasks/page/TaskDueDateButton.tsx')).toContain('<Button');
   });
 });
 
@@ -1105,7 +1108,7 @@ describe('flat and elevated surface roles', () => {
     }
     const media = readFileSync(join(src, 'features/collection/components/media/CollectionMedia.css'), 'utf8');
     expect(media).toMatch(/\.collection-media::after\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);[^}]*pointer-events:\s*none;/);
-    expect(media).toContain('inset 0 0 0 1px var(--border-accent)');
+    expect(media).not.toContain('inset 0 0 0 1px var(--border-accent)');
     const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css'), 'utf8');
     expect(controls).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-sm)');
   });
