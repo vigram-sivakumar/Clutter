@@ -9,6 +9,7 @@ import {
 import { Search } from '@components/search/Search';
 import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
 import { useMenuKeyboard } from '@components/menu/useMenuKeyboard';
+import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
 import { ShortcutKey } from '@components/shortcut-key/ShortcutKey';
 import { AppIcon, type SystemIcon } from '@shared/icon';
 import { getPageIcon } from '@core/presentation/getPageIcon';
@@ -379,9 +380,7 @@ function SearchOverlayContent({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     // Only the keys that move through results; Home/End/Space stay with the text field.
-    if (event.nativeEvent.isComposing) {
-      return;
-    }
+    if (!allowsInputCommand(event)) return;
 
     if (event.key === 'Enter' && (isStale || answeredRevision !== effectivePageState.getSnapshot())) {
       // Check the actual owner even before React commits the stale render.
@@ -391,17 +390,7 @@ function SearchOverlayContent({
       return;
     }
 
-    if (
-      event.key === 'ArrowDown' ||
-      event.key === 'ArrowUp' ||
-      event.key === 'Enter'
-    ) {
-      if (event.key !== 'Enter') {
-        event.preventDefault();
-      }
-
-      keyboard.handleKeyDown(event as unknown as KeyboardEvent<HTMLDivElement>);
-    }
+    keyboard.handleInputKeyDown(event);
   }
 
   function select(

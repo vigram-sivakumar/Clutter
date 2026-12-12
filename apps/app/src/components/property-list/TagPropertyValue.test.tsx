@@ -181,6 +181,20 @@ describe('TagPropertyValue — editable', () => {
     expect(onCommit).toHaveBeenCalledWith(['design']);
   });
 
+  it('does not commit a composing, modified or repeated Enter; a plain Enter still commits the draft', () => {
+    const onCommit = vi.fn();
+    render(<TagPropertyValue name="Tags" value={[]} editable onCommit={onCommit} />);
+    type('design');
+    const input = getInput();
+    expect(fireEvent.keyDown(input, { key: 'Enter', isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: 'Enter', metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: 'Enter', repeat: true })).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.value).toBe('design');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(['design']);
+  });
+
   it('a draft containing spaces commits as a tag with `-` for each run of spaces, as the sidebar rename does', () => {
     const onCommit = vi.fn();
     render(<TagPropertyValue name="Tags" value={[]} editable onCommit={onCommit} />);

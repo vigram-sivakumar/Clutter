@@ -85,20 +85,25 @@ export function Menu({
         ref={menuRef}
         role="menu"
         className={['menu', `menu--${size}`, className].filter(Boolean).join(' ')}
-        tabIndex={0}
-        aria-activedescendant={keyboard.activeId}
+        tabIndex={autoFocus ? 0 : -1}
+        aria-activedescendant={autoFocus ? keyboard.activeId : undefined}
         onKeyDown={(event) => {
-          // A nested native control (e.g. a panel Back button) owns its
-          // own activation. Input-driven views retain their key adapters.
-          if (autoFocus) {
-            if (event.target !== event.currentTarget || event.defaultPrevented ||
-                isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey ||
-                event.metaKey || event.shiftKey) return;
-            if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
-              event.preventDefault();
-              event.stopPropagation();
-              return;
-            }
+          // Input-driven views use the same input adapter as Search,
+          // PickerList and property suggestions. Native Back/clear
+          // buttons and portaled events retain their own owners.
+          if (!autoFocus) {
+            if (event.target instanceof HTMLInputElement &&
+                event.currentTarget.contains(event.target)) keyboard.handleInputKeyDown(event);
+            return;
+          }
+          // A nested native control owns its own activation.
+          if (event.target !== event.currentTarget || event.defaultPrevented ||
+              isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey ||
+              event.metaKey || event.shiftKey) return;
+          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
           }
           keyboard.handleKeyDown(event);
         }}

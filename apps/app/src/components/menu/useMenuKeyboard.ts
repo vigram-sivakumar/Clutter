@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
+import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
 
 const MENU_ITEM_SELECTOR = '[role="menuitem"]';
 
@@ -60,18 +61,16 @@ interface UseMenuKeyboardOptions {
    * navigation within a set that hasn't changed. See this hook's own
    * internal effect for exactly how "changed" is detected.
    *
-   * **Omitting this option (the default) preserves the exact prior
-   * behavior for every existing caller**: `activeId` starts `undefined`
-   * and is only ever set by an explicit Arrow keypress or a caller's own
-   * `setActiveId` call — nothing here runs unless a caller opts in by
-   * passing this.
+   * Omitting this option starts neutral: only an explicit Arrow key or
+   * caller setActiveId chooses a row. If that row disappears or becomes
+   * disabled, clear the stale reference rather than imply a choice.
    *
    * Pass `null` (not just omitting the option) to opt in with "no current
    * preference" — e.g. an unrecognized selection — which still resolves
    * to the first navigable item rather than leaving `activeId` untouched.
    * `undefined` and `null` are deliberately distinct: `undefined` means
-   * "this caller doesn't use this feature at all," `null` means "this
-   * caller uses it, but has no specific id to prefer right now."
+   * "no implicit preference," `null` means "prefer the first eligible
+   * item without a specific current id."
    *
    * Deliberately generic — this hook has no notion of what "preferred"
    * means to any particular caller (a selected language, a currently-open
@@ -83,7 +82,9 @@ interface UseMenuKeyboardOptions {
 interface UseMenuKeyboardResult {
   activeId?: string;
   setActiveId: (id: string | undefined) => void;
-  handleKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  handleKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  /** Input keeps text-editing keys; only plain arrows and Enter address results. */
+  handleInputKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean;
 }
 
 export function useMenuKeyboard(
@@ -108,20 +109,20 @@ export function useMenuKeyboard(
   // bails out immediately and never stomps on that navigation — only a
   // render that actually adds/removes/reorders navigable items (a caller
   // re-filtering a searchable list) or changes `preferredActiveId` itself
-  // triggers a real re-resolution. `undefined` (the default,
-  // `preferredActiveId` omitted entirely) skips this whole mechanism, so
-  // every existing caller that doesn't pass it keeps `activeId` starting
-  // `undefined` and changing only via explicit Arrow/hover/`setActiveId`
-  // calls, exactly as before this option existed.
+  // triggers a real re-resolution. With no preference, only discard
+  // invalid references; do not choose a replacement implicitly.
   const resolutionKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (preferredActiveId === undefined) {
-      return;
-    }
-
     const navigableItems = getMenuItems().filter(
       (item) => item.getAttribute('aria-disabled') !== 'true'
     );
+    if (preferredActiveId === undefined) {
+      // Explicit-only inputs must not acquire an implicit choice, but
+      // neither may a removed/disabled id remain their active descendant.
+      resolutionKeyRef.current = null;
+      if (activeId && !navigableItems.some(item => item.id === activeId)) setActiveId(undefined);
+      return;
+    }
     // A space can't appear in a real DOM id, so joining ids with it
     // and appending the preferred value can't collide across different
     // item-id/preferred-value splits.
@@ -144,7 +145,7 @@ export function useMenuKeyboard(
   });
 
   const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
+    (event: KeyboardEvent<HTMLElement>) => {
       const items = getMenuItems();
 
       if (items.length === 0) {
@@ -266,9 +267,17 @@ export function useMenuKeyboard(
     [activeId, getMenuItems, onArrowRight, onArrowLeft]
   );
 
+  const handleInputKeyDown = useCallback((event: KeyboardEvent<HTMLElement>): boolean => {
+    if (!allowsInputCommand(event)) return false;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return false;
+    handleKeyDown(event);
+    return true;
+  }, [handleKeyDown]);
+
   return {
     activeId,
     setActiveId,
     handleKeyDown,
+    handleInputKeyDown,
   };
 }

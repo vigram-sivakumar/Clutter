@@ -453,6 +453,21 @@ describe('SearchOverlay', () => {
     expect(onSelect).toHaveBeenCalledWith(TITLE_RESULT, undefined);
   });
 
+  it('leaves native text keys alone and consumes held Enter without opening a result', () => {
+    const { input, onSelect } = setup({ initialQuery: 'roadmap' });
+    const field = input()!;
+    const initial = field.getAttribute('aria-activedescendant');
+    for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight', ' ']) {
+      expect(fireEvent.keyDown(field, { key })).toBe(true);
+    }
+    expect(fireEvent.keyDown(field, { key: 'ArrowDown', metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(field, { key: 'Enter', repeat: true })).toBe(false);
+    expect(field.getAttribute('aria-activedescendant')).toBe(initial);
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(TITLE_RESULT, undefined);
+  });
+
   it('does not use Enter during IME composition', () => {
     const { input, onSelect } = setup({ initialQuery: 'roadmap' });
 

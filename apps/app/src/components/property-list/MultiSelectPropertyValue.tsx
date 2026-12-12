@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
 
 import { MenuItem } from '@components/menu/MenuItem';
 
@@ -88,8 +89,8 @@ function ValuePill({
 }
 
 /** DOM id of a suggestion row (useMenuKeyboard addresses rows by id), scoped per editor. */
-function suggestionId(scope: string, index: number): string {
-  return `${scope}-suggestion-${index}`;
+function suggestionId(scope: string, key: string): string {
+  return `${scope}-suggestion-${encodeURIComponent(key)}`;
 }
 
 interface MultiSelectPropertyEditorProps {
@@ -160,19 +161,17 @@ function MultiSelectPropertyEditor({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) {
-      return;
-    }
+    if (!allowsInputCommand(event)) return;
 
-    if (isSuggesting && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-      keyboard.handleKeyDown(event as unknown as KeyboardEvent<HTMLDivElement>);
+    if (isSuggesting && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      keyboard.handleInputKeyDown(event);
       return;
     }
 
     if (event.key === 'Enter') {
       event.preventDefault();
       const active = isSuggesting
-        ? suggestions.find((_, index) => suggestionId(idScope, index) === keyboard.activeId)
+        ? suggestions.find(suggestion => suggestionId(idScope, suggestion.key) === keyboard.activeId)
         : undefined;
       addValue(active ? active.value : draft);
       return;
@@ -220,8 +219,8 @@ function MultiSelectPropertyEditor({
           />
         )
       )}
-      suggestionRows={suggestions.map((suggestion, index) => {
-        const id = suggestionId(idScope, index);
+      suggestionRows={suggestions.map((suggestion) => {
+        const id = suggestionId(idScope, suggestion.key);
         return (
           <MenuItem
             key={suggestion.key}

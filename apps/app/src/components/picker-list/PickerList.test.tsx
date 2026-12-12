@@ -291,6 +291,24 @@ describe('PickerList', () => {
       expect(onSelect).not.toHaveBeenCalled();
     });
 
+    it('leaves text editing keys and IME to the input and never repeats activation', () => {
+      const onSelect = vi.fn();
+      render(<PickerList items={items} onSelect={onSelect} />);
+      const search = screen.getByPlaceholderText('Search folders');
+      const initial = search.getAttribute('aria-activedescendant');
+      for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight', ' ']) {
+        expect(fireEvent.keyDown(search, { key })).toBe(true);
+      }
+      expect(fireEvent.keyDown(search, { key: 'ArrowDown', shiftKey: true })).toBe(true);
+      expect(fireEvent.keyDown(search, { key: 'Enter', isComposing: true })).toBe(true);
+      expect(fireEvent.keyDown(search, { key: 'Enter', repeat: true })).toBe(false);
+      expect(search.getAttribute('aria-activedescendant')).toBe(initial);
+      expect(onSelect).not.toHaveBeenCalled();
+      fireEvent.keyDown(search, { key: 'ArrowDown' });
+      fireEvent.keyDown(search, { key: 'Enter' });
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(items[1]);
+    });
+
     it('changing the search query resets the highlight to the first matching result', () => {
       render(<PickerList items={items} onSelect={vi.fn()} />);
       const search = screen.getByPlaceholderText('Search folders');

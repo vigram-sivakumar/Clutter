@@ -1,4 +1,4 @@
-import type { KeyboardEvent, RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LanguageDescription } from '@codemirror/language';
 
@@ -61,19 +61,14 @@ type MenuView = 'actions' | 'language';
  * `useMenuKeyboard.ts` directly before this pass, not assumed. With
  * `autoFocus={false}` and `Search` rendered as a direct DOM child of
  * `Menu`'s own container, keydown events bubble to `Menu`'s own
- * `onKeyDown={keyboard.handleKeyDown}` natively — no manual
- * event-forwarding needed (the standalone-container version of this file
- * had to do exactly that manually, precisely because it wasn't a `Menu`
- * descendant).
+ * shared input adapter natively — no manual event forwarding needed.
+ * The adapter preserves Home/End, Space, horizontal arrows, modified
+ * keys and IME; the Back button retains native activation.
  *
- * **`aria-activedescendant` follows real DOM focus, not blindly copied
- * onto the `Search` input.** `Menu`'s own container still carries its own
- * `aria-activedescendant` (unconditionally, unchanged) — but since real
- * focus lives on `Search` while the language view is showing, `Search`
- * itself also carries `aria-activedescendant` pointing at the same
- * `activeId`, matching the exact convention `PickerList.tsx` already
- * established for this precise situation (a focused text input owning a
- * virtually-navigated list below it) — not a newly-invented pattern.
+ * **`aria-activedescendant` follows real DOM focus.** In the language
+ * view the Search input owns it; the outer Menu is not a sequential
+ * Tab stop and does not duplicate the active-descendant reference.
+ * Full input/list role semantics are reviewed separately.
  *
  * **`useMenuContext()` (the same hook `MenuItem` itself uses internally)
  * is called directly by `LanguagePickerContent` below, just to *read*
@@ -326,26 +321,8 @@ function LanguagePickerContent({
         ref={searchRef}
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
-        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-          // `useMenuKeyboard` treats Space as "activate the current
-          // item" — correct for a non-text-input menu, but this input
-          // must keep Space as a literal character (e.g. searching
-          // "Objective C"). Stopping propagation here keeps it from
-          // reaching `Menu`'s own `onKeyDown` (a sibling/ancestor
-          // synthetic listener); every other key (ArrowUp/Down/Home/
-          // End/Enter) is deliberately left to bubble there unchanged —
-          // `Search` is a real DOM child of `Menu`'s own container, so
-          // native bubbling delivers them without any manual forwarding.
-          if (event.key === ' ') {
-            event.stopPropagation();
-          }
-        }}
-        // `Menu`'s own container also carries `aria-activedescendant`
-        // unconditionally (unchanged) — but real DOM focus lives here
-        // while this view is showing, so this input carries it too,
-        // matching `PickerList.tsx`'s own established convention for
-        // exactly this shape (a focused text input virtually owning a
-        // list below it), not a newly-invented pattern.
+        // The enclosing input-driven Menu owns only plain result
+        // navigation keys; the field retains native text editing.
         aria-activedescendant={activeId}
         placeholder="Search languages"
       />

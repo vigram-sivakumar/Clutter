@@ -1,6 +1,7 @@
 import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
 
 import { MenuItem } from '@components/menu/MenuItem';
 import { formatTagDisplayLabel, normalizeTagName, serializeTagName } from '@core/vault/models/Tag';
@@ -221,12 +222,10 @@ function TagPropertyEditor({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) {
-      return;
-    }
+    if (!allowsInputCommand(event)) return;
 
-    if (isSuggesting && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-      keyboard.handleKeyDown(event as unknown as KeyboardEvent<HTMLDivElement>);
+    if (isSuggesting && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      keyboard.handleInputKeyDown(event);
       return;
     }
 

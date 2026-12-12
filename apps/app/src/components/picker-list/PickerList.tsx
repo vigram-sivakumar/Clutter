@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
 
 import { ROOT_DESTINATION_ID, type PickerListItem, type PickerListProps } from './PickerList.types';
 import { Search } from '@components/search/Search';
@@ -235,19 +234,6 @@ export function PickerList({
   const showCreate =
     isSearching && filteredItems.length === 0 && Boolean(onCreate);
 
-  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    // useMenuKeyboard treats Space as "activate the current item" — the
-    // right behavior for a non-text-input menu, but this picker's
-    // keyboard events originate from a text input, where Space must stay
-    // a literal character (e.g. searching "Archive Bin"). Every other key
-    // it handles (ArrowUp/Down/Home/End/Enter) is reused unchanged.
-    if (event.key === ' ') {
-      return;
-    }
-
-    keyboard.handleKeyDown(event as unknown as KeyboardEvent<HTMLDivElement>);
-  }
-
   function toggleExpanded(id: string) {
     setExpandedIds((current) => {
       const next = new Set(current);
@@ -269,7 +255,7 @@ export function PickerList({
           setQuery(event.target.value);
           if (!autoHighlightFirst) keyboard.setActiveId(undefined);
         }}
-        onKeyDown={handleSearchKeyDown}
+        onKeyDown={keyboard.handleInputKeyDown}
         // Mirrors <Menu>'s own aria-activedescendant (on its container) —
         // here on the input, since the input (not the list) holds real
         // DOM focus while a row is only ever visually/ARIA-highlighted.

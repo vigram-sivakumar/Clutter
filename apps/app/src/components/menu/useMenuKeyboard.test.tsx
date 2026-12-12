@@ -63,6 +63,20 @@ describe('useMenuKeyboard — preferredActiveId', () => {
     expect(activeIdOf()).toBe('a');
   });
 
+  it('clears a removed or disabled explicit-only active id without nominating another row', () => {
+    const { rerender } = render(<Harness itemIds={['a', 'b', 'c']} />);
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(activeIdOf()).toBe('b');
+    rerender(<Harness itemIds={['a', 'c']} />);
+    expect(activeIdOf()).toBe('');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(activeIdOf()).toBe('a');
+    rerender(<Harness itemIds={['a', 'c']} disabledIds={['a']} />);
+    expect(activeIdOf()).toBe('');
+  });
+
   it('provided and present among the items: that item becomes active immediately, not the first item', () => {
     render(<Harness itemIds={['a', 'b', 'c']} preferredActiveId="b" />);
 

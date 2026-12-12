@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Menu } from './Menu';
+import { useMenuContext } from './Menu.context';
 import { MenuItem } from './MenuItem';
 
 afterEach(cleanup);
@@ -152,12 +153,26 @@ describe('Menu semantic defaults', () => {
 
   it('preserves the live input-driven choice rather than focusing the menu', () => {
     enterByKeyboard();
+    const chooseFirst = vi.fn();
+    function SearchField() {
+      const { activeId } = useMenuContext();
+      return <input autoFocus aria-label="Search" aria-activedescendant={activeId} />;
+    }
     render(<Menu autoFocus={false} preferredActiveId="current">
-      <input autoFocus aria-label="Search" />
-      <MenuItem id="first" onClick={vi.fn()}>First</MenuItem>
+      <SearchField />
+      <MenuItem id="first" onClick={chooseFirst}>First</MenuItem>
       <MenuItem id="current" onClick={vi.fn()}>Current</MenuItem>
     </Menu>);
-    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus();
-    expect(screen.getByRole('menu')).toHaveAttribute('aria-activedescendant', 'current');
+    const input = screen.getByRole('textbox', { name: 'Search' });
+    const menu = screen.getByRole('menu');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-activedescendant', 'current');
+    expect(menu).not.toHaveAttribute('aria-activedescendant');
+    expect(menu).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(input).toHaveAttribute('aria-activedescendant', 'first');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(chooseFirst).toHaveBeenCalledOnce();
+    expect(input).toHaveFocus();
   });
 });

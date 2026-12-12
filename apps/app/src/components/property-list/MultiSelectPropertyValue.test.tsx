@@ -289,6 +289,27 @@ describe('MultiSelectPropertyValue — editable', () => {
       expect(pills()).toEqual(['UX Research', 'ux r']);
     });
 
+    it('preserves the highlighted suggestion identity when results reorder, not its former index', () => {
+      const onCommit = vi.fn();
+      const first = suggestions[0]!;
+      const second = suggestions[1]!;
+      const view = render(<MultiSelectPropertyValue name="Aliases" value={[]} editable
+        getSuggestions={() => [first, second]} onCommit={onCommit} />);
+      type('ux');
+      fireEvent.keyDown(field(), { key: 'ArrowDown' });
+      const active = field().getAttribute('aria-activedescendant');
+      expect(active).not.toBeNull();
+      view.rerender(<MultiSelectPropertyValue name="Aliases" value={[]} editable
+        getSuggestions={() => [second, first]} onCommit={onCommit} />);
+      expect(field().getAttribute('aria-activedescendant')).toBe(active);
+      expect(fireEvent.keyDown(field(), { key: 'Home' })).toBe(true);
+      expect(fireEvent.keyDown(field(), { key: 'End' })).toBe(true);
+      expect(fireEvent.keyDown(field(), { key: 'Enter', repeat: true })).toBe(false);
+      expect(onCommit).not.toHaveBeenCalled();
+      fireEvent.keyDown(field(), { key: 'Enter' });
+      expect(onCommit).toHaveBeenCalledExactlyOnceWith([first.value]);
+    });
+
     it('omits matches already present', () => {
       render(<Stateful initial={['UX']} getSuggestions={getSuggestions} />);
 

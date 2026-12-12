@@ -392,6 +392,26 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
     ).toBeNull();
   });
 
+  it('keeps language text editing and native Back activation independent of result navigation', () => {
+    render(<MarkdownEditor pageId="test-page" markdown={['```ts', 'const x = 1;', '```'].join('\n')} />);
+    openChangeLanguageSubmenu();
+    const search = screen.getByPlaceholderText('Search languages');
+    const menu = search.closest('[role="menu"]')!;
+    expect(menu.getAttribute('tabindex')).toBe('-1');
+    expect(menu.getAttribute('aria-activedescendant')).toBeNull();
+    expect(search.getAttribute('aria-activedescendant')).toBe('TypeScript');
+    for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight', ' ']) {
+      expect(fireEvent.keyDown(search, { key })).toBe(true);
+    }
+    expect(fireEvent.keyDown(search, { key: 'Enter', isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(search, { key: 'Enter', repeat: true })).toBe(false);
+    expect(search.getAttribute('aria-activedescendant')).toBe('TypeScript');
+    expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Back to actions' }), { key: 'Enter' })).toBe(true);
+    expect(screen.getByPlaceholderText('Search languages')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to actions' }));
+    expect(screen.queryByPlaceholderText('Search languages')).toBeNull();
+  });
+
   it('keyboard navigation continues to work normally after opening on a selected language', () => {
     render(
       <MarkdownEditor
