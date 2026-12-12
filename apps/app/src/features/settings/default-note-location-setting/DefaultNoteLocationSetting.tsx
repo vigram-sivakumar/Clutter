@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
 import { Menu } from '@components/menu/Menu';
 import { MenuItem } from '@components/menu/MenuItem';
@@ -46,6 +46,9 @@ export function DefaultNoteLocationSetting({ source }: DefaultNoteLocationSettin
   const folders = source?.getFolders() ?? [];
   const selectedId = source?.getSelectedId();
   const selected = folders.find((folder) => folder.id === selectedId);
+  const idScope = useId();
+  const inboxId = `${idScope}-inbox`;
+  const folderId = (id: string) => `${idScope}-folder-${encodeURIComponent(id)}`;
   // A saved folder that is no longer offered reads as Inbox, which is where a note would go.
   const label = selected?.title ?? INBOX_LABEL;
   const inboxIcon = getSystemLocationPresentation('inbox').icon;
@@ -84,8 +87,9 @@ export function DefaultNoteLocationSetting({ source }: DefaultNoteLocationSettin
             side="bottom"
             alignment="end"
           >
-            <Menu size="medium">
+            <Menu size="medium" preferredActiveId={selected ? folderId(selected.id) : inboxId}>
               <MenuItem
+                id={inboxId}
                 aria-current={selected === undefined || undefined}
                 leading={<AppIcon icon={inboxIcon} />}
                 trailing={selected === undefined ? <AppIcon icon="tick" /> : undefined}
@@ -99,6 +103,7 @@ export function DefaultNoteLocationSetting({ source }: DefaultNoteLocationSettin
               {folders.map((folder) => (
                 <MenuItem
                   key={folder.id}
+                  id={folderId(folder.id)}
                   aria-current={folder.id === selected?.id || undefined}
                   leading={<AppIcon icon={getPageIcon('folder')} emoji={folder.emoji} iconImage={folder.iconImage} />}
                   trailing={folder.id === selected?.id ? <AppIcon icon="tick" /> : undefined}

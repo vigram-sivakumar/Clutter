@@ -36,6 +36,11 @@ type InputModality = 'pointer' | 'keyboard';
 let lastInputModality: InputModality = 'keyboard';
 let modalityTracked = false;
 
+/** Read the existing input-modality owner when a transient opens. */
+export function getLastInputModality(): InputModality {
+  return lastInputModality;
+}
+
 function trackInputModality(): void {
   if (modalityTracked || typeof document === 'undefined') {
     return;

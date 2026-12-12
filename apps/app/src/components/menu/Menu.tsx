@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactNode, RefObject } from 'react';
 
 import { MenuContext } from './Menu.context';
 import { useMenuKeyboard } from './useMenuKeyboard';
+import { getLastInputModality } from '../overlay/hooks/useOverlayFocus';
 
 import './Menu.css';
 
@@ -34,7 +35,7 @@ interface MenuProps extends HTMLAttributes<HTMLDivElement> {
    * target-ref API would solve a need nobody has yet.
    */
   autoFocus?: boolean;
-  /** Forwarded verbatim to `useMenuKeyboard`'s own option of the same name — see its doc comment for the full `undefined`-vs-`null`-vs-a-real-id contract. Omitted (the default) for every existing caller. */
+  /** A current-choice preference. Input-driven views retain the hook's existing live preference; a self-focused choice menu resolves it only for a keyboard opening, leaving pointer entry neutral. Undefined retains the action-menu entry policy. */
   preferredActiveId?: string | null;
 }
 
@@ -52,7 +53,9 @@ export function Menu({
   const internalMenuRef = useRef<HTMLDivElement>(null);
   const menuRef = externalMenuRef ?? internalMenuRef;
 
-  const keyboard = useMenuKeyboard(menuRef, { onArrowRight, onArrowLeft, preferredActiveId });
+  const openedByKeyboard = useRef(getLastInputModality() === 'keyboard');
+  const preference = !autoFocus || openedByKeyboard.current ? preferredActiveId : undefined;
+  const keyboard = useMenuKeyboard(menuRef, { onArrowRight, onArrowLeft, preferredActiveId: preference });
 
   useEffect(() => {
     if (autoFocus) {

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@components/button/Button';
 import { Menu } from '@components/menu/Menu';
 import { MenuItem } from '@components/menu/MenuItem';
@@ -29,6 +29,8 @@ export function SettingsChoice<T extends string | number>({
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const selected = options.find((option) => option.value === choice);
+  const idScope = useId();
+  const optionId = (value: T) => `${idScope}-${typeof value}-${encodeURIComponent(String(value))}`;
 
   return (
     <SettingsEntry title={title} description={description} trailing={
@@ -47,10 +49,11 @@ export function SettingsChoice<T extends string | number>({
           {selectedContent ?? selected?.content ?? selected?.label}
         </Button>
         <Overlay open={menuOpen} onClose={() => setMenuOpen(false)} anchorRef={triggerRef} side="bottom" alignment="end">
-          <Menu size="medium">
+          <Menu size="medium" preferredActiveId={selected ? optionId(selected.value) : null}>
             {options.map((option) => (
               <MenuItem
                 key={option.value}
+                id={optionId(option.value)}
                 aria-label={option.label}
                 aria-current={option.value === choice || undefined}
                 trailing={option.value === choice ? <AppIcon icon="tick" /> : undefined}

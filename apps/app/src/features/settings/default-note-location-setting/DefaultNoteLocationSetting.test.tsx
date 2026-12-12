@@ -97,6 +97,49 @@ describe('DefaultNoteLocationSetting', () => {
     expect(screen.getByRole('menuitem', { name: 'Beta' })).toHaveAttribute('aria-current', 'true');
   });
 
+  it('starts keyboard navigation at the current folder without selecting it; arrows and Enter use existing actions', () => {
+    const { source } = makeSource([folder('a', 'Alpha'), folder('b', 'Beta')], 'b');
+    render(<DefaultNoteLocationSetting source={source} />);
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: 'Enter' });
+    open();
+    const menu = screen.getByRole('menu');
+    const beta = screen.getByRole('menuitem', { name: 'Beta' });
+    const alpha = screen.getByRole('menuitem', { name: 'Alpha' });
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-activedescendant', beta.id);
+    expect(source.select).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'ArrowUp' });
+    expect(menu).toHaveAttribute('aria-activedescendant', alpha.id);
+    expect(beta).toHaveAttribute('aria-current', 'true');
+    expect(source.select).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    expect(source.select).toHaveBeenCalledExactlyOnceWith('a');
+    expect(trigger()).toHaveTextContent('Alpha');
+    expect(trigger()).toHaveFocus();
+  });
+
+  it('uses Inbox when the preferred folder disappears and keeps pointer entry neutral', () => {
+    const { source, setFolders } = makeSource([folder('a', 'Alpha')], 'a');
+    render(<DefaultNoteLocationSetting source={source} />);
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: 'Enter' });
+    open();
+    const menu = screen.getByRole('menu');
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Alpha' }).id);
+    act(() => setFolders([]));
+    expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Inbox' }).id);
+    expect(source.select).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    fireEvent.pointerDown(trigger());
+    open();
+    const pointerMenu = screen.getByRole('menu');
+    expect(pointerMenu).not.toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(pointerMenu, { key: 'ArrowDown' });
+    expect(pointerMenu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Inbox' }).id);
+    expect(source.select).not.toHaveBeenCalled();
+  });
+
   it('selects a folder at once: updates the label, closes the menu and reports the id', () => {
     const { source } = makeSource([folder('a', 'Alpha'), folder('b', 'Beta')]);
     render(<DefaultNoteLocationSetting source={source} />);

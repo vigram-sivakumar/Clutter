@@ -497,6 +497,9 @@ describe('Settings dialog: scoped choice menu', () => {
     const menu = screen.getByRole('menu');
     expect(menu.closest('.overlay')?.parentElement).toBe(owner);
     expect(document.activeElement).toBe(menu);
+    const current = menu.querySelector<HTMLElement>('[aria-current="true"]')!;
+    expect(current).not.toBeNull();
+    expect(menu).toHaveAttribute('aria-activedescendant', current.id);
     fireEvent.keyDown(menu, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(owner.isConnected).toBe(true);
