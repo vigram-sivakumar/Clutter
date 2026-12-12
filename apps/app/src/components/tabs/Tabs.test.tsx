@@ -36,9 +36,9 @@ describe('Tab indicator', () => {
 });
 
 describe('Tabs manual keyboard navigation', () => {
-  it('allows sequential source switchers without changing manual selection or wrapping arrows', () => {
+  it('exposes every tab to native sequential traversal without changing manual selection or wrapping arrows', () => {
     const change = vi.fn();
-    const { getByRole } = render(<Tabs value="a" onValueChange={change} tabOrder="all">
+    const { getByRole } = render(<Tabs value="a" onValueChange={change}>
       <Tab value="a">A</Tab><Tab value="b">B</Tab>
     </Tabs>);
     const a = getByRole('tab', { name: 'A' });
@@ -59,7 +59,7 @@ describe('Tabs manual keyboard navigation', () => {
     expect(change).toHaveBeenCalledExactlyOnceWith('b');
   });
 
-  it('uses one Tab stop, wraps horizontally and activates only through the native button', () => {
+  it('enters in DOM order regardless of selection, wraps horizontally and activates only through the native button', () => {
     const onChange = vi.fn();
     const { getByRole, rerender } = render(<Tabs value="b" onValueChange={onChange} aria-label="Views">
       <Tab value="a">A</Tab><Tab value="b">B</Tab><Tab value="c">C</Tab>
@@ -68,11 +68,14 @@ describe('Tabs manual keyboard navigation', () => {
     const b = getByRole('tab', { name: 'B' });
     const c = getByRole('tab', { name: 'C' });
     expect(getByRole('tablist', { name: 'Views' })).toHaveAttribute('aria-orientation', 'horizontal');
-    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, 0, -1]);
+    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([0, 0, 0]);
+    expect(Array.from(getByRole('tablist', { name: 'Views' }).querySelectorAll('[role="tab"]'))).toEqual([a, b, c]);
+    expect(fireEvent.keyDown(a, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(c, { key: 'Tab', shiftKey: true })).toBe(true);
     b.focus();
     fireEvent.keyDown(b, { key: 'ArrowRight' });
     expect(c).toHaveFocus();
-    expect(c).toHaveAttribute('tabindex', '0');
+    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([0, 0, 0]);
     expect(b).toHaveAttribute('aria-selected', 'true');
     expect(c).toHaveAttribute('aria-selected', 'false');
     fireEvent.keyDown(c, { key: 'ArrowRight' });
@@ -94,6 +97,7 @@ describe('Tabs manual keyboard navigation', () => {
     </Tabs>);
     expect(c).toHaveAttribute('aria-selected', 'true');
     expect(c).toHaveFocus();
+    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([0, 0, 0]);
   });
 });
 

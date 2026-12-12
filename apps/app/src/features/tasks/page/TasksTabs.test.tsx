@@ -22,6 +22,7 @@ describe('TasksTabs', () => {
     ]);
     expect(container.querySelector('.tab--active')).toHaveTextContent('Today');
     expect(container.querySelectorAll('.tab--active')).toHaveLength(1);
+    expect(Array.from(container.querySelectorAll<HTMLButtonElement>('.tab')).map(tab => tab.tabIndex)).toEqual([0, 0, 0, 0]);
   });
 
   it('clicking a tab reports it — the page owns the selection', () => {

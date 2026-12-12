@@ -87,9 +87,17 @@ describe('Sidebar view tab semantics', () => {
     render(<AppLayout application={makeApplication([makeResource()])} />);
     switchToNotesTab();
     const notes = screen.getByRole('tab', { name: 'Notes' });
+    const group = screen.getByRole('tablist', { name: 'Sidebar views' });
+    const tabs = within(group).getAllByRole('tab');
+    expect(tabs.map(tab => tab.getAttribute('data-testid'))).toEqual([
+      'sidebar.tab.notes', 'sidebar.tab.daily-notes', 'sidebar.tab.tasks', 'sidebar.tab.tags',
+    ]);
+    expect(tabs.map(tab => tab.tabIndex)).toEqual([0, 0, 0, 0]);
     const panel = screen.getByRole('tabpanel', { name: 'Notes' });
     expect(notes.getAttribute('aria-controls')).toBe(panel.id);
     notes.focus();
+    expect(fireEvent.keyDown(notes, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(tabs[3]!, { key: 'Tab', shiftKey: true })).toBe(true);
     fireEvent.keyDown(notes, { key: 'End' });
     const tags = screen.getByRole('tab', { name: 'Tags' });
     expect(tags).toHaveFocus();
