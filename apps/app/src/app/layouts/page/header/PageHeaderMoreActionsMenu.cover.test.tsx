@@ -88,6 +88,25 @@ function deferred<T>() {
 const CREDIT = { name: 'Alex Doe', url: 'https://unsplash.com/@alex', downloadLocation: photo.links.downloadLocation };
 
 describe('PageHeaderMoreActionsMenu — keyboard cover picker', () => {
+  it('navigates photos without stopping at individual photographer links, in both directions', async () => {
+    vi.mocked(listEditorialPhotos).mockResolvedValue([photo, { ...photo, id: 'p2' }]);
+    openPicker('unsplash');
+    const first = await screen.findByRole('button', { name: 'Use photo 1 by Alex Doe as cover' });
+    const second = screen.getByRole('button', { name: 'Use photo 2 by Alex Doe as cover' });
+    const attribution = screen.getByRole('link', { name: 'Unsplash' });
+    const shuffle = screen.getByRole('button', { name: 'Shuffle' });
+    const search = screen.getByRole('searchbox', { name: 'Search Unsplash' });
+    search.focus();
+    for (const target of [shuffle, first, second, attribution]) {
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+      expect(document.activeElement).toBe(target);
+    }
+    for (const target of [second, first, shuffle, search]) {
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(target);
+    }
+  });
+
   it('promotes the menu surface to a modal, uses native source order, and returns on Escape', () => {
     openPicker('upload');
     const picker = screen.getByRole('dialog', { name: 'Cover image' });

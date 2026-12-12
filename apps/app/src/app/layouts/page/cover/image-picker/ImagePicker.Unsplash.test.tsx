@@ -64,6 +64,31 @@ describe('ImagePickerUnsplash', () => {
     );
   });
 
+  it('skips individual credits in sequential focus while preserving direct profile access', async () => {
+    const onSelect = vi.fn();
+    render(<ImagePickerUnsplash onSelect={onSelect} />);
+    const first = await screen.findByRole('button', { name: 'Use photo 1 by Alex Doe as cover' });
+    const credits = screen.getAllByRole('link', { name: 'Alex Doe' });
+    expect(credits).toHaveLength(2);
+    for (const credit of credits) expect(credit.tabIndex).toBe(-1);
+    expect(screen.getByRole('link', { name: 'Unsplash' }).tabIndex).toBe(0);
+    expect(first.tabIndex).toBe(0);
+    expect(first.getAttribute('aria-keyshortcuts')).toBe('Shift+Enter');
+    first.focus();
+    expect(fireEvent.keyDown(first, { key: 'Enter', shiftKey: true })).toBe(false);
+    expect(openExternalUrl).toHaveBeenCalledTimes(1);
+    expect(openExternalUrl).toHaveBeenCalledWith('https://unsplash.com/@alex?utm_source=clutter&utm_medium=referral');
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Enter', shiftKey: true, repeat: true });
+    fireEvent.keyDown(first, { key: 'Enter', shiftKey: true, ctrlKey: true });
+    fireEvent.keyDown(first, { key: 'Enter', shiftKey: true, isComposing: true });
+    expect(openExternalUrl).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(trackPhotoDownload).not.toHaveBeenCalled();
+    fireEvent.click(credits[0]!);
+    expect(openExternalUrl).toHaveBeenCalledTimes(2);
+  });
+
   it('selecting a photo sets its URL at the cover width, otherwise as returned, and tracks download_location', async () => {
     const onSelect = vi.fn();
     const { container } = render(<ImagePickerUnsplash onSelect={onSelect} />);

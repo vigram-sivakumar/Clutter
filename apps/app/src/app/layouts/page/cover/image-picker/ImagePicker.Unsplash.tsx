@@ -16,6 +16,7 @@ import type { UnsplashPhoto } from '@core/integrations/unsplash/UnsplashPhoto';
 import { unsplashCoverUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { AppIcon } from '@shared/icon';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import { unsplashFailureMessage } from './unsplashFailureMessage';
 import './ImagePicker.Unsplash.css';
 
@@ -210,6 +211,17 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   type="button"
                   className="image-picker-unsplash__item"
                   aria-label={`Use photo ${index + 1} by ${photo.user.name} as cover`}
+                  aria-keyshortcuts="Shift+Enter"
+                  aria-description="Shift+Enter opens the photographer profile"
+                  title="Shift+Enter opens the photographer profile"
+                  onKeyDown={(event) => {
+                    if (event.defaultPrevented || isComposingKey(event.nativeEvent) ||
+                        event.key !== 'Enter' || !event.shiftKey ||
+                        event.altKey || event.ctrlKey || event.metaKey) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!event.repeat) void openExternalUrl(photographerProfileUrl(photo.user.links.html));
+                  }}
                   onClick={() => handleSelect(photo)}
                 >
                   {failedThumbnails.has(photo.id) ? (
@@ -232,6 +244,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   <a
                     href={photographerProfileUrl(photo.user.links.html)}
                     title={photo.user.name}
+                    tabIndex={-1}
                     onClick={(event) =>
                       handleOpenExternal(
                         event,
