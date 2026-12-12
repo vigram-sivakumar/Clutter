@@ -496,3 +496,7 @@ All cover ImagePicker hosts use the existing anchored modal interaction contract
 ## Owner manual-review amendment — image-first Unsplash traversal (2026-12-12)
 
 Individual photographer credit anchors retain visible attribution and pointer activation but are excluded from ordinary sequential Tab (tabIndex=-1). Photo buttons and the final Unsplash attribution link remain native sequential stops. Shift+Enter on a focused photo opens its photographer profile, without moving focus to the credit, selecting the cover or tracking a download. Expose the local shortcut via title, accessible description and aria-keyshortcuts; guard IME, repeat and unrelated modifiers. Overlay traversal and recovery are unchanged. Native verification pending.
+
+## Owner manual-review amendment — cover picker nested image radii (2026-12-12)
+
+Asset and Unsplash image tiles retain the 8px frame radius and 1px inset, with image and failed-image placeholder radii derived as max(0px, calc(frame radius - inset)). The shared native outline remains 2px thick with +2px offset. Preserve zoom, tile dimensions, scrolling, attribution and keyboard actions. Actual native concentric outline rendering is not proven by CSS source. Broader focus audit findings and pending checks are recorded in the current handover ledger.

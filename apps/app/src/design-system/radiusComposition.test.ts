@@ -46,6 +46,22 @@ describe('radius composition', () => {
     expect(css).toContain('border-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));');
   });
 
+  it.each(['Asset', 'Unsplash'])('derives %s cover picker tile image corners from the frame and inset', (source) => {
+    const css = read('app/layouts/page/cover/image-picker/ImagePicker.' + source + '.css');
+    const prefix = '.image-picker-' + source.toLowerCase();
+    const frame = css.split(prefix + '__item {')[1]?.split('}')[0];
+    const image = css.split(prefix + '__image {')[1]?.split('}')[0];
+    expect(frame).toContain('--image-picker-tile-radius: var(--radius-md);');
+    expect(frame).toContain('--image-picker-tile-inset: 1px;');
+    expect(frame).toContain('border-radius: var(--image-picker-tile-radius);');
+    expect(frame).toContain('padding: var(--image-picker-tile-inset);');
+    expect(image).toContain('border-radius: max(0px, calc(var(--image-picker-tile-radius) - var(--image-picker-tile-inset)));');
+    if (source === 'Unsplash') {
+      expect(css.split(prefix + '__placeholder {')[1]?.split('}')[0])
+        .toContain('border-radius: max(0px, calc(var(--image-picker-tile-radius) - var(--image-picker-tile-inset)));');
+    }
+  });
+
   it('preserves coincident page and nested embed boundaries', () => {
     const page = read('app/layouts/page/Page.css');
     expect(page.split('.page__document {')[1]?.split('}')[0]).toContain('border-radius: inherit;');
