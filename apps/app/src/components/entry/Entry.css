@@ -109,7 +109,8 @@
 /* Keyboard focus: the app's own focus ring (the one Collection cards and rows use), not WebKit's native one. Drawn
    inside the row so the sidebar's edges never clip it. */
 .entry:focus-visible,
-:where(html[data-overlay-input='keyboard'] .overlay) .entry:focus {
+:where(html[data-overlay-input='keyboard'] .overlay) .entry:focus,
+:where(html[data-overlay-input='keyboard']) .entry[data-entry-row-navigation]:focus {
   outline: 2px solid var(--border-accent);
   outline-offset: -2px;
 }
@@ -133,6 +134,37 @@
 .entry-hide-trailing-on-hover:focus-visible:has(.entry__actions) .entry__meta,
 .entry-hide-trailing-on-hover.entry-force-hover:has(.entry__actions)
   .entry__meta {
+  width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Only the current composite row's native controls are sequential stops.
+   They must be focusable even while visually collapsed: reverse Tab and
+   overlay return may reach the last action before the primary row.
+   Keep the zero-width slot out of the visible layout until revealed. */
+.entry:where([data-entry-row-navigation][tabindex='0']) .entry__trailing:has(.entry__actions):not(:has(.entry__meta)) {
+  display: flex;
+  margin-left: calc(-1 * var(--btn-gap-md));
+}
+.entry:where([data-entry-row-navigation][tabindex='0']) .entry__actions {
+  visibility: visible;
+}
+.entry:where([data-entry-row-navigation]):is(:hover, :focus-visible, :has(:focus), .entry-force-hover) .entry__trailing:has(.entry__actions),
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus .entry__trailing:has(.entry__actions) {
+  display: flex;
+  margin-left: -2px;
+}
+.entry:where([data-entry-row-navigation]):is(:focus-visible, :has(:focus)) .entry__actions,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus .entry__actions {
+  width: auto;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.entry-hide-trailing-on-hover:where([data-entry-row-navigation]):is(:focus-visible, :has(:focus)):has(.entry__actions) .entry__meta,
+:where(html[data-overlay-input='keyboard']) .entry-hide-trailing-on-hover:where([data-entry-row-navigation]):focus:has(.entry__actions) .entry__meta {
   width: 0;
   opacity: 0;
   visibility: hidden;

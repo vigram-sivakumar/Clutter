@@ -8,6 +8,12 @@ export function ownedRovingItem(root: HTMLElement, target: EventTarget | null): 
     target.matches(ITEM) && target.closest(GROUP) === root ? target : null;
 }
 
+/** A native control inside an owned row shares its focus identity, not its key handling. */
+export function ownedRovingRow(root: HTMLElement, target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof HTMLElement) || !root.contains(target) || target.closest(GROUP) !== root) return null;
+  return ownedRovingItem(root, target.closest<HTMLElement>(ITEM));
+}
+
 export function rovingItems(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(ITEM))
     .filter(item => ownedRovingItem(root, item) && isFocusAvailable(item));
@@ -19,14 +25,15 @@ export type LinearNavigationKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
  * The caller decides which items are eligible and whether to focus a
  * real element or update an active descendant. */
 export function linearDestination<T>(
-  items: readonly T[], current: T | undefined, key: LinearNavigationKey
+  items: readonly T[], current: T | undefined, key: LinearNavigationKey, wrap = true
 ): T | undefined {
   if (!items.length) return undefined;
   if (key === 'Home') return items[0];
   if (key === 'End') return items[items.length - 1];
   const index = current === undefined ? -1 : items.indexOf(current);
   if (index < 0) return key === 'ArrowUp' ? items[items.length - 1] : items[0];
-  return items[(index + (key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+  const next = index + (key === 'ArrowDown' ? 1 : -1);
+  return items[wrap ? (next + items.length) % items.length : Math.min(items.length - 1, Math.max(0, next))];
 }
 
 /** Remember identities, not a numerical index into a later projection. */

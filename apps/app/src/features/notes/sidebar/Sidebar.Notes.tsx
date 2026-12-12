@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useItemSelection, type ItemSelection } from '@components/selection/useItemSelection';
 import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
 import { projectTree } from './treeVisibility';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { dragRevealStore } from './dragRevealStore';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
 import { useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
@@ -279,6 +280,30 @@ export function Notes({
   const [rootOrderMenuOpen, setRootOrderMenuOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const navigableRows = tree.rows.filter(row => row.kind === 'cap' ? onToggleFolderCap !== undefined : row.itemId !== editingId);
+  const activeRow = navigableRows.find(row =>
+    (row.kind === 'folder' && row.itemId === workspace.activeFolderId) ||
+    (row.kind === 'page' && row.itemId === workspace.activePageId));
+  const treeNavigation = useRovingNavigation(navigableRows.map(row => row.id), activeRow?.id ?? '', 'vertical', {
+    rowControls: true,
+    onHierarchyKey: (id, key, focusItem) => {
+      const row = tree.rows.find(candidate => candidate.id === id);
+      if (!row) return;
+      if (key === 'ArrowRight') {
+        if (row.kind !== 'folder' || row.isEmpty) return;
+        if (!row.isExpanded) workspace.toggleFolderExpanded(row.itemId);
+        else {
+          const child = navigableRows.find(candidate => candidate.parentId === row.itemId);
+          if (child) focusItem(child.id);
+        }
+      } else if (row.kind === 'folder' && row.isExpanded) {
+        workspace.toggleFolderExpanded(row.itemId);
+      } else if (row.parentId !== null) {
+        const parent = tree.folders.get(row.parentId);
+        if (parent) focusItem(parent.id);
+      }
+    },
+  });
   // FavoriteList renders its own Entry instances for the same page/folder
   // IDs FolderTree renders under Workspace — a favorited page's Favorites
   // row and its Workspace row are two separate rendered rows that happen
@@ -484,6 +509,11 @@ export function Notes({
         title="Folders"
         contentProps={{
           ...selection.scopeProps,
+          ...treeNavigation.groupProps,
+          onKeyDown: (event) => {
+            selection.scopeProps.onKeyDown(event);
+            treeNavigation.groupProps.onKeyDown(event);
+          },
           onContextMenuCapture: (event) => {
             if (!menu || !selection.active || event.defaultPrevented) return;
             const target = event.target as Element;
@@ -543,6 +573,7 @@ export function Notes({
       >
         <FolderTree
           projection={tree}
+          rowNavigation={treeNavigation.rowProps}
           membershipSelector={membershipSelector}
           workspace={workspace}
           parentId={null}

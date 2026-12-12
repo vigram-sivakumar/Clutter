@@ -6,6 +6,9 @@ interface CaretProps {
   isExpanded?: boolean;
   disabled?: boolean;
   className?: string;
+  tabIndex?: number;
+  'aria-label'?: string;
+  'aria-expanded'?: boolean;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }
 
@@ -15,6 +18,9 @@ export function Caret({
   isExpanded = false,
   disabled = false,
   className,
+  tabIndex,
+  'aria-label': ariaLabel,
+  'aria-expanded': ariaExpanded,
   onClick,
 }: CaretProps) {
   if (isPlaceholder) {
@@ -26,6 +32,9 @@ export function Caret({
       type="button"
       className={`caret-slot ${className ?? ''}`}
       disabled={disabled}
+      tabIndex={tabIndex}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
       onClick={onClick}
     >
       <span

@@ -2,6 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -312,6 +313,72 @@ function overflowButtonForEntry(rowTitleElement: HTMLElement): HTMLElement {
   }
   return overflow as HTMLElement;
 }
+
+describe('Sidebar Notes: keyboard tree', () => {
+  it('uses visible rows and one current row of native controls without activating on focus', () => {
+    const folder = makeFolder('f', ROOT + '/Folder');
+    const childFolder = { ...makeFolder('c', ROOT + '/Folder/Child'), parentId: 'f' };
+    const deps = setup([folder, childFolder], [makePage('n', ROOT + '/Note.md')]);
+    deps.workspace.setFolderExpanded('f', false);
+    const onOpen = vi.fn();
+    const onOpenFolder = vi.fn();
+    const callbacks = { onOpen, onOpenFolder };
+    const view = renderNotes(deps, callbacks);
+    const row = (title: string) => screen.getByText(title).closest<HTMLElement>('.entry')!;
+    const root = row('Folder');
+    const note = row('Note');
+    const controls = () => Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
+    expect(root).toHaveAttribute('tabindex', '0');
+    expect(note).toHaveAttribute('tabindex', '-1');
+    expect(controls().map(button => button.getAttribute('aria-label'))).toEqual(['Expand folder', 'New note', 'More actions']);
+    expect(controls().map(button => button.tabIndex)).toEqual([0, 0, 0]);
+    expect(overflowButtonFor('Note')).toHaveAttribute('tabindex', '-1');
+    const scope = root.closest<HTMLElement>('[data-item-selection-scope]')!;
+    act(() => scope.focus());
+    fireEvent.keyDown(scope, { key: 'ArrowDown' });
+    expect(root).toHaveFocus();
+    fireEvent.keyDown(root, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(root, { key: 'ArrowRight', keyCode: 229 });
+    expect(deps.workspace.isFolderExpanded('f')).toBe(false);
+    fireEvent.keyDown(root, { key: 'ArrowRight' });
+    expect(deps.workspace.isFolderExpanded('f')).toBe(true);
+    expect(root).toHaveFocus();
+    view.rerender(notesElement(deps, callbacks));
+    const child = row('Child');
+    expect(controls()[0]).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(root, { key: 'ArrowRight' });
+    expect(child).toHaveFocus();
+    expect(root).toHaveAttribute('tabindex', '-1');
+    expect(controls().map(button => button.tabIndex)).toEqual([-1, -1, -1]);
+    expect(child.querySelector('button.caret-slot')).toBeDisabled();
+    fireEvent.keyDown(child, { key: 'ArrowLeft' });
+    expect(root).toHaveFocus();
+    fireEvent.keyDown(root, { key: 'ArrowDown' });
+    expect(child).toHaveFocus();
+    fireEvent.keyDown(child, { key: 'End' });
+    expect(note).toHaveFocus();
+    expect(overflowButtonFor('Note')).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(note, { key: 'ArrowDown' });
+    expect(note).toHaveFocus();
+    fireEvent.keyDown(note, { key: 'Home' });
+    expect(root).toHaveFocus();
+    const add = controls()[1]!;
+    act(() => add.focus());
+    fireEvent.keyDown(add, { key: 'ArrowDown' });
+    expect(add).toHaveFocus();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onOpenFolder).not.toHaveBeenCalled();
+    act(() => root.focus());
+    fireEvent.keyDown(root, { key: 'ArrowLeft' });
+    expect(deps.workspace.isFolderExpanded('f')).toBe(false);
+    view.rerender(notesElement(deps, callbacks));
+    expect(screen.queryByText('Child')).not.toBeInTheDocument();
+    fireEvent.keyDown(root, { key: 'Enter' });
+    expect(onOpenFolder).toHaveBeenCalledTimes(1);
+    expect(onOpenFolder).toHaveBeenCalledWith('f');
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+});
 
 describe('Sidebar Notes: Assets shortcut', () => {
   it('is visible in the Notes sidebar, rendered in the navigation area (.view--navigation) alongside New/Inbox/Templates — not inside the Workspace/content area', () => {

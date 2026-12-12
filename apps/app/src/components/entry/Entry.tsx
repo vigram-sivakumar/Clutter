@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useContext,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -10,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { buildActivationProps } from '@shared/interaction';
+import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import {
   EntryMenuContext,
   RowContextMenuEnabledContext,
@@ -47,6 +49,8 @@ export interface EntryProps extends HTMLAttributes<HTMLDivElement> {
   disabled?: boolean;
 
   level?: number;
+  /** Opt-in composite row: the surface supplies one identity and sequential policy for the row and its controls. */
+  rowNavigation?: RovingRowProps;
 
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
 
@@ -71,6 +75,7 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
     className,
     role,
     tabIndex,
+    rowNavigation,
     style,
     onContextMenu,
     ...props
@@ -85,8 +90,9 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
     onActivate: onClick,
     disabled,
     role,
-    tabIndex,
+    tabIndex: rowNavigation?.tabIndex ?? tabIndex,
   });
+  const contentId = useId();
 
   // Right-click on a row that holds a More actions menu (in the Sidebar): the menu opens at the pointer.
   const enabled = useContext(RowContextMenuEnabledContext);
@@ -140,6 +146,10 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
     <EntryMenuContext.Provider value={menuApi}>
       <div
         {...props}
+        {...(rowNavigation ? {
+          'data-entry-row-navigation': rowNavigation.id !== undefined ? '' : undefined,
+          'data-roving-navigation-item': rowNavigation.id,
+        } : {})}
         onContextMenu={handleContextMenu}
         ref={ref}
         style={
@@ -161,12 +171,13 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
           .join(' ')}
         {...activation}
         role={activation.role ?? role}
-        tabIndex={activation.tabIndex ?? tabIndex}
+        tabIndex={rowNavigation?.tabIndex ?? activation.tabIndex ?? tabIndex}
+        aria-labelledby={props['aria-labelledby'] ?? (rowNavigation && onClick && !props['aria-label'] ? contentId : undefined)}
         aria-disabled={disabled || (!onClick ? props['aria-disabled'] : undefined) || undefined}
       >
         {leading && <div className="entry__leading">{leading}</div>}
 
-        <div className="entry__content">{children}</div>
+        <div className="entry__content" id={rowNavigation ? contentId : undefined}>{children}</div>
 
         {(trailing || actions) && (
           <div className="entry__trailing">

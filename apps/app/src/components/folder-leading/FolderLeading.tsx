@@ -10,6 +10,7 @@ interface FolderLeadingProps {
   hasCaret?: boolean;
   isExpanded?: boolean;
   onExpandToggle?: () => void;
+  controlTabIndex?: number;
 }
 
 /**
@@ -27,6 +28,7 @@ export function FolderLeading({
   hasCaret = true,
   isExpanded = false,
   onExpandToggle,
+  controlTabIndex,
 }: FolderLeadingProps) {
   // An empty folder has nothing to expand into, so its caret must always
   // read as collapsed — regardless of whatever expand/collapse state
@@ -45,6 +47,9 @@ export function FolderLeading({
             disabled={isEmpty}
             isExpanded={visualIsExpanded}
             variant="tree"
+            tabIndex={controlTabIndex}
+            aria-label={controlTabIndex !== undefined ? (visualIsExpanded ? 'Collapse folder' : 'Expand folder') : undefined}
+            aria-expanded={controlTabIndex !== undefined ? visualIsExpanded : undefined}
             onClick={(event) => {
               event.stopPropagation();
               onExpandToggle?.();

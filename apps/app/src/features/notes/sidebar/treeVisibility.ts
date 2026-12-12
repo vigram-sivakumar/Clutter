@@ -56,8 +56,9 @@ type TreeRowIdentity = {
 };
 
 export type TreeNavigationRow = TreeRowIdentity & (
-  | { readonly kind: 'folder'; readonly isEmpty: boolean; readonly isExpanded: boolean }
-  | { readonly kind: 'page' | 'resource' | 'cap' }
+  | { readonly kind: 'folder'; readonly itemId: string; readonly isEmpty: boolean; readonly isExpanded: boolean }
+  | { readonly kind: 'page' | 'resource'; readonly itemId: string }
+  | { readonly kind: 'cap' }
 );
 type FolderRow = Extract<TreeNavigationRow, { kind: 'folder' }>;
 
@@ -85,7 +86,7 @@ export function projectTree(
     for (const item of level.visibleItems) {
       const identity = { id: treeItemId(item), parentId, selectionId: treeSelectionId(item) };
       if (item.kind !== 'folder') {
-        rows.push({ ...identity, kind: item.kind });
+        rows.push({ ...identity, kind: item.kind, itemId: item.kind === 'page' ? item.entry.id : item.resource.id });
         continue;
       }
       const folderId = item.folder.id;
@@ -96,7 +97,7 @@ export function projectTree(
         : options.membershipSelector.getVisibleChildFolders(folderId).length === 0 &&
           options.membershipSelector.getNotesChildPages(folderId).length === 0 &&
           (!options.showAssets || options.membershipSelector.getVisibleChildResources(folderId).length === 0);
-      const row: FolderRow = { ...identity, kind: 'folder', isEmpty, isExpanded: child !== undefined && !isEmpty };
+      const row: FolderRow = { ...identity, kind: 'folder', itemId: folderId, isEmpty, isExpanded: child !== undefined && !isEmpty };
       folders.set(folderId, row);
       rows.push(row);
       if (child && row.isExpanded) {

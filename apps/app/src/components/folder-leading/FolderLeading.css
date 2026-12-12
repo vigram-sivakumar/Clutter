@@ -31,12 +31,16 @@
   pointer-events: none;
 }
 
-.entry:hover .folder__leading--has-caret .folder__caret {
+.entry:hover .folder__leading--has-caret .folder__caret,
+.entry:where([data-entry-row-navigation]):is(:focus-visible, :has(:focus)) .folder__leading--has-caret .folder__caret,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus .folder__leading--has-caret .folder__caret {
   opacity: 1;
   pointer-events: auto;
 }
 
-.entry:hover .folder__leading--has-caret .folder__icon {
+.entry:hover .folder__leading--has-caret .folder__icon,
+.entry:where([data-entry-row-navigation]):is(:focus-visible, :has(:focus)) .folder__leading--has-caret .folder__icon,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus .folder__leading--has-caret .folder__icon {
   opacity: 0;
   pointer-events: none;
 }

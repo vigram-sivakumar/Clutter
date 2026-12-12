@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
-import { linearDestination, ownedRovingItem, rovingItems, type LinearNavigationKey } from './focusNavigation';
+import { linearDestination, ownedRovingItem, ownedRovingRow, rovingItems, type LinearNavigationKey } from './focusNavigation';
 import { isComposingKey } from './keyboardEvent';
 
 /**
@@ -7,25 +7,44 @@ import { isComposingKey } from './keyboardEvent';
  * controls. The caller supplies the rendered identities and selected entry;
  * this hook never selects, activates, or owns feature data.
  *
- * The selected valid item is the group's entry point while focus is outside.
- * While inside, the actual focused item is its only sequential Tab stop.
+ * Ordinary groups enter at the selected valid item and use one sequential stop.
+ * Row-control groups retain the last valid row on exit and expose its native controls.
  * Arrow keys move real focus in DOM order; Tab and activation stay with
  * the existing sequential traversal and control activation owners.
  */
-export function useRovingNavigation(ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' = 'vertical') {
+export interface RovingRowProps {
+  readonly id?: string;
+  readonly tabIndex: 0 | -1;
+}
+
+interface RovingNavigationOptions {
+  /** A composite whose current row has its own sequential native controls.
+   * Remember the last row across ordinary exit and a portaled menu's lifetime. */
+  rowControls?: boolean;
+  /** The feature supplies hierarchy semantics; shared navigation owns eligibility and focus. */
+  onHierarchyKey?(id: string, key: 'ArrowLeft' | 'ArrowRight', focusItem: (id: string) => void): void;
+}
+
+export function useRovingNavigation(
+  ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' = 'vertical',
+  { rowControls = false, onHierarchyKey }: RovingNavigationOptions = {}
+) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
-  const entryId = focusedId !== null && ids.includes(focusedId) ? focusedId
-    : ids.includes(selectedId) ? selectedId : ids[0];
+  const available = new Set(ids);
+  const entryId = focusedId !== null && available.has(focusedId) ? focusedId
+    : available.has(selectedId) ? selectedId : ids[0];
+  const itemTabIndex = (id: string): 0 | -1 => id === entryId ? 0 : -1;
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
-    const item = ownedRovingItem(event.currentTarget, event.target);
+    const item = rowControls ? ownedRovingRow(event.currentTarget, event.target)
+      : ownedRovingItem(event.currentTarget, event.target);
     if (item) setFocusedId(item.dataset.rovingNavigationItem ?? null);
   }
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {
     // React can bubble events from portaled descendants. They do not own
     // this group's focus, nor may a nested group become one of its rows.
-    if (!event.currentTarget.contains(event.target)) return;
+    if (!event.currentTarget.contains(event.target) || rowControls) return;
     if (!ownedRovingItem(event.currentTarget, event.relatedTarget)) setFocusedId(null);
   }
 
@@ -33,25 +52,40 @@ export function useRovingNavigation(ids: readonly string[], selectedId: string, 
     if (event.defaultPrevented || isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey ||
         event.metaKey || event.shiftKey) return;
     const current = ownedRovingItem(event.currentTarget, event.target);
-    if (!current) return;
+    // Selection may park focus on the actual group; never claim nested controls or rename fields.
+    const parked = rowControls && event.target === event.currentTarget;
+    if (!current && !parked) return;
     const key = orientation === 'horizontal'
       ? event.key === 'ArrowLeft' ? 'ArrowUp' : event.key === 'ArrowRight' ? 'ArrowDown'
         : event.key === 'Home' || event.key === 'End' ? event.key : undefined
       : ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) ? event.key as LinearNavigationKey : undefined;
-    if (!key) return;
+    const hierarchy = current && onHierarchyKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      ? event.key : undefined;
+    if (!key && !hierarchy) return;
     const items = rovingItems(event.currentTarget);
-    const index = items.indexOf(current);
-    if (index < 0 || items.length === 0) return;
+    if (!items.length || (current && !items.includes(current))) return;
+    const focusItem = (id: string) => items.find(item => item.dataset.rovingNavigationItem === id)?.focus();
     event.preventDefault();
     event.stopPropagation();
-    linearDestination(items, current, key)?.focus();
+    if (hierarchy && current && onHierarchyKey) {
+      onHierarchyKey(current.dataset.rovingNavigationItem!, hierarchy, focusItem);
+    } else if (key) {
+      const entry = items.find(item => item.dataset.rovingNavigationItem === entryId) ?? items[0];
+      const destination = parked && (key === 'ArrowUp' || key === 'ArrowDown')
+        ? entry : linearDestination(items, current ?? undefined, key, !rowControls);
+      destination?.focus();
+    }
   }
 
   return {
     groupProps: { 'data-roving-navigation': '', onFocus, onBlur, onKeyDown },
+    rowProps: (id: string): RovingRowProps => ({
+      id: available.has(id) ? id : undefined,
+      tabIndex: itemTabIndex(id),
+    }),
     itemProps: (id: string) => ({
       'data-roving-navigation-item': id,
-      tabIndex: id === entryId ? 0 : -1,
+      tabIndex: itemTabIndex(id),
     }),
   };
 }
