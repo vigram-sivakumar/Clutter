@@ -1,6 +1,5 @@
 import { projectTagContext } from '@features/markdown/render/projectInlineText';
 import { Fragment } from 'react/jsx-runtime';
-import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { TidyTagsDivider } from '../sidebar/TidyTagsDivider';
 import { EmptyEntry } from '@components/entry/EmptyEntry';
@@ -197,8 +196,7 @@ export function projectTagSections(tags: readonly TagModel[], options: RenderTag
 function renderTagRow(
   { tag, isEmpty, isExpanded, children }: ProjectedTag,
   isFavorite: boolean,
-  options: RenderTagsOptions,
-  rowNavigation?: (id: string) => RovingRowProps
+  options: RenderTagsOptions
 ) {
   const {
     onOpenTag,
@@ -224,7 +222,7 @@ function renderTagRow(
   return (
     <Fragment key={tag.name}>
       <Tag
-        rowNavigation={rowNavigation?.(tagRowId(tag.name))}
+        navigationId={tagRowId(tag.name)}
         title={formatTagDisplayLabel(tag.name, isEditing ? 'original' : options.tagDisplayStyle)}
         emoji={tag.icon}
         count={tag.usageCount}
@@ -282,7 +280,7 @@ function renderTagRow(
                 per the module's own stated ordering rule. */}
               {hasFrontmatterMembership && (
                 <PageEntry
-                  rowNavigation={rowNavigation?.(noteRowId(tag.name, note.id))}
+                  navigationId={noteRowId(tag.name, note.id)}
                   entry={note}
                   level={1}
                   workspace={workspace}
@@ -329,7 +327,7 @@ function renderTagRow(
                   // only ever (re)computed fresh per render, never diffed
                   // against a previous one.
                   key={`${note.id}-context-${index}`}
-                  rowNavigation={rowNavigation?.(contextRowId(tag.name, note.id, index))}
+                  navigationId={contextRowId(tag.name, note.id, index)}
                   level={1}
                   lineText={projectTagContext(context, snapshot.markdown, {
                     resolveWikiLink,
@@ -363,8 +361,7 @@ export const TAGS_OTHERS_SECTION_ID = 'tags-others';
 export function renderTags(
   tags: readonly TagModel[],
   options: RenderTagsOptions,
-  projection = projectTagSections(tags, options),
-  rowNavigation?: (id: string) => RovingRowProps
+  projection = projectTagSections(tags, options)
 ) {
   const { workspace } = options;
   const { pinned, regular, tidy, hasPinned, hasRegular, pinnedExpanded, othersHaveHeader, othersExpanded } = projection;
@@ -389,7 +386,7 @@ export function renderTags(
           workspace.setSectionExpanded(TAGS_PINNED_SECTION_ID, expanded)
         }
       >
-        {pinned.map(item => renderTagRow(item, true, options, rowNavigation))}
+        {pinned.map(item => renderTagRow(item, true, options))}
       </FavoritesSection>
       {hasRegular && <Section
         hasHeader={othersHaveHeader}
@@ -401,12 +398,12 @@ export function renderTags(
           workspace.setSectionExpanded(TAGS_OTHERS_SECTION_ID, expanded)
         }
       >
-        {regular.map(item => renderTagRow(item, false, options, rowNavigation))}
+        {regular.map(item => renderTagRow(item, false, options))}
       </Section>}
       {tidy.length > 0 && options.onTidy && (
         <Section>
           <TidyTagsDivider onClick={options.onTidy} />
-          {tidy.map(item => renderTagRow(item, false, options, rowNavigation))}
+          {tidy.map(item => renderTagRow(item, false, options))}
         </Section>
       )}
     </>

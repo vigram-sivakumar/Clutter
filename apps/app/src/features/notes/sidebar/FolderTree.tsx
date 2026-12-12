@@ -22,7 +22,6 @@ import type { SidebarSort } from '@core/properties/sidebarSort';
 import { buildAssetMenuHandlers } from '../helpers/buildAssetMenuHandlers';
 import { testIds } from '@shared/testing/selectors';
 import { usePointerDrag } from '@shared/interaction';
-import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { DragGhost } from '@components/drag-ghost/DragGhost';
 import { executeDrop, settleMove, type DropActions, type MoveOptions } from './executeDrop';
 import { draggedItems, type DragItem, type DropTarget, type AncestorFolderIds } from './dropTarget';
@@ -288,8 +287,6 @@ export interface SidebarRowActions extends NoteRowActions {
 interface FolderTreeProps {
   /** The Notes surface supplies its render-local projection so selection and rendering share it. */
   projection?: TreeProjection;
-  /** The actual surface owns one focus scope across all recursive levels. */
-  rowNavigation?(id: string): RovingRowProps;
   // ADR-023: the single owner of "is this folder part of Workspace" — used
   // for the true root's folder list (getWorkspaceFolders()) and, one layer
   // down, for dot-prefixed-name hiding via getVisibleChildFolders() — a
@@ -370,7 +367,7 @@ export interface RowDragProps {
 
 export interface PageEntryProps {
   entry: EffectivePage;
-  rowNavigation?: RovingRowProps;
+  navigationId?: string;
   /** Supplied only by the Notes section's FolderTree — see `FolderTreeProps.enableDrag`. */
   drag?: RowDragProps;
   selection?: ItemSelection;
@@ -463,7 +460,7 @@ function insertBeforeRevealInFinder(
  */
 export function PageEntry({
   entry,
-  rowNavigation,
+  navigationId,
   drag,
   selection,
   level,
@@ -487,7 +484,7 @@ export function PageEntry({
 
   return (
     <NoteEntry
-      rowNavigation={rowNavigation}
+      navigationId={navigationId}
       data-testid={testIds.sidebar.noteItem(entry.id)}
       title={isEditing ? noteEditingValue : projectSelectedText(label.text, { resolveWikiLink, resolveTag, resolveEmbed })}
       titlePlaceholder={
@@ -602,7 +599,7 @@ export function PageEntry({
 
 function ResourceRow({
   resource,
-  rowNavigation,
+  navigationId,
   level,
   onResourceClick,
   rowActions,
@@ -610,7 +607,7 @@ function ResourceRow({
   selection,
 }: {
   resource: VaultResource;
-  rowNavigation?: RovingRowProps;
+  navigationId?: string;
   level: number;
   onResourceClick?(resource: VaultResource): void;
   rowActions?: SidebarRowActions;
@@ -623,7 +620,7 @@ function ResourceRow({
 
   return (
     <ResourceEntry
-      rowNavigation={rowNavigation}
+      navigationId={navigationId}
       resource={resource}
       level={level}
       className={drag?.isSource ? 'entry--drag-source' : undefined}
@@ -709,7 +706,6 @@ function StandaloneFolderTree(props: FolderTreeProps) {
 
 function FolderTreeLevel({
   projection,
-  rowNavigation,
   membershipSelector,
   workspace,
   parentId,
@@ -840,7 +836,7 @@ function FolderTreeLevel({
           <Fragment key={folder.id}>
             {/* Render the current folder */}
             <FolderEntry
-              rowNavigation={rowNavigation?.(treeItemId({ kind: 'folder', folder }))}
+              navigationId={treeItemId({ kind: 'folder', folder })}
               title={isEditingFolder ? folderEditingValue : folderLabel.text}
               titlePlaceholder={
                 isEditingFolder && hasGeneratedFolderName
@@ -953,7 +949,6 @@ function FolderTreeLevel({
             {isExpanded && (
                 <FolderTreeLevel
                   projection={projection}
-                  rowNavigation={rowNavigation}
                   membershipSelector={membershipSelector}
                   workspace={workspace}
                   parentId={folder.id}
@@ -996,7 +991,7 @@ function FolderTreeLevel({
         <PageEntry
           key={item.entry.id}
           entry={item.entry}
-          rowNavigation={rowNavigation?.(treeItemId(item))}
+          navigationId={treeItemId(item)}
           selection={selection}
           drag={dragFor('note', item.entry.id, parentId, {
             // A draft is not a saved note yet, and a row being renamed owns its pointer.
@@ -1018,7 +1013,7 @@ function FolderTreeLevel({
       <ResourceRow
         key={item.resource.id}
         resource={item.resource}
-        rowNavigation={rowNavigation?.(treeItemId(item))}
+        navigationId={treeItemId(item)}
         selection={selection}
         level={level}
         onResourceClick={onResourceClick}
@@ -1041,7 +1036,7 @@ function FolderTreeLevel({
       {activeDrag && <DropFeedbackHost store={dropTargetStore} />}
       {hiddenCount > 0 && (
         <ShowMoreEntry
-          rowNavigation={rowNavigation?.(treeCapId(parentId))}
+          navigationId={treeCapId(parentId)}
           level={level}
           hiddenCount={hiddenCount}
           isExpanded={isCapExpanded}

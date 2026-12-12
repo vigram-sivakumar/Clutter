@@ -1,3 +1,4 @@
+import { NavigationRows, type RowNavigationScope } from '@shared/interaction/rowNavigation';
 import { useState, type HTMLAttributes } from 'react';
 import { Header, type HeaderProps } from './Section.Header';
 import './Section.css';
@@ -6,6 +7,7 @@ export interface SectionProps extends HeaderProps {
   children?: React.ReactNode;
   /** Opt-in interaction scope on the existing content element; no extra layout wrapper. */
   contentProps?: Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>;
+  rowNavigation?: RowNavigationScope;
   hasHeader?: boolean;
   isExpanded?: boolean;
   // Whether the section currently has nothing to show. Computed by the
@@ -25,6 +27,7 @@ export interface SectionProps extends HeaderProps {
 export function Section({
   children,
   contentProps,
+  rowNavigation,
   hasHeader,
   isExpanded = true,
   isEmpty = false,
@@ -58,7 +61,9 @@ export function Section({
           onExpandToggle={handleExpandToggle}
         />
       )}
-      {effectiveExpanded && <div {...contentProps} className="section__content">{children}</div>}
+      {effectiveExpanded && <div {...rowNavigation?.groupProps} {...contentProps} className="section__content">
+        {rowNavigation ? <NavigationRows value={rowNavigation.rowProps}>{children}</NavigationRows> : children}
+      </div>}
     </div>
   );
 }

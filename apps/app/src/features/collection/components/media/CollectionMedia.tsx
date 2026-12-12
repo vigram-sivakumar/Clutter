@@ -1,5 +1,5 @@
 import { type MouseEvent, type ReactNode } from 'react';
-import { useCollectionControlTabIndex } from '../../selection/collectionNavigation';
+import { useRowControlTabIndex } from '@shared/interaction/rowNavigation';
 import './CollectionMedia.css';
 
 export interface CollectionMediaProps {
@@ -19,7 +19,7 @@ export interface CollectionMediaProps {
  * a button that looks like the frame.
  */
 export function CollectionMedia({ children, onClick, label }: CollectionMediaProps) {
-  const tabIndex = useCollectionControlTabIndex();
+  const tabIndex = useRowControlTabIndex();
   return onClick ? (
     <button
       type="button"

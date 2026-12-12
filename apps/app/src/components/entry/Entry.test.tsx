@@ -3,11 +3,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Entry } from './Entry';
+import { Button } from '@components/button/Button';
+import { Caret } from '@components/caret/Caret';
+import { Checkbox } from '@components/checkbox/Checkbox';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 
 afterEach(() => {
   cleanup();
@@ -140,5 +145,48 @@ describe('Entry.css — truncation is explicit, not implicit', () => {
 
     expect(rule).toMatch(/min-width\s*:\s*0\s*;/);
     expect(rule).toMatch(/overflow\s*:\s*hidden\s*;/);
+  });
+});
+
+describe('Entry: row controls inherit the shared navigation policy', () => {
+  it('only the current row and its native controls are sequential stops; no per-control wiring', () => {
+    const open = vi.fn();
+    const toggle = vi.fn();
+    function Host() {
+      const navigation = useRovingNavigation(['a', 'b'], 'a', 'vertical', { rowControls: true });
+      return <>
+        <Button>Before</Button>
+        <div {...navigation.groupProps}>
+          <NavigationRows value={navigation.rowProps}>
+            {['a', 'b'].map(id => <Entry key={id} navigationId={id} onClick={() => open(id)}
+              leading={<Caret aria-label={'Expand ' + id} onClick={toggle} />}
+              actions={<><Checkbox ariaLabel={'Complete ' + id} onCheckedChange={toggle} />
+                <Button aria-label={'More ' + id} onClick={toggle}>More</Button>
+                <Button tabIndex={-1} aria-label={'Explicitly excluded ' + id}>Excluded</Button>
+              </>}>{id}</Entry>)}
+          </NavigationRows>
+        </div>
+        <Button>After</Button>
+      </>;
+    }
+    render(<Host />);
+    const a = screen.getByRole('button', { name: 'a' });
+    const b = screen.getByRole('button', { name: 'b' });
+    const controls = (row: HTMLElement) => [...row.querySelectorAll('button')].map(control => control.tabIndex);
+    expect(a.tabIndex).toBe(0);
+    expect(b.tabIndex).toBe(-1);
+    expect(controls(a)).toEqual([0, 0, 0, -1]);
+    expect(controls(b)).toEqual([-1, -1, -1, -1]);
+    act(() => a.focus());
+    fireEvent.keyDown(a, { key: 'ArrowDown' });
+    expect(b).toHaveFocus();
+    expect(controls(a)).toEqual([-1, -1, -1, -1]);
+    expect(controls(b)).toEqual([0, 0, 0, -1]);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Complete b' }));
+    expect(toggle).toHaveBeenCalledExactlyOnceWith(true);
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Before' })).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('button', { name: 'After' })).not.toHaveAttribute('tabindex');
   });
 });

@@ -1,6 +1,7 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { CollectionRowControls, collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
+import { collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
+import { RowControls } from '@shared/interaction/rowNavigation';
 import { CollectionSelectionCheckbox, CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
 import '../collectionTokens.css';
 import './CollectionCard.css';
@@ -80,7 +81,7 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
   const hasHeader = resolvedHeader !== undefined && resolvedHeader !== null && resolvedHeader !== false && resolvedHeader !== true;
 
   return (
-    <CollectionRowControls row={row}>
+    <RowControls row={row}>
     <div
       {...props}
       {...buildActivationProps<HTMLDivElement>({ onActivate: withSelectionToggle(selection, onClick), role, tabIndex })}
@@ -118,7 +119,7 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
         </div>
       )}
     </div>
-    </CollectionRowControls>
+    </RowControls>
   );
 });
 

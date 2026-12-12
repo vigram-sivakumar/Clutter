@@ -15,7 +15,8 @@ import {
 import type { NotePreviewResolvers } from '@features/collection/components/note/notePreviewResolvers';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
-import { COLLECTION_CREATE_ID, CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
+import { COLLECTION_CREATE_ID, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { CoverPickerOverlay } from '@app/layouts/page/cover/CoverPickerOverlay';
@@ -382,7 +383,7 @@ export function CollectionBody({
   const createAction = onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate } : undefined;
 
   return (
-    <CollectionNavigationProvider value={navigation.rowProps}>
+    <NavigationRows value={navigation.rowProps}>
     <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
       {isEmpty ? (
         <CollectionEmptyState message={emptyMessage} action={createAction} />
@@ -406,6 +407,6 @@ export function CollectionBody({
       {contextMenu.overlay}
       {selectionMenu.overlay}
     </PageBody>
-    </CollectionNavigationProvider>
+    </NavigationRows>
   );
 }

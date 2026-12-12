@@ -51,7 +51,7 @@ export function TagContextEntry({
         lineMenu && (
           <OverflowMenu
             buttonSize="xs"
-            buttonProps={entryProps.rowNavigation ? { tabIndex: entryProps.rowNavigation.tabIndex, 'aria-label': 'More actions' } : undefined}
+            buttonProps={{ 'aria-label': 'More actions' }}
             items={lineMenu.menu}
             open={menuOpen}
             onOpenChange={setMenuOpen}

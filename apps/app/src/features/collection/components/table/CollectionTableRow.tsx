@@ -1,6 +1,7 @@
 import { forwardRef, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { CollectionRowControls, collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
+import { collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
+import { RowControls } from '@shared/interaction/rowNavigation';
 import '../collectionTokens.css';
 import './CollectionTableRow.css';
 
@@ -27,7 +28,7 @@ export const CollectionTableRow = forwardRef<HTMLDivElement, CollectionTableRowP
   ) {
     const row = useCollectionRowNavigation(navigationId, !!onClick);
     return (
-      <CollectionRowControls row={row}>
+      <RowControls row={row}>
       <div
         {...props}
         {...buildActivationProps<HTMLDivElement>({ onActivate: onClick, role, tabIndex })}
@@ -39,7 +40,7 @@ export const CollectionTableRow = forwardRef<HTMLDivElement, CollectionTableRowP
       >
         {children}
       </div>
-      </CollectionRowControls>
+      </RowControls>
     );
   }
 );

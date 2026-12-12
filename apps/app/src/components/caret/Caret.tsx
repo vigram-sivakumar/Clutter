@@ -1,4 +1,5 @@
 import './Caret.css';
+import { useRowControlTabIndex } from '@shared/interaction/rowNavigation';
 import { AppIcon } from '@shared/icon';
 interface CaretProps {
   variant?: 'tree' | 'dropdown';
@@ -23,6 +24,7 @@ export function Caret({
   'aria-expanded': ariaExpanded,
   onClick,
 }: CaretProps) {
+  const rowTabIndex = useRowControlTabIndex();
   if (isPlaceholder) {
     return <span className={`caret-slot ${className ?? ''}`} aria-hidden />;
   }
@@ -32,7 +34,7 @@ export function Caret({
       type="button"
       className={`caret-slot ${className ?? ''}`}
       disabled={disabled}
-      tabIndex={tabIndex}
+      tabIndex={tabIndex ?? rowTabIndex}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
       onClick={onClick}

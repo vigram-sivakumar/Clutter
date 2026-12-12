@@ -120,7 +120,7 @@ export function Tasks({
   });
   return (
     <View
-      contentProps={rowNavigation.groupProps}
+      rowNavigation={rowNavigation}
       navigation={
         <TasksShortcuts
           onShortcut={onShortcut}
@@ -148,7 +148,7 @@ export function Tasks({
         onToggleGroup,
         groupTasksByDueDate,
         itemLimit,
-      }, projection, rowNavigation.rowProps)}
+      }, projection)}
       {drag && <DragGhost session={drag.session} />}
       {drag && feedback && <DropFeedback shape={{ kind: 'inside', rect: feedback }} />}
     </View>

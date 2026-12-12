@@ -7,7 +7,8 @@ import { resolveCollectionView } from '@core/presentation/collection/resolveColl
 import type { CollectionEntryModel, CollectionEntryValues } from '@features/collection/page/CollectionEntryModel';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
-import { CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
+import { collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { CollectionDataList, type CollectionDataListItem } from '@features/collection/components/list/CollectionDataList';
 import {
   CollectionDataTable,
@@ -156,7 +157,7 @@ export function ArchiveCollectionBody({
   const selectionOf = (row: ArchiveRow) => selection.selectionFor(row.id, String(row.values.name));
 
   return (
-    <CollectionNavigationProvider value={navigation.rowProps}>
+    <NavigationRows value={navigation.rowProps}>
     <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
       {rows.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} />
@@ -172,6 +173,6 @@ export function ArchiveCollectionBody({
       {resourceContextMenu.overlay}
       {selectionMenu.overlay}
     </PageBody>
-    </CollectionNavigationProvider>
+    </NavigationRows>
   );
 }

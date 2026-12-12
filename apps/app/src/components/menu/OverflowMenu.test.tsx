@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
+import { Button } from '@components/button/Button';
 import { Entry } from '@components/entry/Entry';
 import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';
 import { Confirmation } from '@components/confirmation/Confirmation';
@@ -377,14 +379,15 @@ describe('OverflowMenu', () => {
       const remove = (id: string) => setIds(previous => previous.filter(item => item !== id));
       return <>
         <div {...navigation.groupProps} aria-label="Rows">
-          {ids.map(id => <Entry key={id} rowNavigation={navigation.rowProps(id)}
+          <NavigationRows value={navigation.rowProps}>
+          {ids.map(id => <Entry key={id} navigationId={id}
             forceHover={open === id}
             onClick={() => {}} actions={hiddenControl !== id && <OverflowMenu
               items={mode === 'confirm-submenu'
                 ? [{ id: 'options', label: 'Options', submenu: [{ id: 'remove', label: 'Remove row' }] }]
                 : [{ id: 'remove', label: 'Remove row', opensInlineEdit: mode === 'suppress' }]}
               open={open === id} onOpenChange={value => setOpen(value ? id : null)}
-              buttonProps={{ tabIndex: navigation.rowProps(id).tabIndex, 'aria-label': 'More ' + id }}
+              buttonProps={{ 'aria-label': 'More ' + id }}
               onSelect={() => {
                 if (mode === 'confirm' || mode === 'confirm-submenu') {
                   confirmation.request({ title: 'Confirm removal', confirmLabel: 'Remove', onConfirm: () => remove(id) });
@@ -395,6 +398,7 @@ describe('OverflowMenu', () => {
                 }
               }}
             />}>{id}</Entry>)}
+          </NavigationRows>
         </div>
         {handoff && <input autoFocus aria-label="New owner" />}
         <Dialog open={confirmation.pending !== null} onClose={confirmation.cancel}
@@ -920,5 +924,28 @@ describe('OverflowMenu — a row with a panel replaces the menu', () => {
 
     expect(screen.getByText('Delete').closest('[role="menuitem"]')).toHaveClass('menu__item--danger');
     expect(screen.getByText('Rename').closest('[role="menuitem"]')).not.toHaveClass('menu__item--danger');
+  });
+});
+
+describe('row navigation stops at an actual overlay boundary', () => {
+  it('a dialog portaled from an inactive row has its own native controls', () => {
+    render(
+      <NavigationRows value={id => ({ id, tabIndex: -1 })}>
+        <Entry navigationId="row" onClick={() => {}}
+          actions={<><Button>Row action</Button>
+            <Dialog open onClose={() => {}} aria-label="Independent dialog">
+              <Button>Dialog action</Button>
+              <Entry navigationId="not-a-row" onClick={() => {}}>Dialog entry</Entry>
+            </Dialog></>}>
+          Row
+        </Entry>
+      </NavigationRows>
+    );
+    const row = document.querySelector<HTMLElement>('[data-roving-navigation-item="row"]')!;
+    expect(row.querySelector('button')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('button', { name: 'Dialog action' })).not.toHaveAttribute('tabindex');
+    const dialogEntry = screen.getByRole('button', { name: 'Dialog entry' });
+    expect(dialogEntry).toHaveAttribute('tabindex', '0');
+    expect(dialogEntry).not.toHaveAttribute('data-roving-navigation-item');
   });
 });

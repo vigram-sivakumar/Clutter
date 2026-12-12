@@ -5,7 +5,8 @@ import {
   type ReactNode,
 } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { CollectionRowControls, collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
+import { collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
+import { RowControls } from '@shared/interaction/rowNavigation';
 import { CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from './CollectionSelectionCheckbox';
 import './CollectionEntry.css';
 
@@ -68,7 +69,7 @@ export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
   ) {
     const row = useCollectionRowNavigation(navigationId, !!onClick);
     return (
-      <CollectionRowControls row={row}>
+      <RowControls row={row}>
       <div
         {...props}
         {...buildActivationProps<HTMLDivElement>({
@@ -120,7 +121,7 @@ export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
           <div className="collection-entry__trailing">{trailing}</div>
         )}
       </div>
-      </CollectionRowControls>
+      </RowControls>
     );
   }
 );

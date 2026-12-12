@@ -4,7 +4,8 @@ import { PageBody } from '@app/layouts/page/body/Page.Body';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { CollectionSourceLink } from '@features/collection/components/entry/CollectionSourceLink';
 import { CollectionDataList } from '@features/collection/components/list/CollectionDataList';
-import { CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
+import { collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { groupByTaskDueDate } from '../helpers/groupByTaskDueDate';
 import { classifyDueDate } from '../helpers/taskDueDate';
@@ -94,13 +95,13 @@ function TasksPageBody({ children, panelProps, navigation, empty = false }: {
   readonly navigation: ReturnType<typeof useCollectionNavigation>;
 }) {
   return (
-    <CollectionNavigationProvider value={navigation.rowProps}>
+    <NavigationRows value={navigation.rowProps}>
       <PageBody {...panelProps} {...navigation.scopeProps}
         tabIndex={panelProps && empty ? 0 : navigation.scopeProps.tabIndex}
         className="collection__content" data-task-layout="list">
         {children}
       </PageBody>
-    </CollectionNavigationProvider>
+    </NavigationRows>
   );
 }
 
@@ -234,10 +235,9 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
       {titleText}
     </span>
   );
-  const checkboxOf = ({ task, id, titleText }: TaskEntry<T>) => (
+  const checkboxOf = ({ task, titleText }: TaskEntry<T>) => (
     <Checkbox isChecked={task.completed} disabled={isLocked(task)}
       ariaLabel={`Complete task: ${titleText}`}
-      tabIndex={navigation.rowProps(collectionNavigationId(id)).tabIndex}
       onCheckedChange={() => onToggleComplete(task)} />
   );
 

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { RowNavigationBoundary } from '@shared/interaction/rowNavigation';
 
 import { TauriDragStrip } from '../tauri-drag-strip/TauriDragStrip';
 import type { OverlayProps } from './Overlay.types';
@@ -234,6 +235,7 @@ export function Overlay(props: OverlayProps) {
           left: overlayLayout.left,
         }}
       >
+        <RowNavigationBoundary>
         <ModalOutletContext.Provider value={modal ? surfaceRef :
           portalTarget === document.body ? null : inheritedOutlet}>
           <div
@@ -253,6 +255,7 @@ export function Overlay(props: OverlayProps) {
           </div>
           {viewportControls}
         </ModalOutletContext.Provider>
+        </RowNavigationBoundary>
       </div>
     </div>,
     portalTarget

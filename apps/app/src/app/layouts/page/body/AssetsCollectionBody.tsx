@@ -10,7 +10,8 @@ import { renderFolderGrid } from './collectionFolders';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
-import { COLLECTION_CREATE_ID, CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
+import { COLLECTION_CREATE_ID, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { PageBody } from './Page.Body';
 import { useCollectionItemContextMenu, withMenuProps, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
 import { useCollectionSelectionMenu } from './useCollectionSelectionMenu';
@@ -285,7 +286,7 @@ export function AssetsCollectionBody({
   }
 
   return (
-    <CollectionNavigationProvider value={navigation.rowProps}>
+    <NavigationRows value={navigation.rowProps}>
     <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
       {assets.length === 0 && folders.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} action={onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate, icon: emptyCreateIcon } : undefined} />
@@ -303,6 +304,6 @@ export function AssetsCollectionBody({
       {folderContextMenu.overlay}
       {selectionMenu.overlay}
     </PageBody>
-    </CollectionNavigationProvider>
+    </NavigationRows>
   );
 }

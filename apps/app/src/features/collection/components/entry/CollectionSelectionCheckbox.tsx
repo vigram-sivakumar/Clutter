@@ -1,7 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Checkbox } from '@components/checkbox/Checkbox';
 import { NESTED_INTERACTIVE_SELECTOR } from '@shared/interaction';
-import { useCollectionControlTabIndex } from '../../selection/collectionNavigation';
 import './CollectionEntry.css';
 
 /**
@@ -23,7 +22,6 @@ export interface CollectionItemSelection {
 
 /** One selection checkbox for both leading slots and media overlays. A click on it never opens the item. */
 export function CollectionSelectionCheckbox({ selection, filled = false }: { selection: CollectionItemSelection; filled?: boolean }) {
-  const tabIndex = useCollectionControlTabIndex();
   return (
     <span className="collection-entry__selection-checkbox" onClickCapture={(event) => {
       // The visible checkbox is the same item selection target as the row; Shift must not become a plain toggle.
@@ -32,7 +30,7 @@ export function CollectionSelectionCheckbox({ selection, filled = false }: { sel
         event.stopPropagation();
       }
     }}>
-      <Checkbox isChecked={selection.checked} tabIndex={tabIndex} filled={filled} ariaLabel={selection.label} onCheckedChange={selection.onToggle} />
+      <Checkbox isChecked={selection.checked} filled={filled} ariaLabel={selection.label} onCheckedChange={selection.onToggle} />
     </span>
   );
 }

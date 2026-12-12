@@ -1,5 +1,6 @@
 import { AppIcon } from '@shared/icon';
 import './Checkbox.css';
+import { useRowControlTabIndex } from '@shared/interaction/rowNavigation';
 
 export interface CheckboxProps {
   isChecked?: boolean;
@@ -20,6 +21,7 @@ export function Checkbox({
   ariaLabel,
   onCheckedChange,
 }: CheckboxProps) {
+  const rowTabIndex = useRowControlTabIndex();
   const className = [
     'checkbox',
     filled && 'checkbox--filled',
@@ -36,7 +38,7 @@ export function Checkbox({
       aria-checked={isChecked}
       aria-label={ariaLabel}
       disabled={disabled}
-      tabIndex={tabIndex}
+      tabIndex={tabIndex ?? rowTabIndex}
       className={className}
       onClick={() => onCheckedChange?.(!isChecked)}
     >

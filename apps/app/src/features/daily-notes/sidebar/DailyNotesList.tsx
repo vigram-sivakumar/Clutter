@@ -496,7 +496,7 @@ export const DailyNotesList = forwardRef<
           }}
         >
           <DailyNote
-            rowNavigation={navigation.rowProps(entry.name)}
+            navigationId={entry.name}
             title={label.text}
             titleStyle={getPageDisplayLabelStyle(label)}
             date={entry.name}
@@ -551,7 +551,7 @@ export const DailyNotesList = forwardRef<
     });
 
   return (
-    <Section contentProps={navigation.groupProps}>
+    <Section rowNavigation={navigation}>
       {isEarlierExpanded && renderMonthSections(earlierSections)}
 
       {earlierSections.length > 0 && (

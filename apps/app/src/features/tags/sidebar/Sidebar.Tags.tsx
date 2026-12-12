@@ -340,9 +340,9 @@ export function Tags({
   });
 
   return (
-    <View contentProps={rowNavigation.groupProps}
+    <View rowNavigation={rowNavigation}
       navigation={<TagsShortcuts onRequestNewTag={onRequestNewTag} />}>
-      {renderTags(tags, options, projection, rowNavigation.rowProps)}
+      {renderTags(tags, options, projection)}
       <Dialog aria-label={confirmation.pending?.title}
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}

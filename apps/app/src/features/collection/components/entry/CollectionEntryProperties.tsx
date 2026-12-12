@@ -1,6 +1,6 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { useCollectionControlTabIndex } from '../../selection/collectionNavigation';
+import { useRowControlTabIndex } from '@shared/interaction/rowNavigation';
 import './CollectionEntryProperties.css';
 
 /**
@@ -23,7 +23,7 @@ export const CollectionEntryProperties = forwardRef<
   HTMLDivElement,
   CollectionEntryPropertiesProps
 >(function CollectionEntryProperties({ leading, children, className, onClick, role, tabIndex, ...props }, ref) {
-  const rowTabIndex = useCollectionControlTabIndex();
+  const rowTabIndex = useRowControlTabIndex();
   return (
     <div
       {...props}

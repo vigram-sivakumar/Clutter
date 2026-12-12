@@ -129,7 +129,7 @@ export function Resource({
           (menuItems ? (
             <OverflowMenu
               buttonSize="xs"
-              buttonProps={entryProps.rowNavigation ? { tabIndex: entryProps.rowNavigation.tabIndex, 'aria-label': 'More actions' } : undefined}
+              buttonProps={{ 'aria-label': 'More actions' }}
               items={menuItems}
               triggerRef={moveTrigger.triggerRef}
               open={menuOpen}

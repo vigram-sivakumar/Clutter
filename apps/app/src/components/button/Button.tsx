@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { useRowControlTabIndex } from '@shared/interaction/rowNavigation';
 import type { ReactNode, ButtonHTMLAttributes } from 'react';
 import { buttonClassName, type ButtonVariant, type ButtonSize, type ButtonInteraction } from './buttonClassName';
 
@@ -44,6 +45,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     // and a trailing icon has no side "away from" an icon, so it also
     // gets neither modifier — same as the icon-only case, it falls back
     // to the unmodified base padding.
+    const rowTabIndex = useRowControlTabIndex();
     const hasLeadingOnly = !isIconOnly && Boolean(leading) && !trailing;
     const hasTrailingOnly = !isIconOnly && Boolean(trailing) && !leading;
     const hasNoIcon = !isIconOnly && !leading && !trailing;
@@ -57,6 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={Class}
         disabled={disabled}
         {...props}
+        tabIndex={props.tabIndex ?? rowTabIndex}
       >
         <span className="button__content">
           {!isIconOnly && leading}

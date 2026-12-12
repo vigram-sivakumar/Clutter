@@ -13,7 +13,6 @@ import {
   getPageTitlePlaceholder,
 } from '@core/presentation/PageDisplayPlaceholders';
 import type { SidebarRowActions } from './FolderTree';
-import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import type { Workspace } from '@core/workspace/Workspace';
 import type { ResolveTag, ResolveWikiLink } from '@features/markdown/editor/MarkdownEditor';
 import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
@@ -21,7 +20,6 @@ import { settleMove } from './executeDrop';
 
 interface FavoriteListProps {
   items: FavoriteItem[];
-  rowNavigation?(id: string): RovingRowProps;
   workspace: Workspace;
   onOpenPage(id: string): void;
   onOpenFolder(id: string): void;
@@ -65,7 +63,6 @@ interface FavoriteListProps {
 
 export function FavoriteList({
   items,
-  rowNavigation,
   workspace,
   onOpenPage,
   onOpenFolder,
@@ -100,7 +97,7 @@ export function FavoriteList({
       return (
         <NoteEntry
           key={item.id}
-          rowNavigation={rowNavigation?.(item.id)}
+          navigationId={item.id}
           title={isEditing ? (hasGeneratedName ? '' : rawName) : projectSelectedText(item.title, { resolveWikiLink, resolveTag, resolveEmbed })}
           titlePlaceholder={isEditing && hasGeneratedName ? getPageTitlePlaceholder('note') : undefined}
           titleStyle={item.titleStyle}
@@ -163,7 +160,7 @@ export function FavoriteList({
     return (
       <FolderEntry
         key={item.id}
-        rowNavigation={rowNavigation?.(item.id)}
+        navigationId={item.id}
         title={isEditing ? (hasGeneratedName ? '' : rawName) : item.title}
         titlePlaceholder={isEditing && hasGeneratedName ? getFolderTitlePlaceholder() : undefined}
         emoji={item.emoji}

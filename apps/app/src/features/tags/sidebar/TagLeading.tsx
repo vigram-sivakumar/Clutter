@@ -7,7 +7,6 @@ interface TagLeadingProps {
   hasCaret?: boolean;
   isExpanded?: boolean;
   onExpandToggle?: () => void;
-  controlTabIndex?: number;
 }
 
 /**
@@ -22,7 +21,6 @@ export function TagLeading({
   hasCaret = true,
   isExpanded = false,
   onExpandToggle,
-  controlTabIndex,
 }: TagLeadingProps) {
   // A tag with no notes has nothing to expand into, so its caret must
   // always read as collapsed — same reasoning as FolderLeading's
@@ -37,9 +35,8 @@ export function TagLeading({
             disabled={isEmpty}
             isExpanded={visualIsExpanded}
             variant="tree"
-            tabIndex={controlTabIndex}
-            aria-label={controlTabIndex !== undefined ? (visualIsExpanded ? 'Collapse tag' : 'Expand tag') : undefined}
-            aria-expanded={controlTabIndex !== undefined ? visualIsExpanded : undefined}
+            aria-label={visualIsExpanded ? 'Collapse tag' : 'Expand tag'}
+            aria-expanded={visualIsExpanded}
             onClick={(event) => {
               event.stopPropagation();
               onExpandToggle?.();

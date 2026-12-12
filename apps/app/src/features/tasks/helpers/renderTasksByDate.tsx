@@ -1,6 +1,5 @@
 import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 import { Fragment, type PointerEvent } from 'react';
-import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { groupByTaskDueDate } from './groupByTaskDueDate';
 import './renderTasksByDate.css';
 
@@ -63,7 +62,6 @@ interface TaskRowResolvers {
 interface TaskRowOptions {
   /** Leaves the due-date label out of the row's trailing slot — for a row under a heading that already says the date. */
   readonly hideDueDate?: boolean;
-  readonly rowNavigation?: RovingRowProps;
 }
 
 // A due date is never worth showing when it's today — whichever section a
@@ -92,7 +90,6 @@ export function renderTaskRow<T extends TaskOccurrence>(
     resolveTag,
     resolveEmbed,
     hideDueDate = false,
-    rowNavigation,
   }: TaskRowCallbacks<T> & TaskRowResolvers & TaskRowOptions
 ) {
   const locked = 'sourceLocked' in task && task.sourceLocked === true;
@@ -116,7 +113,7 @@ export function renderTaskRow<T extends TaskOccurrence>(
       // just made by Duplicate, or the same line in two notes) must never
       // share a React key. See TaskOccurrence's own positional-identity note.
       key={taskRowId(task)}
-      rowNavigation={rowNavigation}
+      navigationId={taskRowId(task)}
       title={projectSelectedText(formatTaskTitle(task.text, dueDate, task.dueTime), { resolveWikiLink, resolveTag, resolveEmbed })}
       dueDate={dueDateLabel}
       isOverdue={isOverdue}
@@ -208,19 +205,17 @@ export function projectTaskSections<T extends TaskOccurrence>({
 
 export function renderTasksByDate<T extends TaskOccurrence>(
   props: RenderTasksByDateProps<T>,
-  projection = projectTaskSections(props),
-  rowNavigation?: (id: string) => RovingRowProps
+  projection = projectTaskSections(props)
 ) {
   const { workspace, onToggleGroup } = props;
   const renderList = (list: TaskList<T>) => (
     <>
       {list.tasks.map(task => renderTaskRow(task, {
         ...props, hideDueDate: list.title !== undefined,
-        rowNavigation: rowNavigation?.(taskRowId(task)),
       }))}
       {list.hiddenCount > 0 && <ShowMoreEntry hiddenCount={list.hiddenCount}
         isExpanded={list.expanded} onToggle={() => onToggleGroup?.(list.key)}
-        rowNavigation={rowNavigation?.(capRowId(list.key))} />}
+        navigationId={capRowId(list.key)} />}
     </>
   );
   return (

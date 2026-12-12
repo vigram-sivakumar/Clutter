@@ -1,5 +1,4 @@
 import { Entry } from './Entry';
-import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { AppIcon } from '@shared/icon';
 import './ShowMoreEntry.css';
 
@@ -12,7 +11,7 @@ export interface ShowMoreEntryProps {
   readonly level?: number;
   /** Marks the row as a drag-hover target (`data-cap-key`) — set only by a list that reveals itself during a drag. */
   readonly capKey?: string;
-  readonly rowNavigation?: RovingRowProps;
+  readonly navigationId?: string;
 }
 
 /**
@@ -20,12 +19,12 @@ export interface ShowMoreEntryProps {
  * horizontal three-dots icon. A plain Entry — normal row size, tertiary foreground — shared by every sidebar list that caps
  * its rows (Tasks groups, Notes folders).
  */
-export function ShowMoreEntry({ hiddenCount, isExpanded, onToggle, level, capKey, rowNavigation }: ShowMoreEntryProps) {
+export function ShowMoreEntry({ hiddenCount, isExpanded, onToggle, level, capKey, navigationId }: ShowMoreEntryProps) {
   return (
     <Entry
       className="show-more-entry"
       data-cap-key={capKey}
-      rowNavigation={rowNavigation}
+      navigationId={navigationId}
       level={level}
       leading={<AppIcon icon="moreHorizontal" />}
       onClick={onToggle}

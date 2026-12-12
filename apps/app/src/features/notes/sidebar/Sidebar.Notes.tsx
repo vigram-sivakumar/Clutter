@@ -520,9 +520,9 @@ export function Notes({
         // for where the sidebar will want it again.
         title="Folders"
         headerRef={foldersHeaderRef}
+        rowNavigation={treeNavigation}
         contentProps={{
           ...selection.scopeProps,
-          ...treeNavigation.groupProps,
           onKeyDown: (event) => {
             selection.scopeProps.onKeyDown(event);
             treeNavigation.groupProps.onKeyDown(event);
@@ -586,7 +586,6 @@ export function Notes({
       >
         <FolderTree
           projection={tree}
-          rowNavigation={treeNavigation.rowProps}
           membershipSelector={membershipSelector}
           workspace={workspace}
           parentId={null}
@@ -635,7 +634,7 @@ export function Notes({
         />}>
       <FavoritesSection
         isEmpty={favoriteItems.length === 0}
-        contentProps={favoriteNavigation.groupProps}
+        rowNavigation={favoriteNavigation}
         headerRef={favoritesHeaderRef}
         title={getSystemLocationPresentation('favorites').label}
         isCollapsible
@@ -645,7 +644,6 @@ export function Notes({
       >
         <FavoriteList
           items={favoriteItems}
-          rowNavigation={favoriteNavigation.rowProps}
           workspace={workspace}
           resolveWikiLink={resolveWikiLink}
           resolveTag={resolveTag}

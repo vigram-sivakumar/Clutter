@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { useNavigationRow } from '@shared/interaction/rowNavigation';
 import { useRovingNavigation, type RovingRowProps } from '@shared/interaction/useRovingNavigation';
 import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import type { ItemSelection } from '@components/selection/useItemSelection';
@@ -6,11 +6,6 @@ import type { ItemSelection } from '@components/selection/useItemSelection';
 /** Creation is reachable, but is not a selectable resource identity. */
 export const COLLECTION_CREATE_ID = 'create';
 export const collectionNavigationId = (id: string) => 'item:' + id;
-
-const NavigationContext = createContext<((id: string) => RovingRowProps) | undefined>(undefined);
-const ControlTabIndexContext = createContext<0 | -1 | undefined>(undefined);
-export const CollectionNavigationProvider = NavigationContext.Provider;
-export const useCollectionControlTabIndex = () => useContext(ControlTabIndexContext);
 
 /** The actual PageBody composes navigation with selection only when that
  * surface supports it. Tasks use the same real-focus owner without a
@@ -35,14 +30,8 @@ export function useCollectionNavigation(ids: readonly string[], selectedId: stri
 /** Only opted-in activatable outer rows participate; table name cells
  * inherit the outer row's controls, not another navigation identity. */
 export function useCollectionRowNavigation(id: string | undefined, interactive: boolean) {
-  const resolve = useContext(NavigationContext);
-  const row = id !== undefined && interactive ? resolve?.(id) : undefined;
+  const row = useNavigationRow(interactive ? id : undefined);
   return row?.id !== undefined ? row : undefined;
-}
-
-export function CollectionRowControls({ row, children }: { row?: RovingRowProps; children: ReactNode }) {
-  const inherited = useCollectionControlTabIndex();
-  return <ControlTabIndexContext.Provider value={row?.tabIndex ?? inherited}>{children}</ControlTabIndexContext.Provider>;
 }
 
 export function collectionRowAttributes(row?: RovingRowProps) {

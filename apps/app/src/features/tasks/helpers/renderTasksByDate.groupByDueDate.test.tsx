@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { projectTaskSections, renderTasksByDate } from './renderTasksByDate';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { NavigationRows } from '@shared/interaction/rowNavigation';
 import { formatTaskDueDate, formatTaskDueDateLong } from './formatTaskDueDate';
 import type { TaskExpansionKey } from './groupTasks';
 import { Workspace } from '@core/workspace/Workspace';
@@ -269,7 +270,7 @@ describe('sidebar task projection and real row navigation', () => {
     const projection = projectTaskSections(options);
     const props = { ...options, onToggleComplete: vi.fn(), onOpenTask: vi.fn(),
       onChangeDueDate: vi.fn(), onDuplicateTask: vi.fn(), onDeleteTask: vi.fn() };
-    const { container } = render(<>{renderTasksByDate(props, projection, id => ({ id, tabIndex: -1 }))}</>);
+    const { container } = render(<NavigationRows value={id => ({ id, tabIndex: -1 })}>{renderTasksByDate(props, projection)}</NavigationRows>);
     const rendered = [...container.querySelectorAll<HTMLElement>('[data-roving-navigation-item]')]
       .map(row => row.dataset.rovingNavigationItem);
     expect(rendered).toEqual(projection.ids);
@@ -290,7 +291,7 @@ describe('sidebar task projection and real row navigation', () => {
         onToggleGroup: (key: TaskExpansionKey) => setExpanded(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key]) };
       const projection = projectTaskSections(props);
       const navigation = useRovingNavigation(projection.ids, '', 'vertical', { rowControls: true });
-      return <div {...navigation.groupProps}>{renderTasksByDate(props, projection, navigation.rowProps)}</div>;
+      return <div {...navigation.groupProps}><NavigationRows value={navigation.rowProps}>{renderTasksByDate(props, projection)}</NavigationRows></div>;
     }
     const { container, getByText } = render(<Host />);
     const row = (label: string) => getByText(label).closest<HTMLElement>('[data-roving-navigation-item]')!;

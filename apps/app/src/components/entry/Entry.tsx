@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import type { RovingRowProps } from '@shared/interaction/useRovingNavigation';
+import { RowControls, useNavigationRow } from '@shared/interaction/rowNavigation';
 import {
   EntryMenuContext,
   RowContextMenuEnabledContext,
@@ -49,8 +49,8 @@ export interface EntryProps extends HTMLAttributes<HTMLDivElement> {
   disabled?: boolean;
 
   level?: number;
-  /** Opt-in composite row: the surface supplies one identity and sequential policy for the row and its controls. */
-  rowNavigation?: RovingRowProps;
+  /** Stable identity when used inside a row-navigation scope. */
+  navigationId?: string;
 
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
 
@@ -75,7 +75,7 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
     className,
     role,
     tabIndex,
-    rowNavigation,
+    navigationId,
     style,
     onContextMenu,
     ...props
@@ -86,6 +86,7 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
   // Enter / Space on the row itself (a role="button" <div> has no native
   // activation), ignoring clicks that land on a nested control (the caret
   // button, the actions) and never firing while disabled.
+  const rowNavigation = useNavigationRow(navigationId);
   const activation = buildActivationProps<HTMLDivElement>({
     onActivate: onClick,
     disabled,
@@ -144,6 +145,7 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
 
   return (
     <EntryMenuContext.Provider value={menuApi}>
+      <RowControls row={rowNavigation}>
       <div
         {...props}
         {...(rowNavigation ? {
@@ -186,6 +188,7 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
           </div>
         )}
       </div>
+      </RowControls>
     </EntryMenuContext.Provider>
   );
 });
