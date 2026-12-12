@@ -102,6 +102,18 @@ describe('Sidebar view tab semantics', () => {
   });
 });
 
+/** The background remains mounted but inert; jsdom's role query does
+ * not implement the native inert accessibility exclusion. Scope to the
+ * actual active viewer and assert the background boundary separately. */
+function viewerMoreActions(): HTMLElement {
+  const viewer = screen.getByRole('dialog');
+  expect(viewer).toHaveAttribute('aria-modal', 'true');
+  expect(screen.getByTestId('sidebar').closest('[inert]')).not.toBeNull();
+  const trigger = within(viewer).getByRole('button', { name: 'More actions' });
+  expect(trigger.closest('[inert]')).toBeNull();
+  return trigger;
+}
+
 describe('Sidebar: opening a local resource image shows ImageOverlay More Actions', () => {
   it('clicking an image resource row opens ImageOverlay with the More Actions control (resourceId wired directly, no resolution step needed)', () => {
     const resource = makeResource();
@@ -113,7 +125,7 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
     fireEvent.click(row);
 
     expect(document.querySelector('.image-overlay__img')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
+    expect(viewerMoreActions()).toBeInTheDocument();
   });
 
   it('opens the exact same Resource menu the Sidebar row\'s own overflow menu shows — Move to…, Reveal in Finder, Copy path, Archive, no Rename (the canonical asset actions reused, not a second menu implementation)', () => {
@@ -123,7 +135,7 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
     switchToNotesTab();
 
     fireEvent.click(screen.getByText('photo'));
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(viewerMoreActions());
 
     expect(screen.getByText('Move to…')).toBeInTheDocument();
     expect(screen.getByText('Reveal in Finder')).toBeInTheDocument();
@@ -139,7 +151,7 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
     switchToNotesTab();
 
     fireEvent.click(screen.getByText('photo'));
-    const trigger = screen.getByRole('button', { name: 'More actions' });
+    const trigger = viewerMoreActions();
     trigger.focus();
     fireEvent.keyDown(trigger, { key: 'Enter' });
     fireEvent.click(trigger);
@@ -167,7 +179,7 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
     switchToNotesTab();
 
     fireEvent.click(screen.getByText('photo'));
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(viewerMoreActions());
     fireEvent.click(screen.getByText('Move to archive'));
 
     expect(archiveSpy).toHaveBeenCalledWith('resource-1');
@@ -216,7 +228,7 @@ describe('Sidebar: opening a local resource pdf shows PdfOverlay, not ImageOverl
     fireEvent.click(screen.getByText('contract'));
 
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    const moreActions = screen.getByRole('button', { name: 'More actions' });
+    const moreActions = viewerMoreActions();
     expect(moreActions).toBeInTheDocument();
 
     fireEvent.click(moreActions);

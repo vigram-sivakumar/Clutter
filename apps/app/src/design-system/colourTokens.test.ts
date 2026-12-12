@@ -256,7 +256,7 @@ describe('shared border colour contract', () => {
     const base = read('design-system/styles/base.css');
     expect(base).toMatch(/button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
     expect(base).toMatch(/button\.clutter-interactive:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button\.clutter-interactive:focus\s*\{[^}]*outline:\s*2px solid var\(--border-strong\);[^}]*outline-offset:\s*2px;/);
-    expect(read('components/entry/Entry.css')).toMatch(/\.entry:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.entry:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*-2px;/);
+    expect(read('components/entry/Entry.css')).toMatch(/\.entry:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.entry:focus,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.entry\[data-entry-row-navigation\]:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*-2px;/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--inside\s*\{[^}]*border:\s*1\.5px solid var\(--border-accent\)/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--insert\s*\{[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\)/);
     for (const path of ['features/collection/selection/marquee.css', 'features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css']) {
@@ -958,10 +958,15 @@ describe('component-local overlay scrim contract', () => {
     expect(css).toMatch(/\.overlay__backdrop--tinted\.overlay__backdrop--scrim-strong\s*\{\s*background:\s*var\(--overlay-scrim-strong\);\s*\}/);
   });
 
-  it('keeps the theme ancestor above body-portalled overlays, including startup', () => {
+  it('keeps the theme ancestor above body and owner-scoped overlays, including startup', () => {
     expect(readFileSync(join(src, 'design-system/useTheme.ts'), 'utf8')).toMatch(/const root = document\.documentElement;[\s\S]*?root\.setAttribute\('data-theme', theme\)/);
     expect(readFileSync(join(src, '../index.html'), 'utf8')).toContain("document.documentElement.setAttribute('data-theme', theme)");
-    expect(readFileSync(join(src, 'components/overlay/Overlay.tsx'), 'utf8')).toMatch(/createPortal\([\s\S]*document\.body\s*\)/);
+    const overlay = readFileSync(join(src, 'components/overlay/Overlay.tsx'), 'utf8');
+    // The root theme also covers owner-scoped child portals inside a
+    // body-mounted modal. Preserve both actual portal destinations.
+    expect(overlay).toContain('setOpening({ target: document.body })');
+    expect(overlay).toContain('target: outlet?.isConnected && origin && outlet.contains(origin) ? outlet : document.body');
+    expect(overlay).toMatch(/createPortal\([\s\S]*,\s*portalTarget\s*\)/);
   });
 });
 
