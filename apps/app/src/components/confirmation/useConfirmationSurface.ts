@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { captureActiveOverlayReturnTarget } from '@components/overlay/hooks/useEscape';
 
 export interface ConfirmationRequest {
   readonly title: string;
@@ -25,10 +26,15 @@ export interface ConfirmationRequest {
  */
 export function useConfirmationSurface() {
   const [pending, setPending] = useState<ConfirmationRequest | null>(null);
+  // Capture before the command menu unmounts. This is a retained target,
+  // not a DOM-attached ref: it can still identify a removed opener at close.
+  const returnTarget = useRef<HTMLElement | null>(null);
 
   return {
     pending,
+    returnFocusRef: returnTarget.current ? returnTarget : undefined,
     request(request: ConfirmationRequest): void {
+      returnTarget.current = captureActiveOverlayReturnTarget();
       setPending(request);
     },
     cancel(): void {

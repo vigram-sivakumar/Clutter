@@ -3817,6 +3817,7 @@ export function PageHost({
       <Dialog aria-label={propertiesConfirmation.pending?.title}
         open={propertiesConfirmation.pending !== null}
         onClose={propertiesConfirmation.cancel}
+        returnFocusRef={propertiesConfirmation.returnFocusRef}
         size="medium"
       >
         {propertiesConfirmation.pending && (

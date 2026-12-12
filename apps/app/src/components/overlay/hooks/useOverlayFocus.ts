@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { captureRovingFocusPosition, rovingRecoveryCandidates, type RovingFocusPosition } from '@shared/interaction/focusNavigation';
 import { getLastInputModality, trackInputModality, type InputModality } from '@shared/interaction/inputModality';
 
 interface UseOverlayFocusOptions {
@@ -10,6 +11,8 @@ interface UseOverlayFocusOptions {
   mayRestoreFocus?: (target: HTMLElement) => boolean;
   repairRemainingFocus?: () => void;
   returnFocusRef?: RefObject<HTMLElement>;
+  /** An implicit geometry anchor may be unmounted. Unlike an explicit null return ref, that is not an opt-out. */
+  implicitAnchorReturn?: boolean;
   /**
    * Set `.current = true` right before the state change that closes the
    * overlay, to skip *this one* restoration — the escape hatch for a menu
@@ -33,6 +36,7 @@ export function useOverlayFocus({
   mayRestoreFocus,
   repairRemainingFocus,
   returnFocusRef,
+  implicitAnchorReturn = false,
   suppressReturnFocusRef,
 }: UseOverlayFocusOptions) {
   const wasOpen = useRef(open);
@@ -41,12 +45,16 @@ export function useOverlayFocus({
   // its trigger when it closes, so no keyboard-style focus ring is drawn around a button the user only clicked.
   const openedByRef = useRef<InputModality>('keyboard');
   const openingFocusRef = useRef<Element | null>(null);
-  const latest = useRef({ modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, suppressReturnFocusRef });
-  latest.current = { modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, suppressReturnFocusRef };
+  const openingReturn = useRef<{ target: HTMLElement; position?: RovingFocusPosition } | undefined>(undefined);
+  const latest = useRef({ modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, implicitAnchorReturn, suppressReturnFocusRef });
+  latest.current = { modal, portalRef, mayRestoreFocus, repairRemainingFocus, returnFocusRef, implicitAnchorReturn, suppressReturnFocusRef };
   useLayoutEffect(() => {
     if (open) {
       openedByRef.current = getLastInputModality();
       openingFocusRef.current = document.activeElement;
+      const target = returnFocusRef ? returnFocusRef.current
+        : modal && openingFocusRef.current instanceof HTMLElement ? openingFocusRef.current : null;
+      openingReturn.current = target ? { target, position: captureRovingFocusPosition(target) } : undefined;
     }
   }, [open]);
 
@@ -56,6 +64,7 @@ export function useOverlayFocus({
     const options = latest.current;
     if (options.suppressReturnFocusRef?.current) {
       options.suppressReturnFocusRef.current = false;
+      openingReturn.current = undefined;
       return;
     }
     const opening = openingFocusRef.current;
@@ -63,17 +72,37 @@ export function useOverlayFocus({
       ? options.returnFocusRef.current
       : options.modal && opening instanceof HTMLElement ? opening : null;
     const keyboardInteraction = openedByRef.current === 'keyboard' && getLastInputModality() === 'keyboard';
-    const isTextEntry = target?.matches('input, textarea, [contenteditable="true"]') ?? false;
     // Modal keyboard navigation may begin after pointer opening. Restore
     // on keyboard close for modals; retain anchored overlay modality rules.
-    if (target && isFocusAvailable(target) && (keyboardInteraction || isTextEntry ||
-        (options.modal && getLastInputModality() === 'keyboard')) &&
-        (options.mayRestoreFocus?.(target) ?? true)) {
-      const doc = target.ownerDocument;
-      const active = doc.activeElement;
-      const newerOwner = active !== null && active !== doc.body &&
-        active !== doc.documentElement && active !== opening;
-      if (active !== target && !newerOwner) target.focus({ preventScroll: true });
+    const captured = openingReturn.current;
+    openingReturn.current = undefined;
+    // Explicit null means intentional no return. Only the implicit anchor
+    // can disappear with its host ref during a structural unmount.
+    const removedAnchor = !target && options.implicitAnchorReturn &&
+      captured && !captured.target.isConnected ? captured.target : null;
+    const origin = target ?? removedAnchor;
+    // Preserve pointer-close return to a live text input, not to unrelated rows.
+    const isTextEntry = !!target && isFocusAvailable(target) && target.matches('input, textarea, [contenteditable="true"]');
+    if (origin && (keyboardInteraction || isTextEntry ||
+        (options.modal && getLastInputModality() === 'keyboard'))) {
+      const doc = origin.ownerDocument;
+      const canTransfer = () => {
+        const active = doc.activeElement;
+        return active === null || active === doc.body ||
+          active === doc.documentElement || active === opening;
+      };
+      const position = captured?.target === origin ? captured.position : undefined;
+      const candidates = [
+        origin,
+        ...(position ? rovingRecoveryCandidates(position.root, position.id, position.ids) : []),
+      ];
+      for (const candidate of candidates) {
+        if (doc.activeElement === candidate && isFocusAvailable(candidate)) break;
+        if (!canTransfer()) break;
+        if (!isFocusAvailable(candidate) || !(options.mayRestoreFocus?.(candidate) ?? true)) continue;
+        candidate.focus({ preventScroll: true });
+        if (doc.activeElement === candidate) break;
+      }
     }
     options.repairRemainingFocus?.();
   });

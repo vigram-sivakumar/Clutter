@@ -4,7 +4,7 @@ import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import {
   activeModal, blocksBackgroundEscape, close, completeOpening, contains,
   hasModalOverlay, hasOpenOverlay, inModalFamily, interactionLayers,
-  mayRestoreOverlayFocus, origin, ownedElements, parentPortal, portal,
+  mayRestoreOverlayFocus, menuExitChain, origin, ownedElements,
   reconcileModalBackground, registerLayer, surface, topOverlay, unregisterLayer,
   type OpenOverlay, type OverlayInteractionOptions,
 } from '../overlayLayers';
@@ -16,7 +16,7 @@ import {
 
 // The existing public overlay interaction entry point. Consumers must not
 // register another dispatcher or reach into the internal layer registry.
-export { captureOverlayOrigin, hasModalOverlay, hasOpenOverlay,
+export { captureOverlayOrigin, captureActiveOverlayReturnTarget, hasModalOverlay, hasOpenOverlay,
   mayRestoreOverlayFocus, ownsOverlayBackdrop } from '../overlayLayers';
 export { repairRemainingModalFocus } from '../overlayLayerFocus';
 
@@ -93,19 +93,8 @@ function onKeyCapture(event: KeyboardEvent): void {
 }
 
 function exitMenuChain(entry: OpenOverlay, event: KeyboardEvent): void {
-  const chain = [entry];
-  let root = entry;
-  const layers = interactionLayers();
-  for (let i = layers.indexOf(entry) - 1; i >= 0; i--) {
-    const parent = layers[i]!;
-    const owner = parentPortal(root);
-    const parentSurface = surface(parent);
-    if (parent.options().modal || !parent.options().dismissible || !owner ||
-        portal(parent) !== owner || !parentSurface ||
-        !ownedElements(parentSurface, '[role="menu"]').length) break;
-    chain.push(parent);
-    root = parent;
-  }
+  const chain = menuExitChain(entry);
+  const root = chain[chain.length - 1]!;
   // Coordinate-only context anchors may have an explicit return target.
   const anchor = root.options().returnFocusRef?.current ?? origin(root.options());
   const modal = activeModal();

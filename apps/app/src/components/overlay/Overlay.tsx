@@ -118,6 +118,7 @@ export function Overlay(props: OverlayProps) {
     mayRestoreFocus: mayRestoreOverlayFocus,
     repairRemainingFocus: repairRemainingModalFocus,
     returnFocusRef: focusRestoreRef,
+    implicitAnchorReturn: !isCentered && returnFocusRef === undefined,
     suppressReturnFocusRef,
   });
 

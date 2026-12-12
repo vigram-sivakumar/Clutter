@@ -653,6 +653,7 @@ export function Notes({
       <Dialog aria-label={confirmation.pending?.title}
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}
+        returnFocusRef={confirmation.returnFocusRef}
         size="medium"
       >
         {confirmation.pending && (

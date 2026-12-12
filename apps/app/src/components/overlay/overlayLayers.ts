@@ -238,6 +238,38 @@ export function layerForTarget(target: EventTarget | null): OpenOverlay | undefi
   return openOverlays.find(entry => contains(entry, target));
 }
 
+/** A submenu chain closes as one menu interaction. Never cross a modal
+ * or an independent layer. Used by Tab exit and successor confirmation. */
+export function menuExitChain(entry: OpenOverlay): OpenOverlay[] {
+  const chain = [entry];
+  let root = entry;
+  const layers = interactionLayers();
+  for (let i = layers.indexOf(entry) - 1; i >= 0; i--) {
+    const parent = layers[i]!;
+    const owner = parentPortal(root);
+    const parentSurface = surface(parent);
+    if (parent.options().modal || !parent.options().dismissible || !owner ||
+        portal(parent) !== owner || !parentSurface ||
+        !ownedElements(parentSurface, '[role="menu"]').length) break;
+    chain.push(parent);
+    root = parent;
+  }
+  return chain;
+}
+
+/** Capture a command menu's actual return control before the entire
+ * menu interaction closes. Direct/modal requests keep their old policy. */
+export function captureActiveOverlayReturnTarget(): HTMLElement | null {
+  const entry = layerForTarget(document.activeElement);
+  if (!entry || entry.options().modal || !interactionLayers().includes(entry)) return null;
+  const menuSurface = surface(entry);
+  if (!menuSurface || !ownedElements(menuSurface, '[role="menu"]').length) return null;
+  const chain = menuExitChain(entry);
+  const options = chain[chain.length - 1]!.options();
+  const target = options.returnFocusRef ? options.returnFocusRef.current : origin(options);
+  return target?.isConnected && target.getAttribute('aria-hidden') !== 'true' ? target : null;
+}
+
 export function isRegisteredPortal(node: HTMLElement): boolean {
   return openOverlays.some(entry => portal(entry) === node);
 }

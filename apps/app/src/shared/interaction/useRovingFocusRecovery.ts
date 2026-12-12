@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
 import { isFocusAvailable } from './focusAvailability';
-import { classifyFocusChange, focusNeighbours, hasFocusHandoff, observeFocusChanges, ownedRovingRow, rovingItems } from './focusNavigation';
+import { classifyFocusChange, hasFocusHandoff, observeFocusChanges, ownedRovingRow, rovingItems, rovingRecoveryCandidates } from './focusNavigation';
 
 export interface RovingFocusRecoveryOptions {
   /** The surface's existing interaction owner decides whether local recovery is eligible. */
@@ -50,12 +50,10 @@ export function useRovingFocusRecovery(options?: RovingFocusRecoveryOptions) {
       stop();
       return;
     }
-    const items = rovingItems(root);
-    const byId = new Map(items.map(item => [item.dataset.rovingNavigationItem!, item]));
     const candidates = [
       ...(change === 'moved' ? [target] : []),
-      ...(id === undefined ? [] : [byId.get(id), ...focusNeighbours(current.ids, id).map(neighbour => byId.get(neighbour))]),
-      items[0], root, latest.current.fallback?.(),
+      ...rovingRecoveryCandidates(root, id, current.ids),
+      latest.current.fallback?.(),
     ];
     // A successful focus event arms a new snapshot. Do not leave the old
     // observer running during focus transfer, even if no target survives.

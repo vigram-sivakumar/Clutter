@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 
 import { useRef, useState } from 'react';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { Entry } from '@components/entry/Entry';
+import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';
+import { Confirmation } from '@components/confirmation/Confirmation';
+import { Overlay } from '@components/overlay/Overlay';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppIcon } from '@shared/icon';
@@ -324,6 +330,157 @@ describe('OverflowMenu', () => {
     expect(document.activeElement).toBe(confirm);
     fireEvent.keyDown(confirm, { key: 'Escape' });
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('respects an intentionally cleared explicit return ref even in a roving scope', async () => {
+    function ExplicitReturn() {
+      const [open, setOpen] = useState(false);
+      const [present, setPresent] = useState(true);
+      const anchor = useRef<HTMLButtonElement>(null);
+      const target = useRef<HTMLElement | null>(null);
+      const nav = useRovingNavigation(present ? ['a', 'b'] : ['b'], 'a');
+      return <div {...nav.groupProps}>
+        {present && <button ref={anchor} {...nav.itemProps('a')} onClick={() => {
+          target.current = anchor.current;
+          setOpen(true);
+        }}>First</button>}
+        <button {...nav.itemProps('b')}>Second</button>
+        <Overlay open={open} anchorRef={anchor} returnFocusRef={target} onClose={() => setOpen(false)}>
+          <button autoFocus onClick={() => {
+            target.current = null;
+            setPresent(false);
+            setOpen(false);
+          }}>Finish</button>
+        </Overlay>
+      </div>;
+    }
+    render(<ExplicitReturn />);
+    const first = screen.getByText('First');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Enter' });
+    fireEvent.click(first);
+    fireEvent.click(screen.getByText('Finish'));
+    await waitFor(() => expect(screen.queryByText('First')).toBeNull());
+    expect(document.body).toHaveFocus();
+  });
+
+  describe('return focus when the original control disappears', () => {
+    function RecoveringRows({ mode }: { mode: 'remove' | 'hide-control' | 'confirm' | 'confirm-submenu' | 'handoff' | 'suppress' }) {
+      const [ids, setIds] = useState(['A', 'B', 'C']);
+      const [hiddenControl, setHiddenControl] = useState<string>();
+      const [open, setOpen] = useState<string | null>(null);
+      const [handoff, setHandoff] = useState(false);
+      const confirmation = useConfirmationSurface();
+      const navigation = useRovingNavigation(ids, 'A', 'vertical', {
+        rowControls: true, recoverFocus: { enabled: () => !hasModalOverlay() },
+      });
+      const remove = (id: string) => setIds(previous => previous.filter(item => item !== id));
+      return <>
+        <div {...navigation.groupProps} aria-label="Rows">
+          {ids.map(id => <Entry key={id} rowNavigation={navigation.rowProps(id)}
+            forceHover={open === id}
+            onClick={() => {}} actions={hiddenControl !== id && <OverflowMenu
+              items={mode === 'confirm-submenu'
+                ? [{ id: 'options', label: 'Options', submenu: [{ id: 'remove', label: 'Remove row' }] }]
+                : [{ id: 'remove', label: 'Remove row', opensInlineEdit: mode === 'suppress' }]}
+              open={open === id} onOpenChange={value => setOpen(value ? id : null)}
+              buttonProps={{ tabIndex: navigation.rowProps(id).tabIndex, 'aria-label': 'More ' + id }}
+              onSelect={() => {
+                if (mode === 'confirm' || mode === 'confirm-submenu') {
+                  confirmation.request({ title: 'Confirm removal', confirmLabel: 'Remove', onConfirm: () => remove(id) });
+                } else if (mode === 'hide-control') setHiddenControl(id);
+                else {
+                  if (mode === 'handoff') setHandoff(true);
+                  remove(id);
+                }
+              }}
+            />}>{id}</Entry>)}
+        </div>
+        {handoff && <input autoFocus aria-label="New owner" />}
+        <Dialog open={confirmation.pending !== null} onClose={confirmation.cancel}
+          returnFocusRef={confirmation.returnFocusRef}>
+          {confirmation.pending && <Confirmation title={confirmation.pending.title}
+            confirmLabel={confirmation.pending.confirmLabel} onConfirm={confirmation.confirm}
+            onCancel={confirmation.cancel} />}
+        </Dialog>
+      </>;
+    }
+
+    function openRow(id: string) {
+      const row = screen.getByText(id).closest<HTMLElement>('.entry')!;
+      const trigger = row.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+      act(() => row.focus());
+      act(() => trigger.focus());
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
+      const menu = screen.getByRole('menu');
+      expect(menu).toHaveFocus();
+      return menu;
+    }
+
+    it('uses next, then previous, then the existing container when rows unmount with their menus', async () => {
+      render(<RecoveringRows mode="remove" />);
+      fireEvent.keyDown(openRow('B'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByText('C').closest('.entry')).toHaveFocus());
+      fireEvent.keyDown(openRow('C'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByText('A').closest('.entry')).toHaveFocus());
+      fireEvent.keyDown(openRow('A'), { key: 'Enter' });
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', 'Rows'));
+    });
+
+    it('returns to the surviving row when only the trigger disappears', async () => {
+      render(<RecoveringRows mode="hide-control" />);
+      fireEvent.keyDown(openRow('B'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByText('B').closest('.entry')).toHaveFocus());
+    });
+
+    it('retains the origin through a confirmation and recovers if the confirmed operation removes it', async () => {
+      render(<RecoveringRows mode="confirm" />);
+      fireEvent.keyDown(openRow('B'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'More B' })).toHaveFocus());
+      fireEvent.keyDown(openRow('B'), { key: 'Enter' });
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByText('C').closest('.entry')).toHaveFocus());
+    });
+
+    it('retains the root trigger through a submenu confirmation', async () => {
+      render(<RecoveringRows mode="confirm-submenu" />);
+      const menu = openRow('B');
+      fireEvent.keyDown(menu, { key: 'ArrowRight' });
+      const menus = screen.getAllByRole('menu');
+      expect(menus).toHaveLength(2);
+      const child = menus.find(item => item !== menu)!;
+      fireEvent.keyDown(child, { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'More B' })).toHaveFocus());
+    });
+
+    it('does not recover a removed pointer-only opener', async () => {
+      render(<RecoveringRows mode="remove" />);
+      const trigger = screen.getByRole('button', { name: 'More A' });
+      fireEvent.pointerDown(trigger);
+      fireEvent.click(trigger);
+      const action = screen.getByRole('menuitem', { name: 'Remove row' });
+      fireEvent.pointerDown(action);
+      fireEvent.click(action);
+      await waitFor(() => expect(screen.queryByText('A')).toBeNull());
+      await act(async () => { await Promise.resolve(); });
+      expect(document.body).toHaveFocus();
+    });
+
+    it('never takes focus from an intentional successor or suppressed return', async () => {
+      const view = render(<RecoveringRows mode="handoff" />);
+      fireEvent.keyDown(openRow('B'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'New owner' })).toHaveFocus());
+      view.unmount();
+      render(<RecoveringRows mode="suppress" />);
+      fireEvent.keyDown(openRow('B'), { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByText('B')).toBeNull());
+      await waitFor(() => expect(document.body).toHaveFocus());
+    });
   });
 
   describe('submenu', () => {

@@ -202,7 +202,7 @@ export function ResourceMenuDialogs({
       <Dialog aria-label={confirmation.pending?.title}
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}
-        returnFocusRef={returnFocusRef ?? anchorRef}
+        returnFocusRef={returnFocusRef ?? confirmation.returnFocusRef ?? anchorRef}
         size="medium"
       >
         {confirmation.pending && (

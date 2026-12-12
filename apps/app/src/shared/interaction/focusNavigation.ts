@@ -43,6 +43,37 @@ export function focusNeighbours<T>(items: readonly T[], current: T): T[] {
   return [...items.slice(index + 1), ...items.slice(0, index).reverse()];
 }
 
+/** Opening identity/order survives unmount of a row or one of its controls. */
+export interface RovingFocusPosition {
+  readonly root: HTMLElement;
+  readonly id: string;
+  readonly ids: readonly string[];
+}
+
+export function captureRovingFocusPosition(target: HTMLElement): RovingFocusPosition | undefined {
+  const root = target.closest<HTMLElement>(GROUP);
+  if (!root) return undefined;
+  const row = ownedRovingRow(root, target);
+  const id = row?.dataset.rovingNavigationItem;
+  if (!id) return undefined;
+  return { root, id, ids: rovingItems(root).map(item => item.dataset.rovingNavigationItem!) };
+}
+
+/** Shared stable-identity successor order for actual focus loss and overlay return.
+ * The caller owns when focus may be transferred and any external fallback. */
+export function rovingRecoveryCandidates(root: HTMLElement, id: string | undefined,
+  previousIds: readonly string[]): HTMLElement[] {
+  if (!isFocusAvailable(root)) return [];
+  const items = rovingItems(root);
+  const byId = new Map(items.map(item => [item.dataset.rovingNavigationItem!, item]));
+  const ordered = id === undefined ? [] : [id, ...focusNeighbours(previousIds, id)];
+  return [...new Set([
+    ...ordered.map(key => byId.get(key)).filter((item): item is HTMLElement => item !== undefined),
+    ...items.slice(0, 1),
+    ...(root.hasAttribute('tabindex') ? [root] : []),
+  ])];
+}
+
 /** A real-focus composite can recover to its other rows (including
  * tabindex=-1) before leaving the group for ordinary sequential controls.
  * The caller retains interaction ownership and validates candidates again
