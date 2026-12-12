@@ -126,7 +126,7 @@ describe('Entry: mouse click behavior is unchanged', () => {
   });
 });
 
-// Entry is layout-only: it clips its children but does not truncate them. Single-line truncation is
+// Entry's content slot clips its children but does not truncate them. Single-line truncation is
 // opted into per text element with the global `.truncate` utility (utilities.css), so a consumer that
 // needs multiline text (a wrapping or line-clamped body) is not fighting an implicit descendant rule.
 // jsdom computes no real layout, so this is CSS-source-only, matching the convention
@@ -145,6 +145,18 @@ describe('Entry.css — truncation is explicit, not implicit', () => {
 
     expect(rule).toMatch(/min-width\s*:\s*0\s*;/);
     expect(rule).toMatch(/overflow\s*:\s*hidden\s*;/);
+  });
+
+  it('does not clip leading or trailing control rings, and clips actions only while collapsed', () => {
+    const slots = cssWithoutComments.match(/\.entry__leading,\s*\.entry__trailing\s*\{([^}]*)\}/)?.[1] ?? '';
+    const restingActions = cssWithoutComments.match(/\.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
+    const revealedActions = cssWithoutComments.match(/\.entry-force-hover:has\(\.entry__actions\) \.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
+    const focusedActions = cssWithoutComments.match(/\.entry:focus-within \.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
+
+    expect(slots).toMatch(/overflow:\s*visible;/);
+    expect(restingActions).toMatch(/overflow:\s*hidden;/);
+    expect(revealedActions).toMatch(/overflow:\s*visible;/);
+    expect(focusedActions).toMatch(/overflow:\s*visible;/);
   });
 
   it('keeps ordinary header and row actions reachable at rest and reveals nested focus', () => {

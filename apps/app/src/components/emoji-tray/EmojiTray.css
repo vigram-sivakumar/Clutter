@@ -59,6 +59,14 @@
   cursor: pointer;
 }
 
+.emoji-tray__item:focus-visible,
+:where(html[data-overlay-input='keyboard'] .overlay) .emoji-tray__item:focus {
+  /* The dense scroll grid has 2px gaps. Keep the shared 2px ring inside
+     each button so it neither overlaps adjacent emoji nor clips at the
+     scrollport's first/last visible row. */
+  outline-offset: -2px;
+}
+
 .emoji-tray__item:hover {
   background: var(--surface-hover);
 }
