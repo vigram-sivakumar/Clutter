@@ -663,6 +663,14 @@ describe('shared horizontal rule and embed surface contract', () => {
 
 
 describe('shared pill surface contract', () => {
+  it('uses the standard keyboard outline only on interactive pills and keeps read-only pill lists unclipped', () => {
+    const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
+    const properties = readFileSync(join(src, 'components/property-list/PropertyList.css'), 'utf8');
+    expect(pill).toContain(".pill[role='button']:focus-visible,\n:where(html[data-overlay-input='keyboard'] .overlay) .pill[role='button']:focus {\n  outline: 2px solid var(--border-accent);\n  outline-offset: 2px;\n}");
+    expect(properties).toContain('.property-list__value .entry__content > span:has(> .pill-list) {\n  overflow: visible;\n}');
+    expect(pill).toMatch(/\.pill__label\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+  });
+
   it('removes the global pill surface alias and keeps the remaining state variable local to Pill.css', () => {
     const pillPath = join(src, 'components/property-list/Pill.css');
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]

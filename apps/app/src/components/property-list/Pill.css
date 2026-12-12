@@ -93,6 +93,12 @@
   cursor: pointer;
 }
 
+.pill[role='button']:focus-visible,
+:where(html[data-overlay-input='keyboard'] .overlay) .pill[role='button']:focus {
+  outline: 2px solid var(--border-accent);
+  outline-offset: 2px;
+}
+
 /* The dismiss button (Pill's `onRemove`): a small round badge on the pill's top-right corner, half outside it,
    shown while the pill is hovered. Out of the pill's flow, so the pill's padding and size never change. */
 .pill .pill__remove {

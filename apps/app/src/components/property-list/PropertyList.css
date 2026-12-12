@@ -91,6 +91,11 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* A pill list owns its own wrapping and label truncation. Do not clip the outer
+   keyboard focus ring at the read-only value wrapper. */
+.property-list__value .entry__content > span:has(> .pill-list) {
+  overflow: visible;
+}
 .property-list .entry {
   padding-inline: 0;
   font-size: inherit;
