@@ -11,6 +11,8 @@ import { isMacPlatform } from '@shared/interaction/platform';
 export type ShortcutId =
   | 'go-back'
   | 'go-forward'
+  | 'next-region'
+  | 'previous-region'
   | 'open-search'
   | 'open-settings'
   | 'go-notes'
@@ -44,11 +46,11 @@ export type ShortcutId =
 
 /**
  * A key press, by physical key (`KeyboardEvent.code`) so it does not depend on the keyboard layout. `mod` is ⌘ on
- * macOS and Ctrl elsewhere; no other modifier may be held.
+ * macOS and Ctrl elsewhere; false is reserved for non-typing function keys. No other modifier may be held.
  */
 export interface ShortcutBinding {
   readonly code: string;
-  readonly mod: true;
+  readonly mod: boolean;
   readonly shift?: boolean;
   readonly alt?: boolean;
   /** ⌃ together with ⌘. macOS only: elsewhere Ctrl is `mod` itself, so such a binding never matches. */
@@ -96,6 +98,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       { id: 'go-back', label: 'Go back', binding: mod('BracketLeft'), owner: 'native' },
       { id: 'go-forward', label: 'Go forward', binding: mod('BracketRight'), owner: 'native' },
+      { id: 'next-region', label: 'Focus next region', binding: { code: 'F6', mod: false }, owner: 'app' },
+      { id: 'previous-region', label: 'Focus previous region', binding: { code: 'F6', mod: false, shift: true }, owner: 'app' },
       { id: 'open-search', label: 'Open search', binding: mod('KeyK'), owner: 'app' },
       { id: 'go-notes', label: 'Go to Notes', binding: mod('Digit1'), owner: 'app' },
       { id: 'go-daily-notes', label: 'Go to Daily Notes', binding: mod('Digit2'), owner: 'app' },
@@ -200,7 +204,7 @@ export function shortcutKeys(shortcut: ShortcutDefinition): readonly ShortcutKey
     ...(binding.ctrl ? (['control'] as const) : []),
     ...(binding.alt ? (['option'] as const) : []),
     ...(binding.shift ? (['shift'] as const) : []),
-    'command',
+    ...(binding.mod ? (['command'] as const) : []),
     displayForCode(binding.code),
   ];
 }
@@ -232,7 +236,7 @@ function isKey(event: KeyboardEvent, binding: ShortcutBinding): boolean {
 
 /** The shortcut a key press is, or null. Exact: a held modifier the binding does not name means no match. */
 export function matchShortcut(event: KeyboardEvent, mac: boolean = isMacPlatform()): ShortcutDefinition | null {
-  if (!(mac ? event.metaKey : event.ctrlKey)) return null;
+  const primaryHeld = mac ? event.metaKey : event.ctrlKey;
   // Besides ⌘ (or Ctrl, off the Mac), the other of the two may be held only as a binding's own ⌃ (Mac only).
   const otherHeld = mac ? event.ctrlKey : event.metaKey;
   return (
@@ -241,9 +245,10 @@ export function matchShortcut(event: KeyboardEvent, mac: boolean = isMacPlatform
         binding !== null &&
         !pending &&
         isKey(event, binding) &&
+        binding.mod === primaryHeld &&
         (binding.shift ?? false) === event.shiftKey &&
         (binding.alt ?? false) === event.altKey &&
-        (mac ? (binding.ctrl ?? false) === otherHeld : !binding.ctrl && !otherHeld)
+        (binding.mod && mac ? (binding.ctrl ?? false) === otherHeld : !binding.ctrl && !otherHeld)
     ) ?? null
   );
 }

@@ -557,7 +557,7 @@ export function Page({
           </header>
           {properties && <div className="page__properties">{properties}</div>}
           {showHeaderSeparator && <PageDivider variant={dividerVariant ?? headerSeparatorStyle} />}
-          <main className="page__body" onMouseDown={handleBodyMouseDown}>
+          <main className="page__body" data-region-entry="" onMouseDown={handleBodyMouseDown}>
             {body}
           </main>
         </div>

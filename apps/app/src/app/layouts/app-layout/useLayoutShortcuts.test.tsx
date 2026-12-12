@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, render } from '@testing-library/react';
+import { useRef } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false }));
@@ -8,9 +9,14 @@ vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false }));
 import { ShortcutsProvider } from '@app/shortcuts/ShortcutsProvider';
 import { useLayoutShortcuts } from './useLayoutShortcuts';
 
-function Layout(props: Parameters<typeof useLayoutShortcuts>[0]) {
-  useLayoutShortcuts(props);
-  return null;
+function Layout(props: Omit<Parameters<typeof useLayoutShortcuts>[0], 'regions'>) {
+  const sidebar = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const { onRegionFocusCapture } = useLayoutShortcuts({ ...props, regions: { sidebar, page, pageIdentity: null } });
+  return <div onFocusCapture={onRegionFocusCapture}>
+    <div ref={sidebar}><button>Sidebar first</button><button>Sidebar last</button></div>
+    <div ref={page}><button>Page chrome</button><div data-region-entry=""><button>Content first</button><input aria-label="Content field" /></div></div>
+  </div>;
 }
 
 function setup(isSidebarVisible = true) {
@@ -39,6 +45,32 @@ afterEach(() => {
 });
 
 describe('useLayoutShortcuts', () => {
+  it('jumps straight to content and back to each region’s last valid focus without activation', () => {
+    setup();
+    const last = screen.getByRole('button', { name: 'Sidebar last' });
+    const first = screen.getByRole('button', { name: 'Content first' });
+    const field = screen.getByRole('textbox', { name: 'Content field' });
+    act(() => last.focus());
+    expect(fireEvent.keyDown(last, { code: 'F6', key: 'F6' })).toBe(false);
+    expect(document.activeElement).toBe(first);
+    act(() => field.focus());
+    fireEvent.keyDown(field, { code: 'F6', key: 'F6', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    fireEvent.keyDown(last, { code: 'F6', key: 'F6' });
+    expect(document.activeElement).toBe(field);
+    (last as HTMLButtonElement).disabled = true;
+    fireEvent.keyDown(field, { code: 'F6', key: 'F6' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sidebar first' }));
+  });
+
+  it('skips a collapsed sidebar without moving within the only remaining region', () => {
+    setup(false);
+    const field = screen.getByRole('textbox', { name: 'Content field' });
+    act(() => field.focus());
+    fireEvent.keyDown(field, { code: 'F6', key: 'F6' });
+    expect(document.activeElement).toBe(field);
+  });
+
   it('⌘[ and ⌘] go back and forward through the navigation history, not the editor’s undo', () => {
     const { navigation } = setup();
     press({ code: 'BracketLeft' });

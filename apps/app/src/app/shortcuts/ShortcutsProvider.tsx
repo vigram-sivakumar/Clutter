@@ -3,7 +3,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
 import { MarkdownShortcutsDialog } from './MarkdownShortcutsDialog';
 import { matchShortcut, type ShortcutId } from './shortcuts';
-import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
+import { hasModalOverlay, hasOpenOverlay } from '@components/overlay/hooks/useEscape';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
 
 type Handler = () => void;
@@ -31,8 +31,7 @@ export function isEditableTarget(target: EventTarget | null): boolean {
  * A key press is left alone when:
  *  - something already handled it (`defaultPrevented`: the Markdown editor's own keymap, a text field),
  *  - it is a repeat or part of an IME composition,
- *  - it is an unmodified key going into a text field (every current shortcut is a ⌘ chord, so this is a guard for
- *    any plain-key shortcut added later),
+ *  - it is a typing key going into a text field, or a region shortcut while any overlay owns the interaction,
  *  - the desktop app's menu bar owns it (the native menu handles it, so handling it here would run it twice), or
  *  - nobody has registered a handler for it (the action isn't available on this screen).
  * Escape is never matched: each open overlay dismisses itself (components/overlay/hooks/useEscape.ts).
@@ -62,7 +61,12 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
       if (event.defaultPrevented || event.repeat || isComposingKey(event) || hasModalOverlay()) return;
       const shortcut = matchShortcut(event);
       if (!shortcut) return;
-      if (isEditableTarget(event.target) && !event.metaKey && !event.ctrlKey) return;
+      if (!shortcut.binding?.mod) {
+        if (hasOpenOverlay()) return;
+        // Plain function keys are navigation, never text input. Preserve
+        // the typing guard for any future unmodified character binding.
+        if (isEditableTarget(event.target) && !/^F\d+$/.test(shortcut.binding?.code ?? '')) return;
+      }
       if (desktop && shortcut.owner === 'native') return;
       const handler = handlers.current.get(shortcut.id);
       if (!handler) return;

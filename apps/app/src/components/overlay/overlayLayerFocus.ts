@@ -1,8 +1,8 @@
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
-import { captureRovingFocusPosition, classifyFocusChange, isRovingFocusAvailable, observeFocusChanges, rovingRecoveryCandidates, sequentialRecoveryNeighbours } from '@shared/interaction/focusNavigation';
+import { captureRovingFocusPosition, classifyFocusChange, isRovingFocusAvailable, observeFocusChanges, rovingRecoveryCandidates, sequentialFocusStops, sequentialRecoveryNeighbours } from '@shared/interaction/focusNavigation';
 import {
   activeModal, contains, hasModalOverlay, inModalFamily, interactionLayers,
-  isRegisteredPortal, layerForTarget, nearestPortal, ownedElements, surface,
+  isRegisteredPortal, layerForTarget, nearestPortal, surface,
   topOverlay, type OpenOverlay,
 } from './overlayLayers';
 
@@ -63,12 +63,9 @@ export function repairRemainingModalFocus(): FocusRepair {
   return repairFocus(modal);
 }
 
-const TABBABLE = 'button, input, select, textarea, a[href], [contenteditable="true"], [tabindex]';
-
 export function tabStops(root: HTMLElement): HTMLElement[] {
-  return ownedElements<HTMLElement>(root, TABBABLE)
-    .filter(el => el.tabIndex >= 0 && isFocusAvailable(el))
-    .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity));
+  const owner = nearestPortal(root);
+  return sequentialFocusStops(root, target => nearestPortal(target) === owner);
 }
 
 /** Composite entry points are ordinary tabindex stops. The modal does

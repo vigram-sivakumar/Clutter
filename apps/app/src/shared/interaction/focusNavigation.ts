@@ -2,6 +2,15 @@ import { isFocusAvailable } from './focusAvailability';
 
 const GROUP = '[data-roving-navigation]';
 const ITEM = '[data-roving-navigation-item]';
+const TABBABLE = 'button, input, select, textarea, a[href], [contenteditable="true"], [tabindex]';
+
+/** Live sequential candidates for explicit focus transfers. Ordinary Tab
+ * remains native; the caller supplies any narrower ownership boundary. */
+export function sequentialFocusStops(root: HTMLElement, owns: (target: HTMLElement) => boolean = () => true): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE))
+    .filter(el => owns(el) && el.tabIndex >= 0 && isFocusAvailable(el))
+    .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity));
+}
 
 export function ownedRovingItem(root: HTMLElement, target: EventTarget | null): HTMLElement | null {
   return target instanceof HTMLElement && root.contains(target) &&

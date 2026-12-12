@@ -136,6 +136,7 @@ export function AppLayout({
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   // The collapse/expand slide, from the slot's own CSS transition: the resize handle is hidden for its duration.
   const sidebarSlotRef = useRef<HTMLDivElement>(null);
+  const pageRegionRef = useRef<HTMLElement>(null);
   // Responsive collapse (see useSidebarVisibility). The narrow-window override lives in the shell, so a Space
   // switch, which rebuilds this layout, leaves the sidebar exactly as it was.
   const isNarrow = useMaxWidth(SIDEBAR_COLLAPSE_BREAKPOINT);
@@ -163,7 +164,8 @@ export function AppLayout({
       setIsSearchOpen(true);
     }
   };
-  useLayoutShortcuts({ navigation: application.navigation, workspace, isSidebarVisible, toggleSidebar, openSearch });
+  const { onRegionFocusCapture } = useLayoutShortcuts({ navigation: application.navigation, workspace, isSidebarVisible, toggleSidebar, openSearch,
+    regions: { sidebar: sidebarSlotRef, page: pageRegionRef, pageIdentity: workspace.activeView } });
   useNativeGoMenu({
     onBack: () => application.navigation.back(),
     onForward: () => application.navigation.forward(),
@@ -523,6 +525,7 @@ export function AppLayout({
     <CreateTemplateProvider application={application}>
     <div
       className="app-layout"
+      onFocusCapture={onRegionFocusCapture}
       data-sidebar-collapsed={!isSidebarVisible}
       data-resizing={isResizingSidebar || undefined}
       data-sidebar-transitioning={sidebarTransition.transitioning || undefined}
@@ -530,6 +533,7 @@ export function AppLayout({
     >
       <div
         ref={sidebarSlotRef}
+        {...(!isSidebarVisible ? { inert: '' } : {})}
         className="app-layout__sidebar-slot"
         onTransitionEnd={sidebarTransition.onTransitionEnd}
       >
@@ -558,7 +562,7 @@ export function AppLayout({
         onToggleCollapse={toggleSidebar}
         isCollapsed={!isSidebarVisible}
       />
-      <main className="app-layout__page">
+      <main ref={pageRegionRef} className="app-layout__page">
         <TauriDragStrip />
         <CoverSuppressedContext.Provider value={isCoverSuppressed}>
         <CoverAssetsProvider value={listCoverPickerAssets}>

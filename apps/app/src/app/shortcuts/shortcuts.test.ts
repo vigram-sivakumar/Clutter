@@ -24,6 +24,8 @@ describe('the shortcut list', () => {
         [
           'Go back',
           'Go forward',
+          'Focus next region',
+          'Focus previous region',
           'Open search',
           'Go to Notes',
           'Go to Daily Notes',
@@ -95,6 +97,8 @@ describe('the chips the dialog shows', () => {
   it('are derived from the binding, in macOS modifier order', () => {
     expect(shortcutKeys(byId('go-back'))).toEqual(['command', 'bracketLeft']);
     expect(shortcutKeys(byId('go-forward'))).toEqual(['command', 'bracketRight']);
+    expect(shortcutKeys(byId('next-region'))).toEqual([{ label: 'F6' }]);
+    expect(shortcutKeys(byId('previous-region'))).toEqual(['shift', { label: 'F6' }]);
     expect(shortcutKeys(byId('open-settings'))).toEqual(['command', 'comma']);
     expect(shortcutKeys(byId('new-folder'))).toEqual(['shift', 'command', { label: 'N' }]);
     expect(shortcutKeys(byId('go-tasks'))).toEqual(['command', { label: '3' }]);
@@ -123,6 +127,17 @@ describe('the chips the dialog shows', () => {
 });
 
 describe('matchShortcut', () => {
+  it('matches plain F6 and Shift+F6 on both platforms, without claiming modified F6', () => {
+    for (const mac of [true, false]) {
+      expect(matchShortcut(key({ code: 'F6' }), mac)?.id).toBe('next-region');
+      expect(matchShortcut(key({ code: 'F6', shiftKey: true }), mac)?.id).toBe('previous-region');
+      expect(matchShortcut(key({ code: '', key: 'F6' }), mac)?.id).toBe('next-region');
+      for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) {
+        expect(matchShortcut(key({ code: 'F6', ...modifier }), mac)).toBeNull();
+      }
+    }
+  });
+
   it('matches ⇧⌘C to Toggle cover image on a Mac, and exactly', () => {
     expect(matchShortcut(key({ code: 'KeyC', metaKey: true, shiftKey: true }), true)?.id).toBe('toggle-cover-image');
     // ⌘C is Copy; ⇧C, ⌥⌘C and ⌃⌘C are not ours.
@@ -239,7 +254,7 @@ describe('the Markdown editor’s own keymap', () => {
   const NAMED: Record<string, string> = { ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };
   const fromBinding = (binding: ShortcutBinding): string =>
     normalize(
-      ['Mod', binding.ctrl ? 'Ctrl' : '', binding.alt ? 'Alt' : '', binding.shift ? 'Shift' : '', NAMED[binding.code] ?? character(binding.code)]
+      [binding.mod ? 'Mod' : '', binding.ctrl ? 'Ctrl' : '', binding.alt ? 'Alt' : '', binding.shift ? 'Shift' : '', NAMED[binding.code] ?? character(binding.code)]
         .filter(Boolean)
         .join('-')
     );

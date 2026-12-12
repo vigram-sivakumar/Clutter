@@ -138,11 +138,46 @@ describe('global shortcuts, through the real layout', () => {
       </ShortcutsProvider>
     );
     expect(collapsed()).toBe('false');
+    const sidebarSlot = document.querySelector('.app-layout__sidebar-slot');
+    expect(sidebarSlot).not.toHaveAttribute('inert');
     press({ code: 'Backslash' });
     await waitFor(() => expect(collapsed()).toBe('true'));
+    expect(sidebarSlot).toHaveAttribute('inert');
     press({ code: 'Digit3' });
     await waitFor(() => expect(collapsed()).toBe('false'));
+    expect(sidebarSlot).not.toHaveAttribute('inert');
     expect(activeTab()).toBe('sidebar.tab.tasks');
+  });
+
+  it('moves between real sidebar and note content with F6, without editing or bypassing Search', async () => {
+    const application = makeApplication();
+    render(<ShortcutsProvider><AppLayout application={application} /></ShortcutsProvider>);
+    await act(async () => {
+      await application.pageOperations.openAtPath(DailyNotePath.absoluteFrom(application.vault.root, new Date()), { type: 'daily-note' });
+    });
+    const editor = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.cm-content');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const before = editor.textContent;
+    const search = screen.getByRole('button', { name: 'Search' });
+    act(() => editor.focus());
+    act(() => search.focus());
+    fireEvent.keyDown(search, { code: 'F6', key: 'F6' });
+    expect(editor).toHaveFocus();
+    fireEvent.keyDown(editor, { code: 'F6', key: 'F6', shiftKey: true });
+    expect(search).toHaveFocus();
+    expect(editor.textContent).toBe(before);
+    press({ code: 'KeyK' });
+    const field = await waitFor(() => {
+      const input = document.querySelector<HTMLElement>('.search-overlay input');
+      expect(input).not.toBeNull();
+      return input!;
+    });
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { code: 'F6', key: 'F6' });
+    expect(field).toHaveFocus();
   });
 
   it('⇧⌘T opens the same New task dialog the Create menu does', async () => {
