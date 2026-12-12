@@ -809,3 +809,42 @@ describe.each(LAYOUTS)('AssetsCollectionBody keyboard navigation — %s', (viewM
     expect(onOpenAsset).not.toHaveBeenCalled();
   });
 });
+
+describe.each(LAYOUTS)('AssetsCollectionBody explicit rename return — %s', viewMode => {
+  it.each(['Enter', 'Escape'])('returns to the renamed row on %s without activating the asset', key => {
+    const onOpenAsset = vi.fn();
+    const onRenameResource = vi.fn();
+    const { container } = renderAssets({
+      viewMode, onOpenAsset, onRenameResource,
+      resources: [makeResource({ id: 'first', name: 'first.png' }), makeResource({ id: 'second', name: 'second.png' })],
+    });
+    const row = itemFor(container, viewMode, 1);
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'F2' });
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveFocus();
+    fireEvent.input(field, { target: { textContent: 'renamed' } });
+    fireEvent.keyDown(field, { key });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(row).toHaveFocus();
+    expect(row).toHaveAttribute('tabindex', '0');
+    expect(onOpenAsset).not.toHaveBeenCalled();
+    if (key === 'Enter') expect(onRenameResource).toHaveBeenCalledExactlyOnceWith('second', 'renamed');
+    else expect(onRenameResource).not.toHaveBeenCalled();
+  });
+
+  it('does not take focus back from an ordinary blur destination', () => {
+    const { container } = renderAssets({
+      viewMode, onOpenAsset: vi.fn(),
+      resources: [makeResource({ id: 'first', name: 'first.png' }), makeResource({ id: 'second', name: 'second.png' })],
+    });
+    const first = itemFor(container, viewMode);
+    const second = itemFor(container, viewMode, 1);
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'F2' });
+    expect(screen.getByRole('textbox')).toHaveFocus();
+    act(() => second.focus());
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(second).toHaveFocus();
+  });
+});

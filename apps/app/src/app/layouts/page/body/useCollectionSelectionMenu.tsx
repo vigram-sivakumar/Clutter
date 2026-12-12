@@ -30,6 +30,7 @@ export function useCollectionSelectionMenu(
     point: ContextMenuPoint;
     seq: number;
     immediate?: string;
+    returnTarget?: HTMLElement;
   } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
@@ -76,14 +77,18 @@ export function useCollectionSelectionMenu(
       }
       event.preventDefault();
       seqRef.current += 1;
-      setOpen({ menu, point: { x: 0, y: 0 }, seq: seqRef.current, immediate: 'archive' });
+      const active = document.activeElement;
+      const returnTarget = active instanceof HTMLElement &&
+        active.closest('[data-item-selection-scope]')?.getAttribute('data-item-selection-scope') ===
+          current.scopeProps['data-item-selection-scope'] ? active : undefined;
+      setOpen({ menu, point: { x: 0, y: 0 }, seq: seqRef.current, immediate: 'archive', returnTarget });
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [selection.active, toast]);
 
   return {
-    handle: (id, point) => {
+    handle: (id, point, returnTarget) => {
       if (!selection.active || !selection.isEligible(id)) {
         return false;
       }
@@ -95,12 +100,13 @@ export function useCollectionSelectionMenu(
       setOpen({
         menu: buildSelectionContextMenu(ids.map(resolveFor), { total: selection.total, selectAll: selection.selectAll, clear: selection.clear, toast }),
         point,
+        returnTarget,
         seq: seqRef.current,
       });
       return true;
     },
     overlay: open ? (
-      <ResourceContextMenu key={open.seq} menu={open.menu} point={open.point} immediate={open.immediate} onDone={close} />
+      <ResourceContextMenu key={open.seq} menu={open.menu} point={open.point} returnTarget={open.returnTarget} immediate={open.immediate} onDone={close} />
     ) : null,
   };
 }

@@ -1,4 +1,4 @@
-/** A selection context menu handles a row's identity and pointer position; false leaves the ordinary row menu alone. */
+/** A selection context menu handles row identity, anchor position and an optional actual keyboard opener. False leaves the ordinary row menu alone. */
 export interface SelectionMenuHandle {
-  handle(id: string, point: { readonly x: number; readonly y: number }): boolean;
+  handle(id: string, point: { readonly x: number; readonly y: number }, returnTarget?: HTMLElement): boolean;
 }

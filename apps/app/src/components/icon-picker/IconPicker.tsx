@@ -138,6 +138,7 @@ export function IconPickerContent({
 
 export interface IconPickerProps extends IconPickerContentProps {
   anchorRef: RefObject<HTMLElement>;
+  returnFocusRef?: RefObject<HTMLElement>;
   open: boolean;
   onClose: () => void;
   side?: OverlaySide;
@@ -146,6 +147,7 @@ export interface IconPickerProps extends IconPickerContentProps {
 
 export function IconPicker({
   anchorRef,
+  returnFocusRef,
   open,
   onClose,
   side,
@@ -155,6 +157,7 @@ export function IconPicker({
   return (
     <Popover
       anchorRef={anchorRef}
+      returnFocusRef={returnFocusRef}
       open={open}
       onClose={onClose}
       side={side ?? (content.onUploadImage ? 'bottom' : undefined)}

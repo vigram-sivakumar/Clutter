@@ -148,6 +148,7 @@ export function ResourceMenuDialogs({
       {moveDestinations !== undefined && (
         <MoveDestinationPicker
           anchorRef={anchorRef}
+          returnFocusRef={returnFocusRef}
           open={moveTrigger.open}
           onClose={moveTrigger.close}
           items={moveDestinations}
@@ -164,6 +165,7 @@ export function ResourceMenuDialogs({
         <NewFolderDialog
           open={dispatch.renameOpen}
           onClose={dispatch.closeRename}
+          returnFocusRef={returnFocusRef}
           labels={renameLabels(rename.noun)}
           initialName={rename.name}
           initialDescription={rename.description}
@@ -180,6 +182,7 @@ export function ResourceMenuDialogs({
       {changeIcon && (
         <IconPicker
           anchorRef={anchorRef}
+          returnFocusRef={returnFocusRef}
           open={dispatch.iconOpen}
           onClose={dispatch.closeIcon}
           hasIcon={changeIcon.hasIcon}

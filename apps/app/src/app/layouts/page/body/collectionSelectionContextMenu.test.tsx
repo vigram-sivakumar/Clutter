@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
@@ -469,5 +469,32 @@ describe('Delete / Backspace on the selection', () => {
 
     expect(press('Delete').defaultPrevented).toBe(false);
     expect(acted).toEqual([]);
+  });
+});
+
+describe('selection keyboard return origin', () => {
+  it('preserves the selected rows and the actual keyboard opener on context Escape', async () => {
+    draw();
+    fireEvent.click(box('Alpha'));
+    fireEvent.click(box('Beta'));
+    const row = rowOf('Beta') as HTMLElement;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(checkedNames()).toEqual(['Select Alpha', 'Select Beta']);
+  });
+
+  it('returns to a focused selected row after cancelling the immediate archive confirmation', async () => {
+    draw();
+    fireEvent.click(box('Alpha'));
+    const row = rowOf('Alpha') as HTMLElement;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'Delete' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(checkedNames()).toEqual(['Select Alpha']);
   });
 });

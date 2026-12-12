@@ -1,4 +1,8 @@
-import { useCallback, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type MouseEvent as ReactMouseEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
+import { trackInputModality } from '@shared/interaction/inputModality';
+import { hasOpenOverlay } from '@components/overlay/hooks/useEscape';
 
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 
@@ -22,6 +26,7 @@ export interface CollectionMenuItem {
 
 export type CollectionContextMenuEntryProps = {
   readonly onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
+  readonly onKeyDownCapture: (event: ReactKeyboardEvent<HTMLElement>) => void;
   readonly 'data-context-entry': string;
   /**
    * Set on the entry whose menu is open: the entry stays in its hover appearance for as long as the menu
@@ -58,16 +63,18 @@ export function useCollectionItemContextMenu<T extends CollectionMenuItem = Coll
   entryProps(entry: T): CollectionContextMenuEntryProps | undefined;
   overlay: ReactNode;
 } {
-  const [open, setOpen] = useState<{ entry: T; point: ContextMenuPoint; seq: number } | null>(null);
+  trackInputModality();
+  const [open, setOpen] = useState<{ entry: T; point: ContextMenuPoint; seq: number; returnTarget?: HTMLElement } | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const seqRef = useRef(0);
 
-  const openFor = (entry: T, point: ContextMenuPoint) => {
+  const openFor = (entry: T, point: ContextMenuPoint, returnTarget?: HTMLElement) => {
+    if (selectionMenu?.handle(entry.id, point, returnTarget)) return true;
     if (!resolve?.(entry)) {
       return false;
     }
     seqRef.current += 1;
-    setOpen({ entry, point, seq: seqRef.current });
+    setOpen({ entry, point, seq: seqRef.current, returnTarget });
     return true;
   };
 
@@ -83,10 +90,24 @@ export function useCollectionItemContextMenu<T extends CollectionMenuItem = Coll
           // Always Clutter's menu or none — never the WebView's native one.
           event.preventDefault();
           event.stopPropagation();
-          if (selectionMenu?.handle(entry.id, pointFor(event))) {
-            return;
-          }
           openFor(entry, pointFor(event));
+        },
+        onKeyDownCapture: (event) => {
+          // Handle keyboard context invocation before the browser synthesizes
+          // a pointer-classified contextmenu event. Nested controls, editable
+          // fields and portaled events retain their own keyboard owner.
+          if (event.target !== event.currentTarget || event.defaultPrevented ||
+              isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey || event.metaKey ||
+              hasOpenOverlay()) return;
+          const contextKey = (event.key === 'ContextMenu' && !event.shiftKey) ||
+            (event.key === 'F10' && event.shiftKey);
+          if (!contextKey) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.repeat) return;
+          const row = event.currentTarget;
+          const rect = row.getBoundingClientRect();
+          openFor(entry, { x: rect.left, y: rect.bottom }, row);
         },
         'data-context-entry': entry.id,
         'data-context-menu-open': open?.entry.id === entry.id ? 'true' : undefined,
@@ -98,6 +119,7 @@ export function useCollectionItemContextMenu<T extends CollectionMenuItem = Coll
           key={`${open.entry.id}:${open.seq}`}
           menu={menu}
           point={open.point}
+          returnTarget={open.returnTarget}
           onDone={close}
         /> : null,
   };

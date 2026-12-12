@@ -1,4 +1,8 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { captureRovingFocusPosition, hasFocusHandoff, rovingRecoveryCandidates, type RovingFocusPosition } from '@shared/interaction/focusNavigation';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
+import { hasOpenOverlay } from '@components/overlay/hooks/useEscape';
 import type { SystemIcon } from '@shared/icon';
 
 import { createNewItem } from './collectionCreate';
@@ -140,6 +144,7 @@ export function AssetsCollectionBody({
   const folderContextMenu = useCollectionItemContextMenu(folderMenu, selectionMenu);
   const selectionForAsset = (asset: Asset) => selection.selectionFor(asset.id, getResourceDisplayName(asset));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const renameOrigin = useRef<{ row: HTMLElement; position: RovingFocusPosition; returnOnEnd: boolean } | null>(null);
   const cardLayout = viewMode === 'card' && !!resolveResourceUrl;
   const navigation = useCollectionNavigation([
     ...sortedFolders.map(entry => collectionNavigationId(entry.id)),
@@ -148,7 +153,7 @@ export function AssetsCollectionBody({
     ...(!cardLayout && assets.length > 0 && onCreate ? [COLLECTION_CREATE_ID] : []),
   ], undefined, selection);
   // A hidden card title leaves nothing to edit in place, so F2 renames nothing then.
-  const titleHidden = viewMode === 'card' && !visible.includes('name');
+  const titleHidden = cardLayout && !visible.includes('name');
   // A vault file's preview URL comes from the resolver, a remote asset's is itself.
   const urlFor = (asset: Asset): string | undefined =>
     asset.source === 'remote' ? asset.url : resolveResourceUrl?.(asset.resource.path);
@@ -157,15 +162,41 @@ export function AssetsCollectionBody({
   // handler on the layout container serves every layout. (A double-click would
   // collide with the single click that opens the asset.)
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'F2' || editingId !== null || titleHidden) {
-      return;
-    }
-    const item = (event.target as HTMLElement).closest<HTMLElement>('[data-resource-id]');
-    if (item?.dataset.resourceId) {
+    if (event.key !== 'F2' || editingId !== null || titleHidden || event.defaultPrevented ||
+        isComposingKey(event.nativeEvent) || event.altKey || event.ctrlKey || event.metaKey ||
+        event.shiftKey || hasOpenOverlay()) return;
+    const item = event.target instanceof HTMLElement && event.target.matches('[data-resource-id]')
+      ? event.target : null;
+    if (item?.dataset.resourceId && event.currentTarget.contains(item)) {
       event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      const position = captureRovingFocusPosition(item);
+      renameOrigin.current = position ? { row: item, position, returnOnEnd: false } : null;
       setEditingId(item.dataset.resourceId);
     }
   };
+
+  // Only explicit submit/cancel asks for focus back. The asset commit
+  // callback is void (no rejected-blur cancellation), so onCancel here
+  // corresponds to Escape. Ordinary blur is an intentional handoff.
+  const requestRenameReturn = () => {
+    if (renameOrigin.current) renameOrigin.current.returnOnEnd = true;
+  };
+  useLayoutEffect(() => {
+    if (editingId !== null) return;
+    const origin = renameOrigin.current;
+    renameOrigin.current = null;
+    if (!origin?.returnOnEnd || hasOpenOverlay() ||
+        hasFocusHandoff(origin.row, origin.row.ownerDocument.activeElement)) return;
+    const { root, id, ids } = origin.position;
+    for (const target of rovingRecoveryCandidates(root, id, ids)) {
+      if (!isFocusAvailable(target)) continue;
+      target.focus({ preventScroll: true });
+      if (target.ownerDocument.activeElement === target ||
+          hasFocusHandoff(origin.row, target.ownerDocument.activeElement)) break;
+    }
+  }, [editingId]);
 
   // While an item is renaming, clicks (in the editor) must not open it.
   const clickFor = (asset: Asset) =>
@@ -181,6 +212,8 @@ export function AssetsCollectionBody({
         className="editable-text--nowrap"
         autoFocus
         onCommit={(name) => onRenameResource(asset.resource.id, name)}
+        onCancel={requestRenameReturn}
+        onSubmit={requestRenameReturn}
         onEditingEnd={() => setEditingId(null)}
       />
     ) : undefined;

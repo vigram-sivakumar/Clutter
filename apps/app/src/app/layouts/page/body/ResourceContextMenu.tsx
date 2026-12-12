@@ -17,6 +17,8 @@ export interface ResourceContextMenuProps {
   menu: ResourceTopBarActionsProps;
   /** Where the menu opens: the pointer's viewport position. */
   point: ContextMenuPoint;
+  /** Actual keyboard opener, separate from the invisible positioning anchor. */
+  returnTarget?: HTMLElement;
   /**
    * Run this action as if it had been chosen in the menu, without showing the menu (a keyboard shortcut for one of its
    * actions): the same dispatch, so a confirmation or the Move picker appears exactly as from the menu.
@@ -35,8 +37,11 @@ export interface ResourceContextMenuProps {
  * Stays mounted until the menu AND whatever it opened have closed: choosing Move or a confirmed
  * action closes the menu while the picker/dialog (anchored to the same point) is still showing.
  */
-export function ResourceContextMenu({ menu, point, immediate, onDone }: ResourceContextMenuProps) {
+export function ResourceContextMenu({ menu, point, returnTarget, immediate, onDone }: ResourceContextMenuProps) {
   const anchorRef = useRef<HTMLSpanElement>(null);
+  // Retain even a disconnected node for the overlay's captured recovery position.
+  const keyboardReturnRef = useRef<HTMLElement | null>(returnTarget ?? null);
+  const returnFocusRef = returnTarget ? keyboardReturnRef : undefined;
   const suppressReturnFocusRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(immediate === undefined);
   const [started, setStarted] = useState(immediate === undefined);
@@ -83,6 +88,7 @@ export function ResourceContextMenu({ menu, point, immediate, onDone }: Resource
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         anchorRef={anchorRef}
+        returnFocusRef={returnFocusRef}
         side="bottom"
         alignment="start"
         offset={0}
@@ -98,6 +104,7 @@ export function ResourceContextMenu({ menu, point, immediate, onDone }: Resource
       <ResourceMenuDialogs
         dispatch={dispatch}
         anchorRef={anchorRef}
+        returnFocusRef={returnFocusRef}
         moveDestinations={menu.moveDestinations}
         onMove={menu.onMove}
         onCreateFolder={menu.onCreateFolder}

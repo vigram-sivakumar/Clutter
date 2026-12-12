@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
@@ -335,3 +336,109 @@ describe('positioning near the window edge', () => {
 });
 
 export type { CollectionEntryModel };
+
+describe('keyboard context menus return to the actual resource', () => {
+  it.each(['list', 'table', 'card'] as const)('returns to the opener on Escape in %s', async viewMode => {
+    render(<CollectionBody notes={[noteEntry({ id: 'a', title: 'Alpha' })]}
+      viewMode={viewMode} itemMenu={resolverFor([])} />);
+    const row = screen.getByText('Alpha').closest<HTMLElement>('[data-roving-navigation-item]')!;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    const menu = screen.getByRole('menu');
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('does not treat a nested selection control as the row context-key owner', () => {
+    render(<CollectionBody notes={[noteEntry({ title: 'Alpha' })]} viewMode="list" itemMenu={resolverFor([])} />);
+    const row = rowOf('Alpha') as HTMLElement;
+    act(() => row.focus());
+    const checkbox = row.querySelector<HTMLElement>('[role="checkbox"]')!;
+    act(() => checkbox.focus());
+    fireEvent.keyDown(checkbox, { key: 'ContextMenu' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(checkbox).toHaveFocus();
+  });
+
+  it('recovers to the next surviving item when a keyboard menu action removes its origin', async () => {
+    function Host() {
+      const [notes, setNotes] = useState([
+        noteEntry({ id: 'a', title: 'Alpha' }), noteEntry({ id: 'b', title: 'Beta' }),
+      ]);
+      return <CollectionBody notes={notes} viewMode="list" entryOrder={['a', 'b']}
+        itemMenu={entry => ({
+          menu: [{ id: 'remove', label: 'Remove' }],
+          handlers: { remove: () => setNotes(current => current.filter(note => note.id !== entry.id)) },
+        })} />;
+    }
+    render(<Host />);
+    const row = rowOf('Alpha') as HTMLElement;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    expect(screen.queryByText('Alpha')).toBeNull();
+    await waitFor(() => expect(rowOf('Beta')).toHaveFocus());
+  });
+
+  it('retains the real opener through a successor confirmation', async () => {
+    const acted: string[] = [];
+    render(<CollectionBody notes={[noteEntry({ id: 'a', title: 'Alpha' })]} viewMode="list"
+      itemMenu={() => ({
+        menu: [{ id: 'delete', label: 'Delete permanently' }],
+        handlers: { delete: () => acted.push('delete') },
+        deleteConfirmationMessage: 'Gone for good.',
+      })} />);
+    const row = rowOf('Alpha') as HTMLElement;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(acted).toEqual([]);
+  });
+
+  it('retains the real opener through the Move picker', async () => {
+    render(<CollectionBody notes={[noteEntry({ id: 'a', title: 'Alpha' })]} viewMode="list"
+      itemMenu={() => ({
+        menu: [{ id: 'move-to', label: 'Move to…' }],
+        moveDestinations: [{ id: 'dest', title: 'Dest', level: 0, parentId: null }],
+      })} />);
+    const row = rowOf('Alpha') as HTMLElement;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    expect(screen.getByText('Dest')).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('returns to the collection row when the successor rename dialog is cancelled', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<CollectionBody notes={[noteEntry({ id: 'a', title: 'Alpha' })]} viewMode="list"
+      itemMenu={() => ({
+        menu: [{ id: 'rename', label: 'Rename' }],
+        rename: { noun: 'file', name: 'Alpha', withDescription: false, withIcon: false, onSubmit },
+      })} />);
+    const row = rowOf('Alpha') as HTMLElement;
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    expect(screen.getByLabelText('File name')).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('does not nominate a row for pointer-only context return', async () => {
+    render(<CollectionBody notes={[noteEntry({ title: 'Alpha' })]} viewMode="list" itemMenu={resolverFor([])} />);
+    const row = rowOf('Alpha') as HTMLElement;
+    rightClick(row);
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(row).not.toHaveFocus();
+  });
+});

@@ -16,6 +16,8 @@ import type {
 export interface MoveDestinationPickerProps {
   /** Omit the anchor for a centered picker when the triggering surface disappears. */
   anchorRef?: RefObject<HTMLElement>;
+  /** Separate focus origin when the geometry anchor is not a control. */
+  returnFocusRef?: RefObject<HTMLElement>;
   open: boolean;
   onClose: () => void;
   items: PickerListItem[];
@@ -80,6 +82,7 @@ function flattenDestinations(items: PickerListItem[]): PickerListItem[] {
 
 export function MoveDestinationPicker({
   anchorRef,
+  returnFocusRef,
   open,
   onClose,
   items,
@@ -114,11 +117,11 @@ export function MoveDestinationPicker({
       />
   );
   return anchorRef ? (
-    <Popover anchorRef={anchorRef} open={open} onClose={onClose} side={side} alignment={alignment}>
+    <Popover anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} side={side} alignment={alignment}>
       {card}
     </Popover>
   ) : (
-    <Overlay open={open} onClose={onClose} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
+    <Overlay open={open} onClose={onClose} returnFocusRef={returnFocusRef} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
       {card}
     </Overlay>
   );
