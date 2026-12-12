@@ -48,6 +48,14 @@
   );
 }
 
+/* The 16px glyph is centred in a transparent 20px button. A zero
+ * offset leaves a 2px visual gap to the glyph, without changing the
+ * shared outline colour or thickness. Match both shared focus paths. */
+.checkbox:focus-visible,
+:where(html[data-overlay-input='keyboard'] .overlay) .checkbox:focus {
+  outline-offset: 0;
+}
+
 .checkbox:disabled,
 .checkbox--disabled {
   opacity: var(--opacity-disabled);

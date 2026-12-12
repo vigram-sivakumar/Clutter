@@ -476,3 +476,7 @@ Tab and Shift+Tab into shared EditableText and selection-capable editable Input/
 ## Owner manual-review amendment — collection leading focus clipping (2026-12-12)
 
 Shared collection leading controls must retain the existing outward 2px outline with positive 2px offset. The leading slot permits visible overflow while focus is within it, without changing its resting clipping or layout. Card outer/media clipping, selection visibility and shared Checkbox styling remain independent. Native visual verification pending.
+
+## Owner manual-review amendment — checkbox optical focus offset (2026-12-12)
+
+The shared Checkbox is a transparent 20px button around a 16px glyph. Use outline-offset: 0 for its native focus-visible and existing keyboard overlay fallback to leave approximately 2px between the glyph and the 2px accent outline. This is a component-specific optical correction to the default +2px offset, superseding the checkbox portion of the preceding collection leading focus rule. Keep the leading-slot overflow correction and all other focus and layout contracts. Native verification pending.
