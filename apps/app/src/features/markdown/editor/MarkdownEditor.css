@@ -512,6 +512,10 @@
     color 150ms ease;
 }
 
+.cm-editor .cm-task-checkbox.cm-task-overdue[aria-checked='false'] {
+  color: var(--foreground-danger);
+}
+
 .cm-editor .cm-task-checkbox[aria-checked='true'] {
   color: var(--accent);
 }
@@ -866,6 +870,10 @@
   padding-block: 0.15em;
   cursor: pointer;
 }
+.cm-editor .tok-date.cm-task-overdue {
+  color: var(--foreground-danger);
+}
+
 .cm-editor .tok-date .tok-date-prefix {
   opacity: var(--opacity-medium);
   font-feature-settings: 'case' 1;

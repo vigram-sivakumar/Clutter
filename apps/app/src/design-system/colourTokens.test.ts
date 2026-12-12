@@ -719,6 +719,13 @@ describe('shared danger colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
+  it('uses the existing danger foreground only for the editor overdue task state', () => {
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    expect(editor).toContain(".cm-editor .cm-task-checkbox.cm-task-overdue[aria-checked='false'] {\n  color: var(--foreground-danger);");
+    expect(editor).toContain('.cm-editor .tok-date.cm-task-overdue {\n  color: var(--foreground-danger);');
+    expect(readFileSync(join(src, 'components/checkbox/Checkbox.css'), 'utf8')).not.toContain('cm-task-overdue');
+  });
+
   it('uses the readable danger foreground on neutral error messages and the on-danger foreground on filled buttons', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('components/welcome-screen/WelcomeScreen.css')).toMatch(/\.welcome-screen__error\s*\{[^}]*color:\s*var\(--foreground-danger\)/);

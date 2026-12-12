@@ -126,6 +126,7 @@ export type { ResolveImageResource } from './codemirror/image/imageResourceResol
 export type { ResolveImageSrc, ImageSrcResolution } from './codemirror/image/imageSrcResolution';
 import { refreshEditorPresentation } from './codemirror/highlight/refreshEditorPresentation';
 import { subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { subscribeLocalDay } from '@shared/helpers/time/subscribeLocalDay';
 import { subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
 import { subscribeSystemLocale } from '@shared/helpers/time/dateLocale';
@@ -264,12 +265,15 @@ export const MarkdownEditor = forwardRef<
     };
     const unsubscribeFormat = subscribeDateFormatChoice(refresh);
     const unsubscribeLocale = subscribeSystemLocale(refresh);
+    // Overdue status depends on the local day even without document edits.
+    const unsubscribeDay = subscribeLocalDay(refresh);
     // A tag's emoji follows the Show tag emojis setting (the tag resolver reads it as each tag is resolved).
     const unsubscribeTagEmojis = subscribeShowTagEmojis(refresh);
 
     return () => {
       unsubscribeFormat();
       unsubscribeLocale();
+      unsubscribeDay();
       unsubscribeTagEmojis();
     };
   }, []);

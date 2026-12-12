@@ -1,5 +1,6 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { setTaskMarkerSeparatorMetric } from '../list/listMarkerWidth';
+import { TASK_OVERDUE_CLASS } from './taskOverduePresentation';
 
 /**
  * The at-rest rendered form of a `TaskMarker` — the visual checkbox
@@ -30,12 +31,12 @@ import { setTaskMarkerSeparatorMetric } from '../list/listMarkerWidth';
  * state, not a filter/open action.
  */
 export class TaskCheckboxWidget extends WidgetType {
-  constructor(readonly checked: boolean) {
+  constructor(readonly checked: boolean, readonly overdue = false) {
     super();
   }
 
   override eq(other: TaskCheckboxWidget): boolean {
-    return this.checked === other.checked;
+    return this.checked === other.checked && this.overdue === other.overdue;
   }
 
   override toDOM(view: EditorView): HTMLElement {
@@ -44,6 +45,7 @@ export class TaskCheckboxWidget extends WidgetType {
     button.setAttribute('role', 'checkbox');
     button.setAttribute('aria-checked', String(this.checked));
     button.classList.add('cm-list-marker', 'cm-task-checkbox');
+    if (!this.checked && this.overdue) button.classList.add(TASK_OVERDUE_CLASS);
     setTaskMarkerSeparatorMetric(view, button);
 
     if (this.checked) {

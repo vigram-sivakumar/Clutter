@@ -12,6 +12,7 @@ import { editorRevealHighlight } from './highlight/editorRevealHighlight';
 import { urlPasteChoiceField } from './link/urlPaste/urlPasteChoiceState';
 import { urlPasteAnchorDecoration } from './link/urlPaste/urlPasteAnchorDecoration';
 import { taskCheckboxMouseHandlers } from './task/taskCheckboxMouseHandlers';
+import { taskOverduePresentationEnabled } from './task/taskOverduePresentation';
 import { structuralBlockNormalization } from './blockOwnership/structuralNormalization';
 import { fencedCodeFenceAutoClose } from './fencedCode/fencedCodeFenceAutoClose';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
@@ -191,6 +192,9 @@ export function buildSwitchableEditorExtensions(
   const parts = buildModeExtensions(options, rootInteractionMode(readOnly));
 
   return [
+    // Main note body only, including its locked mode. The flat renderer
+    // also serves collection snapshots, references and note embeds.
+    taskOverduePresentationEnabled.of(true),
     editingBeforeCompartment.of(parts.before),
     ...rendering,
     tableModeCompartment.of(parts.table),

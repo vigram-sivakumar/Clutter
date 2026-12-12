@@ -202,3 +202,31 @@ describe('an @date mention in an open note follows the Date format', () => {
     );
   });
 });
+
+describe('the main editor refreshes overdue presentation after the local day changes', () => {
+  it('catches up on focus with no Markdown edit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 12, 10));
+      const markdown = '- [ ] Review @2026-12-12\n\nTail.';
+      const page = buildPage(`${ROOT}/Plan.md`, 'plan', markdown);
+      const application = await openApplicationWith(page);
+      render(<AppLayout application={application} />);
+      await flush();
+      expect(document.querySelector('.cm-task-checkbox')).not.toBeNull();
+      expect(document.querySelector('.tok-date')).not.toBeNull();
+      expect(document.querySelector('.cm-task-overdue')).toBeNull();
+
+      vi.setSystemTime(new Date(2026, 11, 13, 10));
+      act(() => window.dispatchEvent(new Event('focus')));
+      await flush();
+
+      expect(document.querySelector('.cm-task-checkbox.cm-task-overdue')).not.toBeNull();
+      expect(document.querySelector('.tok-date.cm-task-overdue')).not.toBeNull();
+      expect(application.vault.getPage('plan')?.source.markdown).toBe(markdown);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+});

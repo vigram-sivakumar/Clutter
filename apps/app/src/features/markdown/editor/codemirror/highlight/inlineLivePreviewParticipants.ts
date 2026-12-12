@@ -3,6 +3,7 @@ import { Decoration, type WidgetType } from '@codemirror/view';
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common';
 
 import { renderDate } from '../date/dateDecorations';
+import { isOverdueTaskDueDate, TASK_OVERDUE_CLASS } from '../task/taskOverduePresentation';
 import { bracketedLabelMarks } from '../../../render/inlineSpan';
 import type { ResolveDate } from '../date/dateResolution';
 import { isConstructEngaged, isDelimitedMarkConstruct } from '../semanticToken/tokenEngagement';
@@ -841,9 +842,9 @@ export function revealedMarkNodeRanges(
  * `renderDate`) threads straight into its widget's constructor so the
  * widget's own root element carries every applicable class directly (see
  * `collectActiveInlineClasses`'s own doc comment for why it's a
- * self-contained, syntax-tree-only state source). Nothing else about
- * `node`/`view` is needed (confirmed by inspecting each), so this factory
- * doesn't thread through anything else.
+ * self-contained, syntax-tree-only state source). Date also receives its
+ * source node/state to identify the exact due-date occurrence in a task;
+ * Tag remains context-free.
  *
  * **Deliberately excludes `TASK_COMPLETED_CLASS` (removed 2026-09-13).**
  * This factory used to also compose `TASK_COMPLETED_CLASS` in here,
@@ -858,11 +859,11 @@ export function revealedMarkNodeRanges(
  * including this widget family.
  */
 function widgetReplaceRenderer(
-  render: (raw: string, extraClasses: readonly string[]) => WidgetType | null
+  render: (raw: string, extraClasses: readonly string[], node: SyntaxNodeRef, state: EditorState) => WidgetType | null
 ): ParticipantRenderer {
   return (node, state) => {
     const extraClasses = [...collectActiveInlineClasses(node, state)];
-    const widget = render(state.sliceDoc(node.from, node.to), extraClasses);
+    const widget = render(state.sliceDoc(node.from, node.to), extraClasses, node, state);
     if (!widget) {
       return { decorations: [] };
     }
@@ -1141,8 +1142,10 @@ export function createInlineLivePreviewParticipants(
     ],
     [
       'Date',
-      widgetReplaceRenderer((raw, extraClasses) =>
-        renderDate(raw, resolvers.resolveDate, extraClasses)
+      widgetReplaceRenderer((raw, extraClasses, node, state) =>
+        renderDate(raw, resolvers.resolveDate, isOverdueTaskDueDate(state, node)
+          ? [...extraClasses, TASK_OVERDUE_CLASS]
+          : extraClasses)
       ),
     ],
     // Image is deliberately NOT a participant here (unlike Phase 1) — it
