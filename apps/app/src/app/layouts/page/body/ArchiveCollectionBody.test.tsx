@@ -467,7 +467,7 @@ describe('ArchiveCollectionBody keyboard navigation', () => {
     });
     const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-roving-navigation-item]'));
     expect(rows.map(row => row.dataset.rovingNavigationItem)).toEqual(['item:n', 'item:f', 'item:r']);
-    expect(rows.map(row => row.tabIndex)).toEqual([0, -1, -1]);
+    expect(rows.map(row => row.tabIndex)).toEqual([0, 0, 0]);
     act(() => rows[0]!.focus());
     fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' });
     expect(rows[1]).toHaveFocus();

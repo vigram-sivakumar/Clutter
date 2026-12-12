@@ -1471,7 +1471,7 @@ describe('Task collection real-focus navigation', () => {
   )];
   const indices = (element: HTMLElement) => controls(element).map(control => control.tabIndex);
 
-  it('uses one current row, exposes its actual controls, and keeps navigation separate from completion and activation', () => {
+  it('exposes every visible row and its actual controls, keeping navigation separate from completion and activation', () => {
     const onOpenTask = vi.fn();
     const onToggleComplete = vi.fn();
     const onEditTask = vi.fn();
@@ -1480,13 +1480,13 @@ describe('Task collection real-focus navigation', () => {
       onChangeDueDate={vi.fn()} getSource={() => ({ label: 'Project', icon: 'note', emoji: null })} />);
     const a = row('Alpha'), b = row('Beta');
     expect(a.tabIndex).toBe(0);
-    expect(b.tabIndex).toBe(-1);
+    expect(b.tabIndex).toBe(0);
     expect(indices(a)).toEqual([0, 0, 0, 0, 0]);
-    expect(indices(b)).toEqual([-1, -1, -1, -1, -1]);
+    expect(indices(b)).toEqual([0, 0, 0, 0, 0]);
     act(() => a.focus());
     fireEvent.keyDown(a, { key: 'ArrowDown' });
     expect(b).toHaveFocus();
-    expect(indices(a)).toEqual([-1, -1, -1, -1, -1]);
+    expect(indices(a)).toEqual([0, 0, 0, 0, 0]);
     expect(indices(b)).toEqual([0, 0, 0, 0, 0]);
     expect(onToggleComplete).not.toHaveBeenCalled();
     expect(onOpenTask).not.toHaveBeenCalled();
@@ -1520,12 +1520,12 @@ describe('Task collection real-focus navigation', () => {
     act(() => row('Alpha').focus());
     fireEvent.keyDown(row('Alpha'), { key: 'ArrowDown' });
     expect(row('Gamma')).toHaveFocus();
-    expect(container.querySelectorAll('[data-roving-navigation-item][tabindex="0"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-roving-navigation-item][tabindex="0"]')).toHaveLength(2);
     expect(onOpenTask).not.toHaveBeenCalled();
     act(() => header.focus());
     fireEvent.keyDown(header, { key: 'Enter' });
     expect(header).toHaveAttribute('aria-expanded', 'true');
-    expect(row('Beta').tabIndex).toBe(-1);
+    expect(row('Beta').tabIndex).toBe(0);
     expect(row('Gamma').tabIndex).toBe(0);
   });
 

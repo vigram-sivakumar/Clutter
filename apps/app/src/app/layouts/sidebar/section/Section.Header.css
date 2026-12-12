@@ -20,7 +20,7 @@
 }
 
 .entry:hover .section-header__caret,
-.entry:focus-visible .section-header__caret {
+.entry:focus-within .section-header__caret {
   opacity: 1;
 }
 

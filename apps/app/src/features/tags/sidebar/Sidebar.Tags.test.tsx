@@ -642,7 +642,7 @@ describe('Contextual Tidy', () => {
 });
 
 describe('Sidebar Tags keyboard row controls', () => {
-  it('keeps one current tag and its controls in Tab order, and opens a tag only on activation', () => {
+  it('keeps all visible tags and their controls in Tab order, and opens a tag only on activation', () => {
     const navigation = fakeNavigation();
     render(<Tags vault={makeVault([makePage('p1', ['design', 'research'])])}
       navigation={navigation} tagOperations={fakeTagOperations(() => Promise.resolve())} {...extraPanelProps()} />);
@@ -650,10 +650,10 @@ describe('Sidebar Tags keyboard row controls', () => {
     const design = row('design'), research = row('research');
     const controls = (element: HTMLElement) => Array.from(element.querySelectorAll('button'));
     expect(design.tabIndex).toBe(0);
-    expect(research.tabIndex).toBe(-1);
+    expect(research.tabIndex).toBe(0);
     expect(controls(design).map(button => button.getAttribute('aria-label'))).toEqual(['Expand tag', 'New note', 'More actions']);
     expect(controls(design).map(button => button.tabIndex)).toEqual([0, 0, 0]);
-    expect(controls(research).map(button => button.tabIndex)).toEqual([-1, -1, -1]);
+    expect(controls(research).map(button => button.tabIndex)).toEqual([0, 0, 0]);
     act(() => design.focus());
     fireEvent.keyDown(design, { key: 'ArrowDown' });
     expect(research).toHaveFocus();

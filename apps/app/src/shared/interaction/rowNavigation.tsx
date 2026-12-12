@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { RovingRowProps, useRovingNavigation } from './useRovingNavigation';
 
 /** The group's existing resolver is the only row-focus owner. A row
- * supplies its identity; its controls inherit the current sequential policy. */
+ * supplies its identity; its controls inherit the row's sequential eligibility. */
 const NavigationRowsContext = createContext<((id: string) => RovingRowProps) | undefined>(undefined);
 const RowControlContext = createContext<0 | -1 | undefined>(undefined);
 export const NavigationRows = NavigationRowsContext.Provider;

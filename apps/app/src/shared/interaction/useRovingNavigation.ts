@@ -9,7 +9,8 @@ import { useRovingFocusRecovery, type RovingFocusRecoveryOptions } from './useRo
  * this hook never selects, activates, or owns feature data.
  *
  * Ordinary groups enter at the selected valid item and use one sequential stop.
- * Row-control groups retain the last valid row on exit and expose its native controls.
+ * Ordinary row groups retain the last valid row for recovery and optional arrows;
+ * every rendered row and its native controls remain in sequential DOM order.
  * Arrow keys move real focus in DOM order or the opted-in spatial layout; Tab and activation stay with
  * the existing sequential traversal and control activation owners.
  */
@@ -19,7 +20,7 @@ export interface RovingRowProps {
 }
 
 interface RovingNavigationOptions {
-  /** A composite whose current row has its own sequential native controls.
+  /** Ordinary row groups expose all available rows and native controls to Tab.
    * Remember the last row across ordinary exit and a portaled menu's lifetime. */
   rowControls?: boolean;
   recoverFocus?: RovingFocusRecoveryOptions;
@@ -39,7 +40,8 @@ export function useRovingNavigation(
   const available = new Set(ids);
   const entryId = focusedId !== null && available.has(focusedId) ? focusedId
     : available.has(selectedId) ? selectedId : ids[0];
-  const itemTabIndex = (id: string): 0 | -1 => id === entryId ? 0 : -1;
+  const itemTabIndex = (id: string): 0 | -1 =>
+    (rowControls ? available.has(id) : id === entryId) ? 0 : -1;
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     const item = rowControls ? ownedRovingRow(event.currentTarget, event.target)

@@ -798,7 +798,7 @@ describe.each(LAYOUTS)('AssetsCollectionBody keyboard navigation — %s', (viewM
     const first = itemFor(container, viewMode);
     const second = itemFor(container, viewMode, 1);
     expect(first.tabIndex).toBe(0);
-    expect(second.tabIndex).toBe(-1);
+    expect(second.tabIndex).toBe(0);
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowDown' });
     expect(second).toHaveFocus();

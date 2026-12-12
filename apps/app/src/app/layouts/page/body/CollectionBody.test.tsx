@@ -659,7 +659,7 @@ describe('CollectionBody — implicit default ordering', () => {
 });
 
 describe('CollectionBody keyboard navigation', () => {
-  it('shares a current item across folders and list/table rows without changing selection or activation', async () => {
+  it('exposes all folders and list/table rows in DOM order without changing selection or activation', async () => {
     const open = vi.fn();
     const create = vi.fn();
     const folder = folderEntry({ id: 'f', title: 'Folder' });
@@ -671,14 +671,14 @@ describe('CollectionBody keyboard navigation', () => {
     const { container, rerender } = render(view([a, b], 'list'));
     const row = (id: string) => container.querySelector<HTMLElement>(`[data-roving-navigation-item="${id}"]`)!;
     const indices = () => Array.from(container.querySelectorAll<HTMLElement>('[data-roving-navigation-item]')).map(el => el.tabIndex);
-    expect(indices()).toEqual([0, -1, -1, -1]);
+    expect(indices()).toEqual([0, 0, 0, 0]);
     act(() => row('item:f').focus());
     fireEvent.keyDown(row('item:f'), { key: 'ArrowDown' });
     expect(row('item:a')).toHaveFocus();
-    expect(indices()).toEqual([-1, 0, -1, -1]);
+    expect(indices()).toEqual([0, 0, 0, 0]);
     expect(open).not.toHaveBeenCalled();
     expect(row('item:a').querySelector('[role="checkbox"]')).toHaveAttribute('tabindex', '0');
-    expect(row('item:b').querySelector('[role="checkbox"]')).toHaveAttribute('tabindex', '-1');
+    expect(row('item:b').querySelector('[role="checkbox"]')).toHaveAttribute('tabindex', '0');
     expect(row('item:a').querySelector('[role="checkbox"]')).toHaveAttribute('aria-checked', 'false');
     rerender(view([a, b], 'table'));
     await waitFor(() => expect(row('item:a')).toHaveFocus());

@@ -46,6 +46,7 @@ export function Header({
       className={`section-header section-header--${interaction}`}
       {...entryProps}
       {...toggleProps}
+      aria-label={entryProps['aria-label'] ?? (isTitleToggle && title ? title : undefined)}
       actions={actions}
     >
       <div
@@ -58,6 +59,8 @@ export function Header({
             className="section-header__caret"
             variant="dropdown"
             isExpanded={isExpanded}
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${title ?? 'section'}`}
+            aria-expanded={isExpanded}
             onClick={onExpandToggle}
           />
         )}

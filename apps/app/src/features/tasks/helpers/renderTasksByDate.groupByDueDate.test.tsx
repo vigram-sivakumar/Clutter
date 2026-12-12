@@ -298,10 +298,10 @@ describe('sidebar task projection and real row navigation', () => {
     const first = row('t1'), second = row('t2');
     const cap = container.querySelector<HTMLElement>('[data-roving-navigation-item="cap:today"]')!;
     expect(first.tabIndex).toBe(0);
-    expect(second.tabIndex).toBe(-1);
+    expect(second.tabIndex).toBe(0);
     const controls = (element: HTMLElement) => Array.from(element.querySelectorAll('button')).map(button => button.tabIndex);
     expect(controls(first)).toEqual([0, 0]);
-    expect(controls(second)).toEqual([-1, -1]);
+    expect(controls(second)).toEqual([0, 0]);
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowDown' });
     expect(second).toHaveFocus();

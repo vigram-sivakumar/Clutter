@@ -222,7 +222,7 @@ describe('the actions\' reveal rules (CollectionEntry.css — reusable by any co
     expect(joined).not.toContain('focus-visible');
   });
 
-  it('keeps only the current composite row’s resting actions reachable without a visible or hit-testable layout slot', () => {
+  it('keeps eligible list and table row resting actions reachable without a visible or hit-testable layout slot', () => {
     const rule = rules.find(rule => rule.includes("data-collection-navigation-row][tabindex='0']") && rule.includes('clip-path:'))!;
     expect(rule).toContain(':not(:hover, :focus-within)');
     expect(rule).toContain(":not([data-keyboard-active], :has([aria-expanded='true']))");

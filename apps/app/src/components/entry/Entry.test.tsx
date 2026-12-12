@@ -146,10 +146,16 @@ describe('Entry.css — truncation is explicit, not implicit', () => {
     expect(rule).toMatch(/min-width\s*:\s*0\s*;/);
     expect(rule).toMatch(/overflow\s*:\s*hidden\s*;/);
   });
+
+  it('keeps ordinary header and row actions reachable at rest and reveals nested focus', () => {
+    expect(cssWithoutComments).toMatch(/\.entry:where\(:not\(\.entry-disabled, \[tabindex='-1'\]\)\) \.entry__actions\s*\{[^}]*visibility:\s*visible;/);
+    expect(cssWithoutComments).toMatch(/\.entry:focus-within \.entry__actions\s*\{[^}]*width:\s*auto;[^}]*opacity:\s*1;[^}]*visibility:\s*visible;[^}]*pointer-events:\s*auto;/);
+    expect(cssWithoutComments).toMatch(/\.entry__actions\s*\{[^}]*width:\s*0;[^}]*opacity:\s*0;[^}]*pointer-events:\s*none;/);
+  });
 });
 
 describe('Entry: row controls inherit the shared navigation policy', () => {
-  it('only the current row and its native controls are sequential stops; no per-control wiring', () => {
+  it('all eligible rows and native controls are sequential stops; explicit exclusions remain', () => {
     const open = vi.fn();
     const toggle = vi.fn();
     function Host() {
@@ -174,13 +180,13 @@ describe('Entry: row controls inherit the shared navigation policy', () => {
     const b = screen.getByRole('button', { name: 'b' });
     const controls = (row: HTMLElement) => [...row.querySelectorAll('button')].map(control => control.tabIndex);
     expect(a.tabIndex).toBe(0);
-    expect(b.tabIndex).toBe(-1);
+    expect(b.tabIndex).toBe(0);
     expect(controls(a)).toEqual([0, 0, 0, -1]);
-    expect(controls(b)).toEqual([-1, -1, -1, -1]);
+    expect(controls(b)).toEqual([0, 0, 0, -1]);
     act(() => a.focus());
     fireEvent.keyDown(a, { key: 'ArrowDown' });
     expect(b).toHaveFocus();
-    expect(controls(a)).toEqual([-1, -1, -1, -1]);
+    expect(controls(a)).toEqual([0, 0, 0, -1]);
     expect(controls(b)).toEqual([0, 0, 0, -1]);
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Complete b' }));

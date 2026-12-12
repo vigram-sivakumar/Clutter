@@ -792,7 +792,7 @@ describe('DailyNotesList — Earlier/Upcoming expansion (owned by DailyNotesSide
     const current = row(dayInMonth(TODAY, 15));
     const today = row(TODAY);
     expect(current.tabIndex).toBe(0);
-    expect(today.tabIndex).toBe(-1);
+    expect(today.tabIndex).toBe(0);
     expect(row(dayInMonth(pastMonthIso, 10))).toBeNull();
     act(() => current.focus());
     fireEvent.keyDown(current, { key: 'ArrowDown' });

@@ -229,7 +229,7 @@ closes (see TaskTitleActions). */
   margin-block: 0;
 }
 
-/* Current-row checkbox remains reachable on reverse Tab without changing
+/* Every eligible row checkbox remains reachable on reverse Tab without changing
  * its resting appearance or pointer hit testing. Existing focus-within
  * rules reveal it as soon as focus actually enters. */
 [data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within, [data-context-menu-open='true'], .collection-entry--checked, .collection-entry--selecting, .collection-card--checked, .collection-card--selecting, .collection-table-row--selecting)
@@ -245,13 +245,14 @@ closes (see TaskTitleActions). */
   outline-offset: -2px;
 }
 
-/* In a real-focus list composite, the current row's actions also need
- * to accept reverse Tab from outside the row. Keep only that resting
- * action group in the sequential order, visually clipped and out of
- * flow (no title shrink, no invisible pointer target). The existing
- * hover/focus/open-picker rules remain the visible layout owner. */
+/* Every eligible list/table row's actions accept reverse Tab from
+ * outside the row. Keep the resting group in sequential order, visually
+ * clipped and out of flow (no title shrink, no invisible pointer target).
+ * Existing hover/focus/open-picker rules remain the visible layout owner. */
 .collection-entry--layout-list[data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within)
-  .collection-entry__actions:not([data-keyboard-active], :has([aria-expanded='true'])) {
+  .collection-entry__actions:not([data-keyboard-active], :has([aria-expanded='true'])),
+[data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within)
+  > .collection-entry--layout-cell .collection-entry__actions:not([data-keyboard-active], :has([aria-expanded='true'])) {
   display: flex;
   position: absolute;
   inset-inline-start: 0;

@@ -315,7 +315,7 @@ function overflowButtonForEntry(rowTitleElement: HTMLElement): HTMLElement {
 }
 
 describe('Sidebar Notes: keyboard tree', () => {
-  it('uses visible rows and one current row of native controls without activating on focus', () => {
+  it('uses every visible row and its native controls without activating on focus', () => {
     const folder = makeFolder('f', ROOT + '/Folder');
     const childFolder = { ...makeFolder('c', ROOT + '/Folder/Child'), parentId: 'f' };
     const deps = setup([folder, childFolder], [makePage('n', ROOT + '/Note.md')]);
@@ -328,11 +328,15 @@ describe('Sidebar Notes: keyboard tree', () => {
     const root = row('Folder');
     const note = row('Note');
     const controls = () => Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
+    const header = screen.getByText('Folders').closest<HTMLElement>('.section-header')!;
+    expect(header.tabIndex).toBe(0);
+    expect([...header.querySelectorAll<HTMLButtonElement>('button')].map(button => [button.getAttribute('aria-label'), button.tabIndex]))
+      .toEqual([['Collapse Folders', 0], ['New folder', 0], ['Folders actions', 0]]);
     expect(root).toHaveAttribute('tabindex', '0');
-    expect(note).toHaveAttribute('tabindex', '-1');
+    expect(note).toHaveAttribute('tabindex', '0');
     expect(controls().map(button => button.getAttribute('aria-label'))).toEqual(['Expand folder', 'New note', 'More actions']);
     expect(controls().map(button => button.tabIndex)).toEqual([0, 0, 0]);
-    expect(overflowButtonFor('Note')).toHaveAttribute('tabindex', '-1');
+    expect(overflowButtonFor('Note')).toHaveAttribute('tabindex', '0');
     const scope = root.closest<HTMLElement>('[data-item-selection-scope]')!;
     act(() => scope.focus());
     fireEvent.keyDown(scope, { key: 'ArrowDown' });
@@ -348,8 +352,8 @@ describe('Sidebar Notes: keyboard tree', () => {
     expect(controls()[0]).toHaveAttribute('aria-expanded', 'true');
     fireEvent.keyDown(root, { key: 'ArrowRight' });
     expect(child).toHaveFocus();
-    expect(root).toHaveAttribute('tabindex', '-1');
-    expect(controls().map(button => button.tabIndex)).toEqual([-1, -1, -1]);
+    expect(root).toHaveAttribute('tabindex', '0');
+    expect(controls().map(button => button.tabIndex)).toEqual([0, 0, 0]);
     expect(child.querySelector('button.caret-slot')).toBeDisabled();
     fireEvent.keyDown(child, { key: 'ArrowLeft' });
     expect(root).toHaveFocus();
@@ -1751,15 +1755,15 @@ describe('Sidebar Favorites keyboard group', () => {
     expect(aFavorite!.closest('[data-roving-navigation]')).not.toBe(aTree!.closest('[data-roving-navigation]'));
     expect(aFavorite!.tabIndex).toBe(0);
     expect(aTree!.tabIndex).toBe(0);
-    expect(bFavorite!.tabIndex).toBe(-1);
-    expect(bTree!.tabIndex).toBe(-1);
+    expect(bFavorite!.tabIndex).toBe(0);
+    expect(bTree!.tabIndex).toBe(0);
     act(() => aFavorite!.focus());
     fireEvent.keyDown(aFavorite!, { key: 'ArrowDown' });
     expect(bFavorite).toHaveFocus();
     expect(bFavorite!.tabIndex).toBe(0);
     expect(aTree!.tabIndex).toBe(0);
     expect(overflowButtonForEntry(bFavorite!).tabIndex).toBe(0);
-    expect(overflowButtonForEntry(bTree!).tabIndex).toBe(-1);
+    expect(overflowButtonForEntry(bTree!).tabIndex).toBe(0);
     expect(onOpen).not.toHaveBeenCalled();
     fireEvent.keyDown(bFavorite!, { key: 'Enter' });
     expect(onOpen).toHaveBeenCalledExactlyOnceWith('b');
