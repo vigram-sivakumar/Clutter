@@ -1,4 +1,5 @@
 import { Navigation } from '@app/layouts/sidebar/navigation/Navigation';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import {
   getSystemLocationPresentation,
@@ -117,6 +118,7 @@ export interface SettingsSpace {
 interface SettingsSidebarProps {
   selectedId: SettingsPageId;
   onSelect: (id: SettingsPageId) => void;
+  panelId?: string;
   /** The Spaces listed above the pages. Absent: no Spaces section. */
   space?: SettingsSpace;
 }
@@ -125,9 +127,14 @@ export function SettingsSidebar({
   selectedId,
   onSelect,
   space,
+  panelId,
 }: SettingsSidebarProps) {
+  const ids = [...(space?.spaces ?? []).map(item => spacePageId(item.path)),
+    ...SECTIONS.flatMap(section => section.entries.map(entry => entry.id))];
+  const navigation = useRovingNavigation(ids, selectedId);
   return (
-    <div className="settings-sidebar" data-overlay-tab-scope="">
+    <div className="settings-sidebar" role="tablist" aria-label="Settings sections"
+      aria-orientation="vertical" {...navigation.groupProps}>
       {space?.spaces && space.spaces.length > 0 && (
         <Section hasHeader title="Spaces">
           {space.spaces.map((item) => (
@@ -135,7 +142,10 @@ export function SettingsSidebar({
               key={item.path}
               leading={item.avatar}
               selected={selectedId === spacePageId(item.path)}
-              data-overlay-tab-origin={selectedId === spacePageId(item.path) ? '' : undefined}
+              {...navigation.itemProps(spacePageId(item.path))}
+              role="tab"
+              aria-selected={selectedId === spacePageId(item.path)}
+              aria-controls={panelId}
               trailing={item.active ? <Pill size="small" variant="accent-subtle">Current</Pill> : undefined}
               aria-current={item.active ? 'true' : undefined}
               title={item.path}
@@ -152,7 +162,10 @@ export function SettingsSidebar({
             <Navigation
               key={entry.id}
               selected={entry.id === selectedId}
-              data-overlay-tab-origin={entry.id === selectedId ? '' : undefined}
+              {...navigation.itemProps(entry.id)}
+              role="tab"
+              aria-selected={entry.id === selectedId}
+              aria-controls={panelId}
               title={entry.title}
               leading={
                 entry.icon ? (

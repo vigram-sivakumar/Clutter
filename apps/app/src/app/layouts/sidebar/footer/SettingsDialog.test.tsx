@@ -420,49 +420,64 @@ describe('Settings dialog: About legal links and contact', () => {
   });
 });
 
-// Real Settings wiring: the shared Dialog owns the navigation scope.
-describe('Settings dialog: sidebar-only sequential keyboard navigation', () => {
-  it('wraps Tab within sidebar rows, activates a section with Enter, and never reaches background controls', () => {
+// Real Settings wiring: local navigation owns focus only; the modal
+// sequential order includes the page controls and close affordance.
+describe('Settings dialog: composite navigation', () => {
+  it('enters at the selected page, separates focus from activation, and traverses the page in both directions', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
     const view = renderHarness();
     fireEvent.click(view.container.querySelector('.space-selector') as HTMLElement);
     fireEvent.click(screen.getByText('Settings'));
-    const sidebar = document.querySelector('.settings-sidebar')!;
-    const rows = Array.from(sidebar.querySelectorAll<HTMLElement>('.entry[tabindex="0"]'));
-    expect(rows.length).toBeGreaterThan(1);
     const surface = screen.getByRole('dialog', { name: 'Settings' });
+    const sidebar = within(screen.getByRole('tablist', { name: 'Settings sections' }));
+    const preferences = sidebar.getByRole('tab', { name: 'Preferences' });
+    const notes = sidebar.getByRole('tab', { name: 'Notes' });
+    const daily = sidebar.getByRole('tab', { name: 'Daily notes' });
+    const close = screen.getByRole('button', { name: 'Close settings' });
     expect(surface).toHaveFocus();
-    const selected = sidebar.querySelector<HTMLElement>('[data-overlay-tab-origin]')!;
-    expect(selected).toHaveTextContent('Preferences');
+    expect(preferences).toHaveAttribute('aria-selected', 'true');
+    expect(sidebar.getAllByRole('tab').filter(row => row.tabIndex === 0)).toEqual([preferences]);
     fireEvent.keyDown(surface, { key: 'Tab' });
-    expect(within(sidebar as HTMLElement).getByText('Notes').closest('.entry')).toHaveFocus();
-    const first = rows[0]!;
-    const last = rows[rows.length - 1]!;
-    last.focus();
-    fireEvent.keyDown(last, { key: 'Tab' });
-    expect(first).toHaveFocus();
-    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
-    expect(last).toHaveFocus();
-    const notes = within(sidebar as HTMLElement).getByText('Notes').closest<HTMLElement>('.entry')!;
-    notes.focus();
+    expect(preferences).toHaveFocus();
+    fireEvent.keyDown(preferences, { key: 'ArrowDown' });
+    expect(notes).toHaveFocus();
+    expect(notes).toHaveAttribute('aria-selected', 'false');
+    expect(preferences).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Preferences' })).toBeInTheDocument();
+    fireEvent.keyDown(notes, { key: 'Tab' });
+    const theme = screen.getByRole('button', { name: /^Theme:/ });
+    expect(theme).toHaveFocus();
+    fireEvent.keyDown(theme, { key: 'Tab', shiftKey: true });
+    expect(preferences).toHaveFocus();
+    fireEvent.keyDown(preferences, { key: 'ArrowDown' });
     fireEvent.keyDown(notes, { key: 'Enter' });
-    expect(within(document.querySelector('.settings-page') as HTMLElement).getByRole('heading', { name: /^Notes$/ })).toBeInTheDocument();
-    fireEvent.keyDown(notes, { key: 'Escape' });
+    expect(screen.getByRole('tabpanel', { name: 'Notes' })).toBeInTheDocument();
+    expect(notes).toHaveAttribute('aria-selected', 'true');
+    expect(notes).toHaveFocus();
+    fireEvent.keyDown(notes, { key: 'ArrowDown' });
+    expect(daily).toHaveFocus();
+    expect(notes).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(daily, { key: ' ' });
+    expect(screen.getByRole('tabpanel', { name: 'Daily notes' })).toBeInTheDocument();
+    expect(daily).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(daily, { key: 'Tab', shiftKey: true });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab' });
+    expect(daily).toHaveFocus();
+    fireEvent.keyDown(daily, { key: 'Escape' });
     expect(document.querySelector('.settings')).toBeNull();
-    // Shared Settings state retains Notes on reopen. Do not confuse it
-    // with the active Space's Current badge, or reset to the first row.
+
+    // The page persists; navigation focus itself does not.
     fireEvent.click(view.container.querySelector('.space-selector') as HTMLElement);
     fireEvent.click(screen.getByText('Settings'));
     const reopened = screen.getByRole('dialog', { name: 'Settings' });
     expect(reopened).toHaveFocus();
-    const reopenedSidebar = reopened.querySelector<HTMLElement>('.settings-sidebar')!;
-    const current = reopenedSidebar.querySelector<HTMLElement>('[data-overlay-tab-origin]')!;
-    expect(current).toHaveTextContent('Notes');
+    const selected = within(reopened).getByRole('tab', { name: 'Daily notes', selected: true });
     fireEvent.keyDown(reopened, { key: 'Tab' });
-    expect(within(reopenedSidebar).getByText('Daily notes').closest('.entry')).toHaveFocus();
+    expect(selected).toHaveFocus();
     reopened.focus();
     fireEvent.keyDown(reopened, { key: 'Tab', shiftKey: true });
-    expect(within(reopenedSidebar).getByText('Preferences').closest('.entry')).toHaveFocus();
+    expect(within(reopened).getByRole('button', { name: 'Close settings' })).toHaveFocus();
   });
 });
 

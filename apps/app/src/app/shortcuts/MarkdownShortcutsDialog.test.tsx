@@ -86,6 +86,48 @@ describe('MarkdownShortcutsDialog navigation', () => {
     expect(rowLabels()).toEqual(MARKDOWN_SHORTCUT_GROUPS[index]!.rows.map((row) => row.label));
   });
 
+  it('shares manual navigation, reaches the readable panel and close, and preserves selection on focus-only moves', () => {
+    render(<MarkdownShortcutsDialog open onClose={vi.fn()} />);
+    const surface = screen.getByRole('dialog', { name: 'Markdown guide' });
+    const navigation = within(screen.getByRole('tablist', { name: 'Markdown guide sections' }));
+    const first = navigation.getByRole('tab', { name: 'Text formatting' });
+    const lists = navigation.getByRole('tab', { name: 'Lists' });
+    const last = navigation.getByRole('tab', { name: 'Selection' });
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(surface).toHaveFocus();
+    expect(navigation.getAllByRole('tab').filter(row => row.tabIndex === 0)).toEqual([first]);
+    fireEvent.keyDown(surface, { key: 'Tab' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(last).toHaveFocus();
+    expect(paneTitle()).toBe('Text formatting');
+    fireEvent.keyDown(last, { key: 'Home' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(lists).toHaveFocus();
+    expect(first).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(lists, { key: 'Enter' });
+    const panel = screen.getByRole('tabpanel', { name: 'Lists' });
+    expect(lists).toHaveAttribute('aria-selected', 'true');
+    expect(lists).toHaveAttribute('aria-controls', panel.id);
+    expect(lists).toHaveFocus();
+    fireEvent.keyDown(lists, { key: 'Tab' });
+    expect(panel).toHaveFocus();
+    fireEvent.keyDown(panel, { key: 'Tab' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(panel).toHaveFocus();
+    fireEvent.keyDown(panel, { key: 'Tab', shiftKey: true });
+    expect(lists).toHaveFocus();
+    fireEvent.keyDown(lists, { key: 'End' });
+    expect(last).toHaveFocus();
+    expect(paneTitle()).toBe('Lists');
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(panel).toHaveFocus();
+    fireEvent.keyDown(panel, { key: 'Tab', shiftKey: true });
+    expect(lists).toHaveFocus();
+  });
+
   it('closing and reopening returns to the first category', () => {
     function Harness() {
       const [open, setOpen] = useState(true);

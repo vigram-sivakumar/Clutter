@@ -311,9 +311,9 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('honours a declared sequential scope without blocking pointer interaction elsewhere in the dialog', () => {
+  it('includes controls across sections in DOM order and keeps pointer focus available', () => {
     render(<Dialog open onClose={vi.fn()}>
-      <div data-overlay-tab-scope=""><button>Section one</button><button>Section two</button></div>
+      <div><button>Section one</button><button>Section two</button></div>
       <input aria-label="Content field" />
     </Dialog>);
     const first = screen.getByText('Section one');
@@ -323,13 +323,15 @@ describe('Dialog', () => {
     fireEvent.keyDown(first, { key: 'Tab' });
     expect(document.activeElement).toBe(second);
     fireEvent.keyDown(second, { key: 'Tab' });
-    expect(document.activeElement).toBe(first);
-    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(second);
-    field.focus();
     expect(document.activeElement).toBe(field);
     fireEvent.keyDown(field, { key: 'Tab' });
     expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(field);
+    field.focus();
+    expect(document.activeElement).toBe(field);
+    fireEvent.keyDown(field, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(second);
   });
 
   it('does not invoke a disabled default or a parent default from a nested dialog', () => {
@@ -796,27 +798,28 @@ describe('Dialog', () => {
     expect(field.value).toBe('edited');
   });
 
-  it('starts neutral on keyboard opening and traverses from a declared current navigation row in both directions', () => {
+  it('starts neutral on keyboard opening and respects a single composite entry in either direction', () => {
     fireEvent.keyDown(document, { key: 'Enter' });
     render(<Dialog open onClose={vi.fn()}>
-      <div data-overlay-tab-scope="">
-        <button>First</button>
-        <button data-overlay-tab-origin="">Current</button>
-        <button>Next</button>
+      <div>
+        <button tabIndex={-1}>First</button>
+        <button>Current</button>
+        <button tabIndex={-1}>Next</button>
       </div>
       <button>Content</button>
     </Dialog>);
     const surface = screen.getByRole('dialog');
     const current = screen.getByText('Current');
+    const content = screen.getByText('Content');
     expect(document.activeElement).toBe(surface);
     fireEvent.keyDown(surface, { key: 'Tab' });
-    expect(document.activeElement).toBe(screen.getByText('Next'));
-    fireEvent.keyDown(screen.getByText('Next'), { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(current);
     fireEvent.keyDown(current, { key: 'Tab' });
-    expect(document.activeElement).toBe(screen.getByText('Next'));
+    expect(document.activeElement).toBe(content);
+    fireEvent.keyDown(content, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(current);
     surface.focus();
     fireEvent.keyDown(surface, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(screen.getByText('First'));
+    expect(document.activeElement).toBe(content);
   });
 });

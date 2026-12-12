@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { RoundIconButton } from '@components/button/RoundIconButton';
 import { Dialog } from '@components/dialog/Dialog';
 import { Section } from '@app/layouts/sidebar/section/Section';
@@ -34,26 +35,33 @@ const CATEGORY_ICONS: Readonly<Record<string, SystemIcon>> = {
 function MarkdownShortcutsContent({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState(0);
   const category = MARKDOWN_SHORTCUT_GROUPS[selected]!;
+  const panelId = useId();
+  const navigation = useRovingNavigation(MARKDOWN_SHORTCUT_GROUPS.map(group => group.title), category.title);
 
   return (
     // Settings' own frame: the `.settings` container, `.settings-sidebar` with Section / Navigation rows, a
     // SettingsPage for the selected category, and the corner close button.
     <div className="settings">
-      <div className="settings-sidebar" data-overlay-tab-scope="">
+      <div className="settings-sidebar" role="tablist" aria-label="Markdown guide sections"
+        aria-orientation="vertical" {...navigation.groupProps}>
         <Section hasHeader title="Markdown guide">
           {MARKDOWN_SHORTCUT_GROUPS.map((group, index) => (
             <Navigation
               key={group.title}
               title={group.title}
               selected={index === selected}
-              data-overlay-tab-origin={index === selected ? '' : undefined}
+              {...navigation.itemProps(group.title)}
+              role="tab"
+              aria-selected={index === selected}
+              aria-controls={panelId}
               leading={CATEGORY_ICONS[group.title] && <AppIcon icon={CATEGORY_ICONS[group.title]!} />}
               onClick={() => setSelected(index)}
             />
           ))}
         </Section>
       </div>
-      <SettingsPage key={category.title} title={category.title}>
+      <SettingsPage key={category.title} id={panelId} role="tabpanel"
+        aria-label={category.title} tabIndex={0} title={category.title}>
         {/* The same rows, in the same group styling, as the Keyboard shortcuts dialog. */}
         <SettingsGroup className="shortcuts-dialog__group">
           {category.rows.map((row) => (

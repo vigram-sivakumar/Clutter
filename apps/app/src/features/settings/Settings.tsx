@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useSharedSettingsDialogState } from './SettingsDialogState';
 import './Settings.css';
 import {
@@ -90,6 +90,7 @@ interface SettingsProps {
 }
 
 export function Settings({ templates, noteLocation, spaceSettings, space, onClose, onResetSettings }: SettingsProps = {}) {
+  const panelId = useId();
   const shared = useSharedSettingsDialogState();
   const [localPageId, setLocalPageId] = useState<SettingsPageId>(DEFAULT_SETTINGS_PAGE);
   const pageId = shared?.pageId ?? localPageId;
@@ -101,9 +102,12 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
 
   return (
     <div className="settings">
-      <SettingsSidebar selectedId={pageId} onSelect={setPageId} space={space} />
+      <SettingsSidebar selectedId={pageId} onSelect={setPageId} space={space} panelId={panelId} />
       <SettingsPage
         key={pageId}
+        id={panelId}
+        role="tabpanel"
+        aria-label={isSpacePageId(pageId) ? selectedSpace?.name ?? 'Space setting' : PAGE_TITLES[pageId]}
         className={pageId === 'support' ? 'settings-page--support' : undefined}
         title={isSpacePageId(pageId) ? 'Space setting' : PAGE_TITLES[pageId]}
         description={pageId === 'support' ? 'Clutter is free to use. Your contribution helps fund its continued development and future improvements.' : undefined}

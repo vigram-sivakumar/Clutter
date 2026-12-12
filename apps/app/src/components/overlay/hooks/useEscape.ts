@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
 
 interface UseEscapeOptions {
   open: boolean;
@@ -190,7 +191,7 @@ function repairFocus(entry: OpenOverlay): void {
   const root = surface(entry);
   if (!root) return;
   const last = entry.lastFocus;
-  const target = last && contains(entry, last) && isAvailable(last) ? last : root;
+  const target = last && contains(entry, last) && isFocusAvailable(last) ? last : root;
   target.focus({ preventScroll: true });
 }
 
@@ -202,7 +203,7 @@ export function repairRemainingModalFocus(): void {
   // menu's return lifecycle must not park focus there first.
   if (!modal.ready) return;
   if (top === modal) repairFocus(modal);
-  else if (top?.lastFocus && contains(top, top.lastFocus) && isAvailable(top.lastFocus)) repairFocus(top);
+  else if (top?.lastFocus && contains(top, top.lastFocus) && isFocusAvailable(top.lastFocus)) repairFocus(top);
   else repairFocus(modal);
 }
 
@@ -224,32 +225,21 @@ export function ownsOverlayBackdrop(node: HTMLElement | null): boolean {
 }
 
 const TABBABLE = 'button, input, select, textarea, a[href], [contenteditable="true"], [tabindex]';
-function isAvailable(element: HTMLElement): boolean {
-  if (element.matches(':disabled, [aria-disabled="true"], input[type="hidden"]')) return false;
-  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-    if (node.hidden || node.hasAttribute('inert') || node.getAttribute('aria-hidden') === 'true') return false;
-    const style = getComputedStyle(node);
-    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
-  }
-  return true;
-}
 
 function ownedElements<T extends Element>(root: HTMLElement, selector: string): T[] {
   return Array.from(root.querySelectorAll<T>(selector)).filter(element => sameLayer(root, element));
 }
 
 function tabStops(root: HTMLElement): HTMLElement[] {
-  const scope = ownedElements<HTMLElement>(root, '[data-overlay-tab-scope]')[0] ?? root;
-  return ownedElements<HTMLElement>(scope, TABBABLE)
-    .filter(el => el.tabIndex >= 0 && isAvailable(el))
+  return ownedElements<HTMLElement>(root, TABBABLE)
+    .filter(el => el.tabIndex >= 0 && isFocusAvailable(el))
     .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity));
 }
 
-/** Actual focused control wins. A selected navigation row may declare a
- * logical starting point without receiving DOM focus on opening. */
+/** Composite entry points are ordinary tabindex stops. The modal does
+ * not know which feature owns them or which item is selected. */
 function nextTabStop(root: HTMLElement, stops: HTMLElement[], reverse: boolean, active: Element | null): HTMLElement {
-  let index = stops.indexOf(active as HTMLElement);
-  if (index < 0) index = stops.findIndex(stop => stop.hasAttribute('data-overlay-tab-origin'));
+  const index = stops.indexOf(active as HTMLElement);
   const next = index < 0 ? (reverse ? stops.length - 1 : 0)
     : (index + (reverse ? -1 : 1) + stops.length) % stops.length;
   return stops[next] ?? root;
@@ -415,7 +405,7 @@ function onKeyDown(event: KeyboardEvent): void {
     const action = defaultAction(root);
     if (!action) return;
     consume(event);
-    if (!event.repeat && isAvailable(action)) action.click();
+    if (!event.repeat && isFocusAvailable(action)) action.click();
   }
 }
 
