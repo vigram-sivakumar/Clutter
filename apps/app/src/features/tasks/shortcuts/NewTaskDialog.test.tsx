@@ -191,6 +191,69 @@ describe('NewTaskDialog — dismissal', () => {
   });
 });
 
+describe('NewTaskDialog — keyboard date-picker boundary', () => {
+  it.each(['new', 'edit'] as const)('keeps %s task browsing inside the picker, then Escape returns to the form without committing', async (mode) => {
+    const submit = vi.fn<Save>().mockResolvedValue(undefined);
+    const editing = mode === 'edit';
+    const onClose = vi.fn();
+    render(editing
+      ? <NewTaskDialog open onClose={onClose} editing={{ title: 'Collect the bill', dueDate: '2026-10-12' }} onSaveTask={submit} />
+      : <NewTaskDialog open onClose={onClose} onCreateTask={submit} />);
+    const form = screen.getByRole('dialog', { name: editing ? 'Edit task' : 'New task' });
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveFocus();
+    if (!editing) fireEvent.change(field, { target: { value: 'Buy milk' } });
+    const trigger = editing
+      ? screen.getByText(/12 Oct|Oct 12|12\/10/).closest('button')!
+      : screen.getByRole('button', { name: 'Due date' });
+    const originalLabel = trigger.textContent;
+    const save = screen.getByRole('button', { name: editing ? 'Save changes' : 'Create' });
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(trigger).toHaveFocus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger, { detail: 0 });
+    const picker = screen.getByRole('dialog', { name: 'Choose date' });
+    expect(picker.closest('.overlay')?.parentElement).toBe(form);
+    const grid = screen.getByRole('grid');
+    const initialDate = grid.querySelector<HTMLElement>('[data-roving-navigation-item][tabindex="0"]')!;
+    expect(initialDate).toHaveFocus();
+    fireEvent.keyDown(initialDate, { key: 'ArrowRight' });
+    const browsedDate = grid.querySelector<HTMLElement>('[data-roving-navigation-item][tabindex="0"]')!;
+    expect(browsedDate).not.toBe(initialDate);
+    expect(browsedDate).toHaveFocus();
+    expect(trigger.textContent).toBe(originalLabel);
+
+    // The scoped picker owns the current interaction, including its
+    // transparent backdrop. Tab reaches its last enabled action, not
+    // the parent form's submit button, and wraps in both directions.
+    const first = screen.getByRole('button', { name: 'Previous period' });
+    const toggle = screen.getByRole('button', { name: 'Show week' });
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    fireEvent.keyDown(browsedDate, { key: 'Tab' });
+    expect(toggle).toHaveFocus();
+    if (editing) {
+      fireEvent.keyDown(toggle, { key: 'Tab' });
+      expect(clear).toHaveFocus();
+    }
+    const last = editing ? clear : toggle;
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(last, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole('dialog', { name: 'Choose date' })).toBeNull();
+    expect(form).toBeInTheDocument();
+    expect(field).toHaveValue(editing ? 'Collect the bill' : 'Buy milk');
+    expect(trigger.textContent).toBe(originalLabel);
+    fireEvent.keyDown(trigger, { key: 'Tab' });
+    expect(save).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
 describe('NewTaskDialog — Edit task', () => {
   it('opens prepopulated with the task, titled "Edit task" with a "Save changes" action', () => {
     render(<EditHost onSaveTask={vi.fn().mockResolvedValue(undefined)} dueDate="2026-10-12" />);
