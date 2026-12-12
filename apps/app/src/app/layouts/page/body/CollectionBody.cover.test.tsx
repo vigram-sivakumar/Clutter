@@ -116,6 +116,40 @@ describe('CollectionBody — Table: Cover image column', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('contains forward and reverse Tab in the cover picker and restores the keyboard trigger', () => {
+    localStorage.setItem('clutter-cover-picker-source', 'link');
+    try {
+      const { container } = render(
+        <CollectionBody notes={[noteEntry()]} viewMode="table" noteCover={coverActions()} />
+      );
+      const trigger = coverButton(container);
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(trigger);
+      const picker = screen.getByRole('dialog', { name: 'Cover image' });
+      expect(document.activeElement).toBe(picker);
+      const controls = [
+        screen.getByRole('button', { name: 'Remove' }),
+        screen.getByRole('button', { name: 'Images' }),
+        screen.getByRole('button', { name: 'Link' }),
+        screen.getByRole('button', { name: 'Unsplash' }),
+        screen.getByRole('textbox', { name: 'Image URL' }),
+        screen.getByRole('button', { name: 'Add' }),
+      ];
+      for (const control of [...controls, controls[0]!]) {
+        fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+        expect(document.activeElement).toBe(control);
+      }
+      fireEvent.keyDown(controls[0]!, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(controls[controls.length - 1]);
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Cover image' })).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      localStorage.removeItem('clutter-cover-picker-source');
+    }
+  });
+
   it('opens the picker to the left of the thumbnail, vertically centered on it', () => {
     const rect = (top: number, left: number, width: number, height: number) =>
       ({ top, left, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;

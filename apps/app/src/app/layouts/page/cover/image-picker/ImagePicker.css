@@ -40,7 +40,7 @@
   font-size: var(--text-ui-control);
   line-height: var(--lh-ui-control);
 }
-.image-picker__button:not(.image-picker__button--selected):hover {
+.image-picker__button:not(.image-picker__button--selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background-color: color-mix(
     in srgb,
     var(--surface-layer),

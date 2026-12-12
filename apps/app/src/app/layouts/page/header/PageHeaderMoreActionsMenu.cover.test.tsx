@@ -87,6 +87,28 @@ function deferred<T>() {
 
 const CREDIT = { name: 'Alex Doe', url: 'https://unsplash.com/@alex', downloadLocation: photo.links.downloadLocation };
 
+describe('PageHeaderMoreActionsMenu — keyboard cover picker', () => {
+  it('promotes the menu surface to a modal, uses native source order, and returns on Escape', () => {
+    openPicker('upload');
+    const picker = screen.getByRole('dialog', { name: 'Cover image' });
+    expect(document.activeElement).toBe(picker);
+    const images = screen.getByRole('button', { name: 'Images' });
+    const link = screen.getByRole('button', { name: 'Link' });
+    expect(images).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(picker, { key: 'Tab' });
+    expect(document.activeElement).toBe(images);
+    fireEvent.keyDown(images, { key: 'Tab' });
+    expect(document.activeElement).toBe(link);
+    fireEvent.click(link);
+    expect(link).toHaveAttribute('aria-pressed', 'true');
+    expect(images).toHaveAttribute('aria-pressed', 'false');
+    expect(document.activeElement).toBe(link);
+    fireEvent.keyDown(link, { key: 'Escape' });
+    expect(pickerOpen()).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions' }));
+  });
+});
+
 describe('PageHeaderMoreActionsMenu — the cover picker closes once the cover is applied', () => {
   it('an Unsplash pick applies the cover, with its credit, and closes the picker', async () => {
     const onSetCoverImage = vi.fn().mockResolvedValue(undefined);

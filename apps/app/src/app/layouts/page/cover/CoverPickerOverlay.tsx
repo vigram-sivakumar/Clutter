@@ -37,7 +37,7 @@ export function CoverPickerOverlay({
   onRemove,
 }: CoverPickerOverlayProps) {
   return (
-    <Overlay open={open} onClose={onClose} anchorRef={anchorRef} side="left" alignment="center">
+    <Overlay open={open} onClose={onClose} anchorRef={anchorRef} side="left" alignment="center" modal aria-label="Cover image">
       <div className="cover-picker-overlay">
         <ImagePicker
           onRemove={() => {

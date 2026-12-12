@@ -109,11 +109,17 @@ describe('PageCover — More actions menu', () => {
 
   it('clicking Change cover image swaps in the existing ImagePicker, in the same Overlay (menu stays open)', () => {
     renderCover();
+    const portal = document.querySelector('.menu')!.closest('.overlay');
 
     fireEvent.click(screen.getByText('Change cover image'));
 
     expect(document.querySelector('.menu')).not.toBeInTheDocument();
     expect(document.querySelector('.image-picker')).toBeInTheDocument();
+    const picker = screen.getByRole('dialog', { name: 'Cover image' });
+    expect(picker.closest('.overlay')).toBe(portal);
+    expect(document.activeElement).toBe(picker);
+    fireEvent.keyDown(picker, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove' }));
   });
 
   it('submitting a link in the picker replaces the cover via onSetCoverImage — no onRemove, no onHide first', () => {
@@ -137,7 +143,8 @@ describe('PageCover — More actions menu', () => {
 
     fireEvent.click(screen.getByText('Change cover image'));
     const trigger = screen.getByRole('button', { name: 'More actions' });
-    fireEvent.click(trigger); // closes
+    // The modal picker owns dismissal; its background trigger is inert.
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Cover image' }), { key: 'Escape' });
     fireEvent.click(trigger); // reopens
 
     expect(screen.getByText('Change cover image')).toBeInTheDocument();

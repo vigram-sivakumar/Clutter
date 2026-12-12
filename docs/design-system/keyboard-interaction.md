@@ -488,3 +488,7 @@ Focus should visually follow the shape of the visible control: ring inner radius
 ## Owner manual-review amendment — collection media focus (2026-12-12)
 
 Interactive CollectionMedia (including list and table covers) inherits the shared 2px accent outline and positive 2px offset; the resting inset edge remains unchanged. Its 6px frame radius and 1px inset are the single geometry source, with image radius derived as max(0px, calc(frame radius - inset)). Native focus curvature follows the frame; preserve hover parity, static frames and thumbnail clipping. Native verification remains pending.
+
+## Owner manual-review amendment — cover image picker keyboard ownership (2026-12-12)
+
+All cover ImagePicker hosts use the existing anchored modal interaction contract while displaying the picker. The page cover/header root menus remain nonmodal; the same mounted layer becomes modal only on entering the cover view. A ready modal eligibility transition reuses neutral initial focus, preserving existing valid child focus; Tab/Shift+Tab, Escape, outside dismissal, recovery and return focus belong to Overlay. Sources are native sequential buttons with pressed state; only the visible source's controls enter the order. Asset and Unsplash image grids reserve shared outline clearance at their block edges; selectable photos have accessible names and credit links retain keyboard reachability. No new feature-local keyboard mechanism. Existing application/preview semantics and placement retained. Native verification pending.

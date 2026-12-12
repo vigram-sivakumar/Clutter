@@ -53,7 +53,10 @@ describe('a thumbnail that does not load', () => {
     const { container } = render(<ImagePickerUnsplash onSelect={onSelect} />);
     await waitFor(() => expect(thumbnails(container)).toHaveLength(2));
 
+    const tile = screen.getByRole('button', { name: 'Use photo 1 by Person a as cover' });
+    expect(screen.getByRole('searchbox', { name: 'Search Unsplash' })).toBeTruthy();
     fireEvent.error(thumbnails(container)[0]!);
+    expect(screen.getByRole('button', { name: 'Use photo 1 by Person a as cover' })).toBe(tile);
 
     expect(screen.getByText('Person a')).toBeInTheDocument();
     expect(screen.getByText('Person b')).toBeInTheDocument();

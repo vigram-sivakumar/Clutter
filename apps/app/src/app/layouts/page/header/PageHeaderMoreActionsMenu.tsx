@@ -285,6 +285,8 @@ export function PageHeaderMoreActionsMenu({
         anchorRef={anchorRef}
         side="bottom"
         alignment="start"
+        modal={view === 'cover'}
+        aria-label="Cover image"
         suppressReturnFocusRef={suppressReturnFocusRef}
       >
         {view === 'root' && (

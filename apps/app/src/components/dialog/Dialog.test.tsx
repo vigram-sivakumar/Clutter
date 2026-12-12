@@ -892,7 +892,9 @@ describe('Dialog', () => {
     const field = screen.getByLabelText('Retained field') as HTMLInputElement;
     fireEvent.change(field, { target: { value: 'edited' } });
     expect(field.closest('.overlay')?.parentElement).toBe(document.body);
+    field.focus();
     fireEvent.click(screen.getByText('Change eligibility'));
+    expect(document.activeElement).toBe(field);
     expect(screen.getByLabelText('Retained field')).toBe(field);
     expect(field.value).toBe('edited');
     expect(owner.closest('.overlay')?.hasAttribute('inert')).toBe(true);
@@ -902,6 +904,36 @@ describe('Dialog', () => {
     expect(owner.closest('.overlay')?.hasAttribute('inert')).toBe(false);
   });
 
+
+  it('initialises neutral focus when an existing menu becomes a modal picker', () => {
+    function Swap() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      const [picker, setPicker] = useState(false);
+      return <>
+        <button ref={anchor} onClick={() => setOpen(true)}>Trigger</button>
+        <Overlay open={open} onClose={() => setOpen(false)} anchorRef={anchor} modal={picker} aria-label="Picker">
+          {picker ? <button>Pick</button> : <Menu><button onClick={() => setPicker(true)}>Open picker</button></Menu>}
+        </Overlay>
+      </>;
+    }
+    render(<Swap />);
+    const trigger = screen.getByText('Trigger');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    menu.focus();
+    const portal = menu.closest('.overlay');
+    fireEvent.click(screen.getByText('Open picker'));
+    const picker = screen.getByRole('dialog', { name: 'Picker' });
+    expect(picker.closest('.overlay')).toBe(portal);
+    expect(document.activeElement).toBe(picker);
+    fireEvent.keyDown(picker, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByText('Pick'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
 
   it('uses the actual return target for a coordinate-only body anchor inside a modal', () => {
     function Coordinates() {

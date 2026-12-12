@@ -691,6 +691,8 @@ export function PageCover({
         anchorRef={triggerRef}
         side="bottom"
         alignment="end"
+        modal={view === 'picker'}
+        aria-label="Cover image"
         suppressReturnFocusRef={suppressReturnFocusRef}
       >
         {view === 'menu' && (

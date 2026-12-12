@@ -215,6 +215,11 @@ export function useEscape(options: OverlayInteractionOptions) {
   useLayoutEffect(() => {
     if (!open) return;
     reconcileModalBackground();
+    // A menu can replace its contents with a modal picker without
+    // reopening the layer. Reuse neutral entry (or retained child focus)
+    // for that transition, just as for a newly opened modal.
+    const entry = entryRef.current;
+    if (options.modal && entry?.ready) initialiseLayerFocus(entry);
     synchroniseLayerFocus();
   }, [open, options.modal]);
 

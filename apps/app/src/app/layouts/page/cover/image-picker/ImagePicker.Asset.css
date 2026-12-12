@@ -12,7 +12,10 @@
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-8);
   /* Four rows of thumbnails (84px each) and the three gaps between them. */
-  max-height: calc(4 * 84px + 3 * var(--space-8));
+  max-height: calc(4 * 84px + 3 * var(--space-8) + 2 * var(--space-4));
+  /* Reserve the shared 2px outline and 2px gap at the scroll boundaries. */
+  padding-block: var(--space-4);
+  scroll-padding-block: var(--space-4);
   overflow-y: auto;
   overflow-x: hidden;
   padding-inline: var(--space-12);

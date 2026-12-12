@@ -169,6 +169,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
       <div className="image-picker-unsplash__input">
         <Input
           type="search"
+          aria-label="Search Unsplash"
           placeholder="Search Unsplash"
           value={query}
           onChange={(event) => handleQueryChange(event.target.value)}
@@ -203,11 +204,12 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                 <span className="image-picker-unsplash__credit">Shuffle</span>
               </button>
             </div>
-            {photos.map((photo) => (
+            {photos.map((photo, index) => (
               <div key={photo.id} className="image-picker-unsplash__card">
                 <button
                   type="button"
                   className="image-picker-unsplash__item"
+                  aria-label={`Use photo ${index + 1} by ${photo.user.name} as cover`}
                   onClick={() => handleSelect(photo)}
                 >
                   {failedThumbnails.has(photo.id) ? (

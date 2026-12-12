@@ -80,6 +80,7 @@ export function ImagePicker({
             imageSource === 'upload' ? 'image-picker__button--selected' : ''
           }`}
           type="button"
+          aria-pressed={imageSource === 'upload'}
           onClick={() => handleImageSourceChange('upload')}
         >
           <AppIcon icon="uploadImage" />
@@ -92,6 +93,7 @@ export function ImagePicker({
           }`}
           type="button"
           value="link"
+          aria-pressed={imageSource === 'link'}
           onClick={() => handleImageSourceChange('link')}
         >
           <AppIcon icon="link" />
@@ -103,6 +105,7 @@ export function ImagePicker({
             imageSource === 'unsplash' ? 'image-picker__button--selected' : ''
           }`}
           type="button"
+          aria-pressed={imageSource === 'unsplash'}
           onClick={() => handleImageSourceChange('unsplash')}
         >
           <AppIcon icon="unsplash" />
