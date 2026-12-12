@@ -1,6 +1,7 @@
 import { Children, createContext, isValidElement, useContext, useId, type ReactNode } from 'react';
 import { testIds } from '@shared/testing/selectors';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import './Tabs.css';
 
 type TabsProps = {
@@ -59,7 +60,9 @@ export function Tabs({
   const scope = id ?? generatedId;
   const ids = Children.toArray(children).flatMap(child =>
     isValidElement<TabProps>(child) && child.type === Tab ? [child.props.value] : []);
-  const navigation = useRovingNavigation(ids, value, 'horizontal');
+  const navigation = useRovingNavigation(ids, value, 'horizontal', {
+    recoverFocus: { enabled: () => !hasModalOverlay() },
+  });
   const className = ['tabs', `tabs--${variant}`].filter(Boolean).join(' ');
 
   return (

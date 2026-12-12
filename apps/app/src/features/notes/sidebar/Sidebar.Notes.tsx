@@ -6,6 +6,7 @@ import { useItemSelection, type ItemSelection } from '@components/selection/useI
 import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
 import { projectTree } from './treeVisibility';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
+import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import { dragRevealStore } from './dragRevealStore';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
 import { useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
@@ -280,12 +281,14 @@ export function Notes({
   const [rootOrderMenuOpen, setRootOrderMenuOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const foldersHeaderRef = useRef<HTMLDivElement>(null);
   const navigableRows = tree.rows.filter(row => row.kind === 'cap' ? onToggleFolderCap !== undefined : row.itemId !== editingId);
   const activeRow = navigableRows.find(row =>
     (row.kind === 'folder' && row.itemId === workspace.activeFolderId) ||
     (row.kind === 'page' && row.itemId === workspace.activePageId));
   const treeNavigation = useRovingNavigation(navigableRows.map(row => row.id), activeRow?.id ?? '', 'vertical', {
     rowControls: true,
+    recoverFocus: { enabled: () => !hasModalOverlay(), fallback: () => foldersHeaderRef.current },
     onHierarchyKey: (id, key, focusItem) => {
       const row = tree.rows.find(candidate => candidate.id === id);
       if (!row) return;
@@ -507,6 +510,7 @@ export function Notes({
         // available from getVaultDisplayName (the Workspace Collection page title uses it), kept
         // for where the sidebar will want it again.
         title="Folders"
+        headerRef={foldersHeaderRef}
         contentProps={{
           ...selection.scopeProps,
           ...treeNavigation.groupProps,

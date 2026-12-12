@@ -380,6 +380,31 @@ describe('Sidebar Notes: keyboard tree', () => {
   });
 });
 
+describe('Sidebar Notes: focus recovery', () => {
+  it('recovers visible neighbours on external collapse and the existing header on section closure', async () => {
+    const folder = makeFolder('f', ROOT + '/Folder');
+    const child = { ...makeFolder('c', ROOT + '/Folder/Child'), parentId: 'f' };
+    const deps = setup([folder, child], [makePage('n', ROOT + '/Note.md')]);
+    const onOpen = vi.fn();
+    const onOpenFolder = vi.fn();
+    const callbacks = { onOpen, onOpenFolder };
+    const view = renderNotes(deps, callbacks);
+    const row = (title: string) => screen.getByText(title).closest<HTMLElement>('.entry')!;
+    act(() => row('Child').focus());
+    deps.workspace.setFolderExpanded('f', false);
+    view.rerender(notesElement(deps, callbacks));
+    expect(screen.queryByText('Child')).not.toBeInTheDocument();
+    await waitFor(() => expect(row('Note')).toHaveFocus());
+    expect(row('Note')).toHaveAttribute('aria-pressed', 'false');
+    deps.workspace.setSectionExpanded('folders', false);
+    view.rerender(notesElement(deps, callbacks));
+    await waitFor(() => expect(row('Folders')).toHaveFocus());
+    expect(screen.queryByText('Note')).not.toBeInTheDocument();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onOpenFolder).not.toHaveBeenCalled();
+  });
+});
+
 describe('Sidebar Notes: Assets shortcut', () => {
   it('is visible in the Notes sidebar, rendered in the navigation area (.view--navigation) alongside New/Inbox/Templates — not inside the Workspace/content area', () => {
     const deps = setup([]);

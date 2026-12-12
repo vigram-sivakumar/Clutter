@@ -1,9 +1,11 @@
+import type { Ref } from 'react';
 import { Caret } from '@components/caret/Caret';
 import { Entry, EntryProps } from '@components/entry/Entry';
 import './Section.Header.css';
 
 export interface HeaderProps extends Omit<EntryProps, 'children'> {
   title?: string;
+  headerRef?: Ref<HTMLDivElement>;
   interaction?: 'default' | 'subtle';
   actions?: React.ReactNode;
 
@@ -21,6 +23,7 @@ export interface HeaderProps extends Omit<EntryProps, 'children'> {
 
 export function Header({
   title,
+  headerRef,
   interaction = 'default',
   actions,
   isCollapsible = false,
@@ -39,6 +42,7 @@ export function Header({
 
   return (
     <Entry
+      ref={headerRef}
       className={`section-header section-header--${interaction}`}
       {...entryProps}
       {...toggleProps}

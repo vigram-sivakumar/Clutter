@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tab, Tabs } from './Tabs';
 
@@ -71,5 +71,73 @@ describe('Tabs manual keyboard navigation', () => {
     </Tabs>);
     expect(c).toHaveAttribute('aria-selected', 'true');
     expect(c).toHaveFocus();
+  });
+});
+
+describe('Tabs local focus recovery', () => {
+  it('retains identity on reorder and recovers next, previous and empty scope without activation', async () => {
+    const change = vi.fn();
+    const view = (ids: string[]) => <><Tabs value="a" onValueChange={change} aria-label="Views">
+      {ids.map(id => <Tab key={id} value={id}>{id}</Tab>)}
+    </Tabs><button>Outside</button></>;
+    const { getByRole, rerender } = render(view(['a', 'b', 'c', 'd']));
+    const tab = (id: string) => getByRole('tab', { name: id });
+    const b = tab('b');
+    act(() => b.focus());
+    rerender(view(['c', 'b', 'd', 'a']));
+    await waitFor(() => expect(b).toHaveFocus());
+    expect(tab('b')).toBe(b);
+    rerender(view(['c', 'd', 'a']));
+    await waitFor(() => expect(tab('d')).toHaveFocus());
+    rerender(view(['c', 'a']));
+    await waitFor(() => expect(tab('a')).toHaveFocus());
+    rerender(view(['c']));
+    await waitFor(() => expect(tab('c')).toHaveFocus());
+    rerender(view([]));
+    const group = getByRole('tablist');
+    await waitFor(() => expect(group).toHaveFocus());
+    expect(group).toHaveAttribute('tabindex', '-1');
+    rerender(view(['x']));
+    fireEvent.keyDown(group, { key: 'ArrowRight' });
+    expect(tab('x')).toHaveFocus();
+    expect(change).not.toHaveBeenCalled();
+    act(() => getByRole('button', { name: 'Outside' }).focus());
+    rerender(view(['y']));
+    await act(async () => { await Promise.resolve(); });
+    expect(getByRole('button', { name: 'Outside' })).toHaveFocus();
+  });
+
+  it('recovers the same row identity when its DOM control is replaced, without selecting it', async () => {
+    const change = vi.fn();
+    const view = (generation: number) => <Tabs value="a" onValueChange={change}>
+      <Tab key="a" value="a">A</Tab><Tab key={generation} value="b">B</Tab>
+      <Tab key="c" value="c">C</Tab>
+    </Tabs>;
+    const { getByRole, rerender } = render(view(1));
+    const before = getByRole('tab', { name: 'B' });
+    act(() => before.focus());
+    rerender(view(2));
+    const after = getByRole('tab', { name: 'B' });
+    expect(after).not.toBe(before);
+    await waitFor(() => expect(after).toHaveFocus());
+    expect(after).toHaveAttribute('aria-selected', 'false');
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('recovers a disabled focused native control but never reverses a deliberate blur', async () => {
+    const change = vi.fn();
+    const { getByRole } = render(<Tabs value="a" onValueChange={change}>
+      <Tab value="a">A</Tab><Tab value="b">B</Tab><Tab value="c">C</Tab>
+    </Tabs>);
+    const a = getByRole('tab', { name: 'A' }) as HTMLButtonElement;
+    const b = getByRole('tab', { name: 'B' }) as HTMLButtonElement;
+    act(() => a.focus());
+    act(() => { a.disabled = true; });
+    await waitFor(() => expect(b).toHaveFocus());
+    await act(async () => { b.blur(); await Promise.resolve(); });
+    expect(document.body).toHaveFocus();
+    await act(async () => { b.disabled = true; await Promise.resolve(); });
+    expect(document.body).toHaveFocus();
+    expect(change).not.toHaveBeenCalled();
   });
 });

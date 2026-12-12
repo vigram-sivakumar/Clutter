@@ -57,3 +57,34 @@ export function recoveryNeighbours(root: HTMLElement, current: HTMLElement,
   const outside = entry ? focusNeighbours(stops, entry).filter(stop => !ownedRovingItem(group, stop)) : [];
   return [...focusNeighbours(rovingItems(group), current), ...outside];
 }
+
+/** BODY/documentElement can be the browser's neutral focus after loss. */
+export function hasFocusHandoff(target: HTMLElement, active: EventTarget | null): boolean {
+  const doc = target.ownerDocument;
+  return !!active && active !== target && active !== doc.body && active !== doc.documentElement;
+}
+
+/** The same settled-DOM decision for modal surfaces and ordinary groups.
+ * Losing focus to BODY alone does not justify taking it back. */
+export function classifyFocusChange(
+  target: HTMLElement, available: boolean, records: readonly MutationRecord[]
+): 'retained' | 'handoff' | 'moved' | 'blurred' | 'unavailable' {
+  const active = target.ownerDocument.activeElement;
+  if (active === target && available) return 'retained';
+  if (hasFocusHandoff(target, active)) return 'handoff';
+  if (!available) return 'unavailable';
+  return records.some(record => record.type === 'childList' &&
+    Array.from(record.removedNodes).some(node => node === target || node.contains(target))) ? 'moved' : 'blurred';
+}
+
+/** Both owners observe their actual scope, never the whole document. */
+export function observeFocusChanges(root: HTMLElement, reconcile: MutationCallback): MutationObserver {
+  const observer = new MutationObserver(reconcile);
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['disabled', 'hidden', 'aria-disabled', 'aria-hidden', 'inert', 'tabindex', 'class', 'style', 'data-roving-navigation-item'],
+  });
+  return observer;
+}

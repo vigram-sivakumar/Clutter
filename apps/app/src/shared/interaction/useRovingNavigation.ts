@@ -1,6 +1,7 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { linearDestination, ownedRovingItem, ownedRovingRow, rovingItems, type LinearNavigationKey } from './focusNavigation';
 import { isComposingKey } from './keyboardEvent';
+import { useRovingFocusRecovery, type RovingFocusRecoveryOptions } from './useRovingFocusRecovery';
 
 /**
  * Local, manual-activation navigation for a linear group of real focusable
@@ -21,15 +22,17 @@ interface RovingNavigationOptions {
   /** A composite whose current row has its own sequential native controls.
    * Remember the last row across ordinary exit and a portaled menu's lifetime. */
   rowControls?: boolean;
+  recoverFocus?: RovingFocusRecoveryOptions;
   /** The feature supplies hierarchy semantics; shared navigation owns eligibility and focus. */
   onHierarchyKey?(id: string, key: 'ArrowLeft' | 'ArrowRight', focusItem: (id: string) => void): void;
 }
 
 export function useRovingNavigation(
   ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' = 'vertical',
-  { rowControls = false, onHierarchyKey }: RovingNavigationOptions = {}
+  { rowControls = false, onHierarchyKey, recoverFocus }: RovingNavigationOptions = {}
 ) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const recovery = useRovingFocusRecovery(recoverFocus);
   const available = new Set(ids);
   const entryId = focusedId !== null && available.has(focusedId) ? focusedId
     : available.has(selectedId) ? selectedId : ids[0];
@@ -38,13 +41,22 @@ export function useRovingNavigation(
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     const item = rowControls ? ownedRovingRow(event.currentTarget, event.target)
       : ownedRovingItem(event.currentTarget, event.target);
-    if (item) setFocusedId(item.dataset.rovingNavigationItem ?? null);
+    if (item) {
+      setFocusedId(item.dataset.rovingNavigationItem ?? null);
+      if (recoverFocus) recovery.remember(event.currentTarget, event.target, item.dataset.rovingNavigationItem);
+    } else if (recoverFocus && event.target === event.currentTarget) {
+      recovery.remember(event.currentTarget, event.currentTarget, undefined);
+    } else if (event.currentTarget.contains(event.target)) {
+      recovery.stop();
+    }
   }
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {
     // React can bubble events from portaled descendants. They do not own
     // this group's focus, nor may a nested group become one of its rows.
-    if (!event.currentTarget.contains(event.target) || rowControls) return;
+    if (!event.currentTarget.contains(event.target)) return;
+    recovery.onBlur(event);
+    if (rowControls) return;
     if (!ownedRovingItem(event.currentTarget, event.relatedTarget)) setFocusedId(null);
   }
 
@@ -53,7 +65,7 @@ export function useRovingNavigation(
         event.metaKey || event.shiftKey) return;
     const current = ownedRovingItem(event.currentTarget, event.target);
     // Selection may park focus on the actual group; never claim nested controls or rename fields.
-    const parked = rowControls && event.target === event.currentTarget;
+    const parked = (rowControls || !!recoverFocus) && event.target === event.currentTarget;
     if (!current && !parked) return;
     const key = orientation === 'horizontal'
       ? event.key === 'ArrowLeft' ? 'ArrowUp' : event.key === 'ArrowRight' ? 'ArrowDown'
@@ -78,7 +90,7 @@ export function useRovingNavigation(
   }
 
   return {
-    groupProps: { 'data-roving-navigation': '', onFocus, onBlur, onKeyDown },
+    groupProps: { 'data-roving-navigation': '', ...(recoverFocus ? { tabIndex: -1 } : {}), onFocus, onBlur, onKeyDown },
     rowProps: (id: string): RovingRowProps => ({
       id: available.has(id) ? id : undefined,
       tabIndex: itemTabIndex(id),

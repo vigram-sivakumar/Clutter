@@ -1,5 +1,5 @@
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
-import { recoveryNeighbours } from '@shared/interaction/focusNavigation';
+import { classifyFocusChange, observeFocusChanges, recoveryNeighbours } from '@shared/interaction/focusNavigation';
 import {
   activeModal, contains, hasModalOverlay, inModalFamily, interactionLayers,
   isRegisteredPortal, layerForTarget, nearestPortal, ownedElements, surface,
@@ -94,28 +94,17 @@ function reconcileFocusedControl(entry: OpenOverlay, records: readonly MutationR
   if (!entry.ready || !modal.ready) return;
   const last = entry.lastFocus;
   if (!last) return;
-  const active = document.activeElement;
-  const available = contains(entry, last) && isFocusAvailable(last);
-  if (active === last && available) {
-    // Reorders while the control remains focused change the neighbours,
-    // not the focused identity.
+  const change = classifyFocusChange(last, contains(entry, last) && isFocusAvailable(last), records);
+  if (change === 'retained') {
     rememberNeighbours(entry, last);
     return;
   }
-  // An explicit focus handoff (including an as-yet unregistered portal)
-  // wins over recovery. No reactivation or key replay.
-  if (active && active !== last && active !== document.body && active !== document.documentElement) {
+  if (change === 'handoff' || change === 'blurred') {
     stopObservingFocus();
     return;
   }
-  if (available) {
-    // DOM reparent/reorder may drop focus even if the same node survives.
-    // Only a mutation that actually removed that node/ancestor justifies
-    // restoring it; an ordinary blur or unrelated update does not.
-    const moved = records.some(record => record.type === 'childList' &&
-      Array.from(record.removedNodes).some(node => node === last || node.contains(last)));
-    if (moved) last.focus({ preventScroll: true });
-    else stopObservingFocus();
+  if (change === 'moved') {
+    last.focus({ preventScroll: true });
     return;
   }
   const recovered = repairFocus(entry, entry === modal);
@@ -134,13 +123,7 @@ function rememberFocus(entry: OpenOverlay, target: HTMLElement): void {
   if (!root || observedEntry === entry) return;
   stopObservingFocus();
   observedEntry = entry;
-  focusObserver = new MutationObserver(records => reconcileFocusedControl(entry, records));
-  focusObserver.observe(root, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['disabled', 'hidden', 'aria-disabled', 'aria-hidden', 'inert', 'tabindex', 'class', 'style'],
-  });
+  focusObserver = observeFocusChanges(root, records => reconcileFocusedControl(entry, records));
 }
 
 export function onFocusOut(event: FocusEvent): void {
