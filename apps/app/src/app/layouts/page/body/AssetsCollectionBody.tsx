@@ -6,6 +6,7 @@ import { renderFolderGrid } from './collectionFolders';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
+import { COLLECTION_CREATE_ID, CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { PageBody } from './Page.Body';
 import { useCollectionItemContextMenu, withMenuProps, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
 import { useCollectionSelectionMenu } from './useCollectionSelectionMenu';
@@ -139,6 +140,13 @@ export function AssetsCollectionBody({
   const folderContextMenu = useCollectionItemContextMenu(folderMenu, selectionMenu);
   const selectionForAsset = (asset: Asset) => selection.selectionFor(asset.id, getResourceDisplayName(asset));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const cardLayout = viewMode === 'card' && !!resolveResourceUrl;
+  const navigation = useCollectionNavigation([
+    ...sortedFolders.map(entry => collectionNavigationId(entry.id)),
+    ...assets.filter(asset => onOpenAsset && !(asset.source === 'local' && editingId === asset.resource.id))
+      .map(asset => collectionNavigationId(asset.id)),
+    ...(!cardLayout && assets.length > 0 && onCreate ? [COLLECTION_CREATE_ID] : []),
+  ], undefined, selection);
   // A hidden card title leaves nothing to edit in place, so F2 renames nothing then.
   const titleHidden = viewMode === 'card' && !visible.includes('name');
   // A vault file's preview URL comes from the resolver, a remote asset's is itself.
@@ -184,6 +192,7 @@ export function AssetsCollectionBody({
         {assets.map((asset) => (
           <CollectionCard
             key={asset.id}
+            navigationId={collectionNavigationId(asset.id)}
             {...toAssetCardProps(asset, {
               url: urlFor(asset),
               visible,
@@ -243,7 +252,8 @@ export function AssetsCollectionBody({
   }
 
   return (
-    <PageBody className="collection__content" ref={marquee.ref} {...selection.scopeProps}>
+    <CollectionNavigationProvider value={navigation.rowProps}>
+    <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
       {assets.length === 0 && folders.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} action={onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate, icon: emptyCreateIcon } : undefined} />
       ) : (
@@ -260,5 +270,6 @@ export function AssetsCollectionBody({
       {folderContextMenu.overlay}
       {selectionMenu.overlay}
     </PageBody>
+    </CollectionNavigationProvider>
   );
 }

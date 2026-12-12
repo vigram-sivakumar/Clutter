@@ -158,3 +158,13 @@
   outline: 2px solid var(--border-accent);
   outline-offset: -2px;
 }
+
+.collection-card[data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within, [data-context-menu-open='true'], .collection-card--checked, .collection-card--selecting) > .collection-card__selection {
+  visibility: visible;
+  opacity: 0;
+  pointer-events: none;
+}
+:where(html[data-overlay-input='keyboard']) .collection-card[data-collection-navigation-row]:focus {
+  outline: 2px solid var(--border-accent);
+  outline-offset: 1px;
+}

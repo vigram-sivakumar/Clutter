@@ -787,3 +787,25 @@ describe('AssetsCollectionBody — right-click menu', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
 });
+
+describe.each(LAYOUTS)('AssetsCollectionBody keyboard navigation — %s', (viewMode) => {
+  it('moves focus without opening assets and leaves F2 to the existing rename owner', () => {
+    const onOpenAsset = vi.fn();
+    const { container } = renderAssets({
+      viewMode, onOpenAsset,
+      resources: [makeResource({ id: 'first', name: 'first.png' }), makeResource({ id: 'second', name: 'second.png' })],
+    });
+    const first = itemFor(container, viewMode);
+    const second = itemFor(container, viewMode, 1);
+    expect(first.tabIndex).toBe(0);
+    expect(second.tabIndex).toBe(-1);
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(second).toHaveFocus();
+    expect(onOpenAsset).not.toHaveBeenCalled();
+    fireEvent.keyDown(second, { key: 'F2' });
+    expect(screen.getByRole('textbox')).toHaveTextContent('second');
+    expect(second).not.toHaveAttribute('data-roving-navigation-item');
+    expect(onOpenAsset).not.toHaveBeenCalled();
+  });
+});

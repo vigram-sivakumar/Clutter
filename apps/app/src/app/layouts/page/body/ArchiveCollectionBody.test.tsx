@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { PropertyId } from '@core/properties/collectionProperties';
@@ -451,5 +451,31 @@ describe('ArchiveCollectionBody: opening rows, and no inline actions', () => {
     const { container } = renderArchive({ ...EVERYTHING, viewMode: 'table' });
 
     expect(container.querySelector('.collection-table-row--new-item')).toBeNull();
+  });
+});
+
+describe('ArchiveCollectionBody keyboard navigation', () => {
+  it.each(['list', 'table'] as const)('moves through the unified sorted %s without activating a resource', viewMode => {
+    const onOpenResource = vi.fn();
+    const onOpenNote = vi.fn();
+    const { container } = renderArchive({
+      viewMode,
+      folders: [makeFolderEntry({ id: 'f', title: 'Bravo' })],
+      notes: [makeNoteEntry({ id: 'n', title: 'Alpha', onClick: onOpenNote })],
+      resources: [makeResource({ id: 'r', name: 'charlie.png' })],
+      onOpenResource,
+    });
+    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-roving-navigation-item]'));
+    expect(rows.map(row => row.dataset.rovingNavigationItem)).toEqual(['item:n', 'item:f', 'item:r']);
+    expect(rows.map(row => row.tabIndex)).toEqual([0, -1, -1]);
+    act(() => rows[0]!.focus());
+    fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' });
+    expect(rows[1]).toHaveFocus();
+    fireEvent.keyDown(rows[1]!, { key: 'ArrowDown' });
+    expect(rows[2]).toHaveFocus();
+    expect(onOpenNote).not.toHaveBeenCalled();
+    expect(onOpenResource).not.toHaveBeenCalled();
+    fireEvent.keyDown(rows[2]!, { key: 'Enter' });
+    expect(onOpenResource).toHaveBeenCalledTimes(1);
   });
 });

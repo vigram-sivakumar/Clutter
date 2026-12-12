@@ -1,16 +1,16 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
-import { linearDestination, ownedRovingItem, ownedRovingRow, rovingItems, type LinearNavigationKey } from './focusNavigation';
+import { linearDestination, ownedRovingItem, ownedRovingRow, rovingItems, spatialDestination, type LinearNavigationKey, type SpatialNavigationKey } from './focusNavigation';
 import { isComposingKey } from './keyboardEvent';
 import { useRovingFocusRecovery, type RovingFocusRecoveryOptions } from './useRovingFocusRecovery';
 
 /**
- * Local, manual-activation navigation for a linear group of real focusable
+ * Local, manual-activation navigation for a group of real focusable
  * controls. The caller supplies the rendered identities and selected entry;
  * this hook never selects, activates, or owns feature data.
  *
  * Ordinary groups enter at the selected valid item and use one sequential stop.
  * Row-control groups retain the last valid row on exit and expose its native controls.
- * Arrow keys move real focus in DOM order; Tab and activation stay with
+ * Arrow keys move real focus in DOM order or the opted-in spatial layout; Tab and activation stay with
  * the existing sequential traversal and control activation owners.
  */
 export interface RovingRowProps {
@@ -28,7 +28,7 @@ interface RovingNavigationOptions {
 }
 
 export function useRovingNavigation(
-  ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' = 'vertical',
+  ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' | 'spatial' = 'vertical',
   { rowControls = false, onHierarchyKey, recoverFocus }: RovingNavigationOptions = {}
 ) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -71,15 +71,22 @@ export function useRovingNavigation(
       ? event.key === 'ArrowLeft' ? 'ArrowUp' : event.key === 'ArrowRight' ? 'ArrowDown'
         : event.key === 'Home' || event.key === 'End' ? event.key : undefined
       : ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) ? event.key as LinearNavigationKey : undefined;
+    const spatial = orientation === 'spatial' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+      ? event.key as SpatialNavigationKey : undefined;
     const hierarchy = current && onHierarchyKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
       ? event.key : undefined;
-    if (!key && !hierarchy) return;
+    if (!key && !hierarchy && !spatial) return;
     const items = rovingItems(event.currentTarget);
     if (!items.length || (current && !items.includes(current))) return;
     const focusItem = (id: string) => items.find(item => item.dataset.rovingNavigationItem === id)?.focus();
     event.preventDefault();
     event.stopPropagation();
-    if (hierarchy && current && onHierarchyKey) {
+    if (spatial) {
+      const entry = items.find(item => item.dataset.rovingNavigationItem === entryId) ?? items[0]!;
+      const destination = parked && spatial !== 'Home' && spatial !== 'End' ? entry
+        : spatialDestination(items, current ?? entry, spatial, item => item.getBoundingClientRect());
+      destination?.focus();
+    } else if (hierarchy && current && onHierarchyKey) {
       onHierarchyKey(current.dataset.rovingNavigationItem!, hierarchy, focusItem);
     } else if (key) {
       const entry = items.find(item => item.dataset.rovingNavigationItem === entryId) ?? items[0];

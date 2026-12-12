@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from 'react';
 import { buildActivationProps } from '@shared/interaction';
+import { CollectionRowControls, collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
 import { CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from './CollectionSelectionCheckbox';
 import './CollectionEntry.css';
 
@@ -21,6 +22,7 @@ export interface CollectionEntryProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   'title' | 'onClick'
 > {
+  readonly navigationId?: string;
   layout?: 'list' | 'cell';
   leading?: ReactNode;
   /**
@@ -46,6 +48,7 @@ export interface CollectionEntryProps extends Omit<
 export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
   function CollectionEntry(
     {
+      navigationId,
       layout = 'list',
       leading,
       selection,
@@ -63,7 +66,9 @@ export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
     },
     ref
   ) {
+    const row = useCollectionRowNavigation(navigationId, !!onClick);
     return (
+      <CollectionRowControls row={row}>
       <div
         {...props}
         {...buildActivationProps<HTMLDivElement>({
@@ -72,6 +77,7 @@ export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
           tabIndex,
         })}
         {...selectionCaptureProps(selection, onClick !== undefined)}
+        {...collectionRowAttributes(row)}
         ref={ref}
         data-selection-id={selection?.id}
         className={[
@@ -114,6 +120,7 @@ export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
           <div className="collection-entry__trailing">{trailing}</div>
         )}
       </div>
+      </CollectionRowControls>
     );
   }
 );

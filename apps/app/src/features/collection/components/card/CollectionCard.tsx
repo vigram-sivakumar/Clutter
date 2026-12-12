@@ -1,5 +1,6 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
+import { CollectionRowControls, collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
 import { CollectionSelectionCheckbox, CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
 import '../collectionTokens.css';
 import './CollectionCard.css';
@@ -7,6 +8,7 @@ import './CollectionCard.css';
 export interface CollectionCardProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title' | 'onClick'> {
   /** Edge-to-edge media above the details. Fills available height. */
+  readonly navigationId?: string;
   media?: ReactNode;
   /** Fix the media's width-to-height ratio independently of the natural-height details. */
   mediaAspectRatio?: number | string;
@@ -42,6 +44,7 @@ export interface CollectionCardProps
  */
 export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(function CollectionCard(
   {
+    navigationId,
     media,
     mediaAspectRatio,
     header,
@@ -60,6 +63,7 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
   },
   ref
 ) {
+  const row = useCollectionRowNavigation(navigationId, !!onClick);
   const cardStyle: CSSProperties = {
     ...(aspectRatio !== undefined && { aspectRatio: String(aspectRatio) }),
     ...style,
@@ -76,10 +80,12 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
   const hasHeader = resolvedHeader !== undefined && resolvedHeader !== null && resolvedHeader !== false && resolvedHeader !== true;
 
   return (
+    <CollectionRowControls row={row}>
     <div
       {...props}
       {...buildActivationProps<HTMLDivElement>({ onActivate: withSelectionToggle(selection, onClick), role, tabIndex })}
       {...selectionCaptureProps(selection, onClick !== undefined)}
+      {...collectionRowAttributes(row)}
       ref={ref}
       data-selection-id={selection?.id}
       className={[
@@ -112,6 +118,7 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
         </div>
       )}
     </div>
+    </CollectionRowControls>
   );
 });
 

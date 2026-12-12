@@ -1,10 +1,12 @@
 import { forwardRef, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
+import { CollectionRowControls, collectionRowAttributes, useCollectionRowNavigation } from '../../selection/collectionNavigation';
 import '../collectionTokens.css';
 import './CollectionTableRow.css';
 
 export interface CollectionTableRowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onClick'> {
   /** The row's cells, one per column, in column order. */
+  readonly navigationId?: string;
   children: ReactNode;
   isSelected?: boolean;
   /** Opens the row. Without it the row is inert: no role, not focusable, no key handling. */
@@ -20,13 +22,16 @@ export interface CollectionTableRowProps extends Omit<HTMLAttributes<HTMLDivElem
  */
 export const CollectionTableRow = forwardRef<HTMLDivElement, CollectionTableRowProps>(
   function CollectionTableRow(
-    { children, isSelected = false, onClick, className, role, tabIndex, ...props },
+    { navigationId, children, isSelected = false, onClick, className, role, tabIndex, ...props },
     ref
   ) {
+    const row = useCollectionRowNavigation(navigationId, !!onClick);
     return (
+      <CollectionRowControls row={row}>
       <div
         {...props}
         {...buildActivationProps<HTMLDivElement>({ onActivate: onClick, role, tabIndex })}
+        {...collectionRowAttributes(row)}
         ref={ref}
         className={['collection-table-row', isSelected && 'collection-table-row--selected', className]
           .filter(Boolean)
@@ -34,6 +39,7 @@ export const CollectionTableRow = forwardRef<HTMLDivElement, CollectionTableRowP
       >
         {children}
       </div>
+      </CollectionRowControls>
     );
   }
 );

@@ -5,6 +5,7 @@ import { CollectionEntry } from '../entry/CollectionEntry';
 import { CollectionEntryProperties } from '../entry/CollectionEntryProperties';
 import type { CollectionEntryAttributes } from '../entry/collectionEntryAttributes';
 import type { CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
+import { COLLECTION_CREATE_ID, collectionNavigationId } from '../../selection/collectionNavigation';
 import './CollectionDataList.css';
 
 /** One item of a collection list, described by data only. */
@@ -75,6 +76,7 @@ export function CollectionDataList({ items, newItem, className, ...props }: Coll
         <CollectionEntry
           {...item.props}
           key={item.id}
+          navigationId={collectionNavigationId(item.id)}
           layout="list"
           leading={item.leading ?? (item.icon || item.emoji || item.iconImage ? <AppIcon icon={item.icon} emoji={item.emoji} iconImage={item.iconImage} /> : undefined)}
           selection={item.selection}
@@ -90,6 +92,7 @@ export function CollectionDataList({ items, newItem, className, ...props }: Coll
       {newItem && (
         <CollectionEntry
           className="collection-entry--new"
+          navigationId={COLLECTION_CREATE_ID}
           layout="list"
           leading={<AppIcon icon="plus" />}
           title={newItem.label}

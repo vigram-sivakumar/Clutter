@@ -6,6 +6,7 @@ import { CollectionEntry } from '../entry/CollectionEntry';
 import { selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
 import { CollectionTable } from './CollectionTable';
 import { CollectionTableRow } from './CollectionTableRow';
+import { COLLECTION_CREATE_ID, collectionNavigationId } from '../../selection/collectionNavigation';
 import {
   type CollectionTableColumn,
 } from './collectionTableColumns';
@@ -60,6 +61,7 @@ export function CollectionDataTable({ columns, rows, groups, newItem, ...props }
     <CollectionTableRow
       {...row.props}
       key={row.id}
+      navigationId={collectionNavigationId(row.id)}
       className={row.selection?.active ? 'collection-table-row--selecting' : undefined}
       {...selectionCaptureProps(row.selection, row.onClick !== undefined)}
       data-selection-id={row.selection?.id}
@@ -88,6 +90,7 @@ export function CollectionDataTable({ columns, rows, groups, newItem, ...props }
         newItem && (
           <CollectionTableRow
             className="collection-table-row--new-item"
+            navigationId={COLLECTION_CREATE_ID}
             onClick={newItem.onClick}
           >
             <CollectionEntry className="collection-entry--new" layout="cell" leading={<AppIcon icon="plus" />} title={newItem.label} />

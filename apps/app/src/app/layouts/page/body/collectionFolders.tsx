@@ -1,6 +1,7 @@
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { CollectionGrid } from '@features/collection/components/grid/CollectionGrid';
 import { CollectionCard } from '@features/collection/components/card/CollectionCard';
+import { collectionNavigationId } from '@features/collection/selection/collectionNavigation';
 import type { CollectionItemSelection } from '@features/collection/components/entry/CollectionSelectionCheckbox';
 import { FOLDER_GRID, toFolderCardProps } from '@features/collection/components/folder/toFolderCardProps';
 
@@ -17,6 +18,7 @@ export function renderFolderGrid(
       {entries.map((entry) => (
         <CollectionCard
           key={entry.id}
+          navigationId={collectionNavigationId(entry.id)}
           {...toFolderCardProps(entry)}
           selection={selectionFor?.(entry)}
           {...dragProps?.(entry)}

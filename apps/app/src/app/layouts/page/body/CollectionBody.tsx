@@ -15,6 +15,7 @@ import {
 import type { NotePreviewResolvers } from '@features/collection/components/note/notePreviewResolvers';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
+import { COLLECTION_CREATE_ID, CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { CoverPickerOverlay } from '@app/layouts/page/cover/CoverPickerOverlay';
@@ -271,11 +272,18 @@ export function CollectionBody({
       ? [...folders]
       : sortEntries(folders, sort, NOTE_SORT_OPTIONS);
   const sortedNotes = entryOrder ? followOrder(notes, entryOrder) : sortEntries(notes, sort, NOTE_SORT_OPTIONS);
-  const selection = useCollectionSelection([...sortedFolders, ...(showNotes ? sortedNotes : [])].map((entry) => entry.id));
+  const displayed = [...sortedFolders, ...(showNotes ? sortedNotes : [])];
+  const selection = useCollectionSelection(displayed.map(entry => entry.id));
+  const createRow = showNotes && viewMode !== 'card' && sortedNotes.length > 0 && !!onCreate;
+  const selected = displayed.find(entry => entry.selected);
+  const navigation = useCollectionNavigation([
+    ...displayed.map(entry => collectionNavigationId(entry.id)),
+    ...(createRow ? [COLLECTION_CREATE_ID] : []),
+  ], selected && collectionNavigationId(selected.id), selection);
   // A drag that starts on a checked entry carries every checked one.
   const drag = useCollectionMoveDrag(
     moveDrag,
-    [...sortedFolders, ...(showNotes ? sortedNotes : [])].filter((entry) => selection.isChecked(entry.id))
+    displayed.filter((entry) => selection.isChecked(entry.id))
   );
   const marquee = useMarqueeSelection(selection);
   const selectionMenu = useCollectionSelectionMenu(selection, (id) => {
@@ -345,6 +353,7 @@ export function CollectionBody({
         {sortedNotes.map((entry) => (
           <CollectionCard
             key={entry.id}
+            navigationId={collectionNavigationId(entry.id)}
             {...toNoteCardProps(entry, {
               visible,
               resolvers: previewResolvers,
@@ -373,7 +382,8 @@ export function CollectionBody({
   const createAction = onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate } : undefined;
 
   return (
-    <PageBody className="collection__content" ref={marquee.ref} {...selection.scopeProps}>
+    <CollectionNavigationProvider value={navigation.rowProps}>
+    <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
       {isEmpty ? (
         <CollectionEmptyState message={emptyMessage} action={createAction} />
       ) : (
@@ -396,5 +406,6 @@ export function CollectionBody({
       {contextMenu.overlay}
       {selectionMenu.overlay}
     </PageBody>
+    </CollectionNavigationProvider>
   );
 }

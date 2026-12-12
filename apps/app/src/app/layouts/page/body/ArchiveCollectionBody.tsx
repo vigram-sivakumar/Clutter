@@ -7,6 +7,7 @@ import { resolveCollectionView } from '@core/presentation/collection/resolveColl
 import type { CollectionEntryModel, CollectionEntryValues } from '@features/collection/page/CollectionEntryModel';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
+import { CollectionNavigationProvider, collectionNavigationId, useCollectionNavigation } from '@features/collection/selection/collectionNavigation';
 import { CollectionDataList, type CollectionDataListItem } from '@features/collection/components/list/CollectionDataList';
 import {
   CollectionDataTable,
@@ -70,6 +71,7 @@ const DEFAULT_VIEW = resolveCollectionView(ARCHIVE_COLLECTION);
 interface ArchiveRow {
   readonly id: string;
   readonly values: CollectionEntryValues;
+  readonly canOpen: boolean;
   renderListItem(): CollectionDataListItem;
   renderTableRow(): CollectionDataTableRow;
 }
@@ -103,12 +105,14 @@ export function ArchiveCollectionBody({
     ...folders.map((entry) => ({
       id: entry.id,
       values: entry.values,
+      canOpen: true,
       renderListItem: () => withMenuProps(toFolderListItem(entry, { visible }), entryContextMenu.entryProps(entry)),
       renderTableRow: () => withMenuProps(toFolderTableRow(entry, { visible }), entryContextMenu.entryProps(entry)),
     })),
     ...notes.map((entry) => ({
       id: entry.id,
       values: entry.values,
+      canOpen: true,
       renderListItem: () => withMenuProps(toNoteListItem(entry, { visible }), entryContextMenu.entryProps(entry)),
       renderTableRow: () => withMenuProps(toNoteTableRow(entry, { visible }), entryContextMenu.entryProps(entry)),
     })),
@@ -124,6 +128,7 @@ export function ArchiveCollectionBody({
 
       return {
         id: resource.id,
+        canOpen: !!onOpenResource,
         values: toAssetEntry(asset, archivedAt).values,
         renderListItem: () => withMenuProps(toAssetListItem(asset, options), resourceContextMenu.entryProps(resource)),
         renderTableRow: () => withMenuProps(toAssetTableRow(asset, options), resourceContextMenu.entryProps(resource)),
@@ -134,6 +139,7 @@ export function ArchiveCollectionBody({
   // Which rows are checked (never saved; see `useCollectionSelection`), and the menu a right-click opens while any is:
   // composed from each checked item's own menu — a note's, a folder's or a file's.
   const selection = useCollectionSelection(sorted.map((row) => row.id));
+  const navigation = useCollectionNavigation(sorted.filter(row => row.canOpen).map(row => collectionNavigationId(row.id)), undefined, selection);
   const menuFor = (id: string) => {
     const entry = [...folders, ...notes].find((candidate) => candidate.id === id);
     if (entry) {
@@ -150,7 +156,8 @@ export function ArchiveCollectionBody({
   const selectionOf = (row: ArchiveRow) => selection.selectionFor(row.id, String(row.values.name));
 
   return (
-    <PageBody className="collection__content" ref={marquee.ref} {...selection.scopeProps}>
+    <CollectionNavigationProvider value={navigation.rowProps}>
+    <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
       {rows.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} />
       ) : viewMode === 'table' ? (
@@ -165,5 +172,6 @@ export function ArchiveCollectionBody({
       {resourceContextMenu.overlay}
       {selectionMenu.overlay}
     </PageBody>
+    </CollectionNavigationProvider>
   );
 }

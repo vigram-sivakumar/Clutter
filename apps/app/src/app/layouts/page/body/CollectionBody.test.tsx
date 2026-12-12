@@ -2,7 +2,7 @@
 
 import { noteVisible } from '@features/collection/testing/visibleProperties';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionBody } from './CollectionBody';
@@ -655,5 +655,42 @@ describe('CollectionBody — implicit default ordering', () => {
     rerender(<CollectionBody notes={notes} viewMode="table" sort={sort} sortIsExplicit={false} />);
     expect(order()).toEqual(['Alpha', 'Zulu']);
     expect(container.querySelector('.collection-table__header-cell--sorted')).toBeNull();
+  });
+});
+
+describe('CollectionBody keyboard navigation', () => {
+  it('shares a current item across folders and list/table rows without changing selection or activation', async () => {
+    const open = vi.fn();
+    const create = vi.fn();
+    const folder = folderEntry({ id: 'f', title: 'Folder' });
+    const a = noteEntry({ id: 'a', title: 'Alpha', onClick: open });
+    const b = noteEntry({ id: 'b', title: 'Beta' });
+    const view = (notes: CollectionEntryModel[], mode: 'list' | 'table') =>
+      <CollectionBody folders={[folder]} notes={notes} viewMode={mode} onCreate={create}
+        entryOrder={['a', 'b']} />;
+    const { container, rerender } = render(view([a, b], 'list'));
+    const row = (id: string) => container.querySelector<HTMLElement>(`[data-roving-navigation-item="${id}"]`)!;
+    const indices = () => Array.from(container.querySelectorAll<HTMLElement>('[data-roving-navigation-item]')).map(el => el.tabIndex);
+    expect(indices()).toEqual([0, -1, -1, -1]);
+    act(() => row('item:f').focus());
+    fireEvent.keyDown(row('item:f'), { key: 'ArrowDown' });
+    expect(row('item:a')).toHaveFocus();
+    expect(indices()).toEqual([-1, 0, -1, -1]);
+    expect(open).not.toHaveBeenCalled();
+    expect(row('item:a').querySelector('[role="checkbox"]')).toHaveAttribute('tabindex', '0');
+    expect(row('item:b').querySelector('[role="checkbox"]')).toHaveAttribute('tabindex', '-1');
+    expect(row('item:a').querySelector('[role="checkbox"]')).toHaveAttribute('aria-checked', 'false');
+    rerender(view([a, b], 'table'));
+    await waitFor(() => expect(row('item:a')).toHaveFocus());
+    expect(row('item:a')).toHaveClass('collection-table-row');
+    fireEvent.keyDown(row('item:a'), { key: 'Enter' });
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(row('item:a'), { key: 'End' });
+    expect(row('create')).toHaveFocus();
+    fireEvent.keyDown(row('create'), { key: 'Enter' });
+    expect(create).toHaveBeenCalledTimes(1);
+    act(() => row('item:a').focus());
+    rerender(view([b], 'table'));
+    await waitFor(() => expect(row('item:b')).toHaveFocus());
   });
 });

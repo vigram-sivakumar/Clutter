@@ -119,3 +119,39 @@ export function observeFocusChanges(root: HTMLElement, reconcile: MutationCallba
   });
   return observer;
 }
+
+export type SpatialNavigationKey = LinearNavigationKey | 'ArrowLeft' | 'ArrowRight';
+
+/** Local spatial navigation for top-aligned, row-major responsive layouts.
+ * Read actual boxes at key time; do not cache columns or reorder Tab stops.
+ * Full-width list rows and unequal card heights fit the same projection. */
+export function spatialDestination<T>(items: readonly T[], current: T, key: SpatialNavigationKey,
+  bounds: (item: T) => Pick<DOMRectReadOnly, 'top' | 'left' | 'width' | 'height'>): T | undefined {
+  if (!items.includes(current)) return undefined;
+  if (key === 'Home' || key === 'End') return linearDestination(items, current, key, false);
+  const boxes = items.map(item => ({ item, rect: bounds(item) }));
+  // Unlaid-out surfaces have no spatial evidence. Use bounded DOM order
+  // vertically, rather than inventing a number of columns.
+  if (boxes.some(({ rect }) => rect.width <= 0 || rect.height <= 0)) {
+    return key === 'ArrowUp' || key === 'ArrowDown' ? linearDestination(items, current, key, false) : current;
+  }
+  const rows: typeof boxes[] = [];
+  for (const box of boxes) {
+    const row = rows[rows.length - 1];
+    if (row && Math.abs(row[0]!.rect.top - box.rect.top) <= 1) row.push(box);
+    else rows.push([box]);
+  }
+  const rowIndex = rows.findIndex(row => row.some(box => box.item === current));
+  const row = rows[rowIndex];
+  const source = row?.find(box => box.item === current);
+  if (!row || !source) return undefined;
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const ordered = [...row].sort((a, b) => a.rect.left - b.rect.left);
+    return linearDestination(ordered, source, key === 'ArrowLeft' ? 'ArrowUp' : 'ArrowDown', false)?.item;
+  }
+  const destination = rows[rowIndex + (key === 'ArrowUp' ? -1 : 1)];
+  if (!destination) return current;
+  const center = source.rect.left + source.rect.width / 2;
+  const distance = (box: typeof source) => Math.abs(box.rect.left + box.rect.width / 2 - center);
+  return destination.reduce((nearest, box) => distance(box) < distance(nearest) ? box : nearest).item;
+}
