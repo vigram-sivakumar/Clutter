@@ -3132,7 +3132,8 @@ export function PageHost({
           void application.pageOperations.deleteAllProperties(target.id);
         },
       });
-    const addPropertyRow = sectionState.showsAddRow ? (
+    const focusPropertyFallback = () => pageFocusRef.current?.focusTitleSection?.();
+    const addPropertyRow = sectionState.showsAddRow ? ((requestSystemFocus: (key: string, completion: void | Promise<unknown>) => void) => (
       <AddPropertyRow
         systemProperties={getAddableSystemProperties(target)}
         // The title's "Add a property" opens this button's menu; once it is
@@ -3140,11 +3141,12 @@ export function PageHost({
         // either written the property or begun a draft, which keep the section).
         autoOpen={startingPropertyPageId === target.id}
         onDismiss={() => setStartingPropertyPageId(null)}
-        onAddSystemProperty={(key) => {
-          void application.pageOperations
-            .addSystemProperty(target.id, key)
-            .finally(() => setStartingPropertyPageId(null));
-        }}
+        onRequestSystemFocus={requestSystemFocus}
+        onFocusFallback={focusPropertyFallback}
+        onAddSystemProperty={(key) => application.pageOperations
+          .addSystemProperty(target.id, key)
+          .catch((error: unknown) => toast.fail('Couldn’t update the note’s properties', error))
+          .finally(() => setStartingPropertyPageId(null))}
         onAddCustomProperty={(type) => {
           propertyDrafts.add(type);
           setStartingPropertyPageId(null);
@@ -3154,7 +3156,7 @@ export function PageHost({
         onDeleteAll={requestDeleteAllProperties}
         disableActions={!sectionState.hasProperties}
       />
-    ) : undefined;
+    )) : undefined;
     // The title's control (derivePropertiesSectionState): "Add a property" to
     // start the first one, "Show properties" for an explicitly hidden section,
     // nothing while it is displayed — Hide properties is in the section's menu.
@@ -3188,6 +3190,7 @@ export function PageHost({
             key={target.id}
             items={propertyItems}
             footer={addPropertyRow}
+            onFocusFallback={focusPropertyFallback}
             // An archived page is view-only: its rows don't move. Every other order change is one
             // PageOperations write (the Gate save), including the first one on a legacy note.
             onReorder={

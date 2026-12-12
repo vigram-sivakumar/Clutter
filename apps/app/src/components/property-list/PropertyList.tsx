@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { isComposingKey } from '@shared/interaction/keyboardEvent';
 
 import { EditableText } from '@components/editable-text/EditableText';
 import { Entry } from '@components/entry/Entry';
@@ -30,7 +32,9 @@ interface PropertyListProps {
    * classes), and keeps the list on screen even when there are no
    * Properties yet.
    */
-  footer?: ReactNode;
+  footer?: ReactNode | ((requestSystemFocus: RequestSystemPropertyFocus) => ReactNode);
+  /** The enclosing page's neutral continuation if the last draft disappears. */
+  onFocusFallback?(): void;
   /**
    * Persists a new order: the `orderKey`s of the reorderable rows (those that have one), in their new
    * sequence, and the `orderKey` of the row that moved. Present: a row can be dragged by its menu button, and its menu offers Move up / Move down — both
@@ -49,10 +53,16 @@ const ROW_SELECTOR = '[data-property-orderable="true"]';
 const MENU_TRIGGER_SELECTOR = '.property__menu-button';
 const VALUE_FOCUS_SELECTOR = '.property-list__value .input__field:not([disabled]):not([readonly]), .property-list__value [role="checkbox"]:not([disabled])';
 
-interface CreationFocusRequest {
-  readonly draftId: string;
-  readonly name: string;
-  readonly type: PropertyListItem['type'];
+type CreationFocusRequest =
+  | { readonly kind: 'custom'; readonly draftId: string; readonly name: string; readonly type: PropertyListItem['type'] }
+  | { readonly kind: 'system'; readonly name: string; readonly settled: boolean };
+
+type RequestSystemPropertyFocus = (key: string, completion: void | Promise<unknown>) => void;
+const ADD_PROPERTY_SELECTOR = 'button.property-list__add-button[aria-label="Add a property"]';
+
+function hasNeutralFocus(doc: Document): boolean {
+  const active = doc.activeElement;
+  return !active || active === doc.body || active === doc.documentElement;
 }
 
 export type { PropertyListItem };
@@ -61,37 +71,69 @@ export function PropertyList({
   items,
   className,
   footer,
+  onFocusFallback,
   onReorder,
 }: PropertyListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [creationFocus, setCreationFocus] = useState<CreationFocusRequest | null>(null);
 
-  // The host replaces the named, read-only draft with the editable property after its write.
-  // Only an explicit successful name submit requests focus. The list is keyed by page in PageHost.
+  function requestSystemFocus(key: string, completion: void | Promise<unknown>) {
+    const request: CreationFocusRequest = { kind: 'system', name: key, settled: !completion };
+    setCreationFocus(request);
+    if (completion) {
+      const settle = () => setCreationFocus(current => current === request ? { ...request, settled: true } : current);
+      void completion.then(settle, settle);
+    }
+  }
+
+  const focusContinuation = useCallback((list: HTMLDivElement, row?: HTMLElement | null) => {
+    if (!hasNeutralFocus(list.ownerDocument)) return;
+    const target = row && isFocusAvailable(row) ? row : list.querySelector<HTMLElement>(ADD_PROPERTY_SELECTOR);
+    if (target && isFocusAvailable(target)) target.focus({ preventScroll: true });
+    else onFocusFallback?.();
+  }, [onFocusFallback]);
+
+  function handleEscapeContinuation(event: KeyboardEvent<HTMLDivElement>) {
+    // The field/overlay owns cancellation. Only repair an explicitly handled
+    // Escape that actually leaves focus neutral, after the DOM has settled.
+    if (event.key !== 'Escape' || !event.defaultPrevented || isComposingKey(event.nativeEvent) ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        !(event.target instanceof HTMLElement) || !event.currentTarget.contains(event.target)) return;
+    const list = event.currentTarget;
+    const row = event.target.closest<HTMLElement>('.property-list__row');
+    if (!row) return;
+    queueMicrotask(() => focusContinuation(list, row));
+  }
+
+  // Both system-property selection and explicit custom-name submission
+  // use this one guarded handoff. The list is keyed by page in PageHost.
   useLayoutEffect(() => {
     if (!creationFocus) return;
 
     const cancel = () => setCreationFocus(null);
-    const active = document.activeElement;
-    if (active && active !== document.body && active !== document.documentElement) {
+    if (!hasNeutralFocus(document)) {
       cancel();
       return;
     }
 
-    const targetItem = items.find((item) => item.orderKey === creationFocus.name && item.type === creationFocus.type);
-    if (targetItem) {
+    const targetItem = items.find((item) => item.orderKey === creationFocus.name &&
+      (creationFocus.kind === 'system' || item.type === creationFocus.type));
+    if (creationFocus.kind === 'system' ? creationFocus.settled : !!targetItem) {
       // Consume before focusing: later edits/renders must never re-focus this property.
       cancel();
-      if (targetItem.editable) {
-        const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-property-key]') ?? [])
-          .find((element) => element.dataset.propertyKey === creationFocus.name);
-        row?.querySelector<HTMLElement>(VALUE_FOCUS_SELECTOR)?.focus();
-      }
+      const list = listRef.current;
+      if (!list) return;
+      const row = Array.from(list.querySelectorAll<HTMLElement>('[data-property-key]'))
+        .find((element) => element.dataset.propertyKey === creationFocus.name);
+      const value = targetItem?.editable ? row?.querySelector<HTMLElement>(VALUE_FOCUS_SELECTOR) : null;
+      if (value && isFocusAvailable(value)) value.focus();
+      else if (creationFocus.kind === 'system') focusContinuation(list);
       return;
     }
 
-    // A refused write, removed draft or archived/hidden section must not leave a stale request.
-    if (!items.some((item) => item.id === creationFocus.draftId && item.name === creationFocus.name)) {
+    // A refused custom write, removed draft or hidden section must not leave a stale request.
+    if (creationFocus.kind === 'custom' &&
+        !items.some((item) => item.id === creationFocus.draftId && item.name === creationFocus.name)) {
       cancel();
       return;
     }
@@ -108,7 +150,7 @@ export function PropertyList({
       document.removeEventListener('keydown', cancel, true);
       window.removeEventListener('blur', cancel);
     };
-  }, [creationFocus, items]);
+  }, [creationFocus, items, focusContinuation]);
   const [target, setTarget] = useState<InsertionTarget | null>(null);
   const targetRef = useRef<InsertionTarget | null>(null);
   const keys = items.flatMap((item) =>
@@ -229,7 +271,7 @@ export function PropertyList({
   const canReorder = onReorder !== undefined;
 
   return (
-    <div className={classes} ref={listRef}>
+    <div className={classes} ref={listRef} onKeyDown={handleEscapeContinuation}>
       {items.map((item, index) => {
         const orderKey = canReorder ? item.orderKey : undefined;
         const slot = orderKey !== undefined ? keys.indexOf(orderKey) : -1;
@@ -246,6 +288,7 @@ export function PropertyList({
             ]
               .filter(Boolean)
               .join(' ')}
+            tabIndex={-1}
             data-property-key={item.orderKey}
             data-property-orderable={
               orderKey !== undefined ? 'true' : undefined
@@ -305,7 +348,7 @@ export function PropertyList({
           </div>
         );
       })}
-      {footer}
+      {typeof footer === 'function' ? footer(requestSystemFocus) : footer}
       {drag && <DragGhost session={drag.session} />}
       {target && <DropFeedback shape={{ kind: 'insert', line: target.line }} />}
     </div>
@@ -323,7 +366,7 @@ function PropertyName({
   onCreateSubmit,
 }: {
   item: PropertyListItem;
-  onCreateSubmit(request: CreationFocusRequest): void;
+  onCreateSubmit(request: Extract<CreationFocusRequest, { kind: 'custom' }>): void;
 }) {
   const committedNameRef = useRef<string | null>(null);
 
@@ -343,7 +386,7 @@ function PropertyName({
       onSubmit={isNew ? () => {
         const name = committedNameRef.current;
         if (item.id !== undefined && name !== null) {
-          onCreateSubmit({ draftId: item.id, name, type: item.type });
+          onCreateSubmit({ kind: 'custom', draftId: item.id, name, type: item.type });
         }
       } : undefined}
       onCommit={(name) => {

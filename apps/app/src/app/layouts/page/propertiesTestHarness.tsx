@@ -57,6 +57,7 @@ export function PropertiesHarness({
   onLines,
   onState,
   deferPropertyCreation,
+  deferSystemPropertyCreation,
 }: {
   initial?: readonly string[];
   initialOrder?: readonly string[];
@@ -69,6 +70,7 @@ export function PropertiesHarness({
   onState?(state: PropertyFrontmatter): void;
   /** Tests may hold the write pending, then settle it successfully or refuse it. */
   deferPropertyCreation?(settle: (created: boolean) => void): void;
+  deferSystemPropertyCreation?(settle: (created: boolean) => void): void;
 }) {
   // A file's entry order always exists (the parser records it); by default it is the preserved entries in their order.
   const [state, setState] = useState<PropertyFrontmatter>({
@@ -173,14 +175,24 @@ export function PropertiesHarness({
           items={items}
           onReorder={status === 'archived' ? undefined : (keys, movedKey) => write(reorderPropertiesLines(state, keys, movedKey))}
           footer={
-            section.showsAddRow ? (
+            section.showsAddRow ? (requestSystemFocus) => (
               <AddPropertyRow
                 systemProperties={getAddableSystemProperties(page)}
                 autoOpen={isStarting}
                 onDismiss={() => setIsStarting(false)}
+                onRequestSystemFocus={requestSystemFocus}
                 onAddSystemProperty={(key) => {
-                  write(addSystemPropertyLines(state, key));
-                  setIsStarting(false);
+                  const settle = (created: boolean) => {
+                    if (created) write(addSystemPropertyLines(state, key));
+                    setIsStarting(false);
+                  };
+                  if (deferSystemPropertyCreation) {
+                    return new Promise<void>(resolve => deferSystemPropertyCreation(created => {
+                      settle(created);
+                      resolve();
+                    }));
+                  }
+                  settle(true);
                 }}
                 onAddCustomProperty={(type: CustomPropertyType) => {
                   drafts.add(type);

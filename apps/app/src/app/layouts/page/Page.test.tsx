@@ -443,6 +443,32 @@ describe('Page — description edit/flush/cancel (continuous channel)', () => {
   });
 });
 
+describe('Page header neutral focus entry', () => {
+  it('clicking passive space beside the icon parks focus before the existing header controls', () => {
+    const { container } = render(<Page title="T" titleEditable emoji="📦" onSelectEmoji={vi.fn()} body={<div />} />);
+    const header = container.querySelector<HTMLElement>('.page__header')!;
+    fireEvent.click(header.querySelector('.page-header-controls')!);
+    expect(document.activeElement).toBe(header);
+    expect(header.tabIndex).toBe(-1);
+    expect(header.querySelector('button')).toBe(screen.getByRole('button', { name: 'Change emoji' }));
+  });
+
+  it('does not steal focus from an editable title or an interactive control', () => {
+    const action = vi.fn();
+    const { container } = render(<Page title="T" titleEditable titleActions={<Button onClick={action}>Action</Button>} body={<div />} />);
+    const title = getTitle();
+    title.focus();
+    fireEvent.click(title);
+    expect(document.activeElement).toBe(title);
+    const button = screen.getByRole('button', { name: 'Action' });
+    button.focus();
+    fireEvent.click(button);
+    expect(action).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(button);
+    expect(document.activeElement).not.toBe(container.querySelector('.page__header'));
+  });
+});
+
 describe('Page body inert-space focus', () => {
   it('routes a mousedown on the body itself to bodyFocusRef.focusAtPoint and prevents the native blur', () => {
     const bodyFocusRef = makeBodyFocusRef();

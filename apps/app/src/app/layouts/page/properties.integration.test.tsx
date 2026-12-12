@@ -34,7 +34,7 @@ const parse = (yaml: string) => new FrontmatterParser().parse(`---\nid: a\n${yam
 /** Renders the harness for `yaml`, returning the latest written lines. */
 function setup(
   yaml = '',
-  options: { tags?: string[]; aliases?: string[]; status?: 'active' | 'archived'; initialOrder?: readonly string[]; deferPropertyCreation?(settle: (created: boolean) => void): void } = {}
+  options: { tags?: string[]; aliases?: string[]; status?: 'active' | 'archived'; initialOrder?: readonly string[]; deferPropertyCreation?(settle: (created: boolean) => void): void; deferSystemPropertyCreation?(settle: (created: boolean) => void): void } = {}
 ) {
   const onLines = vi.fn();
   const onState = vi.fn();
@@ -136,6 +136,54 @@ describe('Properties — the zero-property default', () => {
 });
 
 describe('Properties — system properties', () => {
+  it.each(['Created', 'Last edited', 'Tags', 'Aliases'])('focuses the appropriate control after adding %s', (label) => {
+    setup('author: Jane');
+    pick(label);
+    const expected = label === 'Tags' || label === 'Aliases'
+      ? valueControl(label) : screen.getByRole('button', { name: 'Add a property' });
+    expect(expected).not.toBeNull();
+    expect(document.activeElement).toBe(expected);
+  });
+
+  it('focuses Add a property after adding the first read-only system property from the title', () => {
+    setup();
+    clickTitle('Properties');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Created' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a property' }));
+  });
+
+  it('waits for a pending system write, then focuses the new editable input', async () => {
+    let settle!: (created: boolean) => void;
+    setup('author: Jane', { deferSystemPropertyCreation: complete => { settle = complete; } });
+    pick('Aliases');
+    expect(valueControl('Aliases')).toBeUndefined();
+    await act(async () => { settle(true); });
+    expect(document.activeElement).toBe(valueControl('Aliases'));
+  });
+
+  it.each(['focus elsewhere', 'pointer elsewhere', 'another key'])('does not reclaim focus after %s during a pending system write', async (interaction) => {
+    let settle!: (created: boolean) => void;
+    setup('author: Jane', { deferSystemPropertyCreation: complete => { settle = complete; } });
+    pick('Aliases');
+    if (interaction === 'focus elsewhere') act(() => valueControl('author')!.focus());
+    if (interaction === 'pointer elsewhere') fireEvent.pointerDown(document.body);
+    if (interaction === 'another key') fireEvent.keyDown(document.body, { key: 'Tab' });
+    const active = document.activeElement;
+    await act(async () => { settle(true); });
+    expect(valueControl('Aliases')).not.toBeNull();
+    expect(document.activeElement).toBe(active);
+    expect(document.activeElement).not.toBe(valueControl('Aliases'));
+  });
+
+  it('Escape dismisses the property picker and returns to the replacement Add button', async () => {
+    const { onLines } = setup('author: Jane');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a property' }));
+    await act(async () => { fireEvent.keyDown(screen.getByRole('menu', { name: 'Add properties' }), { key: 'Escape' }); });
+    expect(screen.queryByRole('menu', { name: 'Add properties' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a property' }));
+    expect(onLines).not.toHaveBeenCalled();
+  });
+
   it('adding one declares its key — and only that: the section appears, the title offers nothing, no configuration is written', () => {
     const { latest, state } = setup();
 
@@ -235,6 +283,27 @@ describe('Properties — system properties', () => {
 });
 
 describe('Properties — custom properties', () => {
+  it('Escape cancels the scalar edit and leaves a neutral continuation in the same row', async () => {
+    const { onLines } = setup('author: Jane');
+    const field = valueControl('author')!;
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: 'discarded' } });
+    await act(async () => { fireEvent.keyDown(field, { key: 'Escape' }); });
+    expect(onLines).not.toHaveBeenCalled();
+    expect((field as HTMLTextAreaElement).value).toBe('Jane');
+    expect(document.activeElement).toBe(field.closest('.property-list__row'));
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(-1);
+  });
+
+  it('Escape from a new unnamed property returns to Add without writing', async () => {
+    const { onLines } = setup('author: Jane');
+    pick('Text');
+    await act(async () => { fireEvent.keyDown(typeName('discarded'), { key: 'Escape' }); });
+    expect(propertyNames()).toEqual(['author']);
+    expect(onLines).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a property' }));
+  });
+
   it('appear automatically when their key is in the frontmatter, in frontmatter order, with no listing', () => {
     const { onLines } = setup('Due date: 2026-10-01\npeople:\n  - Ana\n  - Bo\npriority: high');
 

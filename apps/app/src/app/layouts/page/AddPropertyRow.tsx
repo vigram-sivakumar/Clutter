@@ -8,6 +8,8 @@ import { Overlay } from '@components/overlay/Overlay';
 import type { CustomPropertyType } from '@core/properties/Property.types';
 import type { PageSystemPropertyKey } from '@core/properties/systemProperties';
 import { AppIcon } from '@shared/icon';
+import { getLastInputModality } from '@shared/interaction/inputModality';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
 
 import { AddPropertyMenu } from './header/AddPropertyMenu';
 import type { AddableSystemProperty } from './header/AddPropertyMenu';
@@ -18,7 +20,9 @@ interface AddPropertyRowProps {
   /** What the menu offers besides new types — see AddPropertyMenu. */
   systemProperties?: readonly AddableSystemProperty[];
   /** Lists a system property (its canonical key). */
-  onAddSystemProperty?(key: PageSystemPropertyKey): void;
+  onAddSystemProperty?(key: PageSystemPropertyKey): void | Promise<unknown>;
+  onRequestSystemFocus?(key: PageSystemPropertyKey, completion: void | Promise<unknown>): void;
+  onFocusFallback?(): void;
   /** Adds a new, unnamed custom property of the chosen type; its name field takes focus next. */
   onAddCustomProperty(type: CustomPropertyType): void;
   /**
@@ -50,12 +54,15 @@ interface AddPropertyRowProps {
  * - Dismissing the menu (Escape, a click outside) changes nothing: the
  *   row is "+ Add a property" again.
  *
- * The menu closing after a choice never returns focus to this row, so a
- * draft's name field keeps the focus it just took.
+ * The list owns focus after a system choice; a custom draft keeps its name
+ * autofocus. Keyboard dismissal returns to the replacement Add button (or
+ * the page's neutral header when the first-property section disappears).
  */
 export function AddPropertyRow({
   systemProperties,
   onAddSystemProperty,
+  onRequestSystemFocus,
+  onFocusFallback,
   onAddCustomProperty,
   autoOpen = false,
   onDismiss,
@@ -77,6 +84,7 @@ export function AddPropertyRow({
     if (autoOpen) setIsOpen(true);
   }, [autoOpen]);
   const rowRef = useRef<HTMLDivElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   // Set for the one closing that follows a choice (see the doc comment).
   const suppressReturnFocusRef = useRef(false);
 
@@ -89,8 +97,17 @@ export function AddPropertyRow({
     <Overlay
       open={isOpen}
       onClose={() => {
+        const keyboard = getLastInputModality() === 'keyboard';
+        if (keyboard) suppressReturnFocusRef.current = true;
         setIsOpen(false);
         onDismiss?.();
+        if (keyboard) queueMicrotask(() => {
+          const active = document.activeElement;
+          if (active && active !== document.body && active !== document.documentElement) return;
+          const button = addButtonRef.current;
+          if (button && isFocusAvailable(button)) button.focus({ preventScroll: true });
+          else onFocusFallback?.();
+        });
       }}
       anchorRef={rowRef}
       side="bottom"
@@ -103,7 +120,8 @@ export function AddPropertyRow({
           onAddSystemProperty &&
           ((key) => {
             finishWithChoice();
-            onAddSystemProperty(key);
+            const completion = onAddSystemProperty(key);
+            onRequestSystemFocus?.(key, completion);
           })
         }
         onAddCustomProperty={(type) => {
@@ -147,6 +165,7 @@ export function AddPropertyRow({
     <>
       <div ref={rowRef} className="property-list__add-row">
         <Button
+          ref={addButtonRef}
           className="property-list__add-button"
           variant="ghost"
           size="medium"

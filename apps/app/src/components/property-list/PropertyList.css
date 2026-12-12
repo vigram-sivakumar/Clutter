@@ -20,6 +20,10 @@
   user-select: text;
   -webkit-user-select: text;
 }
+/* Escape can park focus on a surviving row without adding a Tab stop or a large ring. */
+.property-list__row:focus {
+  outline: none;
+}
 .property-list__row {
   display: flex;
   align-items: top;

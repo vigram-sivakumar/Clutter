@@ -101,6 +101,11 @@
   pointer-events: none;
 }
 
+.page__header:focus {
+  /* A passive landing, never an additional sequential stop. */
+  outline: none;
+}
+
 .page__header,
 .page__properties {
   display: flex;

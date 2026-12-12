@@ -26,6 +26,8 @@ import { PageDescription } from './header/Page.Description';
 export interface PageFocusHandle {
   /** Moves focus to the nearest editable region above the body; false if there is none. */
   focusAboveBody(clientX: number): boolean;
+  /** Neutral continuation when a transient property section disappears. */
+  focusTitleSection?(): void;
 }
 
 type PageProps = {
@@ -333,6 +335,7 @@ export function Page({
   descriptionKey,
 }: PageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   usePageScrollClearance(contentRef);
   const fileDropTarget = useFileDropTarget(pageRef, fileDrop?.onDrop, fileDrop?.onError ?? console.error, fileDrop?.targetFor);
@@ -456,6 +459,7 @@ export function Page({
 
   useImperativeHandle(pageFocusRef, () => ({
     focusAboveBody: (clientX) => focusNeighbor('body', 'up', clientX),
+    focusTitleSection: () => headerRef.current?.focus({ preventScroll: true }),
   }));
 
   // A mousedown on the body's own inert space — the gutters beside the editor column, the
@@ -492,7 +496,21 @@ export function Page({
         <div className="page__content" ref={contentRef} data-scroll-viewport="">
           {banner && <PageBanner {...banner} layout={hasAboveCover ? 'inset' : 'full-width'} />}
           {coverLayout === 'above' && cover}
-          <header className="page__header">
+          <header
+            ref={headerRef}
+            className="page__header"
+            tabIndex={-1}
+            onClick={(event) => {
+              const header = event.currentTarget;
+              const target = event.target;
+              if (event.defaultPrevented || event.button !== 0 ||
+                  !(target instanceof Element) || !header.contains(target)) return;
+              const control = target.closest('button, input, textarea, select, a[href], [contenteditable="true"], [role="button"], [tabindex]');
+              if (control && control !== header) return;
+              if (header.ownerDocument.getSelection()?.isCollapsed === false) return;
+              header.focus({ preventScroll: true });
+            }}
+          >
             <PageTitleSection
               className={
                 banner && !hasAboveCover

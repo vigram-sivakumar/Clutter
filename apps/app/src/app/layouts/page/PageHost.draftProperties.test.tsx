@@ -126,6 +126,7 @@ describe('Properties on a draft', () => {
 
     expect(pageExists()).toBe(false);
     expect(application.pageOperations.getDraft(id)).toBeDefined();
+    expect(document.activeElement).toBe(document.querySelector('.page__header'));
   });
 
   it('choosing a type and abandoning the unnamed property creates no file', async () => {
@@ -140,6 +141,7 @@ describe('Properties on a draft', () => {
 
     expect(create).not.toHaveBeenCalled();
     expect(pageExists()).toBe(false);
+    expect(document.activeElement).toBe(document.querySelector('.page__header'));
   });
 
   it('listing a system property writes it and the draft becomes a saved page — same id, one file', async () => {
@@ -158,6 +160,7 @@ describe('Properties on a draft', () => {
     ).toEqual(['tags']);
     // Ordinary saved page now: the section is on screen, and the title no longer offers Properties.
     expect(document.querySelector('.property-list')).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Tags' }));
     fireEvent.click(titleMenuButton());
     await flush();
     expect(menuItems()).not.toContain('Properties');
