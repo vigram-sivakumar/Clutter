@@ -63,6 +63,7 @@ export function SidebarToggle({ isSidebarVisible, onToggleSidebarVisible }: Side
         size="medium"
         variant="ghost"
         // There is no active state for the sidebar-toggle button, as it is a toggle button that controls the visibility of the sidebar. The button's appearance does not change based on the sidebar's visibility, so we use aria-pressed to indicate its state instead.
+        aria-label="Toggle sidebar"
         aria-pressed={isSidebarVisible}
         onClick={onToggleSidebarVisible}
       >

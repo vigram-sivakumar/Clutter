@@ -531,6 +531,10 @@ export function AppLayout({
       data-sidebar-transitioning={sidebarTransition.transitioning || undefined}
       style={{ '--app-sidebar-width': `${sidebarWidth}px` } as CSSProperties}
     >
+      <SidebarToggle
+        isSidebarVisible={isSidebarVisible}
+        onToggleSidebarVisible={toggleSidebar}
+      />
       <div
         ref={sidebarSlotRef}
         {...(!isSidebarVisible ? { inert: '' } : {})}
@@ -637,10 +641,6 @@ export function AppLayout({
             .catch((error: unknown) => toast.fail('Couldn’t open the note', error));
         }}
         returnFocusRef={searchReturnFocusRef as RefObject<HTMLElement>}
-      />
-      <SidebarToggle
-        isSidebarVisible={isSidebarVisible}
-        onToggleSidebarVisible={toggleSidebar}
       />
       <ImageOverlay
         image={openImage?.image ?? null}

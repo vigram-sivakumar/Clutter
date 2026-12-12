@@ -54,6 +54,32 @@ const activeTab = () => document.querySelector('.tab--active')?.getAttribute('da
 const collapsed = () => document.querySelector('.app-layout')?.getAttribute('data-sidebar-collapsed');
 
 describe('global shortcuts, through the real layout', () => {
+  it('keeps the stationary sidebar toggle first in DOM order and focused across collapse and expansion', async () => {
+    render(<ShortcutsProvider><AppLayout application={makeApplication()} /></ShortcutsProvider>);
+    const toggle = screen.getByRole('button', { name: 'Toggle sidebar' });
+    const layout = document.querySelector('.app-layout')!;
+    const sidebar = layout.querySelector('.app-layout__sidebar-slot')!;
+    const page = layout.querySelector('.app-layout__page')!;
+    expect(layout.firstElementChild).toBe(toggle.closest('.sidebar-toggle'));
+    expect(sidebar.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.tabIndex).toBe(0);
+    expect(toggle.closest('[inert]')).toBeNull();
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    act(() => toggle.focus());
+    fireEvent.click(toggle);
+    await waitFor(() => expect(collapsed()).toBe('true'));
+    expect(sidebar).toHaveAttribute('inert');
+    expect(toggle.closest('[inert]')).toBeNull();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(collapsed()).toBe('false'));
+    expect(sidebar).not.toHaveAttribute('inert');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBe(toggle);
+  });
+
   it('⌘1–⌘4 switch the same sidebar tabs the tab bar does', async () => {
     render(
       <ShortcutsProvider>
