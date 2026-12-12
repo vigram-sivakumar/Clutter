@@ -75,6 +75,8 @@ export interface NoteCoverActions {
 }
 
 export interface CollectionBodyProps {
+  /** The existing logical collection identity, not its current item list. */
+  navigationScopeKey?: string;
   folders?: readonly CollectionEntryModel[];
   notes?: readonly CollectionEntryModel[];
   viewMode?: CollectionLayout;
@@ -245,6 +247,7 @@ function followOrder(entries: readonly CollectionEntryModel[], ids: readonly str
 }
 
 export function CollectionBody({
+  navigationScopeKey,
   folders = [],
   notes = [],
   viewMode = DEFAULT_VIEW.layout,
@@ -280,7 +283,7 @@ export function CollectionBody({
   const navigation = useCollectionNavigation([
     ...displayed.map(entry => collectionNavigationId(entry.id)),
     ...(createRow ? [COLLECTION_CREATE_ID] : []),
-  ], selected && collectionNavigationId(selected.id), selection);
+  ], selected && collectionNavigationId(selected.id), selection, navigationScopeKey);
   // A drag that starts on a checked entry carries every checked one.
   const drag = useCollectionMoveDrag(
     moveDrag,

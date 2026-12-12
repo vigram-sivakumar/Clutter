@@ -5,7 +5,7 @@ import './Popover.css';
 
 export interface PopoverProps extends Pick<
   AnchoredOverlayProps,
-  'anchorRef' | 'open' | 'onClose' | 'side' | 'alignment' | 'offset' | 'backdrop' | 'returnFocusRef' | 'suppressReturnFocusRef'
+  'anchorRef' | 'open' | 'onClose' | 'side' | 'alignment' | 'offset' | 'backdrop' | 'returnFocusRef' | 'suppressReturnFocusRef' | 'modal' | 'aria-label'
 > {
   size?: 'small' | 'medium' | 'large' | 'fit-content';
 

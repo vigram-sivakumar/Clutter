@@ -1225,6 +1225,7 @@ export function PageHost({
     onCreate?: () => void;
   }) => (
     <AssetsCollectionBody
+      navigationScopeKey={collectionViewKey}
       assets={props.assets}
       folders={props.folders}
       viewMode={collectionView.layout}
@@ -2466,6 +2467,7 @@ export function PageHost({
               })
             ) : isArchiveView ? (
               <ArchiveCollectionBody
+                navigationScopeKey={collectionViewKey}
                 emptyMessage={ARCHIVE_COLLECTION.emptyMessage}
                 folders={model.folders}
                 notes={model.notes}
@@ -2485,6 +2487,7 @@ export function PageHost({
               />
             ) : (
               <CollectionBody
+                navigationScopeKey={collectionViewKey}
                 folders={
                   showsFolders(collectionDefinition.behavior)
                     ? dailyNotesFolders
@@ -2971,6 +2974,7 @@ export function PageHost({
           }
           body={
             <CollectionBody
+              navigationScopeKey={collectionViewKey}
               folders={model.folders}
               notes={model.notes}
               viewMode={collectionView.layout}

@@ -10,9 +10,9 @@ export const collectionNavigationId = (id: string) => 'item:' + id;
 /** The actual PageBody composes navigation with selection only when that
  * surface supports it. Tasks use the same real-focus owner without a
  * resource bulk-selection store. */
-export function useCollectionNavigation(ids: readonly string[], selectedId: string | undefined, selection?: ItemSelection) {
+export function useCollectionNavigation(ids: readonly string[], selectedId: string | undefined, selection?: ItemSelection, scopeKey?: string) {
   const navigation = useRovingNavigation(ids, selectedId ?? '', 'spatial', {
-    rowControls: true, recoverFocus: { enabled: () => !hasModalOverlay() },
+    rowControls: true, recoverFocus: { enabled: () => !hasModalOverlay(), scopeKey },
   });
   return {
     rowProps: navigation.rowProps,

@@ -659,6 +659,43 @@ describe('CollectionBody — implicit default ordering', () => {
 });
 
 describe('CollectionBody keyboard navigation', () => {
+  it('lands neutrally when a different collection replaces focused content, without stealing sidebar focus', async () => {
+    const open = vi.fn();
+    const create = vi.fn();
+    const oldFolder = folderEntry({ id: 'old', title: 'Old folder', onClick: open });
+    const newNote = noteEntry({ id: 'new', title: 'New collection note', onClick: open });
+    const view = (key: string, empty = false) => <>
+      <button>Sidebar</button>
+      <CollectionBody navigationScopeKey={key} folders={key === 'folder:old' ? [oldFolder] : []}
+        notes={key !== 'folder:old' && !empty ? [newNote] : []}
+        onCreate={create} emptyCreateLabel="New note" viewMode="card" />
+    </>;
+    const { container, rerender, getByRole } = render(view('folder:old'));
+    const body = container.querySelector<HTMLElement>('.collection__content')!;
+    const old = container.querySelector<HTMLElement>('[data-roving-navigation-item="item:old"]')!;
+    act(() => old.focus());
+    fireEvent.keyDown(old, { key: 'Enter' });
+    expect(open).toHaveBeenCalledTimes(1);
+    rerender(view('folder:new'));
+    await waitFor(() => expect(body).toHaveFocus());
+    expect(body.tabIndex).toBe(-1);
+    const note = container.querySelector<HTMLElement>('[data-roving-navigation-item="item:new"]')!;
+    expect(note.tabIndex).toBe(0);
+    expect(note).not.toHaveFocus();
+
+    act(() => note.focus());
+    rerender(view('folder:empty', true));
+    await waitFor(() => expect(body).toHaveFocus());
+    expect(getByRole('button', { name: 'New note' })).not.toHaveFocus();
+    expect(getByRole('button', { name: 'New note' }).tabIndex).toBe(0);
+    expect(create).not.toHaveBeenCalled();
+
+    const sidebar = getByRole('button', { name: 'Sidebar' });
+    act(() => sidebar.focus());
+    rerender(view('folder:old'));
+    expect(sidebar).toHaveFocus();
+  });
+
   it('exposes all folders and list/table rows in DOM order without changing selection or activation', async () => {
     const open = vi.fn();
     const create = vi.fn();

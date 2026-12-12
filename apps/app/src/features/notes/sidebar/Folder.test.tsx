@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Folder } from './Folder';
@@ -87,6 +87,36 @@ describe('Folder — sidebar Move wiring', () => {
     fireEvent.click(screen.getByText('Elsewhere'));
 
     expect(onMove).toHaveBeenCalledWith('folder-dest');
+  });
+
+  it('contains Tab in the keyboard-opened Move picker and restores the original trigger', () => {
+    const onMove = vi.fn();
+    const { container } = render(<FolderHarness onMenuSelect={vi.fn()} moveDestinations={destinations} onMove={onMove} />);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger, { detail: 0 });
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'End' });
+    fireEvent.keyDown(menu, { key: 'Enter' });
+
+    const picker = screen.getByRole('dialog', { name: 'Move to' });
+    const search = within(picker).getByPlaceholderText('Search folders');
+    const dismiss = within(picker).getByRole('button', { name: 'Dismiss' });
+    expect(picker).toHaveAttribute('aria-modal', 'true');
+    expect(container).toHaveAttribute('inert');
+    expect(search).toHaveFocus();
+    expect(fireEvent.keyDown(search, { key: 'Tab' })).toBe(false);
+    expect(dismiss).toHaveFocus();
+    fireEvent.keyDown(dismiss, { key: 'Tab' });
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search, { key: 'Tab', shiftKey: true });
+    expect(dismiss).toHaveFocus();
+    fireEvent.keyDown(dismiss, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Move to' })).toBeNull();
+    expect(container).not.toHaveAttribute('inert');
+    expect(trigger).toHaveFocus();
+    expect(onMove).not.toHaveBeenCalled();
   });
 
   it('renders no picker when moveDestinations is absent — move-to falls through to onMenuSelect', () => {

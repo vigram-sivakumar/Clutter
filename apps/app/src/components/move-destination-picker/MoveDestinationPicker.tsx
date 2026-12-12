@@ -117,7 +117,7 @@ export function MoveDestinationPicker({
       />
   );
   return anchorRef ? (
-    <Popover anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} side={side} alignment={alignment}>
+    <Popover anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} side={side} alignment={alignment} modal aria-label="Move to">
       {card}
     </Popover>
   ) : (

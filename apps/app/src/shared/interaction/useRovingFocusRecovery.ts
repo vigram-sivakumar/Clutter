@@ -5,6 +5,8 @@ import { classifyFocusChange, hasFocusHandoff, isRovingFocusAvailable, observeFo
 export interface RovingFocusRecoveryOptions {
   /** The surface's existing interaction owner decides whether local recovery is eligible. */
   enabled(): boolean;
+  /** A different logical surface is a navigation handoff, not row removal. */
+  scopeKey?: string;
   /** Explicit surviving control when the group itself disappears (e.g. section toggle). */
   fallback?(): HTMLElement | null;
 }
@@ -13,6 +15,7 @@ interface FocusSnapshot {
   readonly root: HTMLElement;
   readonly target: HTMLElement;
   readonly id: string | undefined;
+  readonly scopeKey: string | undefined;
   ids: string[];
   observer?: MutationObserver;
 }
@@ -38,6 +41,16 @@ export function useRovingFocusRecovery(options?: RovingFocusRecoveryOptions) {
       return;
     }
     const { root, target, id } = current;
+    if (current.scopeKey !== latest.current.scopeKey) {
+      // A collection can reuse this DOM scope for a different page. Do
+      // not nominate one of the new page's rows as the old row's successor.
+      // Keep a neutral continuation point only if focus has not moved on.
+      stop();
+      if (!hasFocusHandoff(target, root.ownerDocument.activeElement) && isFocusAvailable(root)) {
+        root.focus({ preventScroll: true });
+      }
+      return;
+    }
     const change = classifyFocusChange(target, isRovingFocusAvailable(root, target, id), records);
     if (change === 'retained') {
       current.ids = rowIds(root);
@@ -73,7 +86,7 @@ export function useRovingFocusRecovery(options?: RovingFocusRecoveryOptions) {
   function remember(root: HTMLElement, target: HTMLElement, id: string | undefined) {
     stop();
     if (!latest.current?.enabled() || !isFocusAvailable(target)) return;
-    const current: FocusSnapshot = { root, target, id, ids: rowIds(root) };
+    const current: FocusSnapshot = { root, target, id, scopeKey: latest.current?.scopeKey, ids: rowIds(root) };
     snapshot.current = current;
     current.observer = observeFocusChanges(root, records => reconcile(current, records));
   }
@@ -89,7 +102,7 @@ export function useRovingFocusRecovery(options?: RovingFocusRecoveryOptions) {
   // by MutationObserver). The still-mounted owner may supply its header.
   useLayoutEffect(() => {
     const current = snapshot.current;
-    if (current && !isFocusAvailable(current.root)) settle(current);
+    if (current && (current.scopeKey !== options?.scopeKey || !isFocusAvailable(current.root))) settle(current);
   });
   // A whole surface unmount is not a request to reclaim focus elsewhere.
   useLayoutEffect(() => () => stop(), []);

@@ -28,6 +28,7 @@ import { useCollectionItemContextMenu, withMenuProps, type CollectionItemMenuRes
 import { useCollectionSelectionMenu } from './useCollectionSelectionMenu';
 
 export interface ArchiveCollectionBodyProps {
+  navigationScopeKey?: string;
   folders?: readonly CollectionEntryModel[];
   notes?: readonly CollectionEntryModel[];
   /** The archived vault files (images, PDFs). */
@@ -87,6 +88,7 @@ interface ArchiveRow {
  * its own page or viewer): Restore and Delete permanently, for one item or the whole selection.
  */
 export function ArchiveCollectionBody({
+  navigationScopeKey,
   folders = [],
   notes = [],
   resources,
@@ -140,7 +142,7 @@ export function ArchiveCollectionBody({
   // Which rows are checked (never saved; see `useCollectionSelection`), and the menu a right-click opens while any is:
   // composed from each checked item's own menu — a note's, a folder's or a file's.
   const selection = useCollectionSelection(sorted.map((row) => row.id));
-  const navigation = useCollectionNavigation(sorted.filter(row => row.canOpen).map(row => collectionNavigationId(row.id)), undefined, selection);
+  const navigation = useCollectionNavigation(sorted.filter(row => row.canOpen).map(row => collectionNavigationId(row.id)), undefined, selection, navigationScopeKey);
   const menuFor = (id: string) => {
     const entry = [...folders, ...notes].find((candidate) => candidate.id === id);
     if (entry) {

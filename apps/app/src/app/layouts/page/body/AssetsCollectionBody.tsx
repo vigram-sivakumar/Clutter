@@ -38,6 +38,7 @@ import { resolveCollectionView } from '@core/presentation/collection/resolveColl
 import type { Asset } from '@core/vault/models/Asset';
 
 export interface AssetsCollectionBodyProps {
+  navigationScopeKey?: string;
   /**
    * The folders inside this Assets page (the subfolders of `Assets/`, or of the folder being viewed),
    * drawn as a folders section at the top. Each is itself an Assets page.
@@ -108,6 +109,7 @@ export interface AssetsCollectionBodyProps {
 const DEFAULT_VIEW = resolveCollectionView(ASSETS_COLLECTION);
 
 export function AssetsCollectionBody({
+  navigationScopeKey,
   folders = [],
   assets: unsorted,
   viewMode = DEFAULT_VIEW.layout,
@@ -152,7 +154,7 @@ export function AssetsCollectionBody({
     ...assets.filter(asset => onOpenAsset && !(asset.source === 'local' && editingId === asset.resource.id))
       .map(asset => collectionNavigationId(asset.id)),
     ...(!cardLayout && assets.length > 0 && onCreate ? [COLLECTION_CREATE_ID] : []),
-  ], undefined, selection);
+  ], undefined, selection, navigationScopeKey);
   // A hidden card title leaves nothing to edit in place, so F2 renames nothing then.
   const titleHidden = cardLayout && !visible.includes('name');
   // A vault file's preview URL comes from the resolver, a remote asset's is itself.

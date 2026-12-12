@@ -16,3 +16,11 @@
      .page__content's own min-height: 0, just on the other axis. */
   min-width: 0;
 }
+
+/* A programmatic recovery/landing scope is not an interactive row.
+   Keep its next native Tab stop without painting an empty page-sized ring.
+   A sequentially reachable panel (tabindex=0) and all actual controls
+   retain their focus indicators. */
+.page-content[data-roving-navigation][tabindex='-1']:focus {
+  outline: none;
+}

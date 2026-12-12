@@ -210,7 +210,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
   const displayed = dateGroups
     ? dateGroups.flatMap(group => isGroupExpanded(group.date) ? group.items : [])
     : entries;
-  const navigation = useCollectionNavigation(displayed.map(entry => collectionNavigationId(entry.id)), undefined);
+  const navigation = useCollectionNavigation(displayed.map(entry => collectionNavigationId(entry.id)), undefined, undefined, view);
 
   if (entries.length === 0) {
     const hiddenInboxTasks = view === 'tasks-inbox' && tasksForView(view, tasks, { showCompleted: true }, inboxPageId).length > 0;
