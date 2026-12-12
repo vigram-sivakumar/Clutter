@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
+import { recoveryNeighbours } from '@shared/interaction/focusNavigation';
 
 interface UseEscapeOptions {
   open: boolean;
@@ -21,6 +22,7 @@ interface UseEscapeOptions {
 interface OpenOverlay {
   options: () => UseEscapeOptions;
   lastFocus: HTMLElement | null;
+  neighbours: HTMLElement[];
   ready: boolean;
   // Stable opening relationship, independent of the live positioning anchor.
   // Undefined means the opening ref was not attached yet.
@@ -187,24 +189,46 @@ export function mayRestoreOverlayFocus(target: HTMLElement): boolean {
   return !hasModalOverlay() || inModalFamily(target);
 }
 
-function repairFocus(entry: OpenOverlay): void {
+type FocusRepair = 'restored' | 'neighbour' | 'none';
+
+function repairFocus(entry: OpenOverlay, allowSurface = true): FocusRepair {
   const root = surface(entry);
-  if (!root) return;
+  if (!root) return 'none';
   const last = entry.lastFocus;
-  const target = last && contains(entry, last) && isFocusAvailable(last) ? last : root;
-  target.focus({ preventScroll: true });
+  for (const target of [last, ...entry.neighbours]) {
+    if (!target || !contains(entry, target) || !isFocusAvailable(target)) continue;
+    target.focus({ preventScroll: true });
+    if (target === document.activeElement) return target === last ? 'restored' : 'neighbour';
+  }
+  if (allowSurface && isFocusAvailable(root)) {
+    root.focus({ preventScroll: true });
+    if (document.activeElement === root) return 'restored';
+  }
+  return 'none';
 }
 
-export function repairRemainingModalFocus(): void {
+export function repairRemainingModalFocus(): FocusRepair {
   const modal = activeModal();
-  if (!modal || inModalFamily(document.activeElement)) return;
-  const top = topOverlay();
+  const active = document.activeElement;
+  if (!modal || (active instanceof HTMLElement && inModalFamily(active) && isFocusAvailable(active))) return 'none';
   // A newly mounted modal must choose its own initial focus; the closing
   // menu's return lifecycle must not park focus there first.
-  if (!modal.ready) return;
-  if (top === modal) repairFocus(modal);
-  else if (top?.lastFocus && contains(top, top.lastFocus) && isFocusAvailable(top.lastFocus)) repairFocus(top);
-  else repairFocus(modal);
+  if (!modal.ready) return 'none';
+  // The actually focused layer may be underneath a nonmodal child.
+  // Recover its invalid target before consulting another layer's older
+  // focus memory, including when a key arrives before mutation delivery.
+  const observed = observedEntry;
+  if (observed?.ready && observed.lastFocus && interactionLayers().includes(observed) &&
+      (!contains(observed, observed.lastFocus) || !isFocusAvailable(observed.lastFocus))) {
+    const recovered = repairFocus(observed, observed === modal);
+    if (recovered !== 'none') return recovered;
+  }
+  const top = topOverlay();
+  if (top && top !== modal && top.ready) {
+    const recovered = repairFocus(top, false);
+    if (recovered !== 'none') return recovered;
+  }
+  return repairFocus(modal);
 }
 
 /** A backdrop-free submenu shares its parent's backdrop. Older independent
@@ -245,6 +269,96 @@ function nextTabStop(root: HTMLElement, stops: HTMLElement[], reverse: boolean, 
   return stops[next] ?? root;
 }
 
+// Observe only the surface that actually holds focus, while a modal is
+// present. This is the existing dispatcher's focus memory, not a second
+// owner or a document-wide mutation monitor.
+let observedEntry: OpenOverlay | undefined;
+let focusObserver: MutationObserver | undefined;
+
+function stopObservingFocus(): void {
+  focusObserver?.disconnect();
+  focusObserver = undefined;
+  observedEntry = undefined;
+}
+
+function rememberNeighbours(entry: OpenOverlay, target: HTMLElement): void {
+  const root = surface(entry);
+  entry.neighbours = root && root !== target ? recoveryNeighbours(root, target, tabStops(root)) : [];
+}
+
+function reconcileFocusedControl(entry: OpenOverlay, records: readonly MutationRecord[]): void {
+  if (observedEntry !== entry) return;
+  const modal = activeModal();
+  if (!modal || !interactionLayers().includes(entry)) {
+    stopObservingFocus();
+    return;
+  }
+  if (!entry.ready || !modal.ready) return;
+  const last = entry.lastFocus;
+  if (!last) return;
+  const active = document.activeElement;
+  const available = contains(entry, last) && isFocusAvailable(last);
+  if (active === last && available) {
+    // Reorders while the control remains focused change the neighbours,
+    // not the focused identity.
+    rememberNeighbours(entry, last);
+    return;
+  }
+  // An explicit focus handoff (including an as-yet unregistered portal)
+  // wins over recovery. No reactivation or key replay.
+  if (active && active !== last && active !== document.body && active !== document.documentElement) {
+    stopObservingFocus();
+    return;
+  }
+  if (available) {
+    // DOM reparent/reorder may drop focus even if the same node survives.
+    // Only a mutation that actually removed that node/ancestor justifies
+    // restoring it; an ordinary blur or unrelated update does not.
+    const moved = records.some(record => record.type === 'childList' &&
+      Array.from(record.removedNodes).some(node => node === last || node.contains(last)));
+    if (moved) last.focus({ preventScroll: true });
+    else stopObservingFocus();
+    return;
+  }
+  const recovered = repairFocus(entry, entry === modal);
+  if (recovered === 'none') repairRemainingModalFocus();
+}
+
+function rememberFocus(entry: OpenOverlay, target: HTMLElement): void {
+  entry.lastFocus = target;
+  if (!hasModalOverlay() || !interactionLayers().includes(entry)) {
+    entry.neighbours = [];
+    stopObservingFocus();
+    return;
+  }
+  rememberNeighbours(entry, target);
+  const root = surface(entry);
+  if (!root || observedEntry === entry) return;
+  stopObservingFocus();
+  observedEntry = entry;
+  focusObserver = new MutationObserver(records => reconcileFocusedControl(entry, records));
+  focusObserver.observe(root, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['disabled', 'hidden', 'aria-disabled', 'aria-hidden', 'inert', 'tabindex', 'class', 'style'],
+  });
+}
+
+function onFocusOut(event: FocusEvent): void {
+  const entry = observedEntry;
+  const target = entry?.lastFocus;
+  if (!entry || target !== event.target || event.relatedTarget) return;
+  // Browsers can send focusout before removal/disable is committed, and
+  // jsdom can omit it on removal. Inspect the settled DOM, sharing the
+  // same mutation reconciliation path. A deliberate blur disarms it.
+  queueMicrotask(() => {
+    if (observedEntry === entry && entry.lastFocus === target) {
+      reconcileFocusedControl(entry, focusObserver?.takeRecords() ?? []);
+    }
+  });
+}
+
 function defaultAction(root: HTMLElement): HTMLButtonElement | null {
   return ownedElements<HTMLButtonElement>(root, 'button[data-overlay-default-action]')[0] ?? null;
 }
@@ -258,9 +372,9 @@ function onFocusIn(event: FocusEvent): void {
   const target = event.target;
   if (target instanceof HTMLElement) {
     const owner = openOverlays.find(entry => contains(entry, target));
-    if (owner) owner.lastFocus = target;
+    if (owner && isFocusAvailable(target)) rememberFocus(owner, target);
   }
-  if (!hasModalOverlay() || inModalFamily(target)) return;
+  if (!hasModalOverlay() || (target instanceof HTMLElement && inModalFamily(target) && isFocusAvailable(target))) return;
   // React's autofocus can run during the commit of a new portal before
   // its layout registration. Do not steal that pending child's focus.
   const pendingPortal = nearestPortal(target);
@@ -298,7 +412,8 @@ function onKeyCapture(event: KeyboardEvent): void {
   const composing = event.isComposing || event.keyCode === 229;
   const target = event.target;
   const modal = hasModalOverlay();
-  const background = modal && !inModalFamily(target);
+  const background = modal && (!inModalFamily(target) ||
+    (target === document.activeElement && target instanceof HTMLElement && !isFocusAvailable(target)));
   const escapeBehindBackdrop = event.key === 'Escape' &&
     openOverlays.some(entry => entry.options().blocksBackgroundEscape) &&
     (!(target instanceof Element) || !target.closest('.overlay') || background);
@@ -312,8 +427,8 @@ function onKeyCapture(event: KeyboardEvent): void {
     // focusin. Recover ownership without sending the stale key to the editor
     // or activating an action the user could not see focused.
     consume(event);
-    repairRemainingModalFocus();
-    if (event.key === 'Tab' && !composing) {
+    const recovered = repairRemainingModalFocus();
+    if (event.key === 'Tab' && !composing && recovered !== 'neighbour') {
       const owner = activeModal();
       const root = owner ? surface(owner) : null;
       if (root) {
@@ -411,6 +526,7 @@ function onKeyDown(event: KeyboardEvent): void {
 
 function listen(): void {
   document.addEventListener('focusin', onFocusIn, true);
+  document.addEventListener('focusout', onFocusOut, true);
   document.addEventListener('contextmenu', onContextMenu, true);
   window.addEventListener('keydown', onKeyCapture, true);
   window.addEventListener('beforeinput', onBackgroundEdit, true);
@@ -423,6 +539,8 @@ function listen(): void {
 
 function unlisten(): void {
   document.removeEventListener('focusin', onFocusIn, true);
+  document.removeEventListener('focusout', onFocusOut, true);
+  stopObservingFocus();
   document.removeEventListener('contextmenu', onContextMenu, true);
   window.removeEventListener('keydown', onKeyCapture, true);
   window.removeEventListener('beforeinput', onBackgroundEdit, true);
@@ -444,6 +562,7 @@ export function useEscape(options: UseEscapeOptions) {
     const entry: OpenOverlay = {
       options: () => latest.current,
       lastFocus: null,
+      neighbours: [],
       ready: false,
       parentPortal: latest.current.openingParentPortal !== undefined
         ? latest.current.openingParentPortal : captureParentPortal(latest.current),
@@ -459,6 +578,7 @@ export function useEscape(options: UseEscapeOptions) {
       const index = openOverlays.indexOf(entry);
       if (index !== -1) openOverlays.splice(index, 1);
       entryRef.current = null;
+      if (observedEntry === entry || !hasModalOverlay()) stopObservingFocus();
       reconcileModalBackground();
       if (!openOverlays.length) unlisten();
     };
@@ -466,7 +586,17 @@ export function useEscape(options: UseEscapeOptions) {
 
   // Modal eligibility can change on an already-mounted surface.
   useLayoutEffect(() => {
-    if (open) reconcileModalBackground();
+    if (!open) return;
+    reconcileModalBackground();
+    if (!hasModalOverlay()) {
+      stopObservingFocus();
+      return;
+    }
+    const active = document.activeElement;
+    const owner = active instanceof HTMLElement && isFocusAvailable(active)
+      ? interactionLayers().find(layer => contains(layer, active)) : undefined;
+    if (owner && active instanceof HTMLElement) rememberFocus(owner, active);
+    else if (observedEntry && !interactionLayers().includes(observedEntry)) stopObservingFocus();
   }, [open, options.modal]);
 
   useEffect(() => {
@@ -477,8 +607,8 @@ export function useEscape(options: UseEscapeOptions) {
     const root = surfaceRef.current;
     if (!root) return;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && contains(entry, active)) {
-      entry.lastFocus = active;
+    if (active instanceof HTMLElement && contains(entry, active) && isFocusAvailable(active)) {
+      rememberFocus(entry, active);
       return;
     }
     if (!latest.current.modal || topOverlay() !== entry) return;

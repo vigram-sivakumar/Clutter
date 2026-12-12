@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
+import { isFocusAvailable } from '@shared/interaction/focusAvailability';
 
 interface UseOverlayFocusOptions {
   open: boolean;
@@ -95,7 +96,7 @@ export function useOverlayFocus({
     const isTextEntry = target?.matches('input, textarea, [contenteditable="true"]') ?? false;
     // Modal keyboard navigation may begin after pointer opening. Restore
     // on keyboard close for modals; retain anchored overlay modality rules.
-    if (target?.isConnected && (keyboardInteraction || isTextEntry ||
+    if (target && isFocusAvailable(target) && (keyboardInteraction || isTextEntry ||
         (options.modal && lastInputModality === 'keyboard')) &&
         (options.mayRestoreFocus?.(target) ?? true)) {
       const doc = target.ownerDocument;

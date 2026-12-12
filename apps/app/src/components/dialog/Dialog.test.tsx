@@ -470,6 +470,151 @@ describe('Dialog', () => {
     expect(backgroundKey).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(screen.getByText('Remaining'));
   });
+
+  it('recovers a removed focused control to the next surviving neighbour, then previous, then surface', async () => {
+    function Controls({ items }: { items: string[] }) {
+      return <Dialog open onClose={vi.fn()}>{items.map(id => <button key={id}>{id}</button>)}</Dialog>;
+    }
+    const view = render(<Controls items={['First', 'Second', 'Third', 'Last']} />);
+    const surface = screen.getByRole('dialog');
+    screen.getByText('Second').focus();
+    view.rerender(<Controls items={['First', 'Third', 'Last']} />);
+    await waitFor(() => expect(screen.getByText('Third')).toHaveFocus());
+    screen.getByText('Last').focus();
+    view.rerender(<Controls items={['First', 'Third']} />);
+    await waitFor(() => expect(screen.getByText('Third')).toHaveFocus());
+    view.rerender(<Controls items={[]} />);
+    await waitFor(() => expect(surface).toHaveFocus());
+  });
+
+  it('recovers a disabled or hidden focused control without executing its action', async () => {
+    const activate = vi.fn();
+    function Controls({ disabled, hidden }: { disabled: boolean; hidden: boolean }) {
+      return <Dialog open onClose={vi.fn()}>
+        <button>Before</button>
+        <button disabled={disabled} onClick={activate}>Middle</button>
+        <div hidden={hidden}><button onClick={activate}>After</button></div>
+      </Dialog>;
+    }
+    const view = render(<Controls disabled={false} hidden={false} />);
+    screen.getByText('Middle').focus();
+    view.rerender(<Controls disabled hidden={false} />);
+    await waitFor(() => expect(screen.getByText('After')).toHaveFocus());
+    view.rerender(<Controls disabled hidden />);
+    await waitFor(() => expect(screen.getByText('Before')).toHaveFocus());
+    expect(activate).not.toHaveBeenCalled();
+  });
+
+  it('does not advance twice on a stale background Tab while recovering a removed control', () => {
+    const background = vi.fn();
+    function Controls({ middle }: { middle: boolean }) {
+      return <><button onKeyDown={background}>Background</button><Dialog open onClose={vi.fn()}>
+        <button key="first">First</button>
+        {middle && <button key="middle">Middle</button>}
+        <button key="next">Next</button><button key="last">Last</button>
+      </Dialog></>;
+    }
+    const view = render(<Controls middle />);
+    screen.getByText('Middle').focus();
+    view.rerender(<Controls middle={false} />);
+    fireEvent.keyDown(screen.getByText('Background'), { key: 'Tab' });
+    expect(screen.getByText('Next')).toHaveFocus();
+    expect(background).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByText('Next'), { key: 'Tab' });
+    expect(screen.getByText('Last')).toHaveFocus();
+  });
+
+  it('recovers the actually focused parent control rather than an eligible child’s older focus memory', () => {
+    function Layers({ middle }: { middle: boolean }) {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Parent">
+        <button ref={anchor} onClick={() => setOpen(true)}>Open child</button>
+        {middle && <button key="middle">Middle</button>}
+        <button key="after">After</button>
+        <Overlay open={open} anchorRef={anchor} onClose={() => setOpen(false)}>
+          <input aria-label="Child input" autoFocus />
+        </Overlay>
+      </Dialog>;
+    }
+    const view = render(<Layers middle />);
+    fireEvent.click(screen.getByText('Open child'));
+    const child = screen.getByLabelText('Child input');
+    expect(child).toHaveFocus();
+    screen.getByText('Middle').focus();
+    expect(screen.getByText('Middle')).toHaveFocus();
+    view.rerender(<Layers middle={false} />);
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    expect(screen.getByText('After')).toHaveFocus();
+    expect(child).toBeInTheDocument();
+  });
+
+  it('does not move a valid focused identity on reorder or steal a deliberate focus handoff', async () => {
+    function Controls({ items }: { items: string[] }) {
+      return <Dialog open onClose={vi.fn()}>{items.map(id => <button key={id}>{id}</button>)}</Dialog>;
+    }
+    const view = render(<Controls items={['First', 'Second', 'Third']} />);
+    const second = screen.getByText('Second');
+    second.focus();
+    view.rerender(<Controls items={['Second', 'Third', 'First']} />);
+    await waitFor(() => expect(second).toHaveFocus());
+    expect(screen.getByText('Second')).toBe(second);
+    view.rerender(<Controls items={['Third', 'First']} />);
+    const first = screen.getByText('First');
+    first.focus();
+    // Flush the observer after the deliberate new focus, not before it.
+    await Promise.resolve();
+    expect(first).toHaveFocus();
+    view.rerender(<Controls items={['First', 'Third', 'New']} />);
+    await Promise.resolve();
+    expect(first).toHaveFocus();
+  });
+
+  it('does not recover after deliberate blur and unrelated updates', async () => {
+    function Controls({ middle }: { middle: boolean }) {
+      return <Dialog open onClose={vi.fn()}>
+        <button key="first">First</button>
+        {middle && <button key="middle">Middle</button>}
+        <button key="last">Last</button>
+      </Dialog>;
+    }
+    const view = render(<Controls middle />);
+    const middle = screen.getByText('Middle');
+    middle.focus();
+    middle.blur();
+    await Promise.resolve();
+    view.rerender(<Controls middle={false} />);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keeps newer modal focus when a suspended parent control is removed, then recovers on return', async () => {
+    function Nested({ opener }: { opener: boolean }) {
+      const [child, setChild] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Parent">
+        <button key="before">Before</button>
+        {opener && <button key="opener" onClick={() => setChild(true)}>Open child</button>}
+        <button key="after">After</button>
+        <Dialog open={child} onClose={() => setChild(false)} aria-label="Child">
+          <input autoFocus aria-label="Child field" />
+        </Dialog>
+      </Dialog>;
+    }
+    const view = render(<Nested opener />);
+    const opener = screen.getByText('Open child');
+    opener.focus();
+    fireEvent.keyDown(opener, { key: 'Enter' });
+    fireEvent.click(opener);
+    const field = screen.getByLabelText('Child field');
+    expect(field).toHaveFocus();
+    view.rerender(<Nested opener={false} />);
+    await Promise.resolve();
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByText('After')).toHaveFocus());
+    expect(screen.queryByRole('dialog', { name: 'Child' })).toBeNull();
+  });
+
   it('suspends background interaction across nested modals and restores only inert attributes it owns', () => {
     const existing = document.createElement('div');
     existing.setAttribute('inert', '');

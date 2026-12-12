@@ -1,0 +1,36 @@
+import { isFocusAvailable } from './focusAvailability';
+
+const GROUP = '[data-roving-navigation]';
+const ITEM = '[data-roving-navigation-item]';
+
+export function ownedRovingItem(root: HTMLElement, target: EventTarget | null): HTMLElement | null {
+  return target instanceof HTMLElement && root.contains(target) &&
+    target.matches(ITEM) && target.closest(GROUP) === root ? target : null;
+}
+
+export function rovingItems(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(ITEM))
+    .filter(item => ownedRovingItem(root, item) && isFocusAvailable(item));
+}
+
+/** Remember identities, not a numerical index into a later projection. */
+export function focusNeighbours(items: readonly HTMLElement[], current: HTMLElement): HTMLElement[] {
+  const index = items.indexOf(current);
+  if (index < 0) return [];
+  return [...items.slice(index + 1), ...items.slice(0, index).reverse()];
+}
+
+/** A real-focus composite can recover to its other rows (including
+ * tabindex=-1) before leaving the group for ordinary sequential controls.
+ * The caller retains interaction ownership and validates candidates again
+ * when recovery is actually needed. */
+export function recoveryNeighbours(root: HTMLElement, current: HTMLElement,
+  stops: readonly HTMLElement[]): HTMLElement[] {
+  const group = current.closest<HTMLElement>(GROUP);
+  if (!group || !root.contains(group) || !ownedRovingItem(group, current)) {
+    return focusNeighbours(stops, current);
+  }
+  const entry = stops.find(stop => ownedRovingItem(group, stop));
+  const outside = entry ? focusNeighbours(stops, entry).filter(stop => !ownedRovingItem(group, stop)) : [];
+  return [...focusNeighbours(rovingItems(group), current), ...outside];
+}

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Dialog } from '@components/dialog/Dialog';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SettingsSidebar } from './SettingsSidebar';
 
@@ -113,5 +114,39 @@ describe('SettingsSidebar', () => {
     expect(row('Preferences')).not.toHaveClass('entry-selected');
     fireEvent.click(screen.getByText('Preferences'));
     expect(onSelect).toHaveBeenCalledWith('preferences');
+  });
+});
+
+describe('SettingsSidebar focus recovery inside the shared modal', () => {
+  beforeEach(() => void vi.stubGlobal('ResizeObserver', class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  }));
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it('recovers to the next unselected row without changing page selection', async () => {
+    const onSelect = vi.fn();
+    function View({ paths }: { paths: string[] }) {
+      return <Dialog open onClose={vi.fn()}>
+        <SettingsSidebar selectedId="preferences" onSelect={onSelect}
+          space={{ spaces: paths.map(path => ({ path, name: path, avatar: null, active: false })) }} />
+      </Dialog>;
+    }
+    const view = render(<View paths={['Alpha', 'Beta', 'Gamma']} />);
+    const beta = screen.getByRole('tab', { name: 'Beta' });
+    const gamma = screen.getByRole('tab', { name: 'Gamma' });
+    beta.focus();
+    expect(beta).toHaveFocus();
+    expect(gamma).toHaveAttribute('tabindex', '-1');
+    view.rerender(<View paths={['Alpha', 'Gamma']} />);
+    await waitFor(() => {
+      expect(gamma).toHaveFocus();
+      expect(gamma).toHaveAttribute('tabindex', '0');
+    });
+    expect(screen.getByRole('tab', { name: 'Preferences' })).toHaveAttribute('aria-selected', 'true');
+    expect(gamma).toHaveAttribute('aria-selected', 'false');
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(gamma, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('space:Gamma');
   });
 });

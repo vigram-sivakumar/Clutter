@@ -1,13 +1,5 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
-import { isFocusAvailable } from './focusAvailability';
-
-const GROUP = '[data-roving-navigation]';
-const ITEM = '[data-roving-navigation-item]';
-
-function ownedItem(root: HTMLElement, target: EventTarget | null): HTMLElement | null {
-  return target instanceof HTMLElement && root.contains(target) &&
-    target.matches(ITEM) && target.closest(GROUP) === root ? target : null;
-}
+import { ownedRovingItem, rovingItems } from './focusNavigation';
 
 /**
  * Local, manual-activation navigation for a linear group of real focusable
@@ -25,7 +17,7 @@ export function useRovingNavigation(ids: readonly string[], selectedId: string) 
     : ids.includes(selectedId) ? selectedId : ids[0];
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
-    const item = ownedItem(event.currentTarget, event.target);
+    const item = ownedRovingItem(event.currentTarget, event.target);
     if (item) setFocusedId(item.dataset.rovingNavigationItem ?? null);
   }
 
@@ -33,18 +25,17 @@ export function useRovingNavigation(ids: readonly string[], selectedId: string) 
     // React can bubble events from portaled descendants. They do not own
     // this group's focus, nor may a nested group become one of its rows.
     if (!event.currentTarget.contains(event.target)) return;
-    if (!ownedItem(event.currentTarget, event.relatedTarget)) setFocusedId(null);
+    if (!ownedRovingItem(event.currentTarget, event.relatedTarget)) setFocusedId(null);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.nativeEvent.isComposing ||
         event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey ||
         event.metaKey || event.shiftKey) return;
-    const current = ownedItem(event.currentTarget, event.target);
+    const current = ownedRovingItem(event.currentTarget, event.target);
     if (!current) return;
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(ITEM))
-      .filter(item => ownedItem(event.currentTarget, item) && isFocusAvailable(item));
+    const items = rovingItems(event.currentTarget);
     const index = items.indexOf(current);
     if (index < 0 || items.length === 0) return;
     event.preventDefault();
