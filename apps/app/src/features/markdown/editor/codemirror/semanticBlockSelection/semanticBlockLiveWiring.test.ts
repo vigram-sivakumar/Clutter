@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
+import { history, undo, redo, undoDepth, redoDepth, toggleTabFocusMode } from '@codemirror/commands';
 import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { codeFolding, foldEffect, unfoldEffect, foldedRanges } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
@@ -95,6 +95,44 @@ function observeSemanticScroll(view: EditorView): boolean[] {
   })) });
   return requests;
 }
+
+describe('production editor Tab-focus mode', () => {
+  it('lets forward and reverse Tab leave editing ownership without changing Markdown or history, then resumes indentation', () => {
+    const doc = 'First paragraph';
+    const view = createEditorView({
+      doc, parent: document.body,
+      extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'tab-focus-mode' }, false),
+    });
+    views.push(view);
+    view.focus();
+    expect(document.activeElement).toBe(view.contentDOM);
+    const pressTab = (shiftKey = false) => {
+      // CodeMirror's real input layer checks the browser keyCode for
+      // Tab-focus mode. runScopeHandlers alone bypasses that layer.
+      const event = new KeyboardEvent('keydown', {
+        key: 'Tab', code: 'Tab', keyCode: 9, shiftKey, bubbles: true, cancelable: true,
+      });
+      view.contentDOM.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const selection = view.state.selection;
+    const historyDepth = undoDepth(view.state);
+    expect(toggleTabFocusMode(view)).toBe(true);
+    expect(pressTab()).toBe(false);
+    expect(pressTab(true)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(historyDepth);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+
+    expect(toggleTabFocusMode(view)).toBe(true);
+    expect(pressTab()).toBe(true);
+    expect(view.state.doc.toString()).toBe('    ' + doc);
+    expect(pressTab(true)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    // jsdom proves event admission, not actual browser focus movement.
+  });
+});
 
 describe('semantic block selection production wiring', () => {
   it('installs semantic mode on selectable roots, not passive previews, without an artificial lane', () => {
