@@ -447,3 +447,6 @@ Owner prefers the shared 2px outline and positive 2px offset for Entry and expli
 
 
 Owner native report after outward Entry trial at 0eaad81 (screenshot 2026-12-12 18:21:43): all other tested Entry rings look good; Folders header top is clipped at the start of .view--content. Actual shared View CSS has no top padding and 16px external gap. Move 4px of that gap inside the scrollport (12px outer gap + 4px top padding) to accommodate the 2px outline plus 2px offset without changing the resting 16px separation. Shared by Notes, Daily Notes, Tasks and Tags; no Entry geometry, row gap, stacking, overflow removal, bottom fade, or runtime changes. This fixes the demonstrated stationary top boundary; other scroll positions still require native acceptance. Source checks added; app/native rerun pending.
+
+
+Owner reported square focus corners on the Entry caret. Shared Caret renders a native 20px button but its .caret-slot lacked a radius; the adjacent 20px XS Button uses --radius-sm (6px). Apply that same existing radius to Caret globally, leaving shared 2px outward outline, size, rotation, disabled behavior, placeholders, focus admission and pointer handling unchanged. No per-Entry override or new token. Static assertion added; native visual verification pending.

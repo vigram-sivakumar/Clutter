@@ -6,6 +6,7 @@
   height: var(--icon-wrapper);
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
 }

@@ -316,6 +316,10 @@ Pinned parent c0449bf4e65935c4db50817f0a2b7ddf870f61d7. Owner explicitly approve
 
 Owner screenshot at 18:21:43 after 0eaad81 reports all other tested rings good; Folders header upper outline clipped. Confirmed actual .view--content starts with no top padding and overflow-y:auto; .view supplies 16px gap. Transfer 4px of existing gap into scrollport, retaining 16px resting separation (12+4), 1px row gaps, all remaining spacing and overflow ownership. Shared View used by Notes, Daily Notes, Tasks, Tags. Keep +2px offset; do not add speculative z-index or additional spacing to other consumers. Source geometry assertions added. No native execution in this checkpoint; isolated browser unavailable in current runtime. Retest Folders at rest and other scroll positions in native app. Main untouched.
 
+## Manual-review correction 8 — shared Caret radius (candidate)
+
+Owner reported missing radius on Entry caret focus ring. Pinned a87238d: Caret.css has no radius, Caret.tsx renders native button (placeholder span), --icon-wrapper and --height-xs both resolve to 20px; Folder actions use XS Button and --radius-sm resolves to 6px. Reuse that radius in .caret-slot across tree/dropdown consumers (including Section header), preserve actual size, alignment, rotation, pointer, focus and shared outline. No new CSS focus selectors, feature override or token. Existing colourTokens assertion extended. Source self-review only; native verification and targeted application tests pending. Main untouched.
+
 ## Historical delivery order (superseded by owner-directed simplification)
 
 1. Finish overlay responsibility review: explicit opening lifetime, modal eligibility, focus return/recovery and editor scope boundaries. Evaluate shared recovery against actual nonmodal navigation before adding generic machinery; retire only demonstrated duplication.

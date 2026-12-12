@@ -257,6 +257,7 @@ describe('shared border colour contract', () => {
     expect(base).toMatch(/button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
     expect(base).toMatch(/button\.clutter-interactive:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button\.clutter-interactive:focus\s*\{[^}]*outline:\s*2px solid var\(--border-strong\);[^}]*outline-offset:\s*2px;/);
     expect(read('components/entry/Entry.css')).toMatch(/\.entry:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.entry:focus,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.entry\[data-entry-row-navigation\]:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
+    expect(read('components/caret/Caret.css')).toMatch(/\.caret-slot\s*\{[^}]*border-radius:\s*var\(--radius-sm\);/);
     const sidebarView = read('app/layouts/sidebar/View/Sidebar.View.css');
     expect(sidebarView).toMatch(/\.view\s*\{[^}]*gap:\s*var\(--space-12\);/);
     expect(sidebarView).toMatch(/\.view--content\s*\{[^}]*overflow-y:\s*auto;[^}]*padding-top:\s*var\(--space-4\);/);
