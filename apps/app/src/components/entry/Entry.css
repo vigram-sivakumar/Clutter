@@ -107,13 +107,13 @@
 .entry__trailing:has(.entry__actions):not(:has(.entry__meta)) {
   display: none;
 }
-/* Keyboard focus: the app's own focus ring (the one Collection cards and rows use), not WebKit's native one. Drawn
-   inside the row so the sidebar's edges never clip it. */
+/* Keyboard focus: match the shared button's outward ring geometry.
+   Keep existing layout spacing; verify clipping at the owning scroll surfaces. */
 .entry:focus-visible,
 :where(html[data-overlay-input='keyboard'] .overlay) .entry:focus,
 :where(html[data-overlay-input='keyboard']) .entry[data-entry-row-navigation]:focus {
   outline: 2px solid var(--border-accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .entry:hover:has(.entry__actions) .entry__trailing,
