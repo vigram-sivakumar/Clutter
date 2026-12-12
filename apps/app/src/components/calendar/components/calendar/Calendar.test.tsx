@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   act,
   cleanup,
@@ -263,5 +265,30 @@ describe('calendar date-grid keyboard navigation', () => {
     expect(current()[0]).toBe(day('2026-07-15'));
     expect(screen.queryByRole('gridcell', { selected: true })).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Calendar mode toggle focus geometry', () => {
+  it.each(['week', 'month'] as const)('retains the native %s toggle and its decorative bar as one focus stop', mode => {
+    const onModeChange = vi.fn();
+    render(<Calendar mode={mode} selectedDate="2026-07-15" onSelectedDateChange={vi.fn()} onModeChange={onModeChange} />);
+    const toggle = screen.getByRole('button', { name: mode === 'week' ? 'Show month' : 'Show week' });
+    const bar = toggle.querySelector<HTMLElement>('.calendar-toggle--bar')!;
+    expect(toggle.tabIndex).toBe(0);
+    expect(bar.tabIndex).toBe(-1);
+    act(() => toggle.focus());
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle, { detail: 0 });
+    expect(onModeChange).toHaveBeenCalledExactlyOnceWith(mode === 'week' ? 'month' : 'week');
+  });
+
+  it('paints the shared focus geometry on the animated capsule, not the button hit area', () => {
+    const css = readFileSync(join(import.meta.dirname, 'Calendar.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/\.calendar-toggle--button\s*\{[^}]*width:\s*64px;[^}]*height:\s*var\(--height-xs\);/);
+    expect(css).toMatch(/\.calendar-toggle--bar\s*\{[^}]*--calendar-toggle-bar-height:\s*6px;[^}]*width:\s*48px;[^}]*height:\s*var\(--calendar-toggle-bar-height\);[^}]*border-radius:\s*calc\(var\(--calendar-toggle-bar-height\) \/ 2\);[^}]*transition:\s*width 300ms ease;/);
+    expect(css).toMatch(/\.calendar-toggle--button:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\) \.calendar-toggle--bar\s*\{\s*width:\s*40px;\s*\}/);
+    expect(css).toMatch(/\.calendar-toggle--button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.calendar-toggle--button:focus\s*\{\s*outline:\s*none;\s*\}/);
+    expect(css).toMatch(/\.calendar-toggle--button:is\(:focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\) \.calendar-toggle--bar\s*\{\s*outline:\s*2px solid var\(--border-accent\);\s*outline-offset:\s*2px;\s*\}/);
   });
 });

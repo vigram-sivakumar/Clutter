@@ -500,3 +500,7 @@ Individual photographer credit anchors retain visible attribution and pointer ac
 ## Owner manual-review amendment — cover picker nested image radii (2026-12-12)
 
 Asset and Unsplash image tiles retain the 8px frame radius and 1px inset, with image and failed-image placeholder radii derived as max(0px, calc(frame radius - inset)). The shared native outline remains 2px thick with +2px offset. Preserve zoom, tile dimensions, scrolling, attribution and keyboard actions. Actual native concentric outline rendering is not proven by CSS source. Broader focus audit findings and pending checks are recorded in the current handover ledger.
+
+## Owner manual-review amendment — calendar toggle optical focus (2026-12-12)
+
+Calendar mode toggle keeps its native 64x20 button as the only focus/activation target. Draw the standard 2px accent outline with +2px offset on the visible 6px-high bar, whose capsule radius is derived from half its height. The bar and its outline shrink together from 48px to 40px using the existing 300ms width transition on hover and keyboard focus; preserve the hit area and date/navigation behaviour. Native rendering verification pending.
