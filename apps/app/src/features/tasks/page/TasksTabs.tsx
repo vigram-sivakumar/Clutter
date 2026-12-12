@@ -25,6 +25,8 @@ export const TASKS_TAB_VIEW: Readonly<Record<TasksTabValue, TaskViewKind>> = {
 
 interface TasksTabsProps {
   readonly value: TasksTabValue;
+  readonly id?: string;
+  readonly panelId?: string;
   readonly onValueChange: (value: TasksTabValue) => void;
 }
 
@@ -32,9 +34,9 @@ interface TasksTabsProps {
  * The tab strip below the Tasks page title (the title section's `tabs` slot). Controlled: the selected tab comes from the view configuration store;
  * the page shows the matching dataset (`TASKS_TAB_VIEW`) in the list below.
  */
-export function TasksTabs({ value, onValueChange }: TasksTabsProps) {
+export function TasksTabs({ value, onValueChange, id, panelId }: TasksTabsProps) {
   return (
-    <Tabs value={value} variant="ghost" onValueChange={(next) => onValueChange(next as TasksTabValue)}>
+    <Tabs value={value} variant="ghost" id={id} panelId={panelId} aria-label="Task views" onValueChange={(next) => onValueChange(next as TasksTabValue)}>
       {TASK_TABS.map((tab) => (
         <Tab key={tab.value} value={tab.value}>
           {tab.label}

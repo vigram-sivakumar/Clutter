@@ -12,7 +12,7 @@ import { isComposingKey } from './keyboardEvent';
  * Arrow keys move real focus in DOM order; Tab and activation stay with
  * the existing sequential traversal and control activation owners.
  */
-export function useRovingNavigation(ids: readonly string[], selectedId: string) {
+export function useRovingNavigation(ids: readonly string[], selectedId: string, orientation: 'vertical' | 'horizontal' = 'vertical') {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const entryId = focusedId !== null && ids.includes(focusedId) ? focusedId
     : ids.includes(selectedId) ? selectedId : ids[0];
@@ -34,13 +34,17 @@ export function useRovingNavigation(ids: readonly string[], selectedId: string) 
         event.metaKey || event.shiftKey) return;
     const current = ownedRovingItem(event.currentTarget, event.target);
     if (!current) return;
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    const key = orientation === 'horizontal'
+      ? event.key === 'ArrowLeft' ? 'ArrowUp' : event.key === 'ArrowRight' ? 'ArrowDown'
+        : event.key === 'Home' || event.key === 'End' ? event.key : undefined
+      : ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) ? event.key as LinearNavigationKey : undefined;
+    if (!key) return;
     const items = rovingItems(event.currentTarget);
     const index = items.indexOf(current);
     if (index < 0 || items.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
-    linearDestination(items, current, event.key as LinearNavigationKey)?.focus();
+    linearDestination(items, current, key)?.focus();
   }
 
   return {

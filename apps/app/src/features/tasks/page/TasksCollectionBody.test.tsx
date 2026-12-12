@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TasksCollectionBody } from './TasksCollectionBody';
+import { TasksTabs } from './TasksTabs';
+import { tabPanelProps } from '@components/tabs/Tabs';
 import { buildTaskMenu } from '../helpers/buildTaskMenu';
 import { DEFAULT_TASK_DISPLAY_CONFIG } from '../helpers/groupTasks';
 import { resolveCollectionView } from '@core/presentation/collection/resolveCollectionView';
@@ -40,6 +42,36 @@ function task(overrides: Partial<TaskOccurrence>): TaskOccurrence {
 const LIST_WITH_SOURCE = resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none', listPropertyOverrides: { source: true } });
 
 describe('TasksCollectionBody', () => {
+  it('uses the actual collection body as the named task panel, including a keyboard-reachable empty dataset', () => {
+    const handlers = { onToggleComplete: vi.fn(), onOpenTask: vi.fn(), onChangeDueDate: vi.fn() };
+    const onChange = vi.fn();
+    function View({ populated }: { populated: boolean }) {
+      const value = populated ? 'unscheduled' : 'completed';
+      return <>
+        <TasksTabs id="task-views" panelId="task-panel" value={value} onValueChange={onChange} />
+        <TasksCollectionBody
+          view={populated ? 'tasks-unscheduled' : 'tasks-completed'}
+          panelProps={tabPanelProps('task-views', value, 'task-panel')}
+          tasks={populated ? [task({ text: 'Unplanned work' })] : []}
+          {...handlers}
+        />
+      </>;
+    }
+    const { rerender } = render(<View populated={false} />);
+    const empty = screen.getByRole('tabpanel', { name: 'Completed' });
+    expect(empty).toHaveClass('collection__content');
+    expect(empty).toHaveTextContent('No completed tasks');
+    expect(empty.tabIndex).toBe(0);
+    expect(screen.getByRole('tab', { name: 'Completed' })).toHaveAttribute('aria-controls', empty.id);
+    rerender(<View populated />);
+    const panel = screen.getByRole('tabpanel', { name: 'Unplanned' });
+    expect(panel).toHaveClass('collection__content');
+    expect(panel).toHaveTextContent('Unplanned work');
+    expect(panel).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('tab', { name: 'Unplanned' })).toHaveAttribute('aria-controls', panel.id);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('keeps an invalid explicit date in Unplanned and shows its original value for correction', () => {
     const { container, getByText } = render(<TasksCollectionBody
       view="tasks-unscheduled"

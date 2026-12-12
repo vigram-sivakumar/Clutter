@@ -82,6 +82,26 @@ function makeApplication(resources: VaultResource[]): Application {
   return application;
 }
 
+describe('Sidebar view tab semantics', () => {
+  it('moves focus without changing the mounted view, then updates the shared panel label on selection', () => {
+    render(<AppLayout application={makeApplication([makeResource()])} />);
+    switchToNotesTab();
+    const notes = screen.getByRole('tab', { name: 'Notes' });
+    const panel = screen.getByRole('tabpanel', { name: 'Notes' });
+    expect(notes.getAttribute('aria-controls')).toBe(panel.id);
+    notes.focus();
+    fireEvent.keyDown(notes, { key: 'End' });
+    const tags = screen.getByRole('tab', { name: 'Tags' });
+    expect(tags).toHaveFocus();
+    expect(notes).toHaveAttribute('aria-selected', 'true');
+    expect(panel).toHaveAccessibleName('Notes');
+    fireEvent.click(tags);
+    expect(tags).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Tags' })).toBe(panel);
+    expect(tags.getAttribute('aria-controls')).toBe(panel.id);
+  });
+});
+
 describe('Sidebar: opening a local resource image shows ImageOverlay More Actions', () => {
   it('clicking an image resource row opens ImageOverlay with the More Actions control (resourceId wired directly, no resolution step needed)', () => {
     const resource = makeResource();

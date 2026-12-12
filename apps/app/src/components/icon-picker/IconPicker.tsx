@@ -1,5 +1,5 @@
 import { supportedResourceFileExtensions } from '@core/vault/ingest/SupportedResourceKind';
-import { useState, type RefObject } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import { Button } from '@components/button/Button';
 import { EmojiTray } from '@components/emoji-tray/EmojiTray';
 import { Popover } from '@components/popover/Popover';
@@ -7,7 +7,7 @@ import type {
   OverlayAlignment,
   OverlaySide,
 } from '@components/overlay/Overlay.types';
-import { Tab, Tabs } from '@components/tabs/Tabs';
+import { Tab, Tabs, tabPanelProps } from '@components/tabs/Tabs';
 import {
   ImageUrlField,
   ImageUrlFeedback,
@@ -42,6 +42,9 @@ export function IconPickerContent({
   allowUnindexedImages = false,
 }: IconPickerContentProps) {
   const [tab, setTab] = useState<IconTab>('emoji');
+  const tabsId = useId();
+  const emojiPanel = `${tabsId}-emoji-panel`;
+  const imagePanel = `${tabsId}-image-panel`;
   const url = useImageUrlDraft((source) => {
     onUploadImage?.(source);
   });
@@ -60,13 +63,15 @@ export function IconPickerContent({
         <Tabs
           value={tab}
           variant="flat"
+          id={tabsId}
+          aria-label="Icon source"
           onValueChange={(next) => {
             url.reset();
             setTab(next as IconTab);
           }}
         >
-          <Tab value="emoji">Emoji</Tab>
-          <Tab value="image">Image</Tab>
+          <Tab value="emoji" panelId={emojiPanel}>Emoji</Tab>
+          <Tab value="image" panelId={imagePanel}>Image</Tab>
         </Tabs>
         <Button
           aria-label={removeLabel}
@@ -80,7 +85,7 @@ export function IconPickerContent({
         </Button>
       </div>
       <div className="icon-picker__panels">
-        <div className="icon-picker__panel" hidden={tab !== 'emoji'}>
+        <div className="icon-picker__panel" hidden={tab !== 'emoji'} {...tabPanelProps(tabsId, 'emoji', emojiPanel)}>
           <EmojiTray
             showRemove={false}
             onSelect={(emoji) => {
@@ -89,7 +94,7 @@ export function IconPickerContent({
             }}
           />
         </div>
-        <div className="icon-picker__panel" hidden={tab !== 'image'}>
+        <div className="icon-picker__panel" hidden={tab !== 'image'} {...tabPanelProps(tabsId, 'image', imagePanel)}>
           <div className="icon-picker__image">
             <div className="icon-picker__url">
               <ImageUrlField draft={url} />

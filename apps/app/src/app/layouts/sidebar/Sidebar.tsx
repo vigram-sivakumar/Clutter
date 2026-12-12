@@ -2,7 +2,7 @@ import type { Application } from '@core/application/Application';
 import { useLocalDay } from '@app/hooks/useLocalDay';
 import { tasksForView } from '@features/tasks/helpers/tasksForView';
 import { useWorkspace } from '@app/hooks/useWorkspace';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
 import { collectionViewKeyForSidebarLevel } from '@core/application/collection/collectionViewKey';
@@ -23,7 +23,7 @@ import {
 } from '@features/daily-notes/helpers/shiftDailyNoteDate';
 import { toDate } from '@shared/helpers/time/helpers/toDate';
 import './Sidebar.css';
-import { Tabs, Tab } from '@components/tabs/Tabs';
+import { Tabs, Tab, tabPanelProps } from '@components/tabs/Tabs';
 import { AppIcon } from '@shared/icon';
 import { Alert } from '@components/alert/Alert';
 import { Button } from '@components/button/Button';
@@ -90,6 +90,8 @@ export function Sidebar({
   onRestartUpdate,
 }: SidebarProps) {
   const toast = useToast();
+  const tabsId = useId();
+  const panelId = `${tabsId}-panel`;
   const {
     vault,
     query,
@@ -432,6 +434,9 @@ export function Sidebar({
       <div className="sidebar--tabs">
         <Tabs
           value={workspace.activeSidebarTab}
+          id={tabsId}
+          panelId={panelId}
+          aria-label="Sidebar views"
           onValueChange={(tab) => workspace.setActiveSidebarTab(tab)}
         >
           {tabs.map((tab) => (
@@ -444,7 +449,7 @@ export function Sidebar({
                   ? hasDueTasks
                     ? 'Tasks, due today or overdue'
                     : 'Tasks'
-                  : undefined
+                  : tab.value === 'notes' ? 'Notes' : tab.value === 'tags' ? 'Tags' : 'Daily Notes'
               }
             >
               <AppIcon icon={tab.icon} emoji={tab.emoji} />
@@ -454,7 +459,7 @@ export function Sidebar({
       </div>
 
       <RowContextMenuEnabled value>
-        <div className="sidebar--content">
+        <div className="sidebar--content" {...tabPanelProps(tabsId, workspace.activeSidebarTab, panelId)}>
           {tabs.find((tab) => tab.value === workspace.activeSidebarTab)?.panel}
         </div>
       </RowContextMenuEnabled>

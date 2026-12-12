@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { tabPanelProps } from '@components/tabs/Tabs';
 import { PageBody } from '@app/layouts/page/body/Page.Body';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { CollectionSourceLink } from '@features/collection/components/entry/CollectionSourceLink';
@@ -50,6 +51,7 @@ interface TaskEntry<T extends TaskOccurrence> {
 
 export interface TasksCollectionBodyProps<T extends TaskOccurrence = TaskOccurrence> {
   readonly view: TasksCollectionView;
+  readonly panelProps?: ReturnType<typeof tabPanelProps>;
   readonly inboxPageId?: string;
   readonly tasks: readonly T[];
   readonly onToggleComplete: (task: T) => void;
@@ -84,9 +86,13 @@ export interface TasksCollectionBodyProps<T extends TaskOccurrence = TaskOccurre
  * The one collection PageBody wrapper every task view renders through.
  * The outer Page scroll container owns all trailing clearance.
  */
-function TasksPageBody({ children }: { readonly children: ReactNode }) {
+function TasksPageBody({ children, panelProps, empty = false }: {
+  readonly children: ReactNode;
+  readonly panelProps?: ReturnType<typeof tabPanelProps>;
+  readonly empty?: boolean;
+}) {
   return (
-    <PageBody className="collection__content" data-task-layout="list">
+    <PageBody {...panelProps} tabIndex={panelProps && empty ? 0 : undefined} className="collection__content" data-task-layout="list">
       {children}
     </PageBody>
   );
@@ -104,6 +110,7 @@ function TasksPageBody({ children }: { readonly children: ReactNode }) {
  */
 export function TasksCollectionBody<T extends TaskOccurrence>({
   view,
+  panelProps,
   inboxPageId,
   tasks,
   onToggleComplete,
@@ -201,7 +208,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
           ? 'No tasks to show with the current settings'
           : (view === 'tasks-inbox' ? TASK_INBOX_COLLECTION : TASKS_COLLECTION).emptyMessage;
     return (
-      <TasksPageBody>
+      <TasksPageBody panelProps={panelProps} empty>
         <CollectionEmptyState message={emptyMessage} />
       </TasksPageBody>
     );
@@ -299,7 +306,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
 
   if (!dateGroups) {
     return (
-      <TasksPageBody>
+      <TasksPageBody panelProps={panelProps}>
         <CollectionDataList className="task-list" items={entries.map(itemOf)} />
         {menuOverlays}
       </TasksPageBody>
@@ -307,7 +314,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
   }
 
   return (
-    <TasksPageBody>
+    <TasksPageBody panelProps={panelProps}>
       {dateGroups.map(({ date, items }) => {
         const isOverdueGroup = (view === 'tasks-today' || view === 'tasks-all') && items.some(({ task }) =>
           !task.completed && classifyDueDate(task.dueDate) === 'past'

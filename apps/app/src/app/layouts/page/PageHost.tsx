@@ -4,10 +4,12 @@ import { ASSETS_NOTE_CREATION_MESSAGE, AssetsNoteCreationError } from '@core/vau
 import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
 import { Button } from '@components/button/Button';
+import { tabPanelProps } from '@components/tabs/Tabs';
 import { AppIcon } from '@shared/icon';
 import { taskInboxPath } from '@core/vault/initialize/ReservedResources';
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -438,6 +440,8 @@ export function PageHost({
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
+  const tasksTabsId = useId();
+  const tasksPanelId = `${tasksTabsId}-panel`;
   const tagDisplayStyle = useTagDisplayStyle();
   const [tidyOpen, setTidyOpen] = useState(false);
   const [tidying, setTidying] = useState(false);
@@ -2640,10 +2644,10 @@ export function PageHost({
         }
         icon={getSystemLocationPresentation(view, 'page-header').icon}
         showMoreActions={false}
-        // On All Tasks the tab strip sits below the title (presentation only), in the title section's tabs slot.
+        // On All Tasks the tab strip sits below the title and labels the existing collection panel.
         tabs={
           view === 'tasks-all' ? (
-            <TasksTabs value={tasksTab} onValueChange={onTasksTabChange} />
+            <TasksTabs value={tasksTab} onValueChange={onTasksTabChange} id={tasksTabsId} panelId={tasksPanelId} />
           ) : undefined
         }
         titleActions={
@@ -2731,6 +2735,7 @@ export function PageHost({
         }
         body={
           <TasksCollectionBody
+            panelProps={view === 'tasks-all' ? tabPanelProps(tasksTabsId, tasksTab, tasksPanelId) : undefined}
             view={view === 'tasks-all' ? TASKS_TAB_VIEW[tasksTab] : view}
             tasks={currentTasks}
             inboxPageId={inboxPageId}

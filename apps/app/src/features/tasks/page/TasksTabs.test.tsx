@@ -35,6 +35,20 @@ describe('TasksTabs', () => {
     expect(container.querySelector('.tab--active')).toHaveTextContent('Today');
   });
 
+  it('moves focus across task views without changing the controlled dataset', () => {
+    const onValueChange = vi.fn();
+    const { getByRole } = render(<TasksTabs value="today" onValueChange={onValueChange} />);
+    const today = getByRole('tab', { name: 'Today' });
+    const upcoming = getByRole('tab', { name: 'Upcoming' });
+    today.focus();
+    fireEvent.keyDown(today, { key: 'ArrowRight' });
+    expect(upcoming).toHaveFocus();
+    expect(today).toHaveAttribute('aria-selected', 'true');
+    expect(onValueChange).not.toHaveBeenCalled();
+    fireEvent.click(upcoming);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('upcoming');
+  });
+
   it('maps each tab to the dataset it shows', () => {
     expect(TASKS_TAB_VIEW).toEqual({
       today: 'tasks-today',

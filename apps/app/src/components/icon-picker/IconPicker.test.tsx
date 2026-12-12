@@ -65,6 +65,32 @@ describe('IconPicker', () => {
     expect(screen.getByPlaceholderText('Search emoji').closest('.icon-picker')).toHaveAttribute('data-tab', 'emoji');
   });
 
+  it('moves focus between tabs without replacing the selected panel until activation', () => {
+    render(<Harness />);
+    const emoji = screen.getByRole('tab', { name: 'Emoji' });
+    const image = screen.getByRole('tab', { name: 'Image' });
+    const search = screen.getByPlaceholderText('Search emoji');
+    const emojiPanel = screen.getByRole('tabpanel', { name: 'Emoji' });
+    expect(emoji.getAttribute('aria-controls')).toBe(emojiPanel.id);
+    emoji.focus();
+    fireEvent.keyDown(emoji, { key: 'ArrowRight' });
+    expect(image).toHaveFocus();
+    expect(emoji).toHaveAttribute('aria-selected', 'true');
+    expect(search).toBeVisible();
+    fireEvent.click(image);
+    const imagePanel = screen.getByRole('tabpanel', { name: 'Image' });
+    expect(image.getAttribute('aria-controls')).toBe(imagePanel.id);
+    expect(image).toHaveAttribute('aria-selected', 'true');
+    expect(emojiPanel).not.toBeVisible();
+    expect(handlers.onUploadImage).not.toHaveBeenCalled();
+    fireEvent.keyDown(image, { key: 'ArrowLeft' });
+    expect(emoji).toHaveFocus();
+    expect(imagePanel).toBeVisible();
+    fireEvent.click(emoji);
+    expect(search).toBeVisible();
+    expect(screen.getByPlaceholderText('Search emoji')).toBe(search);
+  });
+
   describe('Image URL draft', () => {
     const source = 'https://example.com/logo.png';
     const created: HTMLImageElement[] = [];
