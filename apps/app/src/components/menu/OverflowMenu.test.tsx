@@ -308,7 +308,8 @@ describe('OverflowMenu', () => {
     });
   });
 
-  it('hands focus to a dialog opened by the menu instead of restoring the closing menu trigger', () => {
+  it('hands neutral focus to a dialog opened by the menu, then returns to the trigger on dismissal', () => {
+    const confirmAction = vi.fn();
     function Example() {
       const [menuOpen, setMenuOpen] = useState(false);
       const [dialogOpen, setDialogOpen] = useState(false);
@@ -316,7 +317,7 @@ describe('OverflowMenu', () => {
       return <><OverflowMenu items={[{ id: 'confirm', label: 'Confirm action' }]}
         open={menuOpen} onOpenChange={setMenuOpen} onSelect={() => setDialogOpen(true)} triggerRef={triggerRef} />
         <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} returnFocusRef={triggerRef}>
-          <button data-overlay-default-action="">Confirm</button>
+          <button data-overlay-default-action="" onClick={confirmAction}>Confirm</button>
         </Dialog></>;
     }
     render(<Example />);
@@ -328,10 +329,33 @@ describe('OverflowMenu', () => {
     expect(menu).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Confirm action' }).id);
     fireEvent.keyDown(menu, { key: 'Enter' });
     expect(screen.queryByRole('menu')).toBeNull();
-    const confirm = screen.getByText('Confirm');
-    expect(document.activeElement).toBe(confirm);
+    const surface = screen.getByRole('dialog');
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    expect(surface).toHaveFocus();
+    expect(confirm).not.toHaveFocus();
+    expect(trigger).not.toHaveFocus();
+    expect(confirmAction).not.toHaveBeenCalled(); // the opening Enter must not replay
+    fireEvent.keyDown(surface, { key: 'Tab' });
+    expect(confirm).toHaveFocus();
     fireEvent.keyDown(confirm, { key: 'Escape' });
-    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(confirmAction).not.toHaveBeenCalled();
+
+    // The declared default is an action, not an initial focus target.
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    const reopened = screen.getByRole('dialog');
+    expect(reopened).toHaveFocus();
+    expect(confirmAction).not.toHaveBeenCalled();
+    fireEvent.keyDown(reopened, { key: 'Enter' });
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(reopened).toHaveFocus();
+    fireEvent.keyDown(reopened, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(confirmAction).toHaveBeenCalledTimes(1);
   });
 
   it('respects an intentionally cleared explicit return ref even in a roving scope', async () => {
