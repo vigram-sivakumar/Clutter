@@ -1,5 +1,6 @@
 import { forwardRef, useLayoutEffect, useRef } from 'react';
-import type { ForwardedRef, Ref, TextareaHTMLAttributes } from 'react';
+import type { FocusEvent, ForwardedRef, Ref, TextareaHTMLAttributes } from 'react';
+import { isSequentialFocusEntry, trackInputModality } from '@shared/interaction/inputModality';
 
 import type { InputProps } from './Input.types';
 import './Input.css';
@@ -32,6 +33,7 @@ export const Input = forwardRef<HTMLInputElement | HTMLTextAreaElement, InputPro
       hasBorder = true,
       multiline = false,
       className,
+      onFocus,
       ...inputProps
     },
     ref
@@ -71,6 +73,19 @@ export const Input = forwardRef<HTMLInputElement | HTMLTextAreaElement, InputPro
     // `inputProps.value` is typed as `unknown` here (shared with <input>)
     // and this is a cheap, idempotent DOM read+write either way.
     const autoGrowRef = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(trackInputModality, []);
+
+    function handleFocus(event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
+      const field = event.currentTarget;
+      if (isSequentialFocusEntry(event.nativeEvent) && !field.readOnly && !field.disabled &&
+          field.selectionStart !== null) {
+        const end = field.value.length;
+        field.setSelectionRange(end, end);
+      }
+      // Preserve the existing shared Input prop contract for textarea too.
+      // Explicit caller selection runs after the default caret placement.
+      onFocus?.(event as FocusEvent<HTMLInputElement>);
+    }
 
     useLayoutEffect(() => {
       if (!multiline) {
@@ -103,9 +118,10 @@ export const Input = forwardRef<HTMLInputElement | HTMLTextAreaElement, InputPro
             // a multiline caller in practice, so this is a safe, narrow
             // cast rather than a second parallel prop type.
             {...(inputProps as unknown as TextareaHTMLAttributes<HTMLTextAreaElement>)}
+            onFocus={handleFocus}
           />
         ) : (
-          <input ref={ref as Ref<HTMLInputElement>} className="input__field" {...inputProps} />
+          <input ref={ref as Ref<HTMLInputElement>} className="input__field" {...inputProps} onFocus={handleFocus} />
         )}
 
         {trailing && <div className="input__trailing">{trailing}</div>}

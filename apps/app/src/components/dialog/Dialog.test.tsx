@@ -5,6 +5,8 @@ import '@testing-library/jest-dom/vitest';
 import { Tabs, Tab } from '@components/tabs/Tabs';
 import { Entry } from '@components/entry/Entry';
 import { Button } from '@components/button/Button';
+import { Input } from '@components/input/Input';
+import { EditableText } from '@components/editable-text/EditableText';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { NavigationRows } from '@shared/interaction/rowNavigation';
 import {
@@ -315,6 +317,33 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(last);
     screen.getByText('Background').focus();
     expect(document.activeElement).toBe(last);
+  });
+
+  it('applies sequential caret placement during contained Tab and Shift+Tab', () => {
+    render(<Dialog open onClose={vi.fn()}>
+      <button>First</button>
+      <Input aria-label="Name" defaultValue="Project" />
+      <EditableText value="Title" onCommit={vi.fn()} />
+      <button>Last</button>
+    </Dialog>);
+    const first = screen.getByText('First');
+    const input = screen.getByLabelText('Name') as HTMLInputElement;
+    const editable = screen.getByText('Title');
+    first.focus();
+    input.setSelectionRange(0, 0);
+    fireEvent.keyDown(first, { key: 'Tab' });
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(input.value.length);
+    expect(input.selectionEnd).toBe(input.value.length);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(document.activeElement).toBe(editable);
+    expect(window.getSelection()?.anchorOffset).toBe('Title'.length);
+    input.setSelectionRange(0, 0);
+    fireEvent.keyDown(editable, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(input.value.length);
+    expect(input.selectionEnd).toBe(input.value.length);
+    fireEvent.keyUp(input, { key: 'Tab' });
   });
 
   it('includes controls across sections in DOM order and keeps pointer focus available', () => {

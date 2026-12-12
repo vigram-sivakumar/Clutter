@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
+import { focusFromTab } from '@shared/interaction/inputModality';
 import {
   activeModal, blocksBackgroundEscape, close, completeOpening, contains,
   hasModalOverlay, hasOpenOverlay, inModalFamily, interactionLayers,
@@ -79,7 +80,7 @@ function onKeyCapture(event: KeyboardEvent): void {
       const root = owner ? surface(owner) : null;
       if (root) {
         const stops = tabStops(root);
-        nextTabStop(root, stops, event.shiftKey, document.activeElement).focus();
+        focusFromTab(nextTabStop(root, stops, event.shiftKey, document.activeElement), event);
       }
     }
     return;
@@ -107,7 +108,7 @@ function exitMenuChain(entry: OpenOverlay, event: KeyboardEvent): void {
     : stops[event.shiftKey ? stops.length - 1 : 0];
   consume(event);
   for (const layer of chain) close(layer);
-  if (next?.isConnected) next.focus();
+  if (next?.isConnected) focusFromTab(next, event);
   else if (anchor?.isConnected && mayRestoreOverlayFocus(anchor)) anchor.focus();
   else repairRemainingModalFocus();
 }
@@ -145,7 +146,7 @@ function onKeyDown(event: KeyboardEvent): void {
       return;
     }
     consume(event);
-    nextTabStop(root, stops, event.shiftKey, document.activeElement).focus();
+    focusFromTab(nextTabStop(root, stops, event.shiftKey, document.activeElement), event);
     return;
   }
   // Only the neutral modal surface invokes a declared default; all

@@ -468,3 +468,7 @@ The single native sidebar toggle precedes the sidebar and page in AppLayout DOM 
 ## Owner manual-review amendment — page header focus reveal (2026-12-12)
 
 The hover-revealed page header More actions button must also reveal itself on :focus-visible, alongside the existing extra-control focus-within rule. Preserve the resting opacity, hover/open-menu visibility, stable layout and native button activation. The focus ring and hover presentation remain shared Button responsibilities. Native verification pending.
+
+## Owner manual-review amendment — sequential text caret entry (2026-12-12)
+
+Tab and Shift+Tab into shared EditableText and selection-capable editable Input/textarea place a collapsed caret at the end of the current DOM text. Native unclaimed sequential focus and explicitly dispatched overlay Tab share one input-intent distinction in inputModality; do not apply the rule to general keyboard modality, pointer focus, recovery, autofocus or spatial arrow transfers. Explicit consumer focus selection takes precedence. Preserve unsupported input types, read-only fields, empty values, native selection/editing, commit and IME contracts. Native verification pending.

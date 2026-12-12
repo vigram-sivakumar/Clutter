@@ -149,6 +149,39 @@ describe('EditableText commit/cancel lifecycle', () => {
   });
 });
 
+describe('EditableText sequential focus entry', () => {
+  it.each([false, true])('places the caret at the end after Tab (reverse=%s)', (shiftKey) => {
+    render(<><button>Other</button><EditableText value="Project name" onCommit={vi.fn()} /></>);
+    const other = screen.getByRole('button');
+    other.focus();
+    fireEvent.keyDown(other, { key: 'Tab', shiftKey });
+    act(() => getEditable().focus());
+    const selection = window.getSelection();
+    expect(selection?.anchorNode).toBe(getEditable().firstChild);
+    expect(selection?.anchorOffset).toBe('Project name'.length);
+    expect(selection?.isCollapsed).toBe(true);
+    fireEvent.keyUp(getEditable(), { key: 'Tab' });
+  });
+
+  it('does not run the Tab caret policy for claimed keys or pointer focus', () => {
+    render(<><button onKeyDown={event => event.preventDefault()}>Other</button><EditableText value="Project" onCommit={vi.fn()} /></>);
+    const other = screen.getByRole('button');
+    const field = getEditable();
+    const selection = window.getSelection()!;
+    const addRange = vi.spyOn(selection, 'addRange');
+    other.focus();
+    fireEvent.keyDown(other, { key: 'Tab' });
+    act(() => field.focus());
+    expect(addRange).not.toHaveBeenCalled();
+    other.focus();
+    fireEvent.keyDown(other, { key: 'Tab' });
+    fireEvent.mouseDown(field);
+    act(() => field.focus());
+    expect(addRange).not.toHaveBeenCalled();
+    addRange.mockRestore();
+  });
+});
+
 describe('EditableText onEdit/onFlush (continuous-commit channel)', () => {
   it('onEdit fires on every input event with the live, uncommitted text', () => {
     const onEdit = vi.fn();

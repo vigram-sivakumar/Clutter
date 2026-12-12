@@ -1,5 +1,6 @@
 import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { singleLineClipboardText } from '@shared/helpers/clipboardTargetText';
+import { isSequentialFocusEntry, trackInputModality } from '@shared/interaction/inputModality';
 import {
   forwardRef,
   useEffect,
@@ -352,6 +353,14 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    useLayoutEffect(trackInputModality, []);
+
+    function handleFocus(event: FocusEvent<HTMLDivElement>) {
+      if (!isDisabled && isSequentialFocusEntry(event.nativeEvent)) {
+        placeCaretAtEnd(event.currentTarget);
+      }
+    }
+
     function handleInput(event: FormEvent<HTMLDivElement>) {
       updateEmptyState(event.currentTarget);
       resetScrollWhenContentFits(event.currentTarget);
@@ -508,6 +517,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
         onInput={handleInput}
         onPaste={handlePaste}
         onKeyDown={handleKeyDown}
+        onFocus={handleFocus}
         onBlur={handleBlur}
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
