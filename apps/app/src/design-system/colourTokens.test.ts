@@ -257,6 +257,9 @@ describe('shared border colour contract', () => {
     expect(base).toMatch(/button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
     expect(base).toMatch(/button\.clutter-interactive:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button\.clutter-interactive:focus\s*\{[^}]*outline:\s*2px solid var\(--border-strong\);[^}]*outline-offset:\s*2px;/);
     expect(read('components/entry/Entry.css')).toMatch(/\.entry:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.entry:focus,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.entry\[data-entry-row-navigation\]:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
+    const sidebarView = read('app/layouts/sidebar/View/Sidebar.View.css');
+    expect(sidebarView).toMatch(/\.view\s*\{[^}]*gap:\s*var\(--space-12\);/);
+    expect(sidebarView).toMatch(/\.view--content\s*\{[^}]*overflow-y:\s*auto;[^}]*padding-top:\s*var\(--space-4\);/);
     expect(read('components/emoji-tray/EmojiTray.css')).toMatch(/\.emoji-tray__item:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.emoji-tray__item:focus\s*\{[^}]*outline-offset:\s*-2px;/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--inside\s*\{[^}]*border:\s*1\.5px solid var\(--border-accent\)/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--insert\s*\{[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\)/);

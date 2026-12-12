@@ -3,7 +3,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
+  /* Allocate 4px of the existing 16px section gap inside the scrollport
+     so the first Entry's outward focus ring can paint without clipping. */
+  gap: var(--space-12);
   flex: 1;
   min-height: 0;
   overflow: visible;
@@ -21,6 +23,7 @@
   overflow-y: auto;
   gap: var(--space-8);
   padding-inline: var(--sidebar-padding-inline);
+  padding-top: var(--space-4);
   padding-bottom: var(--sidebar-bottom-fade-height);
 }
 
