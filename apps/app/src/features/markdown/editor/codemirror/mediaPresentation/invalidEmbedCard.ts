@@ -11,8 +11,12 @@ export interface InvalidEmbedCardOptions {
   readonly icon: string;
   /** Primary status text. Defaults to `"Unable to load"` — Image/PDF's own wording for a genuine load failure; `NoteEmbedWidget.ts`'s own broken state (the referenced page doesn't exist, was never a load attempt) overrides it to `"Note not found"`. */
   readonly title?: string;
-  /** The path/reference shown under the title. */
+  readonly titleTooltip?: string;
+  /** Secondary inline source or status text. */
   readonly source: string;
+  /** An admitted primary recovery action (Create note). It replaces the
+   * overflow menu and remains visible; the caller owns its activation. */
+  readonly primaryAction?: HTMLButtonElement;
   /** Removes this embed's Markdown from the current note only — never the underlying resource. See `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive product rule. */
   readonly onRemove: () => void;
   readonly editLabel: 'Edit source' | 'Hide source';
@@ -22,9 +26,8 @@ export interface InvalidEmbedCardOptions {
   readonly onConvert?: () => void;
 }
 
-/** The same trigger and context-menu binding also serve the missing-note
- * card, when creation is unavailable. */
-export function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLElement, view: EditorView, actions: InvalidEmbedActions): void {
+/** The recovery trigger is internal to the shared card. */
+function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLElement, view: EditorView, actions: InvalidEmbedActions): void {
   if (!view.state.facet(invalidEmbedMenuOpener).length) return;
   const button = createBlockControlButton(MORE_ICON, 'More actions', () => open(), INVALID_CONTROL_OPTIONS);
   button.setAttribute('aria-haspopup', 'menu');
@@ -35,7 +38,7 @@ export function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLEle
 
 /**
  * Appends one `.cm-invalid-embed__row` onto `container` — content (icon +
- * title/source) on the left, the recovery menu trigger on the right,
+ * title/source) on the left, the admitted recovery action on the right,
  * both flex children of the same single row — and adds the one class
  * (`.cm-invalid-embed`) its own styling/hover-reveal depend on. Never a
  * type-specific container class (`.cm-image-container`/`.cm-pdf-embed`/
@@ -67,6 +70,7 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
   const title = document.createElement('span');
   title.classList.add('cm-invalid-embed__title');
   title.textContent = options.title ?? 'Unable to load';
+  if (options.titleTooltip) title.title = options.titleTooltip;
   text.append(title);
 
   const source = document.createElement('span');
@@ -76,8 +80,9 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
 
   content.append(text);
 
-  const controls = createEmbedControls(['cm-invalid-embed__controls']);
-  if (options.view) appendInvalidEmbedMenu(controls, container, options.view, options);
+  const controls = createEmbedControls(['cm-invalid-embed__controls'], !!options.primaryAction);
+  if (options.primaryAction) controls.append(options.primaryAction);
+  else if (options.view) appendInvalidEmbedMenu(controls, container, options.view, options);
 
   row.append(content);
   if (controls.childElementCount) row.append(controls);

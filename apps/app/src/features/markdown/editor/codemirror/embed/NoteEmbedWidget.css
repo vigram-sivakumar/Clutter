@@ -192,26 +192,8 @@
   box-shadow: none;
 }
 
-/* Missing notes reuse the normal embed card and expose an explicit action. */
+/* Missing references are not navigable resolved notes. Their layout and
+   controls are owned entirely by the shared invalid card. */
 .cm-note-embed--missing {
   cursor: default;
-}
-.cm-note-embed__missing-body {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding: 0 var(--space-8) var(--space-12);
-}
-.cm-note-embed__missing-hint {
-  min-width: 0;
-  color: var(--foreground-tertiary);
-  font-size: var(--text-ui-caption);
-  line-height: var(--lh-ui-caption);
-}
-.cm-note-embed__create {
-  flex: none;
-}
-.cm-note-embed--nested > .cm-note-embed__missing-body {
-  padding: 0;
 }

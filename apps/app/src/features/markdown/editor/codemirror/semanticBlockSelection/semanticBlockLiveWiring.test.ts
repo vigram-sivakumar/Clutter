@@ -1615,7 +1615,7 @@ describe('shared two-step deletion for canonical blocks', () => {
     ] as const) {
       const view = mount(source, false, true, document.body, boundaryMedia);
       if (_label === 'Note') {
-        expect(view.contentDOM.querySelector('.cm-note-embed:not(.cm-note-embed--missing) .cm-note-embed__content .cm-editor')).not.toBeNull();
+        expect(view.contentDOM.querySelector('.cm-note-embed .cm-note-embed__content .cm-editor')).not.toBeNull();
       }
       view.dispatch({ selection: { anchor: caret } });
       expect(press(view, key)).toBe(true);
@@ -1654,7 +1654,7 @@ describe('shared two-step deletion for canonical blocks', () => {
     for (const key of ['Backspace', 'Delete']) {
       const view = mount(source, false, true, document.body, boundaryMedia);
       if (_label === 'Note') {
-        expect(view.contentDOM.querySelector('.cm-note-embed:not(.cm-note-embed--missing) .cm-note-embed__content .cm-editor')).not.toBeNull();
+        expect(view.contentDOM.querySelector('.cm-note-embed .cm-note-embed__content .cm-editor')).not.toBeNull();
       }
       const from = source.indexOf(block), to = from + block.length;
       view.dispatch({ selection: { anchor: key === 'Backspace' ? to + (kind === 'Table' ? 2 : 1) : from - (kind === 'Table' ? 2 : 1) } });

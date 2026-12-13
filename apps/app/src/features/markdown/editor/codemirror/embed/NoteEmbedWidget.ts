@@ -16,10 +16,7 @@ import { CARET_DOWN_ICON, CARET_RIGHT_ICON } from '../fold/FoldToggleWidget';
 import { setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { selectEmbedObject } from './embedObjectSelection';
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
-import {
-  renderInvalidEmbedCard,
-  appendInvalidEmbedMenu,
-} from '../mediaPresentation/invalidEmbedCard';
+import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { commitNoteEmbedToWikiLink, toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
@@ -307,12 +304,12 @@ const nestedViews = new WeakMap<HTMLElement, EditorView>();
  */
 export class NoteEmbedWidget extends WidgetType {
   constructor(
-    /** `null` for a broken embed — the target never resolved to a real page (or resolved but was rejected for a cycle/depth reason), rendered via `renderBroken` below instead of the resolved-page working state. */
+    /** `null` for a broken embed — the target never resolved to a real page (or resolved but was rejected for a cycle/depth reason), rendered via `renderUnavailable` below instead of the resolved-page working state. */
     readonly resolution: Extract<
       PageEmbedResolution,
       { status: 'resolved' }
     > | null,
-    /** The raw, unresolved embed target text (`match.path` from `embedLivePreview.ts`'s own scan) — always present: the broken card's own secondary text (`renderBroken` below), and the resolved header's path beside `resolution.title`. */
+    /** The raw, unresolved embed target text (`match.path` from `embedLivePreview.ts`'s own scan) — always present: the broken card's own secondary text (`renderUnavailable` below), and the resolved header's path beside `resolution.title`. */
     readonly path: string,
     readonly extensions: readonly Extension[] | (() => readonly Extension[]),
     readonly ui: ImageUiState,
@@ -431,7 +428,7 @@ export class NoteEmbedWidget extends WidgetType {
     if (!this.ui.revealed) container.dataset.embedFrom = String(this.pos);
 
     if (this.resolution === null) {
-      return this.missingNote ? this.renderMissing(container, view) : this.renderBroken(container, view);
+      return this.renderUnavailable(container, view);
     }
     // Captured as a local — `this.resolution` is `readonly`, but TS can't
     // carry the null-check narrowing above into the click closures below
@@ -706,54 +703,18 @@ export class NoteEmbedWidget extends WidgetType {
     return container;
   }
 
-  /**
-   * The non-renderable note state — missing target, repeated ancestor or
-   * nesting-depth exhaustion — rendered via
-   * the exact shared `renderInvalidEmbedCard` component (`invalidEmbedCard.ts`)
-   * `ImageWidget.ts`/`PdfEmbedWidget.ts`'s own `renderBroken` already use —
-   * never a separate, duplicated invalid-card implementation. Only the icon
-   * (shared system icon) and reason-specific title (overriding the
-   * shared default `"Unable to load"` — see `invalidEmbedCard.ts`'s own
-   * `title` option doc comment) are note-specific; `source` is `this.path`,
-   * the original reference text itself. Root recovery actions can edit,
-   * convert or remove this occurrence; never working media sizing actions.
-   */
-  /** A well-formed missing note is not an invalid asset. Creation is explicit and editable-host only. */
-  private renderMissing(container: HTMLElement, view: EditorView): HTMLElement {
-    container.classList.add('cm-note-embed', 'cm-note-embed--missing');
-    container.classList.toggle('cm-note-embed--nested', this.isNested);
-    container.contentEditable = 'false';
-    const header = document.createElement('div');
-    header.className = 'cm-note-embed__header';
-    const icon = document.createElement('span');
-    icon.className = 'cm-note-embed__icon-wrap';
-    icon.innerHTML = PAGE_IDENTITY_ICON_BY_KIND.note;
-    icon.querySelector('svg')?.classList.add('cm-note-embed__icon');
-    const text = document.createElement('div');
-    text.className = 'cm-note-embed__text';
-    const title = document.createElement('span');
-    title.className = 'cm-note-embed__title';
-    title.textContent = this.missingNote!.title;
-    title.title = this.path;
-    text.append(title);
-    const folder = embedFolderPath(this.path);
-    if (folder) {
-      const path = document.createElement('span');
-      path.className = 'cm-note-embed__path';
-      path.textContent = folder;
-      path.title = folder;
-      text.append(path);
-    }
-    header.append(icon, text);
+  /** Unavailable note states share the same single-row card. The resolver
+   * still distinguishes a creatable missing note from a rejected/broken
+   * reference; the renderer never grants creation or changes that policy. */
+  private renderUnavailable(container: HTMLElement, view: EditorView): HTMLElement {
+    container.dataset.invalidNoteEmbed = 'true';
+    const missing = this.missingNote;
+    container.classList.toggle('cm-note-embed--missing', !!missing);
+    if (missing) container.contentEditable = 'false';
     const editable = !view.state.readOnly && view.state.facet(EditorView.editable) && !this.isNested;
-    const body = document.createElement('div');
-    body.className = 'cm-note-embed__missing-body';
-    const hint = document.createElement('span');
-    hint.className = 'cm-note-embed__missing-hint';
-    hint.textContent = 'Note doesn’t exist yet';
-    body.append(hint);
-    if (editable && this.missingNote?.getCreate) {
-      const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed__create cm-note-embed-control--mutating' });
+    let primaryAction: HTMLButtonElement | undefined;
+    if (editable && missing?.getCreate) {
+      const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed-control--mutating' });
       create.tabIndex = -1;
       create.setAttribute('aria-label', 'Create note');
       create.addEventListener('pointerdown', event => event.stopPropagation());
@@ -776,49 +737,26 @@ export class NoteEmbedWidget extends WidgetType {
         event.stopPropagation();
         createAction();
       });
-      // Creation uses the same header action group, with permanent visibility.
-      const controls = createEmbedControls(['cm-note-embed__controls', 'cm-note-embed-control--mutating'], true);
-      controls.append(create);
-      header.append(controls);
-    } else if (editable) {
-      const controls = createEmbedControls(['cm-note-embed__controls', 'cm-note-embed-control--mutating']);
-      const onRemove = () => removeEmbedAtWidget(view, container);
-      const onEdit = () => { toggleMediaSource(view, container); };
-      const editLabel = this.ui.revealed ? 'Hide source' : 'Edit source';
-      appendInvalidEmbedMenu(controls, container, view, {
-        editLabel, onEdit, onRemove,
-        onConvert: () => commitNoteEmbedToWikiLink(view, container),
-      });
-      if (controls.childElementCount) header.append(controls);
+      primaryAction = create;
     }
-    container.append(header, body);
-    container.addEventListener('mousedown', event => {
-      if (event.target instanceof Element && !event.target.closest('button')) event.preventDefault();
-    });
-    container.addEventListener('pointerdown', event => {
-      if (!(event.target instanceof Element) || event.button !== 0 || event.defaultPrevented || event.target.closest('button')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      selectEmbedObject(view, this.pos, this.to, event);
-    });
-    return container;
-  }
+    const folder = missing ? embedFolderPath(this.path) : '';
+    const source = missing
+      ? (folder ? `Note doesn’t exist yet · ${folder}` : 'Note doesn’t exist yet')
+      : this.path;
 
-  private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
-    container.dataset.invalidNoteEmbed = 'true';
     renderInvalidEmbedCard(container, {
-      view,
+      ...((!missing || editable) && { view }),
+      ...(primaryAction && { primaryAction }),
       onConvert: () => commitNoteEmbedToWikiLink(view, container),
-      icon: systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),
-      title: this.failureReason === 'cycle'
+      icon: missing ? PAGE_IDENTITY_ICON_BY_KIND.note : systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),
+      title: missing?.title ?? (this.failureReason === 'cycle'
         ? 'Circular embed'
         : this.failureReason === 'depth-limit'
           ? 'Embed depth limit reached'
-          : 'Note not found',
-      source: this.path,
-      onRemove: () => {
-        removeEmbedAtWidget(view, container);
-      },
+          : 'Note not found'),
+      ...(missing && { titleTooltip: this.path }),
+      source,
+      onRemove: () => removeEmbedAtWidget(view, container),
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => { toggleMediaSource(view, container); },
     });

@@ -31,8 +31,7 @@
 
 /* Only invalid/missing cards opt into the owner's optical offset.
    These groups are internal flex children, not CM6-managed block/line elements. */
-.cm-invalid-embed__row > .cm-embed-controls,
-.cm-note-embed--missing > .cm-note-embed__header > .cm-embed-controls {
+.cm-invalid-embed__row > .cm-embed-controls {
   margin-inline-end: -6px;
 }
 

@@ -566,8 +566,8 @@ function buildDecorations(
             if (resolvePageEmbed) {
               // `resolvePageEmbed` was supplied and consulted (whether or not
               // it actually found a page) — a failed lookup renders as a
-              // broken *note* embed (`NoteEmbedWidget.ts`'s own
-              // `renderBroken`, reusing the exact shared `invalidEmbedCard.ts`
+              // unavailable *note* embed (`NoteEmbedWidget.ts`'s own
+              // `renderUnavailable`, reusing the exact shared `invalidEmbedCard.ts`
               // component with a note-specific icon/title) rather than
               // falling through to the generic broken-image rendering below.
               const missingNote = pageResolution?.status === 'unresolved' && pageResolution.creatable

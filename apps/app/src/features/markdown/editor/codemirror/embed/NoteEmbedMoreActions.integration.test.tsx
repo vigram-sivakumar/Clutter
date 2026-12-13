@@ -357,6 +357,27 @@ describe('Invalid embed action menus', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 
+  it('a missing note without an admitted create callback retains its shared recovery menu and can convert to a WikiLink', () => {
+    const markdown = '![[Missing note]]';
+    render(<MarkdownEditor pageId="missing-no-create" markdown={markdown} resolveEmbedImage={declineImage}
+      resolveEmbedPdf={declinePdf} resolvePageEmbed={resolverFor({
+        'Missing note': { status: 'unresolved', displayLabel: 'Missing note', creatable: true },
+      })} />);
+    const card = document.querySelector<HTMLElement>('.cm-note-embed--missing.cm-invalid-embed')!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('button[aria-label="Create note"]')).toBeNull();
+    expect(card.querySelector('.cm-invalid-embed__controls button[aria-label="More actions"]')).not.toBeNull();
+    openInvalidCard('.cm-note-embed--missing.cm-invalid-embed');
+    expect(menuLabels()).toEqual(['Edit source', 'Turn into WikiLink', 'Remove']);
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(card.dataset.menuOpen).toBe('true');
+    fireEvent.click(findMenuItem('Turn into WikiLink')!);
+    expect(view.state.doc.toString()).toBe('[[Missing note]]');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(markdown);
+  });
+
   it('gives a creatable missing note one permanently placed Create action, with no embed menu', async () => {
     let complete!: () => void;
     const pending = new Promise<void>(resolve => { complete = resolve; });
@@ -366,12 +387,12 @@ describe('Invalid embed action menus', () => {
       resolveEmbedPdf={declinePdf} resolvePageEmbed={resolverFor({
         'Missing note': { status: 'unresolved', displayLabel: 'Missing note', creatable: true, create },
       })} />);
-    const card = document.querySelector<HTMLElement>('.cm-note-embed--missing')!;
-    const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
+    const card = document.querySelector<HTMLElement>('.cm-note-embed--missing.cm-invalid-embed')!;
+    const button = card.querySelector<HTMLButtonElement>('.cm-invalid-embed__row > .cm-invalid-embed__controls.cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
     expect(button).not.toBeNull();
     expect(card.querySelectorAll('button')).toHaveLength(1);
-    expect(card.querySelector('.cm-note-embed__missing-body button')).toBeNull();
-    expect(card.textContent).toContain('Note doesn’t exist yet');
+    expect(card.querySelector('.cm-note-embed__header, .cm-note-embed__missing-body, .cm-note-embed__content')).toBeNull();
+    expect(card.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet');
     expect(create).not.toHaveBeenCalled();
     fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
     expect(menuLabels()).not.toContain('Create note');

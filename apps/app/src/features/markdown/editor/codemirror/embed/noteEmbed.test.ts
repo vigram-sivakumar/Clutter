@@ -1977,33 +1977,63 @@ it('keeps the existing emoji when a note embed image identity loads or fails wit
 });
 
 
-it('renders a creatable missing note as a normal card, creates only on click, and hides the action in read-only views', () => {
+it('renders a creatable missing note in the shared single-row card, creates only on click, and hides the action in read-only views', () => {
   const create = vi.fn(async () => {});
   const resolve: ResolvePageEmbed = () => ({ status: 'unresolved', displayLabel: 'Plan', creatable: true, create });
   const view = mountView('![[New/Plan]]', resolve);
   const card = view.dom.querySelector('.cm-note-embed--missing')!;
   expect(card).not.toBeNull();
-  expect(card.textContent).toContain('Plan');
-  expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+  expect(card.classList.contains('cm-invalid-embed')).toBe(true);
+  expect(card.classList.contains('cm-media-block')).toBe(true);
+  expect(card.classList.contains('cm-note-embed')).toBe(false);
+  expect(card.hasAttribute('data-image-source-revealed')).toBe(false);
+  expect(card.hasAttribute('data-source-revealed')).toBe(false);
+  expect(card.children).toHaveLength(1);
+  const row = card.querySelector('.cm-invalid-embed__row')!;
+  expect(row.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Plan');
+  expect(row.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('New/Plan');
+  expect(row.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet · New');
   expect(create).not.toHaveBeenCalled();
-  const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
+  const button = card.querySelector<HTMLButtonElement>('.cm-invalid-embed__row > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
   expect(button.classList.contains('button--small')).toBe(true);
   expect(button.classList.contains('button--outline')).toBe(true);
   expect(button.querySelector('.button__content')?.textContent).toBe('Create');
-  expect(card.querySelector('.cm-note-embed__missing-body button')).toBeNull();
-  const controls = card.querySelector<HTMLElement>('.cm-note-embed__header > .cm-note-embed__controls.cm-embed-controls--always-visible')!;
+  expect(card.querySelector('.cm-note-embed__header, .cm-note-embed__content, .cm-note-embed__missing-body')).toBeNull();
+  const controls = card.querySelector<HTMLElement>('.cm-invalid-embed__row > .cm-invalid-embed__controls.cm-embed-controls--always-visible')!;
   expect(controls).not.toBeNull();
   expect(controls.classList.contains('cm-embed-controls')).toBe(true);
   expect(controls.firstElementChild).toBe(button);
   expect(controls.contentEditable).toBe('false');
   expect(card.querySelectorAll('button')).toHaveLength(1);
-  button.click();
+  row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+  expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: view.state.doc.length });
+  expect(create).not.toHaveBeenCalled();
+  const currentButton = view.dom.querySelector<HTMLButtonElement>('.cm-note-embed--missing button[aria-label="Create note"]')!;
+  currentButton.click();
   expect(create).toHaveBeenCalledTimes(1);
+  expect(view.state.doc.toString()).toBe('![[New/Plan]]');
   const readonlyView = mountView('![[New/Plan]]', resolve, { extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] });
-  expect(readonlyView.dom.querySelector('.cm-note-embed--missing')).not.toBeNull();
-  expect(readonlyView.dom.querySelector('button[aria-label="Create note"]')).toBeNull();
+  const readonlyCard = readonlyView.dom.querySelector('.cm-note-embed--missing.cm-invalid-embed')!;
+  expect(readonlyCard).not.toBeNull();
+  expect(readonlyCard.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet · New');
+  expect(readonlyCard.querySelector('.cm-embed-controls, button')).toBeNull();
 });
 
+
+it('keeps a nested missing note in the shared unavailable layout without an independent action or editor', () => {
+  const create = vi.fn(async () => {});
+  const doc = '![[Outer]]';
+  const view = mountView(doc, resolverFor({
+    Outer: { status: 'resolved', pageId: 'outer', title: 'Outer', markdown: '![[Missing]]', icon: 'note', emoji: null },
+    Missing: { status: 'unresolved', displayLabel: 'Missing', creatable: true, create },
+  }));
+  const card = view.dom.querySelector('.cm-note-embed__content .cm-note-embed--missing.cm-invalid-embed')!;
+  expect(card).not.toBeNull();
+  expect(card.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet');
+  expect(card.querySelector('.cm-embed-controls, button, .cm-editor')).toBeNull();
+  expect(view.state.doc.toString()).toBe(doc);
+  expect(create).not.toHaveBeenCalled();
+});
 
 describe('collapsed note presentation admission', () => {
   it('defers repeated external refreshes until expansion, preserving the retained view and root document', () => {

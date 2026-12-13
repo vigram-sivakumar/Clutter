@@ -479,7 +479,7 @@ export const MarkdownEditor = forwardRef<
     } else {
       setMediaMenuButtonOpen(request.anchor.current, open,
         request.kind === 'image' ? '.cm-image-container' : request.kind === 'pdf' ? '.cm-pdf-embed-container' :
-          request.kind === 'invalid' ? '.cm-invalid-embed, .cm-note-embed--missing' : '.cm-note-embed');
+          request.kind === 'invalid' ? '.cm-invalid-embed' : '.cm-note-embed');
     }
   }
   function closeBlockMenu(kind?: BlockRequest['kind']) {

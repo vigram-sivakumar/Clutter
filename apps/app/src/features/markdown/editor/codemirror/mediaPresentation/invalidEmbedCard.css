@@ -189,6 +189,15 @@
   white-space: nowrap;
 }
 
+/* Long note names use the same constrained row as other unavailable
+   cards, without displacing the right-hand action. */
+.cm-editor .cm-invalid-embed__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cm-editor .cm-invalid-embed__source,
 .cm-editor .cm-note-embed__path {
   font-size: var(--text-ui-body);

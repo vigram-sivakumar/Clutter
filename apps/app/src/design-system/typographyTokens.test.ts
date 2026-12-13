@@ -572,7 +572,7 @@ describe('stable editor header and inline badge geometry', () => {
     expect(readOnly?.declarations).toContain('display: none;');
     const offsets = rules.filter(({ declarations }) => declarations.includes('margin-inline-end: -6px;'));
     expect(offsets).toHaveLength(1);
-    expect(offsets[0]?.selectors.trim()).toBe('.cm-invalid-embed__row > .cm-embed-controls,\n.cm-note-embed--missing > .cm-note-embed__header > .cm-embed-controls');
+    expect(offsets[0]?.selectors.trim()).toBe('.cm-invalid-embed__row > .cm-embed-controls');
     expect(base?.declarations).not.toContain('margin-inline-end');
     expect(rest?.selectors).toContain('.cm-embed-controls:not(.cm-embed-controls--always-visible)');
     expect(reveal?.selectors).toContain('> .cm-note-embed__header > .cm-embed-controls');

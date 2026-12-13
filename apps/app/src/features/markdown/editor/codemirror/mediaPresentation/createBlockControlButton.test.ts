@@ -20,10 +20,10 @@ describe('shared embed control group', () => {
     expect(group.contentEditable).toBe('false');
   });
 
-  it('keeps Create in the same group with permanent visibility and the mutation guard', () => {
-    const group = createEmbedControls(['cm-note-embed__controls', 'cm-note-embed-control--mutating'], true);
+  it('keeps Create in the same unavailable-card group with permanent visibility', () => {
+    const group = createEmbedControls(['cm-invalid-embed__controls'], true);
     expect([...group.classList]).toEqual([
-      'cm-embed-controls', 'cm-note-embed__controls', 'cm-note-embed-control--mutating', 'cm-embed-controls--always-visible',
+      'cm-embed-controls', 'cm-invalid-embed__controls', 'cm-embed-controls--always-visible',
     ]);
     expect(group.contentEditable).toBe('false');
   });
