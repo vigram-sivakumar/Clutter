@@ -62,9 +62,14 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           handled = true;
           if (!embedPasted(view, assets, result)) assets?.onSelectionBlocked?.();
           break;
+        case 'imageUrl':
         case 'uriText': {
           const { from, to } = view.state.selection.main;
-          const accepted = insertRootPaste(view, { at: { from, to }, insert: result.text, block: false });
+          const image = result.strategy === 'imageUrl' ? '![](' + result.text + ')' : undefined;
+          const accepted = insertRootPaste(view, {
+            at: { from, to }, insert: image ?? result.text, block: false,
+            ...(image ? { insertedMedia: new Set([image]) } : {}),
+          });
           if (!accepted) assets?.onSelectionBlocked?.();
           handled = true;
           break;

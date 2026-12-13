@@ -37,7 +37,7 @@ export interface RootPastePlan {
   readonly at: { readonly from: number; readonly to: number };
   readonly insert: string;
   readonly block: boolean;
-  readonly insertedEmbeds?: ReadonlySet<string>;
+  readonly insertedMedia?: ReadonlySet<string>;
 }
 
 /** Custom clipboard producers use the existing filtered root transaction.
@@ -68,12 +68,12 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
   const changes = normalized?.changes ?? original;
   const map = (pos: number, assoc: -1 | 1) => normalized?.boundaries.mapPos(pos, assoc) ?? pos;
   const selection = EditorSelection.cursor(map(at.from + leading.length + body.length, -1));
-  const inserted = plan.insertedEmbeds;
+  const inserted = plan.insertedMedia;
   // Only used to resolve post-change occurrence ranges. The real
   // transaction below always runs the host's structural filters.
   const effects = !inTable && inserted?.size
     ? insertedEmbedEffects(state.update({ changes, selection, filter: false }).state,
-        map(at.from, -1), map(at.from + text.length, 1), raw => inserted.has(raw), false)
+        map(at.from, -1), map(at.from + text.length, 1), raw => inserted.has(raw), true)
     : [];
   const tr = state.update({ changes, selection, effects, scrollIntoView: true,
     annotations: isolateHistory.of('full'), userEvent: 'input.paste' });

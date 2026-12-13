@@ -5,6 +5,8 @@ import { representationsFromSnapshot } from './clipboardRepresentations';
 import { chooseDocumentRepresentation, type RepresentationDecision } from './clipboardRepresentationPolicy';
 import { type PasteContext, pasteContextAt } from './pasteContext';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { directImagePasteDestination } from '../link/urlPaste/urlPasteImage';
+import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
 
 export type { AssetPasteInput, PasteStrategy, SkippedFiles } from './clipboardRepresentationPolicy';
 
@@ -20,10 +22,18 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   const clipboard = captureClipboard(data);
   const input = representationsFromSnapshot(clipboard);
   const context = pasteContextAt(state, state.selection.main.from);
-  const decision = chooseDocumentRepresentation(input, {
+  let decision = chooseDocumentRepresentation(input, {
     context, canEmbed: env.canEmbed, readOnly: state.readOnly,
     semanticSelection: inSemanticBlockMode(state), selectionRanges: state.selection.ranges.length,
   });
+  // Specialise only the already admitted text representation. File,
+  // HTML, grid, resource-limit and literal-source precedence stays intact.
+  const text = decision.strategy === 'uriText' ? decision.text
+    : decision.strategy === 'default' && decision.reason === 'native-text' &&
+      !clipboard.files.length && matchingClipboardTextKind(clipboard.text) !== 'source'
+      ? clipboard.text : null;
+  const image = text === null ? null : directImagePasteDestination(state, text);
+  if (image) decision = { ...decision, strategy: 'imageUrl', text: image, reason: 'image-url' };
   traceClipboard('root.classify', () => ({
     // Rejected oversized payloads must not be scanned by diagnostics.
     ...(decision.reason === 'resource-limit' ? {} : describeClipboard(clipboard)), strategy: decision.strategy, reason: decision.reason, context,

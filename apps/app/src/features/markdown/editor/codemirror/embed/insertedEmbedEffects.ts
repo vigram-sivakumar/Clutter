@@ -8,8 +8,11 @@ import { selectInsertedEmbeds, type EmbedObjectRange } from './embedSelectionInt
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+import { scanImage } from '../image/imageScanner';
+import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
+import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
 
-/** One insertion policy for autocomplete and imported files. Only actual parsed embeds qualify;
+/** One insertion policy for autocomplete and completed media producers. Only complete parsed media qualify;
  * literal syntax in code or other non-embed contexts must not acquire an invisible selection.
  * The state and ranges are post-change; the returned effects belong in the original transaction.
  */
@@ -24,15 +27,17 @@ export function insertedEmbedEffects(
   ensureSyntaxTree(state, to, 100)?.iterate({
     from, to,
     enter(node) {
-      if (node.name === 'Embed' && node.from >= from && node.to <= to && isStandaloneEmbed(state, node) && matches(state.sliceDoc(node.from, node.to))) {
-        ranges.push({ from: node.from, to: node.to });
+      if ((node.name === 'Embed' || node.name === 'Image') && node.from >= from && node.to <= to && isStandaloneEmbed(state, node)) {
+        const raw = state.sliceDoc(node.from, node.to);
+        const complete = node.name === 'Image' ? !!scanImage(raw) : !!scanEmbed(raw, 0)?.path.trim();
+        if (complete && matches(raw)) ranges.push({ from: node.from, to: node.to });
         return false;
       }
     },
   });
   if (!ranges.length) return [];
   return [
-    ...ranges.map((range) => setImageUiState.of({ pos: range.from, to: range.to, state: DEFAULT_IMAGE_UI_STATE })),
+    ...ranges.map((range) => setImageUiState.of({ pos: range.from, to: range.to, state: { ...DEFAULT_IMAGE_UI_STATE, displayMode: getImagePresentation(state, range.to).mode } })),
     ...(select ? [selectInsertedEmbeds(ranges)] : []),
   ];
 }

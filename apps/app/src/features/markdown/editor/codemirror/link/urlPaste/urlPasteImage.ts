@@ -1,5 +1,8 @@
 import { isolateHistory } from '@codemirror/commands';
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { pasteContextAt } from '../../paste/pasteContext';
+import { inSemanticBlockMode } from '../../semanticBlockSelection/semanticBlockMode';
+import { findEnclosingTable } from '../../table/tableGeometry';
 import type { EditorState, TransactionSpec } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { clearUrlPasteEntry, findUrlPasteEntryById } from './urlPasteChoiceState';
@@ -50,6 +53,20 @@ function paragraphDestination(state: EditorState, from: number, to: number): str
   }
   if (node.name !== 'URL' && node.name !== 'Paragraph') return null;
   return imageDestination(state.sliceDoc(from, to));
+}
+
+/** Admit a bare image URL using the very same destination and paragraph
+ * rules as the existing explicit paste choice. The scratch transaction
+ * only proves context: it is never dispatched or recorded in history. */
+export function directImagePasteDestination(state: EditorState, raw: string): string | null {
+  if (!imageDestination(raw) || state.readOnly || state.selection.ranges.length !== 1 ||
+      inSemanticBlockMode(state)) return null;
+  const { from, to } = state.selection.main;
+  if (state.doc.lineAt(from).number !== state.doc.lineAt(to).number ||
+      pasteContextAt(state, from) !== null || findEnclosingTable(state, from)) return null;
+  const candidate = state.update({ changes: { from, to, insert: raw }, filter: false }).state;
+  if (!ensureSyntaxTree(candidate, from + raw.length, 100)) return null;
+  return paragraphDestination(candidate, from, from + raw.length);
 }
 
 /** The same plan is used for menu eligibility and the actual live choice.

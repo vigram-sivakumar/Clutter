@@ -11,6 +11,8 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 
 import { scanImage } from './imageScanner';
+import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
+import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
 
 /**
@@ -634,20 +636,28 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
     // rendering the widget at all, the same "image vanishes" symptom the
     // `broken`-forcing fix addresses for a different code path.
     if (tr.docChanged && !tr.effects.some((effect) => effect.is(presentationOnlyEdit))) {
-      const freshNodes: Array<{ from: number; to: number }> = [];
+      const freshNodes: Array<{ from: number; to: number; completedPaste: boolean }> = [];
       tr.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
         syntaxTree(tr.state).iterate({
           from: Math.max(0, fromB - 1),
           to: Math.min(tr.state.doc.length, toB + 1),
           enter: (node) => {
             if ((node.name === 'Image' || node.name === 'Embed') && fromB < node.to && toB > node.from) {
-              freshNodes.push({ from: node.from, to: node.to });
+              const raw = tr.state.sliceDoc(node.from, node.to);
+              // A complete standalone occurrence wholly supplied by paste
+              // is already finished. A pasted URL inside syntax being
+              // authored is not: it still needs the ordinary first leave.
+              const completedPaste = tr.isUserEvent('input.paste') &&
+                fromB <= node.from && node.to <= toB &&
+                isStandaloneEmbed(tr.state, node) &&
+                (node.name === 'Image' ? !!scanImage(raw) : !!scanEmbed(raw, 0)?.path.trim());
+              freshNodes.push({ from: node.from, to: node.to, completedPaste });
             }
           },
         });
       });
       const restoringHistory = tr.isUserEvent('undo') || tr.isUserEvent('redo');
-      for (const { from, to } of freshNodes) {
+      for (const { from, to, completedPaste } of freshNodes) {
         // Same `f !== from` adjacency guard as the `broken` block's own
         // existing-entry lookup below — two directly-adjacent
         // Image/Embed nodes share a boundary point the instant either one
@@ -697,7 +707,7 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
                 // Replay restores source, not a newly begun typing
                 // session. Explicit completion presentation or a live
                 // mapped editing entry has already been applied above.
-                pendingFirstLeave: !restoringHistory,
+                pendingFirstLeave: !restoringHistory && !completedPaste,
               }).range(from, to),
             ],
           });

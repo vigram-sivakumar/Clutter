@@ -227,8 +227,8 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
     const insert = inTable ? joined.replace(/\s*\n\s*/g, ' ') : plan.finish(joined);
 
     if (insert !== '') {
-      const insertedEmbeds = new Set(pieces.flatMap(piece => piece.reference === undefined ? [] : [serializeEmbed(piece.reference)]));
-      const accepted = insertRootPaste(view, { at: { from: target.from, to: target.to }, insert, block: plan.block, insertedEmbeds });
+      const insertedMedia = new Set(pieces.flatMap(piece => piece.reference === undefined ? [] : [serializeEmbed(piece.reference)]));
+      const accepted = insertRootPaste(view, { at: { from: target.from, to: target.to }, insert, block: plan.block, insertedMedia });
       if (!accepted) reportRefusal('rejected');
       else traceClipboard('asset.insert', () => ({ outcome: 'accepted', stored: storedCount, failed: failed.length }));
     }

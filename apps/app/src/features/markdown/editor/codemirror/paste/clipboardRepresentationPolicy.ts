@@ -7,7 +7,7 @@ import { clipboardWithinLimits, hasUnsupportedOnlyRepresentation, ClipboardResou
 
 const SUPPORTED_TYPE = /^(?:image\/(?:png|jpeg|gif|webp|svg\+xml)|application\/pdf)$/i;
 
-export type PasteStrategy = 'tableCreate' | 'files' | 'richHtml' | 'uriText' | 'empty' | 'default';
+export type PasteStrategy = 'tableCreate' | 'files' | 'richHtml' | 'uriText' | 'imageUrl' | 'empty' | 'default';
 export interface SkippedFiles {
   readonly names: readonly string[];
   readonly reason: 'unsupported' | 'target';
@@ -15,12 +15,12 @@ export interface SkippedFiles {
 export type AssetPasteInput =
   | { readonly strategy: 'files'; readonly files: readonly File[]; readonly text: string }
   | { readonly strategy: 'richHtml'; readonly pieces: readonly HtmlPiece[]; readonly files?: readonly File[] };
-type PasteDecision = AssetPasteInput | { readonly strategy: 'uriText'; readonly text: string } | { readonly strategy: 'tableCreate' | 'empty' | 'default' };
+type PasteDecision = AssetPasteInput | { readonly strategy: 'uriText' | 'imageUrl'; readonly text: string } | { readonly strategy: 'tableCreate' | 'empty' | 'default' };
 
 export type RepresentationReason =
   | 'read-only' | 'invalid-grid' | 'internal-grid' | 'html-grid' | 'text-grid'
   | 'files' | 'mixed-html-files' | 'markdown-source' | 'structured-html' | 'html-only-text'
-  | 'native-text' | 'uri-list' | 'empty' | 'selection-blocked' | 'resource-limit' | 'unsupported-format';
+  | 'native-text' | 'uri-list' | 'image-url' | 'empty' | 'selection-blocked' | 'resource-limit' | 'unsupported-format';
 export type RepresentationDecision = PasteDecision & {
   readonly table: ClipboardGrid | null;
   readonly skipped: SkippedFiles | null;

@@ -373,7 +373,15 @@ export function semanticBlockSelection(editable = true): Extension {
         if (grid) return tr;
         const replacing = inSemanticBlockMode(tr.startState);
         if (replacing && !preservesUnselectedBlocks(tr)) return [];
-        const selection = pastedBlockSelection(tr);
+        // Prefer the canonical whole-paste selection. For an imported
+        // asset amid existing prose, normalization may also have moved
+        // neighbouring whitespace; exact insertion provenance can still
+        // admit the newly inserted media without selecting old content.
+        const media = tr.effects.find(effect => effect.is(embedInsertionSelection));
+        const sources = media?.is(embedInsertionSelection) && media.value
+          ? media.value.members ?? [media.value] : null;
+        const selection = pastedBlockSelection(tr) ??
+          (sources ? selectionForAtomicSources(tr.state, sources) : null);
         if (selection) return [tr, { selection, effects: [setSemanticBlockMode.of(true),
           semanticSelectionTransition.of({ before: replacing ? tr.startState.selection : null, after: selection })],
           annotations: isolateHistory.of('full'), sequential: true }];

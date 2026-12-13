@@ -59,6 +59,22 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     expect(strategy(payload)).toBe(expected);
   });
 
+  it.each(['https://example.com/photo.png', 'https://example.com/PHOTO.JPEG?width=800#preview', 'example.com/photo.webp'])(
+    'admits a bare image URL in ordinary prose: %s', url => {
+      expect(strategy({ text: url }, '', 0)).toBe('imageUrl');
+    });
+  it('keeps other URLs, partial source edits and protected contexts on their existing route', () => {
+    const url = 'https://example.com/photo.png';
+    for (const doc of ['# ', '- ', '> ', '**text**', '![Text]()', '```\ncode\n```']) {
+      const caret = doc === '**text**' ? 4 : doc === '![Text]()' ? 8 : doc.startsWith('```') ? 8 : doc.length;
+      expect(strategy({ text: url }, doc, caret)).toBe('default');
+    }
+    expect(strategy({ text: 'https://example.com/download?name=photo.png' }, '', 0)).toBe('default');
+    expect(strategy({ text: 'https://example.com/photo' }, '', 0)).toBe('default');
+    expect(strategy({ uriList: url }, '', 0)).toBe('imageUrl');
+    expect(strategy({ text: url, files: [png] }, '', 0)).toBe('files');
+  });
+
   it('imports HTML-only plain content instead of discarding it', () => {
     const result = classifyPaste(clipboard({ html: '<div>First</div><div>Second</div>' }), { state: stateAt('', 0), canEmbed: true });
     expect(result).toMatchObject({ strategy: 'richHtml', reason: 'html-only-text',

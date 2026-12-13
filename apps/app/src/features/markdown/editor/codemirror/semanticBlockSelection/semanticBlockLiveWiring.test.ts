@@ -469,6 +469,84 @@ describe('atomic widget migration on the editable root', () => {
   });
 });
 
+describe('completed media paste in the real root editor', () => {
+  function pasteText(view: EditorView, text: string) {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], getData: (type: string) => type === 'text/plain' ? text : '' },
+    });
+    view.contentDOM.dispatchEvent(event);
+    return event;
+  }
+
+  it('converts a recognised image URL directly to a selected image in one history event', () => {
+    const view = mount('');
+    const url = 'https://example.com/photo.png?width=800';
+    const image = '![](' + url + ')';
+    expect(pasteText(view, url).defaultPrevented).toBe(true);
+    expect(view.state.doc.toString().trimEnd()).toBe(image);
+    expect(getImageUiState(view.state, 0, image.length).pendingFirstLeave).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Image']);
+    expect(view.dom.querySelector('.cm-media-block')).not.toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Image']);
+  });
+
+  it.each(['![[Assets/photo.png]]', '![[Assets/report.pdf]]', '![](https://example.com/photo.png)'])(
+    'renders complete pasted source, but not manually typed source: %s', media => {
+      const view = mount('');
+      view.dispatch({ changes: { from: 0, insert: media }, selection: { anchor: media.length }, userEvent: 'input.paste' });
+      expect(getImageUiState(view.state, 0, media.length).pendingFirstLeave).toBe(false);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(undoDepth(view.state)).toBe(1);
+      const typed = mount('');
+      typed.dispatch({ changes: { from: 0, insert: media }, selection: { anchor: media.length }, userEvent: 'input.type' });
+      expect(getImageUiState(typed.state, 0, media.length).pendingFirstLeave).toBe(true);
+      expect(inSemanticBlockMode(typed.state)).toBe(false);
+    });
+
+  it.each([['photo.png', 'image/png'], ['report.pdf', 'application/pdf']])(
+    'imports and selects a local %s at the caret in one undoable transaction', async (name, type) => {
+      const importFile = vi.fn(async () => 'Assets/' + name);
+      const view = mount('', false, true, document.body, {
+        pasteAssets: () => ({ importFile, onFailed: vi.fn() }),
+      });
+      const bytes = new Uint8Array([1, 2, 3]);
+      const file = new File([bytes], name, { type });
+      Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { files: [file], getData: () => '' } });
+      view.contentDOM.dispatchEvent(event);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const source = '![[Assets/' + name + ']]';
+      expect(importFile).toHaveBeenCalledTimes(1);
+      expect(view.state.doc.toString().trimEnd()).toBe(source);
+      expect(getImageUiState(view.state, 0, source.length).pendingFirstLeave).toBe(false);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed']);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('');
+      expect(redo(view)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+    });
+
+  it('does not auto-render a URL pasted into an unfinished image destination', () => {
+    const view = mount('![Text]()');
+    const url = 'https://example.com/photo.png';
+    view.dispatch({ selection: { anchor: 8 } });
+    // Classification tests cover the native fallback. Exercise CM6's
+    // actual partial-source transaction without dispatching the paste twice.
+    view.dispatch({ changes: { from: 8, insert: url }, selection: { anchor: 8 + url.length }, userEvent: 'input.paste' });
+    expect(getImageUiState(view.state, 0, view.state.doc.line(1).to).pendingFirstLeave).toBe(true);
+  });
+});
+
 describe('atomic entrypoint interaction parity', () => {
   function press(view: EditorView, key: string): boolean {
     view.focus();
