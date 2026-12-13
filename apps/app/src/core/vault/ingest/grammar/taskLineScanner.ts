@@ -141,7 +141,7 @@ export function scanTaskLineWithDueDateRange(line: string): {
   const { dueDate, dueTime } = splitDueDate(metadata.due ?? bareDate?.[2]);
 
   let dueDateRange: { from: number; to: number } | undefined;
-  if (bareDate) {
+  if (bareDate && bareDate[1] !== undefined && bareDate[2] !== undefined) {
     let offset = bareDate.index + bareDate[1].length;
     for (const range of removed) {
       if (range.from > offset) break;

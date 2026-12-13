@@ -4,7 +4,7 @@ import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import { focusFromTab } from '@shared/interaction/inputModality';
 import {
   activeModal, blocksBackgroundEscape, close, completeOpening, contains,
-  hasModalOverlay, hasOpenOverlay, inModalFamily, interactionLayers,
+  hasModalOverlay, hasOpenOverlay, inModalFamily,
   mayRestoreOverlayFocus, menuExitChain, origin, ownedElements,
   reconcileModalBackground, registerLayer, surface, topOverlay, unregisterLayer,
   type OpenOverlay, type OverlayInteractionOptions,

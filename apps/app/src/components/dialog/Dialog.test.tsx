@@ -564,7 +564,7 @@ describe('Dialog', () => {
       <button>After rows</button>
     </Dialog>;
     const view = render(viewFor(['a', 'b', 'c'], true));
-    const b = screen.getByRole('button', { name: 'b', exact: true });
+    const b = screen.getByRole('button', { name: 'b' });
     b.focus();
     screen.getByRole('button', { name: 'Action b' }).focus();
     view.rerender(viewFor(['a', 'b', 'c'], false));
@@ -572,7 +572,7 @@ describe('Dialog', () => {
     view.rerender(viewFor(['a', 'b', 'c'], true));
     screen.getByRole('button', { name: 'Action b' }).focus();
     view.rerender(viewFor(['a', 'c'], true));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'c', exact: true })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'c' })).toHaveFocus());
     expect(activate).not.toHaveBeenCalled();
   });
 

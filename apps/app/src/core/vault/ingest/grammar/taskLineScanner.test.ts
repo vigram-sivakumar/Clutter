@@ -27,6 +27,16 @@ describe('shared physical task-line grammar', () => {
 });
 
 describe('the due-date occurrence in the original source line', () => {
+  it.each(['- [ ] @2026-12-05', '- [ ] Review @2026-12-05'])(
+    'maps the exact date range with an empty or whitespace boundary: %s', source => {
+      const token = '@2026-12-05';
+      const from = source.indexOf(token);
+      const result = scanTaskLineWithDueDateRange(source);
+      expect(result?.task.dueDate).toBe('2026-12-05');
+      expect(result?.dueDateRange).toEqual({ from, to: from + token.length });
+    },
+  );
+
   it('maps past stripped metadata and whitespace to the first exact date, including its time', () => {
     const token = '@2026-12-05T14:30';
     const source = `  - [ ] Review @completed:old  @completed:new   ${token} then ${token}`;
