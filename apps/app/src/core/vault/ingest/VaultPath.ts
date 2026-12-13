@@ -32,9 +32,14 @@ export class VaultPath {
     return path.normalize('NFC').replace(/\\/g, '/').replace(/\/{2,}/g, '/').replace(/(.)\/+$/, '$1');
   }
 
+  /** Literal slash-delimited segments, without normalization or loss of empty segments. */
+  static literalSegments(path: string): string[] {
+    return path.split('/');
+  }
+
   /** A literal relative path has no empty, current-directory or parent-directory segment. */
   static hasCanonicalRelativeSegments(path: string): boolean {
-    return path.split('/').every(segment => segment !== '' && segment !== '.' && segment !== '..');
+    return this.literalSegments(path).every(segment => segment !== '' && segment !== '.' && segment !== '..');
   }
 
   static isDescendantOf(path: string, ancestorPath: string): boolean {

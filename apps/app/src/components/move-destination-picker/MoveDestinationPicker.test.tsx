@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { useRef } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { MoveDestinationPicker } from './MoveDestinationPicker';
@@ -329,6 +329,39 @@ describe('MoveDestinationPicker', () => {
       });
       expect(onCreateFolder).toHaveBeenCalledWith('Marketing');
     });
+
+    it.each(['dismiss', 'escape', 'close-and-reopen', 'unmount', 'select-existing'] as const)(
+      'retires a pending Create continuation on %s', async retirement => {
+        let finish!: (id: string) => void;
+        const onCreateFolder = vi.fn(() => new Promise<string>(resolve => { finish = resolve; }));
+        const onSelect = vi.fn();
+        const onClose = vi.fn();
+        const picker = (open: boolean) => <MoveDestinationPicker open={open} items={items}
+          onClose={onClose} onSelect={onSelect} onCreateFolder={onCreateFolder} />;
+        const view = render(picker(true));
+        const input = screen.getByPlaceholderText('Search folders');
+        fireEvent.change(input, { target: { value: 'Marketing' } });
+        const createRow = document.getElementById('picker-list-create')!;
+        expect(createRow).not.toBeNull();
+        fireEvent.click(createRow);
+        fireEvent.click(createRow);
+        expect(onCreateFolder).toHaveBeenCalledExactlyOnceWith('Marketing');
+        if (retirement === 'dismiss') fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+        else if (retirement === 'escape') fireEvent.keyDown(input, { key: 'Escape' });
+        else if (retirement === 'close-and-reopen') {
+          view.rerender(picker(false));
+          view.rerender(picker(true));
+        } else if (retirement === 'unmount') view.unmount();
+        else {
+          fireEvent.change(input, { target: { value: '' } });
+          fireEvent.click(screen.getByText('Finance'));
+        }
+        await act(async () => { finish('folder-new'); });
+        if (retirement === 'select-existing') expect(onSelect).toHaveBeenCalledExactlyOnceWith('folder-2');
+        else expect(onSelect).not.toHaveBeenCalled();
+        if (retirement === 'dismiss' || retirement === 'escape') expect(onClose).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('omits the Create row when no onCreateFolder is supplied, without reintroducing any root UI', () => {
       render(<Harness onSelect={vi.fn()} />);

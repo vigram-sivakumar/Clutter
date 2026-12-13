@@ -324,3 +324,7 @@ The inline and expanded image/PDF Move entrypoints share the existing lazy Asset
 ### Live admission for inline media resource actions (13 December 2026)
 
 Set as cover image, Save to vault and inline PDF Move to archive recheck the same live root occurrence and edit authority as the existing image and PDF location/export actions before dispatching. Detached/stale occurrences do not authorise resource or metadata operations. No change to canonical resource actions, admitted async operation lifetime, viewer permissions or selection/focus behaviour. Verification pending.
+
+### Reference-label path ownership clarification — 13 December 2026
+
+Literal path segmentation belongs to VaultPath (Architecture Rule 10). referenceLabels uses its literalSegments helper and retains display composition, note-fragment treatment and URL/rooted-file exclusions. No normalization, lookup, source or reference mutation; preserve even empty written segments. Verification pending.

@@ -146,6 +146,7 @@ export function ImageOverlay({
         <div className="image-overlay__controls-viewport">
           {image.resourceId ? (
             <ImageOverlayMoreActions
+              key={image.resourceId}
               resourceId={image.resourceId}
               safeOnly={safeOnly}
               onArchiveResource={onArchiveResource}

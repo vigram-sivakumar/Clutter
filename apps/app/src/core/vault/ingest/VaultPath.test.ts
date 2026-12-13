@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { VaultPath } from './VaultPath';
 
+describe('VaultPath.literalSegments', () => {
+  it.each([
+    ['Projects/Note.md', ['Projects', 'Note.md']],
+    ['A//../B/', ['A', '', '..', 'B', '']],
+    ['', ['']],
+    ['A\\B', ['A\\B']],
+  ] as const)('preserves the literal spelling of %s', (path, expected) => {
+    expect(VaultPath.literalSegments(path)).toEqual(expected);
+  });
+});
+
 describe('VaultPath.filename', () => {
   it('returns the last path segment', () => {
     expect(VaultPath.filename('/vault/Notes/Idea.md')).toBe('Idea.md');

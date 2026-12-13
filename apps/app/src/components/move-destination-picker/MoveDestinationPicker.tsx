@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 
 import { Overlay } from '@components/overlay/Overlay';
@@ -96,32 +96,50 @@ export function MoveDestinationPicker({
   // The "Folders" title only has a reason to exist when pinned root rows sit above it.
   const hasPinnedRows = destinations.some((item) => item.section === undefined);
 
+  // Creating a folder may outlive this picker opening. Retire only the
+  // continuation, not the already admitted folder operation.
+  const pendingCreate = useRef<symbol | null>(null);
+  useLayoutEffect(() => () => { pendingCreate.current = null; }, [open]);
+  const close = () => {
+    pendingCreate.current = null;
+    onClose();
+  };
+  const select = (id: string | null) => {
+    if (!open) return;
+    pendingCreate.current = null;
+    onSelect(id);
+  };
+  const create = onCreateFolder ? (name: string) => {
+    if (!open || pendingCreate.current !== null) return;
+    const ticket = Symbol();
+    pendingCreate.current = ticket;
+    void onCreateFolder(name).then(id => {
+      if (pendingCreate.current === ticket) select(id);
+    }).finally(() => {
+      if (pendingCreate.current === ticket) pendingCreate.current = null;
+    });
+  } : undefined;
+
   const card = (
       <PickerCard
         title="Move to"
-        onClose={onClose}
+        onClose={close}
         items={destinations}
         placeholder="Search folders"
         leadingIcon="folder"
         sectionLimit={5}
         showSectionTitles={hasPinnedRows}
         autoHighlightFirst={autoHighlightFirst}
-        onSelect={(item) =>
-          onSelect(item.id === ROOT_DESTINATION_ID ? null : item.id)
-        }
-        onCreate={
-          onCreateFolder
-            ? (name) => void onCreateFolder(name).then((id) => onSelect(id))
-            : undefined
-        }
+        onSelect={(item) => select(item.id === ROOT_DESTINATION_ID ? null : item.id)}
+        onCreate={create}
       />
   );
   return anchorRef ? (
-    <Popover anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} side={side} alignment={alignment} modal aria-label="Move to">
+    <Popover anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={close} side={side} alignment={alignment} modal aria-label="Move to">
       {card}
     </Popover>
   ) : (
-    <Overlay open={open} onClose={onClose} returnFocusRef={returnFocusRef} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
+    <Overlay open={open} onClose={close} returnFocusRef={returnFocusRef} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
       {card}
     </Overlay>
   );

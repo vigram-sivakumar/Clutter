@@ -4,7 +4,7 @@ import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ImageOverlay } from './ImageOverlay';
@@ -304,6 +304,27 @@ describe('ImageOverlay', () => {
       expect(onMoveResource).toHaveBeenCalledWith('resource-1', 'folder-1');
       expect(screen.queryByRole('dialog', { name: 'Move to' })).toBeNull();
       expect(owner.closest('.overlay')).not.toHaveAttribute('inert');
+    });
+
+    it.each(['dismiss', 'replace-image'] as const)('does not move the original image after %s during folder creation', async retirement => {
+      let finish!: (id: string) => void;
+      const onCreateFolder = vi.fn(() => new Promise<string>(resolve => { finish = resolve; }));
+      const onMoveResource = vi.fn();
+      const props = {
+        onClose: vi.fn(), onMoveResource, onCreateFolder,
+        resourceMoveDestinations: [{ id: 'folder-1', title: 'Projects', level: 0, parentId: null }],
+      };
+      const view = render(<ImageOverlay image={localImage} {...props} />);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      fireEvent.click(screen.getByText('Move to…'));
+      fireEvent.change(screen.getByPlaceholderText('Search folders'), { target: { value: 'Marketing' } });
+      fireEvent.click(document.getElementById('picker-list-create')!);
+      expect(onCreateFolder).toHaveBeenCalledExactlyOnceWith('Marketing');
+      if (retirement === 'dismiss') fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      else view.rerender(<ImageOverlay image={{ ...localImage, resourceId: 'resource-2', url: 'file:///vault/Assets/other.png' }} {...props} />);
+      await act(async () => { finish('folder-new'); });
+      expect(onMoveResource).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog', { name: 'Move to' })).toBeNull();
     });
 
     describe('Set as cover image', () => {
