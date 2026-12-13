@@ -57,6 +57,8 @@ type CreationFocusRequest =
   | { readonly kind: 'custom'; readonly draftId: string; readonly name: string; readonly type: PropertyListItem['type'] }
   | { readonly kind: 'system'; readonly name: string; readonly settled: boolean };
 
+type CancellationFocusRequest = { readonly kind: 'cancel'; readonly restore: () => void };
+type PropertyFocusRequest = CreationFocusRequest | CancellationFocusRequest;
 type RequestSystemPropertyFocus = (key: string, completion: void | Promise<unknown>) => void;
 const ADD_PROPERTY_SELECTOR = 'button.property-list__add-button[aria-label="Add a property"]';
 
@@ -75,7 +77,16 @@ export function PropertyList({
   onReorder,
 }: PropertyListProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const [creationFocus, setCreationFocus] = useState<CreationFocusRequest | null>(null);
+  const [creationFocus, setCreationFocus] = useState<PropertyFocusRequest | null>(null);
+  // Only needed if the cancelled draft was the last property and the
+  // list itself unmounts before its normal continuation effect can run.
+  const pendingCancellation = useRef<CancellationFocusRequest | null>(null);
+
+  useLayoutEffect(() => () => {
+    const request = pendingCancellation.current;
+    pendingCancellation.current = null;
+    if (request) queueMicrotask(request.restore);
+  }, []);
 
   function requestSystemFocus(key: string, completion: void | Promise<unknown>) {
     const request: CreationFocusRequest = { kind: 'system', name: key, settled: !completion };
@@ -102,15 +113,24 @@ export function PropertyList({
     const list = event.currentTarget;
     const row = event.target.closest<HTMLElement>('.property-list__row');
     if (!row) return;
-    queueMicrotask(() => focusContinuation(list, row));
+    const request: CancellationFocusRequest = { kind: 'cancel', restore: () => focusContinuation(list, row) };
+    pendingCancellation.current = request;
+    setCreationFocus(request);
   }
 
-  // Both system-property selection and explicit custom-name submission
-  // use this one guarded handoff. The list is keyed by page in PageHost.
+  // System-property selection, explicit custom-name submission and
+  // handled Escape continuation settle after the DOM commit. The list is
+  // keyed by page in PageHost; no focus request survives an ordinary handoff.
   useLayoutEffect(() => {
     if (!creationFocus) return;
 
     const cancel = () => setCreationFocus(null);
+    if (creationFocus.kind === 'cancel') {
+      pendingCancellation.current = null;
+      cancel();
+      creationFocus.restore();
+      return;
+    }
     if (!hasNeutralFocus(document)) {
       cancel();
       return;

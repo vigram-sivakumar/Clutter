@@ -7,6 +7,8 @@
 .collection-media {
   --collection-media-radius: var(--radius-sm);
   --collection-media-inset: 1px;
+  /* The image owns its own radius; the frame supplies its inset geometry. */
+  --collection-image-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));
 
   display: flex;
   contain: size;
@@ -35,12 +37,6 @@
 }
 .collection-media--interactive:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
-}
-
-/* The native button inherits the shared outward focus outline. The image
- * follows the same concentric inner-radius rule as other inset surfaces. */
-.collection-media .collection-image {
-  border-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));
 }
 
 /* Paint the inset boundary above image pixels. */

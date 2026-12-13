@@ -78,10 +78,12 @@ describe('the generic collection components are domain-free', () => {
 
     // The one exception: an empty state's call to action is the design system's own Button, which is
     // as domain-free as the icon primitive — no other generic component takes it.
+    // The shared row-navigation context is also domain-free. Admit this exact module,
+    // not arbitrary @shared subpaths or feature-specific navigation.
     // The Checkbox is the same kind of primitive; the entry draws it as the selection checkbox.
     // (`entry/CollectionSelectionCheckbox` is the one place; the card and the entry both use it.)
     const allowed = ({ file, spec }: { file: string; spec: string }) =>
-      /^@shared\/(icon|interaction)$/.test(spec) || (file.startsWith('empty/') && spec === '@components/button/Button') ||
+      /^@shared\/(icon|interaction)$/.test(spec) || spec === '@shared/interaction/rowNavigation' || (file.startsWith('empty/') && spec === '@components/button/Button') ||
       (/^entry\//.test(file) && spec === '@components/checkbox/Checkbox');
 
     expect(outside.filter((entry) => !allowed(entry))).toEqual([]);
@@ -286,7 +288,11 @@ describe('the generic collection components own only their own CSS', () => {
       // Only selector text (before `{`), not declaration values.
       const selectors = [...sheet.text.matchAll(/([^{}]+)\{/g)].map((match) => match[1]!);
       for (const selector of selectors) {
-        for (const [, name] of selector.matchAll(/\.([A-Za-z_][\w-]*)/g)) {
+        // The existing global keyboard-modality qualifier is not a
+        // collection component target. Only this exact shared ancestor
+        // context is exempt; all targeted classes still require an owner.
+        const ownedSelector = selector.replaceAll(":where(html[data-overlay-input='keyboard'] .overlay)", '');
+        for (const [, name] of ownedSelector.matchAll(/\.([A-Za-z_][\w-]*)/g)) {
           if (!own.test(name!)) {
             offenders.push(`${sheet.rel}: .${name}`);
           }

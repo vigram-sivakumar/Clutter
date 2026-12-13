@@ -280,6 +280,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
   ) {
     const editableElementRef = useRef<HTMLDivElement>(null);
     const isComposingRef = useRef(false);
+    const focusGeneration = useRef(0);
     const isEscapingRef = useRef(false);
     const isSubmittingRef = useRef(false);
     // Set by handleBlur when a submit was rejected; consumed by
@@ -356,9 +357,18 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
     useLayoutEffect(trackInputModality, []);
 
     function handleFocus(event: FocusEvent<HTMLDivElement>) {
-      if (!isDisabled && isSequentialFocusEntry(event.nativeEvent)) {
-        placeCaretAtEnd(event.currentTarget);
-      }
+      const generation = ++focusGeneration.current;
+      if (isDisabled || !isSequentialFocusEntry(event.nativeEvent)) return;
+      const element = event.currentTarget;
+      // Focus can finish its native selection setup after focusin returns.
+      // Set the caret after that operation, only for this same focus entry.
+      queueMicrotask(() => {
+        if (focusGeneration.current === generation && element.isConnected &&
+            element.ownerDocument.activeElement === element &&
+            element.getAttribute('contenteditable') === 'true') {
+          placeCaretAtEnd(element);
+        }
+      });
     }
 
     function handleInput(event: FormEvent<HTMLDivElement>) {
@@ -441,6 +451,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
     }
 
     function handleBlur(event: FocusEvent<HTMLDivElement>) {
+      ++focusGeneration.current;
       const element = event.currentTarget;
       const committedValue = element.textContent ?? '';
       const wasEscaped = isEscapingRef.current;

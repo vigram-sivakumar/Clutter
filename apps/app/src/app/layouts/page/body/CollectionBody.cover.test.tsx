@@ -116,7 +116,7 @@ describe('CollectionBody — Table: Cover image column', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('contains forward and reverse Tab in the cover picker and restores the keyboard trigger', () => {
+  it('contains forward and reverse Tab in the cover picker and restores the keyboard trigger', async () => {
     localStorage.setItem('clutter-cover-picker-source', 'link');
     try {
       const { container } = render(
@@ -144,7 +144,9 @@ describe('CollectionBody — Table: Cover image column', () => {
       expect(document.activeElement).toBe(controls[controls.length - 1]);
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       expect(screen.queryByRole('dialog', { name: 'Cover image' })).toBeNull();
-      expect(document.activeElement).toBe(trigger);
+      // CollectionBody unmounts this overlay. Its shared return lifecycle
+      // settles after the portal is removed and modal inert is released.
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
     } finally {
       localStorage.removeItem('clutter-cover-picker-source');
     }

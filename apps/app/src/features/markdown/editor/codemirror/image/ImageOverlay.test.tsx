@@ -281,11 +281,18 @@ describe('ImageOverlay', () => {
         expect(screen.getByText('Projects')).toBeInTheDocument();
       });
       expect(oldPortal.isConnected).toBe(false);
-      expect(screen.getByText('Projects').closest('.overlay')?.parentElement)
-        .toBe(screen.getByRole('dialog', { name: 'Hero image' }));
+      const owner = screen.getByRole('dialog', { name: 'Hero image', hidden: true });
+      const picker = screen.getByRole('dialog', { name: 'Move to' });
+      // A modal successor needs an independent body root; only nonmodal
+      // transients belong inside the surviving image's scoped outlet.
+      expect(picker.closest('.overlay')?.parentElement).toBe(document.body);
+      expect(owner.closest('.overlay')).toHaveAttribute('inert');
+      expect(picker.closest('.overlay')).not.toHaveAttribute('inert');
       fireEvent.click(screen.getByText('Projects'));
 
       expect(onMoveResource).toHaveBeenCalledWith('resource-1', 'folder-1');
+      expect(screen.queryByRole('dialog', { name: 'Move to' })).toBeNull();
+      expect(owner.closest('.overlay')).not.toHaveAttribute('inert');
     });
 
     describe('Set as cover image', () => {

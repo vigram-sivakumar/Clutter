@@ -43,7 +43,7 @@ export function CollectionSelectionLeading({ leading, selection }: {
   return (
     <div className="collection-entry__leading collection-entry__leading--swap">
       <span className="collection-entry__leading-rest">{leading}</span>
-      <span className="collection-entry__leading-hover">
+      <span className="collection-entry__leading-hover" data-selection-visible={selection.checked || selection.active ? 'true' : undefined}>
         <CollectionSelectionCheckbox selection={selection} />
       </span>
     </div>

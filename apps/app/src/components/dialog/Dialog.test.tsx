@@ -319,7 +319,7 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('applies sequential caret placement during contained Tab and Shift+Tab', () => {
+  it('applies sequential caret placement during contained Tab and Shift+Tab', async () => {
     render(<Dialog open onClose={vi.fn()}>
       <button>First</button>
       <Input aria-label="Name" defaultValue="Project" />
@@ -337,7 +337,8 @@ describe('Dialog', () => {
     expect(input.selectionEnd).toBe(input.value.length);
     fireEvent.keyDown(input, { key: 'Tab' });
     expect(document.activeElement).toBe(editable);
-    expect(window.getSelection()?.anchorOffset).toBe('Title'.length);
+    await waitFor(() => expect(window.getSelection()?.anchorOffset).toBe('Title'.length));
+    expect(window.getSelection()?.anchorNode).toBe(editable.firstChild);
     input.setSelectionRange(0, 0);
     fireEvent.keyDown(editable, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(input);

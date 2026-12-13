@@ -236,8 +236,8 @@ closes (see TaskTitleActions). */
 /* Every eligible row checkbox remains reachable on reverse Tab without changing
  * its resting appearance or pointer hit testing. Existing focus-within
  * rules reveal it as soon as focus actually enters. */
-[data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within, [data-context-menu-open='true'], .collection-entry--checked, .collection-entry--selecting, .collection-card--checked, .collection-card--selecting, .collection-table-row--selecting)
-  .collection-entry__leading-hover {
+[data-collection-navigation-row][tabindex='0']:not(:hover, :focus-within, [data-context-menu-open='true'])
+  .collection-entry__leading-hover:not([data-selection-visible='true']) {
   visibility: visible;
   opacity: 0;
   pointer-events: none;

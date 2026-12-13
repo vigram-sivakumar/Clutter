@@ -414,6 +414,17 @@ describe.each([
 });
 
 describe('selection mode styling (CSS contract)', () => {
+  it.each([List, Table, Cards, Folders])('keeps each shared leading slot visible in selection mode (%s)', (Layout) => {
+    const { container } = render(<Layout />);
+    const slots = () => [...container.querySelectorAll('.collection-entry__leading-hover')];
+    expect(slots()).toHaveLength(2);
+    expect(slots().every(slot => !slot.hasAttribute('data-selection-visible'))).toBe(true);
+    fireEvent.click(boxes()[0]!);
+    expect(slots().every(slot => slot.getAttribute('data-selection-visible') === 'true')).toBe(true);
+    fireEvent.click(boxes()[0]!);
+    expect(slots().every(slot => !slot.hasAttribute('data-selection-visible'))).toBe(true);
+  });
+
   it('shows every entry and card checkbox in selection mode, without moving anything', () => {
     const entry = css('entry/CollectionEntry.css');
     const card = css('card/CollectionCard.css');
@@ -421,6 +432,8 @@ describe('selection mode styling (CSS contract)', () => {
     expect(entry).toMatch(/\.collection-entry--selecting \.collection-entry__leading-rest[^{]*\{\s*visibility: hidden;/);
     expect(entry).toMatch(/\.collection-entry--selecting \.collection-entry__leading-hover[^{]*\{\s*visibility: visible;/);
     expect(card).toMatch(/\.collection-card--selecting\s*\{[^}]*--collection-leading-rest-visibility: hidden;[^}]*--collection-leading-hover-visibility: visible;/);
+    // Reverse Tab may admit a resting checkbox invisibly, never a selection-mode slot.
+    expect(entry).toMatch(/\[data-collection-navigation-row\]\[tabindex='0'\]:not\(:hover, :focus-within, \[data-context-menu-open='true'\]\)\s+\.collection-entry__leading-hover:not\(\[data-selection-visible='true'\]\)\s*\{[^}]*visibility:\s*visible;[^}]*opacity:\s*0;[^}]*pointer-events:\s*none;/);
     // The mode only shows checkboxes: it adds no fill, border or outline of its own.
     expect(entry + card).not.toMatch(/--selecting[^{]*\{[^}]*(background|border|outline|box-shadow)/);
   });

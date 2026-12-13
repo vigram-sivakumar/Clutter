@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { systemPropertyLabel } from '@core/properties/systemProperties';
@@ -175,6 +175,25 @@ describe('AddPropertyRow — dismissing without a choice', () => {
     expect(rowMarkup()).toBe(before);
     expect(onAddSystemProperty).not.toHaveBeenCalled();
     expect(onAddCustomProperty).not.toHaveBeenCalled();
+  });
+
+  it('returns keyboard dismissal to the replacement Add button, not a newer focus owner', async () => {
+    render(<><button>Elsewhere</button><AddPropertyRow onAddCustomProperty={vi.fn()} /></>);
+    const original = screen.getByRole('button', { name: 'Add a property' });
+    original.focus();
+    fireEvent.keyDown(original, { key: 'Enter' });
+    fireEvent.click(original);
+    await act(async () => { fireEvent.keyDown(menu()!, { key: 'Escape' }); });
+    const replacement = screen.getByRole('button', { name: 'Add a property' });
+    expect(replacement).not.toBe(original);
+    expect(replacement).toHaveFocus();
+    fireEvent.keyDown(replacement, { key: 'Enter' });
+    fireEvent.click(replacement);
+    await act(async () => {
+      fireEvent.keyDown(menu()!, { key: 'Escape' });
+      screen.getByRole('button', { name: 'Elsewhere' }).focus();
+    });
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
   });
 
   it('can be opened again afterwards', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@components/button/Button';
 import { Entry } from '@components/entry/Entry';
@@ -87,8 +87,26 @@ export function AddPropertyRow({
   const addButtonRef = useRef<HTMLButtonElement>(null);
   // Set for the one closing that follows a choice (see the doc comment).
   const suppressReturnFocusRef = useRef(false);
+  const pendingDismissReturn = useRef<(() => void) | null>(null);
+
+  // The Add button is a replacement for the temporary picker row.
+  // Consume the explicit dismissal after React commits that replacement.
+  useLayoutEffect(() => {
+    if (isOpen || autoOpen) return;
+    const restore = pendingDismissReturn.current;
+    pendingDismissReturn.current = null;
+    restore?.();
+  }, [isOpen, autoOpen]);
+  useLayoutEffect(() => () => {
+    // Starting the first property can remove the entire section. Its
+    // surviving page fallback must wait until that unmount has committed.
+    const restore = pendingDismissReturn.current;
+    pendingDismissReturn.current = null;
+    if (restore) queueMicrotask(restore);
+  }, []);
 
   function finishWithChoice() {
+    pendingDismissReturn.current = null;
     suppressReturnFocusRef.current = true;
     setIsOpen(false);
   }
@@ -99,15 +117,15 @@ export function AddPropertyRow({
       onClose={() => {
         const keyboard = getLastInputModality() === 'keyboard';
         if (keyboard) suppressReturnFocusRef.current = true;
-        setIsOpen(false);
-        onDismiss?.();
-        if (keyboard) queueMicrotask(() => {
+        pendingDismissReturn.current = keyboard ? () => {
           const active = document.activeElement;
           if (active && active !== document.body && active !== document.documentElement) return;
           const button = addButtonRef.current;
           if (button && isFocusAvailable(button)) button.focus({ preventScroll: true });
           else onFocusFallback?.();
-        });
+        } : null;
+        setIsOpen(false);
+        onDismiss?.();
       }}
       anchorRef={rowRef}
       side="bottom"
