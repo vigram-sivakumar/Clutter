@@ -280,15 +280,12 @@ function whenExecutable(id: string) {
   return (context: ResourceActionContext) => (context.executable?.includes(id) ? ('enabled' as const) : ('hidden' as const));
 }
 
-/** Inline media keeps its approved existing flat file-action group until
- * toolbar migration. Reuse resource wording/icons/ids; local occurrence
- * Copy link copies its stored reference, not a resource-path submenu.
- * Only executable actions belong to this surface. */
+/** Inline images inherit the canonical organize/location groups and order.
+ * Only executable actions belong to this surface; occurrence Copy link
+ * copies the stored reference rather than offering a resource-path submenu. */
 export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
-  [SAVE_TO_VAULT, COPY_LINK, SET_AS_COVER_IMAGE, COPY_IMAGE, DOWNLOAD].map((definition, index): ResourceActionDefinition => ({
+  [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
     ...definition,
-    group: 'location',
-    order: index,
     availability: whenExecutable(definition.id),
   }));
 

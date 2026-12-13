@@ -2066,15 +2066,18 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     );
   }
 
-  it('a remote image offers Save to vault, first in its actions group, and clicking it saves that URL and closes the menu', () => {
+  it('a remote image groups organization before access/export, and Save to vault saves that URL and closes the menu', () => {
     const onSaveImageToVault = vi.fn();
-    render(<MarkdownEditor pageId="test-page" markdown={REMOTE_MD} onSaveImageToVault={onSaveImageToVault} />);
+    render(<MarkdownEditor pageId="test-page" markdown={REMOTE_MD} onSaveImageToVault={onSaveImageToVault}
+      onSetCoverImage={vi.fn()} onCopyImage={vi.fn()} onDownloadImage={vi.fn()} />);
     openMenu();
 
     const rows = Array.from(document.querySelector('.menu')!.children).map((el) =>
       el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')
     );
-    expect(rows.indexOf('Save to vault')).toBe(rows.indexOf('Copy link') - 1);
+    expect(rows.slice(rows.indexOf('Save to vault') - 1)).toEqual([
+      '---', 'Save to vault', 'Set as cover image', '---', 'Copy link', 'Copy image', 'Download', '---', 'Remove',
+    ]);
 
     fireEvent.click(menuItem('Save to vault')!);
 
