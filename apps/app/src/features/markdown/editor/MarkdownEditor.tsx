@@ -1038,7 +1038,8 @@ export const MarkdownEditor = forwardRef<
     // URL, not the vault-relative text the Markdown itself carries) — see
     // OpenImageMenuParams.copyUrl's own doc comment. `undefined` for a
     // standard Markdown image, where `url` already is the right value.
-    void copyWithFeedback(imageMenu.copyUrl ?? imageMenu.url, 'Link copied', toast);
+    void copyWithFeedback(imageMenu.copyUrl ?? imageMenu.url,
+      imageMenu.copyUrl === undefined ? 'URL copied' : 'Path copied', toast);
   };
 
   const handleSetCoverImage = () => {
@@ -1830,6 +1831,7 @@ export const MarkdownEditor = forwardRef<
         onClose={closeImageMenu}
         onSelectMode={handleSelectImageDisplayMode}
         onSelectAlignment={handleSelectImageAlignment}
+        isRemoteReference={imageMenu?.copyUrl === undefined}
         onCopyLink={handleCopyImageLink}
         onRevealInFinder={imageMenuResource && onRevealResourceInFinder ? () => revealImageLocation(onRevealResourceInFinder) : undefined}
         onRevealInClutter={canRevealLocation('resource', imageMenuResource?.resourceId)

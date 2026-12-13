@@ -497,7 +497,7 @@ export function AppLayout({
   const remoteImageActions: RemoteImageActions = {
     onSaveToVault: startSaveToVault,
     onOpenInBrowser: (url) => void openExternalUrl(url),
-    onCopyLink: (url) => void copyWithFeedback(url, 'Link copied', toast),
+    onCopyLink: (url) => void copyWithFeedback(url, 'URL copied', toast),
     onDownload: downloadRemote,
   };
   const coverImageActions: ImageFileActions = {

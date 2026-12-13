@@ -20,6 +20,8 @@ export interface ImageOptionsMenuProps {
   readonly onClose: () => void;
   readonly onSelectMode: (mode: ImageDisplayMode) => void;
   readonly onSelectAlignment: (alignment: MediaAlignment) => void;
+  /** True when copying the original URL rather than a stored local path. */
+  readonly isRemoteReference: boolean;
   readonly onCopyLink: () => void;
   readonly onRevealInFinder?: () => void;
   readonly onRevealInClutter?: () => void;
@@ -69,7 +71,7 @@ const MODE_ITEMS: ReadonlyArray<{
  * use the same definitions as asset/viewer menus. */
 export function ImageOptionsMenu({
   anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment,
-  onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder, onRevealInClutter,
+  isRemoteReference, onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder, onRevealInClutter,
 }: ImageOptionsMenuProps) {
   const suppressReturnFocusRef = useRef(false);
   const handlers: ResourceActionHandlers = {
@@ -82,7 +84,7 @@ export function ImageOptionsMenu({
     download: onDownload,
     'remove-embed': onRemove,
   };
-  const fileItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'));
+  const fileItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'), isRemoteReference);
   const items: OverflowMenuItemConfig[] = [
     ...MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })),
     ...buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),

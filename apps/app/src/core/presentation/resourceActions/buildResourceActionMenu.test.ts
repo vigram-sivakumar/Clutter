@@ -291,7 +291,7 @@ describe('asset menu', () => {
 
   it('shares image file action labels and icons with the viewer, and gates Copy image by capability and kind', () => {
     const executable = ['save-to-vault', 'set-as-cover-image', 'copy-link', 'copy-image', 'download'];
-    const inline = buildInlineImageFileMenu(executable);
+    const inline = buildInlineImageFileMenu(executable, true);
     const viewer = asset({ assetKind: 'image', isRemote: true, setAsCoverImage: 'enabled', executable }, 'overlay');
     expect(ids(inline)).toEqual(executable);
     expect(dividedIds(inline)).toEqual(['copy-link']);
@@ -300,14 +300,18 @@ describe('asset menu', () => {
       const shared = viewer.find(candidate => candidate.id === item.id);
       expect(shared).toMatchObject({ id: item.id, label: item.label, icon: item.icon });
     }
-    const accessOnly = buildInlineImageFileMenu(['download', 'copy-image', 'copy-link']);
+    const accessOnly = buildInlineImageFileMenu(['download', 'copy-image', 'copy-link'], true);
     expect(ids(accessOnly)).toEqual(['copy-link', 'copy-image', 'download']);
     expect(dividedIds(accessOnly)).toEqual([]);
-    const organizeOnly = buildInlineImageFileMenu(['set-as-cover-image', 'save-to-vault']);
+    const organizeOnly = buildInlineImageFileMenu(['set-as-cover-image', 'save-to-vault'], true);
     expect(ids(organizeOnly)).toEqual(['save-to-vault', 'set-as-cover-image']);
     expect(dividedIds(organizeOnly)).toEqual([]);
-    expect(ids(buildInlineImageFileMenu(['copy-link']))).toEqual(['copy-link']);
-    expect(buildInlineImageFileMenu([])).toEqual([]);
+    expect(ids(buildInlineImageFileMenu(['copy-link'], true))).toEqual(['copy-link']);
+    expect(buildInlineImageFileMenu([], true)).toEqual([]);
+    const local = buildInlineImageFileMenu(['copy-link'], false);
+    const remote = buildInlineImageFileMenu(['copy-link'], true);
+    expect(local).toEqual([{ id: 'copy-link', label: 'Copy path', icon: 'link' }]);
+    expect(remote).toEqual([{ id: 'copy-link', label: 'Copy URL', icon: 'link' }]);
     expect(ids(asset({ assetKind: 'image' }, 'overlay'))).not.toContain('copy-image');
     expect(ids(asset({ assetKind: 'image', executable: ['copy-image'] }, 'overlay'))).toContain('copy-image');
     expect(ids(asset({ assetKind: 'pdf', executable: ['copy-image'] }, 'overlay'))).not.toContain('copy-image');
@@ -327,7 +331,7 @@ describe('asset menu', () => {
   });
   it('gates Reveal in Clutter by the actual reachable local source, with the same location order', () => {
     const executable = ['reveal-in-clutter', 'reveal-in-finder', 'copy-image', 'download'];
-    const inline = buildInlineImageFileMenu(executable);
+    const inline = buildInlineImageFileMenu(executable, false);
     expect(ids(inline)).toEqual(executable);
     expect(dividedIds(inline)).toEqual([]);
     const menu = asset({ assetKind: 'image', executable }, 'overlay');
@@ -361,7 +365,7 @@ describe('asset menu', () => {
       ['save-to-vault', 'Save to vault'],
       ['set-as-cover-image', 'Set as cover image'],
       ['open-in-browser', 'Open in browser'],
-      ['copy-link', 'Copy link'],
+      ['copy-link', 'Copy URL'],
       ['download', 'Download'],
     ]);
     expect(menu.find((item) => item.id === 'set-as-cover-image')?.disabled).toBe(true);

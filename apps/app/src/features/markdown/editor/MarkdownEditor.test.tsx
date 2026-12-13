@@ -1310,7 +1310,39 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
     expect(findMenuItem('Copy image')).toBeNull();
-    expect(findMenuItem('Copy link')).not.toBeNull();
+    expect(findMenuItem('Copy URL')).not.toBeNull();
+  });
+
+  it.each([
+    ['local', 'button'], ['local', 'pointer'], ['remote', 'button'], ['remote', 'pointer'],
+  ] as const)('copies the %s image reference from the %s menu with accurate wording', async (kind, trigger) => {
+    const local = kind === 'local';
+    const reference = local ? 'Assets/image.jpg' : 'https://example.com/mountain.jpg';
+    const markdown = local ? '![[Assets/image.jpg]]' : IMAGE_MD;
+    const writeText = vi.fn(async (_text: string) => {});
+    const previousClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      render(<MarkdownEditor pageId="test-page" markdown={markdown}
+        resolveEmbedImage={() => ({ status: 'image', url: 'app://vault/Assets/image.jpg', alt: 'image', copyUrl: 'Assets/image.jpg' })} />);
+      if (trigger === 'button') openSizeMenu();
+      else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
+      const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+      const depth = undoDepth(view.state);
+      const item = findMenuItem(local ? 'Copy path' : 'Copy URL');
+      expect(item).not.toBeNull();
+      expect(findMenuItem(local ? 'Copy URL' : 'Copy path')).toBeNull();
+      expect(findMenuItem('Copy link')).toBeNull();
+      fireEvent.click(item!);
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText).toHaveBeenCalledWith(reference);
+      expect(view.state.doc.toString()).toBe(markdown);
+      expect(undoDepth(view.state)).toBe(depth);
+    } finally {
+      if (previousClipboard) Object.defineProperty(navigator, 'clipboard', previousClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 
   it('refuses Copy image from a stale occurrence after the source is replaced', () => {
@@ -2115,7 +2147,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
       el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')
     );
     expect(rows.slice(rows.indexOf('Save to vault') - 1)).toEqual([
-      '---', 'Save to vault', 'Set as cover image', '---', 'Copy link', 'Copy image', 'Download', '---', 'Remove',
+      '---', 'Save to vault', 'Set as cover image', '---', 'Copy URL', 'Copy image', 'Download', '---', 'Remove',
     ]);
 
     fireEvent.click(menuItem('Save to vault')!);
@@ -2130,7 +2162,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     openMenu();
 
     expect(menuItem('Save to vault')).toBeNull();
-    expect(menuItem('Copy link')).not.toBeNull();
+    expect(menuItem('Copy URL')).not.toBeNull();
   });
 
   it('is omitted for an image that already lives in the vault, even when the host supplies it', () => {

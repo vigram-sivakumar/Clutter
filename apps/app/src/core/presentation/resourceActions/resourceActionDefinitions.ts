@@ -149,12 +149,14 @@ export function revealInFinder(): ResourceActionDefinition {
   });
 }
 
+const COPY_PATH_LABEL = 'Copy path';
+
 function copyPath(kind: LocationEntityKind): ResourceActionDefinition {
   return activeOnly({
     id: 'copy-path',
     group: 'location',
     order: 20,
-    label: 'Copy path',
+    label: COPY_PATH_LABEL,
     icon: 'link',
     submenu: buildCopyPathSubmenu(kind),
     availability: persistedOnly,
@@ -240,7 +242,7 @@ const COPY_LINK: ResourceActionDefinition = {
   id: 'copy-link',
   group: 'location',
   order: 40,
-  label: 'Copy link',
+  label: context => context.isRemote === false ? COPY_PATH_LABEL : 'Copy URL',
   icon: 'link',
 };
 
@@ -291,8 +293,8 @@ function whenExecutable(id: string) {
 }
 
 /** Inline images inherit the canonical organize/location groups and order.
- * Only executable actions belong to this surface; occurrence Copy link
- * copies the stored reference rather than offering a resource-path submenu. */
+ * Only executable actions belong to this surface; the occurrence reference action
+ * copies the stored path or URL rather than offering a resource-path submenu. */
 export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
   [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, REVEAL_IN_CLUTTER, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
     ...definition,

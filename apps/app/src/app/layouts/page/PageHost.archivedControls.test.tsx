@@ -519,7 +519,7 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(overlayActions()).not.toBeNull();
     fireEvent.click(overlayActions()!);
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
-    expect(labels).toEqual(['Open in browser', 'Copy link', 'Copy image', 'Download']);
+    expect(labels).toEqual(['Open in browser', 'Copy URL', 'Copy image', 'Download']);
   });
 
   it('an archived and locked note remains view-only', async () => {

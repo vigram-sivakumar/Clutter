@@ -452,12 +452,12 @@ describe('ImageOverlay — remote image actions', () => {
     expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
   });
 
-  it('lists the asset menu with URL counterparts: Save to vault, Set as cover image (unavailable) | Open in browser, Copy link, Download', () => {
+  it('lists the asset menu with URL counterparts: Save to vault, Set as cover image (unavailable) | Open in browser, Copy URL, Download', () => {
     render(<ImageOverlay image={externalImage} onClose={vi.fn()} remoteImageActions={remoteActions()} />);
 
     openMenu();
 
-    expect(labels()).toEqual(['Save to vault', 'Set as cover image', 'Open in browser', 'Copy link', 'Download']);
+    expect(labels()).toEqual(['Save to vault', 'Set as cover image', 'Open in browser', 'Copy URL', 'Download']);
     expect(screen.getByText('Set as cover image').closest('[role="menuitem"]')).toHaveAttribute('aria-disabled', 'true');
     for (const absent of ['Move to archive', 'Move to…', 'Reveal in Finder', 'Copy path', 'Rename']) {
       expect(screen.queryByText(absent)).not.toBeInTheDocument();
@@ -467,7 +467,7 @@ describe('ImageOverlay — remote image actions', () => {
   it.each([
     ['Save to vault', 'onSaveToVault'],
     ['Open in browser', 'onOpenInBrowser'],
-    ['Copy link', 'onCopyLink'],
+    ['Copy URL', 'onCopyLink'],
     ['Download', 'onDownload'],
   ] as const)('%s calls its action with the image\'s own URL', (label, action) => {
     const actions = remoteActions();

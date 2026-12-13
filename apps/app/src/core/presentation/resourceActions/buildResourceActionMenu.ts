@@ -92,6 +92,6 @@ export function buildMenuFromDefinitions(
 }
 
 /** Shared image file-action definitions projected into the inline occurrence menu. */
-export function buildInlineImageFileMenu(executable: readonly string[]): OverflowMenuItemConfig[] {
-  return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable }, 'overlay');
+export function buildInlineImageFileMenu(executable: readonly string[], isRemote: boolean): OverflowMenuItemConfig[] {
+  return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable, isRemote }, 'overlay');
 }
