@@ -42,3 +42,11 @@
 .page__header:has(+ .page__body .collection__content) .page-title-section__tabs-row > .tabs--ghost {
   margin-inline-start: calc(-1 * var(--space-12));
 }
+
+/* Align list content and task group labels with the page title. Expand only
+ * toward inline start to preserve row padding and the trailing edge. */
+.collection__content .collection-list,
+.collection__content[data-task-layout='list'] > .section > .section-header {
+  margin-inline-start: calc(-1 * var(--space-6));
+  width: calc(100% + var(--space-6));
+}

@@ -50,6 +50,15 @@ describe('collection-page scrolling contract', () => {
     }
   );
 
+  it('aligns collection list content and task group headers without shifting the trailing edge', () => {
+    const collectionCss = readFileSync(join(SRC, 'app/layouts/page/body/CollectionBody.css'), 'utf8');
+    const entryCss = readFileSync(join(SRC, 'features/collection/components/entry/CollectionEntry.css'), 'utf8');
+    const sharedEntryCss = readFileSync(join(SRC, 'components/entry/Entry.css'), 'utf8');
+    expect(entryCss).toMatch(/\.collection-entry\s*\{[^}]*padding-inline:\s*var\(--space-6\);/);
+    expect(sharedEntryCss).toMatch(/\.entry\s*\{[^}]*padding-left:\s*calc\(var\(--space-6\) \+/);
+    expect(collectionCss).toContain(".collection__content .collection-list,\n.collection__content[data-task-layout='list'] > .section > .section-header {\n  margin-inline-start: calc(-1 * var(--space-6));\n  width: calc(100% + var(--space-6));\n}");
+  });
+
   it('no page-specific vertical scroll container: .page__content is the only overflow-y: auto page-level container', () => {
     const pageCss = readFileSync(join(SRC, 'app/layouts/page/Page.css'), 'utf8');
 
