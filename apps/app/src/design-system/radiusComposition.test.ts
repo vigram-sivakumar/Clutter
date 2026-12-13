@@ -37,17 +37,16 @@ describe('radius composition', () => {
     expect(css).toContain('border-start-end-radius: var(--collection-card-media-radius);');
   });
 
-  it('derives collection thumbnail image corners from the frame and its existing inset', () => {
+  it('clips borderless collection thumbnails to their frame radius without an inset', () => {
     const css = read('features/collection/components/media/CollectionMedia.css');
-    expect(css).toContain('--collection-media-radius: var(--radius-sm);');
-    expect(css).toContain('--collection-media-inset: 1px;');
-    expect(css).toContain('padding: var(--collection-media-inset);');
-    expect(css).toContain('border-radius: var(--collection-media-radius);');
     const frame = css.split('.collection-media {')[1]?.split('}')[0];
-    expect(frame).toContain('--collection-image-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));');
+    expect(frame).toContain('padding: 0;');
+    expect(frame).toContain('border-radius: var(--radius-sm);');
+    expect(frame).toContain('overflow: hidden;');
+    expect(css).not.toContain('--collection-media-inset');
     const image = read('features/collection/components/media/CollectionImage.css');
     expect(image.split('.collection-image {')[1]?.split('}')[0])
-      .toContain('border-radius: var(--collection-image-radius, 0px);');
+      .toContain('border-radius: inherit;');
     expect(image.split('.collection-image--banner {')[1]?.split('}')[0])
       .toContain('border-radius: var(--radius-sm);');
   });

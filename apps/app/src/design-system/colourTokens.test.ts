@@ -1115,10 +1115,7 @@ describe('flat and elevated surface roles', () => {
       'components/property-list/PillListEditor.css',
       'components/property-list/Pill.css',
       'components/switch/Switch.css',
-      'shared/thumbnail/AppThumbnail.css',
       'components/space-details/SpaceDetails.css',
-      'features/markdown/editor/codemirror/image/ImageWidget.css',
-      'features/collection/components/media/CollectionMedia.css',
     ];
     for (const path of flat) {
       const css = readFileSync(join(src, path), 'utf8');
@@ -1131,9 +1128,14 @@ describe('flat and elevated surface roles', () => {
     for (const path of ['embed/NoteEmbedWidget.css', 'pdf/PdfEmbedWidget.css', 'mediaPresentation/invalidEmbedCard.css']) {
       expect(readFileSync(join(src, 'features/markdown/editor/codemirror', path), 'utf8')).not.toMatch(/var\(--ring-(?:inner-[\w-]+|outer)\)/);
     }
-    const media = readFileSync(join(src, 'features/collection/components/media/CollectionMedia.css'), 'utf8');
-    expect(media).toMatch(/\.collection-media::after\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);[^}]*pointer-events:\s*none;/);
-    expect(media).not.toContain('inset 0 0 0 1px var(--border-accent)');
+    for (const path of [
+      'shared/thumbnail/AppThumbnail.css',
+      'features/markdown/editor/codemirror/image/ImageWidget.css',
+      'features/collection/components/media/CollectionMedia.css',
+    ]) {
+      const css = readFileSync(join(src, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(css).not.toMatch(/box-shadow\s*:|var\(--border-inset-|var\(--ring-/);
+    }
     const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css'), 'utf8');
     expect(controls).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-sm)');
   });

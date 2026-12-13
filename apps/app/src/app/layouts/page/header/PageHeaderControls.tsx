@@ -114,7 +114,7 @@ export function PageHeaderControls({
   const mountIdentity = hasVisibleIdentity || iconImage?.status === 'loading';
   const visualClass = onSelectEmoji ? 'icon-picker-trigger__visual' : undefined;
   const identityVisual = iconImage
-    ? <AppThumbnail loadState={iconImage} size={72} radius={12} border={false} className={visualClass} />
+    ? <AppThumbnail loadState={iconImage} size={72} radius={12} className={visualClass} />
     : <AppIcon emoji={emoji} size={64} className={visualClass} />;
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);

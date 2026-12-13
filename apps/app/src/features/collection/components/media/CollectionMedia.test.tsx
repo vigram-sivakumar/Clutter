@@ -50,17 +50,18 @@ describe('CollectionMedia', () => {
     expect(currentTarget).toBe(button);
   });
 
-  it('inherits the shared outward focus ring without replacing its resting inset edge', () => {
+  it('inherits the shared outward focus ring without a decorative resting edge', () => {
     const css = readFileSync(join(__dirname, 'CollectionMedia.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const base = readFileSync(join(__dirname, '../../../../design-system/styles/base.css'), 'utf8');
     expect(base).toMatch(/button:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
     expect(css).not.toMatch(/outline(?:-offset)?\s*:/);
     expect(css).not.toMatch(/:focus-visible::after/);
     const image = readFileSync(join(__dirname, 'CollectionImage.css'), 'utf8');
-    expect(css).toContain('--collection-image-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));');
-    expect(image).toMatch(/\.collection-image\s*\{[^}]*border-radius:\s*var\(--collection-image-radius, 0px\);/);
+    expect(css).toContain('padding: 0;');
+    expect(css).toContain('border-radius: var(--radius-sm);');
+    expect(image).toMatch(/\.collection-image\s*\{[^}]*border-radius:\s*inherit;/);
     expect(css).not.toMatch(/\.collection-image\b/);
-    expect(css).toMatch(/\.collection-media::after\s*\{[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(css).not.toMatch(/\.collection-media::after|box-shadow\s*:/);
     expect(css).toMatch(/\.collection-media--interactive:is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*background:\s*var\(--surface-hover\);/);
   });
 

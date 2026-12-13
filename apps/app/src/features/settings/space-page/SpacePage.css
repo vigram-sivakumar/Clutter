@@ -39,8 +39,8 @@
   border-radius: var(--radius-md);
   background: var(--surface-layer);
 }
-/* Match the sidebar avatar: PNGs have no visible backing surface or inset border. */
-.space-page__avatar .space__avatar.app-thumbnail--borderless {
+/* Match the sidebar: image avatars have no backing surface. */
+.space-page__avatar .space__avatar {
   background: transparent;
 }
 .space-page__avatar .space__initial {

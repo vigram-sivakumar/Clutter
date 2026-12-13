@@ -106,15 +106,16 @@ describe('SpaceAvatar: image', () => {
   });
 
   it.each([
-    ['Assets/Avatar.png', true],
-    ['Assets/Avatar.PNG', true],
-    ['https://example.com/a.png?size=2', true],
-    ['Assets/Avatar.jpg', false],
-    ['Assets/png', false],
-  ])('%s: the border is dropped only for a PNG', (src, borderless) => {
+    'Assets/Avatar.png',
+    'Assets/Avatar.PNG',
+    'https://example.com/a.png?size=2',
+    'Assets/Avatar.jpg',
+    'Assets/png',
+  ])('%s: uses the same thumbnail presentation regardless of format', (src) => {
     const { container } = renderAvatar({ avatar: { type: 'image', src } });
     const frame = container.querySelector('.space__avatar') as HTMLElement;
-    expect(frame.classList.contains('app-thumbnail--borderless')).toBe(borderless);
+    expect(frame.className).toBe('app-thumbnail space__avatar');
+    expect(frame.querySelector('img')).toHaveAttribute('src', src);
   });
 
   it('uses a remote URL as-is when no resolver is given', () => {

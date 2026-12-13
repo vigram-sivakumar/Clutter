@@ -21,16 +21,6 @@
   pointer-events: none;
 }
 
-/* Paint the inset edge above the actual image, not behind the replaced element. */
-.app-thumbnail[data-thumbnail-state='loaded']:not(.app-thumbnail--borderless)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--border-inset-subtle);
-  pointer-events: none;
-}
-
 .app-thumbnail[data-thumbnail-state='loading'] > .app-thumbnail__image {
   position: absolute;
   inset: 0;

@@ -12,7 +12,7 @@ export interface CollectionMediaProps {
 }
 
 /**
- * A thumbnail frame: border, radius, clipping. It has no size props — its
+ * A borderless thumbnail frame: radius and clipping. It has no size props — its
  * parent decides how big it is, through --collection-media-width and
  * --collection-media-height (default 20 × 20; `auto` height stretches it to
  * a flex parent). It knows nothing about what it frames. With `onClick` it is

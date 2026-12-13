@@ -152,8 +152,7 @@
 }
 
 /* Decorative surface rings and the card's hover tint are not part of the drag clone. */
-.drag-ghost .collection-card::after,
-.drag-ghost .collection-media::after {
+.drag-ghost .collection-card::after {
   box-shadow: none !important;
 }
 .drag-ghost .collection-card::after {

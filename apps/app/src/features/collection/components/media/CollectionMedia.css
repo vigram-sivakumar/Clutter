@@ -5,11 +5,6 @@
  * (CLAUDE.md: no margin on anything the collection layout manages).
  */
 .collection-media {
-  --collection-media-radius: var(--radius-sm);
-  --collection-media-inset: 1px;
-  /* The image owns its own radius; the frame supplies its inset geometry. */
-  --collection-image-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));
-
   display: flex;
   contain: size;
   align-items: center;
@@ -20,8 +15,8 @@
   overflow: hidden;
   position: relative;
   border: 0;
-  padding: var(--collection-media-inset);
-  border-radius: var(--collection-media-radius);
+  padding: 0;
+  border-radius: var(--radius-sm);
   pointer-events: none;
   user-select: none;
 }
@@ -38,14 +33,3 @@
 .collection-media--interactive:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
-
-/* Paint the inset boundary above image pixels. */
-.collection-media::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--border-inset-subtle);
-  pointer-events: none;
-}
-

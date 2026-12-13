@@ -72,7 +72,7 @@ export function buildCompletionRow(spec: CompletionRowSpec, view: EditorView): H
     if (spec.thumbnail) {
       slot.append(createAppThumbnail({
         src: spec.thumbnail,
-        ...(spec.identityThumbnail && { border: false, showFallbackWhileLoading: true }),
+        ...(spec.identityThumbnail && { showFallbackWhileLoading: true }),
         ...(spec.identityThumbnail && spec.emoji && { fallbackEmoji: { text: spec.emoji, className: 'completion-row__emoji' } }),
         fallback: (frame) => { frame.innerHTML = spec.iconSvg ?? ''; },
       }));

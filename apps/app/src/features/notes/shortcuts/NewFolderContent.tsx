@@ -225,7 +225,7 @@ export function NewFolderContent({
             size="medium"
             interaction="subtle"
             leading={pendingUrl
-              ? <AppThumbnail src={pendingUrl} border={false} fallback={<AppIcon icon="image" />} showFallbackWhileLoading />
+              ? <AppThumbnail src={pendingUrl} fallback={<AppIcon icon="image" />} showFallbackWhileLoading />
               : pendingImage || existingImage
               ? <AppIcon icon="image" emoji={existingImage ? icon : undefined} iconImage={existingImage} />
               : icon ? <span className="new-folder__emoji">{icon}</span> : <AppIcon icon="smile" />}

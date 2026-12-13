@@ -91,7 +91,7 @@ describe('AppIcon image identity', () => {
       </IdentityImageContext.Provider>
     );
     const frame = container.querySelector('.note__icon .app-thumbnail')!;
-    expect(frame).toHaveClass('app-thumbnail--borderless');
+    expect(frame.className).toBe('app-thumbnail');
     expect(frame.querySelector('svg')).not.toBeNull();
     const img = frame.querySelector('img')!;
     expect(img).toHaveAttribute('src', 'loadable:Assets/logo.png');

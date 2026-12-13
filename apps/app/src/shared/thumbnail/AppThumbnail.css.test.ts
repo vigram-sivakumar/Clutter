@@ -10,8 +10,8 @@ describe('AppThumbnail presentation contract', () => {
     expect(css).toMatch(/\.app-thumbnail\[data-thumbnail-state='loading'\]\s*>\s*\.app-thumbnail__image\s*\{[^}]*visibility:\s*hidden/);
   });
 
-  it('retains the ordinary inset edge only on loaded bordered thumbnails, without a shape filter', () => {
-    expect(css).toMatch(/\.app-thumbnail\[data-thumbnail-state='loaded'\]:not\(\.app-thumbnail--borderless\)::after\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\)/);
+  it('keeps all thumbnails free of decorative edges and shape filters', () => {
+    expect(css).not.toMatch(/box-shadow\s*:|border\s*:|::after/);
     expect(css).not.toMatch(/drop-shadow\(|shape-outline/);
   });
 });
