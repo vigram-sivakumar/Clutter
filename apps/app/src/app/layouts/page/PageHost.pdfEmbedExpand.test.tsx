@@ -396,7 +396,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     expect(application.vault.getPage(page.id)?.metadata.locked).toBe(true);
     expect(application.vault.getPage(page.id)?.source.markdown).toBe(page.source.markdown);
     expect(application.vault.getResource(resource.id)).toEqual(resource);
-    expect(card.querySelector('button[aria-label="Edit source"]')?.classList.contains('cm-pdf-control--mutating')).toBe(true);
+    expect(card.querySelector('button[aria-label="Edit source"]')).toBeNull();
   });
 
   it('a locked note grants only existing PDF access/export actions in the viewer', async () => {

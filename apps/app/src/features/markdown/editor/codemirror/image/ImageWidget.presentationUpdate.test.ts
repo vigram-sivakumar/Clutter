@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -568,7 +569,7 @@ describe('image load lifetime through presentation updates', () => {
       selectMode(view, 0, view.state.doc.length, 'fit', false);
       expect(getContainer(view)).toBe(container);
       const source = view.state.doc.toString();
-      container.querySelector<HTMLButtonElement>('button[aria-label="Edit source"]')!.click();
+      expect(toggleMediaSource(view, container)).toBe(true);
       expect(getImageUiState(view.state, 0, source.length)).toMatchObject({ revealed: true, displayMode: 'fit' });
       expect(view.state.doc.toString()).toBe(source);
       expect(view.state.selection.main.head).toBe(source.length);

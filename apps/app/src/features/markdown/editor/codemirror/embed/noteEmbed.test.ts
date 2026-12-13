@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -456,7 +457,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(onOpenPage).not.toHaveBeenCalled();
   });
 
-  it('Expand opens the source note via the existing page-navigation mechanism', () => {
+  it('Double-click opens the source note via the existing page-navigation mechanism', () => {
     const onOpenPage = vi.fn();
     const view = mountView(
       '![[Other Note]]',
@@ -466,9 +467,8 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       { onOpenPage }
     );
 
-    const expandButton = view.dom.querySelector<HTMLButtonElement>('.cm-note-embed [aria-label="Expand"]');
-    expect(expandButton).not.toBeNull();
-    expandButton?.click();
+    expect(view.dom.querySelector('.cm-note-embed [aria-label="Expand"]')).toBeNull();
+    view.dom.querySelector('.cm-note-embed')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
 
     expect(onOpenPage).toHaveBeenCalledWith('page-other');
   });
@@ -481,14 +481,13 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       ['![[Other Note# Decisions |x]]', 'Other Note# Decisions ', ['page-other', 'Decisions']],
       ['![[Other Note]]', 'Other Note', ['page-other']],
       ['![[Other Note#^decision-1]]', 'Other Note#^decision-1', ['page-other']],
-    ])('%s: Expand and double-clicking the content both open the source with %j', (doc, target, expected) => {
+    ])('%s: double-clicking the content opens the source with %j', (doc, target, expected) => {
       const onOpenPage = vi.fn();
       const view = mountView(doc, resolverFor({ [target]: resolved('Other Note') }), { onOpenPage });
 
-      view.dom.querySelector<HTMLButtonElement>('.cm-note-embed [aria-label="Expand"]')!.click();
       view.dom.querySelector<HTMLElement>('.cm-note-embed__content')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
 
-      expect(onOpenPage.mock.calls).toEqual([expected, expected]);
+      expect(onOpenPage.mock.calls).toEqual([expected]);
     });
   });
 
@@ -545,18 +544,18 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       expect(onOpenPage).not.toHaveBeenCalled();
     });
 
-    it('header buttons keep their own behavior: Edit source, More actions and the caret do not open the note; Expand opens it once', () => {
+    it('header More actions and the caret do not open the note; double-click opens it once', () => {
       const onOpenPage = vi.fn();
       const view = mount(onOpenPage);
       const button = (label: string) =>
         view.dom.querySelector<HTMLButtonElement>(`.cm-note-embed__header [aria-label="${label}"]`)!;
 
-      for (const label of ['Edit source', 'More actions', 'Collapse note']) {
+      for (const label of ['More actions', 'Collapse note']) {
         click(button(label));
       }
       expect(onOpenPage).not.toHaveBeenCalled();
 
-      click(button('Expand'));
+      view.dom.querySelector('.cm-note-embed')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
       expect(onOpenPage.mock.calls).toEqual([['page-other']]);
     });
 
@@ -613,7 +612,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       expect(onOpenPage).not.toHaveBeenCalled();
     });
 
-    it('a collapsed card is still selectable and Expand opens its source', () => {
+    it('a collapsed card is still selectable and double-click opens its source', () => {
       const onOpenPage = vi.fn();
       const view = mount(onOpenPage);
 
@@ -624,7 +623,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       view.dom.querySelector('.cm-note-embed')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
       expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: view.state.doc.length });
       expect(onOpenPage).not.toHaveBeenCalled();
-      click(view.dom.querySelector('.cm-note-embed [aria-label="Expand"]')!);
+      view.dom.querySelector('.cm-note-embed')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
       expect(onOpenPage).toHaveBeenCalledTimes(1);
       expect(onOpenPage).toHaveBeenCalledWith('page-other');
     });
@@ -650,19 +649,12 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
 
     expect(view.dom.textContent).not.toContain('![[Other Note]]');
 
-    const editButton = view.dom.querySelector<HTMLButtonElement>(
-      '.cm-note-embed [aria-label="Edit source"]'
-    )!;
-    editButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(toggleMediaSource(view, view.dom.querySelector<HTMLElement>('.cm-note-embed'))).toBe(true);
 
     expect(view.dom.textContent).toContain('![[Other Note]]');
     expect(view.dom.querySelector('.cm-note-embed')).not.toBeNull();
 
-    const hideButton = view.dom.querySelector<HTMLButtonElement>(
-      '.cm-note-embed [aria-label="Hide source"]'
-    )!;
-    expect(hideButton).not.toBeNull();
-    hideButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(toggleMediaSource(view, view.dom.querySelector<HTMLElement>('.cm-note-embed'))).toBe(true);
 
     expect(view.dom.textContent).not.toContain('![[Other Note]]');
   });
@@ -710,15 +702,15 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       expect(onOpenPage.mock.calls).toEqual([['page-outer']]);
     }
 
-    const innerExpand = inner.querySelector<HTMLButtonElement>('[aria-label="Expand"]')!;
+    expect(inner.querySelector('[aria-label="Expand"]')).toBeNull();
     onOpenPage.mockClear();
-    innerExpand.click();
+    inner.querySelector<HTMLButtonElement>('[aria-label="More actions"]')!.click();
     expect(onOpenPage).not.toHaveBeenCalled();
-    view.dom.querySelector<HTMLButtonElement>('.cm-note-embed [aria-label="Expand"]')!.click();
+    view.dom.querySelector('.cm-note-embed')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
     expect(onOpenPage.mock.calls).toEqual([['page-outer']]);
   });
 
-  it('nested inside another read-only note embed: Edit source and More actions carry the read-only mutating marker, Expand does not', () => {
+  it('nested read-only note embeds expose no direct edit or navigation buttons and no locked menu grant', () => {
     const view = mountView(
       '![[Outer]]',
       resolverFor({
@@ -731,20 +723,10 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     const innerCard = outerCard.querySelector('.cm-note-embed')!;
     expect(innerCard).not.toBeNull();
 
-    const expandButton = innerCard.querySelector('[aria-label="Expand"]')!;
-    const editButton = innerCard.querySelector('[aria-label="Edit source"]')!;
-    const moreActionsButton = innerCard.querySelector('[aria-label="More actions"]')!;
+    expect(innerCard.querySelector('[aria-label="Expand"]')).toBeNull();
+    expect(innerCard.querySelector('[aria-label="Edit source"]')).toBeNull();
+    expect(innerCard.querySelector<HTMLElement>('[aria-label="More actions"]')?.dataset.lockedMediaMenu).toBe('false');
 
-    expect(expandButton.classList.contains('cm-note-embed-control--mutating')).toBe(false);
-    expect(editButton.classList.contains('cm-note-embed-control--mutating')).toBe(true);
-    expect(moreActionsButton.classList.contains('cm-note-embed-control--mutating')).toBe(true);
-
-    // The mutating marker is only meaningful because the nested view's own
-    // `.cm-content` really is `contenteditable="false"` — the same
-    // attribute `MarkdownEditor.css`'s shared rule keys the actual hiding
-    // off (see that rule's own doc comment); confirming both together is
-    // what proves this nested embed's Edit source/More actions are
-    // actually hidden, not just marked.
     const innerContent = innerCard.querySelector('.cm-content');
     expect(innerContent?.getAttribute('contenteditable')).toBe('false');
   });
@@ -1425,7 +1407,7 @@ describe('note embed collapse/expand (Phase 2)', () => {
     expect(nestedContentAfter).toBe(nestedContentBefore);
   });
 
-  it('the other header controls (Expand to source, Edit source, More actions) remain present and clickable after collapsing', () => {
+  it('More actions remains present after collapsing', () => {
     const onOpenPage = vi.fn();
     const view = mountView(
       '![[Other Note]]',
@@ -1438,13 +1420,12 @@ describe('note embed collapse/expand (Phase 2)', () => {
     const card = view.dom.querySelector('.cm-note-embed')!;
     collapseButtonOf(card).dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    const expandToSourceButton = card.querySelector('[aria-label="Expand"]') as HTMLButtonElement;
-    expect(expandToSourceButton).not.toBeNull();
-    expandToSourceButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(onOpenPage).toHaveBeenCalledWith('page-other');
-
-    expect(card.querySelector('[aria-label="Edit source"]')).not.toBeNull();
-    expect(card.querySelector('[aria-label="More actions"]')).not.toBeNull();
+    const menu = card.querySelector<HTMLButtonElement>('[aria-label="More actions"]')!;
+    expect(menu).not.toBeNull();
+    menu.click();
+    expect(onOpenPage).not.toHaveBeenCalled();
+    expect(card.querySelector('[aria-label="Expand"]')).toBeNull();
+    expect(card.querySelector('[aria-label="Edit source"]')).toBeNull();
   });
 
   it('multiple embeds in the same document maintain independent collapsed states', () => {
@@ -1874,12 +1855,12 @@ describe('note embed presentation: nested is decided by ancestry, never by wheth
     expect(card.querySelector<HTMLElement>(':scope > .cm-note-embed__content')!.hidden).toBe(false);
   });
 
-  it('a read-only top-level embed keeps its mutation controls marked for hiding, and Expand unmarked', () => {
+  it('a read-only top-level embed has no direct edit button and no locked menu grant', () => {
     const card = mountView('![[Outer]]', resolve, readOnlyHost).dom.querySelector('.cm-note-embed')!;
 
-    expect(card.querySelector('[aria-label="Edit source"]')!.classList.contains('cm-note-embed-control--mutating')).toBe(true);
-    expect(card.querySelector('[aria-label="More actions"]')!.classList.contains('cm-note-embed-control--mutating')).toBe(true);
-    expect(card.querySelector('[aria-label="Expand"]')!.classList.contains('cm-note-embed-control--mutating')).toBe(false);
+    expect(card.querySelector('[aria-label="Edit source"]')).toBeNull();
+    expect(card.querySelector<HTMLElement>('[aria-label="More actions"]')?.dataset.lockedMediaMenu).toBe('false');
+    expect(card.querySelector('[aria-label="Expand"]')).toBeNull();
   });
 
   it.each([

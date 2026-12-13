@@ -535,12 +535,10 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
     expect(labels()).toEqual(expectedLabels);
     fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.click(controls.querySelector('button[aria-label="Image size options"]')!);
+    fireEvent.click(controls.querySelector('button[aria-label="More actions"]')!);
     expect(labels()).toEqual(expectedLabels);
     fireEvent.keyDown(document, { key: 'Escape' });
-    const editButton = controls.querySelector<HTMLButtonElement>('.cm-media-control--mutating')!;
-    expect(editButton).not.toBeNull();
-    fireEvent.click(editButton);
+    expect(controls.querySelector('[aria-label="Edit source"]')).toBeNull();
     expect(card.isConnected).toBe(true);
     expect(view.state.doc.toString()).toBe(before);
     expect(undoDepth(view.state)).toBe(history);
@@ -563,7 +561,7 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(controls.dataset.lockedMediaMenu).toBe(String(status === 'active'));
     const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
     for (const trigger of ['button', 'pointer']) {
-      if (trigger === 'button') fireEvent.click(controls.querySelector('button[aria-label="Image size options"]')!);
+      if (trigger === 'button') fireEvent.click(controls.querySelector('button[aria-label="More actions"]')!);
       else fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
       if (status === 'active') {
         expect(labels()).toEqual(expect.arrayContaining(['Reveal in Finder', 'Copy path', 'Copy image', 'Download']));

@@ -460,7 +460,7 @@ describe('PageHost: inline image Move to', () => {
       expect(card).not.toBeNull();
       if (trigger === 'pointer') fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
       else {
-        const button = card.querySelector('[aria-label="Image size options"]')!;
+        const button = card.querySelector('[aria-label="More actions"]')!;
         fireEvent.mouseDown(button);
         fireEvent.click(button);
       }
@@ -541,7 +541,7 @@ describe('PageHost: cover image — Copy image address and Copy image', () => {
       } else if (trigger === 'pointer') {
         fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
       } else {
-        const button = card.querySelector('[aria-label="Image size options"]')!;
+        const button = card.querySelector('[aria-label="More actions"]')!;
         fireEvent.mouseDown(button);
         fireEvent.click(button);
       }
@@ -757,7 +757,7 @@ describe('PageHost: an image embedded in the note — Save to vault', () => {
     await application.pageOperations.open(page.id);
     render(<AppLayout application={application} />);
     await flush();
-    const sizeButton = document.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="Image size options"]');
+    const sizeButton = document.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="More actions"]');
     expect(sizeButton).not.toBeNull();
     fireEvent.mouseDown(sizeButton!);
     fireEvent.click(sizeButton!);

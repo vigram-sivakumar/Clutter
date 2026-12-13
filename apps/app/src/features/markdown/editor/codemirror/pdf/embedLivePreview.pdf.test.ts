@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -163,7 +164,7 @@ function mountView(
         onPdfEmbedClick: () => onPdfEmbedClick,
         onOpenPdfMenu: () => onOpenPdfMenu,
       }),
-      ...(onInvalidEmbedMenu ? [invalidEmbedMenuOpener.of(onInvalidEmbedMenu)] : []),
+      invalidEmbedMenuOpener.of(onInvalidEmbedMenu ?? (() => {})),
     ],
   });
   return new EditorView({ state, parent });
@@ -204,15 +205,8 @@ function getPdfEmbed(view: EditorView): HTMLElement | null {
   return view.dom.querySelector('.cm-pdf-embed');
 }
 
-/** The working-state Edit source control is one of the floating `.cm-pdf-controls`/`.cm-pdf-control` controls; the broken card's own Edit source uses the shared `.cm-invalid-embed__controls`/`.cm-invalid-embed__control` component instead (`invalidEmbedCard.ts`) — this selector matches either. */
-function getEditButton(view: EditorView): HTMLButtonElement {
-  const button = view.dom.querySelector<HTMLButtonElement>(
-    '.cm-pdf-embed button[aria-label="Edit source"], .cm-pdf-embed button[aria-label="Hide source"]'
-  );
-  if (!button) {
-    throw new Error('edit/source control not found');
-  }
-  return button;
+function clickEdit(view: EditorView): void {
+  expect(toggleMediaSource(view, view.dom.querySelector<HTMLElement>('.cm-pdf-embed-container, .cm-invalid-embed'))).toBe(true);
 }
 
 function getPrevButton(embed: HTMLElement): HTMLButtonElement | null {
@@ -311,11 +305,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     // working-state hover mechanism `renderBroken` never wires up.
     expect(broken?.querySelector('.cm-pdf-controls')).toBeNull();
     const controls = broken?.querySelector('.cm-invalid-embed__controls');
-    expect(controls?.querySelectorAll('button').length).toBe(2);
-    expect(controls?.querySelector('button[aria-label="Remove embed"]')).not.toBeNull();
-    expect(
-      controls?.querySelector('button[aria-label="Edit source"], button[aria-label="Hide source"]')
-    ).not.toBeNull();
+    expect([...controls!.querySelectorAll('button')].map(button => button.getAttribute('aria-label'))).toEqual(['More actions']);
 
     // None of the valid-PDF rendering path's own UI ever gets constructed
     // for an invalid/missing PDF — `PdfEmbedWidget.toDOM` branches on
@@ -327,7 +317,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     expect(broken?.querySelector('button[aria-label="Previous page"]')).toBeNull();
     expect(broken?.querySelector('button[aria-label="Next page"]')).toBeNull();
     expect(broken?.querySelector('button[aria-label="Expand"]')).toBeNull();
-    expect(broken?.querySelector('button[aria-label="More actions"]')).toBeNull();
+    expect(broken?.querySelector('button[aria-label="More actions"]')).not.toBeNull();
     expect(broken?.querySelector('.pdf-viewer__page-canvas')).toBeNull();
     expect(broken?.querySelector('.pdf-viewer__page')).toBeNull();
     expect(broken?.querySelector('.cm-media-resize-handle')).toBeNull();
@@ -426,13 +416,9 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
       // the working-state hover mechanism `renderBroken` never wires up.
       expect(broken?.querySelector('.cm-pdf-controls')).toBeNull();
       const controls = broken?.querySelector('.cm-invalid-embed__controls');
-      expect(controls?.querySelectorAll('button').length).toBe(2);
-      expect(controls?.querySelector('button[aria-label="Remove embed"]')).not.toBeNull();
-      expect(
-        controls?.querySelector('button[aria-label="Edit source"], button[aria-label="Hide source"]')
-      ).not.toBeNull();
+      expect([...controls!.querySelectorAll('button')].map(button => button.getAttribute('aria-label'))).toEqual(['More actions']);
       expect(controls?.querySelector('button[aria-label="Expand"]')).toBeNull();
-      expect(controls?.querySelector('button[aria-label="More actions"]')).toBeNull();
+      expect(controls?.querySelector('button[aria-label="More actions"]')).not.toBeNull();
     } finally {
       pdfjsMock.state.shouldFail = false;
     }
@@ -546,7 +532,7 @@ describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', (
     );
 
     expect(view.dom.textContent).not.toContain(PDF);
-    getEditButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    clickEdit(view);
 
     expect(view.dom.textContent).toContain(PDF);
     expect(getPdfEmbed(view)).not.toBeNull();
@@ -564,11 +550,10 @@ describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', (
     );
 
     expect(view.dom.textContent).not.toContain('![[missing.pdf]]');
-    const edit = view.dom.querySelector<HTMLButtonElement>('.cm-invalid-embed button[aria-label="Edit source"]');
-    edit?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    clickEdit(view);
 
     expect(view.dom.textContent).toContain('![[missing.pdf]]');
-    expect(view.dom.querySelector('.cm-invalid-embed button[aria-label="Hide source"]')).not.toBeNull();
+    expect(view.dom.querySelector('.cm-invalid-embed button[aria-label="More actions"]')).not.toBeNull();
   });
 
   it('regression (2026-09 edit-source flicker fix): reveal/hide toggles never re-fetch an already-loaded PDF document', async () => {
@@ -589,9 +574,9 @@ describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', (
     // document rather than issuing a second/third getDocument() call —
     // that redundant network+parse round trip was the actual root cause
     // of the visible flicker.
-    getEditButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    clickEdit(view);
     await flush();
-    getEditButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    clickEdit(view);
     await flush();
 
     expect(pdfjsMock.state.getDocumentUrls).toEqual(['app://vault/document.pdf']);
@@ -725,11 +710,9 @@ describe('embedLivePreview — PDF embeds, consecutive and mixed-content indepen
     // Editing one embed's own line (revealing its source) never affects
     // the other — same independence contract imageLivePreview.test.ts's
     // own consecutive-image tests already establish for images.
-    const editButtons = view.dom.querySelectorAll<HTMLButtonElement>(
-      '.cm-pdf-embed button[aria-label="Edit source"]'
-    );
-    expect(editButtons.length).toBe(2);
-    editButtons[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const controls = view.dom.querySelectorAll<HTMLElement>('.cm-pdf-embed button[aria-label="More actions"]');
+    expect(controls.length).toBe(2);
+    expect(toggleMediaSource(view, controls[0]!)).toBe(true);
 
     expect(view.dom.textContent).toContain('![[one.pdf]]');
     expect(view.dom.textContent).not.toContain('![[two.pdf]]');
@@ -864,20 +847,19 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
     }
   });
 
-  it('More actions, Expand, and Edit source are floating `.cm-pdf-control` buttons — the exact same visual system ImageWidget’s own controls use, not a PdfViewer-toolbar button', () => {
+  it('More actions and Expand are floating `.cm-pdf-control` buttons — the exact same visual system ImageWidget’s own controls use, not a PdfViewer-toolbar button', () => {
     const view = mountView(
       `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
 
-    const editButton = getEditButton(view);
     const expandButton = view.dom.querySelector<HTMLButtonElement>('.cm-pdf-embed button[aria-label="Expand"]')!;
     const moreActionsButton = view.dom.querySelector<HTMLButtonElement>(
       '.cm-pdf-embed button[aria-label="More actions"]'
     )!;
 
-    for (const button of [editButton, expandButton, moreActionsButton]) {
+    for (const button of [expandButton, moreActionsButton]) {
       expect(button.closest('.cm-pdf-controls')).not.toBeNull();
       expect(button.classList.contains('cm-pdf-control')).toBe(true);
       expect(button.closest('.pdf-viewer__toolbar')).toBeNull();
@@ -1289,7 +1271,6 @@ describe('embedLivePreview — PDF embeds, floating controls sizing with custom 
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
 
-    const editButton = getEditButton(view);
     const expandButton = view.dom.querySelector<HTMLButtonElement>('.cm-pdf-embed button[aria-label="Expand"]')!;
     const moreActionsButton = view.dom.querySelector<HTMLButtonElement>(
       '.cm-pdf-embed button[aria-label="More actions"]'
@@ -1297,10 +1278,10 @@ describe('embedLivePreview — PDF embeds, floating controls sizing with custom 
 
     // Regression test for: floating action controls shrinking from 24px to ~21px
     // when a custom PDF width is applied. The fix is `flex-shrink: 0` on
-    // `.cm-pdf-control` in ImageFloatingControls.css. All three action buttons
+    // `.cm-pdf-control` in ImageFloatingControls.css. Both action buttons
     // must have this class to prevent flex shrinking in the constrained parent
     // (.cm-pdf-controls flex container with limited available width).
-    for (const button of [editButton, expandButton, moreActionsButton]) {
+    for (const button of [expandButton, moreActionsButton]) {
       expect(button.classList.contains('cm-pdf-control')).toBe(true);
       expect(button.closest('.cm-pdf-controls')).not.toBeNull();
     }

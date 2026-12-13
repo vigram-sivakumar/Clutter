@@ -266,10 +266,8 @@ body.cm-pdf-resizing-nesw * {
  * passive nested controls retain their separate unconditional hiding.
  */
 .cm-content[contenteditable='false'] .cm-media-controls:not([data-locked-media-menu='true']),
-.cm-content[contenteditable='false'] .cm-media-control--mutating,
 .cm-content[contenteditable='false'] .cm-pdf-control--menu:not([data-locked-media-menu='true']),
 .cm-content[contenteditable='false'] .cm-media-resize-handle,
-.cm-content[contenteditable='false'] .cm-pdf-control--mutating,
 .cm-content[contenteditable='false'] .cm-note-embed-control--mutating,
 .cm-content[contenteditable='false'] .cm-note-embed-control--menu:not([data-locked-media-menu='true']),
 .cm-content[contenteditable='false'] .cm-code-block-actions:not([data-locked-media-menu='true']),

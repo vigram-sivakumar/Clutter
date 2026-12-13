@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
+import { getImageUiState } from '../image/imageUiState';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -117,6 +118,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
       'Copy path',
       'Download',
       'Move to archive',
+      'Edit source',
       'Remove',
     ]);
 
@@ -126,7 +128,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     const removeIndex = children.findIndex((el) => el.textContent === 'Remove');
     expect(children[removeIndex - 1]?.getAttribute('role')).toBe('separator');
     const rows = children.map((el) => (el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')));
-    expect(rows).toEqual(['Position', 'Left', 'Center', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Move to archive', '---', 'Remove']);
+    expect(rows).toEqual(['Position', 'Left', 'Center', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Move to archive', '---', 'Edit source', '---', 'Remove']);
   });
 
   it('Remove only edits the current note\'s Markdown — never calls onArchiveResource or any other resource action', () => {
@@ -148,6 +150,24 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
 
     expect(onEdit).toHaveBeenCalledWith('Before\n\nAfter');
     expect(onArchiveResource).not.toHaveBeenCalled();
+  });
+
+  it.each(['button', 'pointer'])('retains Expand and reveals/hides the current PDF source via %s', trigger => {
+    const onEdit = vi.fn();
+    render(<MarkdownEditor pageId="pdf-source-menu" markdown={PDF_MD} resolveEmbedImage={declineImage} resolveEmbedPdf={resolvePdf} onEdit={onEdit} />);
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect([...card.querySelectorAll('.cm-pdf-controls button')].map(button => button.getAttribute('aria-label'))).toEqual(['Expand', 'More actions']);
+    if (trigger === 'pointer') fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    else openMoreActionsMenu();
+    fireEvent.click(findMenuItem('Edit source')!);
+    expect(getImageUiState(view.state, 0, PDF_MD.length).revealed).toBe(true);
+    expect(view.state.selection.main.head).toBe(PDF_MD.length);
+    openMoreActionsMenu();
+    fireEvent.click(findMenuItem('Hide source')!);
+    expect(getImageUiState(view.state, 0, PDF_MD.length).revealed).toBe(false);
+    expect(view.state.doc.toString()).toBe(PDF_MD);
+    expect(onEdit).not.toHaveBeenCalled();
   });
 
   it('omits Download when onDownloadPdfResource is not supplied', () => {

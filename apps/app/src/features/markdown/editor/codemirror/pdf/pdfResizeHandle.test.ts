@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -473,12 +474,9 @@ describe('no regression to pagination or PDF controls after a resize', () => {
     drag(getRightHandle(view), 0, 50);
     await flush();
 
-    const editButton = view.dom.querySelector<HTMLButtonElement>(
-      '.cm-pdf-embed button[aria-label="Edit source"], .cm-pdf-embed button[aria-label="Hide source"]'
-    );
-    expect(editButton).not.toBeNull();
-    editButton!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    editButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const menuButton = view.dom.querySelector<HTMLElement>('.cm-pdf-embed button[aria-label="More actions"]')!;
+    expect(menuButton).not.toBeNull();
+    expect(toggleMediaSource(view, menuButton)).toBe(true);
 
     expect(view.dom.querySelector('[data-source-revealed="true"]')).not.toBeNull();
   });

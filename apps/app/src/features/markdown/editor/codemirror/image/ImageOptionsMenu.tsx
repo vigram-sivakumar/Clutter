@@ -8,7 +8,7 @@ import type { ResourceActionHandlers } from '@core/presentation/resourceActions/
 import type { ImageDisplayMode } from './imageUiState';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
-import { REMOVE_BLOCK_ACTION } from '../blockActionItems';
+import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
 
 
 export type ImageOptionsMenuAnchor = BlockMenuAnchor;
@@ -18,6 +18,8 @@ export interface ImageOptionsMenuProps {
   readonly currentMode: ImageDisplayMode;
   readonly currentAlignment: MediaAlignment;
   readonly onClose: () => void;
+  readonly editSourceLabel?: 'Edit source' | 'Hide source';
+  readonly onEditSource?: () => void;
   readonly onSelectMode?: (mode: ImageDisplayMode) => void;
   readonly onSelectAlignment?: (alignment: MediaAlignment) => void;
   /** True when copying the original URL rather than a stored local path. */
@@ -72,7 +74,7 @@ const MODE_ITEMS: ReadonlyArray<{
  * interactions. Presentation actions remain occurrence-only; file actions
  * use the same definitions as asset/viewer menus. */
 export function ImageOptionsMenu({
-  anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment,
+  anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment, editSourceLabel, onEditSource,
   isRemoteReference, onMove, moveSuppressReturnFocusRef, onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder, onRevealInClutter,
 }: ImageOptionsMenuProps) {
   const ownSuppressReturnFocusRef = useRef(false);
@@ -93,9 +95,11 @@ export function ImageOptionsMenu({
     ...(onSelectMode ? MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })) : []),
     ...(onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 && onSelectMode ? { ...item, separatorBefore: true } : item) : []),
     ...fileItems.map((item, index) => index === 0 && (onSelectMode || onSelectAlignment) ? { ...item, separatorBefore: true } : item),
-    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: fileItems.length > 0 || !!onSelectMode || !!onSelectAlignment }] : []),
+    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: fileItems.length > 0 || !!onSelectMode || !!onSelectAlignment }] : []),
+    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: fileItems.length > 0 || !!onSelectMode || !!onSelectAlignment || !!onEditSource }] : []),
   ];
   function handleSelect(id: string) {
+    if (id === 'edit-source') { onEditSource?.(); return; }
     const mode = MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode;
     if (mode) { onSelectMode?.(mode); return; }
     const alignment = MEDIA_ALIGNMENT_ITEMS.find(item => `align-${item.alignment}` === id)?.alignment;

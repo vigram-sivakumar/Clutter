@@ -5,12 +5,12 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { attachMediaContextMenu } from './mediaContextMenu';
 import { liveMediaActionSource } from './mediaPresentationCommit';
 import { focusEditorIfNeeded } from '../editorFocus';
-import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION } from '../blockActionItems';
+import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION, editSourceAction } from '../blockActionItems';
 
 /** Renderer-supplied capabilities. Recovery, source editing and removal
  * remain with their existing occurrence owners. The menu is only a trigger. */
 export interface InvalidEmbedActions {
-  readonly editLabel: string;
+  readonly editLabel: 'Edit source' | 'Hide source';
   readonly onEdit: () => void;
   readonly onRemove: () => void;
   readonly onRetry?: () => void;
@@ -37,7 +37,7 @@ export function bindInvalidEmbedMenu(view: EditorView, container: HTMLElement, t
     if (!available() || !opener || !source || source.widget !== container) return;
     const entries: { item: OverflowMenuItemConfig; run: () => void }[] = [];
     if (actions.onRetry) entries.push({ item: { id: 'retry', label: 'Retry', icon: 'refresh' }, run: actions.onRetry });
-    entries.push({ item: { id: 'edit-source', label: actions.editLabel, icon: 'edit' }, run: actions.onEdit });
+    entries.push({ item: editSourceAction(actions.editLabel), run: actions.onEdit });
     if (actions.onConvert) entries.push({ item: CONVERT_NOTE_EMBED_ACTION, run: actions.onConvert });
     entries.push({ item: { ...REMOVE_BLOCK_ACTION, separatorBefore: entries.length > 0 }, run: actions.onRemove });
     opener({ anchor: trigger, point, items: entries.map(entry => entry.item), select: id => {

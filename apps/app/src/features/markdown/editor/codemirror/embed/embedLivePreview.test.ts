@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -165,22 +167,12 @@ function getImg(view: EditorView): HTMLImageElement | null {
   return view.dom.querySelector('img.tok-image');
 }
 
-function getEditButton(view: EditorView): HTMLButtonElement {
-  const button = view.dom.querySelector<HTMLButtonElement>(
-    '.cm-media-control[aria-label="Edit source"], .cm-media-control[aria-label="Hide source"]'
-  );
-  if (!button) {
-    throw new Error('edit/source control not found');
-  }
-  return button;
-}
-
 function clickEdit(view: EditorView): void {
-  getEditButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(toggleMediaSource(view, view.dom.querySelector<HTMLElement>('.cm-image-container'))).toBe(true);
 }
 
 function getSizeButton(view: EditorView): HTMLButtonElement {
-  const button = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="Image size options"]');
+  const button = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="More actions"]');
   if (!button) {
     throw new Error('size button not found');
   }
@@ -560,10 +552,7 @@ describe('embedLivePreview — remove', () => {
 
   it('deleting a broken (unresolved) embed removes only the Markdown, never touches any resource — no VaultResource exists to touch, by construction', () => {
     const view = mountView(`See:\n![[missing.png]]`, resolverFor({}));
-    const deleteButton = view.dom.querySelector<HTMLButtonElement>('.cm-invalid-embed__control[aria-label="Remove image"]');
-    expect(deleteButton).not.toBeNull();
-
-    deleteButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    removeEmbedAtWidget(view, view.dom.querySelector<HTMLElement>('.cm-invalid-embed')!);
 
     expect(view.state.doc.toString()).toBe('See:');
   });
@@ -586,8 +575,7 @@ describe('embedLivePreview — remove', () => {
     });
     const view = new EditorView({ state, parent });
 
-    const deleteButton = view.dom.querySelector<HTMLButtonElement>('.cm-invalid-embed__control[aria-label="Remove image"]')!;
-    deleteButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    removeEmbedAtWidget(view, view.dom.querySelector<HTMLElement>('.cm-invalid-embed')!);
     expect(view.state.doc.toString()).toBe('See:');
 
     undo(view);
@@ -638,7 +626,7 @@ describe('embedLivePreview — controls: copyUrl threading', () => {
       ],
     });
     const view = new EditorView({ state, parent });
-    const sizeButton = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="Image size options"]')!;
+    const sizeButton = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="More actions"]')!;
 
     sizeButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 

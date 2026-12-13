@@ -138,7 +138,7 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     expect(onRevealInClutter).toHaveBeenCalledWith({ kind: 'page', id: 'page-other' });
   });
 
-  it('lists exactly Turn into WikiLink, then a divider, then Remove', () => {
+  it('lists Edit source and Turn into WikiLink, then a divider, then Remove', () => {
     render(
       <MarkdownEditor
         pageId="test-page"
@@ -156,11 +156,35 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     const labels = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).map(
       (el) => el.textContent
     );
-    expect(labels).toEqual(['Turn into WikiLink', 'Remove']);
+    expect(labels).toEqual(['Edit source', 'Turn into WikiLink', 'Remove']);
 
     const children = Array.from(menu.children);
     const removeIndex = children.findIndex((el) => el.textContent === 'Remove');
     expect(children[removeIndex - 1]?.getAttribute('role')).toBe('separator');
+  });
+
+  it.each(['button', 'pointer'])('reveals and hides the exact resolved note source from %s menu without editing Markdown', trigger => {
+    const markdown = '![[Other Note]]';
+    const onEdit = vi.fn();
+    render(<MarkdownEditor pageId="source-menu" markdown={markdown} onEdit={onEdit}
+      resolveEmbedImage={declineImage} resolveEmbedPdf={declinePdf}
+      resolvePageEmbed={resolverFor({ 'Other Note': { status: 'resolved', pageId: 'page-other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null } })} />);
+    const card = document.querySelector<HTMLElement>('.cm-note-embed')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(card.querySelector('[aria-label="Edit source"]')).toBeNull();
+    expect(card.querySelector('[aria-label="Expand"]')).toBeNull();
+    if (trigger === 'pointer') fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    else openMoreActionsMenu();
+    fireEvent.click(findMenuItem('Edit source')!);
+    expect(view.state.doc.toString()).toBe(markdown);
+    expect(view.state.selection.main.head).toBe(markdown.length);
+    expect(getImageUiState(view.state, 0, markdown.length).revealed).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    openMoreActionsMenu();
+    fireEvent.click(findMenuItem('Hide source')!);
+    expect(getImageUiState(view.state, 0, markdown.length).revealed).toBe(false);
+    expect(view.state.doc.toString()).toBe(markdown);
+    expect(onEdit).not.toHaveBeenCalled();
   });
 
   it('Turn into WikiLink converts ![[Note]] into [[Note]] in the current note, and never opens/navigates to the source note', () => {

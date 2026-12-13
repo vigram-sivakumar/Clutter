@@ -1,8 +1,8 @@
 import { markBlockRange } from '../blockRangeSelection';
-import { EditorSelection } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 
-import { setImageUiState, type ImageUiState } from '../image/imageUiState';
+import type { ImageUiState } from '../image/imageUiState';
+import { toggleMediaSource } from './mediaPresentationCommit';
 import { removeEmbedAtWidget } from './embedRemovalRange';
 import { renderInvalidEmbedCard } from './invalidEmbedCard';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
@@ -73,19 +73,11 @@ export class UnknownEmbedWidget extends WidgetType {
       icon: UNKNOWN_FILE_ICON,
       title: 'Unsupported file',
       source: this.path,
-      removeLabel: 'Remove embed',
       onRemove: () => {
         removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
-      onEdit: () => {
-        const revealing = !this.ui.revealed;
-        view.dispatch({
-          effects: setImageUiState.of({ pos: this.pos, to: this.to, state: { ...this.ui, revealed: revealing } }),
-          selection: revealing ? EditorSelection.cursor(this.to) : undefined,
-          scrollIntoView: revealing,
-        });
-      },
+      onEdit: () => { toggleMediaSource(view, container); },
     });
 
     container.addEventListener('mousedown', (event) => {

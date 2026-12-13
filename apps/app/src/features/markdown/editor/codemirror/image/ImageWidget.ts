@@ -8,12 +8,13 @@ import { loadImageElement } from '@shared/image/loadImageElement';
 import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import { unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { markBlockRange } from '../blockRangeSelection';
-import { EditorSelection, type EditorState } from '@codemirror/state';
+import type { EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
 
 import './ImageWidget.css';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
-import { EDIT_ICON, renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
+import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import {
   findEnclosingImageNode,
   getImageUiState,
@@ -49,11 +50,6 @@ import { completeMediaViewingGesture, trackMediaViewingClick } from '../mediaPre
 // ImageOptionsMenu.tsx's own menu items, which are real React and do use
 // AppIcon). The More actions glyph is shared through embedControlIcons.ts.
 
-// TRASH_ICON/EDIT_ICON now live
-// in `invalidEmbedCard.ts` — TRASH_ICON shared with `PdfEmbedWidget.ts`'s
-// own Delete button (deleting is never media-specific); EDIT_ICON shared
-// with this file's own working-state Edit source button (`makeEditButton`,
-// below) and `PdfEmbedWidget.ts`'s equivalent — same glyph either way.
 
 const IMAGE_ICON =
   '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 9.5V11C14 12.6569 12.6569 14 11 14H5M14 9.5V5C14 3.34315 12.6569 2 11 2H5C3.34315 2 2 3.34315 2 5V11C2 12.6569 3.34315 14 5 14M14 9.5C11.8277 7.87077 8.73272 8.40092 7.2265 10.6603L5 14" stroke="currentColor" stroke-linecap="round"/><path d="M5.66666 6.66675C6.21895 6.66675 6.66666 6.21903 6.66666 5.66675C6.66666 5.11446 6.21895 4.66675 5.66666 4.66675C5.11438 4.66675 4.66666 5.11446 4.66666 5.66675C4.66666 6.21903 5.11438 6.66675 5.66666 6.66675Z" fill="currentColor" stroke-linecap="round"/></svg>';
@@ -180,7 +176,7 @@ export function currentImageSource(state: EditorState, pos: number): CurrentImag
  * own line is `imageUiStateField.update`'s own responsibility
  * (`imageUiState.ts`), not this widget's — this file only ever turns
  * `revealed` on/off in direct response to the edit button's own click.
- * The working state's own floating control is `makeEditButton` (below);
+ * The working state's own floating control is the shared source-reveal menu action;
  * the broken card builds the same toggle inline via `invalidEmbedCard.ts`'s
  * plain `onEdit` callback (`renderBroken`'s own call site) — two small,
  * identical dispatch bodies rather than one shared private method, since
@@ -336,7 +332,7 @@ export class ImageWidget extends WidgetType {
     // exact case it exists to handle. `pos` (`from`, in Lezer's sense —
     // unfortunately named the same as this parameter) never moves for a
     // presentation-only edit, so it stays a safe same-node-identity check
-    // on its own. See `makeEditButton`'s own doc comment for how every
+    // on its own. See the live occurrence range contract for how every
     // *other* piece of this DOM that still needs an accurate `to` reads
     // it live off `container.dataset.nodeTo` instead of a captured field,
     // precisely because this method reuses `dom`/`this` are the ones the
@@ -505,7 +501,6 @@ export class ImageWidget extends WidgetType {
         icon: IMAGE_ICON,
         title: 'Image',
         source: this.alt.trim() || this.url,
-        removeLabel: 'Remove image',
         onRemove: () => {},
         editLabel: 'Edit source',
         onEdit: () => {},
@@ -548,7 +543,7 @@ export class ImageWidget extends WidgetType {
 
     // Live source of truth for this node's own `to`, read by every
     // control whose closure outlives a single `updateDOM` patch — see
-    // `makeEditButton`'s own doc comment for exactly why `this.to` alone
+    // the live occurrence range contract for exactly why `this.to` alone
     // isn't safe to close over here. Kept in sync by `updateDOM` on every
     // presentation-only patch.
     container.dataset.nodeTo = String(this.to);
@@ -569,18 +564,11 @@ export class ImageWidget extends WidgetType {
         point,
       });
     };
-    const sizeButton = createBlockControlButton(MORE_ICON, 'Image size options', () => openMenu());
+    const sizeButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
       () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl }, controls);
     sizeButton.setAttribute('aria-expanded', 'false');
-    // Edit source, then the size/options menu (this construct's own
-    // "More actions" equivalent) last — matching PdfEmbedWidget.ts's
-    // Expand / Edit source / More actions order (image has no separate
-    // Expand button of its own: the image itself, appended after
-    // `controls` below, already is that affordance).
-    const editButton = this.makeEditButton(view, getCurrentTo);
-    editButton.classList.add('cm-media-control--mutating');
-    controls.append(editButton, sizeButton);
+    controls.append(sizeButton);
 
     // The image itself is a clickable UI affordance (opens ImageOverlay),
     // not editable text. A real <button> wrapping the <img> — not
@@ -688,7 +676,7 @@ export class ImageWidget extends WidgetType {
    * `--fill`/`--fit` class) — a mode switch needs no rebuild here at all.
    * `getCurrentTo` is the same live `container.dataset.nodeTo` reader
    * every other control in this file already uses — see
-   * `makeEditButton`'s own doc comment for why a value captured once at
+   * the live occurrence range contract for why a value captured once at
    * construction time isn't safe here.
    */
   private attachResizeHandles(container: HTMLElement, view: EditorView, getCurrentTo: () => number): void {
@@ -920,20 +908,11 @@ export class ImageWidget extends WidgetType {
       onRetry: this.url ? retry : undefined,
       icon: IMAGE_ICON,
       source: this.copyUrl ?? this.url,
-      removeLabel: 'Remove image',
       onRemove: () => {
         removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
-      onEdit: () => {
-        const revealing = !this.ui.revealed;
-        const to = this.to;
-        view.dispatch({
-          effects: setImageUiState.of({ pos: this.pos, to, state: { ...this.ui, revealed: revealing } }),
-          selection: revealing ? EditorSelection.cursor(to) : undefined,
-          scrollIntoView: revealing,
-        });
-      },
+      onEdit: () => { toggleMediaSource(view, container); },
     });
 
     retry();
@@ -1008,49 +987,6 @@ export class ImageWidget extends WidgetType {
       onReady: loaded,
       onFailure: () => {},
     });
-  }
-
-  /**
-   * The working-state floating Edit source control (the broken card
-   * builds its own inline, via `invalidEmbedCard.ts`'s plain `onEdit`
-   * callback — see `renderBroken`'s own call site).
-   *
-   * `getTo` is always `renderWorking`'s own live reader off the
-   * container's own `data-node-to` attribute, never a captured `this.to`
-   * — the button element itself (and its closure, permanently bound to
-   * whichever widget instance created it) survives a presentation-only
-   * `updateDOM` patch, but the *node's* own `to` genuinely shifts
-   * whenever the pipe segment's own text length changes (`{6}` vs `{620}`
-   * vs no segment at all are different lengths), so a closure that
-   * captured `this.to` once at construction time would silently dispatch
-   * against a stale position after such a patch.
-   */
-  private makeEditButton(view: EditorView, getTo: () => number): HTMLButtonElement {
-    return createBlockControlButton(
-      EDIT_ICON,
-      this.ui.revealed ? 'Hide source' : 'Edit source',
-      () => {
-        if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
-        const to = getTo();
-        const ui = getImageUiState(view.state, this.pos, to);
-        const revealing = !ui.revealed;
-        view.dispatch({
-          effects: setImageUiState.of({
-            pos: this.pos,
-            to,
-            state: { ...ui, revealed: revealing },
-          }),
-          // Cursor at the end of the raw Markdown, never a range
-          // selection — the 2026-09-02 UX baseline's explicit "cursor
-          // placed at the end of the Markdown" / "must not be selected
-          // automatically" requirements (items 3). Only set when
-          // revealing: hiding via this same button never needs to move
-          // the caret anywhere.
-          selection: revealing ? EditorSelection.cursor(to) : undefined,
-          scrollIntoView: revealing,
-        });
-      }
-    );
   }
 
 }

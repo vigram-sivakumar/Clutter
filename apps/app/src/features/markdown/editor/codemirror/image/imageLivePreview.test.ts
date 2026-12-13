@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
+import { invalidEmbedMenuOpener } from '../mediaPresentation/invalidEmbedMenu';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -141,6 +144,7 @@ function mountView(
     selection: { anchor },
     extensions: [
       history(),
+      invalidEmbedMenuOpener.of(() => {}),
       markdownLanguageExtension(),
       inlineLivePreviewRegion(createInlineLivePreviewParticipants(noResolvers)),
       imageLivePreview(
@@ -193,34 +197,16 @@ function getImageButton(view: EditorView): HTMLButtonElement {
 
 /** The size button that opens ImageOptionsMenu — see ImageWidget.ts's own comment for why it no longer toggles width itself. */
 function getSizeButton(view: EditorView): HTMLButtonElement {
-  const button = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="Image size options"]');
+  const button = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="More actions"]');
   if (!button) {
     throw new Error('size button not found');
   }
   return button;
 }
 
-/**
- * `aria-label` distinguishes the edit button ("Edit source"/"Hide source")
- * from the size button ("Image size options"). Matches either the working-
- * state control (`.cm-media-control`, `ImageWidget.ts`'s `renderWorking`)
- * or the broken-state one (`.cm-invalid-embed__control`, the shared
- * `invalidEmbedCard.ts` component `renderBroken` uses instead) — same
- * either-state selector `embedLivePreview.pdf.test.ts`'s own `getEditButton`
- * already uses for the PDF-embed counterpart.
- */
-function getEditButton(view: EditorView): HTMLButtonElement {
-  const button = view.dom.querySelector<HTMLButtonElement>(
-    '.cm-media-control[aria-label="Edit source"], .cm-media-control[aria-label="Hide source"], .cm-invalid-embed__control[aria-label="Edit source"], .cm-invalid-embed__control[aria-label="Hide source"]'
-  );
-  if (!button) {
-    throw new Error('edit/source control not found');
-  }
-  return button;
-}
-
+/** Exercise the actual occurrence command; root integration tests exercise the menu. */
 function clickEdit(view: EditorView): void {
-  getEditButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(toggleMediaSource(view, view.dom.querySelector<HTMLElement>('.cm-image-container, .cm-invalid-embed'))).toBe(true);
 }
 
 const IMAGE_MD = '![Mountain view](https://example.com/mountain.jpg)';
@@ -627,10 +613,7 @@ describe('Edit source: presentation mode (Fit/Fill) must be preserved', () => {
     const imgBefore = getImg(view);
 
     // Click Edit Source - capture state right before dispatch
-    const editButton = getEditButton(view);
-
-    // Dispatch the click
-    editButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    clickEdit(view);
     settleAllProbes();
 
     // After Edit Source
@@ -1168,8 +1151,7 @@ describe('Image composition / nesting', () => {
     expect(view.state.doc.toString()).toContain('**X![Mountain view]');
 
     // The image's own Edit button still works in this state.
-    const editButton = view.dom.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="Edit source"]')!;
-    editButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    clickEdit(view);
     expect(view.dom.textContent).toContain('![Mountain view](https://example.com/mountain.jpg)');
   });
 });
@@ -1493,14 +1475,6 @@ describe('Image size menu — initial (closed) state', () => {
  * therefore never has an `<img>` to fail loading) in the first place.
  */
 describe('Broken image fallback', () => {
-  function getDeleteButton(view: EditorView): HTMLButtonElement {
-    const button = view.dom.querySelector<HTMLButtonElement>('.cm-invalid-embed__control[aria-label="Remove image"]');
-    if (!button) {
-      throw new Error('delete control not found');
-    }
-    return button;
-  }
-
   it('invalidEmbedCard.css: .cm-invalid-embed fills the available width, minus a deliberate 1px caret-overflow reserve', () => {
     // Not a literal 100% — see this rule's own doc comment in
     // invalidEmbedCard.css: at width:100% the container left zero slack for
@@ -1549,16 +1523,11 @@ describe('Broken image fallback', () => {
     );
   });
 
-  it('shows hover controls with ONLY Edit source + Delete — no size button', () => {
+  it('shows only the shared recovery menu trigger', () => {
     const view = mountView(IMAGE_MD);
     getImg(view)!.dispatchEvent(new Event('error'));
 
-    expect(view.dom.querySelector('.cm-invalid-embed__control[aria-label="Edit source"]')).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__control[aria-label="Remove image"]')).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__control[aria-label="Image size options"]')).toBeNull();
-    // Exactly two controls — guards against a future addition silently
-    // reintroducing a size/options affordance for a broken image.
-    expect(view.dom.querySelectorAll('.cm-invalid-embed__controls .cm-invalid-embed__control').length).toBe(2);
+    expect([...view.dom.querySelectorAll('.cm-invalid-embed__controls button')].map(button => button.getAttribute('aria-label'))).toEqual(['More actions']);
   });
 
   it('never opens the image overlay — no image button/click-to-open wiring exists in the broken state', () => {
@@ -1599,7 +1568,7 @@ describe('Broken image fallback', () => {
     const view = mountView(`See: ${IMAGE_MD} after`);
     getImg(view)!.dispatchEvent(new Event('error'));
 
-    getDeleteButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    removeEmbedAtWidget(view, view.dom.querySelector<HTMLElement>('.cm-invalid-embed')!);
 
     expect(view.state.doc.toString()).toBe('See:  after');
     expect(view.dom.querySelector('.cm-invalid-embed__content')).toBeNull();

@@ -1002,7 +1002,7 @@ describe('MarkdownEditor: image overlay', () => {
       />
     );
     const sizeButton = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
 
     fireEvent.mouseDown(sizeButton);
@@ -1010,11 +1010,9 @@ describe('MarkdownEditor: image overlay', () => {
 
     expect(onOpenImageOverlay).not.toHaveBeenCalled();
 
-    const editButton = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Edit source"]'
-    )!;
-    fireEvent.mouseDown(editButton);
-    fireEvent.click(editButton);
+    const editItem = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Edit source')!;
+    expect(editItem).toBeDefined();
+    fireEvent.click(editItem);
 
     expect(onOpenImageOverlay).not.toHaveBeenCalled();
   });
@@ -1144,7 +1142,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
 
   function openSizeMenu() {
     const sizeButton = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
     fireEvent.mouseDown(sizeButton);
     fireEvent.click(sizeButton);
@@ -1191,7 +1189,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     const { rerender } = render(<MarkdownEditor {...props} presentationRevision={1} />);
     const card = document.querySelector<HTMLElement>('.cm-image-container')!;
     const controls = card.querySelector<HTMLElement>('.cm-media-controls')!;
-    const button = controls.querySelector<HTMLButtonElement>('button[aria-label="Image size options"]')!;
+    const button = controls.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!;
     expect(controls.dataset.lockedMediaMenu).toBe('true');
     fireEvent.click(button);
     const item = findMenuItem('Copy image')!;
@@ -1244,13 +1242,13 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     // that mutation, not a swap, is what happens.
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     const buttonBeforeOpen = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
 
     openSizeMenu();
 
     const buttonAfterOpen = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
     expect(buttonAfterOpen).toBe(buttonBeforeOpen);
     expect(buttonAfterOpen.isConnected).toBe(true);
@@ -1265,12 +1263,12 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
     const button = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
 
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(document.querySelector('.cm-media-control[aria-label="Image size options"]')).toBe(button);
+    expect(document.querySelector('.cm-media-control[aria-label="More actions"]')).toBe(button);
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.classList.contains('cm-media-control--active')).toBe(false);
     expect(button.closest('.cm-image-container')?.getAttribute('data-menu-open')).toBe('false');
@@ -1309,14 +1307,14 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     expect(onEdit).toHaveBeenCalledWith('Before\n\nAfter');
   });
 
-  it('places Edit source before the size/options button, matching PdfEmbedWidget\'s Expand/Edit source/More actions order', () => {
+  it('uses only More actions for working images', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
 
     const controls = document.querySelector('.cm-media-controls')!;
     const buttonLabels = Array.from(controls.querySelectorAll('button')).map((button) =>
       button.getAttribute('aria-label')
     );
-    expect(buttonLabels).toEqual(['Edit source', 'Image size options']);
+    expect(buttonLabels).toEqual(['More actions']);
   });
 
   it('Download is always present, unlike the capability-gated Set as cover image', () => {
@@ -1478,7 +1476,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
 describe('MarkdownEditor: Fit/Fill toggle never corrupts imageUiState position mapping', () => {
   function openSizeMenu() {
     const sizeButton = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
     fireEvent.mouseDown(sizeButton);
     fireEvent.click(sizeButton);
@@ -1866,9 +1864,8 @@ describe('MarkdownEditor: broken image fallback', () => {
       'https://example.com/mountain.jpg'
     );
 
-    expect(document.querySelector('.cm-invalid-embed__control[aria-label="Edit source"]')).not.toBeNull();
-    expect(document.querySelector('.cm-invalid-embed__control[aria-label="Remove image"]')).not.toBeNull();
-    expect(document.querySelector('.cm-media-control[aria-label="Image size options"]')).toBeNull();
+    expect([...document.querySelectorAll('.cm-invalid-embed__controls button')].map(button => button.getAttribute('aria-label'))).toEqual(['More actions']);
+    expect(document.querySelector('.cm-media-control[aria-label="More actions"]')).toBeNull();
   });
 
   it('shares recovery actions between the invalid image button and pointer menu, then retries through the detached loader', () => {
@@ -1900,11 +1897,10 @@ describe('MarkdownEditor: broken image fallback', () => {
     renderWithLoadedImage(IMAGE_MD);
     fireEvent.error(document.querySelector('img.tok-image')!);
 
-    const deleteButton = document.querySelector<HTMLButtonElement>(
-      '.cm-invalid-embed__control[aria-label="Remove image"]'
-    )!;
-    fireEvent.mouseDown(deleteButton);
-    fireEvent.click(deleteButton);
+    fireEvent.click(document.querySelector('.cm-invalid-embed__control[aria-label="More actions"]')!);
+    const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Remove')!;
+    expect(remove).toBeDefined();
+    fireEvent.click(remove);
 
     expect(document.querySelector('.cm-invalid-embed__content')).toBeNull();
   });
@@ -2076,7 +2072,7 @@ describe('MarkdownEditor: fold-state persistence (ADR-033)', () => {
 describe('MarkdownEditor: image options menu — Position', () => {
   function openMenu() {
     const sizeButton = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
     fireEvent.mouseDown(sizeButton);
     fireEvent.click(sizeButton);
@@ -2183,7 +2179,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
 
   function openMenu() {
     const sizeButton = document.querySelector<HTMLButtonElement>(
-      '.cm-media-control[aria-label="Image size options"]'
+      '.cm-media-control[aria-label="More actions"]'
     )!;
     fireEvent.mouseDown(sizeButton);
     fireEvent.click(sizeButton);

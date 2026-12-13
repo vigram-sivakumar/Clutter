@@ -73,7 +73,7 @@ import {
 import { resolveFileExtension } from './codemirror/fencedCode/fencedCodeFileExtension';
 import { formatCode, resolveFormatterParser } from './codemirror/fencedCode/codeFormatting';
 import { getImageUiState, setImageUiState, type ImageDisplayMode } from './codemirror/image/imageUiState';
-import { commitMediaPresentation, liveMediaActionSource, commitNoteEmbedToWikiLink } from './codemirror/mediaPresentation/mediaPresentationCommit';
+import { commitMediaPresentation, liveMediaActionSource, commitNoteEmbedToWikiLink, toggleMediaSource } from './codemirror/mediaPresentation/mediaPresentationCommit';
 import { commitFencedCodeEdit, liveFencedCodeActionSource, commitFencedCodeRemoval } from './codemirror/fencedCode/fencedCodeActionCommit';
 import {
   getImagePresentation,
@@ -522,6 +522,18 @@ export const MarkdownEditor = forwardRef<
   });
   const onOpenInvalidMenuRef = useRef((request: InvalidEmbedMenuRequest) =>
     openBlockMenu({ kind: 'invalid', request, anchor: blockAnchor(request.anchor, request.point) }));
+  const editSourceMenuLabel = (request: typeof imageMenu | typeof pdfMenu | typeof noteEmbedMenu): 'Edit source' | 'Hide source' | undefined => {
+    const view = viewRef.current;
+    if (!request || !view || readOnlyRef.current || view.state.readOnly || !mayAccessMedia(request)) return undefined;
+    const live = liveMediaActionSource(view, request.anchor.current);
+    if (!live || live.from !== request.pos || live.to !== request.to) return undefined;
+    return getImageUiState(view.state, live.from, live.to).revealed ? 'Hide source' : 'Edit source';
+  };
+  const handleEditMediaSource = (request: typeof imageMenu | typeof pdfMenu | typeof noteEmbedMenu) => {
+    const view = viewRef.current;
+    if (!view || !request || blockMenuRef.current !== request || !editSourceMenuLabel(request)) return;
+    if (toggleMediaSource(view, request.anchor.current)) focusEditorIfNeeded(view);
+  };
   const closeImageMenu = () => closeBlockMenu('image');
   const closePdfMenu = () => closeBlockMenu('pdf');
   const closeNoteEmbedMenu = () => closeBlockMenu('note');
@@ -1885,6 +1897,8 @@ export const MarkdownEditor = forwardRef<
         currentMode={imageMenuCurrentMode}
         currentAlignment={imageMenuCurrentAlignment}
         onClose={closeImageMenu}
+        editSourceLabel={editSourceMenuLabel(imageMenu)}
+        onEditSource={editSourceMenuLabel(imageMenu) ? () => handleEditMediaSource(imageMenu) : undefined}
         onSelectMode={readOnly ? undefined : handleSelectImageDisplayMode}
         onSelectAlignment={readOnly ? undefined : handleSelectImageAlignment}
         isRemoteReference={imageMenu?.copyUrl === undefined}
@@ -1904,6 +1918,8 @@ export const MarkdownEditor = forwardRef<
         anchor={pdfMenu && mayAccessMedia(pdfMenu) ? pdfMenu.anchor : null}
         resourceId={pdfMenu?.resourceId ?? null}
         onClose={closePdfMenu}
+        editSourceLabel={editSourceMenuLabel(pdfMenu)}
+        onEditSource={editSourceMenuLabel(pdfMenu) ? () => handleEditMediaSource(pdfMenu) : undefined}
         onRemoveEmbed={readOnly ? undefined : handleRemovePdfEmbed}
         currentAlignment={pdfMenuCurrentAlignment}
         onSelectAlignment={readOnly ? undefined : handleSelectPdfAlignment}
@@ -1919,6 +1935,8 @@ export const MarkdownEditor = forwardRef<
       <NoteEmbedMoreActions
         anchor={noteEmbedMenu && mayAccessMedia(noteEmbedMenu) ? noteEmbedMenu.anchor : null}
         onClose={closeNoteEmbedMenu}
+        editSourceLabel={editSourceMenuLabel(noteEmbedMenu)}
+        onEditSource={editSourceMenuLabel(noteEmbedMenu) ? () => handleEditMediaSource(noteEmbedMenu) : undefined}
         onRevealInFinder={onRevealPageInFinder ? () => revealNoteLocation(onRevealPageInFinder) : undefined}
         onRevealInClutter={canRevealLocation('page', noteEmbedMenu?.pageId)
           ? () => revealNoteLocation(id => onRevealInClutter?.({ kind: 'page', id })) : undefined}

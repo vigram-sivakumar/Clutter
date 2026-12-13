@@ -5,7 +5,6 @@ import { createBlockControlButton } from '../mediaPresentation/createBlockContro
 import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
-import { EditorSelection } from '@codemirror/state';
 import { EditorView, WidgetType } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
 
@@ -16,15 +15,13 @@ import { resumeNestedPresentation } from '../highlight/refreshEditorPresentation
 import { CARET_DOWN_ICON, CARET_RIGHT_ICON } from '../fold/FoldToggleWidget';
 import { setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { selectEmbedObject } from './embedObjectSelection';
-import { EXPAND_ICON, MORE_ICON } from '../mediaPresentation/embedControlIcons';
+import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import {
-  EDIT_ICON,
-  TRASH_ICON,
   renderInvalidEmbedCard,
   appendInvalidEmbedMenu,
 } from '../mediaPresentation/invalidEmbedCard';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
-import { commitNoteEmbedToWikiLink } from '../mediaPresentation/mediaPresentationCommit';
+import { commitNoteEmbedToWikiLink, toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
 import type { PageEmbedResolution } from '../../../render/blocks/pageEmbedResolution';
 import { systemIconSvg } from '@shared/icon/systemIconSvg';
@@ -513,30 +510,6 @@ export class NoteEmbedWidget extends WidgetType {
     controls.classList.add('cm-note-embed__controls');
     controls.contentEditable = 'false';
 
-    const expandButton = createBlockControlButton(EXPAND_ICON, 'Expand', () => {
-      this.openSource(resolution.pageId);
-    });
-    // Temporarily hidden (product decision): still built and appended so it can be shown again by
-    // removing these two lines. `display: none` also takes it out of the tab order and a11y tree.
-    expandButton.hidden = true;
-    expandButton.style.display = 'none';
-    const editButton = createBlockControlButton(
-      EDIT_ICON,
-      this.ui.revealed ? 'Hide source' : 'Edit source',
-      () => {
-        if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
-        const revealing = !this.ui.revealed;
-        view.dispatch({
-          effects: setImageUiState.of({
-            pos: this.pos,
-            to: this.to,
-            state: { ...this.ui, revealed: revealing },
-          }),
-          selection: revealing ? EditorSelection.cursor(this.to) : undefined,
-          scrollIntoView: revealing,
-        });
-      }
-    );
     const openMenu = (point?: MenuPoint) => {
       this.getOnOpenNoteEmbedMenu()?.({
         anchor: moreActionsButton,
@@ -549,11 +522,6 @@ export class NoteEmbedWidget extends WidgetType {
     const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: this.to }),
       () => !!this.getOnOpenNoteEmbedMenu(), openMenu, { kind: 'note', pageId: resolution.pageId }, moreActionsButton);
-    // `--mutating` distinguishes the two content-changing controls (Edit
-    // source reveals editable raw Markdown; More actions includes Turn
-    // into WikiLink/Remove) from Expand (pure navigation, opens the real
-    // source note) — see this class's own doc comment, requirement 6.
-    editButton.classList.add('cm-note-embed-control--mutating');
     moreActionsButton.classList.add('cm-note-embed-control--menu');
 
     const content = document.createElement('div');
@@ -709,10 +677,7 @@ export class NoteEmbedWidget extends WidgetType {
       );
     });
 
-    // Expand, then Edit source, then More actions — unchanged order,
-    // matching `PdfEmbedWidget.ts`'s own corrected control order.
-    // Collapse/expand is no longer part of this row — see above.
-    controls.append(expandButton, editButton, moreActionsButton);
+    controls.append(moreActionsButton);
 
     // The fold toggle is `header`'s own first child — the same
     // "belongs at the very start of the construct it owns" position
@@ -820,12 +785,8 @@ export class NoteEmbedWidget extends WidgetType {
       const controls = document.createElement('div');
       controls.className = 'cm-note-embed__controls cm-note-embed-control--mutating';
       const onRemove = () => removeEmbedAtWidget(view, container);
-      const onEdit = () => this.toggleMissingSource(view);
+      const onEdit = () => { toggleMediaSource(view, container); };
       const editLabel = this.ui.revealed ? 'Hide source' : 'Edit source';
-      controls.append(
-        createBlockControlButton(TRASH_ICON, 'Remove embed', onRemove),
-        createBlockControlButton(EDIT_ICON, editLabel, onEdit),
-      );
       appendInvalidEmbedMenu(controls, container, view, {
         editLabel, onEdit, onRemove,
         onConvert: () => commitNoteEmbedToWikiLink(view, container),
@@ -845,16 +806,6 @@ export class NoteEmbedWidget extends WidgetType {
     return container;
   }
 
-  private toggleMissingSource(view: EditorView): void {
-    if (view.state.readOnly) return;
-    const revealing = !this.ui.revealed;
-    view.dispatch({
-      effects: setImageUiState.of({ pos: this.pos, to: this.to, state: { ...this.ui, revealed: revealing } }),
-      selection: revealing ? EditorSelection.cursor(this.to) : undefined,
-      scrollIntoView: revealing,
-    });
-  }
-
   private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
     container.dataset.invalidNoteEmbed = 'true';
     renderInvalidEmbedCard(container, {
@@ -867,23 +818,11 @@ export class NoteEmbedWidget extends WidgetType {
           ? 'Embed depth limit reached'
           : 'Note not found',
       source: this.path,
-      removeLabel: 'Remove embed',
       onRemove: () => {
         removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
-      onEdit: () => {
-        const revealing = !this.ui.revealed;
-        view.dispatch({
-          effects: setImageUiState.of({
-            pos: this.pos,
-            to: this.to,
-            state: { ...this.ui, revealed: revealing },
-          }),
-          selection: revealing ? EditorSelection.cursor(this.to) : undefined,
-          scrollIntoView: revealing,
-        });
-      },
+      onEdit: () => { toggleMediaSource(view, container); },
     });
 
     container.addEventListener('mousedown', (event) => {

@@ -7,7 +7,7 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
-import { REMOVE_BLOCK_ACTION } from '../blockActionItems';
+import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 export type PdfEmbedMoreActionsAnchor = BlockMenuAnchor;
@@ -17,6 +17,8 @@ export interface PdfEmbedMoreActionsProps {
   readonly anchor: PdfEmbedMoreActionsAnchor | null;
   readonly resourceId: string | null;
   readonly onClose: () => void;
+  readonly editSourceLabel?: 'Edit source' | 'Hide source';
+  readonly onEditSource?: () => void;
   /**
    * Embed-level: removes this embed's own `![[...]]` Markdown from the
    * current note only — never the underlying resource. Deliberately a
@@ -85,6 +87,7 @@ export function PdfEmbedMoreActions({
   anchor,
   resourceId,
   onClose,
+  editSourceLabel, onEditSource,
   onRemoveEmbed,
   currentAlignment,
   onSelectAlignment,
@@ -112,12 +115,14 @@ export function PdfEmbedMoreActions({
     // by `separatorBefore`, not merely by ordering. See
     // `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive
     // product rule this separation enforces.
-    ...(onRemoveEmbed ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: positionItems.length + resourceItems.length > 0 }] : []),
+    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: positionItems.length + resourceItems.length > 0 }] : []),
+    ...(onRemoveEmbed ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: positionItems.length + resourceItems.length > 0 || !!onEditSource }] : []),
   ];
   const ownSuppressReturnFocusRef = useRef(false);
   const suppressReturnFocusRef = moveSuppressReturnFocusRef ?? ownSuppressReturnFocusRef;
 
   function handleSelect(id: string) {
+    if (id === 'edit-source') { onEditSource?.(); return; }
     // Embed-level — never needs `resourceId`, since it only ever edits
     // this note's own Markdown text.
     if (id === 'remove-embed') {

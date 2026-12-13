@@ -2,7 +2,7 @@ import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
 import { markBlockRange } from '../blockRangeSelection';
-import { EditorSelection, type EditorState } from '@codemirror/state';
+import type { EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
@@ -25,7 +25,8 @@ import { computeFitScale } from '@features/pdf/pdfZoom';
 
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { getImageUiState, setImageUiState, type ImageUiState } from '../image/imageUiState';
-import { EDIT_ICON, renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
+import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
+import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { EXPAND_ICON, MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import type { PdfDocumentCache } from './pdfDocumentCache';
 import { applyMediaAlignment, applyMediaWidth, disconnectMediaWidthObserver, type ResizeObserverHolder } from '../mediaPresentation/mediaLayoutStyle';
@@ -83,7 +84,7 @@ export interface OpenPdfMenuParams {
    * item (embed-level, never touching the source resource) needs to
    * compute its removal range via `computeEmbedRemovalRange`. Safe to
    * capture once (unlike `to`): confirmed by `ImageWidget.ts`'s
-   * `makeEditButton` doc comment that a node's own `from` never shifts
+   * live occurrence range contract that a node's own `from` never shifts
    * under a presentation-only patch, only `to` can.
    */
   readonly pos: number;
@@ -314,14 +315,11 @@ export class PdfEmbedWidget extends WidgetType {
       onRetry: this.url ? retry : undefined,
       icon: BROKEN_PDF_ICON,
       source: this.path,
-      removeLabel: 'Remove embed',
       onRemove: () => {
         removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
-      onEdit: () => {
-        this.toggleRevealed(view, () => this.to);
-      },
+      onEdit: () => { toggleMediaSource(view, container); },
     });
 
     container.addEventListener('mousedown', (event) => {
@@ -375,8 +373,8 @@ export class PdfEmbedWidget extends WidgetType {
     applyMediaAlignment(container, this.presentation.alignment);
     applyMediaWidth(container, null, this.presentation.width, view, this.widthObserver);
 
-    // See `ImageWidget.ts`'s own `makeEditButton` doc comment — the same
-    // live-`to` reasoning applies here (`toggleRevealed`).
+    // See `ImageWidget.ts`'s own live occurrence range contract — the same
+    // live-`to` reasoning applies here .
     container.dataset.nodeTo = String(this.to);
     const getCurrentTo = () => Number(container.dataset.nodeTo);
 
@@ -426,15 +424,8 @@ export class PdfEmbedWidget extends WidgetType {
     const expandButton = createBlockControlButton(EXPAND_ICON, 'Expand', () => {
       this.getOnPdfEmbedClick()?.(this.path);
     }, PDF_CONTROL_OPTIONS);
-    const editButton = this.makeEditButton(view, getCurrentTo);
-    // Edit source is always mutating. More actions may instead expose
-    // safe location/export capabilities through the shared locked grant.
-    editButton.classList.add('cm-pdf-control--mutating');
     moreActionsButton.classList.add('cm-pdf-control--menu');
-    // Expand, then Edit source, then More actions last (far right) — the
-    // two direct content-manipulation actions read left-to-right before
-    // the catch-all overflow menu.
-    actionsGroup.append(expandButton, editButton, moreActionsButton);
+    actionsGroup.append(expandButton, moreActionsButton);
 
     controlsRow.append(titleSpan, actionsGroup);
 
@@ -740,36 +731,6 @@ export class PdfEmbedWidget extends WidgetType {
       try { teardown?.(); }
       finally { cancelMediaResize(dom); }
     }
-  }
-
-  /** Shared dispatch behind the working-state Edit/Hide source control — same reveal-toggle contract `ImageWidget.ts`'s own Edit source establishes (the broken card builds this itself, inline, via `invalidEmbedCard.ts`'s plain `onEdit` callback — see `renderBroken`'s own call site). */
-  private toggleRevealed(view: EditorView, getTo: () => number): void {
-    if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
-    const to = getTo();
-    const ui = getImageUiState(view.state, this.pos, to);
-    const revealing = !ui.revealed;
-    view.dispatch({
-      effects: setImageUiState.of({
-        pos: this.pos,
-        to,
-        state: { ...ui, revealed: revealing },
-      }),
-      selection: revealing ? EditorSelection.cursor(to) : undefined,
-      scrollIntoView: revealing,
-    });
-  }
-
-  /**
-   * The working-state floating Edit source control — `renderWorking`'s
-   * own live `container.dataset.nodeTo` reader is always passed as
-   * `getTo`, since the node's own `to` can shift under a presentation-
-   * only `updateDOM` patch (see `ImageWidget.ts`'s equivalent doc comment
-   * for the full account of why a captured `this.to` isn't safe there).
-   */
-  private makeEditButton(view: EditorView, getTo: () => number): HTMLButtonElement {
-    return createBlockControlButton(EDIT_ICON, this.ui.revealed ? 'Hide source' : 'Edit source', () =>
-      this.toggleRevealed(view, getTo), PDF_CONTROL_OPTIONS
-    );
   }
 
   /**

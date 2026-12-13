@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION } from '../blockActionItems';
+import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION, editSourceAction } from '../blockActionItems';
 import { buildMenuFromDefinitions } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { REVEAL_IN_CLUTTER, revealInFinder } from '@core/presentation/resourceActions/resourceActionDefinitions';
 
@@ -14,6 +14,8 @@ export interface NoteEmbedMoreActionsProps {
   /** Bridges `NoteEmbedWidget.ts`'s raw CM6 DOM trigger button into `Overlay`'s `anchorRef` contract — same shape/reasoning as `ImageOptionsMenu`'s own `anchor` prop/`PdfEmbedMoreActions`'s own `anchor` prop. `null` when no note embed's More actions is currently open. */
   readonly anchor: NoteEmbedMoreActionsAnchor | null;
   readonly onClose: () => void;
+  readonly editSourceLabel?: 'Edit source' | 'Hide source';
+  readonly onEditSource?: () => void;
   readonly onRevealInFinder?: () => void;
   readonly onRevealInClutter?: () => void;
   /** Converts this embed's `![[Note]]` into a plain `[[Note]]` WikiLink in the current note only — never touches the source note. */
@@ -39,6 +41,7 @@ export interface NoteEmbedMoreActionsProps {
 export function NoteEmbedMoreActions({
   anchor,
   onClose,
+  editSourceLabel, onEditSource,
   onTurnIntoWikiLink,
   onRemove,
   onRevealInFinder,
@@ -51,12 +54,15 @@ export function NoteEmbedMoreActions({
   ], { executable: onRevealInClutter ? ['reveal-in-clutter'] : [] }, 'overlay');
   const items: OverflowMenuItemConfig[] = [
     ...locationItems,
-    ...(onTurnIntoWikiLink ? [{ ...CONVERT_NOTE_EMBED_ACTION, separatorBefore: locationItems.length > 0 }] : []),
-    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: !!onTurnIntoWikiLink || locationItems.length > 0 }] : []),
+    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: locationItems.length > 0 }] : []),
+    ...(onTurnIntoWikiLink ? [{ ...CONVERT_NOTE_EMBED_ACTION, separatorBefore: !onEditSource && locationItems.length > 0 }] : []),
+    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: !!onEditSource || !!onTurnIntoWikiLink || locationItems.length > 0 }] : []),
   ];
 
   function handleSelect(id: string) {
-    if (id === 'reveal-in-clutter') {
+    if (id === 'edit-source') {
+      onEditSource?.();
+    } else if (id === 'reveal-in-clutter') {
       onRevealInClutter?.();
     } else if (id === 'reveal-in-finder') {
       onRevealInFinder?.();
