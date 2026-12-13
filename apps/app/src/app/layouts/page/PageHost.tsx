@@ -934,7 +934,7 @@ export function PageHost({
       toast.fail('Couldn’t copy the image');
       return;
     }
-    coverImageActions.copyImage(resource.path.slice(vault.root.length + 1));
+    coverImageActions.copyImage(VaultPath.relativeTo(resource.path, vault.root));
   } : undefined;
   const saveImageToVaultFromEditor = coverImageActions
     ? (url: string): void => coverImageActions.saveToVault(url)
