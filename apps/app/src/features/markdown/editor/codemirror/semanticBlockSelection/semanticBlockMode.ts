@@ -84,23 +84,26 @@ function revealSemanticHead(view: EditorView): void {
  * position without text focus; existing root caret admission repairs
  * it on deliberate re-entry. */
 export function dismissMediaSourceEditing(view: EditorView): boolean {
+  const before = view.state;
+  const source = !before.readOnly && before.facet(EditorView.editable)
+    ? revealedMediaSourceAtSelection(before) : null;
+  if (!source) return false;
+  // Blur may synchronously flush/reconfigure the view. Plan against its
+  // live state afterwards, not a transaction from the retired state.
+  if (view.root.activeElement === view.contentDOM) view.contentDOM.blur();
   const state = view.state;
-  const { main } = state.selection;
-  const source = !state.readOnly && state.facet(EditorView.editable)
-    ? revealedMediaSourceAtSelection(state) : null;
-  if (source) {
-    const tr = state.update({
-      effects: [setImageUiState.of({ pos: source.from, to: source.to, state: { ...source.ui, revealed: false } }), setSemanticBlockMode.of(false)],
-      selection: EditorSelection.cursor(main.head),
-      annotations: Transaction.addToHistory.of(false),
-      userEvent: 'select.mediaSource.dismiss',
-      scrollIntoView: false,
-    });
-    if (view.root.activeElement === view.contentDOM) view.contentDOM.blur();
-    if (view.state === state) view.dispatch(tr);
-    return true;
-  }
-  return false;
+  if (state.doc !== before.doc || !state.selection.eq(before.selection) ||
+      state.readOnly || !state.facet(EditorView.editable) || view.composing) return true;
+  const current = revealedMediaSourceAtSelection(state);
+  if (!current || current.from !== source.from || current.to !== source.to) return true;
+  view.dispatch({
+    effects: [setImageUiState.of({ pos: current.from, to: current.to, state: { ...current.ui, revealed: false } }), setSemanticBlockMode.of(false)],
+    selection: EditorSelection.cursor(state.selection.main.head),
+    annotations: Transaction.addToHistory.of(false),
+    userEvent: 'select.mediaSource.dismiss',
+    scrollIntoView: false,
+  });
+  return true;
 }
 
 /** Ordinary Escape intentionally enters block selection. */

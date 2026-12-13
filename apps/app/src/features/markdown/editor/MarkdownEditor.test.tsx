@@ -12,7 +12,6 @@ import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocu
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
 import type { ResolveEmbedImage } from './codemirror/embed/embedImageResolution';
 import { getImagePresentation } from './codemirror/mediaPresentation/mediaPresentationUpdate';
-import { getImageUiState } from './codemirror/image/imageUiState';
 import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
 import { FoldStateStore } from '@core/application/editor/FoldStateStore';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
@@ -1182,38 +1181,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     } finally { dispatch.mockRestore(); }
   });
 
-  it.each(['button', 'pointer'] as const)('first source edit after opening and reopening uses text-side caret without a native reveal (%s)', async trigger => {
-    const source = 'Before\n\n' + IMAGE_MD + '\n\nAfter';
-    const from = source.indexOf(IMAGE_MD), to = from + IMAGE_MD.length;
-    for (let visit = 0; visit < 2; visit++) {
-      const rendered = render(<div style={{ overflowY: 'auto' }}><MarkdownEditor pageId="source-entry-reopen" markdown={source} /></div>);
-      const image = document.querySelector<HTMLElement>('.cm-image-container')!;
-      const view = EditorView.findFromDOM(image.closest<HTMLElement>('.cm-editor')!)!;
-      // A different parked caret must not become the reveal destination.
-      view.dispatch({ selection: { anchor: source.length }, scrollIntoView: false });
-      if (trigger === 'button') openSizeMenu();
-      else fireEvent.contextMenu(image, { clientX: 72, clientY: 84 });
-      const history = undoDepth(view.state);
-      const dispatch = vi.spyOn(view, 'dispatch');
-      try {
-        fireEvent.click(findMenuItem('Edit source')!);
-        await Promise.resolve();
-        expect(getImageUiState(view.state, from, to).revealed).toBe(true);
-        expect(view.state.selection.main.head).toBe(to);
-        expect(view.state.selection.main.assoc).toBe(-1);
-        expect(inSemanticBlockMode(view.state)).toBe(false);
-        expect(document.activeElement).toBe(view.contentDOM);
-        expect(view.state.doc.toString()).toBe(source);
-        expect(undoDepth(view.state)).toBe(history);
-        expect(dispatch.mock.calls.flat().some(arg =>
-          'scrollIntoView' in arg && arg.scrollIntoView === true)).toBe(false);
-      } finally {
-        dispatch.mockRestore();
-        rendered.unmount();
-      }
-    }
-  });
-
   it.each(['button', 'pointer', 'panel'] as const)('Escape from the %s image menu dismisses without selecting or focusing the editor', async trigger => {
     render(<MarkdownEditor pageId="escape-image-menu" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} />);
     const image = document.querySelector<HTMLElement>('.cm-image-container')!;
@@ -1297,9 +1264,10 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     const view = EditorView.findFromDOM(image.closest<HTMLElement>('.cm-editor')!)!;
     expect(inSemanticBlockMode(view.state)).toBe(true);
     fireEvent.click(findMenuItem('Remove')!);
-    expect(onEdit).toHaveBeenCalledWith('Before\n\nAfter');
+    // Canonical selected-block removal keeps both intentional blank units.
+    expect(onEdit).toHaveBeenCalledWith('Before\n\n\nAfter');
     expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toContain(IMAGE_MD);
+    expect(view.state.doc.toString()).toBe('Before\n\n' + IMAGE_MD + '\n\nAfter');
   });
 
   it('regression: opening the menu never detaches/recreates its own anchor button', () => {

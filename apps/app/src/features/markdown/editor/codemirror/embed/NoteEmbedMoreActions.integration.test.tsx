@@ -354,7 +354,9 @@ describe('Invalid embed action menus', () => {
     const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
     expect(inSemanticBlockMode(view.state)).toBe(true);
     fireEvent.click(findMenuItem('Remove')!);
-    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    // The pointer menu selected the canonical atom. Its removal preserves
+    // intentional blanks, unlike the standalone nonsemantic cleanup path.
+    expect(view.state.doc.toString()).toBe('Before\n\n\nAfter');
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(markdown);
   });

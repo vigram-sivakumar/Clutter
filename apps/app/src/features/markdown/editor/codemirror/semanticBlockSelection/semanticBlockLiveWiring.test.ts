@@ -2163,6 +2163,11 @@ describe('normal caret navigation across rendered blocks', () => {
     const edited = view.state.doc.toString(), depth = undoDepth(view.state);
     expect(edited).not.toBe(doc);
     expect(depth).toBe(1);
+    // Blur may publish an effects-only transaction before dismissal.
+    // Do not silently abandon the mapped reveal in that case.
+    view.contentDOM.addEventListener('blur', () => {
+      view.dispatch({ effects: StateEffect.appendConfig.of([]) });
+    }, { once: true });
     expect(press(view, 'Escape')).toBe(true);
     expect(getImageUiState(view.state, from, to).revealed).toBe(false);
     expect(inSemanticBlockMode(view.state)).toBe(false);

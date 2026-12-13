@@ -54,48 +54,6 @@ function clientBounds(el: HTMLElement, axis: 'x' | 'y'): RevealBounds {
   return axis === 'y' ? vertical(rect) : {start:rect.left,end:rect.right};
 }
 
-/** Native CM6's scalar margin includes layout clearance. The shared
- * viewport already reserves it: apply only the remainder. */
-function usablePageCaretBounds(root: EditorView, page: HTMLElement, caret: RevealBounds): RevealBounds | null {
-  const viewport = vertical(scrollViewportBounds(page));
-  if (!valid(viewport) || !valid(caret)) return null;
-  const margin = root.state.facet(EditorView.cursorScrollMargin);
-  const inset = scrollViewportInsets(page);
-  const breathing = Math.max(0, margin.y - Math.max(inset.top,inset.bottom));
-  return usableRevealBounds(viewport, breathing, caret.end - caret.start);
-}
-
-const rootCaretRevealKey = {};
-
-/** One deliberate root text-entry reveal after the new source projection
- * has laid out. Use the actual text-side caret, never the old atomic
- * widget's height or an estimated line block. No viewport restoration. */
-export function revealRootCaret(root: EditorView, isCurrent: () => boolean): void {
-  const page = findVerticalScrollAncestor(root.dom);
-  if (!page) return;
-  const state = root.state;
-  const current = () => root.dom.isConnected && root.root.activeElement === root.contentDOM &&
-    root.state.doc === state.doc && root.state.selection.eq(state.selection) &&
-    findVerticalScrollAncestor(root.dom) === page && isCurrent();
-  root.requestMeasure({
-    key: rootCaretRevealKey,
-    read() {
-      if (!current()) return null;
-      const caret = root.state.selection.main;
-      const coords = root.coordsAtPos(caret.head, caret.assoc < 0 ? -1 : 1);
-      if (!coords) return null;
-      const target = vertical(coords);
-      const safe = usablePageCaretBounds(root, page, target);
-      if (!safe) return null;
-      return Math.max(0, Math.min(page.scrollHeight - page.clientHeight,
-        page.scrollTop + nearestRevealDelta(safe, target)));
-    },
-    write(top) {
-      if (top !== null && current() && Math.abs(page.scrollTop - top) > 0.5) page.scrollTop = top;
-    },
-  });
-}
-
 /**
  * Use the root's existing clearance and vertical scroll owner for a transient
  * child's caret. CM6's public scroll handler consumes its scroll request and
@@ -137,6 +95,8 @@ export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElem
         key: measureKey,
         read() {
           if (!current() || findVerticalScrollAncestor(root.dom) !== page) return null;
+          const viewport = vertical(scrollViewportBounds(page));
+          if (!valid(viewport)) return null;
           // Read layout only in the measurement phase, not the scroll callback.
           const coords = view.coordsAtPos(range.head, range.assoc < 0 ? -1 : 1);
           let caret: RevealBounds;
@@ -146,9 +106,13 @@ export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElem
             const line = view.lineBlockAt(range.head);
             caret = { start: view.documentTop + line.top, end: view.documentTop + line.bottom };
           }
-          const safe = usablePageCaretBounds(root, page, caret);
-          if (!safe) return null;
+          if (!valid(caret)) return null;
           const margin = root.state.facet(EditorView.cursorScrollMargin);
+          const inset = scrollViewportInsets(page);
+          // Native CM6's scalar margin includes layout clearance. The
+          // shared viewport already reserves it: apply only the remainder.
+          const breathing = Math.max(0, margin.y - Math.max(inset.top,inset.bottom));
+          const safe = usableRevealBounds(viewport, breathing, caret.end - caret.start);
           const element = request.direction ? blockElement() : null;
           const block = element?.isConnected && root.dom.contains(element)
             ? vertical(element.getBoundingClientRect()) : null;
