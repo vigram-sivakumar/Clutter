@@ -3,6 +3,7 @@ import type { Page } from '@core/vault/models/Page';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
 import { getReferencePageName } from '@core/presentation/getPageDisplayLabel';
+import { formatReferenceLabel } from '@core/presentation/referenceLabels';
 import {
   extractHeadingOccurrences,
   findFirstHeadingOccurrence,
@@ -78,13 +79,13 @@ export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<
 
     const section = resolveHeadingSection(markdown, headingQuery);
     if (!section) {
-      return { status: 'unresolved-heading', pageId: page.id, displayLabel: `${pageTitle} › ${headingQuery.trim()}` };
+      return { status: 'unresolved-heading', pageId: page.id, displayLabel: formatReferenceLabel([pageTitle, headingQuery.trim()]) };
     }
 
     return {
       status: 'resolved',
       pageId: page.id,
-      title: `${pageTitle} › ${section.headingText}`,
+      title: formatReferenceLabel([pageTitle, section.headingText]),
       markdown: markdown.slice(section.from, section.to),
       ...identity,
     };

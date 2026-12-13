@@ -275,11 +275,12 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     const getPageCallsBefore = pdfjsMock.state.getPageCalls.length;
     const getDocumentUrlsBefore = pdfjsMock.state.getDocumentUrls.length;
     const resolveEmbedPdf = vi.fn(
-      pdfResolverFor({ 'missing.pdf': { status: 'unresolved', title: 'missing' } })
+      pdfResolverFor({ 'Assets/Reports/missing.pdf': { status: 'unresolved', title: 'missing' } })
     );
-    const view = mountView('x\n![[missing.pdf]]', imageResolverFor({}), resolveEmbedPdf);
+    const view = mountView('x\n![[Assets/Reports/missing.pdf]]', imageResolverFor({}), resolveEmbedPdf);
 
-    expect(resolveEmbedPdf).toHaveBeenCalledWith('missing.pdf', null);
+    expect(resolveEmbedPdf).toHaveBeenCalledWith('Assets/Reports/missing.pdf', null);
+    expect(view.state.doc.toString()).toBe('x\n![[Assets/Reports/missing.pdf]]');
     // `.cm-pdf-embed` is never present here — the broken card is the
     // shared, generic `renderInvalidEmbedCard` component
     // (`invalidEmbedCard.ts`), which never carries any type-specific
@@ -289,7 +290,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     // configured with.
     const broken = view.dom.querySelector('.cm-invalid-embed');
     expect(broken).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('missing.pdf');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Assets › Reports › missing.pdf');
 
     // The PDF-specific icon (`PdfEmbedWidget.ts`'s `BROKEN_PDF_ICON`,
     // `iconRegistry.ts`'s own `pdf` glyph) — never `ImageWidget.ts`'s own

@@ -17,6 +17,7 @@ import { setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { selectEmbedObject } from './embedObjectSelection';
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
+import { formatReferenceTarget } from '@core/presentation/referenceLabels';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { commitNoteEmbedToWikiLink, toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
@@ -80,7 +81,7 @@ export function trimEmptyEdgeLines(markdown: string): string {
  * has no folder (`![[Note]]`, or an alias), in which case the header shows no path at all.
  */
 export function embedFolderPath(target: string): string {
-  const withoutHeading = target.split('#')[0] ?? '';
+  const { pagePart: withoutHeading } = splitTargetFragment(target);
   const lastSlash = withoutHeading.lastIndexOf('/');
 
   return lastSlash < 0 ? '' : withoutHeading.slice(0, lastSlash).trim();
@@ -348,7 +349,7 @@ export class NoteEmbedWidget extends WidgetType {
      */
     readonly isNested: boolean = false,
     readonly failureReason: NoteEmbedFailureReason = 'unresolved',
-    readonly missingNote?: { readonly title: string; readonly getCreate?: () => (() => Promise<void>) | undefined },
+    readonly missingNote?: { readonly getCreate?: () => (() => Promise<void>) | undefined },
     /** Host mode affects the card's collapse affordance and visibility, not nested styling. */
     readonly hostEditable?: boolean
   ) {
@@ -391,7 +392,7 @@ export class NoteEmbedWidget extends WidgetType {
       this.isNested !== other.isNested ||
       this.hostEditable !== other.hostEditable ||
       this.failureReason !== other.failureReason ||
-      this.missingNote?.title !== other.missingNote?.title ||
+      !!this.missingNote !== !!other.missingNote ||
       !!this.missingNote?.getCreate !== !!other.missingNote?.getCreate ||
       this.ui.revealed !== other.ui.revealed ||
       this.ui.broken !== other.ui.broken
@@ -488,7 +489,7 @@ export class NoteEmbedWidget extends WidgetType {
     // Where the note lives: the folder part of the embed's target as written, beside the title in the invalid
     // card's own secondary-text styling (`.cm-invalid-embed__source`, shared in `invalidEmbedCard.css`). The
     // note's own name is left out — the title already shows it — and a target with no folder shows no path.
-    const folderPath = embedFolderPath(this.path);
+    const folderPath = formatReferenceTarget(embedFolderPath(this.path), 'note');
 
     // Title and path as one unit, like `.cm-invalid-embed__text`, so the controls stay at the row's end.
     const text = document.createElement('div');
@@ -750,8 +751,8 @@ export class NoteEmbedWidget extends WidgetType {
       ...(primaryAction && { primaryAction }),
       onConvert: () => commitNoteEmbedToWikiLink(view, container),
       icon: missing ? PAGE_IDENTITY_ICON_BY_KIND.note : systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),
-      title: missing?.title ?? this.path,
-      ...(missing && { titleTooltip: missing.title }),
+      title: this.path,
+      titleKind: 'note',
       detail,
       onRemove: () => removeEmbedAtWidget(view, container),
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',

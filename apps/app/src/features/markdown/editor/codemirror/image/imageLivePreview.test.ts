@@ -2297,21 +2297,23 @@ describe('Standard Markdown image, local Vault path — resolveImageSrc', () => 
     expect(view.dom.querySelector('.cm-invalid-embed__content')).toBeNull();
   });
 
-  it('broken state for an unresolved local path shows the exact failed path before "Unable to load"', () => {
+  it('broken state for an unresolved local path shows its breadcrumb label before "Unable to load"', () => {
     const view = mountView(LOCAL_MD, 0, () => {}, () => {}, resolverFor({}));
     getImg(view)!.dispatchEvent(new Event('error'));
 
     const broken = view.dom.querySelector('.cm-invalid-embed__content');
     expect(broken?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unable to load');
-    expect(broken?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Assets/image.jpg');
+    expect(broken?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Assets › image.jpg');
+    expect(view.state.doc.toString()).toContain('Assets/image.jpg');
   });
 
-  it('broken state for a resolved-but-unloadable local path shows the raw Markdown path as the title, not the resolved file URL', () => {
+  it('broken state for a resolved-but-unloadable local path formats the written Markdown path, not the resolved file URL', () => {
     const view = mountView(LOCAL_MD, 0, () => {}, () => {}, resolveLocal);
     getImg(view)!.dispatchEvent(new Event('error'));
 
     const broken = view.dom.querySelector('.cm-invalid-embed__content');
-    expect(broken?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Assets/image.jpg');
+    expect(broken?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Assets › image.jpg');
+    expect(view.state.doc.toString()).toContain('Assets/image.jpg');
   });
 
   it('external URLs continue to work exactly as before — a resolver that reports every local path unresolved never touches an external URL\'s rendering', () => {

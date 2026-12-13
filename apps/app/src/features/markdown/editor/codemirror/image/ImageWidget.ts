@@ -500,6 +500,7 @@ export class ImageWidget extends WidgetType {
       renderInvalidEmbedCard(container, {
         icon: IMAGE_ICON,
         title: 'Image',
+        titleKind: 'literal',
         detail: this.alt.trim() || this.url,
         onRemove: () => {},
         editLabel: 'Edit source',
@@ -905,6 +906,7 @@ export class ImageWidget extends WidgetType {
       onRetry: this.url ? retry : undefined,
       icon: IMAGE_ICON,
       title: this.copyUrl ?? this.url,
+      titleKind: 'file',
       detail: 'Unable to load',
       onRemove: () => {
         removeEmbedAtWidget(view, container);

@@ -72,6 +72,7 @@ export class UnknownEmbedWidget extends WidgetType {
       view,
       icon: UNKNOWN_FILE_ICON,
       title: this.path,
+      titleKind: 'file',
       detail: 'Unsupported file',
       onRemove: () => {
         removeEmbedAtWidget(view, container);

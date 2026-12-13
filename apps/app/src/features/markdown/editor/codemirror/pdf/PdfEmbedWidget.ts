@@ -309,6 +309,7 @@ export class PdfEmbedWidget extends WidgetType {
       onRetry: this.url ? retry : undefined,
       icon: BROKEN_PDF_ICON,
       title: this.path,
+      titleKind: 'file',
       detail: 'Unable to load',
       onRemove: () => {
         removeEmbedAtWidget(view, container);

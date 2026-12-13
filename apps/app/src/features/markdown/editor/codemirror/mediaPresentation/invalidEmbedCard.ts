@@ -1,5 +1,6 @@
 import { createBlockControlButton, createEmbedControls } from './createBlockControlButton';
 import type { EditorView } from '@codemirror/view';
+import { formatReferenceTarget } from '@core/presentation/referenceLabels';
 import { MORE_ICON } from './embedControlIcons';
 import { bindInvalidEmbedMenu, invalidEmbedMenuOpener, type InvalidEmbedActions } from './invalidEmbedMenu';
 /** Shared unresolved/failed/reference-only media card. The interactive root
@@ -9,9 +10,10 @@ const INVALID_CONTROL_OPTIONS = { classNames: ['cm-invalid-embed__control'], men
 export interface InvalidEmbedCardOptions {
   /** The media-specific broken icon — a broken-image glyph, a PDF/document glyph, or (Note) a note glyph. The one meaningful difference between most callers. */
   readonly icon: string;
-  /** Primary resource identity; neutral snapshot references retain their type label. */
+  /** Written target, or literal type label for a neutral snapshot reference.
+   * The shared renderer owns reference formatting and the full-label tooltip. */
   readonly title: string;
-  readonly titleTooltip?: string;
+  readonly titleKind: 'note' | 'file' | 'literal';
   /** Supporting availability status (or neutral snapshot reference text). */
   readonly detail: string;
   /** An admitted primary recovery action (Create note). It replaces the
@@ -67,8 +69,11 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
 
   const title = document.createElement('span');
   title.classList.add('cm-invalid-embed__title');
-  title.textContent = options.title;
-  if (options.titleTooltip) title.title = options.titleTooltip;
+  const label = options.titleKind === 'literal'
+    ? options.title
+    : formatReferenceTarget(options.title, options.titleKind);
+  title.textContent = label;
+  if (options.titleKind !== 'literal') title.title = label;
   text.append(title);
 
   const detail = document.createElement('span');

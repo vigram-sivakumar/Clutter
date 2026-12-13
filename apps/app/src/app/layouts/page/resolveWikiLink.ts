@@ -8,6 +8,7 @@ import type { FolderOperations } from '@core/application/folder/FolderOperations
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { formatDailyNoteTitle } from '@core/presentation/formatDailyNoteTitle';
 import { getReferencePageName } from '@core/presentation/getPageDisplayLabel';
+import { formatReferenceLabel } from '@core/presentation/referenceLabels';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
 import { getResourceIcon } from '@core/presentation/getResourceIcon';
@@ -138,7 +139,7 @@ export function createWikiLinkResolver(
     const effective = effectivePageState?.getPage(page.id);
     const fileLabel = getReferencePageName(page, effective, VaultPath.pageName(page.path));
     const noteLabel = page.type === 'daily-note' ? formatDailyNoteTitle(fileLabel) : fileLabel;
-    const displayLabel = localAlias ?? (fragment === null ? noteLabel : `${noteLabel} › ${fragment.trim()}`);
+    const displayLabel = localAlias ?? (fragment === null ? noteLabel : formatReferenceLabel([noteLabel, fragment.trim()]));
     // The single shared source of truth for a resolved page's own
     // identity icon/emoji — the exact same computation
     // `resolvePageEmbed.ts`'s own resolved note-embed uses, so the two

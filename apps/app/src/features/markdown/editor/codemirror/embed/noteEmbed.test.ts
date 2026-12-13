@@ -377,13 +377,13 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     const title = group.querySelector('.cm-note-embed__title');
     const path = group.querySelector<HTMLElement>('.cm-note-embed__path');
     expect(title?.textContent).toBe('Other Note');
-    expect(path?.textContent).toBe('Projects/Weekly');
+    expect(path?.textContent).toBe('Projects › Weekly');
     expect(path?.tagName).toBe('SPAN');
     // The path follows the title in the same group, and the controls stay a sibling of the group, at the row's end.
     expect(title?.nextElementSibling).toBe(path);
     expect(group.nextElementSibling).toBe(header.querySelector('.cm-note-embed__controls'));
     // Full text is available when it is truncated.
-    expect(path?.title).toBe('Projects/Weekly');
+    expect(path?.title).toBe('Projects › Weekly');
   });
 
   it('shows no path when the target has no folder: the title already says the note', () => {
@@ -437,7 +437,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     );
 
     const paths = [...view.dom.querySelectorAll('.cm-note-embed__path')].map((el) => el.textContent);
-    expect(paths).toEqual(['Top', 'Deep/Down']);
+    expect(paths).toEqual(['Top', 'Deep › Down']);
   });
 
   it('the title selects the whole embed without navigating', () => {
@@ -964,10 +964,11 @@ describe('embed target classification — extension decides type, never a failed
     expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('statue.pngs');
   });
 
-  it('![[notes.docx]] (a real, well-known extension this editor still doesn\'t render): also the generic unsupported-file card, not a Note', () => {
-    const view = mountClassificationView('![[notes.docx]]');
+  it('![[Assets/Reports/notes.docx]] (a real, well-known extension this editor still doesn\'t render): also the generic unsupported-file card, not a Note', () => {
+    const view = mountClassificationView('![[Assets/Reports/notes.docx]]');
 
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('notes.docx');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Assets › Reports › notes.docx');
+    expect(view.state.doc.toString()).toBe('![[Assets/Reports/notes.docx]]');
     expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unsupported file');
     expect(view.dom.querySelector('.cm-note-embed')).toBeNull();
   });
@@ -1925,14 +1926,14 @@ describe('external note embed presentation refresh', () => {
 
 
 describe('note embed rejection reasons and host identity', () => {
-  it.each(['Alias', 'Folder/Note#Heading'])('rejects self by identity without explicit ancestry: %s', (target) => {
+  it.each([['Alias', 'Alias'], ['Folder/Note#Heading', 'Folder › Note › Heading']])('rejects self by identity without explicit ancestry: %s', (target, label) => {
     const doc = '![[' + target + ']]';
     const view = mountView(doc, resolverFor({
       [target]: { status: 'resolved', pageId: 'host', title: 'Note', markdown: 'Body.', icon: 'note', emoji: null },
     }), { hostPageId: 'host' });
     const card = view.dom.querySelector('.cm-invalid-embed');
     expect(card?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
-    expect(card?.querySelector('.cm-invalid-embed__title')?.textContent).toBe(target);
+    expect(card?.querySelector('.cm-invalid-embed__title')?.textContent).toBe(label);
     expect(card?.querySelector('.cm-invalid-embed__icon path')?.getAttribute('stroke')).toBe('currentColor');
     expect(card?.querySelector('.cm-editor')).toBeNull();
     expect(view.state.doc.toString()).toBe(doc);
@@ -1999,8 +2000,8 @@ it('renders a creatable missing note in the shared single-row card, creates only
   expect(card.hasAttribute('data-source-revealed')).toBe(false);
   expect(card.children).toHaveLength(1);
   const row = card.querySelector('.cm-invalid-embed__row')!;
-  expect(row.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Plan');
-  expect(row.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('Plan');
+  expect(row.querySelector('.cm-invalid-embed__title')?.textContent).toBe('New › Plan');
+  expect(row.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('New › Plan');
   expect(row.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet');
   expect(row.textContent).not.toContain('New/Plan');
   expect(row.textContent).not.toContain('· New');
@@ -2029,7 +2030,7 @@ it('renders a creatable missing note in the shared single-row card, creates only
   const readonlyCard = readonlyView.dom.querySelector('.cm-note-embed--missing.cm-invalid-embed')!;
   expect(readonlyCard).not.toBeNull();
   expect(readonlyCard.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet');
-  expect(readonlyCard.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('Plan');
+  expect(readonlyCard.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('New › Plan');
   expect(readonlyCard.querySelector('.cm-embed-controls, button')).toBeNull();
 });
 
