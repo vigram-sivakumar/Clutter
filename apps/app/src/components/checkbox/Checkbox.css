@@ -23,11 +23,19 @@
   color: var(--accent);
 }
 
+:is(.checkbox, .cm-task-checkbox) {
+  --checkbox-unchecked-fill: var(--neutral-75);
+}
+
+[data-theme='dark'] :is(.checkbox, .cm-task-checkbox) {
+  --checkbox-unchecked-fill: var(--neutral-950);
+}
+
 /* Both React checkboxes and editor task widgets paint the glyph, not the interaction slot.
  * The unchecked outline retains its resting colour; only the glyph fill changes. */
 .checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect,
 :is(.checkbox, .cm-task-checkbox)[aria-checked='false']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) svg rect {
-  fill: var(--surface-raised);
+  fill: var(--checkbox-unchecked-fill);
 }
 
 /* Match the primary button's brand hover recipe; the checkmark stays unchanged. */

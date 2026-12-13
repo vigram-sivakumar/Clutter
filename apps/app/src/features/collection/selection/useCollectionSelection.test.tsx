@@ -345,8 +345,11 @@ describe('selected styling', () => {
     expect(entry).not.toMatch(/\.collection-entry__selection-checkbox [^{]*circle/);
     expect(entry.match(/\.collection-entry__selection-checkbox\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
     expect(checkbox).not.toContain('var(--foreground-secondary)');
+    expect(checkbox).toContain(":is(.checkbox, .cm-task-checkbox) {\n  --checkbox-unchecked-fill: var(--neutral-75);\n}");
+    expect(checkbox).toContain("[data-theme='dark'] :is(.checkbox, .cm-task-checkbox) {\n  --checkbox-unchecked-fill: var(--neutral-950);\n}");
+    expect(checkbox).not.toContain('fill: var(--surface-raised)');
     expect(checkbox).toMatch(/\.checkbox\s*\{[^}]*background:\s*transparent;[^}]*color:\s*var\(--foreground-tertiary\);/);
-    expect(checkbox).toContain(".checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect,\n:is(.checkbox, .cm-task-checkbox)[aria-checked='false']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) svg rect {\n  fill: var(--surface-raised);");
+    expect(checkbox).toContain(".checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect,\n:is(.checkbox, .cm-task-checkbox)[aria-checked='false']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) svg rect {\n  fill: var(--checkbox-unchecked-fill);");
     expect(checkbox).toMatch(/\.checkbox--checked\s*\{\s*color:\s*var\(--accent\);/);
     expect(checkbox).toContain(":is(.checkbox, .cm-task-checkbox)[aria-checked='true']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {\n  color: color-mix(\n    in srgb,\n    var(--surface-brand),\n    rgb(var(--state-base)) var(--state-hover-strength)\n  );");
   });
