@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 const thumbnails = (container: HTMLElement) => container.querySelectorAll('img.image-picker-unsplash__image');
-const placeholders = (container: HTMLElement) => container.querySelectorAll('.image-picker-unsplash__placeholder');
+const placeholders = (container: HTMLElement) => container.querySelectorAll('.image-picker__thumbnail-placeholder');
 
 describe('a thumbnail that does not load', () => {
   it('is replaced by a placeholder, with no broken-image icon', async () => {

@@ -1,5 +1,6 @@
 import { useCoverPickerAssets } from './CoverAssetsContext';
 import './ImagePicker.Asset.css';
+import { ImagePickerThumbnail } from './ImagePickerThumbnail';
 
 interface ImagePickerAssetProps {
   onSelect: (cover: string) => void;
@@ -24,7 +25,7 @@ export function ImagePickerAsset({ onSelect }: ImagePickerAssetProps) {
           aria-label={asset.name}
           onClick={() => onSelect(asset.cover)}
         >
-          <img src={asset.previewUrl} alt="" className="image-picker-asset__image" />
+          <ImagePickerThumbnail src={asset.previewUrl} className="image-picker-asset__image" />
         </button>
       ))}
     </div>

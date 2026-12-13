@@ -19,6 +19,7 @@ import { AppIcon } from '@shared/icon';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import { unsplashFailureMessage } from './unsplashFailureMessage';
 import './ImagePicker.Unsplash.css';
+import { ImagePickerThumbnail } from './ImagePickerThumbnail';
 
 interface ImagePickerUnsplashProps {
   onSelect: (url: string, credit: CoverCredit) => void;
@@ -55,8 +56,6 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
   // height while loading so the picker does not collapse around the search.
   const gridRef = useRef<HTMLDivElement>(null);
   const [loadingGridHeight, setLoadingGridHeight] = useState(0);
-  // Thumbnails that did not load get a placeholder instead of a broken-image icon.
-  const [failedThumbnails, setFailedThumbnails] = useState<ReadonlySet<string>>(() => new Set());
 
   // A search starts at its first page; with no search text the Editorial feed opens on a random page.
   const handleQueryChange = (value: string) => {
@@ -224,20 +223,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   }}
                   onClick={() => handleSelect(photo)}
                 >
-                  {failedThumbnails.has(photo.id) ? (
-                    <span className="image-picker-unsplash__placeholder" aria-hidden="true">
-                      <AppIcon icon="image" />
-                    </span>
-                  ) : (
-                    <img
-                      src={photo.urls.small}
-                      alt=""
-                      className="image-picker-unsplash__image"
-                      onError={() =>
-                        setFailedThumbnails((failed) => new Set(failed).add(photo.id))
-                      }
-                    />
-                  )}
+                  <ImagePickerThumbnail src={photo.urls.small} className="image-picker-unsplash__image" />
                 </button>
                 <span className="image-picker-unsplash__credit">
                   by{' '}
