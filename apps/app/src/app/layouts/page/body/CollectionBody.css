@@ -40,7 +40,7 @@
 /* Align the first tab label with the collection title, while retaining the
  * full ghost-tab hit area and leaving the trailing header actions in place. */
 .page__header:has(+ .page__body .collection__content) .page-title-section__tabs-row > .tabs--ghost {
-  margin-inline-start: calc(-1 * var(--space-12));
+  margin-inline-start: calc(-1 * var(--tab-inline-padding));
 }
 
 /* Align list content and task group labels with the page title. Expand only

@@ -135,8 +135,10 @@ describe('PageTitleSection — tabs slot', () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     const collectionCss = readFileSync(join(dir, '../body/CollectionBody.css'), 'utf8');
     const tabsCss = readFileSync(join(dir, '../../../../components/tabs/Tabs.css'), 'utf8');
-    expect(tabsCss).toMatch(/\.tabs--ghost \.tab\s*\{[^}]*padding-inline:\s*var\(--space-12\);/);
-    expect(collectionCss).toContain(".page__header:has(+ .page__body .collection__content) .page-title-section__tabs-row > .tabs--ghost {\n  margin-inline-start: calc(-1 * var(--space-12));\n}");
+    expect(tabsCss).toMatch(/\.tabs--ghost\s*\{[^}]*--tab-inline-padding:\s*var\(--space-6\);/);
+    expect(tabsCss).toMatch(/\.tabs--ghost \.tab\s*\{[^}]*padding-inline:\s*var\(--tab-inline-padding\);/);
+    expect(tabsCss).toMatch(/\.tabs--flat \.tab\s*\{[^}]*padding-inline:\s*var\(--space-12\);/);
+    expect(collectionCss).toContain(".page__header:has(+ .page__body .collection__content) .page-title-section__tabs-row > .tabs--ghost {\n  margin-inline-start: calc(-1 * var(--tab-inline-padding));\n}");
   });
 
   it('renders nothing extra, and keeps the actions beside the title, when tabs is omitted', () => {

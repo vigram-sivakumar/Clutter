@@ -20,6 +20,7 @@
   --tab-selected-surface: var(--surface-primary);
 }
 .tabs--ghost {
+  --tab-inline-padding: var(--space-6);
   background: transparent;
   padding: var(--space-0);
 }
@@ -79,7 +80,7 @@
 
 .tabs--ghost .tab {
   width: auto;
-  padding-inline: var(--space-12);
+  padding-inline: var(--tab-inline-padding);
   white-space: nowrap;
 }
 .tabs--ghost .tab:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
