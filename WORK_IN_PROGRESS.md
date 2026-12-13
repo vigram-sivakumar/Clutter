@@ -6,7 +6,7 @@ Branch: `testing/asset-embed-refinements`. Accepted base and reviewed source: `b
 
 Owner requested backlog completion one by one; this branch is limited to related asset/embed refinements:
 - [x] Assets collection vs standalone asset viewer action parity, distinguishing Markdown occurrence actions (candidate, tests pending).
-- [ ] Move to for eligible local assets, including Attachments promotion; verify existing shared move path before changing.
+- [x] Move to for eligible local assets, including Attachments promotion; existing shared path reviewed, missing-root opt-in destination edge corrected (candidate, tests pending).
 - [ ] Local path vs remote URL copy wording; check all live media surfaces.
 - [ ] Invalid embed CSS, missing-note control wrapper and right-edge alignment; no margins on CM-managed lines/wrappers.
 - [ ] Final source review, permanent decision/evidence update, ledger retirement, manual acceptance gate and owner approval.
@@ -36,6 +36,10 @@ Reviewed source at `88628c3027384ade5874355ce6cc0c723b12741f`; restored baseline
 
 Reviewed `8549ab47b774aa81c2d9438899c29ceaf5c32719`. The collection click now passes its opening context through the existing AppLayout-owned overlay state; both local image and PDF viewer grants omit Reveal in Clutter when opened from an asset collection. Search, sidebar, save feedback, Markdown occurrence and existing lock/archive restrictions retain their current grants. No changes to shared action definitions, viewers, rename exception or persistence. Added real AppLayout collection-to-viewer menu assertions for image/PDF (Reveal absent, Finder/Move/archive present); existing PageHost.pdfEmbedExpand tests retain positive Markdown viewer/inline Reveal and hidden attachment assertions. Self-reviewed; portable and native execution pending final batch gate.
 
+## Move destination checkpoint — owner approved
+
+Reviewed `8a1df36fedf151af2c3383f4d3b6941433ed2bfa`. PageHost and AppLayout already use createAssetMoveActions for inline and expanded media; useBlockResourceMove revalidates the occurrence and live grants, and the existing Gate owns reference-safe moves (including Attachments promotion, collision handling and refusal/incomplete feedback). Real library collection assets have an Assets root; existing collection and batch bindings stay unchanged. ADR-049's opt-in workspace destinations were accidentally skipped when the physical Assets root was absent: the shared buildMoveDestinationItems returned before its existing workspace walk. Skip only the absent subtree instead. Impact: with the preference enabled, ordinary destinations (including nested ones) remain visible without creating Assets; disabled preference, reserved/hidden/archived exclusions, file root prohibition, existing Assets-first ordering and passive lazy root behavior remain unchanged. The existing media helper still prepends its lazy Assets row and resolves it only on explicit selection; no sentinel enters batch or Gate. Added real MembershipSelector builder assertions for absent/present root and preference toggling. Existing PageHost.pdfEmbedPosition, PageHost.archivedControls and Application.assetMove cover lazy creation/cancellation, restrictions and reference maintenance. Source self-review only; execution pending final batch gate.
+
 ## Next action
 
-Verify Move to admission across inline image/PDF and expanded viewers, including lazy Assets and Attachments, before further edits. Review menu parity candidate against native and integration contracts. Final gate and explicit promotion approval pending.
+Audit Copy path / Copy URL across live media surfaces. Review menu parity candidate against native and integration contracts. Final gate and explicit promotion approval pending.

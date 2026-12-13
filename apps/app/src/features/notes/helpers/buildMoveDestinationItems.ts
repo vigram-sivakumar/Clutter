@@ -126,27 +126,27 @@ export function buildMoveDestinationItems(
 
     startFolders = membershipSelector.getWorkspaceFolders();
   } else {
-    // The Assets hierarchy (ADR-049): its own root takes the vault root's place, and nothing outside
-    // it is offered. The same picker renders it; selecting the root is selecting that folder.
+    // The Assets hierarchy (ADR-049): its own root takes the vault root's place when present.
+    // A missing lazy root must not prevent the opt-in workspace destinations below.
     const root = membershipSelector.getMoveZoneRoot(zone);
 
-    if (!root) {
-      return items;
+    if (root) {
+      const label = getFolderDisplayLabel(root);
+
+      items.push({
+        id: root.id,
+        title: label.text,
+        isRoot: true,
+        emoji: root.metadata.icon,
+        icon: getSystemLocationIconForFolder(root, membershipSelector),
+        level: 0,
+        parentId: null,
+      });
+      startFolders = membershipSelector.getVisibleChildFolders(root.id);
+      startAncestors = [{ id: root.id, title: label.text, emoji: root.metadata.icon }];
+    } else {
+      startFolders = [];
     }
-
-    const label = getFolderDisplayLabel(root);
-
-    items.push({
-      id: root.id,
-      title: label.text,
-      isRoot: true,
-      emoji: root.metadata.icon,
-      icon: getSystemLocationIconForFolder(root, membershipSelector),
-      level: 0,
-      parentId: null,
-    });
-    startFolders = membershipSelector.getVisibleChildFolders(root.id);
-    startAncestors = [{ id: root.id, title: label.text, emoji: root.metadata.icon }];
   }
 
   function walk(

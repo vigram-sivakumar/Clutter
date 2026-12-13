@@ -61,7 +61,7 @@ function makeFolder(
   };
 }
 
-function makeMembershipSelector(folders: Folder[], root: string = ROOT): MembershipSelector {
+function makeMembershipSelector(folders: Folder[], root: string = ROOT, assetsMayMoveToFolders = () => false): MembershipSelector {
   const vault = new Vault(root, [], folders, [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
   const query = new VaultQuery(vault);
   const workspace = new Workspace();
@@ -102,7 +102,7 @@ function makeMembershipSelector(folders: Folder[], root: string = ROOT): Members
   );
   const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
 
-  return new MembershipSelector(vault, query, effectivePageState);
+  return new MembershipSelector(vault, query, effectivePageState, assetsMayMoveToFolders);
 }
 
 describe('buildMoveDestinationItems', () => {
@@ -325,8 +325,36 @@ describe('buildMoveDestinationItems — zones (workspace, Templates and Assets r
     expect(items[1]?.ancestors).toEqual([{ id: 'assets', title: 'Assets', emoji: null }]);
   });
 
-  it('a zone whose root does not exist yet offers nothing (it is never created speculatively)', () => {
+  it('a zone whose root does not exist yet offers nothing with the outside-Assets preference off', () => {
     expect(buildMoveDestinationItems(makeMembershipSelector([makeFolder('projects', `${ROOT}/Projects`)]), undefined, 'assets')).toEqual([]);
+  });
+
+  it('offers eligible ordinary folders before Assets exists only while the Space allows it', () => {
+    let allow = true;
+    const folders = [
+      ...zoneFolders().filter(folder => !folder.path.startsWith(`${ROOT}/Assets`)),
+      makeFolder('projects-sub', `${ROOT}/Projects/Sub`, 'projects'),
+      makeFolder('hidden', `${ROOT}/.Hidden`),
+      makeFolder('attachments', `${ROOT}/Attachments`),
+      makeFolder('archive', `${ROOT}/Archive`),
+      makeFolder('archived', `${ROOT}/Archive/Old`, 'archive', 'archived'),
+    ];
+    const selector = makeMembershipSelector(folders, ROOT, () => allow);
+    expect(selector.getAssetsStorageFolder()).toBeUndefined();
+    const items = buildMoveDestinationItems(selector, undefined, 'assets');
+    expect(ids(items)).toEqual(['projects', 'projects-sub']);
+    expect(items[0]).toMatchObject({ level: 0, parentId: null });
+    expect(items[1]).toMatchObject({ level: 1, parentId: 'projects' });
+    expect(selector.getAssetsStorageFolder()).toBeUndefined();
+    allow = false;
+    expect(buildMoveDestinationItems(selector, undefined, 'assets')).toEqual([]);
+  });
+
+  it('keeps Assets destinations ahead of ordinary folders when the library exists', () => {
+    const selector = makeMembershipSelector(zoneFolders(), ROOT, () => true);
+    expect(ids(buildMoveDestinationItems(selector, undefined, 'assets'))).toEqual([
+      'assets', 'assets-images', 'assets-pdfs', 'projects',
+    ]);
   });
 
   it('a moved folder is excluded from its own zone list, with its descendants', () => {
