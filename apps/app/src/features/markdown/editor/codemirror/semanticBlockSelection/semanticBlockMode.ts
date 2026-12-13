@@ -5,7 +5,7 @@ import { focusEditorIfNeeded } from '../editorFocus';
 import { findVerticalScrollOwner, scrollViewportBounds, selectedCellRevealDelta } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
-import { getImageUiState, revealedMediaSourceAtSelection, setImageUiState, type ImageUiState } from '../image/imageUiState';
+import { revealedMediaSourceAtSelection, setImageUiState } from '../image/imageUiState';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { ensureSyntaxTree } from '@codemirror/language';
@@ -80,49 +80,34 @@ function revealSemanticHead(view: EditorView): void {
   });
 }
 
-/** Escape enters the active canonical block from one caret, or from
- * a single selection inside an explicitly revealed media source.
- * Conceal and select in the same admitted transaction; no transient
- * ordinary caret on concealed bytes and no separate dismissal command. */
-export function enterSemanticBlockMode(view: EditorView): boolean {
+/** Dismiss explicit media source editing. Park the internal CM6
+ * position without text focus; existing root caret admission repairs
+ * it on deliberate re-entry. */
+export function dismissMediaSourceEditing(view: EditorView): boolean {
   const state = view.state;
-  const { ranges, main } = state.selection;
+  const { main } = state.selection;
   const source = !state.readOnly && state.facet(EditorView.editable)
     ? revealedMediaSourceAtSelection(state) : null;
   if (source) {
-    const atom = atomicBlockForSource(state, source);
-    // An incomplete construct or a mixed inline image has no canonical
-    // media block of its own. Use ordinary Escape's active source unit.
-    const position = atom?.from ?? main.head;
-    return selectBlockOnEscape(view, semanticBlockSpan(state, position, position), 'reveal', source);
+    const tr = state.update({
+      effects: [setImageUiState.of({ pos: source.from, to: source.to, state: { ...source.ui, revealed: false } }), setSemanticBlockMode.of(false)],
+      selection: EditorSelection.cursor(main.head),
+      annotations: Transaction.addToHistory.of(false),
+      userEvent: 'select.mediaSource.dismiss',
+      scrollIntoView: false,
+    });
+    if (view.root.activeElement === view.contentDOM) view.contentDOM.blur();
+    if (view.state === state) view.dispatch(tr);
+    return true;
   }
+  return false;
+}
+
+/** Ordinary Escape intentionally enters block selection. */
+export function enterSemanticBlockMode(view: EditorView): boolean {
+  const { ranges, main } = view.state.selection;
   return ranges.length === 1 && main.empty &&
-    applySemanticSelection(view, semanticBlockSpan(state, main.head, main.head), 'reveal');
-}
-
-/** Shared Escape entry: one native selection transaction, including
- * concealment when this occurrence has an explicit media reveal. */
-function selectBlockOnEscape(view: EditorView, selection: EditorSelection | null, scroll: SemanticSelectionScroll,
-  source?: { from: number; to: number; ui: ImageUiState }): boolean {
-  if (!selection) return false;
-  if (!source?.ui.revealed && inSemanticBlockMode(view.state) && view.state.selection.eq(selection)) return true;
-  return applySemanticSelection(view, selection, scroll, true, source?.ui.revealed ? [
-    setImageUiState.of({ pos: source.from, to: source.to, state: { ...source.ui, revealed: false } }),
-  ] : []);
-}
-
-/** A dismissed menu supplies its already-validated live occurrence, not
- * the previous caret. Strict canonical admission; no widening to prose,
- * no focus or scroll request before Overlay returns ownership. */
-export function selectBlockAfterMenuEscape(view: EditorView, source: { from: number; to: number }, media: boolean): boolean {
-  const state = view.state;
-  if (view.composing || !ensureSyntaxTree(state, state.doc.length, 100)) return false;
-  const block = atomicBlockForSource(state, source);
-  if (!block) return false;
-  const selection = semanticBlockSpan(state, block.from, block.from);
-  const revealed = media && !state.readOnly && state.facet(EditorView.editable)
-    ? { ...source, ui: getImageUiState(state, source.from, source.to) } : undefined;
-  return selectBlockOnEscape(view, selection, 'preserve', revealed);
+    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head), 'reveal');
 }
 
 /** Fixed anchor for Shift navigation; ordinary navigation selects the

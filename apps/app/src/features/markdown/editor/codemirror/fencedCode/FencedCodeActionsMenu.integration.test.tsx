@@ -552,9 +552,8 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
         ?.getAttribute('aria-expanded')
     ).toBe('false');
     const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
-    expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(view.state.selection.main.from).toBe(0);
-    expect(view.state.selection.main.to).toBe(['```js', 'const x = 1;', '```'].join('\n').length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(document.activeElement).not.toBe(view.contentDOM);
     expect(undoDepth(view.state)).toBe(0);
   });
 

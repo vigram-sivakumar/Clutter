@@ -1181,11 +1181,11 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     } finally { dispatch.mockRestore(); }
   });
 
-  it.each(['button', 'pointer', 'panel'] as const)('Escape from the %s image menu selects the same occurrence without revealing a caret', async trigger => {
+  it.each(['button', 'pointer', 'panel'] as const)('Escape from the %s image menu dismisses without selecting or focusing the editor', async trigger => {
     render(<MarkdownEditor pageId="escape-image-menu" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} />);
     const image = document.querySelector<HTMLElement>('.cm-image-container')!;
     const view = EditorView.findFromDOM(image.closest<HTMLElement>('.cm-editor')!)!;
-    const source = view.state.doc.toString(), from = source.indexOf(IMAGE_MD), to = from + IMAGE_MD.length;
+    const source = view.state.doc.toString();
     const history = undoDepth(view.state);
     if (trigger === 'pointer') fireEvent.contextMenu(image, { clientX: 72, clientY: 84 });
     else openSizeMenu();
@@ -1195,14 +1195,28 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' });
       await Promise.resolve();
       expect(document.querySelector('[role="menu"]')).toBeNull();
-      expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(view.state.selection.main.from).toBe(from);
-      expect(view.state.selection.main.to).toBe(to);
-      expect(document.activeElement).toBe(view.contentDOM);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(document.activeElement).not.toBe(view.contentDOM);
       expect(view.state.doc.toString()).toBe(source);
       expect(undoDepth(view.state)).toBe(history);
       expect(dispatch.mock.calls.flat().some(arg => 'scrollIntoView' in arg && arg.scrollIntoView === true)).toBe(false);
     } finally { dispatch.mockRestore(); }
+  });
+
+  it('returns a keyboard-invoked image menu to its button rather than the document selection', async () => {
+    render(<MarkdownEditor pageId="keyboard-escape-image-menu" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} />);
+    const trigger = document.querySelector<HTMLButtonElement>('.cm-media-control[aria-label="More actions"]')!;
+    const view = EditorView.findFromDOM(trigger.closest<HTMLElement>('.cm-editor')!)!;
+    trigger.focus({ preventScroll: true });
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu).not.toBeNull();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await Promise.resolve();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('revokes locked media controls and dispatch without remounting the image', () => {

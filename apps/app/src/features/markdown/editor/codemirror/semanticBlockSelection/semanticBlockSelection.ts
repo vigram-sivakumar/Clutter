@@ -8,7 +8,7 @@ import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { embedInsertionSelection } from '../embed/embedSelectionIntent';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import {
-  allSemanticSelection, applySemanticSelection, enterSemanticBlockMode,
+  allSemanticSelection, applySemanticSelection, dismissMediaSourceEditing, enterSemanticBlockMode,
   inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { planBoundaryBlankRemoval, planBoundaryMerge, planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
@@ -47,7 +47,7 @@ function ownsRootInput(view: EditorView): boolean {
 
 const escape: Command = view => {
   if (!ownsRootInput(view)) return false;
-  if (!inSemanticBlockMode(view.state)) return enterSemanticBlockMode(view);
+  if (!inSemanticBlockMode(view.state)) return dismissMediaSourceEditing(view) || enterSemanticBlockMode(view);
   // Escape dismisses selection, not resumes editing. CM6 retains a
   // safe internal position, but no visible caret or active text focus.
   const dismissed = leaveSemanticBlockMode(view);

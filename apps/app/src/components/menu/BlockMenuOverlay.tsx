@@ -6,8 +6,8 @@ export interface BlockMenuAnchor {
   readonly current: HTMLElement;
   readonly point?: MenuPoint;
   readonly returnTarget?: HTMLElement;
-  /** Editor-owned exact selection admission before Escape returns focus. */
-  readonly prepareEscapeSelection?: () => boolean;
+  /** Editor-owned dismissal before the overlay releases focus. */
+  readonly dismissEditorInteraction?: () => void;
 }
 
 /** One placement adapter for block actions. Never substitute pointer
@@ -31,10 +31,11 @@ export function BlockMenuOverlay({ anchor, onClose, children, suppressReturnFocu
   return <>
     {anchor?.point && <MenuPointAnchor point={anchor.point} anchorRef={pointRef} />}
     <Overlay open={anchor !== null} onClose={onClose}
-      onEscape={anchor?.prepareEscapeSelection ? () => {
-        // If the original occurrence no longer admits selection, close
-        // without asking the editor to place an unrelated text caret.
-        if (!anchor.prepareEscapeSelection?.()) returnRef.current = null;
+      onEscape={anchor?.dismissEditorInteraction ? () => {
+        anchor.dismissEditorInteraction?.();
+        // Overlay already admits a button return only for keyboard-opened
+        // interactions. Pointer menus have no editor focus return on Escape.
+        returnRef.current = anchor.point ? null : anchor.current;
         onClose();
       } : undefined}
       anchorRef={point ? pointRef : (anchor ?? { current: null }) as RefObject<HTMLElement>}

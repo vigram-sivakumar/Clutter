@@ -96,9 +96,8 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     const card = document.querySelector('.cm-note-embed')!;
     const selectedView = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
-    expect(inSemanticBlockMode(selectedView.state)).toBe(true);
-    expect(selectedView.state.selection.main.from).toBe(0);
-    expect(selectedView.state.selection.main.to).toBe('![[Other Note]]'.length);
+    expect(inSemanticBlockMode(selectedView.state)).toBe(false);
+    expect(document.activeElement).not.toBe(selectedView.contentDOM);
     const trigger = card.querySelector('[aria-label="More actions"]')!;
     fireEvent.contextMenu(card.querySelector('.cm-note-embed__content')!, { clientX: 114, clientY: 82 });
     expect(labels()).toEqual(buttonLabels);
@@ -113,7 +112,8 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(document.activeElement).not.toBe(view.contentDOM);
   });
 
   it.each(['button', 'pointer'])('reveals the source page in Finder via %s without editing the occurrence', trigger => {
@@ -346,6 +346,9 @@ describe('Invalid embed action menus', () => {
     const card = openInvalidCard('.cm-invalid-embed', false);
     expect(menuLabels()).toEqual(['Edit source', 'Remove']);
     fireEvent.keyDown(document, { key: 'Escape' });
+    const dismissedView = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(dismissedView.state)).toBe(false);
+    expect(document.activeElement).not.toBe(dismissedView.contentDOM);
     openInvalidCard('.cm-invalid-embed');
     expect(menuLabels()).toEqual(['Edit source', 'Remove']);
     const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
