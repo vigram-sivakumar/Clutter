@@ -339,6 +339,11 @@ interface PendingFlip {
 
 const pendingFlips = new WeakMap<HTMLElement, Map<string, PendingFlip>>();
 
+/** Inspect the existing FLIP owner; no second transition lifetime. */
+export function hasPendingDimensionTransitions(el: HTMLElement): boolean {
+  return (pendingFlips.get(el)?.size ?? 0) > 0;
+}
+
 /** If the animation stalls (no `transitionend`, as in WebKit), the pins are still released after this long. */
 const FLIP_FALLBACK_MS = 600;
 

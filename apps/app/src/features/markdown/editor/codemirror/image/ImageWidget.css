@@ -273,6 +273,13 @@ body.cm-image-resizing-nesw .cm-image-container .tok-image {
   height: auto;
 }
 
+/* The regular candidate establishes the display ratio once. The higher
+   resolution may round intrinsic dimensions differently; contain keeps
+   its pixels undistorted inside that same Fit box. */
+.cm-editor .tok-image.tok-image--fit[data-quality-variant] {
+  object-fit: contain;
+}
+
 /* Display modes (image-options-menu task) — ephemeral UI state
    (imageUiState.ts's displayMode), never persisted to the Markdown
    source; numeric-width syntax (`![[image.png|240]]`) remains a later,

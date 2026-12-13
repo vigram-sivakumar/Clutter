@@ -5,6 +5,7 @@ import { createBlockControlButton } from '../mediaPresentation/createBlockContro
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
+import { unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
@@ -25,12 +26,13 @@ import {
   applyMediaWidth,
   disconnectMediaWidthObserver,
   flipDimensionTransition,
+  hasPendingDimensionTransitions,
   measureBox,
   type ResizeObserverHolder,
 } from '../mediaPresentation/mediaLayoutStyle';
 import type { ImagePresentation } from '../mediaPresentation/mediaPresentationModel';
 import { attachImageResizeHandle } from './imageResizeHandle';
-import { cancelMediaResize } from '../mediaPresentation/mediaResizeGesture';
+import { cancelMediaResize, isMediaResizeActive } from '../mediaPresentation/mediaResizeGesture';
 import { selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
@@ -746,11 +748,23 @@ export class ImageWidget extends WidgetType {
       });
     };
 
-    const mountLoaded = (image: HTMLImageElement, ui: ImageUiState) => {
+    const prepareImage = (image: HTMLImageElement, ui: ImageUiState) => {
       image.classList.add('tok-image', `tok-image--${ui.displayMode}`);
       image.alt = this.alt;
-      image.addEventListener('error', dispatchBroken, { once: true, signal });
+      image.addEventListener('error', () => {
+        if (image.parentElement === imageButton) dispatchBroken();
+      }, { once: true, signal });
+    };
+
+    const source = mediaResourceRequestUrl(this.url, this.resourceKey);
+    const initialSrc = this.resourceKey !== undefined ? source : unsplashInitialDisplayUrl(source);
+    const mountLoaded = (image: HTMLImageElement, ui: ImageUiState) => {
+      prepareImage(image, ui);
       imageButton.append(image);
+      if (initialSrc !== source && image.src === initialSrc &&
+          image.naturalWidth > 0 && image.naturalHeight > 0) {
+        this.observeQuality(container, imageButton, view, signal, image, source, prepareImage);
+      }
     };
 
     // toDOM can run before the replacement container is attached. Only
@@ -769,15 +783,105 @@ export class ImageWidget extends WidgetType {
       }
     }
 
-    loadImageElement(new Image(), mediaResourceRequestUrl(this.url, this.resourceKey), {
+    const onReady = (image: HTMLImageElement) => {
+      const current = this.liveLoadTarget(container, view, signal);
+      if (!current || current.ui.broken) return;
+      mountLoaded(image, current.ui);
+    };
+    loadImageElement(new Image(), initialSrc, {
       signal,
-      onReady: image => {
-        const current = this.liveLoadTarget(container, view, signal);
-        if (!current || current.ui.broken) return;
-        mountLoaded(image, current.ui);
+      onReady,
+      onFailure: () => {
+        // A derived URL must not make an otherwise usable canonical
+        // source broken. Preserve the original initial-failure contract.
+        if (initialSrc !== source && this.liveLoadTarget(container, view, signal)) {
+          loadImageElement(new Image(), source, { signal, onReady, onFailure: dispatchBroken });
+        } else dispatchBroken();
       },
-      onFailure: dispatchBroken,
     });
+  }
+
+  /** Same detached loader and DOM lifetime as initial loading. The one
+   * mounted image continues to own geometry, selection and pixels until
+   * a sharper decoded candidate can replace it in a stable layout. */
+  private observeQuality(container: HTMLElement, imageButton: HTMLElement, view: EditorView,
+    signal: AbortSignal, initial: HTMLImageElement, source: string,
+    prepareImage: (image: HTMLImageElement, ui: ImageUiState) => void): void {
+    let visible = initial;
+    const ratio = String(initial.naturalWidth / initial.naturalHeight);
+    const preserveRatio = (image: HTMLImageElement) => {
+      image.style.aspectRatio = ratio;
+      image.dataset.qualityVariant = 'true';
+    };
+    preserveRatio(visible);
+    const attempted = new Set<string>();
+    let retired = false;
+    let loading = false;
+    let ready: HTMLImageElement | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => consider());
+    const retire = () => {
+      if (retired) return;
+      retired = true;
+      clearTimeout(timer);
+      timer = undefined;
+      observer?.disconnect();
+      signal.removeEventListener('abort', retire);
+      container.ownerDocument.defaultView?.removeEventListener('resize', consider);
+      ready = undefined;
+    };
+    function defer() {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => { timer = undefined; consider(); }, 100);
+    }
+    const consider = () => {
+      if (retired) return;
+      const current = this.liveLoadTarget(container, view, signal);
+      if (!current || current.ui.broken || visible.parentElement !== imageButton) {
+        retire();
+        return;
+      }
+      // Do not interfere with either existing geometry owner. A single
+      // deferred check also handles a cancelled drag or a stalled FLIP.
+      if (isMediaResizeActive(container) || hasPendingDimensionTransitions(container) ||
+          hasPendingDimensionTransitions(visible)) {
+        defer();
+        return;
+      }
+      if (ready) {
+        const next = ready;
+        ready = undefined;
+        if (next.naturalWidth <= visible.naturalWidth || next.naturalHeight <= 0) return;
+        prepareImage(next, current.ui);
+        preserveRatio(next);
+        visible.replaceWith(next);
+        visible = next;
+      }
+      if (loading) return;
+      const { width, height } = visible.getBoundingClientRect();
+      const upgrade = unsplashDisplayUpgradeUrl(source, visible.src, {
+        naturalWidth: visible.naturalWidth, naturalHeight: visible.naturalHeight,
+        width, height, pixelRatio: container.ownerDocument.defaultView?.devicePixelRatio || 1,
+      });
+      if (!upgrade || attempted.has(upgrade)) return;
+      attempted.add(upgrade);
+      loading = true;
+      loadImageElement(new Image(), upgrade, {
+        signal,
+        onReady: image => {
+          if (retired) return;
+          loading = false;
+          ready = image;
+          consider();
+        },
+        // Upgrade failure never enters the document's broken-image state.
+        onFailure: () => { loading = false; },
+      });
+    };
+    signal.addEventListener('abort', retire, { once: true });
+    observer?.observe(imageButton);
+    container.ownerDocument.defaultView?.addEventListener('resize', consider);
+    consider();
   }
 
   private renderBroken(container: HTMLElement, view: EditorView, signal: AbortSignal): HTMLElement {

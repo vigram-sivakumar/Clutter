@@ -102,7 +102,7 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
   });
 
   it('renders an inert image reference without loading, probing or mutating source', () => {
-    const markdown = 'Before\n\n![Photo](https://example.com/photo.png)\n\nAfter';
+    const markdown = 'Before\n\n![Photo](https://images.unsplash.com/photo-a?ixid=1&w=4800)\n\nAfter';
     const image = vi.fn();
     vi.stubGlobal('Image', image);
     surface.mount({ pageId: 'note', markdown, resolvers: {

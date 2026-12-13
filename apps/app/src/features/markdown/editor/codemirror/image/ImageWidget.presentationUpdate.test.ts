@@ -8,6 +8,7 @@ import { history, undo, redo } from '@codemirror/commands';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageLivePreview } from './imageLivePreview';
+import { cancelPendingDimensionTransitions, flipDimensionTransition } from '../mediaPresentation/mediaLayoutStyle';
 import { getImageUiState, presentationOnlyEdit, setImageUiState, type ImageDisplayMode } from './imageUiState';
 import { getImagePresentation, computeImagePresentationUpdate } from '../mediaPresentation/mediaPresentationUpdate';
 
@@ -646,5 +647,102 @@ describe('image load lifetime through presentation updates', () => {
       expect(getImageUiState(view.state, 0, current.length)).toMatchObject({ broken: false, displayMode: 'fit' });
       expect(getImg(view).classList.contains('tok-image--fit')).toBe(true);
     } finally { view.destroy(); }
+  });
+});
+
+describe('live Unsplash quality promotion', () => {
+  const canonical = 'https://images.unsplash.com/photo-a?ixid=1&w=4800';
+  const markdown = '![Photo|fit](' + canonical + ')';
+
+  function mountRegular() {
+    const view = mountView(markdown, false);
+    const regular = capturedProbes[0]!;
+    expect(regular.src).toBe(canonical.replace('4800', '1080'));
+    Object.defineProperties(regular, {
+      naturalWidth: { value: 1080 }, naturalHeight: { value: 720 },
+    });
+    vi.spyOn(regular, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, width: 1700, height: 1133, top: 0, left: 0, right: 1700, bottom: 1133,
+      toJSON: () => ({}),
+    });
+    regular.dispatchEvent(new Event('load'));
+    expect(getImg(view)).toBe(regular);
+    const upgrade = capturedProbes[1]!;
+    expect(upgrade).toBeDefined();
+    expect(Number(new URL(upgrade.src).searchParams.get('w'))).toBeGreaterThan(1080);
+    expect(upgrade.isConnected).toBe(false);
+    return { view, regular, upgrade };
+  }
+
+  it.each([true, false])('preserves the block, selection, ratio and source through upgrade (success=%s)', success => {
+    const { view, regular, upgrade } = mountRegular();
+    try {
+      const container = getContainer(view);
+      const button = regular.parentElement;
+      const doc = view.state.doc;
+      const selection = view.state.selection;
+      const ratio = regular.style.aspectRatio;
+      Object.defineProperties(upgrade, {
+        naturalWidth: { value: 2400 }, naturalHeight: { value: 1601 },
+      });
+      upgrade.dispatchEvent(new Event(success ? 'load' : 'error'));
+      expect(getContainer(view)).toBe(container);
+      expect(getImg(view)).toBe(success ? upgrade : regular);
+      expect(getImg(view).parentElement).toBe(button);
+      expect(getImg(view).style.aspectRatio).toBe(ratio);
+      expect(view.state.doc).toBe(doc);
+      expect(view.state.selection).toBe(selection);
+      expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+    } finally { view.destroy(); vi.restoreAllMocks(); }
+  });
+
+  it('holds the decoded upgrade until existing layout transitions settle', async () => {
+    const { view, regular, upgrade } = mountRegular();
+    const container = getContainer(view);
+    try {
+      const before = view.state;
+      flipDimensionTransition([
+        { el: container, property: 'width', from: 300, to: 500 },
+        { el: regular, property: 'height', from: 200, to: 333 },
+      ]);
+      Object.defineProperties(upgrade, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 } });
+      upgrade.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(regular);
+      expect(upgrade.isConnected).toBe(false);
+      cancelPendingDimensionTransitions(container);
+      // Both existing geometry owners must settle.
+      expect(getImg(view)).toBe(regular);
+      cancelPendingDimensionTransitions(regular);
+      await vi.waitFor(() => expect(getImg(view)).toBe(upgrade));
+      expect(getContainer(view)).toBe(container);
+      expect(view.state.doc).toBe(before.doc);
+      expect(view.state.selection).toBe(before.selection);
+    } finally {
+      cancelPendingDimensionTransitions(container);
+      cancelPendingDimensionTransitions(regular);
+      view.destroy();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('tries the original source if the smaller initial candidate fails', () => {
+    const view = mountView(markdown, false);
+    try {
+      capturedProbes[0]!.dispatchEvent(new Event('error'));
+      expect(capturedProbes[1]!.src).toBe(canonical);
+      capturedProbes[1]!.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(capturedProbes[1]);
+      expect(view.state.doc.toString()).toBe(markdown);
+    } finally { view.destroy(); }
+  });
+
+  it('does not publish a detached candidate after the widget is destroyed', () => {
+    const { view, regular, upgrade } = mountRegular();
+    const button = regular.parentElement!;
+    view.destroy();
+    Object.defineProperties(upgrade, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 } });
+    upgrade.dispatchEvent(new Event('load'));
+    expect(button.contains(upgrade)).toBe(false);
+    vi.restoreAllMocks();
   });
 });

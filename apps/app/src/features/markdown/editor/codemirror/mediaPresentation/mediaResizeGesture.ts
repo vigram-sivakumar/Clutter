@@ -18,6 +18,11 @@ interface ActiveGesture {
 // editors. No competing cursor classes or PDF suppression lifetimes.
 const active = new WeakMap<Document, ActiveGesture>();
 
+/** Quality promotion must not replace media during a live pointer gesture. */
+export function isMediaResizeActive(container: HTMLElement): boolean {
+  return active.get(container.ownerDocument)?.container === container;
+}
+
 export function cancelMediaResize(container: HTMLElement): void {
   const gesture = active.get(container.ownerDocument);
   if (gesture?.container === container) gesture.cancel();
