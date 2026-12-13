@@ -1,44 +1,20 @@
 .loading-bar {
-  --loading-bar-cycle-duration: 1500ms;
-  position: relative;
-  width: 120px;
-  height: 4px;
-  max-width: 100%;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--surface-tertiary);
+  border: 2px solid var(--surface-tertiary);
+  border-top-color: var(--foreground-tertiary);
+  border-radius: 50%;
+  animation: loading-bar-spin 850ms linear infinite;
 }
 
-.loading-bar::before {
-  content: '';
-  display: block;
-  width: 40%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--foreground-tertiary);
-  animation:
-    loading-bar-opening var(--loading-bar-cycle-duration) ease-in-out forwards,
-    loading-bar-flow var(--loading-bar-cycle-duration) ease-in-out var(--loading-bar-cycle-duration) infinite;
-}
-
-/* First pass: reach the far edge at 900ms and return to centre at 1500ms. */
-@keyframes loading-bar-opening {
-  0% { transform: translateX(0); }
-  60% { transform: translateX(150%); }
-  100% { transform: translateX(75%); }
-}
-
-/* Subsequent passes begin and end at centre, without a jump between cycles. */
-@keyframes loading-bar-flow {
-  0%, 100% { transform: translateX(75%); }
-  30% { transform: translateX(0); }
-  70% { transform: translateX(150%); }
+@keyframes loading-bar-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-bar::before {
+  .loading-bar {
     animation: none;
-    transform: translateX(75%);
   }
 }
