@@ -166,3 +166,23 @@ Scoped verification exception: full regression and native
 tests were not repeated because the changes are confined to
 development dependencies. The preceding main baseline passed
 both suites. No application runtime source changes.
+
+
+## CSS and UX refinements — final verification preparation (13 December 2026)
+
+Runtime baseline: main `e721cc88050d96971828efee0a34e40819c19fc6`; final implementation parent `2116d79c9e2894589f193a1ff957a65b062a5f76` on `testing/css-ux-refinements` (67 commits ahead, 0 behind at preparation). This documentation-only checkpoint retires the temporary WORK_IN_PROGRESS.md; its complete history remains at the implementation parent. No runtime/test/verification-script edits in this checkpoint. The candidate is **not accepted or verified**.
+
+Approved final decisions remain in [design system](../design-system/README.md), [media](../product/media.md), [embed boundaries](../decisions/embed-block-boundaries.md), [asset catalog](../adr/039-asset-catalog.md), [Move zones](../adr/049-move-zones.md), [cover presentation](../adr/054-cover-credit-for-unsplash-covers.md), [Space lifecycle](../adr/056-spaces-are-application-level-and-switching-reopens-the-application.md), [Tasks](../adr/078-tasks-page-uses-four-action-oriented-tabs.md), and [collection previews](../editor/collection-card-preview-investigation.md). Later approved clauses supersede earlier trial/compact-menu/checkbox/thumbnail choices; preserve their historical records. Implementation scope reconciliation: startup spinner and covered mount; collection/checkbox/Tasks visual and navigation refinements; stable image identity, cover admission and session quality reuse; complete-media paste; shared inline and viewer menus, lock permissions, reveal, focus/selection, unavailable cards and reference-safe Move. Owner-approved exclusions: URL-based library assets, viewer occurrence Remove, PDF toolbar redesign, snapshot transport changes and new legacy-rich-preview quality engine. No further feature implementation is authorised by acceptance preparation.
+
+Source evidence: checkpoint self-reviews and targeted integration inspection of the final implementation parent, including startup modal and deferred focus, paste root transaction/inserted occurrence admission, task/location reveal, admitted resource movement, progressive image promotion, menu/selection and action guards. The recent corrections are `96617c85` (lazy Assets destination parity), `6d4def4d` (actual-pixel admission), and `2116d79c` (live action admission). Regression cases are present in source; no red/green run, build, architecture run, native pass or independent reviewer result is claimed. Full exact-candidate diff and test-integrity review is still outstanding; the targeted self-review is not its substitute. Restore the temporary ledger if that review or execution identifies new work.
+
+| Required evidence | Status at preparation |
+| --- | --- |
+| Complete exact-candidate architecture/dependency/test-integrity review, independent reviewer if available | Pending; checkpoint and targeted self-review only |
+| Clean checkout, locked installs, `npm run verify:portable` (including full unfiltered Vitest, builds and static architecture gates) | Not executed; container GitHub DNS failed and no checkout was available |
+| Manual hosted verification at the exact clean candidate SHA | Not dispatched; repository public, workflow available, connector has no dispatch action |
+| `npm run verify:native` and applicable real-app automation/attended macOS WebKit cases | Not executed |
+| npm/Rust dependency advisories and release-specific checks as applicable | Not executed |
+| Explicit owner approval and fast-forward promotion | Pending; main untouched |
+
+Native acceptance must exercise actual startup/focus and interruption; both themes and collection/checkbox geometry; avatar/icon/cover replacement, rapid supersession, high-quality reuse and resize without blink/shift; paste/undo/redo including native clipboard; embed menu button/context/keyboard/Escape, selection and scroll, locked/nested/archive admission, missing-note Create, expanded viewer controls; task/resource reveal; reference-safe attachment/library moves, refusal and failure recovery. Include the existing mandatory table/editor and durability contracts where affected; use the existing automation and disposable fixtures, not the owner's live Space. Record observed outcomes against the exact candidate, not the runtime parent. The source-only preparation does not certify native behaviour. Run the manual public-repository workflow and local real-app checks; no merge, release or skipped gate until all required evidence passes and the owner approves.
