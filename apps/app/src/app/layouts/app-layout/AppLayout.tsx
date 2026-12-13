@@ -2,7 +2,7 @@ import { toastButtonAction } from '@components/toast/toastButtonAction';
 import { ResourceIconUploadContext, createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { TagDisplayStyleContext } from '@shared/helpers/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { AppStatusProvider } from './status/AppStatus';
 import './AppLayout.css';
 import { CreateTemplateProvider } from '@app/layouts/createTemplate/CreateTemplateProvider';
@@ -53,7 +53,7 @@ import type { RestoreDestinationRequest } from '@app/layouts/page/restoreDestina
 import { CoverNotePicker, type CoverTarget } from './CoverNotePicker';
 import { buildCoverNoteItems } from '@features/notes/helpers/buildCoverNoteItems';
 import { buildCoverFolderItems } from '@features/notes/helpers/buildCoverFolderItems';
-import { initialCoverLayoutPatch, newCoverPatch } from '@core/application/page/coverPatch';
+import { createCoverSelectionActions } from '../page/cover/createCoverSelectionActions';
 import { CoverAssetsProvider, type CoverPickerAsset } from '@app/layouts/page/cover/image-picker/CoverAssetsContext';
 import {
   ImageFileActionsProvider,
@@ -112,6 +112,8 @@ export function AppLayout({
   onRestartUpdate,
 }: AppLayoutProps) {
   const toast = useToast();
+  const coverSelection = useMemo(() => createCoverSelectionActions(application), [application, application.vault]);
+  useEffect(() => () => coverSelection.cancelPending(), [coverSelection]);
   const tagDisplayStyle = useSyncExternalStore(application.spaceProfileStore.subscribe, () => application.spaceProfile?.tagDisplayStyle ?? 'original');
   // Single vault subscription for sibling Sidebar + PageHost re-renders.
   useVault(application.vault);
@@ -470,21 +472,8 @@ export function AppLayout({
     const reference = coverTarget;
     setCoverTarget(null);
     if (reference !== null) {
-      const update =
-        target.kind === 'folder'
-          ? application.folderOperations.updateMetadata(
-              target.id,
-              newCoverPatch(reference, application.findCoverCredit(reference))
-            )
-          : application.pageOperations.updateMetadata(target.id, {
-              ...newCoverPatch(reference, application.findCoverCredit(reference)),
-              // A note takes the app-wide default position when it gets a cover; a folder has no such default.
-              ...initialCoverLayoutPatch(
-                application.vault.getPage(target.id)?.metadata,
-                application.defaultCoverPosition
-              ),
-            });
-      void update.catch((error: unknown) => toast.fail('Couldn’t set the cover image', error));
+      void coverSelection.set(target, reference)
+        .catch((error: unknown) => toast.fail('Couldn’t set the cover image', error));
     }
   }
 
@@ -615,6 +604,7 @@ export function AppLayout({
           onOpenResource={openVaultResourceOverlay}
           onOpenImageOverlay={openImageOverlay}
           onSetAssetAsCover={askForCoverNote}
+          coverSelection={coverSelection}
           onNeedsRestoreDestination={setRestoreRequest}
           tasksViewConfig={tasksViewConfig}
           tasksTab={tasksTab}

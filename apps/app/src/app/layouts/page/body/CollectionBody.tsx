@@ -401,7 +401,7 @@ export function CollectionBody({
           open
           onClose={closeCoverPicker}
           anchorRef={coverAnchorRef as RefObject<HTMLElement>}
-          onSetCoverImage={(url) => noteCover.onSet(coverNote.noteId ?? coverNote.id, url)}
+          onSetCoverImage={(url, credit) => noteCover.onSet(coverNote.noteId ?? coverNote.id, url, credit)}
           onSetCoverImageFromUpload={(sourcePath) => noteCover.onSetFromUpload(coverNote.noteId ?? coverNote.id, sourcePath)}
           onRemove={() => noteCover.onRemove(coverNote.noteId ?? coverNote.id)}
         />

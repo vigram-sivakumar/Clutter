@@ -7,6 +7,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
+import { createCoverSelectionActions } from './cover/createCoverSelectionActions';
+import { waitForImage } from '@shared/helpers/waitForImage';
 import { ToastProvider } from '@components/toast/ToastProvider';
 import { Application } from '@core/application/Application';
 import { Vault } from '@core/vault/models/Vault';
@@ -35,6 +37,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 }));
 vi.mock('@shared/helpers/downloadRemoteImage', () => ({ downloadRemoteImage }));
 vi.mock('@shared/helpers/downloadResource', () => ({ downloadResource }));
+vi.mock('@shared/helpers/waitForImage', () => ({ waitForImage: vi.fn(async () => true) }));
 vi.mock('@core/vault/providers/fetchRemoteAsset', () => ({ fetchRemoteAsset }));
 
 /**
@@ -159,6 +162,95 @@ async function openCoverMenu(
   fireEvent.click(trigger!);
   return application;
 }
+
+describe('shared cover selection admission through existing page persistence', () => {
+  const old = 'https://example.com/old.png';
+  const first = 'https://example.com/first.png';
+  const second = 'https://example.com/second.png';
+  const target = { kind: 'note', id: 'page-1' } as const;
+  function fixture() {
+    const page = buildNoteWithCover(old);
+    const fileSystem = new InMemoryVaultFileSystem();
+    fileSystem.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
+    const application = makeApplication([page], [], fileSystem);
+    return { application, page, fileSystem, selection: createCoverSelectionActions(application) };
+  }
+
+  it('retains the previous image and credit until the latest choice is ready', async () => {
+    const { application, page, fileSystem, selection } = fixture();
+    const finish = new Map<string, (value: boolean) => void>();
+    vi.mocked(waitForImage).mockImplementation(url => new Promise(resolve => finish.set(url, resolve)));
+    try {
+      const earlier = selection.set(target, first);
+      await Promise.resolve();
+      const credit = { name: 'Photographer', url: 'https://unsplash.com/@photographer' };
+      const latest = selection.set(target, second, credit);
+      await Promise.resolve();
+      expect(application.vault.getPage(page.id)?.metadata.cover).toBe(old);
+      finish.get(second)!(true);
+      expect(await latest).toBe(true);
+      finish.get(first)!(true);
+      expect(await earlier).toBe(false);
+      expect(application.vault.getPage(page.id)?.metadata).toMatchObject({
+        cover: second, coverCredit: credit, coverHidden: false,
+        coverPositionAbove: 50, coverPositionSide: 50,
+      });
+      expect(await fileSystem.readFile(page.path)).toContain(second);
+      expect(await fileSystem.readFile(page.path)).not.toContain(first);
+    } finally { vi.mocked(waitForImage).mockResolvedValue(true); }
+  });
+
+  it('does not replace a cover that fails loading, and removal supersedes pending preparation', async () => {
+    const { application, page, selection } = fixture();
+    vi.mocked(waitForImage).mockResolvedValueOnce(false);
+    await expect(selection.set(target, first)).rejects.toThrow('The image could not be loaded.');
+    expect(application.vault.getPage(page.id)?.metadata.cover).toBe(old);
+    let complete!: (value: boolean) => void;
+    vi.mocked(waitForImage).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    const pending = selection.set(target, second);
+    await Promise.resolve();
+    await selection.remove(target);
+    complete(true);
+    expect(await pending).toBe(false);
+    expect(application.vault.getPage(page.id)?.metadata.cover).toBeNull();
+  });
+
+  it('uses the same admission from the actual inline image menu', async () => {
+    const body = '![Mountain](' + second + ')';
+    const built = buildNoteWithCover(old);
+    const page = { ...built, source: { markdown: body } } as Page;
+    const fileSystem = new InMemoryVaultFileSystem();
+    fileSystem.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, body));
+    const application = makeApplication([page], [], fileSystem);
+    let complete!: (value: boolean) => void;
+    vi.mocked(waitForImage).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    await application.pageOperations.open(page.id);
+    render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-image-container')!;
+    expect(card).not.toBeNull();
+    fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set as cover image' }));
+    await flush();
+    expect(complete).toBeTypeOf('function');
+    expect(application.vault.getPage(page.id)?.metadata.cover).toBe(old);
+    await act(async () => { complete(true); });
+    await waitFor(() => expect(application.vault.getPage(page.id)?.metadata.cover).toBe(second));
+    expect(application.vault.getPage(page.id)?.source.markdown).toBe(body);
+  });
+
+  it('does not apply a choice after the Space presentation owner retires', async () => {
+    const { application, page, selection } = fixture();
+    let complete!: (value: boolean) => void;
+    vi.mocked(waitForImage).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    const pending = selection.set(target, second);
+    await Promise.resolve();
+    selection.cancelPending();
+    complete(true);
+    expect(await pending).toBe(false);
+    expect(application.vault.getPage(page.id)?.metadata.cover).toBe(old);
+  });
+});
 
 describe('PageHost: cover image file actions', () => {
   it('a remote cover offers Save to vault and Download', async () => {

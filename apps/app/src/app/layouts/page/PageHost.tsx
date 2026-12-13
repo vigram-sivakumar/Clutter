@@ -145,8 +145,7 @@ import type { PageMetadata } from '@core/vault/models/PageMetadata';
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { useToast } from '@components/toast/ToastProvider';
 import { acceptRename, showNameTaken } from '@components/toast/showNameTaken';
-import { waitForImage } from '@shared/helpers/waitForImage';
-import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import type { CoverSelectionActions } from './cover/createCoverSelectionActions';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
 import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
 import { isAssetRevealDestination, type AssetLibraryReveal } from '@app/layouts/ClutterLocationReveal';
@@ -249,10 +248,6 @@ import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAu
 import { useShowTemplateSuggestions } from '@shared/helpers/showTemplateSuggestionsPreference';
 import { PropertyList } from '@components/property-list/PropertyList';
 import { buildPageProperties } from './buildPageProperties';
-import {
-  initialCoverLayoutPatch,
-  newCoverPatch,
-} from '@core/application/page/coverPatch';
 import { isDailyNotesCollectionPagesEnabled } from '@core/featureFlags';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import {
@@ -321,6 +316,7 @@ interface PageHostProps {
    * `AppLayout`, which hosts the note picker.
    */
   readonly onSetAssetAsCover: (reference: string) => void;
+  readonly coverSelection: CoverSelectionActions;
   /** Asks the user where to restore something that has no recorded original location (`AppLayout` owns the picker). */
   readonly onNeedsRestoreDestination?: (
     request: RestoreDestinationRequest
@@ -441,6 +437,7 @@ export function PageHost({
   onOpenResource,
   onOpenImageOverlay,
   onSetAssetAsCover,
+  coverSelection,
   onNeedsRestoreDestination,
   tasksViewConfig,
   tasksTab,
@@ -1633,110 +1630,21 @@ export function PageHost({
       resource
     );
 
-  // Shared by both the persisted-page and draft render branches below —
-  // PageOperations.updateMetadata() already handles both cases itself
-  // (a draft's committed cover patch promotes it via the same persistDraft
-  // helper title/body commits already use), so there is no separate
-  // draft-specific persistence path to wire here.
-  // Where a cover added to `noteId` goes, from the app-wide default (Settings → Preferences → Cover image). A draft
-  // has no page yet, so no cover and no saved position — it takes the default like any note without a cover.
-  const coverLayoutFor = (noteId: string) =>
-    initialCoverLayoutPatch(
-      vault.getPage(noteId)?.metadata,
-      application.defaultCoverPosition
-    );
-
-  // Returns the write, so a caller that waits (the title section's cover picker closes only once the cover is
-  // applied) can; the others ignore it, as before.
-  const onSetCoverImage = (
-    url: string,
-    credit?: CoverCredit | null
-  ): Promise<void> | false => {
-    if (!activePageId) {
-      return false;
-    }
-
-    const noteId = activePageId;
-    const apply = (): Promise<void> =>
-      // Both saved positions reset to centered alongside a new image, same
-      // reasoning as onRemoveCoverImage's coverHidden reset below — a
-      // position belongs to the image it was framed against, never carries
-      // over to a replacement the user hasn't positioned yet.
-      application.pageOperations.updateMetadata(noteId, {
-        cover: url,
-        // The credit belongs to the image (ADR-054): the picker's own, else one
-        // already recorded for this exact URL, else cleared — never left stale.
-        coverCredit: credit ?? application.findCoverCredit(url),
-        coverPositionAbove: 50,
-        coverPositionSide: 50,
-        ...coverLayoutFor(noteId),
-      });
-
-    // Applied only once the picture has loaded: a first cover then appears whole (picture and credit together, not
-    // the credit ahead of a blank), a replacement keeps the old cover and its credit until the new one is ready, and
-    // a picture that cannot load leaves the note as it was instead of ending up with no cover.
-    const displayUrl = application.resolveCoverImageForDisplay(url);
-    if (!displayUrl) {
-      return apply();
-    }
-    return waitForImage(unsplashInitialDisplayUrl(displayUrl)).then((loaded) => {
-      if (!loaded) {
-        toast.fail(
-          'Couldn’t set the cover image',
-          new Error('The image could not be loaded.')
-        );
-        return;
-      }
-      return apply();
-    });
+  // All cover picks, including a draft's first committed cover, enter
+  // through the Space-local selection admission owner.
+  const coverFailed = (error: unknown): false => {
+    toast.fail('Couldn’t set the cover image', error);
+    return false;
   };
-
-  // Resolves `true` once the cover is applied, `false` when it failed (already reported by the toast).
-  const onSetCoverImageFromUpload = (
-    sourcePath: string
-  ): Promise<boolean> | false => {
-    if (!activePageId) {
-      return false;
-    }
-
-    // Read before the import: by the time it finishes, nothing about the note's own cover has changed.
-    const layout = coverLayoutFor(activePageId);
-
-    return (async () => {
-      const relativePath = await application.importCoverAsset(sourcePath);
-      await application.pageOperations.updateMetadata(activePageId, {
-        cover: relativePath,
-        coverCredit: null,
-        coverPositionAbove: 50,
-        coverPositionSide: 50,
-        ...layout,
-      });
-      return true;
-    })().catch((error: unknown) => {
-      toast.fail('Couldn’t set the cover image', error);
-      return false;
-    });
+  const removeCoverFailed = (error: unknown): void => {
+    toast.fail('Couldn’t remove the cover image', error);
   };
-
+  const onSetCoverImage = (url: string, credit?: CoverCredit | null): Promise<boolean> | false =>
+    activePageId ? coverSelection.set({ kind: 'note', id: activePageId }, url, credit).catch(coverFailed) : false;
+  const onSetCoverImageFromUpload = (sourcePath: string): Promise<boolean> | false =>
+    activePageId ? coverSelection.upload({ kind: 'note', id: activePageId }, sourcePath).catch(coverFailed) : false;
   const onRemoveCoverImage = (): void => {
-    if (!activePageId) {
-      return;
-    }
-
-    // coverHidden resets alongside cover, not just cover alone — without
-    // this, hiding a cover and then removing it would leave a stale
-    // coverHidden: true in frontmatter that silently carries over to
-    // whatever cover image gets set next, mounting it already-hidden
-    // for no reason visible in the UI that set it. Both saved positions
-    // reset for the same reason: a future cover must not inherit an old
-    // image's framing.
-    void application.pageOperations.updateMetadata(activePageId, {
-      cover: null,
-      coverCredit: null,
-      coverHidden: false,
-      coverPositionAbove: 50,
-      coverPositionSide: 50,
-    });
+    if (activePageId) void coverSelection.remove({ kind: 'note', id: activePageId }).catch(removeCoverFailed);
   };
 
   // PageCover's "Save Position" action, reached only while repositioning
@@ -1872,32 +1780,13 @@ export function PageHost({
   const noteCoverActions: NoteCoverActions = {
     resolveUrl: (cover) => application.resolveCoverImageForDisplay(cover),
     onSet: (noteId, url, credit) => {
-      void application.pageOperations.updateMetadata(noteId, {
-        ...newCoverPatch(url, credit ?? application.findCoverCredit(url)),
-        ...coverLayoutFor(noteId),
-      });
+      void coverSelection.set({ kind: 'note', id: noteId }, url, credit).catch(coverFailed);
     },
     onSetFromUpload: (noteId, sourcePath) => {
-      const layout = coverLayoutFor(noteId);
-
-      void (async () => {
-        const relativePath = await application.importCoverAsset(sourcePath);
-        await application.pageOperations.updateMetadata(noteId, {
-          ...newCoverPatch(relativePath),
-          ...layout,
-        });
-      })().catch((error: unknown) =>
-        toast.fail('Couldn’t set the cover image', error)
-      );
+      void coverSelection.upload({ kind: 'note', id: noteId }, sourcePath).catch(coverFailed);
     },
     onRemove: (noteId) => {
-      void application.pageOperations.updateMetadata(noteId, {
-        cover: null,
-        coverCredit: null,
-        coverHidden: false,
-        coverPositionAbove: 50,
-        coverPositionSide: 50,
-      });
+      void coverSelection.remove({ kind: 'note', id: noteId }).catch(removeCoverFailed);
     },
   };
 
@@ -2157,13 +2046,7 @@ export function PageHost({
     // coverHidden resets alongside cover — see the Note/DailyNote
     // branch's onRemoveCoverImage for why.
     const onRemoveFolderCoverImage = (): void =>
-      void application.folderOperations.updateMetadata(folder.id, {
-        cover: null,
-        coverCredit: null,
-        coverHidden: false,
-        coverPositionAbove: 50,
-        coverPositionSide: 50,
-      });
+      void coverSelection.remove({ kind: 'folder', id: folder.id }).catch(removeCoverFailed);
     // Folder-scoped counterpart to the Note/DailyNote branch's
     // onHideCoverImage above — same coverHidden-only patch, leaving
     // `cover` untouched.
@@ -2188,32 +2071,10 @@ export function PageHost({
     // More-actions "Cover image" picker (PageHeaderMoreActionsMenu, via
     // <Page>) needs the exact same set/upload calls buildTopBarActions'
     // own cover-image menu item already uses, not a second copy.
-    const onSetFolderCoverImage = (
-      url: string,
-      credit?: CoverCredit | null
-    ): Promise<void> =>
-      application.folderOperations.updateMetadata(folder.id, {
-        cover: url,
-        coverCredit: credit ?? application.findCoverCredit(url),
-        coverPositionAbove: 50,
-        coverPositionSide: 50,
-      });
-    const onSetFolderCoverImageFromUpload = (
-      sourcePath: string
-    ): Promise<boolean> =>
-      (async () => {
-        const relativePath = await application.importCoverAsset(sourcePath);
-        await application.folderOperations.updateMetadata(folder.id, {
-          cover: relativePath,
-          coverCredit: null,
-          coverPositionAbove: 50,
-          coverPositionSide: 50,
-        });
-        return true;
-      })().catch((error: unknown) => {
-        toast.fail('Couldn’t set the cover image', error);
-        return false;
-      });
+    const onSetFolderCoverImage = (url: string, credit?: CoverCredit | null): Promise<boolean> =>
+      coverSelection.set({ kind: 'folder', id: folder.id }, url, credit).catch(coverFailed);
+    const onSetFolderCoverImageFromUpload = (sourcePath: string): Promise<boolean> =>
+      coverSelection.upload({ kind: 'folder', id: folder.id }, sourcePath).catch(coverFailed);
     // Folder-scoped counterpart to onSaveCoverPosition above.
     const onSaveFolderCoverPosition = (
       layout: 'side' | 'above',
