@@ -8,7 +8,7 @@ Owner requested backlog completion one by one; this branch is limited to related
 - [x] Assets collection vs standalone asset viewer action parity, distinguishing Markdown occurrence actions (candidate, tests pending).
 - [x] Move to for eligible local assets, including Attachments promotion; existing shared path reviewed, missing-root opt-in destination edge corrected (candidate, tests pending).
 - [x] Local path vs remote URL copy wording; canonical media menus reviewed, remote cover URL wording aligned (candidate, tests pending).
-- [ ] Invalid embed CSS, missing-note control wrapper and right-edge alignment; no margins on CM-managed lines/wrappers.
+- [x] Invalid embed CSS, missing-note control wrapper and right-edge alignment; existing accepted implementation, owner confirmed complete.
 - [ ] Final source review, permanent decision/evidence update, ledger retirement, manual acceptance gate and owner approval.
 
 Separate later branches: shared UI (tooltips, shortcuts, submenu Escape and collection preferences), upload/Markdown import, Markdown paste/Shift+Enter/syntax audit, font size and Unsplash spinner. Completed task reveal is out of scope; first-open Edit source scroll jump previously deferred and remains out of scope. No merge/release authorised.
@@ -44,6 +44,10 @@ Reviewed `8a1df36fedf151af2c3383f4d3b6941433ed2bfa`. PageHost and AppLayout alre
 
 Reviewed `46267508c985071ecd5c7041eccb66cc3514f875`. Collection, overlay and PDF inline menus already bind local Copy path to createResourceLocationActions → createLocationActions and the existing From vault / Full path / As Markdown formats; the inline image intentionally copies the stored occurrence reference directly (embed-block-boundaries decision, 13 December). Remote asset surfaces already copy the original URL via the shared remote handlers; inline uses the same clipboard owner with live occurrence validation. Remote covers alone still used Copy image address / Image address copied. Align both cover triggers with the existing Copy URL label and remote URL handler; retain the existing cover-only remote admission, no new local cover action, no changes to bitmap copying, path representations or stored references. Tests updated for both cover menus, exact URL query preservation, feedback and local omission; canonical definitions share one URL label. Source self-review; tests not executed.
 
+## Invalid embed checkpoint — existing implementation retained
+
+Owner confirmed this task was already completed. Source at `ae3fdb61a85b0a3b1d637e721ad3d1e92cb4b688` confirms invalidEmbedCard.ts uses the shared controls wrapper and primaryAction instead of More actions for a creatable missing note; NoteEmbedWidget supplies Create through that path. invalidEmbedCard.css owns the row padding, flex alignment and right-edge geometry. Existing accepted implementation retained without CSS or editor changes. No fresh native visual or regression execution claimed.
+
 ## Next action
 
-Inspect invalid embed CSS, missing-note control alignment and remaining visual discrepancies. Review menu parity candidate against native and integration contracts. Final gate and explicit promotion approval pending.
+Review the complete branch against the accepted base, reconcile permanent decisions/evidence, retire the temporary ledger as prescribed, and prepare the exact final candidate for manual portable/native verification and owner approval. No merge authorised.
