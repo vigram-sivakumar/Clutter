@@ -43,7 +43,13 @@ describe('radius composition', () => {
     expect(css).toContain('--collection-media-inset: 1px;');
     expect(css).toContain('padding: var(--collection-media-inset);');
     expect(css).toContain('border-radius: var(--collection-media-radius);');
-    expect(css).toContain('border-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));');
+    const frame = css.split('.collection-media {')[1]?.split('}')[0];
+    expect(frame).toContain('--collection-image-radius: max(0px, calc(var(--collection-media-radius) - var(--collection-media-inset)));');
+    const image = read('features/collection/components/media/CollectionImage.css');
+    expect(image.split('.collection-image {')[1]?.split('}')[0])
+      .toContain('border-radius: var(--collection-image-radius, 0px);');
+    expect(image.split('.collection-image--banner {')[1]?.split('}')[0])
+      .toContain('border-radius: var(--radius-sm);');
   });
 
   it.each(['Asset', 'Unsplash'])('derives %s cover picker tile image corners from the frame and inset', (source) => {
