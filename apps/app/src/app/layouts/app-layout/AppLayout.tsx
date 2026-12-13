@@ -30,7 +30,7 @@ import { useWorkspace } from '@app/hooks/useWorkspace';
 import { TauriDragStrip } from '@components/tauri-drag-strip/TauriDragStrip';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
 import { buildMoveDestinationItems } from '@features/notes/helpers/buildMoveDestinationItems';
-import { createFolderInZone } from '@features/notes/helpers/createFolderInZone';
+import { createAssetMoveActions } from '@features/notes/helpers/createAssetMoveActions';
 import { copyImageWithFeedback } from '@shared/helpers/copyImageToClipboard';
 import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
 import { downloadRemoteImage } from '@shared/helpers/downloadRemoteImage';
@@ -42,7 +42,6 @@ import { resolveOpenImage, resolveOpenPdf, type ResourceOverlayState } from '@ap
 import { ImageOverlay, type ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 import { useToast } from '@components/toast/ToastProvider';
 import { archiveResourceWithUndo } from '@features/notes/helpers/archiveWithUndo';
-import { reportMoveFailure } from '@features/notes/helpers/reportMoveFailure';
 import { saveToVaultFeedback } from '@features/notes/helpers/saveToVaultFeedback';
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { Dialog } from '@components/dialog/Dialog';
@@ -263,17 +262,10 @@ export function AppLayout({
   const { revealResourceInFinder, copyResourcePath, downloadResourceById } =
     createResourceLocationActions(application.vault, toast);
 
-  // An Asset moves only within Assets (ADR-049): the same Move picker, rooted at Assets.
-  const resourceMoveDestinations = buildMoveDestinationItems(
-    application.membershipSelector,
-    undefined,
-    'assets'
-  );
-  const createAssetFolder = createFolderInZone(
-    application.folderOperations,
-    application.membershipSelector,
-    'assets'
-  );
+  const {
+    destinations: resourceMoveDestinations, moveResource: moveMediaResource, createFolder: createAssetFolder,
+  } = createAssetMoveActions(application.membershipSelector, application.vault,
+    application.resourceOperations, application.folderOperations, toast);
 
   // Opens a real VaultResource, routing to the correct overlay via an
   // exhaustive switch on `resource.kind` — a future third kind fails to
@@ -699,12 +691,7 @@ export function AppLayout({
         }
         onDeleteResource={openImage?.image.archived ? askToDeleteResource : undefined}
         resourceMoveDestinations={openImage?.actionsEnabled ? resourceMoveDestinations : undefined}
-        onMoveResource={openImage?.actionsEnabled ? (id, destinationFolderId) =>
-          void application.resourceOperations
-            .moveResource(id, destinationFolderId)
-            .catch((error: unknown) => reportMoveFailure(toast, 'file', error))
-          : undefined
-        }
+        onMoveResource={openImage?.actionsEnabled ? moveMediaResource : undefined}
         onCreateFolder={openImage?.actionsEnabled ? createAssetFolder : undefined}
         remoteImageActions={
           openImage?.actionsEnabled || (openImage?.safeActionsEnabled && isRemoteImageReference(openImage.coverReference))
@@ -789,14 +776,7 @@ export function AppLayout({
             ? resourceMoveDestinations
             : undefined
         }
-        onMoveResource={
-          openPdf?.actionsEnabled
-            ? (id, destinationFolderId) =>
-                void application.resourceOperations
-            .moveResource(id, destinationFolderId)
-            .catch((error: unknown) => reportMoveFailure(toast, 'file', error))
-            : undefined
-        }
+        onMoveResource={openPdf?.actionsEnabled ? moveMediaResource : undefined}
         onCreateFolder={
           openPdf?.actionsEnabled
             ? createAssetFolder

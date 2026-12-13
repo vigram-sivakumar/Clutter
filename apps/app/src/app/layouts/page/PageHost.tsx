@@ -51,7 +51,7 @@ import {
   buildDraftTopBarActions,
 } from '@app/layouts/page/topbar/buildTopBarActions';
 import { duplicateAndOpenPage } from '@features/notes/helpers/duplicateAndOpenPage';
-import { createFolderInZone } from '@features/notes/helpers/createFolderInZone';
+import { createAssetMoveActions } from '@features/notes/helpers/createAssetMoveActions';
 import { createNoteForTag } from '@features/tags/helpers/createNoteForTag';
 import { createAndOpenFolder } from '@features/notes/helpers/createAndOpenFolder';
 import { createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
@@ -98,7 +98,6 @@ import {
   buildCollectionItemMenu,
 } from '@app/layouts/page/body/buildCollectionItemMenu';
 import type { CollectionItemMenuResolver } from '@app/layouts/page/body/useCollectionItemContextMenu';
-import { buildMoveDestinationItems } from '@features/notes/helpers/buildMoveDestinationItems';
 import { Breadcrumbs } from '@app/layouts/page/breadcrumb/Breadcrumbs';
 import { Pill } from '@components/property-list/Pill';
 import {
@@ -879,28 +878,11 @@ export function PageHost({
   // MarkdownEditor.tsx's own ImageOverlay More Actions gate: whether a
   // clicked image resolves to a local VaultResource at all.
   const resolveImageResource = createImageResourceResolver(vault);
-  // The Assets library is lazy; an attachment can exist before its root.
-  // The virtual destination is presentation only and never enters the Gate.
-  const missingAssetsDestination = '__embed-assets-root__';
-  const resourceMoveDestinations = buildMoveDestinationItems(application.membershipSelector, undefined, 'assets');
-  if (!application.membershipSelector.getAssetsStorageFolder()) {
-    const { label, icon } = getSystemLocationPresentation('assets');
-    resourceMoveDestinations.unshift({ id: missingAssetsDestination, title: label, icon, isRoot: true, level: 0, parentId: null });
-  }
-  const canMoveResource = (id: string) => {
-    const resource = vault.getResource(id);
-    return !!resource && !vault.isResourceEffectivelyArchived(resource);
-  };
-  const moveEmbedResource = (id: string, destinationId: string | null) => {
-    if (!canMoveResource(id) || destinationId === null) return;
-    void (async () => {
-      const destination = destinationId === missingAssetsDestination
-        ? (await application.resourceOperations.ensureAssetsStorageFolder()).id : destinationId;
-      if (canMoveResource(id)) await application.resourceOperations.moveResource(id, destination);
-    })().catch((error: unknown) => reportMoveFailure(toast, 'file', error));
-  };
-  const createEmbedMoveFolder = createFolderInZone(application.folderOperations, application.membershipSelector, 'assets') ??
-    (async (name: string) => application.folderOperations.create(name, (await application.resourceOperations.ensureAssetsStorageFolder()).id));
+  const {
+    destinations: resourceMoveDestinations, canMoveResource,
+    moveResource: moveEmbedResource, createFolder: createEmbedMoveFolder,
+  } = createAssetMoveActions(application.membershipSelector, vault,
+    application.resourceOperations, application.folderOperations, toast);
   // ImageOverlay's own More Actions dispatch (MarkdownEditor.tsx) — the
   // exact same operations/helpers Sidebar.Notes.tsx's own resource row menu
   // already dispatches through (ResourceOperations.archiveResource/

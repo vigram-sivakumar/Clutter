@@ -540,6 +540,31 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(application.vault.getResource(resource.id)).toEqual(resource);
   });
 
+  it('offers the lazy Assets destination from an expanded local image attachment', async () => {
+    const built = buildPage(`${ROOT}/Note.md`, 'note-1', {});
+    const page = { ...built, source: { markdown: '![[Attachments/hero.png]]' } } as Page;
+    const application = makeApplication([page]);
+    const reference = await application.importPastedAsset('hero.png', 'image/png', new Uint8Array([1]));
+    expect(reference).toBe('Attachments/hero.png');
+    expect(application.membershipSelector.getAssetsStorageFolder()).toBeUndefined();
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const button = document.querySelector<HTMLButtonElement>('button.cm-image-button')!;
+    expect(button).not.toBeNull();
+    fireEvent.doubleClick(button);
+    await flush();
+    expect(overlayActions()).not.toBeNull();
+    fireEvent.click(overlayActions()!);
+    const move = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Move to…');
+    expect(move).toBeDefined();
+    fireEvent.click(move!);
+    const row = [...document.querySelectorAll<HTMLElement>('.picker-list__item')]
+      .find(item => item.querySelector('.picker-list__title')?.textContent === 'Assets');
+    expect(row).toBeDefined();
+    expect(application.membershipSelector.getAssetsStorageFolder()).toBeUndefined();
+  });
+
   it.each([
     [{ locked: true }, true], [{ locked: true, status: 'archived' }, false],
     [{ status: 'archived' }, false],

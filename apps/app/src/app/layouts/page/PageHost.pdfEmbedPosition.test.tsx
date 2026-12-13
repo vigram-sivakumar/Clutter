@@ -282,6 +282,57 @@ describe('PageHost: PDF Move handoff', () => {
     },
   });
 
+  it.each(['inline', 'viewer'] as const)('lazily offers Assets for an attachment from the %s without creating it on cancel', async surface => {
+    const attachments = folder('attachments', 'Attachments');
+    const resource = makeResource({ path: `${attachments.path}/document.pdf`, parentId: attachments.id });
+    const page = buildNotePage('![[Attachments/document.pdf]]');
+    const fileSystem = new InMemoryVaultFileSystem();
+    await fileSystem.createDirectory(attachments.path);
+    fileSystem.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
+    fileSystem.seedFile(resource.path, 'attachment-pdf');
+    const application = makeApplication(page, [resource], [attachments], fileSystem);
+    Reflect.set(application, 'rootPath', ROOT);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    if (surface === 'viewer') {
+      const expand = document.querySelector<HTMLButtonElement>('.cm-pdf-embed button[aria-label="Expand"]')!;
+      expect(expand).not.toBeNull();
+      fireEvent.click(expand);
+      await flush();
+    }
+    const open = () => {
+      if (surface === 'viewer') {
+        const more = document.querySelector<HTMLButtonElement>('.pdf-viewer button[aria-label="More actions"]')!;
+        expect(more).not.toBeNull();
+        fireEvent.click(more);
+      } else {
+        openMoreActions();
+      }
+      expect(menuItem('Move to…')).not.toBeNull();
+      fireEvent.click(menuItem('Move to…')!);
+      const row = Array.from(document.querySelectorAll<HTMLElement>('.picker-list__item'))
+        .find(item => item.querySelector('.picker-list__title')?.textContent === 'Assets');
+      expect(row).toBeDefined();
+      return row!;
+    };
+    expect(application.membershipSelector.getAssetsStorageFolder()).toBeUndefined();
+    open();
+    const input = document.querySelector<HTMLInputElement>('input[placeholder="Search folders"]')!;
+    expect(input).not.toBeNull();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    await flush();
+    expect(document.querySelector('[aria-label="Move to"]')).toBeNull();
+    expect(application.membershipSelector.getAssetsStorageFolder()).toBeUndefined();
+    expect(await fileSystem.exists(`${ROOT}/Assets`)).toBe(false);
+    expect(await fileSystem.readFile(resource.path)).toBe('attachment-pdf');
+    fireEvent.click(open());
+    await waitFor(() => expect(application.vault.getResource(resource.id)?.path).toBe(`${ROOT}/Assets/document.pdf`));
+    expect(await fileSystem.readFile(`${ROOT}/Assets/document.pdf`)).toBe('attachment-pdf');
+    expect(await fileSystem.exists(resource.path)).toBe(false);
+    expect(application.membershipSelector.getAssetsStorageFolder()).toBeDefined();
+  });
+
   it.each(['button', 'pointer'] as const)('retains the selected resource after the %s menu closes, including cancellation and retry', async (trigger) => {
     const assets = folder('assets', 'Assets');
     const destination = folder('target', 'Target', assets);
