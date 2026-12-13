@@ -288,7 +288,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     await openMenu();
 
     expect(menuLabels()).toEqual(['List', 'Table', 'Card', 'Properties', 'Sort by', 'Reset view']);
-    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'Sort by')!);
+    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.querySelector('.menu__item-label')?.textContent === 'Sort by')!);
     expect(menuLabels()).toEqual(['Name', 'File size', 'Created']);
   });
 
@@ -405,7 +405,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     expect(order()).toEqual(['pdf-a', 'img-b']); // Name A→Z by default
 
     await openMenu();
-    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'Sort by')!);
+    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.querySelector('.menu__item-label')?.textContent === 'Sort by')!);
     fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'File size')!);
     await flush();
 

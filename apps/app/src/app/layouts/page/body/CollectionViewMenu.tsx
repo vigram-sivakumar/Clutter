@@ -94,7 +94,13 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
   const anchorRef = useRef<HTMLButtonElement>(null);
   const idScope = useId();
   const sortId = (key: string) => `${idScope}-sort-${key}`;
-  const currentSortKey = levelSort ? effectiveSidebarSort(levelSort.sort).key : view.explicitSort?.property;
+  const effectiveLevelSort = levelSort ? effectiveSidebarSort(levelSort.sort) : undefined;
+  const currentSortKey = effectiveLevelSort ? effectiveLevelSort.key : view.explicitSort?.property;
+  // Summarise the actual order, without turning an implicit default into
+  // an explicit selection or changing the submenu's activation policy.
+  const currentSortLabel = effectiveLevelSort
+    ? SIDEBAR_SORT_OPTIONS.find(option => option.key === effectiveLevelSort.key)?.label
+    : view.sortable.includes(sort.property) ? propertyLabel(sort.property) : undefined;
   const preferredActiveId = panel === 'sort' && currentSortKey !== undefined
     ? sortId(currentSortKey) : undefined;
 
@@ -193,7 +199,9 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 <>
                   <div className="menu__divider" role="separator" />
                   <MenuItem
-                    trailing={<AppIcon icon="chevronRight" />}
+                    aria-label="Sort by"
+                    aria-description={currentSortLabel ? `Current sort: ${currentSortLabel}` : undefined}
+                    trailing={<>{currentSortLabel && <span className="secondary">{currentSortLabel}</span>}<AppIcon icon="chevronRight" /></>}
                     onClick={(event) => {
                       event.stopPropagation();
                       setPanel('sort');
