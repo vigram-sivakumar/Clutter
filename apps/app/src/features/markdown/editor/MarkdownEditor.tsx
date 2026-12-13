@@ -1,3 +1,7 @@
+import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
+import type { MenuPoint } from '@components/menu/MenuAnchor';
+import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
+import { selectedSemanticBlocks } from './codemirror/semanticBlockSelection/semanticBlockRanges';
 import { scrollViewportBounds, physicalScrollBounds, centeredRevealDelta, selectedCellRevealDelta } from '@shared/interaction';
 import { useDeferredMountFocus } from '@shared/interaction/useDeferredMountFocus';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -44,18 +48,18 @@ import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemoval
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
 import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
-import type { OnImageClick, OnOpenImageMenu } from './codemirror/image/ImageWidget';
-import type { OnOpenPdfMenu, OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';
-import { PdfEmbedMoreActions, type PdfEmbedMoreActionsAnchor } from './codemirror/pdf/PdfEmbedMoreActions';
-import { NoteEmbedMoreActions, type NoteEmbedMoreActionsAnchor } from './codemirror/embed/NoteEmbedMoreActions';
-import type { OnOpenNoteEmbedMenu } from './codemirror/embed/NoteEmbedWidget';
-import { FencedCodeActionsMenu, type FencedCodeActionsMenuAnchor } from './codemirror/fencedCode/FencedCodeActionsMenu';
+import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './codemirror/image/ImageWidget';
+import type { OnOpenPdfMenu, OnPdfEmbedClick, OpenPdfMenuParams } from './codemirror/pdf/PdfEmbedWidget';
+import { PdfEmbedMoreActions } from './codemirror/pdf/PdfEmbedMoreActions';
+import { NoteEmbedMoreActions } from './codemirror/embed/NoteEmbedMoreActions';
+import type { OnOpenNoteEmbedMenu, OpenNoteEmbedMenuParams } from './codemirror/embed/NoteEmbedWidget';
+import { FencedCodeActionsMenu } from './codemirror/fencedCode/FencedCodeActionsMenu';
 import { UrlPasteMenu, type UrlPasteMenuAnchor } from './codemirror/link/urlPaste/UrlPasteMenu';
 import { useLinkContextMenu } from './codemirror/link/useLinkContextMenu';
 import type { OnOpenUrlPasteMenu } from './codemirror/link/urlPaste/UrlPasteAnchorWidget';
 import { clearUrlPasteEntry, findUrlPasteEntryById } from './codemirror/link/urlPaste/urlPasteChoiceState';
 import { planUrlPasteImage } from './codemirror/link/urlPaste/urlPasteImage';
-import type { OnOpenFencedCodeMenu } from './codemirror/fencedCode/FencedCodeActionsButtonWidget';
+import type { OnOpenFencedCodeMenu, OpenFencedCodeMenuParams } from './codemirror/fencedCode/FencedCodeActionsButtonWidget';
 import {
   resolveFencedCodeInfoRange,
   resolveFencedCodeText,
@@ -136,6 +140,7 @@ import './editorSurfaceStyles';
 /** Keep the widget-owned DOM anchor stable while its React menu is open. */
 function setMediaMenuButtonOpen(button: HTMLElement, open: boolean, containerSelector?: string): void {
   button.classList.toggle('cm-media-control--active', open);
+  if (button.classList.contains('cm-pdf-control')) button.classList.toggle('cm-pdf-control--active', open);
   button.setAttribute('aria-expanded', String(open));
   if (containerSelector) {
     button.closest(containerSelector)?.setAttribute('data-menu-open', String(open));
@@ -440,96 +445,57 @@ export const MarkdownEditor = forwardRef<
     );
   });
 
-  // Image's size/options menu — same local, presentational-state pattern
-  // as imageOverlay above. `anchor` is a plain {current: HTMLElement}
-  // bridging ImageWidget's raw-DOM trigger button into Overlay's
-  // RefObject<HTMLElement> contract (see ImageOptionsMenu.tsx's own doc
-  // comment) — not a React-created ref, since the trigger button lives in
-  // CM6's DOM, not React's.
-  const [imageMenu, setImageMenu] = useState<{
-    anchor: { current: HTMLElement };
-    pos: number;
-    to: number;
-    alt: string;
-    url: string;
-    copyUrl?: string;
-  } | null>(null);
-  /**
-   * Sets/clears the size button's own active styling plus its container's
-   * `[data-menu-open]` (`MarkdownEditor.css`'s "entire controls area
-   * remains visible while the menu is open" rule) via **direct DOM
-   * mutation** on the exact button/container elements already in hand —
-   * never a CM6 dispatch. This is deliberate, not a shortcut: an earlier
-   * version routed this through `imageUiState.ts`'s `setImageUiState`
-   * effect, diffed by `ImageWidget.eq()` the same way `revealed`/
-   * `displayMode` are, and that broke the menu's own positioning — the
-   * `Overlay` this menu renders through is anchored directly to this same
-   * `sizeButton` element, and the instant `eq()` saw a change it made CM6
-   * destroy and recreate the widget's DOM, detaching the very button the
-   * already-open `Overlay` was anchored to (its `getBoundingClientRect()`
-   * then reads `{0,0,0,0}`, placing the menu at the viewport's top-left
-   * corner). See `imageUiState.ts`'s own doc comment for the full record.
-   * Plain DOM mutation has no such risk: it touches nothing CM6's own
-   * decoration diffing looks at, so the button's identity — and therefore
-   * `Overlay`'s anchor — is untouched by opening or closing this menu.
-   */
-
-
-  const onOpenImageMenuRef = useRef<OnOpenImageMenu>(({ anchor, pos, to, alt, url, copyUrl }) => {
-    // Clicking the size button for the image whose menu is already open
-    // closes it — the same toggle affordance OverflowMenu's own trigger
-    // button gives (onOpenChange(!open)) — rather than always reopening.
-    setImageMenu((current) => {
-      const closingSame = current !== null && current.pos === pos;
-      if (current) {
-        setMediaMenuButtonOpen(current.anchor.current, false, '.cm-image-container');
-      }
-      if (!closingSame) {
-        setMediaMenuButtonOpen(anchor, true, '.cm-image-container');
-      }
-      return closingSame ? null : { anchor: { current: anchor }, pos, to, alt, url, copyUrl };
-    });
-  });
-
-  const closeImageMenu = () => {
-    if (imageMenu) {
-      setMediaMenuButtonOpen(imageMenu.anchor.current, false, '.cm-image-container');
+  // One open block request. The actual trigger stays the live source
+  // witness; pointer geometry is presentation only.
+  type BlockRequest =
+    | ({ kind: 'image' } & Omit<OpenImageMenuParams, 'anchor'> & { anchor: BlockMenuAnchor })
+    | ({ kind: 'pdf' } & Omit<OpenPdfMenuParams, 'anchor'> & { anchor: BlockMenuAnchor })
+    | ({ kind: 'note' } & Omit<OpenNoteEmbedMenuParams, 'anchor'> & { anchor: BlockMenuAnchor })
+    | ({ kind: 'code' } & Omit<OpenFencedCodeMenuParams, 'anchor'> & { anchor: BlockMenuAnchor; currentRawInfo: string });
+  const [blockMenu, setBlockMenu] = useState<BlockRequest | null>(null);
+  const blockMenuRef = useRef<BlockRequest | null>(null);
+  const imageMenu = blockMenu?.kind === 'image' ? blockMenu : null;
+  const pdfMenu = blockMenu?.kind === 'pdf' ? blockMenu : null;
+  const noteEmbedMenu = blockMenu?.kind === 'note' ? blockMenu : null;
+  const fencedCodeMenu = blockMenu?.kind === 'code' ? blockMenu : null;
+  function paintBlockMenu(request: BlockRequest, open: boolean) {
+    const view = viewRef.current;
+    if (request.kind === 'code') {
+      if (view) setFencedCodeMenuButtonOpen(view, request.nodeFrom, open);
+    } else {
+      setMediaMenuButtonOpen(request.anchor.current, open,
+        request.kind === 'image' ? '.cm-image-container' : request.kind === 'pdf' ? '.cm-pdf-embed-container' : '.cm-note-embed');
     }
-    setImageMenu(null);
-  };
-
-  // The inline PDF embed's own floating "More actions" control — same
-  // bridged-anchor/toggle pattern as imageMenu above, a separate piece of
-  // state since a PDF embed's menu is the Resource menu
-  // (`PdfEmbedMoreActions`), not the image size/options menu.
-  const [pdfMenu, setPdfMenu] = useState<{
-    anchor: PdfEmbedMoreActionsAnchor;
-    resourceId: string;
-    pos: number;
-    to: number;
-  } | null>(null);
-
-
-
-  const onOpenPdfMenuRef = useRef<OnOpenPdfMenu>(({ anchor, resourceId, pos, to }) => {
-    setPdfMenu((current) => {
-      const closingSame = current !== null && current.anchor.current === anchor;
-      if (current) {
-        setMediaMenuButtonOpen(current.anchor.current, false);
-      }
-      if (!closingSame) {
-        setMediaMenuButtonOpen(anchor, true);
-      }
-      return closingSame ? null : { anchor: { current: anchor }, resourceId, pos, to };
-    });
-  });
-
-  const closePdfMenu = () => {
-    if (pdfMenu) {
-      setMediaMenuButtonOpen(pdfMenu.anchor.current, false);
-    }
-    setPdfMenu(null);
-  };
+  }
+  function closeBlockMenu(kind?: BlockRequest['kind']) {
+    const current = blockMenuRef.current;
+    if (!current || (kind && current.kind !== kind)) return;
+    paintBlockMenu(current, false);
+    blockMenuRef.current = null;
+    setBlockMenu(null);
+  }
+  function openBlockMenu(request: BlockRequest) {
+    const current = blockMenuRef.current;
+    const toggle = !request.anchor.point && current?.kind === request.kind &&
+      (request.kind === 'code' && current.kind === 'code'
+        ? current.nodeFrom === request.nodeFrom : current.anchor.current === request.anchor.current);
+    closeBlockMenu();
+    if (toggle || !request.anchor.current.isConnected) return;
+    paintBlockMenu(request, true);
+    blockMenuRef.current = request;
+    setBlockMenu(request);
+  }
+  const blockAnchor = (anchor: HTMLElement, point?: MenuPoint): BlockMenuAnchor =>
+    ({ current: anchor, point, returnTarget: viewRef.current?.contentDOM });
+  const onOpenImageMenuRef = useRef<OnOpenImageMenu>(({ anchor, point, ...params }) =>
+    openBlockMenu({ kind: 'image', ...params, anchor: blockAnchor(anchor, point) }));
+  const onOpenPdfMenuRef = useRef<OnOpenPdfMenu>(({ anchor, point, ...params }) =>
+    openBlockMenu({ kind: 'pdf', ...params, anchor: blockAnchor(anchor, point) }));
+  const onOpenNoteEmbedMenuRef = useRef<OnOpenNoteEmbedMenu>(({ anchor, point, ...params }) =>
+    openBlockMenu({ kind: 'note', ...params, anchor: blockAnchor(anchor, point) }));
+  const closeImageMenu = () => closeBlockMenu('image');
+  const closePdfMenu = () => closeBlockMenu('pdf');
+  const closeNoteEmbedMenu = () => closeBlockMenu('note');
 
   // "Remove" — only ever edits this note's own Markdown text (never the
   // underlying PDF resource); see embedRemovalRange.ts's own doc comment
@@ -548,37 +514,6 @@ export const MarkdownEditor = forwardRef<
       return;
     }
     onDownloadPdfResource?.(pdfMenu.resourceId);
-  };
-
-  // The inline note embed's own floating "More actions" control — same
-  // bridged-anchor/toggle pattern as pdfMenu above. A note embed has no
-  // backing VaultResource, so this menu (NoteEmbedMoreActions) is only
-  // ever Turn into WikiLink + Remove, never a resource menu.
-  const [noteEmbedMenu, setNoteEmbedMenu] = useState<{
-    anchor: NoteEmbedMoreActionsAnchor;
-    pos: number;
-    to: number;
-  } | null>(null);
-
-
-  const onOpenNoteEmbedMenuRef = useRef<OnOpenNoteEmbedMenu>(({ anchor, pos, to }) => {
-    setNoteEmbedMenu((current) => {
-      const closingSame = current !== null && current.anchor.current === anchor;
-      if (current) {
-        setMediaMenuButtonOpen(current.anchor.current, false, '.cm-note-embed');
-      }
-      if (!closingSame) {
-        setMediaMenuButtonOpen(anchor, true, '.cm-note-embed');
-      }
-      return closingSame ? null : { anchor: { current: anchor }, pos, to };
-    });
-  });
-
-  const closeNoteEmbedMenu = () => {
-    if (noteEmbedMenu) {
-      setMediaMenuButtonOpen(noteEmbedMenu.anchor.current, false, '.cm-note-embed');
-    }
-    setNoteEmbedMenu(null);
   };
 
   // "Turn into WikiLink" — strips only the embed's own leading `!`
@@ -687,20 +622,6 @@ export const MarkdownEditor = forwardRef<
   const handleSetColumnAlignmentFromMenu = (alignment: TableColumnAlignment) =>
     engineMenuAction((index, count) => ({ kind: 'setAlignment', col: index, alignment: alignment ?? 'none', count }));
 
-  // A fenced code block's own floating "More actions" control — same
-  // bridged-anchor/toggle pattern as noteEmbedMenu above. Offers Format
-  // code (`handleFormatFencedCode` below, gated on formattability), Change
-  // Language (submenu, `handleChangeFencedCodeLanguage` below), Download,
-  // and Remove (`handleRemoveFencedCode` below). Copy stays its own
-  // dedicated, persistent button — high-frequency enough to warrant
-  // always-visible chrome, per `MarkdownEditor.css`'s own doc comment.
-  const [fencedCodeMenu, setFencedCodeMenu] = useState<{
-    anchor: FencedCodeActionsMenuAnchor;
-    nodeFrom: number;
-    nodeTo: number;
-    currentRawInfo: string;
-  } | null>(null);
-
   // Re-resolves the opening-fence line and its Actions/Copy buttons fresh
   // from `fencedCodeFrom` (via `resolveFencedCodeOpeningLine`'s
   // `view.domAtPos`) on every call — never a DOM node captured earlier.
@@ -732,39 +653,12 @@ export const MarkdownEditor = forwardRef<
       ?.classList.toggle('cm-code-block-copy--menu-open', open);
   }
 
-  const onOpenFencedCodeMenuRef = useRef<OnOpenFencedCodeMenu>(({ anchor, nodeFrom, nodeTo }) => {
-    setFencedCodeMenu((current) => {
-      // Compared by stable position, not DOM identity — see
-      // `setFencedCodeMenuButtonOpen`'s own doc comment for why a raw
-      // element reference can't be trusted here.
-      const closingSame = current !== null && current.nodeFrom === nodeFrom;
-      const view = viewRef.current;
-      if (current && view) {
-        setFencedCodeMenuButtonOpen(view, current.nodeFrom, false);
-      }
-      if (!closingSame && view) {
-        setFencedCodeMenuButtonOpen(view, nodeFrom, true);
-      }
-      if (closingSame) {
-        return null;
-      }
-      // Resolved fresh right now, at open time, purely to seed the
-      // Change Language submenu's checkmark — re-resolved again,
-      // independently, at actual selection time (see
-      // `handleChangeFencedCodeLanguage` below), never trusted as still
-      // current by then.
-      const info = view ? resolveFencedCodeInfoRange(view.state, nodeFrom) : null;
-      return { anchor: { current: anchor }, nodeFrom, nodeTo, currentRawInfo: info?.rawInfo ?? '' };
-    });
-  });
-
-  const closeFencedCodeMenu = () => {
+  const onOpenFencedCodeMenuRef = useRef<OnOpenFencedCodeMenu>(({ anchor, point, ...params }) => {
     const view = viewRef.current;
-    if (fencedCodeMenu && view) {
-      setFencedCodeMenuButtonOpen(view, fencedCodeMenu.nodeFrom, false);
-    }
-    setFencedCodeMenu(null);
-  };
+    const info = view ? resolveFencedCodeInfoRange(view.state, params.nodeFrom) : null;
+    openBlockMenu({ kind: 'code', ...params, anchor: blockAnchor(anchor, point), currentRawInfo: info?.rawInfo ?? '' });
+  });
+  const closeFencedCodeMenu = () => closeBlockMenu('code');
 
   // The transient "Paste as" menu for a just-pasted bare HTTPS URL.
   // `urlPasteMenuReturnFocusRef` is kept in sync with the live view's own
@@ -1842,7 +1736,29 @@ export const MarkdownEditor = forwardRef<
 
   return (
     <>
-      <div ref={containerRef} onContextMenu={linkContextMenu.onContextMenu} />
+      <div ref={containerRef} onContextMenu={event => {
+        if (event.defaultPrevented) return;
+        const view = viewRef.current;
+        const target = event.target;
+        if (view && !view.state.readOnly && !view.composing && target instanceof Element &&
+            target.closest('.cm-editor') === view.dom && inSemanticBlockMode(view.state)) {
+          const line = target.closest('.cm-code-block-line');
+          if (line) {
+            const pos = view.posAtDOM(line);
+            const block = selectedSemanticBlocks(view.state)?.find(unit =>
+              unit.kind === 'FencedCode' && unit.from <= pos && pos <= unit.to);
+            const anchor = block && resolveFencedCodeOpeningLine(view, block.from)?.querySelector<HTMLElement>('.cm-code-block-actions');
+            if (block && anchor && liveFencedCodeActionSource(view, anchor, block.from, block.to)) {
+              event.preventDefault();
+              event.stopPropagation();
+              onOpenFencedCodeMenuRef.current({ anchor, nodeFrom: block.from, nodeTo: block.to,
+                point: { x: event.clientX, y: event.clientY } });
+              return;
+            }
+          }
+        }
+        linkContextMenu.onContextMenu(event);
+      }} />
       {linkContextMenu.overlay}
       <ImageOptionsMenu
         anchor={imageMenu?.anchor ?? null}

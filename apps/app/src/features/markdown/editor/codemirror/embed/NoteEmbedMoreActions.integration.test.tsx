@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -47,6 +49,33 @@ afterEach(() => {
 });
 
 describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
+  it('uses the same menu at a pointer or the actual trigger, including from passive nested content', () => {
+    render(<MarkdownEditor pageId="test-page" markdown="![[Other Note]]"
+      resolveEmbedImage={declineImage} resolveEmbedPdf={declinePdf}
+      resolvePageEmbed={resolverFor({ 'Other Note': { status: 'resolved', pageId: 'page-other',
+        title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null } })} />);
+    openMoreActionsMenu();
+    const labels = () => Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent);
+    const buttonLabels = labels();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const card = document.querySelector('.cm-note-embed')!;
+    const trigger = card.querySelector('[aria-label="More actions"]')!;
+    fireEvent.contextMenu(card.querySelector('.cm-note-embed__content')!, { clientX: 114, clientY: 82 });
+    expect(labels()).toEqual(buttonLabels);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    const point = document.querySelector<HTMLElement>('[data-menu-point]')!;
+    expect(point.style.left).toBe('114px');
+    expect(point.style.top).toBe('82px');
+    expect(card.querySelector('[aria-label="More actions"]')).toBe(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
   it('lists exactly Turn into WikiLink, then a divider, then Remove', () => {
     render(
       <MarkdownEditor

@@ -1,13 +1,11 @@
-import type { MutableRefObject, RefObject } from 'react';
+import type { MutableRefObject } from 'react';
 import { useRef } from 'react';
 
-import { Overlay } from '@components/overlay/Overlay';
+import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 
-export interface NoteEmbedMoreActionsAnchor {
-  readonly current: HTMLElement;
-}
+export type NoteEmbedMoreActionsAnchor = BlockMenuAnchor;
 
 export interface NoteEmbedMoreActionsProps {
   /** Bridges `NoteEmbedWidget.ts`'s raw CM6 DOM trigger button into `Overlay`'s `anchorRef` contract — same shape/reasoning as `ImageOptionsMenu`'s own `anchor` prop/`PdfEmbedMoreActions`'s own `anchor` prop. `null` when no note embed's More actions is currently open. */
@@ -63,13 +61,7 @@ export function NoteEmbedMoreActions({
   }
 
   return (
-    <Overlay
-      open={anchor !== null}
-      onClose={onClose}
-      anchorRef={(anchor ?? { current: null }) as RefObject<HTMLElement>}
-      side="bottom"
-      alignment="end"
-    >
+    <BlockMenuOverlay anchor={anchor} onClose={onClose} suppressReturnFocusRef={suppressReturnFocusRef}>
       <OverflowMenuBody
         items={MENU_ITEMS}
         size="small"
@@ -81,6 +73,6 @@ export function NoteEmbedMoreActions({
         }}
         suppressReturnFocusRef={suppressReturnFocusRef as MutableRefObject<boolean>}
       />
-    </Overlay>
+    </BlockMenuOverlay>
   );
 }

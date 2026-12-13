@@ -1,3 +1,4 @@
+import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
 import { WidgetType } from '@codemirror/view';
 import type { Rect } from '@codemirror/view';
@@ -7,6 +8,7 @@ import { coordsAtFencedCodeControlWidget } from './fencedCodeControlWidgetCoords
 
 export interface OpenFencedCodeMenuParams {
   readonly anchor: HTMLElement;
+  readonly point?: MenuPoint;
   readonly nodeFrom: number;
   readonly nodeTo: number;
 }

@@ -212,7 +212,8 @@
 
 /* Show controls on hover: toggle flex-basis to expand container from 0 to intrinsic width. */
 .cm-pdf-embed-container--hover .cm-pdf-controls,
-.cm-pdf-embed-container:focus-within .cm-pdf-controls {
+.cm-pdf-embed-container:focus-within .cm-pdf-controls,
+.cm-pdf-embed-container[data-menu-open='true'] .cm-pdf-controls {
   flex: 0 0 auto;
   overflow: visible;
 }
@@ -224,7 +225,8 @@
 }
 
 .cm-pdf-embed-container--hover .cm-pdf-controls .cm-pdf-control,
-.cm-pdf-embed-container:focus-within .cm-pdf-controls .cm-pdf-control {
+.cm-pdf-embed-container:focus-within .cm-pdf-controls .cm-pdf-control,
+.cm-pdf-embed-container[data-menu-open='true'] .cm-pdf-controls .cm-pdf-control {
   opacity: 1;
   transition: opacity 150ms ease; /* Smooth fade-in */
 }

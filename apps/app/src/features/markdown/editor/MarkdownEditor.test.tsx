@@ -12,6 +12,7 @@ import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocu
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
 import type { ResolveEmbedImage } from './codemirror/embed/embedImageResolution';
 import { getImagePresentation } from './codemirror/mediaPresentation/mediaPresentationUpdate';
+import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
 import { FoldStateStore } from '@core/application/editor/FoldStateStore';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
 
@@ -1154,6 +1155,24 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       (el) => el.textContent === label
     ) ?? null;
   }
+
+  it('right-click opens the same image actions and Remove edits the selected occurrence', () => {
+    const onEdit = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} onEdit={onEdit} />);
+    openSizeMenu();
+    const labels = () => Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent);
+    const expected = labels();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const image = document.querySelector<HTMLElement>('.cm-image-container')!;
+    fireEvent.contextMenu(image, { clientX: 90, clientY: 120 });
+    expect(labels()).toEqual(expected);
+    const view = EditorView.findFromDOM(image.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    fireEvent.click(findMenuItem('Remove')!);
+    expect(onEdit).toHaveBeenCalledWith('Before\n\nAfter');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toContain(IMAGE_MD);
+  });
 
   it('regression: opening the menu never detaches/recreates its own anchor button', () => {
     // Guards the exact bug this mechanism previously had: routing the

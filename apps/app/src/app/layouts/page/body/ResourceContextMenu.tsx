@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { MenuPointAnchor, type MenuPoint } from '@components/menu/MenuAnchor';
 
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import { Overlay } from '@components/overlay/Overlay';
@@ -7,10 +7,7 @@ import { Overlay } from '@components/overlay/Overlay';
 import type { ResourceTopBarActionsProps } from '../topbar/ResourceTopBarActions';
 import { ResourceMenuDialogs, useResourceMenuDispatch } from '../topbar/useResourceMenuDispatch';
 
-export interface ContextMenuPoint {
-  readonly x: number;
-  readonly y: number;
-}
+export type ContextMenuPoint = MenuPoint;
 
 export interface ResourceContextMenuProps {
   /** The resource's More actions menu — exactly what the topbar renders for it (`buildResourceContextMenu`). */
@@ -76,14 +73,7 @@ export function ResourceContextMenu({ menu, point, returnTarget, immediate, onDo
 
   return (
     <>
-      {createPortal(
-        <span
-          ref={anchorRef}
-          aria-hidden="true"
-          style={{ position: 'fixed', left: point.x, top: point.y, width: 0, height: 0, pointerEvents: 'none' }}
-        />,
-        document.body
-      )}
+      <MenuPointAnchor point={point} anchorRef={anchorRef} />
       <Overlay
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

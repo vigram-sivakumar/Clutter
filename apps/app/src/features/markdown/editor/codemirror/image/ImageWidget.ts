@@ -1,3 +1,5 @@
+import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
+import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
@@ -83,6 +85,7 @@ export type OnImageClick = (
 
 export interface OpenImageMenuParams {
   readonly anchor: HTMLElement;
+  readonly point?: MenuPoint;
   /** The Image node's own `[from, to)` — `imageDeletion.ts`/the Delete action need both. */
   readonly pos: number;
   readonly to: number;
@@ -566,7 +569,7 @@ export class ImageWidget extends WidgetType {
     controls.classList.add('cm-media-controls');
     controls.contentEditable = 'false';
 
-    const sizeButton = this.makeButton(SIZE_ICON, 'Image size options', () => {
+    const openMenu = (point?: MenuPoint) => {
       this.getOnOpenImageMenu()?.({
         anchor: sizeButton,
         pos: this.pos,
@@ -574,8 +577,12 @@ export class ImageWidget extends WidgetType {
         alt: this.alt,
         url: this.url,
         copyUrl: this.copyUrl,
+        point,
       });
-    });
+    };
+    const sizeButton = this.makeButton(SIZE_ICON, 'Image size options', () => openMenu());
+    attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
+      () => !!this.getOnOpenImageMenu(), openMenu);
     sizeButton.setAttribute('aria-expanded', 'false');
     // Edit source, then the size/options menu (this construct's own
     // "More actions" equivalent) last — matching PdfEmbedWidget.ts's

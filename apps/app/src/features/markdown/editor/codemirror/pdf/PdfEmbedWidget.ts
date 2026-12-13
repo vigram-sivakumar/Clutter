@@ -1,3 +1,5 @@
+import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
+import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
@@ -73,6 +75,7 @@ export type OnPdfEmbedClick = (path: string) => void;
 
 export interface OpenPdfMenuParams {
   readonly anchor: HTMLElement;
+  readonly point?: MenuPoint;
   /** Already-resolved by `embedPdfResolution.ts` — see that file's own doc comment for why a PDF embed's `resourceId` needs no separate click-time lookup the way `ImageWidget`'s does. */
   readonly resourceId: string;
   /**
@@ -398,14 +401,18 @@ export class PdfEmbedWidget extends WidgetType {
 
     const actionsGroup = document.createElement('div');
     actionsGroup.classList.add('cm-pdf-controls');
-    const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => {
+    const openMenu = (point?: MenuPoint) => {
       this.getOnOpenPdfMenu()?.({
         anchor: moreActionsButton,
         resourceId: this.resourceId,
         pos: this.pos,
         to: getCurrentTo(),
+        point,
       });
-    });
+    };
+    const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
+    attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: getCurrentTo() }),
+      () => !!this.getOnOpenPdfMenu(), openMenu);
     const expandButton = this.makeButton(EXPAND_ICON, 'Expand', () => {
       this.getOnPdfEmbedClick()?.(this.path);
     });

@@ -1,6 +1,4 @@
-import type { RefObject } from 'react';
-
-import { Overlay } from '@components/overlay/Overlay';
+import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { Menu } from '@components/menu/Menu';
 import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
 import { MenuItem } from '@components/menu/MenuItem';
@@ -11,9 +9,7 @@ import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel
 import { MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 
 
-export interface ImageOptionsMenuAnchor {
-  readonly current: HTMLElement;
-}
+export type ImageOptionsMenuAnchor = BlockMenuAnchor;
 
 export interface ImageOptionsMenuProps {
   readonly anchor: ImageOptionsMenuAnchor | null;
@@ -106,13 +102,7 @@ export function ImageOptionsMenu({
   onRemove,
 }: ImageOptionsMenuProps) {
   return (
-    <Overlay
-      open={anchor !== null}
-      onClose={onClose}
-      anchorRef={(anchor ?? { current: null }) as RefObject<HTMLElement>}
-      side="bottom"
-      alignment="end"
-    >
+    <BlockMenuOverlay anchor={anchor} onClose={onClose}>
       <Menu size="medium">
         {MODE_ITEMS.map(({ mode, label, icon }) => (
           <MenuItem
@@ -208,6 +198,6 @@ export function ImageOptionsMenu({
           Remove
         </MenuItem>
       </Menu>
-    </Overlay>
+    </BlockMenuOverlay>
   );
 }

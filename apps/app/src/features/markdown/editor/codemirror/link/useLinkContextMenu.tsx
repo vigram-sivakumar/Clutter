@@ -1,5 +1,5 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { MenuPointAnchor } from '@components/menu/MenuAnchor';
 import { EditorView } from '@codemirror/view';
 
 import {
@@ -74,22 +74,7 @@ export function useLinkContextMenu(): {
     },
     overlay: (
       <>
-        {request &&
-          createPortal(
-            <span
-              ref={anchorRef}
-              aria-hidden="true"
-              style={{
-                position: 'fixed',
-                left: request.x,
-                top: request.y,
-                width: 0,
-                height: 0,
-                pointerEvents: 'none',
-              }}
-            />,
-            document.body
-          )}
+        {request && <MenuPointAnchor point={request} anchorRef={anchorRef} />}
         <Overlay
           open={request !== null}
           onClose={close}

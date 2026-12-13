@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownEditor } from '../../MarkdownEditor';
 import { EditorView } from '@codemirror/view';
 import { undoDepth } from '@codemirror/commands';
+import { selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
 
 // jsdom has no real ResizeObserver — needed by Overlay's own positioning
 // hook, same stub `NoteEmbedMoreActions.integration.test.tsx` already
@@ -45,6 +46,23 @@ function menuItemFor(label: string): HTMLElement {
 }
 
 describe('Fenced code "More actions" — Change language', () => {
+  it('uses the same actions for a selected whole fence at the pointer', () => {
+    const markdown = ['```js', 'const x = 1;', '```'].join('\n');
+    render(<MarkdownEditor pageId="test-page" markdown={markdown} />);
+    openFencedCodeMenu();
+    const labels = () => Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent);
+    const expected = labels();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    selectAtomicBlock(view, 0, markdown.length, { shiftKey: false, ctrlKey: false, metaKey: false });
+    const line = view.dom.querySelector<HTMLElement>('.cm-code-block-line')!;
+    fireEvent.contextMenu(line, { clientX: 60, clientY: 90 });
+    expect(labels()).toEqual(expected);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    fireEvent.click(menuItemFor('Change language'));
+    expect(menuItemFor('JavaScript')).toBeDefined();
+  });
+
   it('lists every registered language, including JSX and TSX as their own selectable entries', () => {
     render(
       <MarkdownEditor

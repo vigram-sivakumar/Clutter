@@ -1,3 +1,5 @@
+import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
+import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
 import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
@@ -99,6 +101,7 @@ export function embedFolderPath(target: string): string {
  */
 export interface OpenNoteEmbedMenuParams {
   readonly anchor: HTMLElement;
+  readonly point?: MenuPoint;
   readonly pos: number;
   readonly to: number;
 }
@@ -529,13 +532,17 @@ export class NoteEmbedWidget extends WidgetType {
         });
       }
     );
-    const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => {
+    const openMenu = (point?: MenuPoint) => {
       this.getOnOpenNoteEmbedMenu()?.({
         anchor: moreActionsButton,
         pos: this.pos,
         to: this.to,
+        point,
       });
-    });
+    };
+    const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
+    attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: this.to }),
+      () => !!this.getOnOpenNoteEmbedMenu(), openMenu);
     // `--mutating` distinguishes the two content-changing controls (Edit
     // source reveals editable raw Markdown; More actions includes Turn
     // into WikiLink/Remove) from Expand (pure navigation, opens the real

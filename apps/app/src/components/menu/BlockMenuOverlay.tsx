@@ -1,0 +1,37 @@
+import { useRef, type ReactNode, type RefObject, type MutableRefObject } from 'react';
+import { Overlay } from '@components/overlay/Overlay';
+import { MenuPointAnchor, type MenuPoint } from './MenuAnchor';
+
+export interface BlockMenuAnchor {
+  readonly current: HTMLElement;
+  readonly point?: MenuPoint;
+  readonly returnTarget?: HTMLElement;
+}
+
+/** One placement adapter for block actions. Never substitute pointer
+ * geometry for the live occurrence anchor used by document commands. */
+export function BlockMenuOverlay({ anchor, onClose, children, suppressReturnFocusRef }: {
+  anchor: BlockMenuAnchor | null; onClose: () => void; children: ReactNode;
+  suppressReturnFocusRef?: MutableRefObject<boolean>;
+}) {
+  const pointRef = useRef<HTMLSpanElement>(null);
+  const lastOpening = useRef<BlockMenuAnchor | null>(null);
+  const returnRef = useRef<HTMLElement | null>(null);
+  if (anchor) {
+    lastOpening.current = anchor;
+    returnRef.current = anchor.returnTarget ?? anchor.current;
+  }
+  // A closing Overlay reads its latest return target. Do not retire it
+  // with the invisible geometry node in the same commit.
+  const point = lastOpening.current?.point;
+  return <>
+    {anchor?.point && <MenuPointAnchor point={anchor.point} anchorRef={pointRef} />}
+    <Overlay open={anchor !== null} onClose={onClose}
+      anchorRef={point ? pointRef : (anchor ?? { current: null }) as RefObject<HTMLElement>}
+      returnFocusRef={point ? returnRef : undefined}
+      suppressReturnFocusRef={suppressReturnFocusRef}
+      side="bottom" alignment={point ? 'start' : 'end'} offset={point ? 0 : undefined}>
+      {children}
+    </Overlay>
+  </>;
+}

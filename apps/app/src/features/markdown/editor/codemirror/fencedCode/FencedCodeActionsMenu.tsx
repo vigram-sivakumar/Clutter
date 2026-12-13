@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LanguageDescription } from '@codemirror/language';
 
-import { Overlay } from '@components/overlay/Overlay';
+import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { Menu } from '@components/menu/Menu';
 import { MenuItem } from '@components/menu/MenuItem';
 import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
@@ -15,9 +15,7 @@ import { fencedCodeLanguageDescriptions } from './fencedCodeLanguages';
 
 import './FencedCodeActionsMenu.css';
 
-export interface FencedCodeActionsMenuAnchor {
-  readonly current: HTMLElement;
-}
+export type FencedCodeActionsMenuAnchor = BlockMenuAnchor;
 
 export interface FencedCodeActionsMenuProps {
   readonly anchor: FencedCodeActionsMenuAnchor | null;
@@ -185,13 +183,7 @@ export function FencedCodeActionsMenu({
   }
 
   return (
-    <Overlay
-      open={anchor !== null}
-      onClose={onClose}
-      anchorRef={(anchor ?? { current: null }) as RefObject<HTMLElement>}
-      side="bottom"
-      alignment="end"
-    >
+    <BlockMenuOverlay anchor={anchor} onClose={onClose}>
       <Menu
         key={view}
         size="medium"
@@ -259,7 +251,7 @@ export function FencedCodeActionsMenu({
           />
         )}
       </Menu>
-    </Overlay>
+    </BlockMenuOverlay>
   );
 }
 
