@@ -1991,8 +1991,10 @@ it('renders a creatable missing note in the shared single-row card, creates only
   expect(card.children).toHaveLength(1);
   const row = card.querySelector('.cm-invalid-embed__row')!;
   expect(row.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Plan');
-  expect(row.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('New/Plan');
-  expect(row.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet · New');
+  expect(row.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('Plan');
+  expect(row.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet');
+  expect(row.textContent).not.toContain('New/Plan');
+  expect(row.textContent).not.toContain('· New');
   expect(create).not.toHaveBeenCalled();
   const button = card.querySelector<HTMLButtonElement>('.cm-invalid-embed__row > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
   expect(button.classList.contains('button--small')).toBe(true);
@@ -2015,7 +2017,8 @@ it('renders a creatable missing note in the shared single-row card, creates only
   const readonlyView = mountView('![[New/Plan]]', resolve, { extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] });
   const readonlyCard = readonlyView.dom.querySelector('.cm-note-embed--missing.cm-invalid-embed')!;
   expect(readonlyCard).not.toBeNull();
-  expect(readonlyCard.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet · New');
+  expect(readonlyCard.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note doesn’t exist yet');
+  expect(readonlyCard.querySelector('.cm-invalid-embed__title')?.getAttribute('title')).toBe('Plan');
   expect(readonlyCard.querySelector('.cm-embed-controls, button')).toBeNull();
 });
 

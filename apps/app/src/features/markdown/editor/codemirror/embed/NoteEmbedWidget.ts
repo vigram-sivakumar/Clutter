@@ -739,10 +739,7 @@ export class NoteEmbedWidget extends WidgetType {
       });
       primaryAction = create;
     }
-    const folder = missing ? embedFolderPath(this.path) : '';
-    const source = missing
-      ? (folder ? `Note doesn’t exist yet · ${folder}` : 'Note doesn’t exist yet')
-      : this.path;
+    const source = missing ? 'Note doesn’t exist yet' : this.path;
 
     renderInvalidEmbedCard(container, {
       ...((!missing || editable) && { view }),
@@ -754,7 +751,7 @@ export class NoteEmbedWidget extends WidgetType {
         : this.failureReason === 'depth-limit'
           ? 'Embed depth limit reached'
           : 'Note not found'),
-      ...(missing && { titleTooltip: this.path }),
+      ...(missing && { titleTooltip: missing.title }),
       source,
       onRemove: () => removeEmbedAtWidget(view, container),
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
