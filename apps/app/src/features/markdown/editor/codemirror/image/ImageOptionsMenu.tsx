@@ -18,11 +18,11 @@ export interface ImageOptionsMenuProps {
   readonly currentMode: ImageDisplayMode;
   readonly currentAlignment: MediaAlignment;
   readonly onClose: () => void;
-  readonly onSelectMode: (mode: ImageDisplayMode) => void;
-  readonly onSelectAlignment: (alignment: MediaAlignment) => void;
+  readonly onSelectMode?: (mode: ImageDisplayMode) => void;
+  readonly onSelectAlignment?: (alignment: MediaAlignment) => void;
   /** True when copying the original URL rather than a stored local path. */
   readonly isRemoteReference: boolean;
-  readonly onCopyLink: () => void;
+  readonly onCopyLink?: () => void;
   readonly onMove?: () => void;
   readonly moveSuppressReturnFocusRef?: MutableRefObject<boolean>;
   readonly onRevealInFinder?: () => void;
@@ -54,9 +54,9 @@ export interface ImageOptionsMenuProps {
    * `downloadResource.ts`/`downloadRemoteImage.ts` accordingly, at the app
    * layer — this menu itself has no opinion on which).
    */
-  readonly onDownload: () => void;
+  readonly onDownload?: () => void;
   /** Removes this image's Markdown from the current note only — never the underlying resource. See `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive product rule. */
-  readonly onRemove: () => void;
+  readonly onRemove?: () => void;
 }
 
 const MODE_ITEMS: ReadonlyArray<{
@@ -90,16 +90,16 @@ export function ImageOptionsMenu({
   };
   const fileItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'), isRemoteReference);
   const items: OverflowMenuItemConfig[] = [
-    ...MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })),
-    ...buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
-    ...fileItems.map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
-    { ...REMOVE_BLOCK_ACTION, separatorBefore: true },
+    ...(onSelectMode ? MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })) : []),
+    ...(onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 && onSelectMode ? { ...item, separatorBefore: true } : item) : []),
+    ...fileItems.map((item, index) => index === 0 && (onSelectMode || onSelectAlignment) ? { ...item, separatorBefore: true } : item),
+    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: fileItems.length > 0 || !!onSelectMode || !!onSelectAlignment }] : []),
   ];
   function handleSelect(id: string) {
     const mode = MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode;
-    if (mode) { onSelectMode(mode); return; }
+    if (mode) { onSelectMode?.(mode); return; }
     const alignment = MEDIA_ALIGNMENT_ITEMS.find(item => `align-${item.alignment}` === id)?.alignment;
-    if (alignment) { onSelectAlignment(alignment); return; }
+    if (alignment) { onSelectAlignment?.(alignment); return; }
     handlers[id]?.();
   }
   return (

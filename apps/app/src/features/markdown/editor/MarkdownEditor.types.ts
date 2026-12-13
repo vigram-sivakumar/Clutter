@@ -1,3 +1,4 @@
+import type { LockedMediaAccess } from './codemirror/mediaPresentation/mediaContextMenu';
 import type { PasteAssets } from './codemirror/paste/assetPaste';
 import type { MetadataHistoryChange, MetadataHistoryStep } from './codemirror/metadataHistoryStep';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
@@ -126,6 +127,8 @@ export interface MarkdownEditorProps {
    * Read per edit, so it need not be stable.
    */
   readonly canEdit?: () => boolean;
+  /** Narrow live host grant for non-mutating access in a locked active note. */
+  readonly canAccessLockedMedia?: LockedMediaAccess;
   /** Host proves that this exact incoming body is still the settled, clean revision.
    * Required for automatic normalization of a live external change; ordinary edits do not use it. */
   readonly canNormalizeIncomingSource?: (markdown: string) => boolean;

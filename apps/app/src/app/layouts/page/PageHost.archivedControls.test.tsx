@@ -514,6 +514,28 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(overlayActions()).not.toBeNull();
   });
 
+  it.each([
+    [{ locked: true }, true], [{ locked: true, status: 'archived' }, false],
+    [{ status: 'archived' }, false],
+  ] as const)('admits inline remote image access only for an active locked note (%j)', async (frontmatter, expected) => {
+    const built = buildPage(`${ROOT}/Note.md`, 'note-1', frontmatter);
+    const page = { ...built, source: { markdown: IMAGE } } as Page;
+    const application = makeApplication([page]);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-image-container')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    const before = view.state.doc.toString();
+    const history = undoDepth(view.state);
+    fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(labels).toEqual(expected ? ['Copy URL', 'Copy image', 'Download'] : []);
+    expect(view.state.doc.toString()).toBe(before);
+    expect(undoDepth(view.state)).toBe(history);
+    expect(view.state.readOnly).toBe(true);
+  });
+
   it('a locked active note offers only safe remote image viewer actions', async () => {
     await openWithImage({ locked: true });
     expect(overlayActions()).not.toBeNull();

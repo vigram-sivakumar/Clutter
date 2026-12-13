@@ -580,7 +580,7 @@ export class ImageWidget extends WidgetType {
     };
     const sizeButton = this.makeButton(SIZE_ICON, 'Image size options', () => openMenu());
     attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
-      () => !!this.getOnOpenImageMenu(), openMenu);
+      () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl });
     sizeButton.setAttribute('aria-expanded', 'false');
     // Edit source, then the size/options menu (this construct's own
     // "More actions" equivalent) last — matching PdfEmbedWidget.ts's

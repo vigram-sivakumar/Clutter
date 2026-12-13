@@ -3765,6 +3765,13 @@ export function PageHost({
                 // place (its `readOnly` prop), it does not rebuild it.
                 key={activePageId}
                 readOnly={isPageReadOnly}
+                canAccessLockedMedia={lockedMediaGrant ? target => {
+                  if (!canAccessLockedMedia()) return false;
+                  if (target.kind === 'image' && target.copyUrl === undefined) return isRemoteImageReference(target.url);
+                  const resource = target.kind === 'pdf' ? vault.getResource(target.resourceId)
+                    : resolveResourceEmbed(vault, target.copyUrl ?? target.url);
+                  return !!resource && resource.kind === target.kind && !vault.isResourceEffectivelyArchived(resource);
+                } : undefined}
                 // `readOnly` follows the archive only after React has rendered it; this is the same rule asked live,
                 // so a keystroke in between is refused instead of reaching commitEdit (which throws for an archived page).
                 canEdit={() => {
@@ -3810,14 +3817,14 @@ export function PageHost({
                 onOpenImageOverlay={editorOpenImageOverlay}
                 onSetCoverImage={isPageReadOnly ? undefined : onSetCoverImage}
                 onDownloadImage={
-                  isPageReadOnly ? undefined : downloadImageFromEditor
+                  isPageReadOnly && !lockedMediaGrant ? undefined : downloadImageFromEditor
                 }
-                onCopyImage={isPageReadOnly ? undefined : copyImageFromEditor}
+                onCopyImage={isPageReadOnly && !lockedMediaGrant ? undefined : copyImageFromEditor}
                 onSaveImageToVault={
                   isPageReadOnly ? undefined : saveImageToVaultFromEditor
                 }
                 onDownloadPdfResource={
-                  isPageReadOnly ? undefined : downloadResourceById
+                  isPageReadOnly && !lockedMediaGrant ? undefined : downloadResourceById
                 }
                 resolveImageResource={resolveImageResource}
                 onArchiveResource={
@@ -3826,13 +3833,13 @@ export function PageHost({
                     : (id) => void archiveActions.archiveResource(id)
                 }
                 onRevealResourceInFinder={
-                  isPageReadOnly ? undefined : revealResourceInFinder
+                  isPageReadOnly && !lockedMediaGrant ? undefined : revealResourceInFinder
                 }
                 onRevealPageInFinder={isPageReadOnly ? undefined : revealPageInFinder}
                 canRevealInClutter={canRevealInClutter}
-                onRevealInClutter={isPageReadOnly ? undefined : onRequestClutterReveal}
+                onRevealInClutter={isPageReadOnly && !lockedMediaGrant ? undefined : onRequestClutterReveal}
                 onCopyResourcePath={
-                  isPageReadOnly ? undefined : copyResourcePath
+                  isPageReadOnly && !lockedMediaGrant ? undefined : copyResourcePath
                 }
                 resourceMoveDestinations={isPageReadOnly ? undefined : resourceMoveDestinations}
                 canMoveResource={canMoveResource}

@@ -51,6 +51,7 @@ import { getRevealState, setRevealHighlight } from './codemirror/highlight/edito
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
 import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
 import { useBlockResourceMove } from './codemirror/mediaPresentation/useBlockResourceMove';
+import { lockedMediaAccess, type LockedMediaTarget } from './codemirror/mediaPresentation/mediaContextMenu';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './codemirror/image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick, OpenPdfMenuParams } from './codemirror/pdf/PdfEmbedWidget';
 import { PdfEmbedMoreActions } from './codemirror/pdf/PdfEmbedMoreActions';
@@ -228,6 +229,7 @@ export const MarkdownEditor = forwardRef<
     foldStateStore,
     onEdit,
     canEdit,
+    canAccessLockedMedia,
     canNormalizeIncomingSource,
     onMetadataHistoryStep,
     onFlush,
@@ -328,6 +330,8 @@ export const MarkdownEditor = forwardRef<
   const grammarRemountRef = useRef<{ doc: string; anchor: number; head: number } | null>(null);
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
+  const lockedMediaAccessRef = useRef(canAccessLockedMedia);
+  lockedMediaAccessRef.current = canAccessLockedMedia;
   const appliedReadOnlyRef = useRef(readOnly);
   const extensionOptionsRef = useRef<Omit<BuildEditorExtensionsOptions, 'readOnly'> | null>(null);
   // The scroll ancestor's last known scrollTop, tracked continuously via
@@ -498,10 +502,20 @@ export const MarkdownEditor = forwardRef<
   }
   const blockAnchor = (anchor: HTMLElement, point?: MenuPoint): BlockMenuAnchor =>
     ({ current: anchor, point, returnTarget: viewRef.current?.contentDOM });
-  const onOpenImageMenuRef = useRef<OnOpenImageMenu>(({ anchor, point, ...params }) =>
-    openBlockMenu({ kind: 'image', ...params, anchor: blockAnchor(anchor, point) }));
-  const onOpenPdfMenuRef = useRef<OnOpenPdfMenu>(({ anchor, point, ...params }) =>
-    openBlockMenu({ kind: 'pdf', ...params, anchor: blockAnchor(anchor, point) }));
+  const mayAccessMedia = (target: LockedMediaTarget) => {
+    const view = viewRef.current;
+    if (!view || view.composing) return false;
+    if (!readOnlyRef.current && !view.state.readOnly) return canEditRef.current?.() ?? true;
+    return readOnlyRef.current && view.state.readOnly && !!lockedMediaAccessRef.current?.(target);
+  };
+  const onOpenImageMenuRef = useRef<OnOpenImageMenu>(({ anchor, point, ...params }) => {
+    const target = { kind: 'image' as const, ...params };
+    if (mayAccessMedia(target)) openBlockMenu({ ...target, anchor: blockAnchor(anchor, point) });
+  });
+  const onOpenPdfMenuRef = useRef<OnOpenPdfMenu>(({ anchor, point, ...params }) => {
+    const target = { kind: 'pdf' as const, ...params };
+    if (mayAccessMedia(target)) openBlockMenu({ ...target, anchor: blockAnchor(anchor, point) });
+  });
   const onOpenNoteEmbedMenuRef = useRef<OnOpenNoteEmbedMenu>(({ anchor, point, ...params }) =>
     openBlockMenu({ kind: 'note', ...params, anchor: blockAnchor(anchor, point) }));
   const onOpenInvalidMenuRef = useRef((request: InvalidEmbedMenuRequest) =>
@@ -524,7 +538,7 @@ export const MarkdownEditor = forwardRef<
 
   const handleDownloadPdfResource = () => {
     const view = viewRef.current;
-    if (!pdfMenu || !view || view.state.readOnly || view.composing) return;
+    if (!pdfMenu || !view || !mayAccessMedia(pdfMenu)) return;
     const source = liveMediaActionSource(view, pdfMenu.anchor.current);
     if (!source || source.kind !== 'Embed' || !source.widget.matches('.cm-pdf-embed-container') ||
         source.from !== pdfMenu.pos || source.to !== pdfMenu.to) return;
@@ -1001,12 +1015,16 @@ export const MarkdownEditor = forwardRef<
   };
 
   const imageMenuResource = imageMenu ? resolveImageResource?.(imageMenu.copyUrl ?? imageMenu.url) : undefined;
-  const liveImageMenuResource = () => {
+  const liveImageMenuSource = () => {
     const view = viewRef.current;
-    if (!imageMenu || !view || view.state.readOnly || view.composing) return;
+    if (!imageMenu || !view || !mayAccessMedia(imageMenu)) return false;
     const source = liveMediaActionSource(view, imageMenu.anchor.current);
     if (!source || !source.widget.matches('.cm-image-container') ||
-        source.from !== imageMenu.pos || source.to !== imageMenu.to) return;
+        source.from !== imageMenu.pos || source.to !== imageMenu.to) return false;
+    return true;
+  };
+  const liveImageMenuResource = () => {
+    if (!imageMenu || !liveImageMenuSource()) return;
     const resource = resolveImageResourceRef.current?.(imageMenu.copyUrl ?? imageMenu.url);
     return resource?.resourceId === imageMenuResource?.resourceId ? resource : undefined;
   };
@@ -1028,7 +1046,7 @@ export const MarkdownEditor = forwardRef<
     !!id && !!onRevealInClutter && !!canRevealInClutter?.({ kind, id });
   const isLivePdfMenuResource = (id: string) => {
     const view = viewRef.current;
-    if (!pdfMenu || !view || view.state.readOnly || view.composing || pdfMenu.resourceId !== id) return false;
+    if (!pdfMenu || !view || !mayAccessMedia(pdfMenu) || pdfMenu.resourceId !== id) return false;
     const source = liveMediaActionSource(view, pdfMenu.anchor.current);
     return !!source && source.widget.matches('.cm-pdf-embed-container') &&
       source.from === pdfMenu.pos && source.to === pdfMenu.to;
@@ -1049,7 +1067,7 @@ export const MarkdownEditor = forwardRef<
   });
 
   const handleCopyImageLink = () => {
-    if (!imageMenu) {
+    if (!imageMenu || !liveImageMenuSource()) {
       return;
     }
     // `copyUrl`, when present, is what a local Resource embed wants copied
@@ -1062,7 +1080,7 @@ export const MarkdownEditor = forwardRef<
   };
 
   const handleSetCoverImage = () => {
-    if (!imageMenu) {
+    if (!imageMenu || readOnlyRef.current || !(canEditRef.current?.() ?? true)) {
       return;
     }
     onSetCoverImage?.(imageMenu.copyUrl ?? imageMenu.url);
@@ -1075,7 +1093,7 @@ export const MarkdownEditor = forwardRef<
   // rendered by this component — see MarkdownEditor.types.ts's
   // `onOpenImageOverlay` doc comment).
   const handleDownloadImage = () => {
-    if (!imageMenu) {
+    if (!imageMenu || !liveImageMenuSource()) {
       return;
     }
     onDownloadImage?.(imageMenu.copyUrl ?? imageMenu.url);
@@ -1089,16 +1107,13 @@ export const MarkdownEditor = forwardRef<
     (imageMenuIsRemote || imageMenu.copyUrl !== undefined);
   const handleCopyImage = () => {
     const view = viewRef.current;
-    if (!imageMenuCanCopy || !imageMenu || !view || view.state.readOnly || view.composing) return;
-    const source = liveMediaActionSource(view, imageMenu.anchor.current);
-    if (!source || !source.widget.matches('.cm-image-container') ||
-        source.from !== imageMenu.pos || source.to !== imageMenu.to) return;
+    if (!imageMenuCanCopy || !imageMenu || !view || !liveImageMenuSource()) return;
     // The app's existing clipboard owner begins its write synchronously
     // in this user gesture, before awaiting the original image bytes.
     onCopyImage?.(imageMenu.copyUrl ?? imageMenu.url);
   };
   const handleSaveImageToVault = () => {
-    if (!imageMenu || !imageMenuIsRemote) {
+    if (!imageMenu || !imageMenuIsRemote || readOnlyRef.current || !(canEditRef.current?.() ?? true)) {
       return;
     }
     onSaveImageToVault?.(imageMenu.url);
@@ -1385,9 +1400,9 @@ export const MarkdownEditor = forwardRef<
       onImageClick: () => onImageClickRef.current,
       // A read-only editor offers no menu that changes the document or the embedded resource — the same
       // stubs a note embed's nested view uses — instead of relying on CSS to hide the buttons that open them.
-      onOpenImageMenu: () => (readOnlyRef.current ? undefined : onOpenImageMenuRef.current),
+      onOpenImageMenu: () => (!readOnlyRef.current || lockedMediaAccessRef.current ? onOpenImageMenuRef.current : undefined),
       onPdfEmbedClick: () => onPdfEmbedClickRef.current,
-      onOpenPdfMenu: () => (readOnlyRef.current ? undefined : onOpenPdfMenuRef.current),
+      onOpenPdfMenu: () => (!readOnlyRef.current || lockedMediaAccessRef.current ? onOpenPdfMenuRef.current : undefined),
       onOpenPage: () => onOpenPageRef.current,
       onOpenNoteEmbedMenu: () => (readOnlyRef.current ? undefined : onOpenNoteEmbedMenuRef.current),
       onOpenFencedCodeMenu: () => (readOnlyRef.current ? undefined : onOpenFencedCodeMenuRef.current),
@@ -1451,6 +1466,7 @@ export const MarkdownEditor = forwardRef<
         caretBottomClearanceExtension(),
         editorBottomClick,
       ]), invalidEmbedMenuOpener.of(onOpenInvalidMenuRef.current),
+        lockedMediaAccess.of(target => lockedMediaAccessRef.current?.(target) ?? false),
         EditorView.updateListener.of(() => {
           const request = blockMenuRef.current;
           if (request?.kind === 'invalid' && !request.anchor.current.isConnected) closeBlockMenu('invalid');
@@ -1806,6 +1822,12 @@ export const MarkdownEditor = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markdown]);
 
+  // A lost lock grant must close the existing request, not merely hide
+  // individual rows. Dispatch also rechecks the live authority.
+  useLayoutEffect(() => {
+    const request = blockMenuRef.current;
+    if ((request?.kind === 'image' || request?.kind === 'pdf') && !mayAccessMedia(request)) closeBlockMenu(request.kind);
+  }, [blockMenu, readOnly, canAccessLockedMedia, presentationRevision]);
   const imageMenuCurrentMode = imageMenu && viewRef.current
     ? getImageUiState(viewRef.current.state, imageMenu.pos).displayMode
     : 'fill';
@@ -1844,12 +1866,12 @@ export const MarkdownEditor = forwardRef<
       <InvalidEmbedMoreActions anchor={invalidMenu?.anchor ?? null} request={invalidMenu?.request ?? null}
         onClose={() => closeBlockMenu('invalid')} />
       <ImageOptionsMenu
-        anchor={imageMenu?.anchor ?? null}
+        anchor={imageMenu && mayAccessMedia(imageMenu) ? imageMenu.anchor : null}
         currentMode={imageMenuCurrentMode}
         currentAlignment={imageMenuCurrentAlignment}
         onClose={closeImageMenu}
-        onSelectMode={handleSelectImageDisplayMode}
-        onSelectAlignment={handleSelectImageAlignment}
+        onSelectMode={readOnly ? undefined : handleSelectImageDisplayMode}
+        onSelectAlignment={readOnly ? undefined : handleSelectImageAlignment}
         isRemoteReference={imageMenu?.copyUrl === undefined}
         onCopyLink={handleCopyImageLink}
         onMove={imageMenu ? blockMove.onMove : undefined}
@@ -1858,23 +1880,23 @@ export const MarkdownEditor = forwardRef<
         onRevealInClutter={canRevealLocation('resource', imageMenuResource?.resourceId)
           ? () => revealImageLocation(id => onRevealInClutter?.({ kind: 'resource', id })) : undefined}
         onCopyImage={imageMenuCanCopy ? handleCopyImage : undefined}
-        onSetCoverImage={onSetCoverImage ? handleSetCoverImage : undefined}
-        onSaveToVault={onSaveImageToVault && imageMenuIsRemote ? handleSaveImageToVault : undefined}
-        onDownload={handleDownloadImage}
-        onRemove={handleRemoveImage}
+        onSetCoverImage={!readOnly && onSetCoverImage ? handleSetCoverImage : undefined}
+        onSaveToVault={!readOnly && onSaveImageToVault && imageMenuIsRemote ? handleSaveImageToVault : undefined}
+        onDownload={!readOnly || onDownloadImage ? handleDownloadImage : undefined}
+        onRemove={readOnly ? undefined : handleRemoveImage}
       />
       <PdfEmbedMoreActions
-        anchor={pdfMenu?.anchor ?? null}
+        anchor={pdfMenu && mayAccessMedia(pdfMenu) ? pdfMenu.anchor : null}
         resourceId={pdfMenu?.resourceId ?? null}
         onClose={closePdfMenu}
-        onRemoveEmbed={handleRemovePdfEmbed}
+        onRemoveEmbed={readOnly ? undefined : handleRemovePdfEmbed}
         currentAlignment={pdfMenuCurrentAlignment}
-        onSelectAlignment={handleSelectPdfAlignment}
+        onSelectAlignment={readOnly ? undefined : handleSelectPdfAlignment}
         onDownloadResource={onDownloadPdfResource ? handleDownloadPdfResource : undefined}
-        onArchiveResource={onArchiveResource}
-        onRevealResourceInFinder={onRevealResourceInFinder}
+        onArchiveResource={!readOnly && onArchiveResource ? id => { if (!readOnlyRef.current && (canEditRef.current?.() ?? true)) onArchiveResource(id); } : undefined}
+        onRevealResourceInFinder={onRevealResourceInFinder ? id => { if (isLivePdfMenuResource(id)) onRevealResourceInFinder(id); } : undefined}
         onRevealResourceInClutter={canRevealLocation('resource', pdfMenu?.resourceId) ? revealPdfInClutter : undefined}
-        onCopyResourcePath={onCopyResourcePath}
+        onCopyResourcePath={onCopyResourcePath ? (id, format) => { if (isLivePdfMenuResource(id)) onCopyResourcePath(id, format); } : undefined}
         onMove={pdfMenu ? blockMove.onMove : undefined}
         moveSuppressReturnFocusRef={blockMove.suppressReturnFocusRef}
       />

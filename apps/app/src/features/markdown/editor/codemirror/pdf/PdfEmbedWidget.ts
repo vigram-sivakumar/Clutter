@@ -420,7 +420,7 @@ export class PdfEmbedWidget extends WidgetType {
     };
     const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: getCurrentTo() }),
-      () => !!this.getOnOpenPdfMenu(), openMenu);
+      () => !!this.getOnOpenPdfMenu(), openMenu, { kind: 'pdf', resourceId: this.resourceId });
     const expandButton = this.makeButton(EXPAND_ICON, 'Expand', () => {
       this.getOnPdfEmbedClick()?.(this.path);
     });
