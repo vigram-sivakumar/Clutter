@@ -149,6 +149,7 @@ import { waitForImage } from '@shared/helpers/waitForImage';
 import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
+import { openTaskWithReveal } from '@features/tasks/helpers/openTaskWithReveal';
 import { createArchiveActions } from '@features/notes/helpers/archiveWithUndo';
 import { reportMoveFailure } from '@features/notes/helpers/reportMoveFailure';
 import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';
@@ -2760,10 +2761,10 @@ export function PageHost({
             tasks={currentTasks}
             inboxPageId={inboxPageId}
             onToggleComplete={taskActions.toggleComplete}
-            onOpenTask={(task) => {
-              if (task.sourcePageId === inboxPageId) taskEdit.open(task);
-              else void application.pageOperations.open(task.sourcePageId);
-            }}
+            onOpenTask={task => openTaskWithReveal(task, {
+              inboxPageId, edit: taskEdit.open, open: id => void application.pageOperations.open(id),
+              requestReveal: onRequestReveal,
+            })}
             onChangeDueDate={taskActions.changeDueDate}
             onEditTask={taskEdit.open}
             onDuplicateTask={taskActions.duplicate}

@@ -19,6 +19,7 @@ import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/pa
 import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import { useToast } from '@components/toast/ToastProvider';
 import { createTaskActions } from '../helpers/createTaskActions';
+import { openTaskWithReveal } from '../helpers/openTaskWithReveal';
 import { tasksForView } from '../helpers/tasksForView';
 import { useTaskDragToToday } from './useTaskDragToToday';
 import { DragGhost } from '@components/drag-ghost/DragGhost';
@@ -92,27 +93,9 @@ export function Tasks({
   const resolveTag = createTagResolver(navigation, effectivePageState, { tagDisplayStyle });
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
-  // Clicking a task opens its source note — the same PageOperations.open()
-  // every other sidebar entry (FolderTree, DailyNotesList) already uses,
-  // via the sourcePageId every SourcedTask already carries. Also hands
-  // the task's exact startOffset/endOffset to AppLayout's pendingReveal
-  // state (one range — a task is always a single occurrence), so PageHost
-  // can land the editor's highlight on this specific occurrence once the
-  // note is open — positional, not a rawText search, so the second of two
-  // textually-identical task lines opens correctly. Both fields are
-  // always populated by TaskExtractor today; the guard only protects
-  // against Occurrence's own still-optional typing.
-  const onOpenTask = (task: SourcedTask): void => {
-    if (task.sourcePageId === inboxPageId) { onEditTask(task); return; }
-    void pageOperations.open(task.sourcePageId);
-    if (task.startOffset !== undefined && task.endOffset !== undefined) {
-      onRequestReveal({
-        pageId: task.sourcePageId,
-        snapshot: task.snapshot,
-        ranges: [{ from: task.startOffset, to: task.endOffset }],
-      });
-    }
-  };
+  const onOpenTask = (task: SourcedTask) => openTaskWithReveal(task, {
+    inboxPageId, edit: onEditTask, open: id => void pageOperations.open(id), requestReveal: onRequestReveal,
+  });
 
   const projection = projectTaskSections({ tasks, workspace, displayConfig: tasksViewConfig,
     expandedGroups, groupTasksByDueDate, itemLimit });

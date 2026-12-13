@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { EditorView } from '@codemirror/view';
+import { getRevealState } from '@features/markdown/editor/codemirror/highlight/editorRevealHighlight';
 import {
   act,
   cleanup,
@@ -186,6 +188,35 @@ describe('PageHost: Edit task from the Task Collection', () => {
       .toBe('Preamble\n- [ ] Changed title @2020-01-05');
     expect(rowOf('Changed title')).toBeDefined();
     expect(vault.getPage('p1')?.source.markdown).toBe(original);
+  });
+
+  it.each(['title', 'source', 'context'] as const)('reveals the exact second identical task from the collection %s action', async trigger => {
+    const body = '- [ ] Identical @2020-01-05\n\nPreamble\n\n- [ ] Identical @2020-01-05';
+    const { application } = setup([pageWith('p1', body)]);
+    render(<AppLayout application={application} />);
+    await flush();
+    const rows = [...document.querySelectorAll<HTMLElement>('.collection-entry__main')].filter(row =>
+      row.querySelector('.collection-entry__title')?.textContent?.startsWith('Identical'));
+    expect(rows).toHaveLength(2);
+    // Both rows have the same title; identify the second occurrence by the
+    // source offset encoded by the existing task row projection.
+    const target = application.effectivePageState.getTasks().filter(task => task.sourcePageId === 'p1')
+      .sort((a, b) => (a.startOffset ?? 0) - (b.startOffset ?? 0))[1]!;
+    const row = document.querySelector<HTMLElement>(`[data-context-entry="${target.sourcePageId}:${target.startOffset}"]`)!;
+    expect(row).not.toBeNull();
+    if (trigger === 'source') fireEvent.click(row.querySelector('[role="link"]')!);
+    else if (trigger === 'context') {
+      fireEvent.contextMenu(row);
+      const action = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Show in note');
+      expect(action).toBeDefined();
+      fireEvent.click(action!);
+    } else fireEvent.click(row.querySelector('.collection-entry__title')!);
+    await flush();
+    await waitFor(() => expect(application.workspace.activePageId).toBe('p1'));
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.app-layout__page .cm-editor')!)!;
+    await waitFor(() => expect(getRevealState(view.state)?.ranges).toEqual([{ from: target.startOffset, to: target.endOffset }]));
+    expect(getRevealState(view.state)?.lines).toEqual([view.state.doc.lineAt(target.startOffset!).from]);
+    expect(view.state.doc.toString()).toBe(body);
   });
 
   it('every task has an Edit button beside its title', async () => {
