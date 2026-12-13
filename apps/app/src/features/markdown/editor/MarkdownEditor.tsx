@@ -51,7 +51,7 @@ import { getRevealState, setRevealHighlight } from './codemirror/highlight/edito
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
 import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
 import { useBlockResourceMove } from './codemirror/mediaPresentation/useBlockResourceMove';
-import { lockedMediaAccess, type LockedMediaTarget } from './codemirror/mediaPresentation/mediaContextMenu';
+import { lockedMediaAccess, refreshLockedMediaControls, type LockedMediaTarget } from './codemirror/mediaPresentation/mediaContextMenu';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './codemirror/image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick, OpenPdfMenuParams } from './codemirror/pdf/PdfEmbedWidget';
 import { PdfEmbedMoreActions } from './codemirror/pdf/PdfEmbedMoreActions';
@@ -133,7 +133,7 @@ export type {
 export type { OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';
 export type { ResolveImageResource } from './codemirror/image/imageResourceResolution';
 export type { ResolveImageSrc, ImageSrcResolution } from './codemirror/image/imageSrcResolution';
-import { refreshEditorPresentation } from './codemirror/highlight/refreshEditorPresentation';
+import { refreshEditorPresentation, refreshInlinePresentation } from './codemirror/highlight/refreshEditorPresentation';
 import { subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 import { subscribeLocalDay } from '@shared/helpers/time/subscribeLocalDay';
 import { subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
@@ -1467,9 +1467,14 @@ export const MarkdownEditor = forwardRef<
         editorBottomClick,
       ]), invalidEmbedMenuOpener.of(onOpenInvalidMenuRef.current),
         lockedMediaAccess.of(target => lockedMediaAccessRef.current?.(target) ?? false),
-        EditorView.updateListener.of(() => {
+        EditorView.updateListener.of(update => {
           const request = blockMenuRef.current;
           if (request?.kind === 'invalid' && !request.anchor.current.isConnected) closeBlockMenu('invalid');
+          if (update.startState.readOnly !== update.state.readOnly ||
+              (update.state.readOnly && update.transactions.some(tr =>
+                tr.effects.some(effect => effect.is(refreshInlinePresentation))))) {
+            refreshLockedMediaControls(update.view);
+          }
         })],
       onDocChange: (nextMarkdown) => onEditRef.current?.(nextMarkdown),
       canEdit: () => canEditRef.current?.() ?? true,
@@ -1825,6 +1830,8 @@ export const MarkdownEditor = forwardRef<
   // A lost lock grant must close the existing request, not merely hide
   // individual rows. Dispatch also rechecks the live authority.
   useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (view?.state.readOnly) refreshLockedMediaControls(view);
     const request = blockMenuRef.current;
     if ((request?.kind === 'image' || request?.kind === 'pdf') && !mayAccessMedia(request)) closeBlockMenu(request.kind);
   }, [blockMenu, readOnly, canAccessLockedMedia, presentationRevision]);

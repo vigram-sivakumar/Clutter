@@ -528,12 +528,51 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
     const before = view.state.doc.toString();
     const history = undoDepth(view.state);
+    const controls = card.querySelector<HTMLElement>('.cm-media-controls')!;
+    expect(controls.dataset.lockedMediaMenu).toBe(String(expected));
+    const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    const expectedLabels = expected ? ['Copy URL', 'Copy image', 'Download'] : [];
     fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
-    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
-    expect(labels).toEqual(expected ? ['Copy URL', 'Copy image', 'Download'] : []);
+    expect(labels()).toEqual(expectedLabels);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(controls.querySelector('button[aria-label="Image size options"]')!);
+    expect(labels()).toEqual(expectedLabels);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const editButton = controls.querySelector<HTMLButtonElement>('.cm-media-control--mutating')!;
+    expect(editButton).not.toBeNull();
+    fireEvent.click(editButton);
+    expect(card.isConnected).toBe(true);
     expect(view.state.doc.toString()).toBe(before);
     expect(undoDepth(view.state)).toBe(history);
     expect(view.state.readOnly).toBe(true);
+  });
+
+  it.each(['active', 'archived'] as const)('offers only safe inline local image access for an %s target', async status => {
+    const built = buildPage(`${ROOT}/Note.md`, 'note-1', { locked: true });
+    const resource: VaultResource = { id: 'image-1', name: 'hero.png', kind: 'image',
+      path: status === 'active' ? `${ROOT}/hero.png` : `${ROOT}/Archive/hero.png`, parentId: status === 'active' ? null : 'archive' };
+    const page = { ...built, source: { markdown: status === 'active' ? '![[hero.png]]' : '![[Archive/hero.png]]' } } as Page;
+    const folders = status === 'active' ? [] : [buildFolder('archive', `${ROOT}/Archive`, 'active')];
+    const application = makeApplication([page], folders, [resource]);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-image-container')!;
+    expect(card).not.toBeNull();
+    const controls = card.querySelector<HTMLElement>('.cm-media-controls')!;
+    expect(controls.dataset.lockedMediaMenu).toBe(String(status === 'active'));
+    const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    for (const trigger of ['button', 'pointer']) {
+      if (trigger === 'button') fireEvent.click(controls.querySelector('button[aria-label="Image size options"]')!);
+      else fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+      if (status === 'active') {
+        expect(labels()).toEqual(expect.arrayContaining(['Reveal in Finder', 'Copy path', 'Copy image', 'Download']));
+        expect(labels().filter(label => label !== 'Reveal in Clutter')).toEqual(['Reveal in Finder', 'Copy path', 'Copy image', 'Download']);
+      } else expect(labels()).toEqual([]);
+      fireEvent.keyDown(document, { key: 'Escape' });
+    }
+    expect(application.vault.getPage(page.id)?.source.markdown).toBe(page.source.markdown);
+    expect(application.vault.getResource(resource.id)).toEqual(resource);
   });
 
   it('a locked active note offers only safe remote image viewer actions', async () => {

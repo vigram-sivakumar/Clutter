@@ -5,7 +5,7 @@ import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl
 import { loadImageElement } from '@shared/image/loadImageElement';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
-import { WidgetType, type EditorView } from '@codemirror/view';
+import { WidgetType, EditorView } from '@codemirror/view';
 
 import './ImageWidget.css';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
@@ -580,14 +580,16 @@ export class ImageWidget extends WidgetType {
     };
     const sizeButton = this.makeButton(SIZE_ICON, 'Image size options', () => openMenu());
     attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
-      () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl });
+      () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl }, controls);
     sizeButton.setAttribute('aria-expanded', 'false');
     // Edit source, then the size/options menu (this construct's own
     // "More actions" equivalent) last — matching PdfEmbedWidget.ts's
     // Expand / Edit source / More actions order (image has no separate
     // Expand button of its own: the image itself, appended after
     // `controls` below, already is that affordance).
-    controls.append(this.makeEditButton(view, getCurrentTo), sizeButton);
+    const editButton = this.makeEditButton(view, getCurrentTo);
+    editButton.classList.add('cm-media-control--mutating');
+    controls.append(editButton, sizeButton);
 
     // The image itself is a clickable UI affordance (opens ImageOverlay),
     // not editable text. A real <button> wrapping the <img> — not
@@ -917,6 +919,7 @@ export class ImageWidget extends WidgetType {
       EDIT_ICON,
       this.ui.revealed ? 'Hide source' : 'Edit source',
       () => {
+        if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
         const to = getTo();
         const ui = getImageUiState(view.state, this.pos, to);
         const revealing = !ui.revealed;

@@ -1183,6 +1183,38 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     } finally { dispatch.mockRestore(); }
   });
 
+  it('revokes locked media controls and dispatch without remounting the image', () => {
+    const copy = vi.fn();
+    let allowed = true;
+    const grant = () => allowed;
+    const props = { pageId: 'locked-media', markdown: IMAGE_MD, readOnly: true, canAccessLockedMedia: grant, onCopyImage: copy };
+    const { rerender } = render(<MarkdownEditor {...props} presentationRevision={1} />);
+    const card = document.querySelector<HTMLElement>('.cm-image-container')!;
+    const controls = card.querySelector<HTMLElement>('.cm-media-controls')!;
+    const button = controls.querySelector<HTMLButtonElement>('button[aria-label="Image size options"]')!;
+    expect(controls.dataset.lockedMediaMenu).toBe('true');
+    fireEvent.click(button);
+    const item = findMenuItem('Copy image')!;
+    expect(item).not.toBeNull();
+    // Live authority can disappear before React's next render.
+    allowed = false;
+    fireEvent.click(item);
+    expect(copy).not.toHaveBeenCalled();
+    rerender(<MarkdownEditor {...props} presentationRevision={2} />);
+    expect(document.querySelector('.cm-image-container')).toBe(card);
+    expect(controls.dataset.lockedMediaMenu).toBe('false');
+    fireEvent.click(button);
+    fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    expect(findMenuItem('Copy image')).toBeNull();
+    allowed = true;
+    rerender(<MarkdownEditor {...props} presentationRevision={3} />);
+    expect(document.querySelector('.cm-image-container')).toBe(card);
+    expect(controls.dataset.lockedMediaMenu).toBe('true');
+    fireEvent.click(button);
+    fireEvent.click(findMenuItem('Copy image')!);
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+
   it('right-click opens the same image actions and Remove edits the selected occurrence', () => {
     const onEdit = vi.fn();
     render(<MarkdownEditor pageId="test-page" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} onEdit={onEdit} />);

@@ -3,7 +3,7 @@ import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
-import { WidgetType, type EditorView } from '@codemirror/view';
+import { WidgetType, EditorView } from '@codemirror/view';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 // `.pdf-viewer__page`/`.pdf-viewer__page-canvas`/`.pdf-viewer__status`/
@@ -420,20 +420,15 @@ export class PdfEmbedWidget extends WidgetType {
     };
     const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: getCurrentTo() }),
-      () => !!this.getOnOpenPdfMenu(), openMenu, { kind: 'pdf', resourceId: this.resourceId });
+      () => !!this.getOnOpenPdfMenu(), openMenu, { kind: 'pdf', resourceId: this.resourceId }, moreActionsButton);
     const expandButton = this.makeButton(EXPAND_ICON, 'Expand', () => {
       this.getOnPdfEmbedClick()?.(this.path);
     });
     const editButton = this.makeEditButton(view, getCurrentTo);
-    // `--mutating` distinguishes the two content-changing controls (Edit
-    // source reveals editable raw Markdown; More actions includes
-    // archive/move/delete) from Expand (pure viewing, opens PdfOverlay) —
-    // Read Mode (MarkdownEditor.css, keyed on `.cm-content[contenteditable
-    // ="false"]`) hides only the former, matching the product requirement
-    // that viewing affordances stay available while mutation affordances
-    // don't.
+    // Edit source is always mutating. More actions may instead expose
+    // safe location/export capabilities through the shared locked grant.
     editButton.classList.add('cm-pdf-control--mutating');
-    moreActionsButton.classList.add('cm-pdf-control--mutating');
+    moreActionsButton.classList.add('cm-pdf-control--menu');
     // Expand, then Edit source, then More actions last (far right) — the
     // two direct content-manipulation actions read left-to-right before
     // the catch-all overflow menu.
@@ -747,6 +742,7 @@ export class PdfEmbedWidget extends WidgetType {
 
   /** Shared dispatch behind the working-state Edit/Hide source control — same reveal-toggle contract `ImageWidget.ts`'s own Edit source establishes (the broken card builds this itself, inline, via `invalidEmbedCard.ts`'s plain `onEdit` callback — see `renderBroken`'s own call site). */
   private toggleRevealed(view: EditorView, getTo: () => number): void {
+    if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
     const to = getTo();
     const ui = getImageUiState(view.state, this.pos, to);
     const revealing = !ui.revealed;

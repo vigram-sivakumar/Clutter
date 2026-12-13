@@ -376,6 +376,29 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     }
   });
 
+  it.each(['button', 'pointer'] as const)('a locked note grants only safe inline PDF actions through the %s trigger', async trigger => {
+    const page = buildNotePage('![[document.pdf]]', 'Note.md', true);
+    const resource = makeResource();
+    const application = makeApplication(page, [resource]);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed')!;
+    const more = card.querySelector<HTMLElement>('button[aria-label="More actions"]')!;
+    expect(more.dataset.lockedMediaMenu).toBe('true');
+    if (trigger === 'button') fireEvent.click(more);
+    else fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(labels.filter(label => label !== 'Reveal in Clutter')).toEqual(['Reveal in Finder', 'Copy path', 'Download']);
+    vi.mocked(downloadResource).mockClear();
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Download')!);
+    expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);
+    expect(application.vault.getPage(page.id)?.metadata.locked).toBe(true);
+    expect(application.vault.getPage(page.id)?.source.markdown).toBe(page.source.markdown);
+    expect(application.vault.getResource(resource.id)).toEqual(resource);
+    expect(card.querySelector('button[aria-label="Edit source"]')?.classList.contains('cm-pdf-control--mutating')).toBe(true);
+  });
+
   it('a locked note grants only existing PDF access/export actions in the viewer', async () => {
     const page = buildNotePage('![[document.pdf]]', 'Note.md', true);
     const resource = makeResource();

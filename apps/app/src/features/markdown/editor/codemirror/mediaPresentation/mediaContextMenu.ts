@@ -15,13 +15,33 @@ export const lockedMediaAccess = Facet.define<LockedMediaAccess, LockedMediaAcce
   combine: grants => grants[0] ?? (() => false),
 });
 
+/** Presentation only. The mounted control holds its target and refresh
+ * callback, never a cached permission or another resource lookup. Weak
+ * ownership follows the DOM retained by CM6's equal/updateDOM widgets. */
+const lockedControlRefresh = new WeakMap<HTMLElement, () => void>();
+
+export function refreshLockedMediaControls(view: EditorView): void {
+  for (const control of view.contentDOM.querySelectorAll<HTMLElement>('[data-locked-media-menu]')) {
+    if (control.closest('.cm-editor') === view.dom) lockedControlRefresh.get(control)?.();
+  }
+}
+
 /** Capture at the outer occurrence, before passive embedded document
  * children can claim a link or media context. Selection and source proof
  * remain with the existing semantic block owner. */
 export function attachMediaContextMenu(container: HTMLElement, view: EditorView, trigger: HTMLElement,
-  range: () => { from: number; to: number }, available: () => boolean, open: (point: MenuPoint) => void, lockedTarget?: LockedMediaTarget): void {
+  range: () => { from: number; to: number }, available: () => boolean, open: (point: MenuPoint) => void,
+  lockedTarget?: LockedMediaTarget, lockedControl?: HTMLElement): void {
+  const allowedWhenLocked = () => !!lockedTarget && view.state.facet(lockedMediaAccess)(lockedTarget) && available();
+  if (lockedControl) {
+    const refresh = () => {
+      lockedControl.dataset.lockedMediaMenu = String(view.state.readOnly && allowedWhenLocked());
+    };
+    lockedControlRefresh.set(lockedControl, refresh);
+    refresh();
+  }
   container.addEventListener('contextmenu', event => {
-    if (event.defaultPrevented || (view.state.readOnly && (!lockedTarget || !view.state.facet(lockedMediaAccess)(lockedTarget))) ||
+    if (event.defaultPrevented || (view.state.readOnly && !allowedWhenLocked()) ||
         view.composing || !available() ||
         !view.contentDOM.contains(container) || container.closest('.cm-editor') !== view.dom) return;
     const live = liveMediaActionSource(view, trigger);

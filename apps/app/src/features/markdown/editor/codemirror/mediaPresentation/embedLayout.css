@@ -260,9 +260,14 @@ body.cm-pdf-resizing-nesw * {
  * mutation is additionally, independently blocked at the transaction
  * level regardless of this CSS (createEditorView.ts's
  * blockReadOnlyEdits) — this is a UX/visibility layer on top of that,
- * not the only thing preventing a mutation.
+ * not the only thing preventing a mutation. Explicitly locked root
+ * image/PDF menus may opt into safe access through a live host grant.
+ * The shared DOM control refresh projects that grant; edit, resize and
+ * passive nested controls retain their separate unconditional hiding.
  */
-.cm-content[contenteditable='false'] .cm-media-controls,
+.cm-content[contenteditable='false'] .cm-media-controls:not([data-locked-media-menu='true']),
+.cm-content[contenteditable='false'] .cm-media-control--mutating,
+.cm-content[contenteditable='false'] .cm-pdf-control--menu:not([data-locked-media-menu='true']),
 .cm-content[contenteditable='false'] .cm-media-resize-handle,
 .cm-content[contenteditable='false'] .cm-pdf-control--mutating,
 .cm-content[contenteditable='false'] .cm-note-embed-control--mutating,
