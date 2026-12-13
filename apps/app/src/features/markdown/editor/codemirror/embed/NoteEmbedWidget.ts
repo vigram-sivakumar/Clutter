@@ -1,6 +1,7 @@
 import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
+import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
 import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
@@ -512,14 +513,14 @@ export class NoteEmbedWidget extends WidgetType {
     controls.classList.add('cm-note-embed__controls');
     controls.contentEditable = 'false';
 
-    const expandButton = this.makeButton(EXPAND_ICON, 'Expand', () => {
+    const expandButton = createBlockControlButton(EXPAND_ICON, 'Expand', () => {
       this.openSource(resolution.pageId);
     });
     // Temporarily hidden (product decision): still built and appended so it can be shown again by
     // removing these two lines. `display: none` also takes it out of the tab order and a11y tree.
     expandButton.hidden = true;
     expandButton.style.display = 'none';
-    const editButton = this.makeButton(
+    const editButton = createBlockControlButton(
       EDIT_ICON,
       this.ui.revealed ? 'Hide source' : 'Edit source',
       () => {
@@ -545,7 +546,7 @@ export class NoteEmbedWidget extends WidgetType {
         point,
       });
     };
-    const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
+    const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: this.to }),
       () => !!this.getOnOpenNoteEmbedMenu(), openMenu, { kind: 'note', pageId: resolution.pageId }, moreActionsButton);
     // `--mutating` distinguishes the two content-changing controls (Edit
@@ -824,8 +825,8 @@ export class NoteEmbedWidget extends WidgetType {
       const onEdit = () => this.toggleMissingSource(view);
       const editLabel = this.ui.revealed ? 'Hide source' : 'Edit source';
       controls.append(
-        this.makeButton(TRASH_ICON, 'Remove embed', onRemove),
-        this.makeButton(EDIT_ICON, editLabel, onEdit),
+        createBlockControlButton(TRASH_ICON, 'Remove embed', onRemove),
+        createBlockControlButton(EDIT_ICON, editLabel, onEdit),
       );
       appendInvalidEmbedMenu(controls, container, view, {
         editLabel, onEdit, onRemove, onCreate: createAction, canCreate,
@@ -917,26 +918,4 @@ export class NoteEmbedWidget extends WidgetType {
     return false;
   }
 
-  /** Builds one floating control button using the shared `.cm-media-control` chrome (`MediaFloatingControls.css`) — the same visual system `ImageWidget.ts`'s own working-state controls use, not a note-embed-specific button style. */
-  private makeButton(
-    iconHtml: string,
-    label: string,
-    onActivate: () => void
-  ): HTMLButtonElement {
-    const button = createEditorWidgetButton();
-    button.classList.add('cm-media-control');
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    button.innerHTML = iconHtml;
-    button.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onActivate();
-    });
-    return button;
-  }
 }

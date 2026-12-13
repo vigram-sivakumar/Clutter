@@ -1,5 +1,5 @@
 import type { MenuPoint } from '@components/menu/MenuAnchor';
-import { createEditorWidgetButton } from '../editorFocus';
+import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { registerLockedMenuControl } from '../mediaPresentation/mediaContextMenu';
 import type { Rect } from '@codemirror/view';
@@ -50,26 +50,14 @@ export class FencedCodeActionsButtonWidget extends WidgetType {
   }
 
   override toDOM(view: EditorView): HTMLElement {
-    const button = createEditorWidgetButton();
-    button.classList.add('cm-media-control', 'cm-code-block-actions');
-    button.setAttribute('aria-label', 'More actions');
-    button.title = 'More actions';
-    button.innerHTML = MORE_ICON;
-    registerLockedMenuControl(view, button, { kind: 'code' }, () => !!this.getOnOpenFencedCodeMenu());
-
-    button.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    const button = createBlockControlButton(MORE_ICON, 'More actions', anchor => {
       this.getOnOpenFencedCodeMenu()?.({
-        anchor: button,
+        anchor,
         nodeFrom: this.fencedCodeFrom,
         nodeTo: this.fencedCodeTo,
       });
-    });
+    }, { classNames: ['cm-media-control', 'cm-code-block-actions'] });
+    registerLockedMenuControl(view, button, { kind: 'code' }, () => !!this.getOnOpenFencedCodeMenu());
 
     return button;
   }

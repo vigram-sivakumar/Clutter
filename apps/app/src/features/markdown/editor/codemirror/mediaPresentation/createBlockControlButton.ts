@@ -1,0 +1,39 @@
+import { createEditorWidgetButton } from '../editorFocus';
+
+interface BlockControlOptions {
+  readonly classNames?: readonly string[];
+  /** PDF controls release their own focus after activation so pagination
+   * does not leave the hover-reveal header permanently visible. */
+  readonly blurAfterActivation?: boolean;
+}
+
+/** Shared native floating-control construction for document widgets.
+ * Keep native activation and the existing single root-editor Tab stop;
+ * a control owns its gesture, not the document selection. The caller
+ * retains exact source admission, permissions, geometry and its action. */
+export function createBlockControlButton(
+  iconHtml: string,
+  label: string,
+  onActivate: (button: HTMLButtonElement) => void,
+  options: BlockControlOptions = {}
+): HTMLButtonElement {
+  const button = createEditorWidgetButton();
+  button.classList.add(...(options.classNames ?? ['cm-media-control']));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.innerHTML = iconHtml;
+  button.addEventListener('mousedown', event => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  button.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    // Keep disabled pagination controls in pointer hit-testing so the
+    // hover-reveal owner receives symmetric events from both arrows.
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    onActivate(button);
+    if (options.blurAfterActivation) button.blur();
+  });
+  return button;
+}

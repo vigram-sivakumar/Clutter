@@ -1,6 +1,6 @@
 import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
-import { createEditorWidgetButton } from '../editorFocus';
+import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
@@ -100,6 +100,8 @@ export interface OpenPdfMenuParams {
  * `OnOpenImageMenu`.
  */
 export type OnOpenPdfMenu = (params: OpenPdfMenuParams) => void;
+
+const PDF_CONTROL_OPTIONS = { classNames: ['cm-pdf-control'], blurAfterActivation: true } as const;
 
 /**
  * The rendered form of a local PDF resource embed (`![[document.pdf]]`) —
@@ -418,12 +420,12 @@ export class PdfEmbedWidget extends WidgetType {
         point,
       });
     };
-    const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
+    const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu(), PDF_CONTROL_OPTIONS);
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: getCurrentTo() }),
       () => !!this.getOnOpenPdfMenu(), openMenu, { kind: 'pdf', resourceId: this.resourceId }, moreActionsButton);
-    const expandButton = this.makeButton(EXPAND_ICON, 'Expand', () => {
+    const expandButton = createBlockControlButton(EXPAND_ICON, 'Expand', () => {
       this.getOnPdfEmbedClick()?.(this.path);
-    });
+    }, PDF_CONTROL_OPTIONS);
     const editButton = this.makeEditButton(view, getCurrentTo);
     // Edit source is always mutating. More actions may instead expose
     // safe location/export capabilities through the shared locked grant.
@@ -446,8 +448,8 @@ export class PdfEmbedWidget extends WidgetType {
     pagination.contentEditable = 'false';
     const pageIndicator = document.createElement('span');
     pageIndicator.classList.add('pdf-viewer__page-indicator');
-    const prevButton = this.makeButton(ARROW_LEFT_ICON, 'Previous page', () => goToPage(-1));
-    const nextButton = this.makeButton(ARROW_RIGHT_ICON, 'Next page', () => goToPage(1));
+    const prevButton = createBlockControlButton(ARROW_LEFT_ICON, 'Previous page', () => goToPage(-1), PDF_CONTROL_OPTIONS);
+    const nextButton = createBlockControlButton(ARROW_RIGHT_ICON, 'Next page', () => goToPage(1), PDF_CONTROL_OPTIONS);
     pagination.append(prevButton, pageIndicator, nextButton);
     // Hidden until the document is ready (mirrors `PdfViewer`'s own
     // ready-gate) and for a single-page document — same convention
@@ -765,44 +767,9 @@ export class PdfEmbedWidget extends WidgetType {
    * for the full account of why a captured `this.to` isn't safe there).
    */
   private makeEditButton(view: EditorView, getTo: () => number): HTMLButtonElement {
-    return this.makeButton(EDIT_ICON, this.ui.revealed ? 'Hide source' : 'Edit source', () =>
-      this.toggleRevealed(view, getTo)
+    return createBlockControlButton(EDIT_ICON, this.ui.revealed ? 'Hide source' : 'Edit source', () =>
+      this.toggleRevealed(view, getTo), PDF_CONTROL_OPTIONS
     );
-  }
-
-  /** Builds one floating control button using PDF-specific `.cm-pdf-control` class with independent styling. */
-  private makeButton(iconHtml: string, label: string, onActivate: () => void): HTMLButtonElement {
-    const button = createEditorWidgetButton();
-    button.classList.add('cm-pdf-control');
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    button.innerHTML = iconHtml;
-    button.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      // `aria-disabled`, not the native `disabled` property — see
-      // `setButtonDisabled`'s own doc comment for why only Previous/Next
-      // ever use this guard (every other button here is never disabled).
-      if (button.getAttribute('aria-disabled') === 'true') {
-        return;
-      }
-      onActivate();
-      // Without this, a clicked button (Previous/Next in particular, since
-      // — unlike the other controls here — clicking it doesn't move focus
-      // elsewhere, e.g. into an opened menu or the editor's own selection)
-      // keeps DOM focus indefinitely, which keeps `:focus-within` on
-      // `.cm-pdf-embed-container` permanently true — the reveal-on-hover
-      // CSS (PdfEmbedWidget.css) then never goes back to hidden once
-      // clicked, even after the pointer moves away. Blurring immediately
-      // after the click's own effect runs restores the normal
-      // hover-only-while-actually-hovering behavior.
-      button.blur();
-    });
-    return button;
   }
 
   /**

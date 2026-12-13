@@ -11,9 +11,8 @@
    `.cm-invalid-embed` (broken/unresolved state) uses the shared
    `.cm-invalid-embed__controls`/`.cm-invalid-embed__control` chrome from
    `MediaFloatingControls.css` (`invalidEmbedCard.ts`). The top row's
-   action-button chrome (working state only) uses PDF-specific
-   `.cm-pdf-controls`/`.cm-pdf-control` classes with complete
-   self-contained styling independent of that shared primitive. Unlike
+   action buttons also share MediaFloatingControls.css through
+   `.cm-pdf-control`; their header and pagination geometry stays here. Unlike
    image-widget overlays, the top row's `.cm-pdf-controls` sits in normal
    flow above the page alongside the title, participating in the header's
    flex layout. Control visibility is driven by a JS-toggled
@@ -146,10 +145,7 @@
 }
 
 /* PDF-specific floating controls — independent of image-control styling.
-   The control group and individual buttons use their own `.cm-pdf-controls`/
-   `.cm-pdf-control` classes with complete self-contained styling that does NOT
-   depend on image-control CSS. This ensures clean architectural separation:
-   image controls own image styling, PDF controls own PDF styling. */
+   The PDF header and pagination retain their own layout and visibility rules; button chrome is shared. */
 
 /* PDF floating control container — aggregates buttons, participates in flex layout.
    At rest: flex: 0 0 0 (zero width, don't reserve space)
@@ -158,7 +154,7 @@
             overflow: visible (buttons fully visible)
    This layout-aware approach allows the title to use the full width when controls
    are hidden, and truncate appropriately when controls become visible.
-   No dependency on image-control styles. */
+   Button styling is shared; header layout is PDF-specific. */
 .cm-pdf-controls {
   display: flex;
   align-items: center;
@@ -169,31 +165,13 @@
   overflow: hidden;
 }
 
-/* PDF floating action buttons — complete self-contained styling.
-   24×24px buttons with padding, colors, and hover states. No dependency on
-   `.cm-media-control` or MediaFloatingControls.css. */
+/* Shared button chrome lives in MediaFloatingControls.css. These are
+   PDF-specific sizing and layout requirements. */
 .cm-pdf-control {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--height-sm);
   height: var(--height-sm);
-  aspect-ratio: 1;
   padding: 1px;
-  border: none;
-  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--foreground-secondary);
   flex-shrink: 0;
-  cursor: pointer;
-  transition:
-    opacity 150ms ease,
-    background 150ms ease,
-    color 150ms ease;
-}
-
-.cm-pdf-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
-  background: var(--surface-hover);
 }
 
 .cm-pdf-control--active {
@@ -202,12 +180,6 @@
 
 .cm-pdf-control--disabled {
   cursor: default;
-}
-
-.cm-pdf-control svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-  stroke-width: var(--icon-stroke);
 }
 
 /* Show controls on hover: toggle flex-basis to expand container from 0 to intrinsic width. */

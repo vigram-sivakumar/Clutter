@@ -1,44 +1,8 @@
-/* The shared floating media-control visual system — container chrome
-   (background/radius/shadow/padding) and button chrome
-   (sizing/radius/color/hover/active/icon), one set of rules targeting two
-   semantically-owned class families:
-   - `.cm-media-controls`/`.cm-media-control` — `ImageWidget.ts`'s own
-     *working*-state controls (size + edit source). A generic name because
-     nothing else currently owns this DOM (there's no single "widget" BEM
-     root it's a child of).
-   - `.cm-invalid-embed__controls`/`.cm-invalid-embed__control` —
-     `invalidEmbedCard.ts`'s shared *broken/invalid* card controls (delete
-     + edit source), used by `ImageWidget.renderBroken`,
-     `PdfEmbedWidget.renderBroken`, and `NoteEmbedWidget.renderBroken`
-     alike. BEM children of that component, named for it specifically —
-     see `invalidEmbedCard.ts`'s own doc comment for why its controls get
-     its own name rather than reusing the generic one (and for why the
-     invalid-embed card never carries any type-specific container class).
-   Originally a single image-specific name (`.cm-image-controls`/
-   `.cm-image-control`, this file's own former name
-   `ImageFloatingControls.css`) before the broken/invalid card started
-   reusing it for a broken PDF, not just a broken image — at that point
-   the "image" naming was no longer accurate, and once the invalid-embed
-   card had its own BEM vocabulary for every other part of its DOM
-   (`__content`, `__icon-wrap`, etc.), its controls were renamed to match
-   rather than staying on the (now merely "media", still borrowed) name.
-   Both families resolve to the exact same visual chrome — this file is
-   the single source of truth for it either way, no duplicated CSS.
-
-   Each family's own reveal-on-engagement positioning/opacity toggle lives
-   with its own owner instead of here — `.cm-media-controls`'s own
-   `embedLayout.css` (absolute positioning within `.cm-image-container`,
-   plus `image/ImageWidget.css`'s `[data-menu-open]` variant),
-   `.cm-invalid-embed__controls`'s own `invalidEmbedCard.css` (self-
-   contained, keyed off `.cm-invalid-embed` itself — never a type-specific
-   container class). This file stays scoped to the visual chrome both
-   families share.
-
-   ImageOverlay's own "More actions" control (`ImageOverlayMoreActions.tsx`)
-   deliberately does NOT reuse either family — see that file's own doc
-   comment and `ImageOverlay.css`'s explicit disclaimer — so this file has
-   no third, always-visible consumer despite an earlier revision's plan to
-   add one. */
+/* Shared native editor floating-control chrome. Image, note, fenced code,
+   invalid embed and PDF controls share their button styling here.
+   Container positioning, hover visibility, PDF pagination and the image
+   pill retain their own layout rules. React fullscreen viewer buttons use
+   the design-system Button instead of these raw CodeMirror controls. */
 
 .cm-media-controls,
 .cm-invalid-embed__controls {
@@ -65,7 +29,8 @@
 }
 
 .cm-media-control,
-.cm-invalid-embed__control {
+.cm-invalid-embed__control,
+.cm-pdf-control {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -81,12 +46,23 @@
     background 150ms ease,
     color 150ms ease;
 }
+/* PDF shares the same chrome, with its existing opacity transition.
+   Keep the transition here after the base rule, independent of stylesheet
+   import order. Header and pagination reveal rules remain more specific. */
+.cm-pdf-control {
+  transition:
+    opacity 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+}
+
 .cm-media-controls > .cm-media-control {
   border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 
 .cm-media-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
-.cm-invalid-embed__control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+.cm-invalid-embed__control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
+.cm-pdf-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 
@@ -105,7 +81,8 @@
    rule was removed. */
 
 .cm-media-control svg,
-.cm-invalid-embed__control svg {
+.cm-invalid-embed__control svg,
+.cm-pdf-control svg {
   width: var(--icon-md);
   height: var(--icon-md);
   stroke-width: var(--icon-stroke);

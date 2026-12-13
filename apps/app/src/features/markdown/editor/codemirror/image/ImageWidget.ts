@@ -1,6 +1,8 @@
 import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
+import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
+import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
 import { markBlockRange } from '../blockRangeSelection';
@@ -42,27 +44,13 @@ import { completeMediaViewingGesture, trackMediaViewingClick } from '../mediaPre
 // (`shared/icon/iconRegistry.ts`) — that system emits React components,
 // which cannot be mounted inside a `WidgetType`'s plain DOM (unlike
 // ImageOptionsMenu.tsx's own menu items, which are real React and do use
-// AppIcon). To be replaced with real, designed icons later; deliberately
-// not polished. SIZE_ICON reuses the same horizontal-double-arrow shape
-// as the project's real `widthFill`/`widthHug` icons
-// (shared/icon/svg/width-fill.svg) — the closest existing visual
-// convention for "this button controls horizontal sizing" — hand-copied
-// here rather than imported, since AppIcon's React components can't
-// mount in this raw-DOM context either. IMAGE_ICON is the exact same path
-// as `shared/icon/svg/image.svg` (this project's own standard "image"
-// glyph, the same one `iconRegistry.ts`'s own `image` entry wraps as a
-// React component elsewhere in the app) — used for the broken-image card's
-// own icon instead of the crossed-out `broken-image.svg` variant, so a
-// missing/failed image reads as "this is an image" rather than leaning on
-// a dedicated "broken" glyph. Hand-copied for the same raw-DOM reason.
+// AppIcon). The More actions glyph is shared through embedControlIcons.ts.
+
 // TRASH_ICON/EDIT_ICON now live
 // in `invalidEmbedCard.ts` — TRASH_ICON shared with `PdfEmbedWidget.ts`'s
 // own Delete button (deleting is never media-specific); EDIT_ICON shared
 // with this file's own working-state Edit source button (`makeEditButton`,
 // below) and `PdfEmbedWidget.ts`'s equivalent — same glyph either way.
-
-const SIZE_ICON =
-  '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="3.5" cy="8" r="1.25" fill="currentColor"/><circle cx="8" cy="8" r="1.25" fill="currentColor"/><circle cx="12.5" cy="8" r="1.25" fill="currentColor"/></svg>';
 
 const IMAGE_ICON =
   '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 9.5V11C14 12.6569 12.6569 14 11 14H5M14 9.5V5C14 3.34315 12.6569 2 11 2H5C3.34315 2 2 3.34315 2 5V11C2 12.6569 3.34315 14 5 14M14 9.5C11.8277 7.87077 8.73272 8.40092 7.2265 10.6603L5 14" stroke="currentColor" stroke-linecap="round"/><path d="M5.66666 6.66675C6.21895 6.66675 6.66666 6.21903 6.66666 5.66675C6.66666 5.11446 6.21895 4.66675 5.66666 4.66675C5.11438 4.66675 4.66666 5.11446 4.66666 5.66675C4.66666 6.21903 5.11438 6.66675 5.66666 6.66675Z" fill="currentColor" stroke-linecap="round"/></svg>';
@@ -578,7 +566,7 @@ export class ImageWidget extends WidgetType {
         point,
       });
     };
-    const sizeButton = this.makeButton(SIZE_ICON, 'Image size options', () => openMenu());
+    const sizeButton = createBlockControlButton(MORE_ICON, 'Image size options', () => openMenu());
     attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
       () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl }, controls);
     sizeButton.setAttribute('aria-expanded', 'false');
@@ -915,7 +903,7 @@ export class ImageWidget extends WidgetType {
    * against a stale position after such a patch.
    */
   private makeEditButton(view: EditorView, getTo: () => number): HTMLButtonElement {
-    return this.makeButton(
+    return createBlockControlButton(
       EDIT_ICON,
       this.ui.revealed ? 'Hide source' : 'Edit source',
       () => {
@@ -942,33 +930,4 @@ export class ImageWidget extends WidgetType {
     );
   }
 
-  private makeButton(
-    iconHtml: string,
-    label: string,
-    onActivate: () => void
-  ): HTMLButtonElement {
-    const button = createEditorWidgetButton();
-    button.classList.add('cm-media-control');
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    button.innerHTML = iconHtml;
-    // contentEditable="false" on the controls container already keeps
-    // CM6 from treating this subtree as document text; stopping
-    // propagation here additionally keeps a button click from bubbling
-    // to any ancestor listener (the container, CM6's own delegated
-    // handlers, etc.) — it never reaches the sibling <img>'s own listener
-    // either way, since bubbling only travels up through ancestors, not
-    // across siblings. Plain DOM listeners, independent of
-    // ignoreEvent()/CM6's event dispatch either way.
-    button.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onActivate();
-    });
-    return button;
-  }
 }

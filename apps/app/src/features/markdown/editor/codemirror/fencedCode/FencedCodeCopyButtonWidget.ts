@@ -1,4 +1,4 @@
-import { createEditorWidgetButton } from '../editorFocus';
+import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
 import { WidgetType } from '@codemirror/view';
 import type { Rect } from '@codemirror/view';
 
@@ -53,22 +53,8 @@ export class FencedCodeCopyButtonWidget extends WidgetType {
   }
 
   override toDOM(): HTMLElement {
-    const button = createEditorWidgetButton();
-    button.classList.add('cm-media-control', 'cm-code-block-copy');
-    button.setAttribute('aria-label', 'Copy code');
-    button.title = 'Copy code';
-    button.innerHTML = COPY_ICON;
-
     let resetTimer: ReturnType<typeof setTimeout> | undefined;
-
-    button.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-
+    return createBlockControlButton(COPY_ICON, 'Copy code', button => {
       // Denial (a real browser permission prompt dismissed, a non-secure
       // context, a sandboxed environment) is a legitimate outcome, not a
       // bug — the check/reset feedback simply never fires, leaving the
@@ -89,9 +75,7 @@ export class FencedCodeCopyButtonWidget extends WidgetType {
           // Clipboard write denied or unavailable — nothing further to do.
         }
       );
-    });
-
-    return button;
+    }, { classNames: ['cm-media-control', 'cm-code-block-copy'] });
   }
 
   override ignoreEvent(): boolean {

@@ -1,4 +1,4 @@
-import { createEditorWidgetButton } from '../editorFocus';
+import { createBlockControlButton } from './createBlockControlButton';
 import type { EditorView } from '@codemirror/view';
 import { MORE_ICON } from './embedControlIcons';
 import { bindInvalidEmbedMenu, invalidEmbedMenuOpener, type InvalidEmbedActions } from './invalidEmbedMenu';
@@ -73,23 +73,7 @@ export const TRASH_ICON =
 export const EDIT_ICON =
   '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.625 4L3.64738 9.30947C3.22603 9.7589 2.95326 10.3272 2.86614 10.937L2.64142 12.5101C2.57071 13.005 2.99497 13.4293 3.48995 13.3586L4.95655 13.1491C5.63195 13.0526 6.25428 12.7288 6.7209 12.231L11.625 7M8.625 4L9.79364 2.75345C10.18 2.34132 10.831 2.33098 11.2304 2.73044C11.7865 3.28654 12.2541 3.75413 12.8152 4.31518C13.1968 4.69683 13.2069 5.31263 12.8378 5.70638L11.625 7M8.625 4L11.625 7" stroke="currentColor" stroke-linecap="round"/><path d="M8 13.5H13.5" stroke="currentColor" stroke-linecap="round"/></svg>';
 
-function buildControlButton(iconHtml: string, label: string, onActivate: () => void): HTMLButtonElement {
-  const button = createEditorWidgetButton();
-  button.classList.add('cm-invalid-embed__control');
-  button.setAttribute('aria-label', label);
-  button.title = label;
-  button.innerHTML = iconHtml;
-  button.addEventListener('mousedown', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-  });
-  button.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onActivate();
-  });
-  return button;
-}
+const INVALID_CONTROL_OPTIONS = { classNames: ['cm-invalid-embed__control'] } as const;
 
 export interface InvalidEmbedCardOptions {
   /** The media-specific broken icon — a broken-image glyph, a PDF/document glyph, or (Note) a note glyph. The one meaningful difference between most callers. */
@@ -112,7 +96,7 @@ export interface InvalidEmbedCardOptions {
  * card, whose Create control belongs to its existing note renderer. */
 export function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLElement, view: EditorView, actions: InvalidEmbedActions): void {
   if (!view.state.facet(invalidEmbedMenuOpener).length) return;
-  const button = buildControlButton(MORE_ICON, 'More actions', () => open());
+  const button = createBlockControlButton(MORE_ICON, 'More actions', () => open(), INVALID_CONTROL_OPTIONS);
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-expanded', 'false');
   const open = bindInvalidEmbedMenu(view, container, button, actions);
@@ -166,8 +150,8 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
   controls.classList.add('cm-invalid-embed__controls');
   controls.contentEditable = 'false';
   controls.append(
-    buildControlButton(TRASH_ICON, options.removeLabel, options.onRemove),
-    buildControlButton(EDIT_ICON, options.editLabel, options.onEdit)
+    createBlockControlButton(TRASH_ICON, options.removeLabel, options.onRemove, INVALID_CONTROL_OPTIONS),
+    createBlockControlButton(EDIT_ICON, options.editLabel, options.onEdit, INVALID_CONTROL_OPTIONS)
   );
 
   if (options.view) appendInvalidEmbedMenu(controls, container, options.view, options);
