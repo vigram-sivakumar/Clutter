@@ -1,6 +1,7 @@
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
-import { WidgetType } from '@codemirror/view';
+import { WidgetType, type EditorView } from '@codemirror/view';
+import { registerLockedMenuControl } from '../mediaPresentation/mediaContextMenu';
 import type { Rect } from '@codemirror/view';
 
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
@@ -48,12 +49,13 @@ export class FencedCodeActionsButtonWidget extends WidgetType {
     return this.fencedCodeFrom === other.fencedCodeFrom && this.fencedCodeTo === other.fencedCodeTo;
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const button = createEditorWidgetButton();
     button.classList.add('cm-media-control', 'cm-code-block-actions');
     button.setAttribute('aria-label', 'More actions');
     button.title = 'More actions';
     button.innerHTML = MORE_ICON;
+    registerLockedMenuControl(view, button, { kind: 'code' }, () => !!this.getOnOpenFencedCodeMenu());
 
     button.addEventListener('mousedown', (event) => {
       event.preventDefault();

@@ -46,6 +46,34 @@ function menuItemFor(label: string): HTMLElement {
 }
 
 describe('Fenced code "More actions" — Change language', () => {
+  it.each(['button', 'pointer'] as const)('offers only Download code from the locked %s menu', trigger => {
+    const markdown = ['```js', 'const x = 1;', '```'].join('\n');
+    const { rerender } = render(<MarkdownEditor pageId="locked-fence" markdown={markdown} readOnly
+      canAccessLockedMedia={target => target.kind === 'code'} />);
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    const button = view.dom.querySelector<HTMLElement>('.cm-code-block-actions')!;
+    expect(button.dataset.lockedMediaMenu).toBe('true');
+    const history = undoDepth(view.state);
+    const open = () => {
+      if (trigger === 'button') fireEvent.click(button);
+      else {
+        selectAtomicBlock(view, 0, markdown.length, { shiftKey: false, ctrlKey: false, metaKey: false });
+        fireEvent.contextMenu(view.dom.querySelector('.cm-code-block-line')!, { clientX: 60, clientY: 90 });
+      }
+    };
+    open();
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(el => el.textContent)).toEqual(['Download code']);
+    expect(view.dom.querySelector('.cm-code-block-copy')).not.toBeNull();
+    expect(document.querySelector('[role="separator"]')).toBeNull();
+    rerender(<MarkdownEditor pageId="locked-fence" markdown={markdown} readOnly />);
+    expect(button.dataset.lockedMediaMenu).toBe('false');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    open();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(view.state.doc.toString()).toBe(markdown);
+    expect(undoDepth(view.state)).toBe(history);
+  });
+
   it('uses the same actions for a selected whole fence at the pointer', () => {
     const markdown = ['```js', 'const x = 1;', '```'].join('\n');
     render(<MarkdownEditor pageId="test-page" markdown={markdown} />);

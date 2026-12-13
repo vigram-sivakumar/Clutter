@@ -98,7 +98,8 @@ function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOn
 
   const rootPaste = pasteRouting(getPasteAssets ?? (() => undefined));
   if (readOnly) return mode === 'readonly-root'
-    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), rootPaste, EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
+    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), rootPaste, EditorView.contentAttributes.of({ tabindex: '0' })], table,
+        after: [fencedCodeActionsButtonDecoration(() => onOpenFencedCodeMenu?.())] }
     : { before: [EditorView.contentAttributes.of({ tabindex: '-1' })], table, after: [tableRootSelectionSnap()] };
 
   const before: Extension[] = [
@@ -130,12 +131,9 @@ function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOn
   ];
 
   const after: Extension[] = [
-    // The trigger itself only opens a menu, but every one of its current
-    // menu items (Format code, Change Language, Download, Remove) mutates
-    // the document except Download — kept out of `rendering` entirely
-    // (full exclusion, not option-gating the callback the way
-    // `onOpenNoteEmbedMenu` is) so a note embed's read-only nested view
-    // never carries it.
+    // The trigger is root interaction chrome, not a passive rendering
+    // decoration. The selectable read-only root uses the same decoration
+    // with the host's safe access grant; passive documents exclude it.
     fencedCodeActionsButtonDecoration(() => onOpenFencedCodeMenu?.()),
     // "Paste as" menu for a bare pasted HTTPS URL: paste detection/
     // tracking (the state field) and the transient menu anchor. Editable-

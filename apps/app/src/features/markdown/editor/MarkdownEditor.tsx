@@ -516,8 +516,10 @@ export const MarkdownEditor = forwardRef<
     const target = { kind: 'pdf' as const, ...params };
     if (mayAccessMedia(target)) openBlockMenu({ ...target, anchor: blockAnchor(anchor, point) });
   });
-  const onOpenNoteEmbedMenuRef = useRef<OnOpenNoteEmbedMenu>(({ anchor, point, ...params }) =>
-    openBlockMenu({ kind: 'note', ...params, anchor: blockAnchor(anchor, point) }));
+  const onOpenNoteEmbedMenuRef = useRef<OnOpenNoteEmbedMenu>(({ anchor, point, ...params }) => {
+    const target = { kind: 'note' as const, ...params };
+    if (mayAccessMedia(target)) openBlockMenu({ ...target, anchor: blockAnchor(anchor, point) });
+  });
   const onOpenInvalidMenuRef = useRef((request: InvalidEmbedMenuRequest) =>
     openBlockMenu({ kind: 'invalid', request, anchor: blockAnchor(request.anchor, request.point) }));
   const closeImageMenu = () => closeBlockMenu('image');
@@ -684,7 +686,8 @@ export const MarkdownEditor = forwardRef<
 
   const onOpenFencedCodeMenuRef = useRef<OnOpenFencedCodeMenu>(({ anchor, point, ...params }) => {
     const view = viewRef.current;
-    const info = view ? resolveFencedCodeInfoRange(view.state, params.nodeFrom) : null;
+    if (!view || !mayAccessMedia({ kind: 'code' }) || !liveFencedCodeActionSource(view, anchor, params.nodeFrom, params.nodeTo)) return;
+    const info = resolveFencedCodeInfoRange(view.state, params.nodeFrom);
     openBlockMenu({ kind: 'code', ...params, anchor: blockAnchor(anchor, point), currentRawInfo: info?.rawInfo ?? '' });
   });
   const closeFencedCodeMenu = () => closeBlockMenu('code');
@@ -832,15 +835,20 @@ export const MarkdownEditor = forwardRef<
   // notes) and `view` would otherwise be a stale reference.
   const handleDownloadFencedCode = () => {
     const view = viewRef.current;
-    if (!fencedCodeMenu || !view) {
-      return;
-    }
-    const nodeFrom = fencedCodeMenu.nodeFrom;
+    if (!fencedCodeMenu || !view || !mayAccessMedia(fencedCodeMenu)) return;
+    const { nodeFrom, nodeTo, anchor } = fencedCodeMenu;
+    if (!liveFencedCodeActionSource(view, anchor.current, nodeFrom, nodeTo)) return;
+    const openedLocked = view.state.readOnly;
     const info = resolveFencedCodeInfoRange(view.state, nodeFrom);
     const extension = resolveFileExtension(info?.rawInfo ?? '');
     void downloadTextFile(() => {
       const currentView = viewRef.current;
-      return currentView === view ? resolveFencedCodeText(currentView.state, nodeFrom) : null;
+      if (currentView !== view || !mayAccessMedia({ kind: 'code' })) return null;
+      // Keep the established editable export's late-content read. A
+      // locked grant is narrower: require the original occurrence witness.
+      if ((openedLocked || view.state.readOnly) &&
+          !liveFencedCodeActionSource(view, anchor.current, nodeFrom, nodeTo)) return null;
+      return resolveFencedCodeText(currentView.state, nodeFrom);
     }, `code${extension}`).catch((error: unknown) => toast.fail('Couldn’t download the code', error));
   };
 
@@ -1035,7 +1043,7 @@ export const MarkdownEditor = forwardRef<
 
   const revealNoteLocation = (action: (id: string) => void) => {
     const view = viewRef.current;
-    if (!noteEmbedMenu || !view || view.state.readOnly || view.composing) return;
+    if (!noteEmbedMenu || !view || !mayAccessMedia(noteEmbedMenu)) return;
     const source = liveMediaActionSource(view, noteEmbedMenu.anchor.current);
     if (!source || !source.widget.matches('.cm-note-embed') ||
         source.from !== noteEmbedMenu.pos || source.to !== noteEmbedMenu.to) return;
@@ -1404,8 +1412,8 @@ export const MarkdownEditor = forwardRef<
       onPdfEmbedClick: () => onPdfEmbedClickRef.current,
       onOpenPdfMenu: () => (!readOnlyRef.current || lockedMediaAccessRef.current ? onOpenPdfMenuRef.current : undefined),
       onOpenPage: () => onOpenPageRef.current,
-      onOpenNoteEmbedMenu: () => (readOnlyRef.current ? undefined : onOpenNoteEmbedMenuRef.current),
-      onOpenFencedCodeMenu: () => (readOnlyRef.current ? undefined : onOpenFencedCodeMenuRef.current),
+      onOpenNoteEmbedMenu: () => (!readOnlyRef.current || lockedMediaAccessRef.current ? onOpenNoteEmbedMenuRef.current : undefined),
+      onOpenFencedCodeMenu: () => (!readOnlyRef.current || lockedMediaAccessRef.current?.({ kind: 'code' }) ? onOpenFencedCodeMenuRef.current : undefined),
       onOpenUrlPasteMenu: () => (readOnlyRef.current ? undefined : onOpenUrlPasteMenuRef.current),
       onOpenTableHandleMenu: () => (readOnlyRef.current ? undefined : onOpenTableHandleMenuRef.current),
       resolveImageSrc: () => resolveImageSrcRef.current,
@@ -1833,7 +1841,7 @@ export const MarkdownEditor = forwardRef<
     const view = viewRef.current;
     if (view?.state.readOnly) refreshLockedMediaControls(view);
     const request = blockMenuRef.current;
-    if ((request?.kind === 'image' || request?.kind === 'pdf') && !mayAccessMedia(request)) closeBlockMenu(request.kind);
+    if (request && request.kind !== 'invalid' && !mayAccessMedia(request)) closeBlockMenu(request.kind);
   }, [blockMenu, readOnly, canAccessLockedMedia, presentationRevision]);
   const imageMenuCurrentMode = imageMenu && viewRef.current
     ? getImageUiState(viewRef.current.state, imageMenu.pos).displayMode
@@ -1850,7 +1858,7 @@ export const MarkdownEditor = forwardRef<
         if (event.defaultPrevented) return;
         const view = viewRef.current;
         const target = event.target;
-        if (view && !view.state.readOnly && !view.composing && target instanceof Element &&
+        if (view && mayAccessMedia({ kind: 'code' }) && target instanceof Element &&
             target.closest('.cm-editor') === view.dom && inSemanticBlockMode(view.state)) {
           const line = target.closest('.cm-code-block-line');
           if (line) {
@@ -1909,13 +1917,13 @@ export const MarkdownEditor = forwardRef<
       />
       {blockMove.picker}
       <NoteEmbedMoreActions
-        anchor={noteEmbedMenu?.anchor ?? null}
+        anchor={noteEmbedMenu && mayAccessMedia(noteEmbedMenu) ? noteEmbedMenu.anchor : null}
         onClose={closeNoteEmbedMenu}
         onRevealInFinder={onRevealPageInFinder ? () => revealNoteLocation(onRevealPageInFinder) : undefined}
         onRevealInClutter={canRevealLocation('page', noteEmbedMenu?.pageId)
           ? () => revealNoteLocation(id => onRevealInClutter?.({ kind: 'page', id })) : undefined}
-        onTurnIntoWikiLink={handleTurnNoteEmbedIntoWikiLink}
-        onRemove={handleRemoveNoteEmbed}
+        onTurnIntoWikiLink={readOnly ? undefined : handleTurnNoteEmbedIntoWikiLink}
+        onRemove={readOnly ? undefined : handleRemoveNoteEmbed}
       />
       <TableHandleMenu
         anchor={tableHandleMenu ? tableHandleMenuAnchorRef : null}
@@ -1942,17 +1950,17 @@ export const MarkdownEditor = forwardRef<
         suppressReturnFocusRef={tableHandleMenuSuppressReturnFocusRef}
       />
       <FencedCodeActionsMenu
-        anchor={fencedCodeMenu?.anchor ?? null}
+        anchor={fencedCodeMenu && mayAccessMedia(fencedCodeMenu) ? fencedCodeMenu.anchor : null}
         onClose={closeFencedCodeMenu}
         currentRawInfo={fencedCodeMenu?.currentRawInfo}
-        onChangeLanguage={handleChangeFencedCodeLanguage}
+        onChangeLanguage={readOnly ? undefined : handleChangeFencedCodeLanguage}
         onFormat={
-          fencedCodeMenu && resolveFormatterParser(fencedCodeMenu.currentRawInfo)
+          !readOnly && fencedCodeMenu && resolveFormatterParser(fencedCodeMenu.currentRawInfo)
             ? handleFormatFencedCode
             : undefined
         }
         onDownload={handleDownloadFencedCode}
-        onRemove={handleRemoveFencedCode}
+        onRemove={readOnly ? undefined : handleRemoveFencedCode}
       />
       <UrlPasteMenu
         anchor={urlPasteMenu?.anchor ?? null}

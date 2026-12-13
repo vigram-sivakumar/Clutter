@@ -51,6 +51,35 @@ afterEach(() => {
 });
 
 describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
+  it.each(['button', 'pointer'] as const)('a locked note exposes only live source location actions via %s', trigger => {
+    const reveal = vi.fn();
+    const onEdit = vi.fn();
+    let allowed = true;
+    const props = { pageId: 'locked-note', markdown: '![[Other Note]]', readOnly: true,
+      canAccessLockedMedia: () => allowed, resolveEmbedImage: declineImage, resolveEmbedPdf: declinePdf,
+      onRevealPageInFinder: reveal, onEdit,
+      resolvePageEmbed: resolverFor({ 'Other Note': { status: 'resolved', pageId: 'page-other',
+        title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null } }) };
+    const { rerender } = render(<MarkdownEditor {...props} presentationRevision={1} />);
+    const card = document.querySelector<HTMLElement>('.cm-note-embed')!;
+    const button = card.querySelector<HTMLElement>('[aria-label="More actions"]')!;
+    expect(button.dataset.lockedMediaMenu).toBe('true');
+    const open = () => trigger === 'button' ? fireEvent.click(button) : fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    open();
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(el => el.textContent)).toEqual(['Reveal in Finder']);
+    fireEvent.click(findMenuItem('Reveal in Finder')!);
+    expect(reveal).toHaveBeenCalledWith('page-other');
+    open();
+    allowed = false;
+    fireEvent.click(findMenuItem('Reveal in Finder')!);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    rerender(<MarkdownEditor {...props} presentationRevision={2} />);
+    expect(button.dataset.lockedMediaMenu).toBe('false');
+    open();
+    expect(findMenuItem('Reveal in Finder')).toBeNull();
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
   it('uses the same menu at a pointer or the actual trigger, including from passive nested content', () => {
     render(<MarkdownEditor pageId="test-page" markdown="![[Other Note]]"
       resolveEmbedImage={declineImage} resolveEmbedPdf={declinePdf}

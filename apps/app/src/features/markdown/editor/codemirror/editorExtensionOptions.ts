@@ -54,7 +54,7 @@ export interface BuildEditorExtensionsOptions {
   readonly onOpenPage?: () => ((pageId: string, heading?: string) => void) | undefined;
   /** A note embed's own "More actions" trigger (Turn into WikiLink/Remove) — see `NoteEmbedMoreActions.tsx`'s doc comment. Unused when `resolvePageEmbed` is omitted. */
   readonly onOpenNoteEmbedMenu?: () => OnOpenNoteEmbedMenu | undefined;
-  /** A fenced code block's own "More actions" trigger (Format code, Change Language, Download, Remove) — see `FencedCodeActionsMenu.tsx`'s doc comment. Omitted (never wired) for a read-only nested view — every one of those actions mutates the document, none has meaning once editing is blocked. */
+  /** Fenced code More actions: editable root actions or a locked-root safe Download grant. Omitted in passive nested documents. */
   readonly onOpenFencedCodeMenu?: () => OnOpenFencedCodeMenu | undefined;
   /** Opens the "Paste as" menu for a just-pasted plain HTTPS URL (Markdown link / URL) — see `UrlPasteMenu.tsx`'s doc comment. Omitted for a read-only nested view — pasting has no meaning once editing is blocked. */
   readonly onOpenUrlPasteMenu?: () => OnOpenUrlPasteMenu | undefined;

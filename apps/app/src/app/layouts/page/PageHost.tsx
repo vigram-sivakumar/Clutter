@@ -3767,6 +3767,11 @@ export function PageHost({
                 readOnly={isPageReadOnly}
                 canAccessLockedMedia={lockedMediaGrant ? target => {
                   if (!canAccessLockedMedia()) return false;
+                  if (target.kind === 'code') return true;
+                  if (target.kind === 'note') {
+                    const source = vault.getPage(target.pageId);
+                    return !!source && !application.membershipSelector.isEntityEffectivelyArchived(source);
+                  }
                   if (target.kind === 'image' && target.copyUrl === undefined) return isRemoteImageReference(target.url);
                   const resource = target.kind === 'pdf' ? vault.getResource(target.resourceId)
                     : resolveResourceEmbed(vault, target.copyUrl ?? target.url);
@@ -3835,7 +3840,7 @@ export function PageHost({
                 onRevealResourceInFinder={
                   isPageReadOnly && !lockedMediaGrant ? undefined : revealResourceInFinder
                 }
-                onRevealPageInFinder={isPageReadOnly ? undefined : revealPageInFinder}
+                onRevealPageInFinder={isPageReadOnly && !lockedMediaGrant ? undefined : revealPageInFinder}
                 canRevealInClutter={canRevealInClutter}
                 onRevealInClutter={isPageReadOnly && !lockedMediaGrant ? undefined : onRequestClutterReveal}
                 onCopyResourcePath={

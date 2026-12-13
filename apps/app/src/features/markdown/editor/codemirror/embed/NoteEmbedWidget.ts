@@ -523,6 +523,7 @@ export class NoteEmbedWidget extends WidgetType {
       EDIT_ICON,
       this.ui.revealed ? 'Hide source' : 'Edit source',
       () => {
+        if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
         const revealing = !this.ui.revealed;
         view.dispatch({
           effects: setImageUiState.of({
@@ -546,13 +547,13 @@ export class NoteEmbedWidget extends WidgetType {
     };
     const moreActionsButton = this.makeButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: this.to }),
-      () => !!this.getOnOpenNoteEmbedMenu(), openMenu);
+      () => !!this.getOnOpenNoteEmbedMenu(), openMenu, { kind: 'note', pageId: resolution.pageId }, moreActionsButton);
     // `--mutating` distinguishes the two content-changing controls (Edit
     // source reveals editable raw Markdown; More actions includes Turn
     // into WikiLink/Remove) from Expand (pure navigation, opens the real
     // source note) — see this class's own doc comment, requirement 6.
     editButton.classList.add('cm-note-embed-control--mutating');
-    moreActionsButton.classList.add('cm-note-embed-control--mutating');
+    moreActionsButton.classList.add('cm-note-embed-control--menu');
 
     const content = document.createElement('div');
     content.classList.add('cm-note-embed__content');

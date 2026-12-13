@@ -156,12 +156,12 @@ export function FencedCodeActionsMenu({
     }
   }
 
+  const visibleView = onChangeLanguage ? view : 'actions';
   useEffect(() => {
-    if (view === 'language') {
+    if (visibleView === 'language') {
       searchRef.current?.focus();
     }
-  }, [view]);
-
+  }, [visibleView]);
   const normalized = /\S*/.exec((currentRawInfo ?? '').trim())?.[0] ?? '';
   const matched = normalized
     ? LanguageDescription.matchLanguageName(fencedCodeLanguageDescriptions, normalized, true)
@@ -186,16 +186,16 @@ export function FencedCodeActionsMenu({
   return (
     <BlockMenuOverlay anchor={anchor} onClose={onClose}>
       <Menu
-        key={view}
+        key={visibleView}
         size="medium"
-        autoFocus={view === 'actions'}
+        autoFocus={visibleView === 'actions'}
         // The Actions view uses ordinary menu entry. The input-driven
         // language view keeps its live current-language/filter preference.
-        preferredActiveId={view === 'language' ? (currentName ?? null) : undefined}
+        preferredActiveId={visibleView === 'language' ? (currentName ?? null) : undefined}
       >
-        {view === 'actions' ? (
+        {visibleView === 'actions' ? (
           <>
-            <MenuItem
+            {onChangeLanguage && <MenuItem
               leading={<AppIcon icon="code" />}
               trailing={<AppIcon icon="chevronRight" />}
               onClick={(event) => {
@@ -204,7 +204,7 @@ export function FencedCodeActionsMenu({
               }}
             >
               Change language
-            </MenuItem>
+            </MenuItem>}
             {onFormat && (
               <MenuItem
                 leading={<AppIcon icon="brush" />}
@@ -217,7 +217,7 @@ export function FencedCodeActionsMenu({
                 Format code
               </MenuItem>
             )}
-            <MenuItem
+            {onDownload && <MenuItem
               leading={<AppIcon icon="download" />}
               onClick={(event) => {
                 event.stopPropagation();
@@ -226,9 +226,9 @@ export function FencedCodeActionsMenu({
               }}
             >
               Download code
-            </MenuItem>
-            <div className="menu__divider" role="separator" />
-            <MenuItem
+            </MenuItem>}
+            {onRemove && (onChangeLanguage || onFormat || onDownload) && <div className="menu__divider" role="separator" />}
+            {onRemove && <MenuItem
               variant={REMOVE_BLOCK_ACTION.variant}
               leading={<AppIcon icon={REMOVE_BLOCK_ACTION.icon} />}
               onClick={(event) => {
@@ -238,7 +238,7 @@ export function FencedCodeActionsMenu({
               }}
             >
               {REMOVE_BLOCK_ACTION.label}
-            </MenuItem>
+            </MenuItem>}
           </>
         ) : (
           <LanguagePickerContent

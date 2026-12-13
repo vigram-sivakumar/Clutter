@@ -9,7 +9,9 @@ import { selectedSemanticBlocks, atomicBlockOwnsSource } from '../semanticBlockS
  * No grant is installed in a passive document or ordinary read-only root. */
 export type LockedMediaTarget =
   | { kind: 'image'; url: string; copyUrl?: string }
-  | { kind: 'pdf'; resourceId: string };
+  | { kind: 'pdf'; resourceId: string }
+  | { kind: 'note'; pageId: string }
+  | { kind: 'code' };
 export type LockedMediaAccess = (target: LockedMediaTarget) => boolean;
 export const lockedMediaAccess = Facet.define<LockedMediaAccess, LockedMediaAccess>({
   combine: grants => grants[0] ?? (() => false),
@@ -19,6 +21,16 @@ export const lockedMediaAccess = Facet.define<LockedMediaAccess, LockedMediaAcce
  * callback, never a cached permission or another resource lookup. Weak
  * ownership follows the DOM retained by CM6's equal/updateDOM widgets. */
 const lockedControlRefresh = new WeakMap<HTMLElement, () => void>();
+
+export function registerLockedMenuControl(view: EditorView, control: HTMLElement,
+  target: LockedMediaTarget, available: () => boolean): void {
+  const refresh = () => {
+    control.dataset.lockedMediaMenu = String(view.state.readOnly &&
+      view.state.facet(lockedMediaAccess)(target) && available());
+  };
+  lockedControlRefresh.set(control, refresh);
+  refresh();
+}
 
 export function refreshLockedMediaControls(view: EditorView): void {
   for (const control of view.contentDOM.querySelectorAll<HTMLElement>('[data-locked-media-menu]')) {
@@ -33,13 +45,7 @@ export function attachMediaContextMenu(container: HTMLElement, view: EditorView,
   range: () => { from: number; to: number }, available: () => boolean, open: (point: MenuPoint) => void,
   lockedTarget?: LockedMediaTarget, lockedControl?: HTMLElement): void {
   const allowedWhenLocked = () => !!lockedTarget && view.state.facet(lockedMediaAccess)(lockedTarget) && available();
-  if (lockedControl) {
-    const refresh = () => {
-      lockedControl.dataset.lockedMediaMenu = String(view.state.readOnly && allowedWhenLocked());
-    };
-    lockedControlRefresh.set(lockedControl, refresh);
-    refresh();
-  }
+  if (lockedControl && lockedTarget) registerLockedMenuControl(view, lockedControl, lockedTarget, available);
   container.addEventListener('contextmenu', event => {
     if (event.defaultPrevented || (view.state.readOnly && !allowedWhenLocked()) ||
         view.composing || !available() ||
