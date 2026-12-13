@@ -99,7 +99,9 @@
    the root's contained pseudo-element above. */
 .cm-editor .cm-invalid-embed__row {
   display: flex;
-  overflow: hidden;
+  /* The text slots truncate individually. Do not clip the raised action
+     group's ring/shadow at the row edge (the approved -6px offset). */
+  overflow: visible;
   align-items: center;
   justify-content: space-between;
   width: 100%;

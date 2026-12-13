@@ -144,7 +144,6 @@ import './editorSurfaceStyles';
 /** Keep the widget-owned DOM anchor stable while its React menu is open. */
 function setMediaMenuButtonOpen(button: HTMLElement, open: boolean, containerSelector?: string): void {
   button.classList.toggle('cm-media-control--active', open);
-  if (button.classList.contains('cm-pdf-control')) button.classList.toggle('cm-pdf-control--active', open);
   button.setAttribute('aria-expanded', String(open));
   if (containerSelector) {
     button.closest(containerSelector)?.setAttribute('data-menu-open', String(open));

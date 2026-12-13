@@ -59,11 +59,11 @@ describe('CollectionHeaderActions', () => {
     const { container } = renderActions({ onAdd: vi.fn() });
 
     const [first, second] = [...container.children];
-    expect(first).toHaveClass('collection-header-actions__group');
+    expect(first).toHaveClass('collection-header-actions__group', 'button-group--raised');
     expect(first!.querySelector('button')).toHaveAttribute('aria-haspopup', 'menu');
     expect(first!.querySelector('button')).toHaveClass('button--ghost', 'button--medium');
     // The Add action is the button group after it: here just the plus.
-    expect(second).toHaveClass('collection-header-actions__add-button', 'collection-header-actions__group');
+    expect(second).toHaveClass('collection-header-actions__add-button', 'collection-header-actions__group', 'button-group--raised');
     expect(second!.querySelector('button')).toHaveClass('button--ghost', 'button--medium');
     expect(second!.querySelector('button')).toHaveAttribute('aria-label', 'New');
   });
@@ -134,7 +134,7 @@ describe('CollectionHeaderActions', () => {
     const { container } = renderActions({ onAdd: vi.fn(), onAddFolder: vi.fn() });
 
     const group = container.querySelector('.collection-header-actions__add-button')!;
-    expect(group).toHaveClass('collection-header-actions__group');
+    expect(group).toHaveClass('collection-header-actions__group', 'button-group--raised');
     expect(group).not.toHaveClass('button--outline-fill');
     for (const button of group.querySelectorAll('button')) {
       expect(button).toHaveClass('button--ghost', 'button--medium');

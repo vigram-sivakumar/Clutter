@@ -565,7 +565,6 @@ export class ImageWidget extends WidgetType {
     const sizeButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu());
     attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
       () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl }, controls);
-    sizeButton.setAttribute('aria-expanded', 'false');
     controls.append(sizeButton);
 
     // The image itself is a clickable UI affordance (opens ImageOverlay),

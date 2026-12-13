@@ -1,4 +1,6 @@
 import { createEditorWidgetButton } from '../editorFocus';
+import { buttonClassName } from '@components/button/buttonClassName';
+import '@components/button/ButtonGroup.css';
 
 /** Shared widget-owned action group. Surface classes remain behavioural
  * hooks for positioning, menu admission and passive/read-only hiding. */
@@ -7,7 +9,7 @@ export function createEmbedControls(
   alwaysVisible = false,
 ): HTMLDivElement {
   const controls = document.createElement('div');
-  controls.classList.add('cm-embed-controls', ...classNames);
+  controls.classList.add('button-group--raised', 'cm-embed-controls', ...classNames);
   if (alwaysVisible) controls.classList.add('cm-embed-controls--always-visible');
   controls.contentEditable = 'false';
   return controls;
@@ -31,10 +33,18 @@ export function createBlockControlButton(
   options: BlockControlOptions = {}
 ): HTMLButtonElement {
   const button = createEditorWidgetButton();
-  button.classList.add(...(options.classNames ?? ['cm-media-control']));
+  button.className = buttonClassName({
+    variant: 'ghost',
+    size: 'small',
+    isIconOnly: true,
+    className: (options.classNames ?? ['cm-media-control']).join(' '),
+  });
   button.setAttribute('aria-label', label);
   button.title = label;
-  button.innerHTML = iconHtml;
+  const content = document.createElement('span');
+  content.className = 'button__content';
+  content.innerHTML = iconHtml;
+  button.append(content);
   button.addEventListener('mousedown', event => {
     event.preventDefault();
     event.stopPropagation();

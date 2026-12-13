@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
+import '@components/button/ButtonGroup.css';
 import './CollectionHeaderAction.css';
 import { Overlay } from '@components/overlay/Overlay';
 import { Menu } from '@components/menu/Menu';
@@ -112,7 +113,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
 
   return (
     <>
-      <div className="collection-header-actions__group">
+      <div className="button-group--raised collection-header-actions__group">
         <Button
           ref={anchorRef}
           size="medium"

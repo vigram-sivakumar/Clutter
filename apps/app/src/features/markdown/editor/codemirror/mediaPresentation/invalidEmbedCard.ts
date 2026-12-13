@@ -30,8 +30,6 @@ export interface InvalidEmbedCardOptions {
 function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLElement, view: EditorView, actions: InvalidEmbedActions): void {
   if (!view.state.facet(invalidEmbedMenuOpener).length) return;
   const button = createBlockControlButton(MORE_ICON, 'More actions', () => open(), INVALID_CONTROL_OPTIONS);
-  button.setAttribute('aria-haspopup', 'menu');
-  button.setAttribute('aria-expanded', 'false');
   const open = bindInvalidEmbedMenu(view, container, button, actions);
   controls.append(button);
 }

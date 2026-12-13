@@ -570,6 +570,7 @@ describe('stable editor header and inline badge geometry', () => {
     const readOnly = [...cssRules(layout)].find(({ selectors }) =>
       selectors.includes(".cm-content[contenteditable='false'] .cm-invalid-embed__controls"));
     expect(readOnly?.declarations).toContain('display: none;');
+    expect(readOnly?.selectors).toContain(".cm-note-embed__controls:not(:has(> .cm-note-embed-control--menu[data-locked-media-menu='true']))");
     const offsets = rules.filter(({ declarations }) => declarations.includes('margin-inline-end: -6px;'));
     expect(offsets).toHaveLength(1);
     expect(offsets[0]?.selectors.trim()).toBe('.cm-invalid-embed__row > .cm-embed-controls');
@@ -580,6 +581,9 @@ describe('stable editor header and inline badge geometry', () => {
     const pdf = [...cssRules('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css')].find(({ selectors }) =>
       selectors.trim().endsWith('.cm-embed-controls.cm-pdf-controls'));
     expect(pdf?.declarations).toContain('flex: 0 0 0;');
+    expect(pdf?.declarations).toContain('padding-inline: 0;');
+    expect(pdf?.declarations).toContain('opacity: 0;');
+    expect(pdf?.declarations).toContain('pointer-events: none;');
   });
 
   it('keeps the proportional tag inline with font-native line metrics and its existing badge paint', () => {

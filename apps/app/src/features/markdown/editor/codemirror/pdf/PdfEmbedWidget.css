@@ -158,30 +158,28 @@
 .cm-embed-controls.cm-pdf-controls {
   flex: 0 0 0;
   overflow: hidden;
+  /* Reserve the group's block height but not its inline padding or paint
+     while collapsed. Restore the shared padding with the live hover. */
+  padding-inline: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Shared button chrome lives in MediaFloatingControls.css. These are
    PDF-specific sizing and layout requirements. */
-.cm-pdf-embed-pagination .cm-pdf-control {
-  height: var(--height-sm);
-  background: transparent;
-  flex-shrink: 0;
-}
-
-.cm-pdf-controls .cm-pdf-control--active {
-  background: var(--surface-hover);
-}
-
 .cm-pdf-control--disabled {
   cursor: default;
 }
 
 /* Show controls on hover: toggle flex-basis to expand container from 0 to intrinsic width. */
-.cm-pdf-embed-container--hover .cm-pdf-controls,
-.cm-pdf-embed-container:focus-within .cm-pdf-controls,
-.cm-pdf-embed-container[data-menu-open='true'] .cm-pdf-controls {
+.cm-pdf-embed-container--hover .cm-embed-controls.cm-pdf-controls,
+.cm-pdf-embed-container:focus-within .cm-embed-controls.cm-pdf-controls,
+.cm-pdf-embed-container[data-menu-open='true'] .cm-embed-controls.cm-pdf-controls {
   flex: 0 0 auto;
   overflow: visible;
+  padding-inline: var(--group-padding);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* Header control buttons hidden at rest — no transition so opacity drops immediately when hover ends */

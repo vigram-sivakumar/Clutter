@@ -251,6 +251,7 @@ body.cm-pdf-resizing-nesw * {
 .cm-content[contenteditable='false'] .cm-pdf-control--menu:not([data-locked-media-menu='true']),
 .cm-content[contenteditable='false'] .cm-media-resize-handle,
 .cm-content[contenteditable='false'] .cm-note-embed-control--mutating,
+.cm-content[contenteditable='false'] .cm-note-embed__controls:not(:has(> .cm-note-embed-control--menu[data-locked-media-menu='true'])),
 .cm-content[contenteditable='false'] .cm-note-embed-control--menu:not([data-locked-media-menu='true']),
 .cm-content[contenteditable='false'] .cm-code-block-actions:not([data-locked-media-menu='true']),
 .cm-content[contenteditable='false'] .cm-invalid-embed__controls {

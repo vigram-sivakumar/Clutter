@@ -15,6 +15,7 @@ describe('shared embed control group', () => {
     const group = createEmbedControls([className]);
     expect(group.tagName).toBe('DIV');
     expect(group.classList.contains('cm-embed-controls')).toBe(true);
+    expect(group.classList.contains('button-group--raised')).toBe(true);
     expect(group.classList.contains(className)).toBe(true);
     expect(group.classList.contains('cm-embed-controls--always-visible')).toBe(false);
     expect(group.contentEditable).toBe('false');
@@ -23,7 +24,7 @@ describe('shared embed control group', () => {
   it('keeps Create in the same unavailable-card group with permanent visibility', () => {
     const group = createEmbedControls(['cm-invalid-embed__controls'], true);
     expect([...group.classList]).toEqual([
-      'cm-embed-controls', 'cm-invalid-embed__controls', 'cm-embed-controls--always-visible',
+      'button-group--raised', 'cm-embed-controls', 'cm-invalid-embed__controls', 'cm-embed-controls--always-visible',
     ]);
     expect(group.contentEditable).toBe('false');
   });
@@ -49,8 +50,10 @@ describe('shared document block control', () => {
     expect(button.tabIndex).toBe(-1);
     expect(button.getAttribute('aria-label')).toBe('More actions');
     expect(button.title).toBe('More actions');
-    expect([...button.classList]).toEqual([...classNames]);
-    expect(button.querySelector('svg')).not.toBeNull();
+    expect([...button.classList]).toEqual([
+      'button', 'button--ghost', 'button--small', 'button--default', ...classNames, 'button--icon',
+    ]);
+    expect(button.querySelector('.button__content > svg')).not.toBeNull();
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     button.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);

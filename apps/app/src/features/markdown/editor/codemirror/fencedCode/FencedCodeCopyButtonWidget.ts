@@ -63,11 +63,12 @@ export class FencedCodeCopyButtonWidget extends WidgetType {
       const code = this.getCode();
       copyTextToClipboard(code, 'source').then(
         () => {
-          button.innerHTML = CHECK_ICON;
+          const icon = button.querySelector('.button__content')!;
+          icon.innerHTML = CHECK_ICON;
           button.classList.add('cm-code-block-copy--copied');
           clearTimeout(resetTimer);
           resetTimer = setTimeout(() => {
-            button.innerHTML = COPY_ICON;
+            icon.innerHTML = COPY_ICON;
             button.classList.remove('cm-code-block-copy--copied');
           }, 1500);
         },

@@ -6,13 +6,12 @@ const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path
 
 describe('radius composition', () => {
   it.each([
-    ['app/layouts/page/body/CollectionHeaderAction.css', '.collection-header-actions__group', 'var(--radius-lg)', 'var(--space-2)'],
+    ['components/button/ButtonGroup.css', '.button-group--raised', 'var(--radius-lg)', 'var(--space-2)'],
     ['components/menu/Menu.css', '.menu', 'var(--radius-xxl)', 'var(--space-6)'],
     ['components/property-list/PropertyList.css', '.property-list__url-actions', 'var(--radius-sm)', 'var(--space-2)'],
     ['app/layouts/page/cover/Page.Cover.css', '.page__cover__actions', 'var(--radius-md)', '3px'],
     ['features/collection/components/entry/CollectionEntry.css', '.collection-entry__actions', 'var(--radius-md)', 'var(--space-2)'],
     ['components/tabs/Tabs.css', '.tabs--filled', 'var(--radius-lg)', 'var(--space-2)'],
-    ['features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css', '.cm-media-controls', 'var(--radius-md)', 'var(--space-2)'],
   ])('derives nested radii in %s', (path, parent, radius, padding) => {
     const css = read(path).replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selector]) => selector?.trim() === parent)?.[2];

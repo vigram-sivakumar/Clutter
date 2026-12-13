@@ -64,6 +64,10 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     const card = document.querySelector<HTMLElement>('.cm-note-embed')!;
     const button = card.querySelector<HTMLElement>('[aria-label="More actions"]')!;
     expect(button.dataset.lockedMediaMenu).toBe('true');
+    const group = button.closest('.cm-note-embed__controls.button-group--raised')!;
+    const hiddenGroup = ".cm-content[contenteditable='false'] .cm-note-embed__controls:not(:has(> .cm-note-embed-control--menu[data-locked-media-menu='true']))";
+    expect(group).not.toBeNull();
+    expect(group.matches(hiddenGroup)).toBe(false);
     const open = () => trigger === 'button' ? fireEvent.click(button) : fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
     open();
     expect([...document.querySelectorAll('[role="menuitem"]')].map(el => el.textContent)).toEqual(['Reveal in Finder']);
@@ -75,6 +79,7 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     expect(reveal).toHaveBeenCalledTimes(1);
     rerender(<MarkdownEditor {...props} presentationRevision={2} />);
     expect(button.dataset.lockedMediaMenu).toBe('false');
+    expect(group.matches(hiddenGroup)).toBe(true);
     open();
     expect(findMenuItem('Reveal in Finder')).toBeNull();
     expect(onEdit).not.toHaveBeenCalled();
@@ -266,6 +271,9 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     expect(buttonAfterOpen).toBe(buttonBeforeOpen);
     expect(buttonAfterOpen.isConnected).toBe(true);
     expect(buttonAfterOpen.getAttribute('aria-expanded')).toBe('true');
+    expect(buttonAfterOpen.getAttribute('aria-haspopup')).toBe('menu');
+    expect(buttonAfterOpen.classList.contains('button--ghost')).toBe(true);
+    expect(buttonAfterOpen.closest('.button-group--raised')).not.toBeNull();
     expect(buttonAfterOpen.classList.contains('cm-media-control--active')).toBe(true);
     expect(buttonAfterOpen.closest('.cm-note-embed')?.getAttribute('data-menu-open')).toBe('true');
   });

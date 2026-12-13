@@ -1289,9 +1289,13 @@ describe('hover presentation stays separate from collapsed/expanded title typogr
     const controlMatch = cssWithoutComments.match(
       /\.cm-media-control,\s*\n\.cm-invalid-embed__control,\s*\n\.cm-pdf-control\s*\{([^}]*)\}/
     );
-    expect(controlMatch, '.cm-media-control, .cm-invalid-embed__control rule not found').not.toBeNull();
-    expect(controlMatch![1]).not.toMatch(/transition\s*:[\s\S]*?opacity/);
-    expect(controlMatch![1]).toMatch(/transition\s*:[\s\S]*?background/);
+    expect(controlMatch).not.toBeNull();
+    expect(controlMatch![1]).not.toMatch(/transition\s*:/);
+    const buttonCss = readFileSync(join(__dirname, '../../../../../components/button/Button.css'), 'utf8');
+    const buttonMatch = buttonCss.match(/\.button\s*\{([^}]*)\}/);
+    expect(buttonMatch).not.toBeNull();
+    expect(buttonMatch![1]).not.toMatch(/transition\s*:[\s\S]*?opacity/);
+    expect(buttonMatch![1]).toMatch(/transition\s*:[\s\S]*?background-color/);
   });
 });
 
@@ -2003,12 +2007,14 @@ it('renders a creatable missing note in the shared single-row card, creates only
   expect(create).not.toHaveBeenCalled();
   const button = card.querySelector<HTMLButtonElement>('.cm-invalid-embed__row > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
   expect(button.classList.contains('button--small')).toBe(true);
-  expect(button.classList.contains('button--outline')).toBe(true);
+  expect(button.classList.contains('button--ghost')).toBe(true);
+  expect(button.classList.contains('button--outline')).toBe(false);
   expect(button.querySelector('.button__content')?.textContent).toBe('Create');
   expect(card.querySelector('.cm-note-embed__header, .cm-note-embed__content, .cm-note-embed__missing-body')).toBeNull();
   const controls = card.querySelector<HTMLElement>('.cm-invalid-embed__row > .cm-invalid-embed__controls.cm-embed-controls--always-visible')!;
   expect(controls).not.toBeNull();
   expect(controls.classList.contains('cm-embed-controls')).toBe(true);
+  expect(controls.classList.contains('button-group--raised')).toBe(true);
   expect(controls.firstElementChild).toBe(button);
   expect(controls.contentEditable).toBe('false');
   expect(card.querySelectorAll('button')).toHaveLength(1);

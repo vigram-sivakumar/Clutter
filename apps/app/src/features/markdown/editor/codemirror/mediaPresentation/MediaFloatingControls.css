@@ -1,18 +1,8 @@
-/* Shared native editor floating-control chrome. Image, note, fenced code,
-   invalid embed and PDF controls share their button styling here.
-   Container positioning, hover visibility, PDF pagination and the image
-   pill retain their own layout rules. React fullscreen viewer buttons use
-   the design-system Button instead of these raw CodeMirror controls. */
-
-/* Shared action-group layout. Header actions are unboxed; the image
-   overlay alone adds a floating surface. PDF keeps its measured hover
-   geometry and pagination interaction below its own header. */
+/* Shared editor action groups use the same raised group and ghost Button
+   chrome as collection headers. Widget-specific layout and icon geometry
+   remain here; Button.css and ButtonGroup.css own the visual treatment. */
 .cm-embed-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   flex: 0 0 auto;
-  color: var(--foreground-secondary);
 }
 
 /* Note and invalid headers reserve the same action width at rest.
@@ -35,89 +25,14 @@
   margin-inline-end: -6px;
 }
 
-/* The pill's own background/padding/inset-shadow — `.cm-media-controls`
-   only (Image's own working-state controls), never
-   `.cm-invalid-embed__controls`: the invalid-embed card's controls sit on
-   top of the card's own background (`invalidEmbedCard.css`'s
-   `.cm-invalid-embed__row`), which already supplies the visual surface
-   they need — a second, redundant pill chrome behind them there isn't
-   wanted. */
-.cm-media-controls {
-  --group-radius: var(--radius-md);
-  --group-padding: var(--space-2);
-  border-radius: var(--group-radius);
-  background: var(--surface-primary);
-  padding: var(--group-padding);
-  gap: var(--btn-gap-xs);
-  overflow: hidden;
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
-}
-
+/* Native SVGs use the design-system icon slot; keep the existing
+   square footprint, including separately positioned fenced controls. */
 .cm-media-control,
 .cm-invalid-embed__control,
 .cm-pdf-control {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: var(--height-sm);
-  aspect-ratio: 1;
-  padding: 1px;
-  border: none;
-  color: var(--foreground-secondary);
-  border-radius: var(--radius-sm);
-
-  cursor: pointer;
-  transition:
-    background 150ms ease,
-    color 150ms ease;
-}
-/* All embed toolbar icon buttons share explicit square geometry and
-   transparent resting chrome. The design-system text Create button is
-   deliberately excluded, as are the separately positioned fenced controls. */
-.cm-embed-controls > :is(.cm-media-control, .cm-invalid-embed__control, .cm-pdf-control) {
-  height: var(--height-sm);
   flex-shrink: 0;
 }
-
-/* Keep resting paint below the existing hover and active states without
-   duplicating hover selectors or depending on stylesheet import order. */
-:where(.cm-embed-controls) > :is(.cm-media-control, .cm-invalid-embed__control, .cm-pdf-control) {
-  background: transparent;
-}
-
-/* PDF shares the same chrome, with its existing opacity transition.
-   Keep the transition here after the base rule, independent of stylesheet
-   import order. Header and pagination reveal rules remain more specific. */
-.cm-pdf-control {
-  transition:
-    opacity 150ms ease,
-    background 150ms ease,
-    color 150ms ease;
-}
-
-.cm-media-controls > .cm-media-control {
-  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
-}
-
-.cm-media-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
-.cm-invalid-embed__control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus),
-.cm-pdf-control:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
-  background: var(--surface-hover);
-}
-
-/* `.cm-media-control--active` carries no background of its own (2026-09-11
-   canonical-behavior pass): a More-actions trigger's menu being open is
-   not itself a persistent visual state, matching `OverflowMenu.tsx`'s own
-   trigger, which never highlights while open either. The class itself is
-   still toggled by `MarkdownEditor.tsx` (`setImageMenuButtonOpen` et al.)
-   purely as an "is this control's menu open" flag — consumed by
-   `MarkdownEditor.css`'s `.cm-code-block-actions.cm-media-control--active`
-   rule to keep the fenced-code Actions button visible/interactable while
-   its portal menu is open (`:hover`/`:focus-within` alone can't see into
-   that portal), and paired with `[data-menu-open]` for Image/NoteEmbed's
-   own "keep the whole controls row visible" rule. Do not delete the
-   classList.toggle calls that set it — only this file's own background
-   rule was removed. */
 
 .cm-media-control svg,
 .cm-invalid-embed__control svg,

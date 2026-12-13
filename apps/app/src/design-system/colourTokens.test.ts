@@ -42,7 +42,12 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--group-radius\);[^}]*padding:\s*var\(--group-padding\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);/);
+    const group = read('components/button/ButtonGroup.css');
+    expect(group).not.toMatch(/--surface-brand|--foreground-on-brand/);
+    expect(group).toMatch(/\.button-group--raised\s*\{[^}]*border-radius:\s*var\(--group-radius\);[^}]*padding:\s*var\(--group-padding\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
+    expect(collection).not.toContain('var(--ring-outer)');
+    expect(read('features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css')).not.toContain('var(--ring-outer)');
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-tertiary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--border-inset-strong\);/);

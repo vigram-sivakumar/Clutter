@@ -1332,10 +1332,12 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
     // Title has flex: 1 1 auto; min-width: 0 (gets full available width)
     // Controls are in the flex layout but don't reserve space when hidden
     const buttons = actionsGroup?.querySelectorAll('.cm-pdf-control');
-    expect(buttons?.length).toBe(3);
+    expect(actionsGroup?.classList.contains('button-group--raised')).toBe(true);
+    expect(Array.from(buttons ?? []).map(button => button.getAttribute('aria-label'))).toEqual(['Expand', 'More actions']);
 
     for (const button of buttons || []) {
       expect(button.classList.contains('cm-pdf-control')).toBe(true);
+      expect(button.classList.contains('button--ghost')).toBe(true);
     }
   });
 
@@ -1385,10 +1387,12 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
     // and overflow: visible (buttons fully visible)
     // Title still has flex: 1 1 auto; min-width: 0 but now has less
     // space available, so it truncates with ellipsis
-    expect(buttons?.length).toBe(3);
+    expect(actionsGroup?.classList.contains('button-group--raised')).toBe(true);
+    expect(Array.from(buttons ?? []).map(button => button.getAttribute('aria-label'))).toEqual(['Expand', 'More actions']);
 
     for (const button of buttons || []) {
       expect(button.classList.contains('cm-pdf-control')).toBe(true);
+      expect(button.classList.contains('button--ghost')).toBe(true);
     }
   });
 });

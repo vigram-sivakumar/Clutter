@@ -714,7 +714,7 @@ export class NoteEmbedWidget extends WidgetType {
     const editable = !view.state.readOnly && view.state.facet(EditorView.editable) && !this.isNested;
     let primaryAction: HTMLButtonElement | undefined;
     if (editable && missing?.getCreate) {
-      const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed-control--mutating' });
+      const { button: create, label } = createTextButton('Create', { variant: 'ghost', size: 'small', className: 'cm-note-embed-control--mutating' });
       create.tabIndex = -1;
       create.setAttribute('aria-label', 'Create note');
       create.addEventListener('pointerdown', event => event.stopPropagation());

@@ -11,6 +11,7 @@ import type { CollectionEntryModel } from '@features/collection/page/CollectionE
 import { Popover } from '@components/popover/Popover';
 import { PickerCard } from '@components/picker-card/PickerCard';
 import { NEW_TEMPLATE_ID, templateItems } from '@components/template-picker/TemplatePicker';
+import '@components/button/ButtonGroup.css';
 import './CollectionHeaderAction.css';
 
 import {
@@ -127,7 +128,7 @@ export function CollectionHeaderActions({
     <>
       <CollectionViewMenu {...menu} />
       {onAdd && (
-        <div className="collection-header-actions__group collection-header-actions__add-button">
+        <div className="button-group--raised collection-header-actions__group collection-header-actions__add-button">
           {/* The plus is the page's default creation (a new note, task, template...), straight away — it never opens the menu. */}
           <Button
             isIconOnly
