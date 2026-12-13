@@ -200,10 +200,12 @@ describe('with the setting on: an asset nothing uses', () => {
     expect(summary).toMatchObject({ complete: true, updated: 0, moves: [{ from: 'Assets/logo.png', to: 'Docs/logo.png' }] });
   });
 
-  it('can still move within Assets, with no reference work at all', async () => {
+  it('moves within Assets and reports a complete zero-reference result for an unused file', async () => {
     const { application } = await openSpace({ resources: [image('logo.png', assets)], allow: true });
 
-    expect(await application.resourceOperations.moveResource('logo.png', 'sub')).toBeUndefined();
+    expect(await application.resourceOperations.moveResource('logo.png', 'sub')).toMatchObject({
+      complete: true, updated: 0, failed: [], moves: [{ from: 'Assets/logo.png', to: 'Assets/Sub/logo.png' }],
+    });
   });
 
   it('refuses the vault root for a file: only a folder may be moved there', async () => {
@@ -755,6 +757,80 @@ describe('resource image icon upload', () => {
     await expect(application.folderOperations.updateMetadata(f.id, { iconImage: 'Attachments/logo.png' }, { expectedIdentity })).rejects.toThrow('icon changed');
     expect(vault.getPage(p.id)?.metadata.icon).toBe('⭐');
     expect(vault.getFolder(f.id)?.metadata.icon).toBe('📁');
+  });
+});
+
+describe('reference-safe file moves within Assets and from Attachments', () => {
+  it.each([false, true])('preserves all existing uses within Assets with the workspace preference %s', async allow => {
+    const logo = image('logo.png', assets);
+    const sibling = folder('sibling', 'Other', assets);
+    const plain = note('plain', 'Unrelated ![[Assets/other.png]]');
+    const { application, vault, fileSystem, text, feedback } = await openSpace({
+      allow, folders: [sibling, folder('project', 'Project', null, 'Assets/logo.png')],
+      resources: [logo, image('other.png', assets)],
+      pages: [
+        note('embed', '![[Assets/logo.png|Logo]] and [[Assets/logo.png]] and ![alt](Assets/logo.png "Title")'),
+        note('cover', 'Body', { cover: 'Assets/logo.png' }),
+        note('open', 'Before'), plain,
+      ],
+      avatar: 'Assets/logo.png',
+    });
+    const original = await text(plain.path);
+    const session = application.documentRegistry.open('open', 'Before');
+    session.commit(new DocumentTransaction('Unsaved ![[Assets/logo.png]]'));
+    for (const [destination, target] of [
+      ['sub', 'Assets/Sub/logo.png'], ['sibling', 'Assets/Other/logo.png'], ['assets', 'Assets/logo.png'],
+    ] as const) {
+      const old = vault.getResource(logo.id)!.path;
+      const summary = await application.resourceOperations.moveResource(logo.id, destination);
+      expect(summary).toMatchObject({ complete: true, failed: [], updated: 5 });
+      expect(vault.getResource(logo.id)).toMatchObject({ path: ROOT + '/' + target, parentId: destination });
+      expect(await fileSystem.exists(old)).toBe(false);
+      expect(await text(ROOT + '/' + target)).toBe('bytes:logo.png');
+      expect(await text(ROOT + '/embed.md')).toContain(`![[${target}|Logo]] and [[${target}]] and ![alt](${target} "Title")`);
+      expect(vault.getPage('cover')!.metadata.cover).toBe(target);
+      expect(vault.getFolder('project')!.metadata.cover).toBe(target);
+      expect(application.spaceProfileStore.profile?.avatar).toEqual({ type: 'image', src: target });
+      expect(application.documentRegistry.get('open')!.currentRevision.markdown).toBe(`Unsaved ![[${target}]]`);
+      expect(await text(plain.path)).toBe(original);
+    }
+    const unchanged = await text(ROOT + '/embed.md');
+    expect(await application.resourceOperations.moveResource(logo.id, 'assets')).toBeUndefined();
+    expect(await text(ROOT + '/embed.md')).toBe(unchanged);
+    expect(feedback).toEqual([]);
+  });
+
+  it('promotes an indexed PDF attachment into the library and preserves its reference through a collision', async () => {
+    const attachments = folder('attachments', 'Attachments');
+    const pdf: VaultResource = { ...image('paper.pdf', attachments, 'attachment'), kind: 'pdf' };
+    const existing: VaultResource = { ...image('paper.pdf', sub, 'existing'), kind: 'pdf' };
+    const { application, vault, text, fileSystem } = await openSpace({
+      folders: [attachments], resources: [pdf, existing],
+      pages: [note('uses', '![[Attachments/paper.pdf]]')],
+    });
+    expect(application.membershipSelector.getAssetLibrary().some(asset => asset.id === pdf.id)).toBe(false);
+    const summary = await application.resourceOperations.moveResource(pdf.id, sub.id);
+    const target = vault.getResource(pdf.id)!.path.slice(ROOT.length + 1);
+    expect(target).toMatch(/^Assets\/Sub\/paper \d+\.pdf$/);
+    expect(summary).toMatchObject({ complete: true, failed: [] });
+    expect(await text(ROOT + '/uses.md')).toContain(`![[${target}]]`);
+    expect(await fileSystem.exists(pdf.path)).toBe(false);
+    expect(await text(existing.path)).toBe('bytes:paper.pdf');
+    expect(application.membershipSelector.getAssetLibrary().some(asset => asset.id === pdf.id)).toBe(true);
+  });
+
+  it('refuses an unsafe intra-library reference before changing the file or note', async () => {
+    const logo = image('logo.png', assets);
+    const { application, vault, fileSystem, text, feedback } = await openSpace({
+      resources: [logo], pages: [note('a', '![[./Assets/logo.png]]')],
+    });
+    const before = await text(ROOT + '/a.md');
+    await expect(application.resourceOperations.moveResource(logo.id, sub.id)).rejects.toBeInstanceOf(AssetMoveRefusedError);
+    expect(vault.getResource(logo.id)!.path).toBe(logo.path);
+    expect(await fileSystem.exists(logo.path)).toBe(true);
+    expect(await fileSystem.exists(ROOT + '/Assets/Sub/logo.png')).toBe(false);
+    expect(await text(ROOT + '/a.md')).toBe(before);
+    expect(feedback).toEqual([{ kind: 'refused', message: expect.stringContaining('Unable to move') }]);
   });
 });
 

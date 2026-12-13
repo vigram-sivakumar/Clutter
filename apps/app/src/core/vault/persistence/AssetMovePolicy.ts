@@ -105,14 +105,6 @@ function describeRefusal(_reason: AssetMoveRefusalReason, subject: string): stri
 }
 
 /**
- * Whether a move changes the hierarchy an asset lives in: anything but Assets to Assets. Such a move is where the
- * references are updated.
- */
-export function leavesOrEntersWorkspace(vaultRoot: string, fromPath: string, toPath: string): boolean {
-  return moveZoneOfPath(vaultRoot, fromPath) !== 'assets' || moveZoneOfPath(vaultRoot, toPath) !== 'assets';
-}
-
-/**
  * The one rule for where an asset (or an asset folder) may go. Inside Assets, always — today's behavior. Into Assets,
  * always, as before. Into the workspace, only when the Space allows it. (That references survive is the next step,
  * `prepareReferenceUpdates`, which the Gate runs before it moves anything.) Called by every resolver of an asset's

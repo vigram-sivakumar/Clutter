@@ -27,7 +27,7 @@ import { confirmFileMissing, confirmPathOrAncestorMissing } from '../sync/confir
 import { ensureAssetsFolder } from './ensureAssetsFolder';
 import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
 import { resolveFolderPathOrRoot } from './resolveFolderPathOrRoot';
-import { leavesOrEntersWorkspace, type AssetMoveReferenceSummary, type AssetMoveStep, type AssetMovePlan } from './AssetMovePolicy';
+import type { AssetMoveReferenceSummary, AssetMoveStep, AssetMovePlan } from './AssetMovePolicy';
 import {
   assertNoteCreationAllowed,
   isDailyNotesFolderOrDescendant,
@@ -260,7 +260,7 @@ export type PersistenceResult =
   | {
       readonly status: 'resource-moved';
       readonly resource: VaultResource;
-      /** Set when the move took the file out of, or into, Assets: what happened to the references to it. */
+      /** Set when the file's path changed: what happened to the references to it. */
       readonly referenceUpdate?: AssetMoveReferenceSummary;
     }
   | {
@@ -2185,15 +2185,12 @@ export class PagePersistenceCoordinator {
       };
     }
 
-    // The destination policy is checked at admission. Reference protection is
-    // independent of permission to leave Assets: recovery INTO Assets must
-    // also preserve references when that permission is off.
+    // ADR-049: every admitted file move that changes its path maintains
+    // references, independently of the destination zone or Space preference.
     const policy = this.moveService.assetMovePolicy;
-    const steps =
-      destination.path !== resource.path &&
-      leavesOrEntersWorkspace(this.vault.root, resource.path, destination.path)
-        ? [{ resource, newPath: destination.path }]
-        : undefined;
+    const steps = destination.path !== resource.path
+      ? [{ resource, newPath: destination.path }]
+      : undefined;
     const plan = steps ? await policy.prepareReferenceUpdates(steps) : undefined;
 
     if (destination.path !== resource.path) {

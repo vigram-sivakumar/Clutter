@@ -155,7 +155,7 @@ export class ResourceOperations {
       throw new Error(`Resource not found: ${resourceId}`);
     }
 
-    // Set only for a move out of, or back into, Assets: what happened to the references to the file. Not hidden
+    // For any actual change of file path: what happened to the references to the file. Not hidden
     // when something could not be updated — the caller is told, since the file has already moved.
     const summary = result.status === 'resource-moved' ? result.referenceUpdate : undefined;
 

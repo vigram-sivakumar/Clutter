@@ -263,7 +263,7 @@ describe('ResourceOperations.moveResource', () => {
     const resource = makeResource('resource-1', `${ROOT}/Assets/hero.png`);
     const { vault, resourceOperations } = setup([resource], [folder]);
 
-    await expect(resourceOperations.moveResource('resource-1', 'folder-1')).resolves.toBeUndefined();
+    await expect(resourceOperations.moveResource('resource-1', 'folder-1')).resolves.toMatchObject({ complete: true, updated: 0, failed: [] });
 
     expect(vault.getResource('resource-1')!.path).toBe(`${ROOT}/Assets/Images/hero.png`);
   });
