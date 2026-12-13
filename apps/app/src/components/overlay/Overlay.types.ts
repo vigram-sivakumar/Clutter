@@ -107,4 +107,10 @@ export interface CenteredOverlayProps extends OverlayBaseProps {
   top?: number;
 }
 
-export type OverlayProps = AnchoredOverlayProps | CenteredOverlayProps;
+/** A viewport-filling surface shares modal/portal ownership without
+ * anchor geometry, collision padding or placement observers. */
+export interface ViewportOverlayProps extends OverlayBaseProps {
+  position: 'viewport';
+}
+
+export type OverlayProps = AnchoredOverlayProps | CenteredOverlayProps | ViewportOverlayProps;

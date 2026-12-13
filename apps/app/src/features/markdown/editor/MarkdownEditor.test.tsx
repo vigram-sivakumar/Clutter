@@ -8,6 +8,7 @@ import { EditorView } from '@codemirror/view';
 import { foldable, foldEffect, foldState, forceParsing } from '@codemirror/language';
 
 import { MarkdownEditor, type MarkdownEditorHandle } from './MarkdownEditor';
+import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocus';
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
 import type { ResolveEmbedImage } from './codemirror/embed/embedImageResolution';
 import { getImagePresentation } from './codemirror/mediaPresentation/mediaPresentationUpdate';
@@ -111,6 +112,23 @@ describe('MarkdownEditor page-bottom clicks', () => {
 });
 
 describe('MarkdownEditor imperative focus handle', () => {
+  it('constructs the real editor while covered and applies its existing focus intent on reveal', () => {
+    const ui = (deferred: boolean) => (
+      <DeferMountFocusContext.Provider value={deferred}>
+        <MarkdownEditor pageId="startup-covered-note" markdown="Hello" focusOnOpen />
+      </DeferMountFocusContext.Provider>
+    );
+    const { container, rerender } = render(ui(true));
+    const editor = container.querySelector('.cm-content') as HTMLElement;
+    const view = EditorView.findFromDOM(container as unknown as HTMLElement)!;
+    expect(editor.textContent).toBe('Hello');
+    expect(document.activeElement).not.toBe(editor);
+    rerender(ui(false));
+    expect(EditorView.findFromDOM(container as unknown as HTMLElement)).toBe(view);
+    expect(document.activeElement).toBe(editor);
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+
   it('lets a caller focus the editor via ref', () => {
     const ref = createRef<MarkdownEditorHandle>();
     const { container } = render(<MarkdownEditor pageId="test-page" ref={ref} markdown="Hello" />);

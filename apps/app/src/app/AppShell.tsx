@@ -46,6 +46,8 @@ import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import type { UnsavedAction } from './unsavedCloseCopy';
 import { WelcomeScreenDialog } from '../components/welcome-screen/WelcomeScreenDialog';
 import { Dialog } from '../components/dialog/Dialog';
+import { Overlay } from '../components/overlay/Overlay';
+import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocus';
 import { Button } from '../components/button/Button';
 import {
   SpaceDetails,
@@ -914,16 +916,6 @@ function AppShellContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [application]);
 
-  // The parsed-note cache write (ADR-053) is background housekeeping: it waits
-  // until the workspace has rendered and painted, and application.open()
-  // returning does not mean that. Best effort; never affects editing.
-  useEffect(() => {
-    if (!application) return;
-    return scheduleAfterFirstPaint(
-      () => void application.persistParsedNoteCache()
-    );
-  }, [application]);
-
   // The active Space `lostPath` can't be used. Tries the other registered Spaces whose folders exist, in
   // registry order from the lost one's position (see `fallbackCandidates`), each through the same
   // validated open as the Welcome dialog: the registry's active path changes in memory for the attempt,
@@ -1571,12 +1563,19 @@ function AppShellContent() {
   const opening = !error && !showWelcome && sparkleRestartPhase !== 'installing' &&
     sparkleRestartPhase !== 'restart_retry' &&
     (isLoading || (!application && (recovering || (lostActiveSpace && recoveryDoneFor !== vaultPath))));
-  const initialLoading = useInitialLoadingFrame(
-    opening,
-    !!application && !isLoading,
-    !!error || showWelcome || sparkleRestartPhase === 'installing' ||
-      sparkleRestartPhase === 'restart_retry' || (!opening && !application)
-  );
+  const interrupted = !!error || showWelcome || sparkleRestartPhase === 'installing' ||
+    sparkleRestartPhase === 'restart_retry' || (!opening && !application);
+  const initialLoading = useInitialLoadingFrame(opening, !!application && !isLoading, interrupted);
+  const showInitialCover = initialLoading !== 'done' && !interrupted;
+  // The page's existing mount-focus owner will focus after the cover releases
+  // the background. There is no previous workspace control to restore.
+  const startupReturnFocusRef = useRef<HTMLElement>(null);
+
+  // Cache housekeeping must not compete with initial workspace construction.
+  useEffect(() => {
+    if (!application || initialLoading !== 'done' || isLoading || error || showWelcome) return;
+    return scheduleAfterFirstPaint(() => void application.persistParsedNoteCache());
+  }, [application, initialLoading, isLoading, error, showWelcome]);
 
   // Start only after the ready desktop frame; never during startup or
   // Space loading. Development and packaged macOS use the same owner.
@@ -1631,25 +1630,18 @@ function AppShellContent() {
     );
   }
 
-  // Looking for a replacement for a lost active Space (or about to): the opening frame, not the dialog.
-  if (
-    !application &&
-    (recovering || (lostActiveSpace && recoveryDoneFor !== vaultPath))
-  ) {
-    return <StartupFrame loading><LoadingBar label="Opening Clutter…" /></StartupFrame>;
-  }
-
-  if (isLoading) {
-    return <StartupFrame loading><LoadingBar label="Opening Clutter…" /></StartupFrame>;
+  // Initial opening has one persistent, opaque cover rendered alongside
+  // this frame. Later recoveries retain the existing standalone loading frame.
+  if (isLoading || (!application && (recovering || (lostActiveSpace && recoveryDoneFor !== vaultPath)))) {
+    return showInitialCover ? null : <StartupFrame loading><LoadingBar label="Opening Clutter…" /></StartupFrame>;
   }
 
   if (!application) {
     return <StartupFrame tone="error">No vault loaded</StartupFrame>;
   }
 
-  if (initialLoading !== 'done') {
-    return <StartupFrame loading fading={initialLoading === 'fading'}><LoadingBar label="Opening Clutter…" /></StartupFrame>;
-  }
+  // Mount the real workspace under the initial cover; releasing that cover
+  // never remounts the workspace.
 
   // Keyed by root: AppLayout reads per-Space state (view configs, overlays, pending reveals) once
   // at mount, so a different Space must mount it fresh rather than reuse the previous one's.
@@ -1713,7 +1705,22 @@ function AppShellContent() {
 
   return (
     <SpacesContext.Provider value={spacesApi}>
-      {renderFrame()}
+      <DeferMountFocusContext.Provider value={showInitialCover}>
+        {renderFrame()}
+      </DeferMountFocusContext.Provider>
+      <Overlay
+        position="viewport"
+        open={showInitialCover}
+        onClose={() => {}}
+        modal
+        dismissible={false}
+        animate={false}
+        dragRegion={false}
+        returnFocusRef={startupReturnFocusRef}
+        aria-label="Opening Clutter"
+      >
+        <StartupFrame loading fading={initialLoading === 'fading'}><LoadingBar label="Opening Clutter…" /></StartupFrame>
+      </Overlay>
       <UnsavedCloseDialog
         unsavedCount={unsavedClose?.count ?? null}
         action={unsavedClose?.action ?? 'close'}

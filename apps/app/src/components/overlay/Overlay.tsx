@@ -54,14 +54,16 @@ export function Overlay(props: OverlayProps) {
   } = props;
 
   const isCentered = props.position === 'centered';
+  const isViewport = props.position === 'viewport';
+  const isAnchored = props.position !== 'centered' && props.position !== 'viewport';
   const surfaceRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
   const inheritedOutlet = useContext(ModalOutletContext);
   const [opening, setOpening] = useState<PortalOpening | 'retry' | null>(null);
-  const anchorRef = isCentered ? undefined : props.anchorRef;
+  const anchorRef = isAnchored ? props.anchorRef : undefined;
   // Explicit modal eligibility (even false) uses an independent root,
   // including when the caller changes eligibility without closing.
-  const canUseOutlet = !isCentered && props.modal === undefined && inheritedOutlet !== null;
+  const canUseOutlet = isAnchored && props.modal === undefined && inheritedOutlet !== null;
   const settled = opening !== null && opening !== 'retry' ? opening : null;
   const portalTarget = open ? settled?.target ?? (canUseOutlet ? null : document.body) : null;
   const mountedOpen = portalTarget !== null;
@@ -106,9 +108,7 @@ export function Overlay(props: OverlayProps) {
   // A pending dismissal must not outlive the overlay (closed by Escape, a menu item, or unmount).
   useEffect(() => clearDragRegionDismissal, [open]);
 
-  const focusRestoreRef = isCentered
-    ? returnFocusRef
-    : (returnFocusRef ?? props.anchorRef);
+  const focusRestoreRef = isAnchored ? (returnFocusRef ?? props.anchorRef) : returnFocusRef;
 
   // Capture the opening focus before modal registration makes the
   // background inert and the browser blurs its active control.
@@ -119,7 +119,7 @@ export function Overlay(props: OverlayProps) {
     mayRestoreFocus: mayRestoreOverlayFocus,
     repairRemainingFocus: repairRemainingModalFocus,
     returnFocusRef: focusRestoreRef,
-    implicitAnchorReturn: !isCentered && returnFocusRef === undefined,
+    implicitAnchorReturn: isAnchored && returnFocusRef === undefined,
     suppressReturnFocusRef,
   });
 
@@ -128,10 +128,10 @@ export function Overlay(props: OverlayProps) {
   // remain opt-outs; anchored overlays keep their existing origin.
   useLayoutEffect(() => {
     if (!mountedOpen || !portalRef.current) return;
-    const implicitModalOrigin = isCentered && modal && !returnFocusRef &&
+    const implicitModalOrigin = !isAnchored && modal && !returnFocusRef &&
       openingFocusRef.current instanceof HTMLElement ? openingFocusRef.current : null;
     return registerOverlayFocusScope(portalRef.current,
-      isCentered ? implicitModalOrigin : props.anchorRef.current, returnFocusRef?.current);
+      isAnchored ? props.anchorRef.current : implicitModalOrigin, returnFocusRef?.current);
     // The opening instance, not later anchor identity, owns this scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mountedOpen]);
@@ -148,16 +148,16 @@ export function Overlay(props: OverlayProps) {
     modal,
     portalRef,
     surfaceRef,
-    blocksBackgroundEscape: isCentered && backdrop !== false,
+    blocksBackgroundEscape: !isAnchored && backdrop !== false,
   });
 
   const anchoredPosition = useOverlayPosition({
-    open: mountedOpen && !isCentered,
-    anchorRef: isCentered ? CENTERED_ANCHOR_PLACEHOLDER : props.anchorRef,
+    open: mountedOpen && isAnchored,
+    anchorRef: isAnchored ? props.anchorRef : CENTERED_ANCHOR_PLACEHOLDER,
     surfaceRef,
-    side: isCentered ? 'bottom' : (props.side ?? 'bottom'),
-    alignment: isCentered ? 'start' : (props.alignment ?? 'start'),
-    offset: isCentered ? 6 : (props.offset ?? 6),
+    side: isAnchored ? (props.side ?? 'bottom') : 'bottom',
+    alignment: isAnchored ? (props.alignment ?? 'start') : 'start',
+    offset: isAnchored ? (props.offset ?? 6) : 6,
   });
 
   const centeredPosition = useOverlayCenteredPosition({
@@ -166,7 +166,7 @@ export function Overlay(props: OverlayProps) {
     top: isCentered ? props.top : undefined,
   });
 
-  const overlayLayout = isCentered ? centeredPosition : anchoredPosition;
+  const overlayLayout = isAnchored ? anchoredPosition : centeredPosition;
 
   if (!mountedOpen || !portalTarget) {
     return null;
@@ -232,7 +232,7 @@ export function Overlay(props: OverlayProps) {
         role={modal ? 'dialog' : undefined}
         aria-modal={modal ? true : undefined}
         aria-label={modal ? ariaLabel : undefined}
-        style={{
+        style={isViewport ? { inset: 0 } : {
           top: overlayLayout.top,
           bottom: overlayLayout.bottom,
           left: overlayLayout.left,

@@ -1,4 +1,5 @@
 import { scrollViewportBounds, physicalScrollBounds, centeredRevealDelta, selectedCellRevealDelta } from '@shared/interaction';
+import { useDeferredMountFocus } from '@shared/interaction/useDeferredMountFocus';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { closeCompletion } from '@codemirror/autocomplete';
@@ -257,6 +258,7 @@ export const MarkdownEditor = forwardRef<
   const linkContextMenu = useLinkContextMenu();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const requestMountFocus = useDeferredMountFocus();
   // `@date` labels follow the Date format preference and the system language, which can change while a note is
   // open: have the editor rebuild its inline decorations so the labels follow too.
   useEffect(() => {
@@ -1549,7 +1551,10 @@ export const MarkdownEditor = forwardRef<
     // `view.focus()` here is not called before that has happened).
     // A read-only editor never takes focus: there is no caret to place, and nothing to type.
     if (!readOnly && ((cachedSessionMatchesDoc && hasEstablishedEditingPosition(view)) || focusOnOpen)) {
-      focusEditorIfNeeded(view);
+      requestMountFocus(() => {
+        // Only the original live, editable view may take focus on reveal.
+        if (viewRef.current === view && !readOnlyRef.current) focusEditorIfNeeded(view);
+      });
     }
 
     // Sampled on a short interval, not a `scroll` event listener — a

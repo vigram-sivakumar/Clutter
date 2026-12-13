@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditableText } from './EditableText';
+import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocus';
 import type { EditableTextHandle } from './EditableText.types';
 
 afterEach(() => {
@@ -121,6 +122,24 @@ describe('EditableText commit/cancel lifecycle', () => {
     render(<EditableText value="" onCommit={vi.fn()} autoFocus />);
 
     expect(document.activeElement).toBe(getEditable());
+  });
+
+  it('defers only the requested mount focus while the startup cover owns interaction', () => {
+    const ui = (deferred: boolean) => (
+      <DeferMountFocusContext.Provider value={deferred}>
+        <EditableText value="Title" onCommit={vi.fn()} autoFocus />
+      </DeferMountFocusContext.Provider>
+    );
+    const { rerender } = render(ui(true));
+    const title = getEditable();
+    expect(document.activeElement).not.toBe(title);
+    rerender(ui(false));
+    expect(getEditable()).toBe(title);
+    expect(document.activeElement).toBe(title);
+    expect(window.getSelection()?.anchorOffset).toBe(5);
+    title.blur();
+    rerender(ui(false));
+    expect(document.activeElement).not.toBe(title);
   });
 
   it('does not focus on mount when autoFocus is not set', () => {

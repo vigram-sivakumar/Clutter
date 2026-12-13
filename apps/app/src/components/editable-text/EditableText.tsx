@@ -1,5 +1,6 @@
 import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { singleLineClipboardText } from '@shared/helpers/clipboardTargetText';
+import { useDeferredMountFocus } from '@shared/interaction/useDeferredMountFocus';
 import { isSequentialFocusEntry, trackInputModality } from '@shared/interaction/inputModality';
 import {
   forwardRef,
@@ -339,17 +340,21 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
       syncTextContent(editableElement, value);
     }, [value]);
 
+    const requestMountFocus = useDeferredMountFocus();
+
     // Focuses once, on mount, for a row that renders already in edit mode
     // rather than one the user clicks into. Deliberately runs once — a
     // later `autoFocus` prop flip isn't a fresh "start editing" moment.
     useLayoutEffect(() => {
       if (autoFocus) {
-        const element = editableElementRef.current;
-        element?.focus();
-        placeCaretAtEnd(element);
-        if (element) {
-          requestAnimationFrame(() => resetScrollWhenContentFits(element));
-        }
+        requestMountFocus(() => {
+          const element = editableElementRef.current;
+          element?.focus();
+          placeCaretAtEnd(element);
+          if (element) {
+            requestAnimationFrame(() => resetScrollWhenContentFits(element));
+          }
+        });
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

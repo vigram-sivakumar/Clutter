@@ -12,7 +12,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Timing is covered by useInitialLoadingFrame.test.ts; these tests exercise Space lifecycle.
-vi.mock('./useInitialLoadingFrame', () => ({ useInitialLoadingFrame: () => 'done' }));
+const startup = vi.hoisted(() => ({ phase: 'done' as 'holding' | 'fading' | 'done' }));
+vi.mock('./useInitialLoadingFrame', () => ({ useInitialLoadingFrame: () => startup.phase }));
 
 const bootstrap = vi.fn();
 vi.mock('../core/application/Application', () => ({
@@ -319,6 +320,7 @@ vi.stubGlobal(
 );
 
 beforeEach(() => {
+  startup.phase = 'done';
   tauri.isTauri = false;
   unsplash.search.mockReset().mockResolvedValue([]);
   unsplash.track.mockReset().mockResolvedValue(false);
@@ -439,6 +441,30 @@ describe('AppShell: startup', () => {
       '/web-dev-vault'
     );
     expect(screen.queryByRole('progressbar', { name: OPENING })).toBeNull();
+  });
+
+  it('mounts the workspace under the same modal startup cover and reveals it without a remount', async () => {
+    startup.phase = 'holding';
+    const gate = deferred<void>();
+    gates.set('/web-dev-vault', gate);
+    const ui = () => <ToastProvider><AppShell /></ToastProvider>;
+    const { rerender } = render(ui());
+    const loader = await screen.findByRole('progressbar', { name: OPENING });
+    expect(screen.queryByTestId('open-root')).toBeNull();
+    await act(async () => gate.resolve());
+    const workspace = await screen.findByTestId('open-root');
+    expect(workspace).toHaveTextContent('/web-dev-vault');
+    expect(workspace.closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('progressbar', { name: OPENING })).toBe(loader);
+    startup.phase = 'fading';
+    rerender(ui());
+    expect(loader.closest('.startup-frame')).toHaveAttribute('data-fading', 'true');
+    expect(workspace.closest('[inert]')).not.toBeNull();
+    startup.phase = 'done';
+    rerender(ui());
+    expect(screen.queryByRole('progressbar', { name: OPENING })).toBeNull();
+    expect(screen.getByTestId('open-root')).toBe(workspace);
+    expect(workspace.closest('[inert]')).toBeNull();
   });
 
   it('shows a full-screen error when the first Space fails to open', async () => {

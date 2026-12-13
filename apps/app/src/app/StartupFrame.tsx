@@ -15,9 +15,8 @@ interface StartupFrameProps {
 }
 
 /**
- * What AppShell shows until there is a workspace: a themed surface with one
- * quiet line of text, and the same drag strip the workspace has so the window
- * can be moved from the first frame.
+ * The themed opening, error and restart surface. During initial opening it
+ * covers the workspace until reveal, with the existing window drag strip.
  */
 export function StartupFrame({ tone = 'status', backdrop, loading = false, fading = false, children }: StartupFrameProps) {
   return (

@@ -206,6 +206,28 @@ afterEach(() => {
 });
 
 describe('Overlay', () => {
+  it('fills the viewport without collision padding and reuses modal background ownership', () => {
+    const onClose = vi.fn();
+    const ui = (open: boolean) => <>
+      <button type="button">Background action</button>
+      <Overlay position="viewport" open={open} modal animate={false}
+        dismissible={false} onClose={onClose} aria-label="Opening">
+        <span role="progressbar" aria-label="Loading" />
+      </Overlay>
+    </>;
+    const { rerender } = render(ui(true));
+    const surface = screen.getByRole('dialog', { name: 'Opening' });
+    expect(surface.style.inset).toMatch(/^0(?:px)?$/);
+    expect(surface.style.top).not.toBe('8px');
+    const background = screen.getByText('Background action');
+    expect(background.closest('[inert]')).not.toBeNull();
+    fireEvent.keyDown(surface, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(ui(false));
+    expect(background.closest('[inert]')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
   it('does not render when closed', () => {
     render(<Harness initialOpen={false} />);
 
