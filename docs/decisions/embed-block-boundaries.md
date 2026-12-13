@@ -320,3 +320,7 @@ Owner superseded File replacement panel: retain Size and Position panels, expose
 ### Shared lazy Assets destination for expanded media (13 December 2026)
 
 The inline and expanded image/PDF Move entrypoints share the existing lazy Assets destination preparation: when the library does not yet exist, show its virtual root without creating it. Only explicit root selection or Create folder materializes it using the existing ResourceOperations ensure operation; use the real folder ID for the existing Move operation, and recheck resource existence/archive status after lazy materialization. Preserve read-only/archived admission, picker lifecycle, reference maintenance (ADR-049), and non-media picker behaviour. Native verification pending.
+
+### Live admission for inline media resource actions (13 December 2026)
+
+Set as cover image, Save to vault and inline PDF Move to archive recheck the same live root occurrence and edit authority as the existing image and PDF location/export actions before dispatching. Detached/stale occurrences do not authorise resource or metadata operations. No change to canonical resource actions, admitted async operation lifetime, viewer permissions or selection/focus behaviour. Verification pending.

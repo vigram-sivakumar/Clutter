@@ -220,6 +220,39 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(true);
   });
 
+  it.each([
+    ['button', true], ['pointer', true], ['button', false], ['pointer', false],
+  ] as const)('dispatches inline PDF archive from a %s menu only for a live occurrence (%s)', async (trigger, live) => {
+    const page = buildNotePage('![[document.pdf]]');
+    const resource = makeResource();
+    const application = makeApplication(page, [resource]);
+    const archive = vi.spyOn(application.resourceOperations, 'archiveResource').mockResolvedValue(undefined);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    expect(card).not.toBeNull();
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    if (trigger === 'button') openMoreActions();
+    else fireEvent.contextMenu(card, { clientX: 124, clientY: 96 });
+    const item = menuItem('Move to archive')!;
+    expect(item).not.toBeNull();
+    if (!live) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Replacement' } });
+    }
+    fireEvent.click(item);
+    await flush();
+    if (live) {
+      expect(archive).toHaveBeenCalledExactlyOnceWith(resource.id);
+      expect(view.state.doc.toString()).toBe('![[document.pdf]]');
+    } else {
+      expect(archive).not.toHaveBeenCalled();
+      expect(view.state.doc.toString()).toBe('Replacement');
+      expect(application.vault.getResource(resource.id)).toEqual(resource);
+    }
+    expect(menuItem('Move to archive')).toBeNull();
+  });
+
   it('an expanded PDF opened from an embed has file actions but no occurrence removal or asset archive', async () => {
     const view = await renderPdfNote('Body text\n\n![[document.pdf]]\n');
     const original = view.state.doc.toString();

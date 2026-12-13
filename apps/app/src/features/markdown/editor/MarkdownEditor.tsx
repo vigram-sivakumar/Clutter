@@ -1120,7 +1120,7 @@ export const MarkdownEditor = forwardRef<
   };
 
   const handleSetCoverImage = () => {
-    if (!imageMenu || readOnlyRef.current || !(canEditRef.current?.() ?? true)) {
+    if (!imageMenu || readOnlyRef.current || !liveImageMenuSource()) {
       return;
     }
     onSetCoverImage?.(imageMenu.copyUrl ?? imageMenu.url);
@@ -1153,7 +1153,7 @@ export const MarkdownEditor = forwardRef<
     onCopyImage?.(imageMenu.copyUrl ?? imageMenu.url);
   };
   const handleSaveImageToVault = () => {
-    if (!imageMenu || !imageMenuIsRemote || readOnlyRef.current || !(canEditRef.current?.() ?? true)) {
+    if (!imageMenu || !imageMenuIsRemote || readOnlyRef.current || !liveImageMenuSource()) {
       return;
     }
     onSaveImageToVault?.(imageMenu.url);
@@ -1944,7 +1944,7 @@ export const MarkdownEditor = forwardRef<
         currentAlignment={pdfMenuCurrentAlignment}
         onSelectAlignment={readOnly ? undefined : handleSelectPdfAlignment}
         onDownloadResource={onDownloadPdfResource ? handleDownloadPdfResource : undefined}
-        onArchiveResource={!readOnly && onArchiveResource ? id => { if (!readOnlyRef.current && (canEditRef.current?.() ?? true)) onArchiveResource(id); } : undefined}
+        onArchiveResource={!readOnly && onArchiveResource ? id => { if (!readOnlyRef.current && isLivePdfMenuResource(id)) onArchiveResource(id); } : undefined}
         onRevealResourceInFinder={onRevealResourceInFinder ? id => { if (isLivePdfMenuResource(id)) onRevealResourceInFinder(id); } : undefined}
         onRevealResourceInClutter={canRevealLocation('resource', pdfMenu?.resourceId) ? revealPdfInClutter : undefined}
         onCopyResourcePath={onCopyResourcePath ? (id, format) => { if (isLivePdfMenuResource(id)) onCopyResourcePath(id, format); } : undefined}

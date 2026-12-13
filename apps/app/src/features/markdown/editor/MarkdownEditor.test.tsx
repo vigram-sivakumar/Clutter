@@ -1437,6 +1437,27 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     expect(onCopyImage).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['button', 'Set as cover image'], ['pointer', 'Set as cover image'],
+    ['button', 'Save to vault'], ['pointer', 'Save to vault'],
+  ] as const)('refuses stale %s image menu action %s', (trigger, label) => {
+    const onSetCoverImage = vi.fn();
+    const onSaveImageToVault = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD}
+      onSetCoverImage={onSetCoverImage} onSaveImageToVault={onSaveImageToVault} />);
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    if (trigger === 'button') openSizeMenu();
+    else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
+    const item = findMenuItem(label)!;
+    expect(item).not.toBeNull();
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Replacement' } });
+    fireEvent.click(item);
+    expect(onSetCoverImage).not.toHaveBeenCalled();
+    expect(onSaveImageToVault).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe('Replacement');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('selecting Download forwards the image URL to onDownloadImage and closes the menu', () => {
     const onDownloadImage = vi.fn();
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} onDownloadImage={onDownloadImage} />);
