@@ -270,3 +270,12 @@
 .page__content > .page__cover[data-load-failed] {
   display: none;
 }
+
+/* A higher-resolution candidate is decoded in the existing cover slot,
+   outside layout and hit testing. Promotion preserves its actual DOM node. */
+.page__cover > .page-cover__image[data-quality-pending] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}

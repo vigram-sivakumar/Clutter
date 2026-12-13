@@ -6,6 +6,8 @@ import {
   isUnsplashImageUrl,
   parseUnsplashPhotoId,
   unsplashCoverUrl,
+  unsplashInitialDisplayUrl,
+  unsplashDisplayUpgradeUrl,
   withUnsplashReferral,
 } from './unsplashAttribution';
 
@@ -131,5 +133,34 @@ describe('unsplashCoverUrl', () => {
   it('leaves an address that is not an Unsplash image alone', () => {
     expect(unsplashCoverUrl('https://example.com/pic.jpg?w=1080')).toBe('https://example.com/pic.jpg?w=1080');
     expect(unsplashCoverUrl('not a url')).toBe('not a url');
+  });
+});
+
+describe('Unsplash display-only resolution policy', () => {
+  const canonical = 'https://images.unsplash.com/photo-1?ixid=abc&q=80&fit=max&w=4800';
+  const regular = canonical.replace('w=4800', 'w=1080');
+  const geometry = { naturalWidth: 1080, naturalHeight: 720, width: 1000, height: 200, pixelRatio: 2 };
+
+  it('starts at regular while preserving source and all other parameters', () => {
+    expect(unsplashInitialDisplayUrl(canonical)).toBe(regular);
+    expect(unsplashInitialDisplayUrl(regular)).toBe(regular);
+    expect(unsplashInitialDisplayUrl(canonical.replace('4800', '400'))).toBe(canonical.replace('4800', '400'));
+  });
+
+  it('selects a sufficient tier only when needed, including cover cropping', () => {
+    expect(unsplashDisplayUpgradeUrl(canonical, regular, geometry)).toBe(canonical.replace('4800', '2400'));
+    expect(unsplashDisplayUpgradeUrl(canonical, regular, { ...geometry, width: 300, height: 100 })).toBeNull();
+    expect(unsplashDisplayUpgradeUrl(canonical, regular, { ...geometry, width: 300, height: 1000 })).toBe(canonical.replace('4800', '3200'));
+    expect(unsplashDisplayUpgradeUrl(canonical, regular, { ...geometry, width: 5000 })).toBe(canonical);
+  });
+
+  it('does not downgrade, retry beyond the original size, or rewrite unknown/signed/ambiguous sources', () => {
+    const high = canonical.replace('4800', '2400');
+    expect(unsplashDisplayUpgradeUrl(canonical, high, { ...geometry, naturalWidth: 2400, naturalHeight: 1600, width: 200 })).toBeNull();
+    expect(unsplashDisplayUpgradeUrl(canonical, regular, { ...geometry, naturalWidth: 800 })).toBeNull();
+    for (const src of ['https://example.com/a?w=4800', 'asset://localhost/a.png', 'data:image/png;base64,AA', canonical + '&h=200', canonical + '&s=sig', canonical + '&w=100', canonical.replace('w=4800', 'w=NaN')]) {
+      expect(unsplashInitialDisplayUrl(src)).toBe(src);
+      expect(unsplashDisplayUpgradeUrl(src, src, geometry)).toBeNull();
+    }
   });
 });

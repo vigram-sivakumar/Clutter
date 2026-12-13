@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PageCover } from './Page.Cover';
@@ -923,5 +923,67 @@ describe('PageCover — window drag strip', () => {
     expect(sideImage.parentElement).toBe(side.container.querySelector('.page__cover'));
     expect(sideImage.getAttribute('draggable')).toBe('false');
     expect(sideImage.hasAttribute('data-tauri-drag-region')).toBe(false);
+  });
+});
+
+describe('PageCover — progressive quality', () => {
+  const canonical = 'https://images.unsplash.com/photo-a?ixid=abc&w=4800';
+  const regular = canonical.replace('4800', '1080');
+  const high = canonical.replace('4800', '2400');
+  function prepare(image: HTMLImageElement) {
+    Object.defineProperty(image, 'naturalWidth', { value: 1080 });
+    Object.defineProperty(image, 'naturalHeight', { value: 720 });
+    vi.spyOn(image, 'getBoundingClientRect').mockReturnValue({ width: 2000, height: 200 } as DOMRect);
+  }
+  const visible = (container: HTMLElement) => container.querySelector<HTMLImageElement>('img.page-cover__image:not([data-quality-pending])')!;
+  const pending = (container: HTMLElement) => container.querySelector<HTMLImageElement>('img[data-quality-pending]');
+  it('keeps regular in the same slot until the target has decoded, then promotes the actual node', async () => {
+    const { container } = render(<PageCover src={canonical} />);
+    const initial = visible(container);
+    expect(initial.src).toBe(regular);
+    expect(pending(container)).toBeNull();
+    prepare(initial);
+    fireEvent.load(initial);
+    const upgrade = pending(container)!;
+    expect(upgrade.src).toBe(high);
+    expect(visible(container)).toBe(initial);
+    let finish!: () => void;
+    Object.defineProperty(upgrade, 'decode', { value: () => new Promise<void>(resolve => { finish = resolve; }) });
+    fireEvent.load(upgrade);
+    expect(visible(container)).toBe(initial);
+    await act(async () => finish());
+    expect(visible(container)).toBe(upgrade);
+    expect(pending(container)).toBeNull();
+    expect(container.querySelector('[data-load-failed]')).toBeNull();
+  });
+  it('retires a pending upgrade when the cover is hidden and never reloads the visible regular image', () => {
+    const { container, rerender } = render(<PageCover src={canonical} />);
+    const initial = visible(container);
+    prepare(initial);
+    fireEvent.load(initial);
+    const abandoned = pending(container)!;
+    rerender(<PageCover src={canonical} hidden />);
+    expect(visible(container)).toBe(initial);
+    expect(pending(container)).toBeNull();
+    fireEvent.load(abandoned);
+    expect(visible(container)).toBe(initial);
+    rerender(<PageCover src={canonical} hidden={false} />);
+    expect(visible(container)).toBe(initial);
+    expect(pending(container)).not.toBe(abandoned);
+    expect(pending(container)?.src).toBe(high);
+  });
+  it('retains the regular image if quality upgrade fails; source change retires the old request', () => {
+    const { container, rerender } = render(<PageCover src={canonical} />);
+    const initial = visible(container);
+    prepare(initial);
+    fireEvent.load(initial);
+    const upgrade = pending(container)!;
+    fireEvent.error(upgrade);
+    expect(visible(container)).toBe(initial);
+    expect(pending(container)).toBeNull();
+    expect(container.querySelector('[data-load-failed]')).toBeNull();
+    rerender(<PageCover src="https://example.com/other.png" />);
+    fireEvent.load(upgrade);
+    expect(visible(container).src).toBe('https://example.com/other.png');
   });
 });

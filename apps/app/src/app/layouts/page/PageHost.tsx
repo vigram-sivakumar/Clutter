@@ -146,6 +146,7 @@ import { Confirmation } from '@components/confirmation/Confirmation';
 import { useToast } from '@components/toast/ToastProvider';
 import { acceptRename, showNameTaken } from '@components/toast/showNameTaken';
 import { waitForImage } from '@shared/helpers/waitForImage';
+import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
 import { createArchiveActions } from '@features/notes/helpers/archiveWithUndo';
@@ -1624,7 +1625,7 @@ export function PageHost({
     if (!displayUrl) {
       return apply();
     }
-    return waitForImage(displayUrl).then((loaded) => {
+    return waitForImage(unsplashInitialDisplayUrl(displayUrl)).then((loaded) => {
       if (!loaded) {
         toast.fail(
           'Couldn’t set the cover image',

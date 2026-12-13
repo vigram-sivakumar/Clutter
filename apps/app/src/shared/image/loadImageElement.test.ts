@@ -24,6 +24,7 @@ describe('loadImageElement', () => {
     expect(onReady).not.toHaveBeenCalled();
     finish();
     await Promise.resolve();
+    await Promise.resolve();
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(onReady).toHaveBeenCalledWith(image);
     expect(image.onload).toBeNull();
@@ -40,6 +41,7 @@ describe('loadImageElement', () => {
     image.dispatchEvent(new Event('load'));
     controller.abort();
     finish();
+    await Promise.resolve();
     await Promise.resolve();
     expect(onReady).not.toHaveBeenCalled();
     expect(onFailure).not.toHaveBeenCalled();
@@ -58,6 +60,7 @@ describe('loadImageElement', () => {
       if (failure === 'error') image.dispatchEvent(new Event('error'));
       else vi.advanceTimersByTime(100);
       finish();
+      await Promise.resolve();
       await Promise.resolve();
       vi.advanceTimersByTime(100);
       expect(onReady).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useProgressiveImage } from '@shared/image/useProgressiveImage';
 import { CoverAttribution } from '@components/cover-attribution/CoverAttribution';
-import { coverAttributionFor } from '@core/integrations/unsplash/unsplashAttribution';
+import { coverAttributionFor, unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
@@ -454,9 +455,42 @@ export function PageCover({
     return () => window.removeEventListener('online', onOnline);
   }, [hasFailedRemoteCover]);
 
+  // The persisted source/credit stay canonical. The initial regular image
+  // and any higher quality variants belong only to this presentation.
+  const selectUpgrade = useCallback((image: HTMLImageElement, current: string) => {
+    if (!src) return null;
+    const rect = image.getBoundingClientRect();
+    return unsplashDisplayUpgradeUrl(src, current, {
+      naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
+      width: rect.width, height: rect.height, pixelRatio: window.devicePixelRatio || 1,
+    });
+  }, [src]);
+  const initialDisplaySrc = src ? unsplashInitialDisplayUrl(src) : '';
+  const { presentation: imagePresentation, visibleRef } = useProgressiveImage({
+    scope: JSON.stringify([src, attempt]),
+    initialSrc: initialDisplaySrc,
+    enabled: initialDisplaySrc !== src && !!src && !hidden && !repositioning && !loadFailed,
+    selectUpgrade,
+  });
+  // Failure of a quality upgrade is not failure of the cover. The original
+  // image and credit stay visible; only a failed first image uses Retry.
+  const firstImageFailed = !!src && imagePresentation.status === 'failed' && !imagePresentation.retainedImage;
+  failedRef.current = firstImageFailed || loadFailed;
+  useEffect(() => {
+    if (!src) return;
+    if (firstImageFailed) setLoadFailure(current => ({ count: (current?.count ?? 0) + 1 }));
+    else if (imagePresentation.status === 'loaded') setLoadFailure(null);
+  }, [src, imagePresentation.imageKey, imagePresentation.status, firstImageFailed]);
+
   if (!src) {
     return null;
   }
+
+  const renderedImages = [
+    ...(imagePresentation.retainedImage ? [imagePresentation.retainedImage] : []),
+    ...(!imagePresentation.retainedImage || imagePresentation.status !== 'failed'
+      ? [{ src: imagePresentation.src, key: imagePresentation.imageKey! }] : []),
+  ];
 
   // The saved (durable) position for whichever axis `layout` currently
   // selects — Above and Side never combine into one 2D position (spec
@@ -628,7 +662,7 @@ export function PageCover({
       className="page__cover"
       onTransitionEnd={handleCoverTransitionEnd}
       data-hidden={hidden || undefined}
-      data-load-failed={loadFailure !== null || undefined}
+      data-load-failed={firstImageFailed || loadFailure !== null || undefined}
       data-emoji-overlap={hasEmoji || undefined}
       data-repositioning={repositioning || undefined}
     >
@@ -863,38 +897,43 @@ export function PageCover({
           </div>
         )}
       </Overlay>
-      <img
-        // A retry is a new element: the browser asks for the image again.
-        key={attempt}
-        src={src}
-        className="page-cover__image"
-        alt=""
-        draggable={false}
-        style={{
-          // Hidden, not removed: it keeps loading, and its box keeps the cover's place, so a load that succeeds shows it.
-          visibility: loadFailure !== null ? 'hidden' : undefined,
-          objectPosition:
-            layout === 'above'
-              ? `50% ${effectivePosition}%`
-              : `${effectivePosition}% 50%`,
-          // Communicates the one axis this layout can actually move on —
-          // standard resize-cursor keywords, no custom cursor asset needed.
-          // Only set while repositioning is active; outside that mode the
-          // image has no pointer handlers at all and keeps the browser's
-          // ordinary default cursor.
-          cursor: repositioning
-            ? layout === 'above'
-              ? 'ns-resize'
-              : 'ew-resize'
-            : undefined,
-        }}
-        onError={() => setLoadFailure((current) => ({ count: (current?.count ?? 0) + 1 }))}
-        onLoad={() => setLoadFailure(null)}
-        onPointerDown={repositioning ? handleImagePointerDown : undefined}
-        onPointerMove={repositioning ? handleImagePointerMove : undefined}
-        onPointerUp={repositioning ? handleImagePointerUp : undefined}
-        onContextMenu={handleImageContextMenu}
-      />
+      {renderedImages.map(image => {
+        const pending = !!imagePresentation.retainedImage && image.key === imagePresentation.imageKey;
+        const current = image.key === imagePresentation.imageKey;
+        return <img
+            key={image.key}
+            ref={pending ? undefined : visibleRef}
+            src={image.src}
+            className="page-cover__image"
+            data-quality-pending={pending || undefined}
+            alt=""
+            draggable={false}
+            style={{
+              // Hidden, not removed: it keeps loading, and its box keeps the cover's place, so a load that succeeds shows it.
+              visibility: pending || firstImageFailed || loadFailure !== null ? 'hidden' : undefined,
+              objectPosition:
+                layout === 'above'
+                  ? `50% ${effectivePosition}%`
+                  : `${effectivePosition}% 50%`,
+              // Communicates the one axis this layout can actually move on —
+              // standard resize-cursor keywords, no custom cursor asset needed.
+              // Only set while repositioning is active; outside that mode the
+              // image has no pointer handlers at all and keeps the browser's
+              // ordinary default cursor.
+              cursor: repositioning
+                ? layout === 'above'
+                  ? 'ns-resize'
+                  : 'ew-resize'
+                : undefined,
+            }}
+            onError={current ? imagePresentation.onError : undefined}
+            onLoad={current ? event => imagePresentation.onLoad(event.currentTarget) : undefined}
+            onPointerDown={!pending && repositioning ? handleImagePointerDown : undefined}
+            onPointerMove={!pending && repositioning ? handleImagePointerMove : undefined}
+            onPointerUp={!pending && repositioning ? handleImagePointerUp : undefined}
+            onContextMenu={pending ? undefined : handleImageContextMenu}
+          />;
+      })}
       {imageMenu && (
         <ResourceContextMenu
           // A right-click on the image again (or elsewhere) starts a fresh menu.

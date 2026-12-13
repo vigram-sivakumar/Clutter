@@ -13,6 +13,18 @@ export interface ImageLoadOptions {
   readonly onFailure: () => void;
 }
 
+/** A successful load is usable even when the optional decode API rejects.
+ * Return undefined when no decode is available, preserving synchronous
+ * load-event semantics for callers that don't need an async boundary. */
+export function decodeLoadedImage(image: HTMLImageElement): Promise<void> | undefined {
+  if (typeof image.decode !== 'function') return undefined;
+  try {
+    return image.decode().then(() => {}, () => {});
+  } catch {
+    return undefined;
+  }
+}
+
 export function loadImageElement(
   image: HTMLImageElement, url: string, options: ImageLoadOptions
 ): () => void {
@@ -37,19 +49,10 @@ export function loadImageElement(
   };
   const loaded = () => {
     if (!active || decoding) return;
-    if (options.decode === false || typeof image.decode !== 'function') {
-      settle(true);
-      return;
-    }
     decoding = true;
-    // A successful load remains usable when the engine cannot decode via
-    // the optional API (for example some animated images). Preserve the
-    // existing cover preload policy; error/abort/timeout still wins.
-    try {
-      void image.decode().then(() => settle(true), () => settle(true));
-    } catch {
-      settle(true);
-    }
+    const decoded = options.decode === false ? undefined : decodeLoadedImage(image);
+    if (decoded) void decoded.then(() => settle(true));
+    else settle(true);
   };
   if (signal?.aborted) return () => {};
   signal?.addEventListener('abort', cancel, { once: true });

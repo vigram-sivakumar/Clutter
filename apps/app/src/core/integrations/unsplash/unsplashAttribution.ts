@@ -47,6 +47,53 @@ export function unsplashCoverUrl(imageUrl: string): string {
   return url.toString();
 }
 
+/** Display-only variants: never change the canonical cover reference.
+ * Restrict resizing to simple width-based, aspect-preserving CDN URLs.
+ * Explicit height/crop-rectangle/density or ambiguous width is left alone. */
+function widthVariant(source: string): { url: URL; width: number } | null {
+  if (!isUnsplashImageUrl(source)) return null;
+  const url = new URL(source);
+  const widths = url.searchParams.getAll('w');
+  if (widths.length !== 1 || !/^\d+$/.test(widths[0]!) ||
+      ['h', 'dpr', 'rect', 'ar', 's'].some(key => url.searchParams.has(key))) return null;
+  const width = Number(widths[0]);
+  return Number.isSafeInteger(width) && width > 0 ? { url, width } : null;
+}
+
+export const UNSPLASH_REGULAR_WIDTH = 1080;
+
+function resizeVariant(variant: { url: URL; width: number }, width: number): string {
+  variant.url.searchParams.set('w', String(width));
+  return variant.url.toString();
+}
+
+export function unsplashInitialDisplayUrl(source: string): string {
+  const variant = widthVariant(source);
+  return variant && variant.width > UNSPLASH_REGULAR_WIDTH
+    ? resizeVariant(variant, UNSPLASH_REGULAR_WIDTH) : source;
+}
+
+/** Choose only the next useful tier, not every intermediate tier. The
+ * canonical width caps requests; a cropped cover may need more pixels
+ * than its visible width because object-fit: cover also fills its height. */
+export function unsplashDisplayUpgradeUrl(
+  source: string, current: string,
+  geometry: { naturalWidth: number; naturalHeight: number; width: number; height: number; pixelRatio: number }
+): string | null {
+  const canonical = widthVariant(source);
+  const displayed = widthVariant(current);
+  if (!canonical || !displayed || displayed.width >= canonical.width) return null;
+  const { naturalWidth, naturalHeight, width, height, pixelRatio } = geometry;
+  if (![naturalWidth, naturalHeight, width, height, pixelRatio].every(value => Number.isFinite(value) && value > 0)) return null;
+  // The provider may already have returned the original's maximum size.
+  if (naturalWidth < displayed.width) return null;
+  const required = Math.ceil(Math.max(width, height * naturalWidth / naturalHeight) * pixelRatio);
+  if (required <= naturalWidth) return null;
+  const tier = [1600, 2400, 3200, 4800].find(value => value >= required) ?? canonical.width;
+  const target = Math.min(canonical.width, tier);
+  return target > displayed.width ? resizeVariant(canonical, target) : null;
+}
+
 /** Adds the required `utm_source` / `utm_medium` to an Unsplash link, keeping everything else. */
 export function withUnsplashReferral(link: string): string {
   const url = new URL(link);
