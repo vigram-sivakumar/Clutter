@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listEditorialPhotos } from '@core/integrations/unsplash/UnsplashApi';
+import { settleUnsplashThumbnails } from '../cover/image-picker/testing/settleUnsplashThumbnails';
 import { CoverAssetsProvider } from '../cover/image-picker/CoverAssetsContext';
 import { PageHeaderMoreActionsMenu } from './PageHeaderMoreActionsMenu';
 import type { PageHeaderMoreActionsMenuProps } from './PageHeaderMoreActionsMenu';
@@ -68,7 +69,7 @@ function openPicker(
 
 const pickerOpen = () => document.querySelector('.image-picker') !== null;
 const pickUnsplash = async () => {
-  await waitFor(() => expect(document.querySelector('.image-picker img')).not.toBeNull());
+  await settleUnsplashThumbnails();
   fireEvent.click(document.querySelector('.image-picker img')!.closest('button')!);
 };
 const pickAsset = () => fireEvent.click(screen.getByLabelText('Mountain'));
@@ -91,6 +92,7 @@ describe('PageHeaderMoreActionsMenu — keyboard cover picker', () => {
   it('navigates photos without stopping at individual photographer links, in both directions', async () => {
     vi.mocked(listEditorialPhotos).mockResolvedValue([photo, { ...photo, id: 'p2' }]);
     openPicker('unsplash');
+    await settleUnsplashThumbnails();
     const first = await screen.findByRole('button', { name: 'Use photo 1 by Alex Doe as cover' });
     const second = screen.getByRole('button', { name: 'Use photo 2 by Alex Doe as cover' });
     const attribution = screen.getByRole('link', { name: 'Unsplash' });

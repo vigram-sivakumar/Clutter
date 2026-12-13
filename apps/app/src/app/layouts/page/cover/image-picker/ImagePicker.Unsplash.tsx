@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { Input } from '@components/input/Input';
 import {
@@ -16,6 +16,7 @@ import type { UnsplashPhoto } from '@core/integrations/unsplash/UnsplashPhoto';
 import { unsplashCoverUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { AppIcon } from '@shared/icon';
+import { Spinner } from '@shared/spinner/Spinner';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import { unsplashFailureMessage } from './unsplashFailureMessage';
 import './ImagePicker.Unsplash.css';
@@ -49,7 +50,8 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
   const [searchPage, setSearchPage] = useState(randomPage);
   // Opens straight onto the saved Editorial photos when there are some; nothing is requested for them.
   const [initialPhotos] = useState(readEditorialCache);
-  const [photos, setPhotos] = useState<UnsplashPhoto[]>(initialPhotos ?? []);
+  const [batch, setBatch] = useState(() => ({ photos: initialPhotos ?? [], settled: new Set<number>() }));
+  const { photos, settled } = batch;
   const [isLoading, setIsLoading] = useState(initialPhotos === null);
   const [error, setError] = useState<string | null>(null);
   // One scroll owner for every request state. Retain its last measured
@@ -81,9 +83,13 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
       const cached = trimmedQuery || refreshing ? null : readEditorialCache();
 
       if (cached) {
-        if (gridRef.current) gridRef.current.scrollTop = 0;
+        const grid = gridRef.current;
+        if (grid) {
+          setLoadingGridHeight(grid.clientHeight);
+          grid.scrollTop = 0;
+        }
         // No search text and photos already saved: show them, with no request.
-        setPhotos(cached);
+        setBatch({ photos: [...cached], settled: new Set() });
         setError(null);
         setIsLoading(false);
 
@@ -109,11 +115,11 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
             : await loadEditorialPhotos(searchPage);
 
         if (!cancelled) {
-          setPhotos(results);
+          setBatch({ photos: [...results], settled: new Set() });
         }
       } catch (loadError) {
         if (!cancelled) {
-          setPhotos([]);
+          setBatch({ photos: [], settled: new Set() });
           setError(unsplashFailureMessage(loadError, 'search'));
         }
       } finally {
@@ -164,6 +170,13 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
   };
 
   const hasResults = !isLoading && !error && photos.length > 0;
+  const loading = isLoading || (hasResults && settled.size < photos.length);
+  const onThumbnailSettled = useMemo(() => photos.map((_, index) => () => {
+    setBatch(previous => {
+      if (previous.photos !== photos || previous.settled.has(index)) return previous;
+      return { photos, settled: new Set([...previous.settled, index]) };
+    });
+  }), [photos]);
   return (
     <div className="image-picker-unsplash">
       <div className="image-picker-unsplash__input">
@@ -178,12 +191,12 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
 
       <div
         ref={gridRef}
-        className="image-picker-unsplash__grid"
-        aria-busy={isLoading}
-        style={isLoading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight } : undefined}
+        className={`image-picker-unsplash__grid${loading ? ' image-picker-unsplash__grid--loading' : ''}`}
+        aria-busy={loading}
+        style={loading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight, height: loadingGridHeight } : undefined}
       >
-        {isLoading && (
-          <div className="image-picker-unsplash__state">Loading images…</div>
+        {loading && (
+          <div className="image-picker-unsplash__loading"><Spinner label="Loading images" /></div>
         )}
         {!isLoading && error && (
           <div className="image-picker-unsplash__state">{error}</div>
@@ -193,8 +206,9 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
         )}
         {hasResults && (
           <>
-            <div className="image-picker-unsplash__card">
+            <div className="image-picker-unsplash__card" aria-hidden={loading || undefined}>
               <button
+                disabled={loading}
                 type="button"
                 className="image-picker-unsplash__item image-picker-unsplash__item--shuffle"
                 onClick={handleShuffle}
@@ -205,8 +219,9 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
               </button>
             </div>
             {photos.map((photo, index) => (
-              <div key={photo.id} className="image-picker-unsplash__card">
+              <div key={photo.id} className="image-picker-unsplash__card" aria-hidden={loading || undefined}>
                 <button
+                  disabled={loading}
                   type="button"
                   className="image-picker-unsplash__item"
                   aria-label={`Use photo ${index + 1} by ${photo.user.name} as cover`}
@@ -214,7 +229,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   aria-description="Shift+Enter opens the photographer profile"
                   title="Shift+Enter opens the photographer profile"
                   onKeyDown={(event) => {
-                    if (event.defaultPrevented || isComposingKey(event.nativeEvent) ||
+                    if (loading || event.defaultPrevented || isComposingKey(event.nativeEvent) ||
                         event.key !== 'Enter' || !event.shiftKey ||
                         event.altKey || event.ctrlKey || event.metaKey) return;
                     event.preventDefault();
@@ -223,7 +238,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   }}
                   onClick={() => handleSelect(photo)}
                 >
-                  <ImagePickerThumbnail src={photo.urls.small} className="image-picker-unsplash__image" />
+                  <ImagePickerThumbnail src={photo.urls.small} className="image-picker-unsplash__image" onSettled={onThumbnailSettled[index]} />
                 </button>
                 <span className="image-picker-unsplash__credit">
                   by{' '}
@@ -232,7 +247,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                     title={photo.user.name}
                     tabIndex={-1}
                     onClick={(event) =>
-                      handleOpenExternal(
+                      loading ? event.preventDefault() : handleOpenExternal(
                         event,
                         photographerProfileUrl(photo.user.links.html)
                       )
@@ -246,13 +261,14 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
           </>
         )}
       </div>
-      {hasResults && (
-          <p className="image-picker-unsplash__attribution">
+      {(loading || hasResults) && (
+          <p className={`image-picker-unsplash__attribution${loading ? ' image-picker-unsplash__attribution--loading' : ''}`} aria-hidden={loading || undefined}>
             Photos from{' '}
             <a
               href={UNSPLASH_ATTRIBUTION_URL}
+              tabIndex={loading ? -1 : undefined}
               onClick={(event) =>
-                handleOpenExternal(event, UNSPLASH_ATTRIBUTION_URL)
+                loading ? event.preventDefault() : handleOpenExternal(event, UNSPLASH_ATTRIBUTION_URL)
               }
             >
               Unsplash

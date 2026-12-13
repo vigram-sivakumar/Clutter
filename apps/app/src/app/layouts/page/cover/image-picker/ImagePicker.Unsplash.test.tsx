@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
+import { settleUnsplashThumbnails } from './testing/settleUnsplashThumbnails';
 import { listEditorialPhotos, searchPhotos, trackPhotoDownload } from '@core/integrations/unsplash/UnsplashApi';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 
@@ -44,12 +45,13 @@ describe('ImagePickerUnsplash', () => {
 
   it('hotlinks the API-returned small URL for thumbnails', async () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
     expect(container.querySelector('img')?.getAttribute('src')).toBe(photo.urls.small);
   });
 
   it('links the photographer and Unsplash with referral parameters', async () => {
     render(<ImagePickerUnsplash onSelect={vi.fn()} />);
+    await settleUnsplashThumbnails();
     const photographer = (await screen.findAllByText('Alex Doe'))[0]!;
     expect(photographer.getAttribute('href')).toBe(
       'https://unsplash.com/@alex?utm_source=clutter&utm_medium=referral'
@@ -67,6 +69,7 @@ describe('ImagePickerUnsplash', () => {
   it('skips individual credits in sequential focus while preserving direct profile access', async () => {
     const onSelect = vi.fn();
     render(<ImagePickerUnsplash onSelect={onSelect} />);
+    await settleUnsplashThumbnails();
     const first = await screen.findByRole('button', { name: 'Use photo 1 by Alex Doe as cover' });
     const credits = screen.getAllByRole('link', { name: 'Alex Doe' });
     expect(credits).toHaveLength(2);
@@ -92,7 +95,7 @@ describe('ImagePickerUnsplash', () => {
   it('selecting a photo sets its URL at the cover width, otherwise as returned, and tracks download_location', async () => {
     const onSelect = vi.fn();
     const { container } = render(<ImagePickerUnsplash onSelect={onSelect} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
 
     expect(trackPhotoDownload).not.toHaveBeenCalled();
     fireEvent.click(container.querySelector('img')!.closest('button')!);
@@ -107,10 +110,11 @@ describe('ImagePickerUnsplash', () => {
 
   it('does not track while browsing: opening, searching and shuffling only browse', async () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
 
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'books' } });
     await waitFor(() => expect(searchPhotos).toHaveBeenCalledWith('books', 1, undefined));
+    await settleUnsplashThumbnails(container);
     fireEvent.click(await screen.findByLabelText('Shuffle'));
     fireEvent.mouseEnter(container.querySelector('img')!);
 
@@ -119,7 +123,7 @@ describe('ImagePickerUnsplash', () => {
 
   it('tracks again when a second photo replaces the first', async () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelectorAll('img').length).toBe(2));
+    await settleUnsplashThumbnails(container, 2);
     const imgs = container.querySelectorAll('img');
     fireEvent.click(imgs[0]!.closest('button')!);
     fireEvent.click(imgs[1]!.closest('button')!);
@@ -140,7 +144,7 @@ describe('ImagePickerUnsplash default feed', () => {
   it('opens on a random page of the Editorial feed (1 to 11), and does not search', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
 
     expect(listEditorialPhotos).toHaveBeenCalledTimes(1);
     expect(listEditorialPhotos).toHaveBeenCalledWith(6);
@@ -150,7 +154,7 @@ describe('ImagePickerUnsplash default feed', () => {
 
   it('searches when text is typed, and returns to the Editorial feed when the search is cleared', async () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
     const input = screen.getByPlaceholderText('Search Unsplash');
 
     fireEvent.change(input, { target: { value: 'books' } });
@@ -159,13 +163,15 @@ describe('ImagePickerUnsplash default feed', () => {
 
     fireEvent.change(input, { target: { value: '' } });
     // Back to the saved Editorial photos: no new request.
-    await waitFor(() => expect(screen.getAllByText('Alex Doe').length).toBeGreaterThan(0));
+    await waitFor(() => expect(shownIds(container)).toBe(1));
+    await settleUnsplashThumbnails(container, 1);
+    expect(screen.getAllByText('Alex Doe').length).toBeGreaterThan(0);
     expect(listEditorialPhotos).toHaveBeenCalledTimes(1);
   });
 
   it('treats a blank search as the Editorial feed', async () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
 
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: '   ' } });
     await new Promise((resolve) => setTimeout(resolve, 400));
@@ -176,7 +182,7 @@ describe('ImagePickerUnsplash default feed', () => {
   it('Shuffle loads another random Editorial page (1 to 10) and not a search', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.55);
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
 
     fireEvent.click(screen.getByLabelText('Shuffle'));
 
@@ -188,8 +194,10 @@ describe('ImagePickerUnsplash default feed', () => {
   it('Shuffle on a search loads a random page of that search', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.25);
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'books' } });
+    await waitFor(() => expect(searchPhotos).toHaveBeenCalledWith('books', 1, undefined));
+    await settleUnsplashThumbnails(container);
     fireEvent.click(await screen.findByLabelText('Shuffle'));
 
     await waitFor(() => expect(searchPhotos).toHaveBeenLastCalledWith('books', 3, undefined));
@@ -199,7 +207,7 @@ describe('ImagePickerUnsplash default feed', () => {
   it('shows the error, and then the empty state, as before', async () => {
     vi.mocked(listEditorialPhotos).mockRejectedValueOnce(new Error('boom'));
     render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(screen.queryByText('Loading images…')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading images' })).toBeNull());
     expect(screen.queryByLabelText('Shuffle')).toBeNull();
 
     cleanup();
@@ -224,7 +232,7 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
 
   async function open() {
     const view = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
-    await waitFor(() => expect(view.container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(view.container);
 
     return view;
   }
@@ -239,14 +247,15 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
     expect(listEditorialPhotos).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the saved photos at once on a later opening, with no loading state and no request', async () => {
+  it('mounts saved photo metadata at once on reopening, waits for thumbnail settlement, and makes no API request', async () => {
     await (await open()).unmount();
     vi.clearAllMocks();
 
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
 
-    expect(screen.queryByText('Loading images…')).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Loading images' })).toBeTruthy();
     expect(shownIds(container)).toBe(3);
+    await settleUnsplashThumbnails(container, 3);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(listEditorialPhotos).not.toHaveBeenCalled();
   });
@@ -269,7 +278,7 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
 
     fireEvent.click(screen.getByLabelText('Shuffle'));
 
-    await waitFor(() => expect(shownIds(container)).toBe(2));
+    await settleUnsplashThumbnails(container, 2);
     expect(listEditorialPhotos).toHaveBeenCalledTimes(2);
     expect(JSON.parse(localStorage.getItem('clutter-unsplash-editorial')!).map((saved: { id: string }) => saved.id)).toEqual(['x', 'y']);
 
@@ -301,7 +310,7 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
 
     fireEvent.change(input, { target: { value: 'books' } });
     await waitFor(() => expect(searchPhotos).toHaveBeenCalledWith('books', 1, undefined));
-    await waitFor(() => expect(shownIds(container)).toBe(1));
+    await settleUnsplashThumbnails(container, 1);
     expect(JSON.parse(localStorage.getItem('clutter-unsplash-editorial')!)).toHaveLength(3);
 
     fireEvent.change(input, { target: { value: '' } });
@@ -313,7 +322,7 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
   it('Shuffle during a search shuffles the search, not the saved photos', async () => {
     const { container } = await open();
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'books' } });
-    await waitFor(() => expect(shownIds(container)).toBe(1));
+    await settleUnsplashThumbnails(container, 1);
     fireEvent.click(screen.getByLabelText('Shuffle'));
     await waitFor(() => expect(searchPhotos).toHaveBeenCalledTimes(2));
 
@@ -344,8 +353,8 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
     const first = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
     const second = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
 
-    await waitFor(() => expect(first.container.querySelector('img')).not.toBeNull());
-    await waitFor(() => expect(second.container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(first.container);
+    await settleUnsplashThumbnails(second.container);
     expect(listEditorialPhotos).toHaveBeenCalledTimes(1);
   });
 
@@ -370,6 +379,7 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
     await (await open()).unmount();
     const { container } = render(<ImagePickerUnsplash onSelect={onSelect} />);
 
+    await settleUnsplashThumbnails(container);
     fireEvent.click(container.querySelector('img')!.closest('button')!);
 
     expect(onSelect).toHaveBeenCalledWith(expect.stringContaining('w=4800'), expect.objectContaining({ name: 'Alex Doe' }));
@@ -444,7 +454,7 @@ describe('Unsplash results scroll ownership', () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
     const grid = container.querySelector<HTMLDivElement>('.image-picker-unsplash__grid')!;
     expect(grid).not.toBeNull();
-    await waitFor(() => expect(shownIds(container)).toBe(3));
+    await settleUnsplashThumbnails(container, 3);
     expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
 
     Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 280 });
@@ -452,12 +462,14 @@ describe('Unsplash results scroll ownership', () => {
     let resolve!: (photos: Awaited<ReturnType<typeof searchPhotos>>) => void;
     vi.mocked(searchPhotos).mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sea' } });
-    await screen.findByText('Loading images…');
+    await screen.findByRole('progressbar', { name: 'Loading images' });
     expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
     expect(grid.scrollTop).toBe(0);
     expect(grid.style.minHeight).toBe('280px');
     await act(async () => resolve(photosNamed('g', 'h')));
     await waitFor(() => expect(shownIds(container)).toBe(2));
+    expect(grid.style.minHeight).toBe('280px');
+    await settleUnsplashThumbnails(container, 2);
     expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
     expect(grid.style.minHeight).toBe('');
   });
@@ -465,10 +477,10 @@ describe('Unsplash results scroll ownership', () => {
   it('preserves browsing scroll across thumbnail errors, selection, parent renders and equivalent query edits', async () => {
     const onSelect = vi.fn();
     const { container, rerender } = render(<ImagePickerUnsplash onSelect={onSelect} />);
-    await waitFor(() => expect(shownIds(container)).toBe(3));
+    await settleUnsplashThumbnails(container, 3);
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sea' } });
     await waitFor(() => expect(searchPhotos).toHaveBeenCalledWith('sea', 1, undefined));
-    await waitFor(() => expect(screen.queryByText('Loading images…')).toBeNull());
+    await settleUnsplashThumbnails(container, 3);
     const grid = container.querySelector<HTMLDivElement>('.image-picker-unsplash__grid')!;
     grid.scrollTop = 128;
     fireEvent.error(grid.querySelector('img')!);
@@ -495,7 +507,7 @@ describe('Unsplash results scroll ownership', () => {
     await screen.findByText('No images found');
     expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
     fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'forest' } });
-    await waitFor(() => expect(shownIds(container)).toBe(3));
+    await settleUnsplashThumbnails(container, 3);
     expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
   });
 });

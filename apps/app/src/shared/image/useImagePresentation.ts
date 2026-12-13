@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { decodeLoadedImage } from './loadImageElement';
 
 type ImageStatus = 'loading' | 'loaded' | 'failed';
@@ -67,7 +67,7 @@ function startAttempt(src: string, retention?: ImageRetention, previous?: LoadAt
 /** The actual image element supplies load/error events. Layout-sensitive consumers
  * may opt into retaining the previous visible identity during replacement.
  * An occurrence's caller owns identity, geometry and fallback behaviour. */
-export function useImagePresentation(src: string, retention?: ImageRetention): ImagePresentation {
+export function useImagePresentation(src: string, retention?: ImageRetention, timeoutMs?: number): ImagePresentation {
   const [attempt, setAttempt] = useState(() => startAttempt(src, retention));
   const sameRequest = attempt.src === src &&
     attempt.retention?.scope === retention?.scope &&
@@ -86,13 +86,20 @@ export function useImagePresentation(src: string, retention?: ImageRetention): I
     return () => clearTimeout(timer);
   }, [current, replacing]);
 
-  const settle = (status: ImageStatus) => {
+  const settle = useCallback((status: ImageStatus) => {
     setAttempt(previous => previous === current && previous.status !== status
       ? { ...previous, status,
           ...(status === 'loaded' || (status === 'failed' && previous.retention?.retainOnFailure === false)
             ? { retainedImage: undefined, retainedFallback: undefined } : {}) }
       : previous);
-  };
+  }, [current]);
+  // A blocking batch can opt into bounded settlement. Other callers retain
+  // their existing load/error lifecycle; retired attempts cannot settle.
+  useEffect(() => {
+    if (timeoutMs === undefined || current.status !== 'loading') return;
+    const timer = setTimeout(() => settle('failed'), timeoutMs);
+    return () => clearTimeout(timer);
+  }, [current, settle, timeoutMs]);
   return {
     src, status: current.status,
     onLoad: image => {
