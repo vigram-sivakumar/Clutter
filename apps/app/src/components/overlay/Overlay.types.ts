@@ -35,6 +35,8 @@ interface OverlayBaseProps {
   /** Optional Escape-only dismissal; owns closing, just like onClose.
    * The existing top-layer dispatcher still owns key admission. */
   onEscape?: () => void;
+  /** A transient hover submenu dismisses its containing menu chain on Escape. */
+  escapeToMenuRoot?: boolean;
 
   backdrop?: OverlayBackdrop;
   scrim?: OverlayScrim;

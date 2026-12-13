@@ -30,6 +30,23 @@ function consume(event: Event): void {
   event.stopImmediatePropagation();
 }
 
+/** Preserve the root's existing Escape-specific cleanup when dismissing
+ * a hover preview. Intentional in-place navigation consumes one back step
+ * without releasing the actual overlay or its editor/focus scope. */
+function dismissEscape(top: OpenOverlay): void {
+  const options = top.options();
+  if (!options.dismissible) return;
+  if (options.escapeToMenuRoot) {
+    const chain = menuExitChain(top);
+    const root = chain[chain.length - 1]!.options();
+    (root.onEscape ?? root.onClose)();
+    return;
+  }
+  const back = options.backActionRef?.current;
+  if (back) back();
+  else (options.onEscape ?? options.onClose)();
+}
+
 function onContextMenu(event: MouseEvent): void {
   const top = topOverlay();
   if (!top || !top.options().dismissible || top.options().dismissOnContextMenu === false) return;
@@ -66,7 +83,7 @@ function onKeyCapture(event: KeyboardEvent): void {
     (!(target instanceof Element) || !target.closest('.overlay') || background);
   if (!composing && escapeBehindBackdrop) {
     consume(event);
-    if (top.options().dismissible) (top.options().onEscape ?? top.options().onClose)();
+    dismissEscape(top);
     return;
   }
   if (background) {
@@ -120,7 +137,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (top.options().dismissible || top.options().modal) {
       consume(event);
-      if (top.options().dismissible) (top.options().onEscape ?? top.options().onClose)();
+      dismissEscape(top);
     }
     return;
   }

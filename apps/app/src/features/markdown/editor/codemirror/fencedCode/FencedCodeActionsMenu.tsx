@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LanguageDescription } from '@codemirror/language';
 
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
@@ -33,7 +33,7 @@ export interface FencedCodeActionsMenuProps {
   readonly onRemove?: () => void;
 }
 
-type MenuView = 'actions' | 'language';
+type MenuView = 'actions' | 'language' | 'returned-actions';
 
 /**
  * The fenced-code-block "More actions" menu.
@@ -100,10 +100,9 @@ type MenuView = 'actions' | 'language';
  * with the exact same query.
  *
  * **Exactly one back-navigation control: the language view's own header
- * button.** *Locked.* Clicking it calls `setView('actions')` — it does
- * NOT close the menu. Escape and the backdrop click are deliberately
- * unaffected: both still go straight to `Overlay`'s own `onClose` and
- * fully close the menu from either view, the same as before. There is no
+ * button.** *Locked.* Clicking it invokes the local Back action — it does
+ * NOT close the menu. Escape now shares that Back action (owner-approved
+ * 2026-12-13); Escape from Actions or a backdrop click closes the menu. There is no
  * dedicated "Back" control in the Actions view itself (Change Language
  * remains the only way in); reopening always lands back on the Actions
  * view regardless (see the render-phase reset below), so a fully-closed
@@ -121,6 +120,8 @@ export function FencedCodeActionsMenu({
   const [view, setView] = useState<MenuView>('actions');
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const changeLanguageId = useId();
+  const back = () => setView('returned-actions');
 
   // Every fresh open must start on the Actions view with an empty search
   // — `FencedCodeActionsMenu` itself never unmounts between opens (only
@@ -156,7 +157,7 @@ export function FencedCodeActionsMenu({
     }
   }
 
-  const visibleView = onChangeLanguage ? view : 'actions';
+  const visibleView = onChangeLanguage && view === 'language' ? 'language' : 'actions';
   useEffect(() => {
     if (visibleView === 'language') {
       searchRef.current?.focus();
@@ -191,11 +192,13 @@ export function FencedCodeActionsMenu({
         autoFocus={visibleView === 'actions'}
         // The Actions view uses ordinary menu entry. The input-driven
         // language view keeps its live current-language/filter preference.
-        preferredActiveId={visibleView === 'language' ? (currentName ?? null) : undefined}
+        preferredActiveId={visibleView === 'language' ? (currentName ?? null) : view === 'returned-actions' ? changeLanguageId : undefined}
+        onBack={visibleView === 'language' ? back : undefined}
       >
         {visibleView === 'actions' ? (
           <>
             {onChangeLanguage && <MenuItem
+              id={changeLanguageId}
               leading={<AppIcon icon="code" />}
               trailing={<AppIcon icon="chevronRight" />}
               onClick={(event) => {
@@ -248,7 +251,7 @@ export function FencedCodeActionsMenu({
             filteredDescriptions={filteredDescriptions}
             currentName={currentName}
             onSelect={selectLanguage}
-            onDismiss={() => setView('actions')}
+            onDismiss={back}
           />
         )}
       </Menu>
@@ -263,7 +266,7 @@ interface LanguagePickerContentProps {
   readonly filteredDescriptions: readonly LanguageDescription[];
   readonly currentName: string | null;
   readonly onSelect: (name: string) => void;
-  /** Returns to the Actions view — does NOT close the whole menu. Escape/the backdrop still close the whole menu directly (`Overlay`'s own `onClose`, unaffected). */
+  /** Returns to the Actions view, as does Escape. Backdrop still closes the whole menu. */
   readonly onDismiss: () => void;
 }
 

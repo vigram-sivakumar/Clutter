@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactNode, RefObject } from 'react';
 
 import { MenuContext } from './Menu.context';
 import { useMenuKeyboard } from './useMenuKeyboard';
+import { useOverlayBackAction } from '@components/overlay/OverlayBackContext';
 import { getLastInputModality } from '@shared/interaction/inputModality';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
 
@@ -22,6 +23,8 @@ interface MenuProps extends HTMLAttributes<HTMLDivElement> {
   /** See useMenuKeyboard's own doc comment — only ever supplied by OverflowMenu. */
   onArrowRight?: (activeId: string | undefined) => void;
   onArrowLeft?: () => void;
+  /** An intentional replacement view returns to its parent before Escape closes the overlay. */
+  onBack?: () => void;
   /**
    * Whether `Menu` focuses its own container on mount. Defaults to `true`
    * — every existing caller (`OverflowMenuBody`, `OverflowSubmenuTrigger`,
@@ -52,6 +55,7 @@ export function Menu({
   menuRef: externalMenuRef,
   onArrowRight,
   onArrowLeft,
+  onBack,
   autoFocus = true,
   preferredActiveId,
   initialActive = 'auto',
@@ -65,8 +69,9 @@ export function Menu({
   const preference = !autoFocus ? preferredActiveId
     : initialActive === 'auto' && openedByKeyboard.current ? preferredActiveId ?? null
     : undefined;
+  useOverlayBackAction(onBack);
   const keyboard = useMenuKeyboard(menuRef, {
-    onArrowRight, onArrowLeft, preferredActiveId: preference,
+    onArrowRight, onArrowLeft: onBack ?? onArrowLeft, preferredActiveId: preference,
     reconciliation: autoFocus ? 'retain' : 'prefer',
   });
 

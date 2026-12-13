@@ -5,6 +5,8 @@ export interface OverlayInteractionOptions {
   open: boolean;
   onClose: () => void;
   onEscape?: () => void;
+  escapeToMenuRoot?: boolean;
+  backActionRef?: RefObject<(() => void) | undefined>;
   dismissible: boolean;
   dismissOnContextMenu?: boolean;
   hasBackdrop?: boolean;

@@ -14,6 +14,7 @@ import type { SystemIcon } from '@shared/icon';
 
 import { useEntryMenu } from '@components/entry/EntryMenuContext';
 import { Menu } from './Menu';
+import { useMenuContext } from './Menu.context';
 import { getLastInputModality } from '@shared/interaction/inputModality';
 import { MenuGroupTitle } from './MenuGroupTitle';
 import { MenuItem } from './MenuItem';
@@ -298,17 +299,18 @@ export function OverflowMenuBody({
   // so a fresh `OverflowMenuBody` instance — and therefore fresh,
   // undefined `openSubmenu` state — is exactly what the next open
   // already produces on its own.
-  const [openSubmenu, setOpenSubmenu] = useState<{ id: string; keyboard: boolean }>();
+  const [openSubmenu, setOpenSubmenu] = useState<{ id: string; entry: 'hover' | 'pointer' | 'keyboard' }>();
   // Which item's panel (if any) currently replaces the menu's contents. Fresh on every open for the
   // same reason `openSubmenu` is: this component mounts only while its Overlay is open.
-  const [openPanelId, setOpenPanelId] = useState<string | undefined>(undefined);
+  const [panelNavigation, setPanelNavigation] = useState<{ id: string; open: boolean }>();
+  const openPanelId = panelNavigation?.open ? panelNavigation.id : undefined;
   const openPanel = items.find((item) => item.id === openPanelId)?.panel;
 
   const visibleItems = openPanel?.items ?? items;
   const selectedItems = openPanel?.items.filter(item => item.selected && !item.disabled) ?? [];
   const back = () => {
     setOpenSubmenu(undefined);
-    setOpenPanelId(undefined);
+    setPanelNavigation(previous => previous ? { ...previous, open: false } : undefined);
   };
 
   return (
@@ -316,15 +318,17 @@ export function OverflowMenuBody({
       key={openPanel ? openPanelId : 'root'}
       size={size}
       menuRef={parentMenuRef}
-      preferredActiveId={selectedItems.length === 1 ? menuItemDomId(selectedItems[0]!.id) : undefined}
-      onArrowLeft={openPanel ? back : undefined}
+      preferredActiveId={openPanel
+        ? selectedItems.length === 1 ? menuItemDomId(selectedItems[0]!.id) : undefined
+        : panelNavigation && !panelNavigation.open ? menuItemDomId(panelNavigation.id) : undefined}
+      onBack={openPanel ? back : undefined}
       onArrowRight={(activeId) => {
         const item = visibleItems.find(
           (candidate) =>
             candidate.submenu && !candidate.disabled && menuItemDomId(candidate.id) === activeId
         );
         if (item) {
-          setOpenSubmenu({ id: item.id, keyboard: true });
+          setOpenSubmenu({ id: item.id, entry: 'keyboard' });
         }
       }}
     >
@@ -346,9 +350,9 @@ export function OverflowMenuBody({
             item={item}
             submenu={item.submenu}
             isOpen={openSubmenu?.id === item.id}
-            keyboardEntry={openSubmenu?.id === item.id && openSubmenu.keyboard}
-            onOpenSubmenu={(keyboard) => setOpenSubmenu(previous => previous?.id === item.id
-              ? previous : { id: item.id, keyboard })}
+            entry={openSubmenu?.id === item.id ? openSubmenu.entry : undefined}
+            onOpenSubmenu={(entry) => setOpenSubmenu(previous => previous?.id === item.id && entry === 'hover'
+              ? previous : { id: item.id, entry })}
             onCloseSubmenu={() => setOpenSubmenu(undefined)}
             onSelectLeaf={(leafId) => {
               onSelect(leafId);
@@ -387,7 +391,7 @@ export function OverflowMenuBody({
 
               if (item.panel) {
                 setOpenSubmenu(undefined);
-                setOpenPanelId(item.id);
+                setPanelNavigation({ id: item.id, open: true });
                 return;
               }
 
@@ -429,21 +433,17 @@ export function OverflowMenuBody({
  * outside click. This keeps the parent menu visibly open and interactive
  * while the submenu is open, per the sidebar "Copy path" design.
  *
- * Keyboard ownership is handed off explicitly rather than assumed from
- * hover: this trigger's own `id` is what the parent Menu's `onArrowRight`
- * resolves against, and the submenu's `<Menu>` below hands focus straight
- * back to the parent (via `returnFocusRef={parentMenuRef}`) the moment it
- * closes for *any* reason — ArrowLeft, Escape, a leaf selection, or
- * hovering a different parent item — so keyboard focus is never dropped
- * onto `document.body` (and from there, whatever the page's own default
- * Up/Down scroll behavior would otherwise land on).
+ * Explicit click/keyboard entry establishes a navigation step; Escape or
+ * ArrowLeft returns to the opening row. A hover-only preview instead
+ * dismisses the whole menu chain on Escape via the shared overlay owner.
+ * Ordinary overlay focus restoration still handles other close reasons.
  */
 function OverflowSubmenuTrigger({
   id,
   item,
   submenu,
   isOpen,
-  keyboardEntry,
+  entry,
   onOpenSubmenu,
   onCloseSubmenu,
   onSelectLeaf,
@@ -454,8 +454,8 @@ function OverflowSubmenuTrigger({
   item: OverflowMenuItemConfig;
   submenu: readonly OverflowMenuSubmenuItemConfig[];
   isOpen: boolean;
-  keyboardEntry: boolean;
-  onOpenSubmenu(keyboard: boolean): void;
+  entry?: 'hover' | 'pointer' | 'keyboard';
+  onOpenSubmenu(entry: 'hover' | 'pointer' | 'keyboard'): void;
   onCloseSubmenu(): void;
   onSelectLeaf(id: string): void;
   parentMenuRef: RefObject<HTMLDivElement>;
@@ -467,6 +467,12 @@ function OverflowSubmenuTrigger({
   const leafDomId = (leafId: string) => `${instanceId}-${leafId}`;
   const selected = submenu.filter(leaf => leaf.selected);
   const preferred = selected.length === 1 ? leafDomId(selected[0]!.id) : undefined;
+  const { setActiveId } = useMenuContext();
+  const returnToParent = () => {
+    setActiveId(id);
+    onCloseSubmenu();
+    parentMenuRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <div ref={anchorRef}>
@@ -482,7 +488,7 @@ function OverflowSubmenuTrigger({
         // built-in guard, so the disabled check here mirrors it.
         onMouseEnter={() => {
           if (!item.disabled) {
-            onOpenSubmenu(false);
+            onOpenSubmenu('hover');
           }
         }}
         onClick={(event) => {
@@ -491,7 +497,8 @@ function OverflowSubmenuTrigger({
           // Kept alongside onMouseEnter for mouse users who click without
           // pausing to hover first (e.g. a fast double-click-ish tap).
           event.stopPropagation();
-          onOpenSubmenu(getLastInputModality() === 'keyboard');
+          setActiveId(id);
+          onOpenSubmenu(getLastInputModality());
         }}
         leading={item.icon ? <AppIcon icon={item.icon} /> : undefined}
         trailing={<AppIcon icon="chevronRight" />}
@@ -501,6 +508,8 @@ function OverflowSubmenuTrigger({
       <Overlay
         open={isOpen}
         onClose={onCloseSubmenu}
+        onEscape={returnToParent}
+        escapeToMenuRoot={entry === 'hover'}
         anchorRef={anchorRef}
         backdrop={false}
         side="right"
@@ -509,8 +518,8 @@ function OverflowSubmenuTrigger({
         returnFocusRef={parentMenuRef}
         className={submenuClassName}
       >
-        <Menu size="small" onArrowLeft={onCloseSubmenu}
-          initialActive={keyboardEntry ? 'auto' : 'neutral'} preferredActiveId={preferred}>
+        <Menu size="small" onArrowLeft={returnToParent}
+          initialActive={entry === 'keyboard' ? 'auto' : 'neutral'} preferredActiveId={preferred}>
           {submenu.map((leaf) => (
             <MenuItem
               key={leaf.id}

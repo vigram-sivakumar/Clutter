@@ -127,7 +127,7 @@ describe('CollectionViewMenu — keyboard entry', () => {
     fireEvent.keyDown(panel, { key: 'ArrowLeft' });
     const returned = getByRole('menu');
     expect(returned).toHaveFocus();
-    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'List' }).id);
+    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Sort by' }).id);
     expect(onLayoutChange).not.toHaveBeenCalled();
   });
 
@@ -146,10 +146,32 @@ describe('CollectionViewMenu — keyboard entry', () => {
     expect(panel).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Description' }).id);
     expect(onPropertyChange).not.toHaveBeenCalled();
     fireEvent.keyDown(panel, { key: 'Escape' });
+    const returned = getByRole('menu');
+    expect(returned).toHaveFocus();
+    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Properties' }).id);
+    expect(onPropertyChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(returned, { key: 'Escape' });
     const trigger = getByRole('button', { name: 'View options' });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.pointerDown(trigger);
     fireEvent.click(trigger);
     expect(getByRole('menu')).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('Escape from Sort by restores that opener and does not alter preferences', () => {
+    const { getByRole, onSortChange, onLayoutChange, onPropertyChange } = renderMenu({ keyboard: true });
+    fireEvent.click(getByRole('menuitem', { name: 'Sort by' }));
+    const panel = getByRole('menu');
+    const layer = panel.closest('.overlay');
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    const root = getByRole('menu');
+    expect(root.closest('.overlay')).toBe(layer);
+    expect(root).toHaveFocus();
+    expect(root).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Sort by' }).id);
+    expect(onSortChange).not.toHaveBeenCalled();
+    expect(onLayoutChange).not.toHaveBeenCalled();
+    expect(onPropertyChange).not.toHaveBeenCalled();
   });
 
   it('falls back to the first sort option when no explicit sort exists', () => {
