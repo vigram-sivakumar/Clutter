@@ -1,3 +1,6 @@
+import { useCallback, useState } from 'react';
+import { useProgressiveImage } from '@shared/image/useProgressiveImage';
+import { UNSPLASH_REGULAR_WIDTH, unsplashDisplayMaxWidth, unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
@@ -170,16 +173,69 @@ export function ImageOverlay({
         </div>
       ) : null}
     >
-      {image && (
-        <div className="image-overlay__frame">
-          <img
-            key={JSON.stringify([image.url, image.resourceKey])}
-            src={mediaResourceRequestUrl(image.url, image.resourceKey)}
-            alt={image.alt}
-            className="image-overlay__img"
-          />
-        </div>
-      )}
+      {image && <ImageOverlayPicture key={JSON.stringify([image.url, image.resourceKey])} image={image} />}
     </Overlay>
+  );
+}
+
+/** The viewer alone owns fitted geometry; the shared presentation hook
+ * owns candidate selection, retention, decode and settlement. */
+function ImageOverlayPicture({ image }: { readonly image: ImageOverlayImage }) {
+  const source = mediaResourceRequestUrl(image.url, image.resourceKey);
+  const initialSrc = image.resourceId ? source : unsplashInitialDisplayUrl(source);
+  const progressive = initialSrc !== source;
+  const [geometry, setGeometry] = useState<{ ratio: number; maxWidth: number } | null>(null);
+  const selectUpgrade = useCallback((visible: HTMLImageElement, current: string) =>
+    unsplashDisplayUpgradeUrl(source, current, {
+      naturalWidth: visible.naturalWidth,
+      naturalHeight: visible.naturalHeight,
+      width: visible.clientWidth,
+      height: visible.clientHeight,
+      pixelRatio: window.devicePixelRatio || 1,
+    }), [source]);
+  const { presentation, visibleRef } = useProgressiveImage({
+    scope: source, initialSrc, enabled: progressive, selectUpgrade,
+  });
+  const images = [
+    ...(presentation.retainedImage ? [presentation.retainedImage] : []),
+    ...(!presentation.retainedImage || presentation.status !== 'failed'
+      ? [{ src: presentation.src, key: presentation.imageKey! }] : []),
+  ];
+  const style = geometry ? {
+    width: `min(90vw, ${geometry.maxWidth}px, max(0px, calc((100vh - 104px) * ${geometry.ratio})))`,
+    aspectRatio: String(geometry.ratio),
+  } : undefined;
+  return (
+    <div className="image-overlay__frame" data-progressive-frame={geometry ? true : undefined} style={style}>
+      {images.map(candidate => {
+        const current = candidate.key === presentation.imageKey;
+        const pending = current && !!presentation.retainedImage;
+        return (
+          <img
+            key={candidate.key}
+            ref={pending ? undefined : visibleRef}
+            src={candidate.src}
+            alt={pending ? '' : image.alt}
+            aria-hidden={pending || undefined}
+            className="image-overlay__img"
+            data-quality-pending={pending || undefined}
+            onLoad={current ? event => {
+              const element = event.currentTarget;
+              // Fit the viewer once from the first image's aspect ratio and
+              // canonical limit. Do not size it again on quality promotion.
+              if (progressive && !geometry && !pending && element.naturalWidth > 0 && element.naturalHeight > 0) {
+                const canonicalWidth = unsplashDisplayMaxWidth(source) ?? element.naturalWidth;
+                setGeometry({
+                  ratio: element.naturalWidth / element.naturalHeight,
+                  maxWidth: element.naturalWidth < UNSPLASH_REGULAR_WIDTH ? element.naturalWidth : canonicalWidth,
+                });
+              }
+              presentation.onLoad(element);
+            } : undefined}
+            onError={current ? presentation.onError : undefined}
+          />
+        );
+      })}
+    </div>
   );
 }

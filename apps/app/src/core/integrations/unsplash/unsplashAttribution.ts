@@ -62,6 +62,11 @@ function widthVariant(source: string): { url: URL; width: number } | null {
 
 export const UNSPLASH_REGULAR_WIDTH = 1080;
 
+/** Requested intrinsic-width limit for eligible display variants. */
+export function unsplashDisplayMaxWidth(source: string): number | null {
+  return widthVariant(source)?.width ?? null;
+}
+
 function resizeVariant(variant: { url: URL; width: number }, width: number): string {
   variant.url.searchParams.set('w', String(width));
   return variant.url.toString();

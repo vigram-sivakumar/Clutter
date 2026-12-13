@@ -12,6 +12,19 @@
   position: relative;
   display: block;
 }
+/* Once the first eligible remote image establishes its aspect ratio,
+   both quality variants share one viewport-fitted slot. Pending pixels
+   contribute neither dimensions nor input to that slot. */
+.image-overlay__frame[data-progressive-frame] > .image-overlay__img {
+  width: 100%;
+  height: 100%;
+}
+.image-overlay__img[data-quality-pending] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 /* Sizing only — Overlay.css's own .overlay__content is deliberately
    unopinionated (no default width/padding), so this is the only CSS this
    lightbox needs beyond what Overlay/Dialog already provide. */

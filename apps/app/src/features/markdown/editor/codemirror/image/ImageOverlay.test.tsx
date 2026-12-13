@@ -522,3 +522,55 @@ describe('ImageOverlay — remote image actions', () => {
     expect(screen.queryByText('Save to vault')).not.toBeInTheDocument();
   });
 });
+
+describe('ImageOverlay progressive display', () => {
+  const remote = {
+    url: 'https://images.unsplash.com/photo-a?ixid=1&w=4800',
+    alt: 'Mountain',
+  };
+
+  async function startUpgrade() {
+    const regular = screen.getByAltText('Mountain') as HTMLImageElement;
+    expect(regular).toHaveAttribute('src', remote.url.replace('4800', '1080'));
+    Object.defineProperties(regular, {
+      naturalWidth: { value: 1080 }, naturalHeight: { value: 720 },
+      clientWidth: { value: 1500 }, clientHeight: { value: 1000 },
+    });
+    fireEvent.load(regular);
+    await waitFor(() => expect(document.querySelector('img[data-quality-pending]')).not.toBeNull());
+    const candidate = document.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(candidate).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByAltText('Mountain')).toBe(regular);
+    return { regular, candidate, frame: regular.parentElement! };
+  }
+
+  it.each([true, false])('keeps fitted geometry and visible pixels during a quality request (success=%s)', async success => {
+    render(<ImageOverlay image={remote} onClose={vi.fn()} />);
+    const { regular, candidate, frame } = await startUpgrade();
+    expect(frame).toHaveAttribute('data-progressive-frame', 'true');
+    expect(Number(new URL(candidate.src).searchParams.get('w'))).toBeGreaterThan(1080);
+    const style = frame.getAttribute('style');
+    expect(style).toContain('aspect-ratio');
+    if (success) fireEvent.load(candidate); else fireEvent.error(candidate);
+    await waitFor(() => expect(document.querySelector('img[data-quality-pending]')).toBeNull());
+    expect(screen.getByAltText('Mountain')).toBe(success ? candidate : regular);
+    expect(frame.getAttribute('style')).toBe(style);
+    expect(screen.getByAltText('Mountain').parentElement).toBe(frame);
+  });
+
+  it('uses canonical URL for actions and does not retain an old picture across navigation', async () => {
+    const onCopyLink = vi.fn();
+    const actions = { onSaveToVault: vi.fn(), onOpenInBrowser: vi.fn(), onCopyLink, onDownload: vi.fn() };
+    const { rerender } = render(<ImageOverlay image={remote} onClose={vi.fn()} remoteImageActions={actions} />);
+    const { candidate } = await startUpgrade();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByText('Copy URL'));
+    expect(onCopyLink).toHaveBeenCalledWith(remote.url);
+    rerender(<ImageOverlay image={externalImage} onClose={vi.fn()} />);
+    expect(screen.getByAltText('External image')).toHaveAttribute('src', externalImage.url);
+    expect(screen.queryByAltText('Mountain')).toBeNull();
+    expect(document.querySelector('img[data-quality-pending]')).toBeNull();
+    fireEvent.load(candidate);
+    expect(screen.getByAltText('External image')).toHaveAttribute('src', externalImage.url);
+  });
+});

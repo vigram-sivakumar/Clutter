@@ -7,6 +7,7 @@ import {
   parseUnsplashPhotoId,
   unsplashCoverUrl,
   unsplashInitialDisplayUrl,
+  unsplashDisplayMaxWidth,
   unsplashDisplayUpgradeUrl,
   withUnsplashReferral,
 } from './unsplashAttribution';
@@ -145,6 +146,13 @@ describe('Unsplash display-only resolution policy', () => {
     expect(unsplashInitialDisplayUrl(canonical)).toBe(regular);
     expect(unsplashInitialDisplayUrl(regular)).toBe(regular);
     expect(unsplashInitialDisplayUrl(canonical.replace('4800', '400'))).toBe(canonical.replace('4800', '400'));
+  });
+
+  it('uses the canonical width as the viewer fitting limit only for eligible variants', () => {
+    expect(unsplashDisplayMaxWidth(canonical)).toBe(4800);
+    expect(unsplashDisplayMaxWidth(regular)).toBe(1080);
+    expect(unsplashDisplayMaxWidth(canonical + '&s=sig')).toBeNull();
+    expect(unsplashDisplayMaxWidth('https://example.com/a?w=4800')).toBeNull();
   });
 
   it('uses the compact thumb variant only when requested and never enlarges a smaller canonical source', () => {
