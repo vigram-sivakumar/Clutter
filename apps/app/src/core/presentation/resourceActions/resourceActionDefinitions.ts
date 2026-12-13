@@ -296,9 +296,10 @@ function whenExecutable(id: string) {
  * Only executable actions belong to this surface; the occurrence reference action
  * copies the stored path or URL rather than offering a resource-path submenu. */
 export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
-  [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, REVEAL_IN_CLUTTER, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
+  [MOVE_TO, SAVE_TO_VAULT, SET_AS_COVER_IMAGE, REVEAL_IN_CLUTTER, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
     ...definition,
-    availability: whenExecutable(definition.id),
+    availability: context => definition.id === 'move-to' && context.isRemote
+      ? 'hidden' : whenExecutable(definition.id)(context),
   }));
 
 /** Opens the note a line or task lives in (and, where the opener supports it, lands on the exact place). */

@@ -1,13 +1,9 @@
 import type { MutableRefObject } from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
-import { MenuPointAnchor } from '@components/menu/MenuAnchor';
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
-import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
-import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
@@ -48,12 +44,8 @@ export interface PdfEmbedMoreActionsProps {
     resourceId: string,
     format: LocationPathFormat
   ) => void;
-  readonly resourceMoveDestinations?: PickerListItem[];
-  readonly onMoveResource?: (
-    resourceId: string,
-    destinationFolderId: string | null
-  ) => void;
-  readonly onCreateFolder?: (name: string) => Promise<string>;
+  readonly onMove?: () => void;
+  readonly moveSuppressReturnFocusRef?: MutableRefObject<boolean>;
 }
 
 /**
@@ -87,9 +79,7 @@ export interface PdfEmbedMoreActionsProps {
  * `{current: HTMLElement}` bridging `ImageOptionsMenu`'s own `anchor` prop
  * establishes.
  *
- * Move is a continuation of the current request, not of the next menu's
- * props. Retain its resource identity and geometry until the existing picker
- * closes; the editor may clear its single open-menu request immediately.
+ * Move is handed to the root editor's shared block resource continuation.
  */
 export function PdfEmbedMoreActions({
   anchor,
@@ -103,14 +93,13 @@ export function PdfEmbedMoreActions({
   onRevealResourceInFinder,
   onRevealResourceInClutter,
   onCopyResourcePath,
-  resourceMoveDestinations,
-  onMoveResource,
-  onCreateFolder,
+  onMove,
+  moveSuppressReturnFocusRef,
 }: PdfEmbedMoreActionsProps) {
   // Position first (how this embed sits on the page), then — after a divider — the resource's own
   // actions, then Remove. Titled and highlighted like the image embed's menu.
   const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
-  const canMove = resourceMoveDestinations !== undefined && onMoveResource !== undefined;
+  const canMove = onMove !== undefined;
   const resourceActions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
   const resourceItems = buildPdfAssetActionMenu(resourceActions, { canMove });
   const menuItems: OverflowMenuItemConfig[] = [
@@ -125,40 +114,8 @@ export function PdfEmbedMoreActions({
     // product rule this separation enforces.
     ...(onRemoveEmbed ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: positionItems.length + resourceItems.length > 0 }] : []),
   ];
-  // The picker has its own existing open state. Capture only the data that
-  // would otherwise disappear when OverflowMenuBody closes the parent.
-  const pendingMove = useRef<{ resourceId: string; anchor: BlockMenuAnchor } | null>(null);
-  const movePointRef = useRef<HTMLSpanElement>(null);
-  const moveReturnRef = useRef<HTMLElement | null>(null);
-  const suppressReturnFocusRef = useRef(false);
-  const latestMove = useRef(canMove ? onMoveResource : undefined);
-  latestMove.current = canMove ? onMoveResource : undefined;
-  const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations, () => {
-    if (!canMove || !resourceId || !anchor?.current.isConnected) return false;
-    pendingMove.current = { resourceId, anchor };
-    (moveTrigger.triggerRef as MutableRefObject<HTMLButtonElement | null>).current =
-      anchor.current as HTMLButtonElement;
-    moveReturnRef.current = anchor.returnTarget ?? anchor.current;
-    // The picker owns focus now; the closing menu must not compete with it.
-    suppressReturnFocusRef.current = true;
-    return true;
-  });
-  const moveRequest = pendingMove.current;
-
-  function closeMove() {
-    pendingMove.current = null;
-    moveTrigger.close();
-  }
-
-  // Permission can disappear while a picker is open (e.g. archiving the
-  // host note). A delayed Create completion must not revive that request.
-  useLayoutEffect(() => {
-    if (!canMove && moveTrigger.open) {
-      pendingMove.current = null;
-      moveTrigger.close();
-    }
-  }, [canMove, moveTrigger.open, moveTrigger.close]);
-  useLayoutEffect(() => () => { pendingMove.current = null; }, []);
+  const ownSuppressReturnFocusRef = useRef(false);
+  const suppressReturnFocusRef = moveSuppressReturnFocusRef ?? ownSuppressReturnFocusRef;
 
   function handleSelect(id: string) {
     // Embed-level — never needs `resourceId`, since it only ever edits
@@ -178,9 +135,8 @@ export function PdfEmbedMoreActions({
     if (!resourceId) {
       return;
     }
-    moveTrigger.handleSelect(id, (id) =>
-      buildAssetMenuHandlers(resourceActions, resourceId)[id]?.()
-    );
+    if (id === 'move-to') { onMove?.(); return; }
+    buildAssetMenuHandlers(resourceActions, resourceId)[id]?.();
   }
 
   return (
@@ -198,30 +154,6 @@ export function PdfEmbedMoreActions({
           suppressReturnFocusRef={suppressReturnFocusRef as MutableRefObject<boolean>}
         />
       </BlockMenuOverlay>
-      {moveTrigger.open && moveRequest?.anchor.point && (
-        <MenuPointAnchor point={moveRequest.anchor.point} anchorRef={movePointRef} />
-      )}
-      {resourceMoveDestinations !== undefined && (
-        <MoveDestinationPicker
-          anchorRef={moveRequest?.anchor.point ? movePointRef : moveTrigger.triggerRef}
-          returnFocusRef={moveReturnRef}
-          open={moveTrigger.open && moveRequest !== null && canMove}
-          onClose={closeMove}
-          items={resourceMoveDestinations}
-          onSelect={(destinationFolderId) => {
-            // A cancelled or replaced picker (including an async Create)
-            // cannot act on either an old request or a newer menu's resource.
-            if (!moveRequest || pendingMove.current !== moveRequest) return;
-            closeMove();
-            if (moveRequest.anchor.current.isConnected) {
-              latestMove.current?.(moveRequest.resourceId, destinationFolderId);
-            }
-          }}
-          onCreateFolder={onCreateFolder}
-          side="bottom"
-          alignment={moveRequest?.anchor.point ? 'start' : 'end'}
-        />
-      )}
     </>
   );
 }

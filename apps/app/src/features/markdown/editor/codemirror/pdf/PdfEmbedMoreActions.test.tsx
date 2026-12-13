@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { PdfEmbedMoreActions, type PdfEmbedMoreActionsProps } from './PdfEmbedMoreActions';
+import { PdfEmbedMoreActions } from './PdfEmbedMoreActions';
+import { ImageOptionsMenu } from '../image/ImageOptionsMenu';
+import { useBlockResourceMove } from '../mediaPresentation/useBlockResourceMove';
 import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 
@@ -19,8 +21,13 @@ afterEach(cleanup);
 
 const destinations: PickerListItem[] = [{ id: 'target', title: 'Target', level: 0, parentId: null }];
 
-function Harness({ onMoveResource, onCreateFolder }: Pick<PdfEmbedMoreActionsProps, 'onMoveResource' | 'onCreateFolder'>) {
+function Harness({ onMoveResource, onCreateFolder }: {
+  onMoveResource?: (id: string, destination: string | null) => void;
+  onCreateFolder?: (name: string) => Promise<string>;
+}) {
   const [request, setRequest] = useState<{ resourceId: string; anchor: BlockMenuAnchor } | null>(null);
+  const move = useBlockResourceMove({ anchor: request?.anchor ?? null, resourceId: request?.resourceId ?? null,
+    destinations, onMoveResource, onCreateFolder });
   return (
     <>
       {['first', 'second'].map(resourceId => (
@@ -28,9 +35,14 @@ function Harness({ onMoveResource, onCreateFolder }: Pick<PdfEmbedMoreActionsPro
           {resourceId}
         </button>
       ))}
-      <PdfEmbedMoreActions anchor={request?.anchor ?? null} resourceId={request?.resourceId ?? null}
-        onClose={() => setRequest(null)} resourceMoveDestinations={destinations}
-        onMoveResource={onMoveResource} onCreateFolder={onCreateFolder} />
+      <PdfEmbedMoreActions anchor={request?.resourceId === 'first' ? request.anchor : null} resourceId={request?.resourceId === 'first' ? request.resourceId : null}
+        onClose={() => setRequest(null)} onMove={move.onMove} moveSuppressReturnFocusRef={move.suppressReturnFocusRef} />
+      <ImageOptionsMenu anchor={request?.resourceId === 'second' ? request.anchor : null}
+        currentMode="fit" currentAlignment="left" isRemoteReference={false}
+        onClose={() => setRequest(null)} onSelectMode={() => {}} onSelectAlignment={() => {}}
+        onCopyLink={() => {}} onDownload={() => {}} onRemove={() => {}}
+        onMove={move.onMove} moveSuppressReturnFocusRef={move.suppressReturnFocusRef} />
+      {move.picker}
     </>
   );
 }
@@ -41,7 +53,7 @@ function openMove(resourceId: string) {
   return screen.getByPlaceholderText('Search folders');
 }
 
-describe('PDF Move continuation', () => {
+describe('Shared PDF and image Move continuation', () => {
   it('ignores delayed Create completion after cancellation without closing or retargeting a newer picker', async () => {
     let complete!: (id: string) => void;
     const creation = new Promise<string>(resolve => { complete = resolve; });

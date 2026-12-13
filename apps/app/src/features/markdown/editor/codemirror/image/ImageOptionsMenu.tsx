@@ -1,6 +1,6 @@
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { OverflowMenuBody, type OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { useRef } from 'react';
+import { useRef, type MutableRefObject } from 'react';
 import type { SystemIcon } from '@shared/icon';
 import { buildInlineImageFileMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
@@ -23,6 +23,8 @@ export interface ImageOptionsMenuProps {
   /** True when copying the original URL rather than a stored local path. */
   readonly isRemoteReference: boolean;
   readonly onCopyLink: () => void;
+  readonly onMove?: () => void;
+  readonly moveSuppressReturnFocusRef?: MutableRefObject<boolean>;
   readonly onRevealInFinder?: () => void;
   readonly onRevealInClutter?: () => void;
   /** Original raster data, not its reference. Omitted without a clipboard capability. */
@@ -71,10 +73,12 @@ const MODE_ITEMS: ReadonlyArray<{
  * use the same definitions as asset/viewer menus. */
 export function ImageOptionsMenu({
   anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment,
-  isRemoteReference, onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder, onRevealInClutter,
+  isRemoteReference, onMove, moveSuppressReturnFocusRef, onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder, onRevealInClutter,
 }: ImageOptionsMenuProps) {
-  const suppressReturnFocusRef = useRef(false);
+  const ownSuppressReturnFocusRef = useRef(false);
+  const suppressReturnFocusRef = moveSuppressReturnFocusRef ?? ownSuppressReturnFocusRef;
   const handlers: ResourceActionHandlers = {
+    'move-to': isRemoteReference ? undefined : onMove,
     'copy-link': onCopyLink,
     'reveal-in-clutter': onRevealInClutter,
     'reveal-in-finder': onRevealInFinder,

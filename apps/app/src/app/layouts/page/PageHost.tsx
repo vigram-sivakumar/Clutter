@@ -880,6 +880,28 @@ export function PageHost({
   // MarkdownEditor.tsx's own ImageOverlay More Actions gate: whether a
   // clicked image resolves to a local VaultResource at all.
   const resolveImageResource = createImageResourceResolver(vault);
+  // The Assets library is lazy; an attachment can exist before its root.
+  // The virtual destination is presentation only and never enters the Gate.
+  const missingAssetsDestination = '__embed-assets-root__';
+  const resourceMoveDestinations = buildMoveDestinationItems(application.membershipSelector, undefined, 'assets');
+  if (!application.membershipSelector.getAssetsStorageFolder()) {
+    const { label, icon } = getSystemLocationPresentation('assets');
+    resourceMoveDestinations.unshift({ id: missingAssetsDestination, title: label, icon, isRoot: true, level: 0, parentId: null });
+  }
+  const canMoveResource = (id: string) => {
+    const resource = vault.getResource(id);
+    return !!resource && !vault.isResourceEffectivelyArchived(resource);
+  };
+  const moveEmbedResource = (id: string, destinationId: string | null) => {
+    if (!canMoveResource(id) || destinationId === null) return;
+    void (async () => {
+      const destination = destinationId === missingAssetsDestination
+        ? (await application.resourceOperations.ensureAssetsStorageFolder()).id : destinationId;
+      if (canMoveResource(id)) await application.resourceOperations.moveResource(id, destination);
+    })().catch((error: unknown) => reportMoveFailure(toast, 'file', error));
+  };
+  const createEmbedMoveFolder = createFolderInZone(application.folderOperations, application.membershipSelector, 'assets') ??
+    (async (name: string) => application.folderOperations.create(name, (await application.resourceOperations.ensureAssetsStorageFolder()).id));
   // ImageOverlay's own More Actions dispatch (MarkdownEditor.tsx) — the
   // exact same operations/helpers Sidebar.Notes.tsx's own resource row menu
   // already dispatches through (ResourceOperations.archiveResource/
@@ -3452,21 +3474,10 @@ export function PageHost({
                 canRevealInClutter={canRevealInClutter}
                 onRevealInClutter={onRequestClutterReveal}
                 onCopyResourcePath={copyResourcePath}
-                resourceMoveDestinations={buildMoveDestinationItems(
-                  application.membershipSelector,
-                  undefined,
-                  'assets'
-                )}
-                onMoveResource={(id, destinationFolderId) =>
-                  void application.resourceOperations
-                    .moveResource(id, destinationFolderId)
-                    .catch(() => undefined)
-                }
-                onCreateFolder={createFolderInZone(
-                  application.folderOperations,
-                  application.membershipSelector,
-                  'assets'
-                )}
+                resourceMoveDestinations={resourceMoveDestinations}
+                canMoveResource={canMoveResource}
+                onMoveResource={moveEmbedResource}
+                onCreateFolder={createEmbedMoveFolder}
               />
             </MarkdownBody>
             {/* After the editor: effects run in tree order, and the body must go into an editor that has already been built. */}
@@ -3823,32 +3834,10 @@ export function PageHost({
                 onCopyResourcePath={
                   isPageReadOnly ? undefined : copyResourcePath
                 }
-                resourceMoveDestinations={
-                  isPageReadOnly
-                    ? undefined
-                    : buildMoveDestinationItems(
-                        application.membershipSelector,
-                        undefined,
-                        'assets'
-                      )
-                }
-                onMoveResource={
-                  isPageReadOnly
-                    ? undefined
-                    : (id, destinationFolderId) =>
-                        void application.resourceOperations
-                          .moveResource(id, destinationFolderId)
-                          .catch(() => undefined)
-                }
-                onCreateFolder={
-                  isPageReadOnly
-                    ? undefined
-                    : createFolderInZone(
-                        application.folderOperations,
-                        application.membershipSelector,
-                        'assets'
-                      )
-                }
+                resourceMoveDestinations={isPageReadOnly ? undefined : resourceMoveDestinations}
+                canMoveResource={canMoveResource}
+                onMoveResource={isPageReadOnly ? undefined : moveEmbedResource}
+                onCreateFolder={isPageReadOnly ? undefined : createEmbedMoveFolder}
               />
             </MarkdownBody>
             <PageReferences

@@ -312,6 +312,8 @@ describe('asset menu', () => {
     const remote = buildInlineImageFileMenu(['copy-link'], true);
     expect(local).toEqual([{ id: 'copy-link', label: 'Copy path', icon: 'link' }]);
     expect(remote).toEqual([{ id: 'copy-link', label: 'Copy URL', icon: 'link' }]);
+    expect(ids(buildInlineImageFileMenu(['move-to', 'copy-link'], false))).toEqual(['move-to', 'copy-link']);
+    expect(ids(buildInlineImageFileMenu(['move-to', 'copy-link'], true))).toEqual(['copy-link']);
     expect(ids(asset({ assetKind: 'image' }, 'overlay'))).not.toContain('copy-image');
     expect(ids(asset({ assetKind: 'image', executable: ['copy-image'] }, 'overlay'))).toContain('copy-image');
     expect(ids(asset({ assetKind: 'pdf', executable: ['copy-image'] }, 'overlay'))).not.toContain('copy-image');

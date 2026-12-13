@@ -50,6 +50,7 @@ import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemoval
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
 import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
+import { useBlockResourceMove } from './codemirror/mediaPresentation/useBlockResourceMove';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './codemirror/image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick, OpenPdfMenuParams } from './codemirror/pdf/PdfEmbedWidget';
 import { PdfEmbedMoreActions } from './codemirror/pdf/PdfEmbedMoreActions';
@@ -260,6 +261,7 @@ export const MarkdownEditor = forwardRef<
     onRevealInClutter,
     onCopyResourcePath,
     resourceMoveDestinations,
+    canMoveResource,
     onMoveResource,
     onCreateFolder,
   },
@@ -999,14 +1001,18 @@ export const MarkdownEditor = forwardRef<
   };
 
   const imageMenuResource = imageMenu ? resolveImageResource?.(imageMenu.copyUrl ?? imageMenu.url) : undefined;
-  const revealImageLocation = (action: (id: string) => void) => {
+  const liveImageMenuResource = () => {
     const view = viewRef.current;
     if (!imageMenu || !view || view.state.readOnly || view.composing) return;
     const source = liveMediaActionSource(view, imageMenu.anchor.current);
     if (!source || !source.widget.matches('.cm-image-container') ||
         source.from !== imageMenu.pos || source.to !== imageMenu.to) return;
     const resource = resolveImageResourceRef.current?.(imageMenu.copyUrl ?? imageMenu.url);
-    if (resource && resource.resourceId === imageMenuResource?.resourceId) action(resource.resourceId);
+    return resource?.resourceId === imageMenuResource?.resourceId ? resource : undefined;
+  };
+  const revealImageLocation = (action: (id: string) => void) => {
+    const resource = liveImageMenuResource();
+    if (resource) action(resource.resourceId);
   };
 
   const revealNoteLocation = (action: (id: string) => void) => {
@@ -1020,14 +1026,27 @@ export const MarkdownEditor = forwardRef<
 
   const canRevealLocation = (kind: 'page' | 'resource', id: string | undefined) =>
     !!id && !!onRevealInClutter && !!canRevealInClutter?.({ kind, id });
-  const revealPdfInClutter = (id: string) => {
+  const isLivePdfMenuResource = (id: string) => {
     const view = viewRef.current;
-    if (!pdfMenu || !view || view.state.readOnly || view.composing || pdfMenu.resourceId !== id) return;
+    if (!pdfMenu || !view || view.state.readOnly || view.composing || pdfMenu.resourceId !== id) return false;
     const source = liveMediaActionSource(view, pdfMenu.anchor.current);
-    if (!source || !source.widget.matches('.cm-pdf-embed-container') ||
-        source.from !== pdfMenu.pos || source.to !== pdfMenu.to) return;
-    onRevealInClutter?.({ kind: 'resource', id });
+    return !!source && source.widget.matches('.cm-pdf-embed-container') &&
+      source.from === pdfMenu.pos && source.to === pdfMenu.to;
   };
+  const revealPdfInClutter = (id: string) => {
+    if (isLivePdfMenuResource(id)) onRevealInClutter?.({ kind: 'resource', id });
+  };
+  const moveResourceId = pdfMenu?.resourceId ?? (imageMenu?.copyUrl !== undefined ? imageMenuResource?.resourceId : undefined) ?? null;
+  const blockMove = useBlockResourceMove({
+    anchor: pdfMenu?.anchor ?? imageMenu?.anchor ?? null,
+    resourceId: moveResourceId,
+    destinations: resourceMoveDestinations,
+    onMoveResource, onCreateFolder,
+    canMoveResource: id => !readOnlyRef.current && !!viewRef.current && !viewRef.current.state.readOnly &&
+      !viewRef.current.composing && (canMoveResource?.(id) ?? true),
+    canStart: () => blockMenuRef.current === blockMenu && moveResourceId !== null &&
+      (pdfMenu ? isLivePdfMenuResource(moveResourceId) : liveImageMenuResource()?.resourceId === moveResourceId),
+  });
 
   const handleCopyImageLink = () => {
     if (!imageMenu) {
@@ -1833,6 +1852,8 @@ export const MarkdownEditor = forwardRef<
         onSelectAlignment={handleSelectImageAlignment}
         isRemoteReference={imageMenu?.copyUrl === undefined}
         onCopyLink={handleCopyImageLink}
+        onMove={imageMenu ? blockMove.onMove : undefined}
+        moveSuppressReturnFocusRef={blockMove.suppressReturnFocusRef}
         onRevealInFinder={imageMenuResource && onRevealResourceInFinder ? () => revealImageLocation(onRevealResourceInFinder) : undefined}
         onRevealInClutter={canRevealLocation('resource', imageMenuResource?.resourceId)
           ? () => revealImageLocation(id => onRevealInClutter?.({ kind: 'resource', id })) : undefined}
@@ -1854,10 +1875,10 @@ export const MarkdownEditor = forwardRef<
         onRevealResourceInFinder={onRevealResourceInFinder}
         onRevealResourceInClutter={canRevealLocation('resource', pdfMenu?.resourceId) ? revealPdfInClutter : undefined}
         onCopyResourcePath={onCopyResourcePath}
-        resourceMoveDestinations={resourceMoveDestinations}
-        onMoveResource={onMoveResource}
-        onCreateFolder={onCreateFolder}
+        onMove={pdfMenu ? blockMove.onMove : undefined}
+        moveSuppressReturnFocusRef={blockMove.suppressReturnFocusRef}
       />
+      {blockMove.picker}
       <NoteEmbedMoreActions
         anchor={noteEmbedMenu?.anchor ?? null}
         onClose={closeNoteEmbedMenu}

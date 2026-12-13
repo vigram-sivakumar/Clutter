@@ -378,6 +378,8 @@ export interface MarkdownEditorProps {
     format: LocationPathFormat
   ) => void;
   readonly resourceMoveDestinations?: PickerListItem[];
+  /** Live resource capability, separate from the editor's own editability. */
+  readonly canMoveResource?: (resourceId: string) => boolean;
   readonly onMoveResource?: (
     resourceId: string,
     destinationFolderId: string | null

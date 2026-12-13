@@ -16,6 +16,7 @@ import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSy
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
+import { FrontmatterSerializer } from '@core/vault/ingest/FrontmatterSerializer';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { Page } from '@core/vault/models/Page';
@@ -109,7 +110,7 @@ function vaultImage(cover: string): VaultResource {
   return { id: `resource-${cover}`, kind: 'image', name: cover.slice(cover.lastIndexOf('/') + 1), path: `${ROOT}/${cover}`, parentId: null };
 }
 
-function makeApplication(pages: Page[], resources: VaultResource[] = []): Application {
+function makeApplication(pages: Page[], resources: VaultResource[] = [], fileSystem = new InMemoryVaultFileSystem()): Application {
   const vault = new Vault(
     ROOT,
     pages,
@@ -122,7 +123,7 @@ function makeApplication(pages: Page[], resources: VaultResource[] = []): Applic
     new Map(),
     resources
   );
-  const application = new Application(vault, new InMemoryVaultFileSystem());
+  const application = new Application(vault, fileSystem);
   // bootstrap() sets this in the app; a vault-local reference resolves against it.
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
@@ -284,6 +285,56 @@ describe('PageHost: cover image file actions', () => {
 
     expect(downloadResource).toHaveBeenCalledWith('/vault/Assets/photos/mountain.png', 'mountain.png');
     expect(downloadRemoteImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('PageHost: inline image Move to', () => {
+  it.each(['button', 'pointer'] as const)('promotes an attachment to a lazy Assets library from the %s menu', async trigger => {
+    const resource = vaultImage('Attachments/mountain.png');
+    const page = buildNoteWithBody('Before\n\n![[Attachments/mountain.png]]\n\nAfter');
+    const fileSystem = new InMemoryVaultFileSystem();
+    await fileSystem.createDirectory(ROOT + '/Attachments');
+    fileSystem.seedFile(resource.path, 'image-bytes');
+    fileSystem.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
+    const application = makeApplication([page], [resource], fileSystem);
+    await application.pageOperations.open(page.id);
+    render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
+    await flush();
+    const openMenu = () => {
+      const card = document.querySelector<HTMLElement>('.cm-image-container')!;
+      expect(card).not.toBeNull();
+      if (trigger === 'pointer') fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+      else {
+        const button = card.querySelector('[aria-label="Image size options"]')!;
+        fireEvent.mouseDown(button);
+        fireEvent.click(button);
+      }
+    };
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: 'Reveal in Clutter' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+    expect(screen.getByPlaceholderText('Search folders')).toBeInTheDocument();
+    expect(await fileSystem.exists(ROOT + '/Assets')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(await fileSystem.exists(ROOT + '/Assets')).toBe(false);
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+    fireEvent.click(screen.getByText('Assets', { selector: '.picker-list__title' }));
+    await waitFor(() => expect(application.vault.getResource(resource.id)?.path).toBe(ROOT + '/Assets/mountain.png'));
+    await waitFor(async () => expect(await fileSystem.readFile(page.path)).toContain('![[Assets/mountain.png]]'));
+    expect(await fileSystem.exists(resource.path)).toBe(false);
+    expect(application.membershipSelector.getAssetLibrary().some(asset => asset.id === resource.id)).toBe(true);
+  });
+
+  it('does not offer Move to for a remote image', async () => {
+    const page = buildNoteWithBody('![Mountain](https://example.com/mountain.png)');
+    const application = makeApplication([page]);
+    await application.pageOperations.open(page.id);
+    render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
+    await flush();
+    fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
+    expect(screen.getByRole('menuitem', { name: 'Copy URL' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Move to…' })).toBeNull();
   });
 });
 
