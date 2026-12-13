@@ -144,7 +144,6 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
 
     fireEvent.click(screen.getByText('photo'));
     fireEvent.click(viewerMoreActions());
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
 
     expect(screen.getByText('Move to…')).toBeInTheDocument();
     expect(screen.getByText('Reveal in Finder')).toBeInTheDocument();
@@ -189,7 +188,6 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
 
     fireEvent.click(screen.getByText('photo'));
     fireEvent.click(viewerMoreActions());
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     fireEvent.click(screen.getByText('Move to archive'));
 
     expect(archiveSpy).toHaveBeenCalledWith('resource-1');
@@ -242,7 +240,6 @@ describe('Sidebar: opening a local resource pdf shows PdfOverlay, not ImageOverl
     expect(moreActions).toBeInTheDocument();
 
     fireEvent.click(moreActions);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(screen.getByText('Move to…')).toBeInTheDocument();
     expect(screen.getByText('Reveal in Finder')).toBeInTheDocument();
     expect(screen.getByText('Copy path')).toBeInTheDocument();

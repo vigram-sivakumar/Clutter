@@ -287,13 +287,14 @@ export function AppLayout({
   // while ImageOverlay's own `image.resourceId` gate already covers image.
   function openVaultResourceOverlay(
     resource: VaultResource,
-    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly canAccessLockedMedia?: () => boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly fromEmbed?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ): void {
     const actionsEnabled = !options?.archived && !options?.viewOnly;
     switch (resource.kind) {
       case 'image':
         setResourceOverlay({
           kind: 'image',
+          fromEmbed: options?.fromEmbed,
           image: {
             url: application.resolveResourceImageUrl(resource.path),
             alt: getResourceDisplayName(resource),
@@ -307,7 +308,7 @@ export function AppLayout({
         });
         return;
       case 'pdf':
-        setResourceOverlay({ kind: 'pdf', resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly, canAccessLockedMedia: options?.viewOnly ? options.canAccessLockedMedia : undefined });
+        setResourceOverlay({ kind: 'pdf', fromEmbed: options?.fromEmbed, resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly, canAccessLockedMedia: options?.viewOnly ? options.canAccessLockedMedia : undefined });
         return;
     }
   }
@@ -320,10 +321,11 @@ export function AppLayout({
   // Markdown image URL, which has no VaultResource to synthesize.
   function openImageOverlay(
     image: ImageOverlayImage,
-    options?: { readonly onSetCoverImage?: (reference: string) => void; readonly actionsEnabled?: boolean; readonly canAccessLockedMedia?: () => boolean }
+    options?: { readonly onSetCoverImage?: (reference: string) => void; readonly actionsEnabled?: boolean; readonly fromEmbed?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ): void {
     setResourceOverlay({
       kind: 'image',
+      fromEmbed: options?.fromEmbed,
       image,
       onSetCoverImage: options?.onSetCoverImage,
       actionsEnabled: options?.actionsEnabled,
@@ -679,7 +681,7 @@ export function AppLayout({
         image={openImage?.image ?? null}
         safeOnly={openImage?.safeActionsEnabled}
         onClose={closeResourceOverlay}
-        onArchiveResource={openImage?.actionsEnabled ? (id) => {
+        onArchiveResource={openImage?.actionsEnabled && !resourceOverlay?.fromEmbed ? (id) => {
           closeResourceOverlay();
           void archiveResourceWithUndo({ vault: application.vault, resourceOperations: application.resourceOperations, toast }, id);
         } : undefined}
@@ -766,7 +768,7 @@ export function AppLayout({
         }
         resolveResourceUrl={(path) => application.resolveResourceImageUrl(path)}
         onArchiveResource={
-          openPdf?.actionsEnabled
+          openPdf?.actionsEnabled && !resourceOverlay?.fromEmbed
             ? (id) => {
                 closeResourceOverlay();
                 void archiveResourceWithUndo({ vault: application.vault, resourceOperations: application.resourceOperations, toast }, id);

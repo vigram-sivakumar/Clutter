@@ -512,6 +512,32 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
 
     expect(document.querySelector('.image-overlay')).not.toBeNull();
     expect(overlayActions()).not.toBeNull();
+    fireEvent.click(overlayActions()!);
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(labels).not.toContain('Move to archive');
+    expect(labels).not.toContain('Remove');
+    expect(labels).toContain('Download');
+  });
+
+  it('does not offer asset archive when opening a local image from its editable embed', async () => {
+    const built = buildPage(`${ROOT}/Note.md`, 'note-1', {});
+    const resource: VaultResource = { id: 'image-1', name: 'hero.png', kind: 'image', path: `${ROOT}/hero.png`, parentId: null };
+    const page = { ...built, source: { markdown: '![[hero.png]]' } } as Page;
+    const application = makeApplication([page], [], [resource]);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const button = document.querySelector<HTMLButtonElement>('button.cm-image-button')!;
+    expect(button).not.toBeNull();
+    fireEvent.doubleClick(button);
+    await flush();
+    expect(overlayActions()).not.toBeNull();
+    fireEvent.click(overlayActions()!);
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(labels).toContain('Download');
+    expect(labels).not.toContain('Move to archive');
+    expect(labels).not.toContain('Remove');
+    expect(application.vault.getResource(resource.id)).toEqual(resource);
   });
 
   it.each([
@@ -532,11 +558,7 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(controls.dataset.lockedMediaMenu).toBe(String(expected));
     const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
     const assertMenu = () => {
-      expect(labels()).toEqual(expected ? ['Copy image', 'File'] : []);
-      if (expected) {
-        fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'File')!);
-        expect(labels()).toEqual(['Copy URL', 'Download']);
-      }
+      expect(labels()).toEqual(expected ? ['Copy image', 'Copy URL', 'Download'] : []);
     };
     fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
     assertMenu();
@@ -570,10 +592,8 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
       if (trigger === 'button') fireEvent.click(controls.querySelector('button[aria-label="More actions"]')!);
       else fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
       if (status === 'active') {
-        expect(labels()).toEqual(['Copy image', 'File']);
-        fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'File')!);
-        expect(labels()).toEqual(expect.arrayContaining(['Reveal in Finder', 'Copy path', 'Download']));
-        expect(labels().filter(label => label !== 'Reveal in Clutter')).toEqual(['Reveal in Finder', 'Copy path', 'Download']);
+        expect(labels()).toEqual(expect.arrayContaining(['Copy image', 'Reveal in Finder', 'Copy path', 'Download']));
+        expect(labels().filter(label => label !== 'Reveal in Clutter')).toEqual(['Copy image', 'Reveal in Finder', 'Copy path', 'Download']);
       } else expect(labels()).toEqual([]);
       fireEvent.keyDown(document, { key: 'Escape' });
     }
@@ -586,9 +606,7 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(overlayActions()).not.toBeNull();
     fireEvent.click(overlayActions()!);
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
-    expect(labels).toEqual(['Copy image', 'File']);
-    fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'File')!);
-    expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['Open in browser', 'Copy URL', 'Download']);
+    expect(labels).toEqual(['Copy image', 'Open in browser', 'Copy URL', 'Download']);
   });
 
   it('an archived and locked note remains view-only', async () => {

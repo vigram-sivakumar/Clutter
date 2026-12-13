@@ -8,7 +8,7 @@ import { MoveDestinationPicker } from '@components/move-destination-picker/MoveD
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
-import { buildMenuFromDefinitions, buildResourceActionMenu, compactMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMenuFromDefinitions, buildResourceActionMenu, buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import '@components/button/ButtonGroup.css';
 import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
 import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
@@ -172,12 +172,15 @@ export function ImageOverlayMoreActions({
     canRevealInClutter: Boolean(onRevealResourceInClutter),
     safeOnly,
   });
-  const menuItems = archived ? admittedItems : compactMediaActionMenu(admittedItems);
+  const menuItems = archived ? admittedItems : buildMediaActionMenu(
+    admittedItems.filter(item => item.id !== 'archive' || !!onArchiveResource),
+  );
   const [open, setOpen] = useState(false);
   const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
   const suppressReturnFocusRef = useRef(false);
 
   function handleSelect(id: string) {
+    if (id === 'archive' && !onArchiveResource) return;
     if (safeOnly && !admittedItems.some(item => !item.disabled && (item.id === id || item.submenu?.some(leaf => leaf.id === id)))) return;
     moveTrigger.handleSelect(id, (id) => {
       if (id === 'copy-image') {

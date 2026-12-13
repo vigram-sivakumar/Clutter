@@ -1154,12 +1154,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     ) ?? null;
   }
 
-  function openFilePanel() {
-    const file = findMenuItem('File');
-    expect(file).not.toBeNull();
-    fireEvent.click(file!);
-  }
-
   it.each(['button', 'pointer'] as const)('returns from a %s menu action without requesting a document scroll', async trigger => {
     const onCopyImage = vi.fn();
     render(<MarkdownEditor pageId="test-page" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} onCopyImage={onCopyImage} />);
@@ -1350,8 +1344,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
   it('Download is always present, unlike the capability-gated Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
-
-    openFilePanel();
     expect(findMenuItem('Download')).not.toBeNull();
   });
 
@@ -1363,7 +1355,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       resolveImageResource={resolveImageResource} onRevealResourceInFinder={onRevealResourceInFinder} />);
     if (trigger === 'button') openSizeMenu();
     else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
-    openFilePanel();
     const item = findMenuItem('Reveal in Finder');
     expect(item).not.toBeNull();
     fireEvent.click(item!);
@@ -1377,7 +1368,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       resolveImageResource={() => ({ resourceId: 'image-id' })}
       canRevealInClutter={() => canReveal} onRevealInClutter={onRevealInClutter} />);
     openSizeMenu();
-    openFilePanel();
     const item = findMenuItem('Reveal in Clutter');
     if (canReveal) {
       expect(item).not.toBeNull();
@@ -1393,7 +1383,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} resolveImageResource={() => undefined}
       onRevealResourceInFinder={vi.fn()} />);
     openSizeMenu();
-    openFilePanel();
     expect(findMenuItem('Reveal in Finder')).toBeNull();
   });
 
@@ -1401,7 +1390,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
     expect(findMenuItem('Copy image')).toBeNull();
-    openFilePanel();
     expect(findMenuItem('Copy URL')).not.toBeNull();
   });
 
@@ -1421,7 +1409,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
       const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
       const depth = undoDepth(view.state);
-      openFilePanel();
       const item = findMenuItem(local ? 'Copy path' : 'Copy URL');
       expect(item).not.toBeNull();
       expect(findMenuItem(local ? 'Copy URL' : 'Copy path')).toBeNull();
@@ -1454,8 +1441,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     const onDownloadImage = vi.fn();
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} onDownloadImage={onDownloadImage} />);
     openSizeMenu();
-
-    openFilePanel();
     const item = findMenuItem('Download');
     expect(item).not.toBeNull();
     fireEvent.click(item!);
@@ -1481,8 +1466,6 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       />
     );
     openSizeMenu();
-
-    openFilePanel();
     fireEvent.click(findMenuItem('Download')!);
 
     expect(onDownloadImage).toHaveBeenCalledWith('Assets/image.jpg');
@@ -2255,11 +2238,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
       el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')
     );
     expect(rows.slice(rows.indexOf('Set as cover image') - 1)).toEqual([
-      '---', 'Set as cover image', 'Copy image', 'File', '---', 'Edit source', '---', 'Remove',
-    ]);
-    fireEvent.click(menuItem('File')!);
-    expect(Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent)).toEqual([
-      'Save to vault', 'Copy URL', 'Download',
+      '---', 'Set as cover image', 'Copy image', '---', 'Save to vault', '---', 'Copy URL', 'Download', '---', 'Edit source', '---', 'Remove',
     ]);
     fireEvent.click(menuItem('Save to vault')!);
 
@@ -2272,7 +2251,6 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     render(<MarkdownEditor pageId="test-page" markdown={REMOTE_MD} />);
     openMenu();
 
-    fireEvent.click(menuItem('File')!);
     expect(menuItem('Save to vault')).toBeNull();
     expect(menuItem('Copy URL')).not.toBeNull();
   });
@@ -2292,7 +2270,6 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     );
     openMenu();
 
-    fireEvent.click(menuItem('File')!);
     expect(menuItem('Save to vault')).toBeNull();
     expect(menuItem('Download')).not.toBeNull();
   });

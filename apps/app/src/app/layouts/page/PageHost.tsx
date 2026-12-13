@@ -302,7 +302,7 @@ interface PageHostProps {
    */
   readonly onOpenResource: (
     resource: VaultResource,
-    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly canAccessLockedMedia?: () => boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly fromEmbed?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ) => void;
   /**
    * Opens the shared resource overlay for an image that doesn't necessarily
@@ -326,6 +326,7 @@ interface PageHostProps {
     options?: {
       readonly onSetCoverImage?: (reference: string) => void;
       readonly actionsEnabled?: boolean;
+      readonly fromEmbed?: boolean;
       readonly canAccessLockedMedia?: () => boolean;
     }
   ) => void;
@@ -851,8 +852,8 @@ export function PageHost({
       onOpenResource(
         resource,
         vault.isResourceEffectivelyArchived(resource)
-          ? { archived: true }
-          : undefined
+          ? { archived: true, fromEmbed: true }
+          : { fromEmbed: true }
       );
     }
   };
@@ -3324,7 +3325,7 @@ export function PageHost({
                 presentationRevision={presentationRevision}
                 getTagSuggestions={getTagSuggestions}
                 resolveDate={resolveDate}
-                onOpenImageOverlay={onOpenImageOverlay}
+                onOpenImageOverlay={(image, options) => onOpenImageOverlay(image, { ...options, fromEmbed: true })}
                 onSetCoverImage={onSetCoverImage}
                 onDownloadImage={downloadImageFromEditor}
                 onCopyImage={copyImageFromEditor}
@@ -3460,7 +3461,7 @@ export function PageHost({
     ? (image) =>
         onOpenImageOverlay(
           image,
-          { actionsEnabled: false, canAccessLockedMedia: lockedMediaGrant }
+          { actionsEnabled: false, fromEmbed: true, canAccessLockedMedia: lockedMediaGrant }
         )
     : (image, options) => {
         // An image that resolved to a file now in the Archive (found by where it was archived from) opens to view
@@ -3473,19 +3474,19 @@ export function PageHost({
         if (target && vault.isResourceEffectivelyArchived(target)) {
           onOpenImageOverlay(
             image,
-            { actionsEnabled: false }
+            { actionsEnabled: false, fromEmbed: true }
           );
           return;
         }
 
-        onOpenImageOverlay(image, options);
+        onOpenImageOverlay(image, { ...options, fromEmbed: true });
       };
   // A PDF embed opens its viewer without the file's actions.
   const editorPdfEmbedClick = isPageReadOnly
     ? (path: string): void => {
         const resource = resolveResourceEmbed(vault, path);
         if (resource) {
-          onOpenResource(resource, { viewOnly: true, canAccessLockedMedia: lockedMediaGrant });
+          onOpenResource(resource, { viewOnly: true, fromEmbed: true, canAccessLockedMedia: lockedMediaGrant });
         }
       }
     : onPdfEmbedClick;

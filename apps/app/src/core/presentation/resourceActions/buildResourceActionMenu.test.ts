@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildInlineImageFileMenu, buildMenuFromDefinitions, buildResourceActionMenu } from './buildResourceActionMenu';
+import { buildMediaActionMenu, buildInlineImageFileMenu, buildMenuFromDefinitions, buildResourceActionMenu } from './buildResourceActionMenu';
 import { RESOURCE_ACTIONS } from './resourceActionDefinitions';
 import { RESOURCE_ACTION_SURFACES } from './resourceActionSurfaces';
 import {
@@ -793,5 +793,26 @@ describe('note locking is exclusive to the page topbar', () => {
       const items = ids(buildResourceActionMenu('note', { status: 'active', isLocked: true }, surface));
       for (const id of ['rename', 'change-icon', 'toggle-favorite', 'duplicate']) expect(items).not.toContain(id);
     }
+  });
+});
+
+
+describe('shared media layout', () => {
+  it('keeps move and destructive sections direct and preserves nested path actions', () => {
+    const source = buildResourceActionMenu('asset', {
+      assetKind: 'image', setAsCoverImage: 'enabled', executable: ['copy-image', 'reveal-in-clutter'],
+    }, 'overlay');
+    const menu = buildMediaActionMenu(source, { remove: { id: 'remove-embed', label: 'Remove', variant: 'danger' } });
+    expect(ids(menu)).toEqual(['set-as-cover-image', 'copy-image', 'move-to', 'reveal-in-clutter', 'reveal-in-finder', 'copy-path', 'download', 'archive', 'remove-embed']);
+    expect(dividedIds(menu)).toEqual(['move-to', 'reveal-in-clutter', 'archive', 'remove-embed']);
+    expect(menu.find(item => item.id === 'copy-path')?.submenu).toEqual(source.find(item => item.id === 'copy-path')?.submenu);
+    expect(menu.some(item => item.panel)).toBe(false);
+  });
+
+  it('does not create empty groups or leading dividers when capabilities are absent', () => {
+    const item = { id: 'download', label: 'Download', separatorBefore: true };
+    expect(buildMediaActionMenu([])).toEqual([]);
+    expect(buildMediaActionMenu([item])).toEqual([{ ...item, separatorBefore: false }]);
+    expect(buildMediaActionMenu([{ id: 'move-to', label: 'Move to…' }])).toEqual([{ id: 'move-to', label: 'Move to…', separatorBefore: false }]);
   });
 });

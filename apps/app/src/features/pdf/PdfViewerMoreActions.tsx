@@ -7,7 +7,7 @@ import { useMoveDestinationTrigger } from '@components/move-destination-picker/u
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
-import { compactMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 
 export interface PdfViewerMoreActionsProps {
   readonly resourceId: string;
@@ -65,7 +65,7 @@ export function PdfViewerMoreActions({
   const admittedItems: OverflowMenuItemConfig[] = buildPdfAssetActionMenu(actions, {
     archived, canMove: resourceMoveDestinations !== undefined && onMoveResource !== undefined,
   });
-  const menuItems = archived ? admittedItems : compactMediaActionMenu(admittedItems);
+  const menuItems = archived ? admittedItems : buildMediaActionMenu(admittedItems);
   const [open, setOpen] = useState(false);
   const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
 

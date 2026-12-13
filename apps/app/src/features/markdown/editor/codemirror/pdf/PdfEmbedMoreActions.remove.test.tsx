@@ -111,7 +111,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     const labels = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).map(
       (el) => el.querySelector('.entry__content')?.textContent
     );
-    expect(labels).toEqual(['Position', 'File', 'Edit source', 'Remove']);
+    expect(labels).toEqual(['Position', 'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Edit source', 'Move to archive', 'Remove']);
 
     // The divider sits immediately before Remove. Position and the canonical resource groups
     // retain their independent boundaries.
@@ -119,13 +119,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     const removeIndex = children.findIndex((el) => el.textContent === 'Remove');
     expect(children[removeIndex - 1]?.getAttribute('role')).toBe('separator');
     const rows = children.map((el) => (el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')));
-    expect(rows).toEqual(['PositionLeft', '---', 'File', '---', 'Edit source', '---', 'Remove']);
-    fireEvent.click(findMenuItem('File')!);
-    const fileMenu = document.querySelector('[role="menu"]')!;
-    expect(Array.from(fileMenu.querySelectorAll('[role="menuitem"]')).map(el => el.textContent)).toEqual([
-      'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive',
-    ]);
-    expect(fileMenu.querySelectorAll('[role="separator"]')).toHaveLength(3);
+    expect(rows).toEqual(['PositionLeft', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Edit source', '---', 'Move to archive', '---', 'Remove']);
     fireEvent.click(findMenuItem('Copy path')!);
     expect(document.querySelectorAll('[role="menu"]')).toHaveLength(2);
   });
@@ -207,7 +201,6 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     );
     openMoreActionsMenu();
 
-    fireEvent.click(findMenuItem('File')!);
     fireEvent.click(findMenuItem('Download')!);
 
     expect(onDownloadPdfResource).toHaveBeenCalledWith('resource-1');
@@ -218,7 +211,6 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     render(<MarkdownEditor pageId="test-page" markdown={PDF_MD} resolveEmbedImage={declineImage}
       resolveEmbedPdf={resolvePdf} onDownloadPdfResource={onDownloadPdfResource} />);
     openMoreActionsMenu();
-    fireEvent.click(findMenuItem('File')!);
     const download = findMenuItem('Download')!;
     expect(download).not.toBeNull();
     const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
@@ -240,7 +232,6 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     );
     openMoreActionsMenu();
 
-    fireEvent.click(findMenuItem('File')!);
     fireEvent.click(findMenuItem('Move to archive')!);
 
     expect(onArchiveResource).toHaveBeenCalledWith('resource-1');

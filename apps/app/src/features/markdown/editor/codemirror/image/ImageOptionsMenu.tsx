@@ -2,7 +2,7 @@ import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMe
 import { OverflowMenuBody, type OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { useRef, type MutableRefObject } from 'react';
 import type { SystemIcon } from '@shared/icon';
-import { buildInlineImageFileMenu, compactMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildInlineImageFileMenu, buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
 
 import type { ImageDisplayMode } from './imageUiState';
@@ -101,13 +101,11 @@ export function ImageOptionsMenu({
     } satisfies OverflowMenuItemConfig] : []),
     ...(onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : []),
   ];
-  const actions = compactMediaActionMenu(resourceItems);
-  const items: OverflowMenuItemConfig[] = [
-    ...presentationItems,
-    ...actions.map((item, index) => ({ ...item, separatorBefore: index === 0 && presentationItems.length > 0 })),
-    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: presentationItems.length + actions.length > 0 }] : []),
-    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: presentationItems.length + actions.length > 0 || !!onEditSource }] : []),
-  ];
+  const items = buildMediaActionMenu(resourceItems, {
+    presentation: presentationItems,
+    editSource: onEditSource && editSourceLabel ? editSourceAction(editSourceLabel) : undefined,
+    remove: onRemove ? REMOVE_BLOCK_ACTION : undefined,
+  });
   function handleSelect(id: string) {
     if (id === 'edit-source') { onEditSource?.(); return; }
     const mode = MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode;

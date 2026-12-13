@@ -132,13 +132,14 @@ describe('ImageOverlay', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('opens the exact same Resource menu the Sidebar shows — Move to…, Reveal in Finder, Copy path, Download, Archive, no Rename', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+    it('exposes file actions directly, with Move and Archive separated', () => {
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} onArchiveResource={vi.fn()} />);
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
-      expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['File']);
-      fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+      expect(Array.from(screen.getByRole('menu').children).map(item => item.getAttribute('role') === 'separator' ? '---' : item.textContent)).toEqual([
+        'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Move to archive',
+      ]);
       expect(screen.getByText('Move to…')).toBeInTheDocument();
       expect(screen.getByText('Reveal in Finder')).toBeInTheDocument();
       expect(screen.getByText('Copy path')).toBeInTheDocument();
@@ -167,7 +168,6 @@ describe('ImageOverlay', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
       fireEvent.click(screen.getByText('Reveal in Finder'));
 
       expect(onRevealResourceInFinder).toHaveBeenCalledWith('resource-1');
@@ -184,10 +184,16 @@ describe('ImageOverlay', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
       fireEvent.click(screen.getByText('Download'));
 
       expect(onDownloadResource).toHaveBeenCalledWith('resource-1');
+    });
+
+    it('omits archive when no archive capability is supplied (including embed viewers)', () => {
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.queryByText('Move to archive')).not.toBeInTheDocument();
+      expect(screen.getByText('Download')).toBeInTheDocument();
     });
 
     it('Archive dispatches with the resolved resource id', () => {
@@ -201,7 +207,6 @@ describe('ImageOverlay', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
       fireEvent.click(screen.getByText('Move to archive'));
 
       expect(onArchiveResource).toHaveBeenCalledWith('resource-1');
@@ -218,7 +223,6 @@ describe('ImageOverlay', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
       fireEvent.mouseEnter(screen.getByText('Copy path'));
 
       expect(screen.getByText('From vault')).toBeInTheDocument();
@@ -244,7 +248,6 @@ describe('ImageOverlay', () => {
       trigger.focus();
       fireEvent.keyDown(trigger, { key: 'Enter' });
       fireEvent.click(trigger);
-      fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowRight' });
       const parentMenu = screen.getByRole('menu');
       const owner = screen.getByRole('dialog', { name: 'Hero image' });
       expect(parentMenu.closest('.overlay')?.parentElement).toBe(owner);
@@ -281,7 +284,6 @@ describe('ImageOverlay', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
       const oldPortal = screen.getByRole('menu').closest('.overlay')!;
       fireEvent.click(screen.getByText('Move to…'));
 
@@ -312,13 +314,14 @@ describe('ImageOverlay', () => {
         expect(screen.queryByText('Set as cover image')).not.toBeInTheDocument();
       });
 
-      it('keeps cover and copy image direct while the remaining actions use File', () => {
+      it('keeps cover and copy image direct and gives Move its own section', () => {
         render(
           <ImageOverlay
             image={localImage}
             onClose={vi.fn()}
             onSetCoverImage={vi.fn()}
             onCopyImage={vi.fn()}
+            onArchiveResource={vi.fn()}
           />
         );
 
@@ -329,10 +332,9 @@ describe('ImageOverlay', () => {
           menu.querySelectorAll('[role="menuitem"]')
         ).map((el) => el.textContent);
 
-        expect(labels).toEqual(['Set as cover image', 'Copy image', 'File']);
-        fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
-        expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
-          'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive',
+        expect(labels).toEqual(['Set as cover image', 'Copy image', 'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive']);
+        expect(Array.from(menu.children).map(item => item.getAttribute('role') === 'separator' ? '---' : item.textContent)).toEqual([
+          'Set as cover image', 'Copy image', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Move to archive',
         ]);
       });
 
@@ -463,10 +465,8 @@ describe('ImageOverlay — remote image actions', () => {
 
     openMenu();
 
-    expect(labels()).toEqual(['Set as cover image', 'File']);
+    expect(labels()).toEqual(['Set as cover image', 'Save to vault', 'Open in browser', 'Copy URL', 'Download']);
     expect(screen.getByText('Set as cover image').closest('[role="menuitem"]')).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
-    expect(labels()).toEqual(['Save to vault', 'Open in browser', 'Copy URL', 'Download']);
     for (const absent of ['Move to archive', 'Move to…', 'Reveal in Finder', 'Copy path', 'Rename']) {
       expect(screen.queryByText(absent)).not.toBeInTheDocument();
     }
@@ -482,7 +482,6 @@ describe('ImageOverlay — remote image actions', () => {
     render(<ImageOverlay image={externalImage} onClose={vi.fn()} remoteImageActions={actions} />);
 
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     fireEvent.click(screen.getByText(label));
 
     expect(actions[action]).toHaveBeenCalledWith('https://example.com/image.png');
@@ -527,7 +526,6 @@ describe('ImageOverlay — remote image actions', () => {
 
     expect(screen.getAllByRole('button', { name: 'More actions' })).toHaveLength(1);
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(screen.getByText('Reveal in Finder')).toBeInTheDocument();
     expect(screen.queryByText('Save to vault')).not.toBeInTheDocument();
   });
@@ -574,7 +572,6 @@ describe('ImageOverlay progressive display', () => {
     const { rerender } = render(<ImageOverlay image={remote} onClose={vi.fn()} remoteImageActions={actions} />);
     const { candidate } = await startUpgrade();
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     fireEvent.click(screen.getByText('Copy URL'));
     expect(onCopyLink).toHaveBeenCalledWith(remote.url);
     rerender(<ImageOverlay image={externalImage} onClose={vi.fn()} />);

@@ -212,14 +212,29 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     openMoreActions();
 
     const rows = menuRows();
-    expect(rows.slice(0, 3)).toEqual(['PositionLeft', '---', 'File']);
-    expect(rows[rows.length - 1]).toBe('Remove');
-    fireEvent.click(menuItem('File')!);
+    expect(rows.slice(0, 4)).toEqual(['PositionLeft', '---', 'Move to…', '---']);
+    expect(rows.slice(-4)).toEqual(['---', 'Move to archive', '---', 'Remove']);
     expect(menuItem('Move to archive')).not.toBeNull();
-    fireEvent.click(document.querySelector('[aria-label="Back"]')!);
     fireEvent.click(menuItem('Position')!);
     expect(menuItem('Right')).toBeNull();
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(true);
+  });
+
+  it('an expanded PDF opened from an embed has file actions but no occurrence removal or asset archive', async () => {
+    const view = await renderPdfNote('Body text\n\n![[document.pdf]]\n');
+    const original = view.state.doc.toString();
+    const expand = document.querySelector<HTMLButtonElement>('.cm-pdf-embed button[aria-label="Expand"]')!;
+    expect(expand).not.toBeNull();
+    fireEvent.click(expand);
+    await flush();
+    const more = document.querySelector<HTMLButtonElement>('.pdf-viewer button[aria-label="More actions"]')!;
+    expect(more).not.toBeNull();
+    fireEvent.click(more);
+    expect(menuItem('Download')).not.toBeNull();
+    expect(menuItem('Move to archive')).toBeNull();
+    expect(menuItem('Remove')).toBeNull();
+    expect(menuItem('Position')).toBeNull();
+    expect(view.state.doc.toString()).toBe(original);
   });
 
   it('Center rewrites the embed with the alignment, moves it, and Left clears it again — the PDF itself is untouched', async () => {
@@ -299,7 +314,6 @@ describe('PageHost: PDF Move handoff', () => {
         fireEvent.mouseDown(button);
         fireEvent.click(button);
       }
-      fireEvent.click(menuItem('File')!);
       expect(menuItem('Move to…')).not.toBeNull();
       fireEvent.click(menuItem('Move to…')!);
       expect(menuItem('Move to…')).toBeNull();

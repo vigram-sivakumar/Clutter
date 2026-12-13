@@ -96,27 +96,36 @@ export function buildInlineImageFileMenu(executable: readonly string[], isRemote
   return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable, isRemote }, 'overlay');
 }
 
-/** Compact media surface projection, shared by inline occurrences and
- * expanded viewers. Capability admission stays with the canonical builder;
- * preserve action ids, disabled states, nested path choices and dispatch.
- * Archived viewers retain their short, direct recovery actions. */
-export function compactMediaActionMenu(items: readonly OverflowMenuItemConfig[]): OverflowMenuItemConfig[] {
+/** Shared media layout. Size/Position retain replacement panels; file
+ * actions remain directly available. Derive section boundaries only after
+ * capability admission. Never emit a divider for an empty section. */
+export function buildMediaActionMenu(items: readonly OverflowMenuItemConfig[], options: {
+  presentation?: readonly OverflowMenuItemConfig[];
+  editSource?: OverflowMenuItemConfig;
+  remove?: OverflowMenuItemConfig;
+} = {}): OverflowMenuItemConfig[] {
   const directIds = ['set-as-cover-image', 'copy-image'];
-  const direct = directIds.flatMap(id => items.filter(item => item.id === id))
-    .map(item => ({ ...item, separatorBefore: false }));
-  // Carry group boundaries across extracted direct actions, dropping
-  // leading/empty groups rather than leaving an orphan divider.
-  const files: OverflowMenuItemConfig[] = [];
+  const extracted = new Set([...directIds, 'move-to', 'archive']);
+  const direct = directIds.flatMap(id => items.filter(item => item.id === id));
+  const groups: OverflowMenuItemConfig[][] = [];
   let boundary = false;
   for (const item of items) {
     boundary ||= !!item.separatorBefore;
-    if (directIds.includes(item.id)) continue;
-    files.push({ ...item, separatorBefore: files.length > 0 && boundary });
+    if (extracted.has(item.id)) continue;
+    if (boundary || !groups.length) groups.push([]);
+    groups[groups.length - 1]!.push(item);
     boundary = false;
   }
-  if (!files.length) return direct;
-  return [...direct, {
-    id: 'media-file', label: 'File', icon: 'folder',
-    panel: { title: 'File', closeOnSelect: true, items: files },
-  }];
+  const sections = [
+    options.presentation ?? [],
+    direct,
+    items.filter(item => item.id === 'move-to'),
+    ...groups,
+    options.editSource ? [options.editSource] : [],
+    items.filter(item => item.id === 'archive'),
+    options.remove ? [options.remove] : [],
+  ].filter(section => section.length > 0);
+  return sections.flatMap((section, index) => section.map((item, row) => ({
+    ...item, separatorBefore: index > 0 && row === 0,
+  })));
 }

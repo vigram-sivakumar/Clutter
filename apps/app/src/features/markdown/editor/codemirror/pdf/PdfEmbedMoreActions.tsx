@@ -3,9 +3,8 @@ import { useRef } from 'react';
 
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
-import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
-import { compactMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
 import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
@@ -105,20 +104,11 @@ export function PdfEmbedMoreActions({
   const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
   const canMove = onMove !== undefined;
   const resourceActions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
-  const resourceItems = compactMediaActionMenu(buildPdfAssetActionMenu(resourceActions, { canMove }));
-  const menuItems: OverflowMenuItemConfig[] = [
-    ...positionItems,
-    ...resourceItems.map((item, index) =>
-      index === 0 && positionItems.length > 0 ? { ...item, separatorBefore: true } : item
-    ),
-    // Embed-level, never a source-resource operation — visually separated
-    // from every item above (all real resource actions, Archive included)
-    // by `separatorBefore`, not merely by ordering. See
-    // `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive
-    // product rule this separation enforces.
-    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: positionItems.length + resourceItems.length > 0 }] : []),
-    ...(onRemoveEmbed ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: positionItems.length + resourceItems.length > 0 || !!onEditSource }] : []),
-  ];
+  const menuItems = buildMediaActionMenu(buildPdfAssetActionMenu(resourceActions, { canMove }), {
+    presentation: positionItems,
+    editSource: onEditSource && editSourceLabel ? editSourceAction(editSourceLabel) : undefined,
+    remove: onRemoveEmbed ? REMOVE_BLOCK_ACTION : undefined,
+  });
   const ownSuppressReturnFocusRef = useRef(false);
   const suppressReturnFocusRef = moveSuppressReturnFocusRef ?? ownSuppressReturnFocusRef;
 
