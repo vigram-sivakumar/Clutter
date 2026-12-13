@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Input } from '@components/input/Input';
 import { useRejectShakeField } from '@components/property-list/useRejectShake';
 import { parseWebUrl } from '@shared/helpers/parseWebUrl';
+import { loadImageElement } from '@shared/image/loadImageElement';
 import './ImageUrlField.css';
 
 const INVALID = 'Enter a valid web address (starting with http:// or https://)';
@@ -20,15 +21,12 @@ export function useImageUrlDraft(
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { ref: fieldRef, shake } = useRejectShakeField<HTMLInputElement | HTMLTextAreaElement>();
-  const pending = useRef<{ probe?: HTMLImageElement } | null>(null);
+  const pending = useRef<{ cancel?: () => void } | null>(null);
 
   function invalidate() {
     const old = pending.current;
     pending.current = null;
-    if (old?.probe) {
-      old.probe.onload = null;
-      old.probe.onerror = null;
-    }
+    old?.cancel?.();
   }
   useEffect(() => () => { invalidate(); }, []);
 
@@ -50,7 +48,7 @@ export function useImageUrlDraft(
     }
     const parsed = parseWebUrl(url);
     if (!parsed) { setError(INVALID); return; }
-    const token: { probe?: HTMLImageElement } = {};
+    const token: { cancel?: () => void } = {};
     pending.current = token;
     setChecking(true);
     setError(null);
@@ -67,11 +65,12 @@ export function useImageUrlDraft(
       void special.then(commit => finish(commit), error => finish(undefined, specialError(error)));
       return;
     }
-    const probe = new Image();
-    token.probe = probe;
-    probe.onload = () => finish(() => onSubmit(url));
-    probe.onerror = () => finish(undefined, UNLOADABLE);
-    probe.src = parsed.href;
+    token.cancel = loadImageElement(new Image(), parsed.href, {
+      // Validation needs proof of load, not a presentation decode.
+      decode: false,
+      onReady: () => finish(() => onSubmit(url)),
+      onFailure: () => finish(undefined, UNLOADABLE),
+    });
   }
 
   return { link, checking, error, fieldRef, change, reset, submit };

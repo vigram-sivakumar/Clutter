@@ -1,4 +1,5 @@
 import { thumbnailClassName, thumbnailStyle, type ThumbnailAppearance } from './thumbnailPresentation';
+import { loadImageElement } from '@shared/image/loadImageElement';
 
 export interface DomThumbnailOptions extends ThumbnailAppearance {
   readonly src: string;
@@ -44,12 +45,11 @@ export function createAppThumbnail({ src, fallback, fallbackEmoji, showFallbackW
   image.className = 'app-thumbnail__image';
   image.alt = '';
   image.draggable = false;
-  image.addEventListener('load', loaded, { once: true });
-  image.addEventListener('error', () => {
-    if (image.parentElement === frame) fail();
-  }, { once: true });
   frame.append(image);
-  image.src = src;
-  if (image.complete && image.naturalWidth > 0) loaded();
+  loadImageElement(image, src, {
+    checkComplete: true,
+    onReady: loaded,
+    onFailure: () => { if (image.parentElement === frame) fail(); },
+  });
   return frame;
 }

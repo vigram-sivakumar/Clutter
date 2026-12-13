@@ -42,8 +42,11 @@ describe('waitForImage', () => {
   it('is false when it takes too long', async () => {
     vi.useFakeTimers();
     const result = waitForImage('https://x/slow.jpg', 1000);
+    const image = FakeImage.last;
     await vi.advanceTimersByTimeAsync(1001);
     expect(await result).toBe(false);
+    expect(image.onload).toBeNull();
+    expect(image.onerror).toBeNull();
   });
 
   it('still counts as loaded when only the decode step fails', async () => {

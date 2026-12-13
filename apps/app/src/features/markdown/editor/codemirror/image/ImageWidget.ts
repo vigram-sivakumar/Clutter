@@ -1,5 +1,6 @@
 import { createEditorWidgetButton } from '../editorFocus';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
+import { loadImageElement } from '@shared/image/loadImageElement';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
@@ -773,20 +774,15 @@ export class ImageWidget extends WidgetType {
       }
     }
 
-    const probe = new Image();
-    const loaded = () => {
-      probe.removeEventListener('error', failed);
-      const current = this.liveLoadTarget(container, view, signal);
-      if (!current || current.ui.broken) return;
-      mountLoaded(probe, current.ui);
-    };
-    const failed = () => {
-      probe.removeEventListener('load', loaded);
-      dispatchBroken();
-    };
-    probe.addEventListener('load', loaded, { once: true, signal });
-    probe.addEventListener('error', failed, { once: true, signal });
-    probe.src = mediaResourceRequestUrl(this.url, this.resourceKey);
+    loadImageElement(new Image(), mediaResourceRequestUrl(this.url, this.resourceKey), {
+      signal,
+      onReady: image => {
+        const current = this.liveLoadTarget(container, view, signal);
+        if (!current || current.ui.broken) return;
+        mountLoaded(image, current.ui);
+      },
+      onFailure: dispatchBroken,
+    });
   }
 
   private renderBroken(container: HTMLElement, view: EditorView, signal: AbortSignal): HTMLElement {
@@ -859,9 +855,7 @@ export class ImageWidget extends WidgetType {
    */
   private probeForRecovery(container: HTMLElement, view: EditorView, signal: AbortSignal): void {
     if (!this.url) return;
-    const probe = new Image();
-    const loaded = () => {
-      probe.removeEventListener('error', failed);
+    const loaded = (image: HTMLImageElement) => {
       const current = this.liveLoadTarget(container, view, signal);
       if (!current || !current.ui.broken) return;
       const handoff: RecoveredImageHandoff = {
@@ -871,7 +865,7 @@ export class ImageWidget extends WidgetType {
         url: this.url,
         resourceKey: this.resourceKey,
         isEmbed: this.isEmbed,
-        image: probe,
+        image,
       };
       recoveredImageHandoffs.set(view, handoff);
       try {
@@ -884,12 +878,11 @@ export class ImageWidget extends WidgetType {
         }
       }
     };
-    const failed = () => {
-      probe.removeEventListener('load', loaded);
-    };
-    probe.addEventListener('load', loaded, { once: true, signal });
-    probe.addEventListener('error', failed, { once: true, signal });
-    probe.src = mediaResourceRequestUrl(this.url, this.resourceKey);
+    loadImageElement(new Image(), mediaResourceRequestUrl(this.url, this.resourceKey), {
+      signal,
+      onReady: loaded,
+      onFailure: () => {},
+    });
   }
 
   /**
