@@ -283,6 +283,8 @@ describe('PdfViewer — ready state', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['File']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(screen.getByText('Move to…')).toBeInTheDocument();
     expect(screen.getByText('Reveal in Finder')).toBeInTheDocument();
     expect(screen.getByText('Copy path')).toBeInTheDocument();
@@ -299,6 +301,8 @@ describe('PdfViewer — ready state', () => {
       onDownloadResource={onDownloadResource} />);
     await act(async () => { pendingDocResolve!(makeFakeDoc(1)); await Promise.resolve(); });
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['File']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Download']);
     fireEvent.click(screen.getByText('Download'));
     expect(onDownloadResource).toHaveBeenCalledTimes(1);

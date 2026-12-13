@@ -2,13 +2,12 @@ import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMe
 import { OverflowMenuBody, type OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { useRef, type MutableRefObject } from 'react';
 import type { SystemIcon } from '@shared/icon';
-import { buildInlineImageFileMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildInlineImageFileMenu, compactMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
 
 import type { ImageDisplayMode } from './imageUiState';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
-import { mediaFileMenuPanel } from '../mediaPresentation/mediaFileMenuPanel';
 import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
 
 
@@ -102,10 +101,7 @@ export function ImageOptionsMenu({
     } satisfies OverflowMenuItemConfig] : []),
     ...(onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : []),
   ];
-  const directIds = ['set-as-cover-image', 'copy-image'];
-  const directItems = directIds.flatMap(id => resourceItems.filter(item => item.id === id));
-  const fileItems = mediaFileMenuPanel(resourceItems.filter(item => !directIds.includes(item.id)));
-  const actions = [...directItems, ...fileItems];
+  const actions = compactMediaActionMenu(resourceItems);
   const items: OverflowMenuItemConfig[] = [
     ...presentationItems,
     ...actions.map((item, index) => ({ ...item, separatorBefore: index === 0 && presentationItems.length > 0 })),

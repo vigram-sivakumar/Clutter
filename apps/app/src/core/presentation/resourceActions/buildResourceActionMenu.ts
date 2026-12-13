@@ -95,3 +95,28 @@ export function buildMenuFromDefinitions(
 export function buildInlineImageFileMenu(executable: readonly string[], isRemote: boolean): OverflowMenuItemConfig[] {
   return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable, isRemote }, 'overlay');
 }
+
+/** Compact media surface projection, shared by inline occurrences and
+ * expanded viewers. Capability admission stays with the canonical builder;
+ * preserve action ids, disabled states, nested path choices and dispatch.
+ * Archived viewers retain their short, direct recovery actions. */
+export function compactMediaActionMenu(items: readonly OverflowMenuItemConfig[]): OverflowMenuItemConfig[] {
+  const directIds = ['set-as-cover-image', 'copy-image'];
+  const direct = directIds.flatMap(id => items.filter(item => item.id === id))
+    .map(item => ({ ...item, separatorBefore: false }));
+  // Carry group boundaries across extracted direct actions, dropping
+  // leading/empty groups rather than leaving an orphan divider.
+  const files: OverflowMenuItemConfig[] = [];
+  let boundary = false;
+  for (const item of items) {
+    boundary ||= !!item.separatorBefore;
+    if (directIds.includes(item.id)) continue;
+    files.push({ ...item, separatorBefore: files.length > 0 && boundary });
+    boundary = false;
+  }
+  if (!files.length) return direct;
+  return [...direct, {
+    id: 'media-file', label: 'File', icon: 'folder',
+    panel: { title: 'File', closeOnSelect: true, items: files },
+  }];
+}

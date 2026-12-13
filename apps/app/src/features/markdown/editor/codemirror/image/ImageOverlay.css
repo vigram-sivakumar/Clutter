@@ -44,23 +44,11 @@
   z-index: 1;
   pointer-events: none;
 }
-/* The More Actions control's own class — deliberately NOT `.cm-media-control`
-   (the inline Markdown-image widget's own class, MediaFloatingControls.css):
-   this is a top-right-of-screen overlay affordance, not an inline image
-   control, and the two are independent controls that happen to render the
-   same icon, not one shared visual construct wearing two different
-   positioning contexts. This rule owns only positioning — top-right inset
-   within the viewport-mirroring container above, same `--space-6` inset
-   the inline widget's own controls use, purely coincidental shared design
-   token, not shared CSS. Every other visual property (color, hover,
-   active, icon sizing) comes from `Button`/`Button.css`, completely
-   unmodified — see ImageOverlayMoreActions.tsx's own doc comment. */
+/* Viewer-specific placement only. The shared raised button group owns
+   the same surface, rings, padding and child radius as inline controls. */
 .image-overlay__controls-viewport .image-overlay__control {
   position: absolute;
   top: var(--space-16);
   right: var(--space-16);
   pointer-events: auto;
-}
-.image-overlay__control-button {
-  color: var(--foreground-primary);
 }

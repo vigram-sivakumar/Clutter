@@ -531,12 +531,18 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     const controls = card.querySelector<HTMLElement>('.cm-media-controls')!;
     expect(controls.dataset.lockedMediaMenu).toBe(String(expected));
     const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
-    const expectedLabels = expected ? ['Copy URL', 'Copy image', 'Download'] : [];
+    const assertMenu = () => {
+      expect(labels()).toEqual(expected ? ['Copy image', 'File'] : []);
+      if (expected) {
+        fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'File')!);
+        expect(labels()).toEqual(['Copy URL', 'Download']);
+      }
+    };
     fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
-    expect(labels()).toEqual(expectedLabels);
+    assertMenu();
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(controls.querySelector('button[aria-label="More actions"]')!);
-    expect(labels()).toEqual(expectedLabels);
+    assertMenu();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(controls.querySelector('[aria-label="Edit source"]')).toBeNull();
     expect(card.isConnected).toBe(true);
@@ -564,8 +570,10 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
       if (trigger === 'button') fireEvent.click(controls.querySelector('button[aria-label="More actions"]')!);
       else fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
       if (status === 'active') {
-        expect(labels()).toEqual(expect.arrayContaining(['Reveal in Finder', 'Copy path', 'Copy image', 'Download']));
-        expect(labels().filter(label => label !== 'Reveal in Clutter')).toEqual(['Reveal in Finder', 'Copy path', 'Copy image', 'Download']);
+        expect(labels()).toEqual(['Copy image', 'File']);
+        fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'File')!);
+        expect(labels()).toEqual(expect.arrayContaining(['Reveal in Finder', 'Copy path', 'Download']));
+        expect(labels().filter(label => label !== 'Reveal in Clutter')).toEqual(['Reveal in Finder', 'Copy path', 'Download']);
       } else expect(labels()).toEqual([]);
       fireEvent.keyDown(document, { key: 'Escape' });
     }
@@ -578,7 +586,9 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(overlayActions()).not.toBeNull();
     fireEvent.click(overlayActions()!);
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
-    expect(labels).toEqual(['Open in browser', 'Copy URL', 'Copy image', 'Download']);
+    expect(labels).toEqual(['Copy image', 'File']);
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'File')!);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['Open in browser', 'Copy URL', 'Download']);
   });
 
   it('an archived and locked note remains view-only', async () => {

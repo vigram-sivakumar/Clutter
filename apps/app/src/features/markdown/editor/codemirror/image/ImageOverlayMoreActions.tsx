@@ -8,7 +8,8 @@ import { MoveDestinationPicker } from '@components/move-destination-picker/MoveD
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
-import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMenuFromDefinitions, buildResourceActionMenu, compactMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import '@components/button/ButtonGroup.css';
 import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
 import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
@@ -131,14 +132,9 @@ export function buildRemoteImageMenuHandlers(remote: {
  * own "⋯" trigger already renders with. This control is a top-right-of-
  * screen overlay affordance, not an inline Markdown-image control
  * (`.cm-media-control`, CM6's raw-DOM widget) — the two now render with
- * completely independent CSS on purpose: an earlier version of this file
- * reused that class (then still named `.cm-image-control`) here for
- * pixel-parity with the inline control, but that's no longer this
- * control's job (`.image-overlay__control`
- * below owns only this control's own positioning; every visual property —
- * color, hover, active, icon sizing — comes from `Button`/`Button.css`
- * unmodified, the same design-system chrome every other icon-only trigger
- * in the app already uses). `OverflowMenuBody` keeps every bit of the
+ * independent placement CSS, not separate visual chrome.
+ * The shared raised ButtonGroup and Button own the same surface,
+ * padding, radius, hover and icon sizing as inline embed controls. `OverflowMenuBody` keeps every bit of the
  * menu/submenu/keyboard/focus behavior identical to `OverflowMenu`'s own —
  * nothing about Copy path's submenu, arrow-key ownership, or Escape
  * scoping is reimplemented here.
@@ -167,7 +163,7 @@ export function ImageOverlayMoreActions({
   onRestoreResource,
   onDeleteResource,
 }: ImageOverlayMoreActionsProps) {
-  const menuItems: OverflowMenuItemConfig[] = buildImageAssetMenu({
+  const admittedItems: OverflowMenuItemConfig[] = buildImageAssetMenu({
     remote: Boolean(remote),
     archived,
     canRestore: Boolean(onRestoreResource),
@@ -176,12 +172,13 @@ export function ImageOverlayMoreActions({
     canRevealInClutter: Boolean(onRevealResourceInClutter),
     safeOnly,
   });
+  const menuItems = archived ? admittedItems : compactMediaActionMenu(admittedItems);
   const [open, setOpen] = useState(false);
   const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
   const suppressReturnFocusRef = useRef(false);
 
   function handleSelect(id: string) {
-    if (safeOnly && !menuItems.some(item => !item.disabled && (item.id === id || item.submenu?.some(leaf => leaf.id === id)))) return;
+    if (safeOnly && !admittedItems.some(item => !item.disabled && (item.id === id || item.submenu?.some(leaf => leaf.id === id)))) return;
     moveTrigger.handleSelect(id, (id) => {
       if (id === 'copy-image') {
         onCopyImage?.();
@@ -199,7 +196,7 @@ export function ImageOverlayMoreActions({
   }
 
   return (
-    <div className="image-overlay__control">
+    <div className="image-overlay__control button-group--raised">
       <Button
         className="image-overlay__control-button"
         ref={moveTrigger.triggerRef}
@@ -226,6 +223,7 @@ export function ImageOverlayMoreActions({
       >
         <OverflowMenuBody
           items={menuItems}
+          size="medium"
           onSelect={handleSelect}
           onOpenChange={setOpen}
           suppressReturnFocusRef={suppressReturnFocusRef}
