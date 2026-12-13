@@ -189,7 +189,7 @@ export function currentImageSource(state: EditorState, pos: number): CurrentImag
  * when/how that flips, and why it's safe to store in CM6 state unlike
  * `menuOpen`). Broken:
  * - Shows a dedicated `.cm-invalid-embed` representation (broken-image icon
- *   + a static "Unable to load" label + the exact invalid reference — the
+ *   + the exact invalid reference + a static "Unable to load" status — the
  *   vault-relative path or URL that failed) instead of an `<img>` — never
  *   the *native* (browser-drawn) broken-image icon, never the plain
  *   `tok-link`-styled fallback an earlier revision of this file used
@@ -500,7 +500,7 @@ export class ImageWidget extends WidgetType {
       renderInvalidEmbedCard(container, {
         icon: IMAGE_ICON,
         title: 'Image',
-        source: this.alt.trim() || this.url,
+        detail: this.alt.trim() || this.url,
         onRemove: () => {},
         editLabel: 'Edit source',
         onEdit: () => {},
@@ -905,7 +905,8 @@ export class ImageWidget extends WidgetType {
       view,
       onRetry: this.url ? retry : undefined,
       icon: IMAGE_ICON,
-      source: this.copyUrl ?? this.url,
+      title: this.copyUrl ?? this.url,
+      detail: 'Unable to load',
       onRemove: () => {
         removeEmbedAtWidget(view, container);
       },

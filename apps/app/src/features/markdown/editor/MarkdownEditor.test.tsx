@@ -1859,8 +1859,8 @@ describe('MarkdownEditor: broken image fallback', () => {
     expect(document.querySelector('button.cm-image-button')).toBeNull();
     const broken = document.querySelector('.cm-invalid-embed__content');
     expect(broken).not.toBeNull();
-    expect(broken?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Unable to load');
-    expect(broken?.querySelector('.cm-invalid-embed__source')?.textContent).toBe(
+    expect(broken?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unable to load');
+    expect(broken?.querySelector('.cm-invalid-embed__title')?.textContent).toBe(
       'https://example.com/mountain.jpg'
     );
 

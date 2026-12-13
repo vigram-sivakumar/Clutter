@@ -9,11 +9,11 @@ const INVALID_CONTROL_OPTIONS = { classNames: ['cm-invalid-embed__control'] } as
 export interface InvalidEmbedCardOptions {
   /** The media-specific broken icon — a broken-image glyph, a PDF/document glyph, or (Note) a note glyph. The one meaningful difference between most callers. */
   readonly icon: string;
-  /** Primary status text. Defaults to `"Unable to load"` — Image/PDF's own wording for a genuine load failure; `NoteEmbedWidget.ts`'s own broken state (the referenced page doesn't exist, was never a load attempt) overrides it to `"Note not found"`. */
-  readonly title?: string;
+  /** Primary resource identity; neutral snapshot references retain their type label. */
+  readonly title: string;
   readonly titleTooltip?: string;
-  /** Secondary inline source or status text. */
-  readonly source: string;
+  /** Supporting availability status (or neutral snapshot reference text). */
+  readonly detail: string;
   /** An admitted primary recovery action (Create note). It replaces the
    * overflow menu and remains visible; the caller owns its activation. */
   readonly primaryAction?: HTMLButtonElement;
@@ -38,7 +38,7 @@ function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLElement, v
 
 /**
  * Appends one `.cm-invalid-embed__row` onto `container` — content (icon +
- * title/source) on the left, the admitted recovery action on the right,
+ * title/detail) on the left, the admitted recovery action on the right,
  * both flex children of the same single row — and adds the one class
  * (`.cm-invalid-embed`) its own styling/hover-reveal depend on. Never a
  * type-specific container class (`.cm-image-container`/`.cm-pdf-embed`/
@@ -69,14 +69,14 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
 
   const title = document.createElement('span');
   title.classList.add('cm-invalid-embed__title');
-  title.textContent = options.title ?? 'Unable to load';
+  title.textContent = options.title;
   if (options.titleTooltip) title.title = options.titleTooltip;
   text.append(title);
 
-  const source = document.createElement('span');
-  source.classList.add('cm-invalid-embed__source');
-  source.textContent = options.source;
-  text.append(source);
+  const detail = document.createElement('span');
+  detail.classList.add('cm-invalid-embed__source');
+  detail.textContent = options.detail;
+  text.append(detail);
 
   content.append(text);
 

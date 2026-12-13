@@ -816,7 +816,8 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(view.dom.querySelector('.cm-note-embed')).toBeNull();
     expect(view.dom.querySelector('.cm-note-embed__header')).toBeNull();
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('This Note');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
     expect(view.state.doc.toString()).toBe('![[This Note]]');
   });
 
@@ -894,7 +895,8 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(cycleCard?.classList.contains('cm-note-embed')).toBe(false);
     expect(cycleCard?.querySelector('.cm-note-embed__header')).toBeNull();
     expect(cycleCard?.querySelector('.cm-editor')).toBeNull();
-    expect(cycleCard?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(cycleCard?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('B');
+    expect(cycleCard?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
   });
 });
 
@@ -947,8 +949,8 @@ describe('embed target classification — extension decides type, never a failed
     const card = view.dom.querySelector('.cm-invalid-embed');
     expect(card).not.toBeNull();
     expect(card?.classList.contains('cm-note-embed')).toBe(false);
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Unable to load');
-    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('statue.png');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unable to load');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('statue.png');
   });
 
   it('![[statue.pngs]] (malformed/unrecognized extension): renders the generic unsupported-file card, never a Note or an Image', () => {
@@ -958,14 +960,15 @@ describe('embed target classification — extension decides type, never a failed
     expect(card).not.toBeNull();
     expect(card?.classList.contains('cm-note-embed')).toBe(false);
     expect(card?.classList.contains('cm-image-container')).toBe(false);
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Unsupported file');
-    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('statue.pngs');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unsupported file');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('statue.pngs');
   });
 
   it('![[notes.docx]] (a real, well-known extension this editor still doesn\'t render): also the generic unsupported-file card, not a Note', () => {
     const view = mountClassificationView('![[notes.docx]]');
 
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Unsupported file');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('notes.docx');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unsupported file');
     expect(view.dom.querySelector('.cm-note-embed')).toBeNull();
   });
 
@@ -974,8 +977,8 @@ describe('embed target classification — extension decides type, never a failed
 
     const card = view.dom.querySelector('.cm-invalid-embed');
     expect(card).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Note not found');
-    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Missing Note');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Note not found');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Missing Note');
   });
 
   it('![[missing.pdf]] (recognized PDF extension, file missing) still classifies as PDF even with resolvePageEmbed wired in — PDF\'s own extension fallback runs before page resolution is ever consulted', () => {
@@ -986,8 +989,8 @@ describe('embed target classification — extension decides type, never a failed
     const card = view.dom.querySelector('.cm-invalid-embed');
     expect(card).not.toBeNull();
     expect(card?.classList.contains('cm-note-embed')).toBe(false);
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Unable to load');
-    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('missing.pdf');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Unable to load');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('missing.pdf');
   });
 });
 
@@ -1924,8 +1927,8 @@ describe('note embed rejection reasons and host identity', () => {
       [target]: { status: 'resolved', pageId: 'host', title: 'Note', markdown: 'Body.', icon: 'note', emoji: null },
     }), { hostPageId: 'host' });
     const card = view.dom.querySelector('.cm-invalid-embed');
-    expect(card?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
-    expect(card?.querySelector('.cm-invalid-embed__source')?.textContent).toBe(target);
+    expect(card?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
+    expect(card?.querySelector('.cm-invalid-embed__title')?.textContent).toBe(target);
     expect(card?.querySelector('.cm-invalid-embed__icon path')?.getAttribute('stroke')).toBe('currentColor');
     expect(card?.querySelector('.cm-editor')).toBeNull();
     expect(view.state.doc.toString()).toBe(doc);
@@ -1938,7 +1941,8 @@ describe('note embed rejection reasons and host identity', () => {
       B: { status: 'resolved', pageId: 'b', title: 'B', markdown: '![[A]]', icon: 'note', emoji: null },
     }), { hostPageId: 'a' });
     expect(view.dom.querySelectorAll('.cm-note-embed')).toHaveLength(1);
-    expect(view.dom.querySelector('.cm-note-embed .cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(view.dom.querySelector('.cm-note-embed .cm-invalid-embed__title')?.textContent).toBe('A');
+    expect(view.dom.querySelector('.cm-note-embed .cm-invalid-embed__source')?.textContent).toBe('Circular embed');
     expect(view.state.doc.toString()).toBe(doc);
   });
 
@@ -1948,7 +1952,8 @@ describe('note embed rejection reasons and host identity', () => {
       C: { status: 'resolved', pageId: 'c', title: 'C', markdown: 'Body.', icon: 'note', emoji: null },
     }), { hostPageId: 'a', maxEmbedDepth: 1 });
     expect(view.dom.querySelectorAll('.cm-note-embed')).toHaveLength(1);
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Embed depth limit reached');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('C');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Embed depth limit reached');
   });
 
   it('does not treat independent sibling occurrences as recursion', () => {

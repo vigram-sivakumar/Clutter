@@ -739,20 +739,20 @@ export class NoteEmbedWidget extends WidgetType {
       });
       primaryAction = create;
     }
-    const source = missing ? 'Note doesn’t exist yet' : this.path;
+    const detail = missing ? 'Note doesn’t exist yet' : this.failureReason === 'cycle'
+      ? 'Circular embed'
+      : this.failureReason === 'depth-limit'
+        ? 'Embed depth limit reached'
+        : 'Note not found';
 
     renderInvalidEmbedCard(container, {
       ...((!missing || editable) && { view }),
       ...(primaryAction && { primaryAction }),
       onConvert: () => commitNoteEmbedToWikiLink(view, container),
       icon: missing ? PAGE_IDENTITY_ICON_BY_KIND.note : systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),
-      title: missing?.title ?? (this.failureReason === 'cycle'
-        ? 'Circular embed'
-        : this.failureReason === 'depth-limit'
-          ? 'Embed depth limit reached'
-          : 'Note not found'),
+      title: missing?.title ?? this.path,
       ...(missing && { titleTooltip: missing.title }),
-      source,
+      detail,
       onRemove: () => removeEmbedAtWidget(view, container),
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => { toggleMediaSource(view, container); },

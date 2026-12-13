@@ -190,7 +190,8 @@ describe('collection card CM6 experiment — isolated feasibility probe', () => 
     });
     const { container } = render(<ExperimentCard pageId="self" markdown={markdown} context={{ resolvePageEmbed }} />);
     const view = rootView(container);
-    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Self');
+    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
     expect(view.dom.querySelector('.cm-note-embed')).toBeNull();
     expect(container.querySelectorAll('.cm-editor')).toHaveLength(1);
     expect(view.state.doc.toString()).toBe(markdown);

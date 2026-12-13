@@ -420,7 +420,8 @@ describe('Invalid embed action menus', () => {
         Self: { status: 'resolved', pageId: 'self', title: 'Self', markdown, icon: 'note', emoji: null },
       })} />);
     const card = openInvalidCard('.cm-invalid-embed');
-    expect(card.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(card.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Self');
+    expect(card.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
     expect(menuLabels()).toEqual(['Edit source', 'Turn into WikiLink', 'Remove']);
     const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
     fireEvent.click(findMenuItem('Turn into WikiLink')!);

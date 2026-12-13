@@ -75,7 +75,8 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
         status: 'resolved', pageId: 'self', title: 'Self', markdown, icon: 'note', emoji: null,
       }),
     } });
-    expect(rootView().dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(rootView().dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Self');
+    expect(rootView().dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
     expect(parent.querySelectorAll('.cm-editor')).toHaveLength(1);
     expect(rootView().state.doc.toString()).toBe(markdown);
   });

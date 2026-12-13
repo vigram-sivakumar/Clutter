@@ -278,3 +278,7 @@ Owner approved the same single-row card component, layout and action group as ot
 ### Missing-note path visibility (13 December 2026)
 
 Owner explicitly removed the folder/path from the missing-note card. This supersedes only the folder display in the shared unavailable-card decision immediately above. Render the note title and “Note doesn’t exist yet” inline, with the full display title (not target path) as its tooltip. Keep the original target for resolution, creation, source editing and conversion; do not alter other unavailable or resolved embed labels, shared layout, controls, or permissions. Native verification pending.
+
+### Unavailable embed content hierarchy (13 December 2026)
+
+Owner approved resource identity as primary text and availability/status as secondary text. Image/PDF retain the existing exact reference (not resolved transport URL), unsupported targets retain the written reference, rejected note embeds retain the written target (including alias/heading), and creatable missing notes retain the display title without a folder/path. Existing status wording and icons remain. The shared renderer requires explicit title and detail; no implicit load-failure title. Preserve the snapshot-only neutral Image/reference order and no-request/no-action policy because it is not a failed embed. No geometry, actions, classification, source mutation, recovery or permission changes. Native verification pending.

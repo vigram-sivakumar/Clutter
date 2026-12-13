@@ -254,7 +254,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     expect(getPdfEmbed(view)).toBeNull();
     const broken = view.dom.querySelector('.cm-invalid-embed');
     expect(broken).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('missing.png');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('missing.png');
 
     // ImageWidget.ts's own generic unresolved-embed broken state, so it
     // correctly keeps the standard image icon (`IMAGE_ICON`, the same
@@ -289,7 +289,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     // configured with.
     const broken = view.dom.querySelector('.cm-invalid-embed');
     expect(broken).not.toBeNull();
-    expect(view.dom.querySelector('.cm-invalid-embed__source')?.textContent).toBe('missing.pdf');
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('missing.pdf');
 
     // The PDF-specific icon (`PdfEmbedWidget.ts`'s `BROKEN_PDF_ICON`,
     // `iconRegistry.ts`'s own `pdf` glyph) — never `ImageWidget.ts`'s own
@@ -405,10 +405,10 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
       // exactly Delete + Edit source in the controls row — never any
       // working-state control (Expand, More actions, page navigation).
       expect(broken?.querySelector('.cm-invalid-embed__text')).not.toBeNull();
-      expect(broken?.querySelector('.cm-invalid-embed__text .cm-invalid-embed__title')?.textContent).toBe(
+      expect(broken?.querySelector('.cm-invalid-embed__text .cm-invalid-embed__source')?.textContent).toBe(
         'Unable to load'
       );
-      expect(broken?.querySelector('.cm-invalid-embed__text .cm-invalid-embed__source')?.textContent).toBe(
+      expect(broken?.querySelector('.cm-invalid-embed__text .cm-invalid-embed__title')?.textContent).toBe(
         'document.pdf'
       );
       // The shared `.cm-invalid-embed__controls` component (`invalidEmbedCard.ts`)

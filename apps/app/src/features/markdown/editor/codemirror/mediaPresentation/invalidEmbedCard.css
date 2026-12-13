@@ -17,7 +17,7 @@
    incomplete Markdown, e.g. `![Text]` with no destination — that never
    reaches ImageWidget at all, see imageLivePreview.ts's own scanImage-based
    guard). Visual treatment: a rounded, translucent bar — type-specific icon,
-   bold title text, a lighter source/path hint — deliberately not a dimmed
+   primary resource name, a lighter status hint — deliberately not a dimmed
    copy of the normal media box, which is the whole point of this
    representation existing.
 
@@ -149,7 +149,7 @@
   color: var(--foreground-tertiary);
 }
 
-/* Groups the title ("Unable to load") and the path/source hint together,
+/* Groups the resource title and the supporting status together,
    as one unit the icon sits beside (`invalidEmbedCard.ts`) — a plain row
    (not a column: title and source sit side by side, vertically centered),
    matching the original flat single-row layout exactly. `gap` here is
@@ -172,7 +172,7 @@
 }
 
 /* Embed titles belong to the document, while their path/source hints
- * remain supporting UI text. The PDF viewer outside the editor retains
+ * remain supporting UI text (status for unavailable cards). The PDF viewer outside the editor retains
  * its independent toolbar typography and colour. */
 .cm-editor .cm-invalid-embed__title,
 .cm-editor .cm-note-embed__title,

@@ -34,7 +34,7 @@ const UNKNOWN_FILE_ICON =
  * `.cm-invalid-embed` added by the shared `renderInvalidEmbedCard`
  * component itself — see that module's own doc comment for why). Reuses
  * that exact same shared component every other broken-embed card uses,
- * configured with a distinct icon/title so this state reads as "unknown
+ * configured with a distinct icon/status so this state reads as "unknown
  * file type," never confusable with a genuine image/PDF load failure or a
  * missing note.
  */
@@ -71,8 +71,8 @@ export class UnknownEmbedWidget extends WidgetType {
     renderInvalidEmbedCard(container, {
       view,
       icon: UNKNOWN_FILE_ICON,
-      title: 'Unsupported file',
-      source: this.path,
+      title: this.path,
+      detail: 'Unsupported file',
       onRemove: () => {
         removeEmbedAtWidget(view, container);
       },
