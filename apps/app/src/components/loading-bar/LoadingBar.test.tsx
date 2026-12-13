@@ -9,24 +9,27 @@ import { LoadingBar } from './LoadingBar';
 afterEach(cleanup);
 
 describe('LoadingBar', () => {
-  it('exposes an accessible indeterminate progress bar without decorative artwork or extra DOM', () => {
+  it('exposes an accessible indeterminate progress bar with the decorative Clutter logo hidden from assistive technology', () => {
     render(<LoadingBar label="Opening Clutter…" />);
     const bar = screen.getByRole('progressbar', { name: 'Opening Clutter…' });
     expect(bar).not.toHaveAttribute('aria-valuenow');
     expect(bar).toHaveTextContent('');
-    expect(bar.children).toHaveLength(0);
+    const logo = bar.querySelector('svg');
+    expect(logo).toHaveAttribute('viewBox', '0 0 1024 1024');
+    expect(logo).toHaveAttribute('aria-hidden', 'true');
+    expect(logo).toHaveAttribute('focusable', 'false');
+    expect(logo?.querySelector('path')).not.toBeNull();
   });
-  it('uses a theme-aware circular spinner with transform-only animation and a static reduced-motion indicator', () => {
+  it('uses a theme-aware logo with opacity-only motion and an independent startup fade', () => {
     const css = readFileSync(join(__dirname, 'LoadingBar.css'), 'utf8');
-    expect(css).toContain('box-sizing: border-box;');
-    expect(css).toContain('width: 18px;');
-    expect(css).toContain('height: 18px;');
-    expect(css).toContain('border: 2px solid var(--surface-tertiary);');
-    expect(css).toContain('border-top-color: var(--foreground-tertiary);');
-    expect(css).toContain('border-radius: 50%;');
-    expect(css).toContain('animation: loading-bar-spin 850ms linear infinite;');
-    expect(css).toMatch(/@keyframes loading-bar-spin\s*\{\s*to\s*\{\s*transform: rotate\(360deg\);\s*\}\s*\}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.loading-bar\s*\{\s*animation: none;/);
+    expect(css).toContain('width: var(--space-64);');
+    expect(css).toContain('height: var(--space-64);');
+    expect(css).toContain('color: var(--foreground-primary);');
+    expect(css).toMatch(/\.loading-bar svg path\s*\{\s*fill: currentColor;/);
+    expect(css).toMatch(/\.loading-bar svg\s*\{[^}]*animation: loading-bar-breathe 2s ease-in-out infinite;/);
+    expect(css).toMatch(/@keyframes loading-bar-breathe\s*\{\s*0%, 100%\s*\{\s*opacity: 0\.3;\s*\}\s*50%\s*\{\s*opacity: 1;\s*\}\s*\}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.loading-bar svg\s*\{\s*animation: none;/);
+    expect(css).not.toMatch(/\.loading-bar\s*\{[^}]*animation:/);
     expect(css).not.toContain('gradient-grainy');
   });
 });

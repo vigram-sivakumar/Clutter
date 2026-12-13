@@ -1,20 +1,28 @@
 .loading-bar {
-  box-sizing: border-box;
-  width: 18px;
-  height: 18px;
+  width: var(--space-64);
+  height: var(--space-64);
   flex-shrink: 0;
-  border: 2px solid var(--surface-tertiary);
-  border-top-color: var(--foreground-tertiary);
-  border-radius: 50%;
-  animation: loading-bar-spin 850ms linear infinite;
+  color: var(--foreground-primary);
 }
 
-@keyframes loading-bar-spin {
-  to { transform: rotate(360deg); }
+.loading-bar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: loading-bar-breathe 2s ease-in-out infinite;
+}
+
+.loading-bar svg path {
+  fill: currentColor;
+}
+
+@keyframes loading-bar-breathe {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-bar {
+  .loading-bar svg {
     animation: none;
   }
 }
