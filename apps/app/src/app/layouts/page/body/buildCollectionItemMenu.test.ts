@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { buildAssetActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { Asset } from '@core/vault/models/Asset';
 import {
   buildImageAssetMenu,
   buildRemoteImageMenuHandlers,
-} from '@features/markdown/editor/codemirror/image/ImageOverlayMoreActions';
+  buildLocalMediaAssetActionMenu,
+} from '@features/notes/helpers/buildAssetMenuHandlers';
 
 import { buildAssetItemMenu } from './buildCollectionItemMenu';
 
@@ -24,7 +26,7 @@ describe('buildAssetItemMenu — a remote image', () => {
   it('is exactly the image overlay\'s remote menu (same items, order, labels, icons, dividers)', () => {
     const menu = buildAssetItemMenu(application, { remoteImage: actions(), onSetRemoteAsCover: vi.fn() }, remoteAsset('https://a/x.png'))!;
 
-    expect(menu.menu).toEqual(buildImageAssetMenu({ remote: true, canSetAsCover: true }));
+    expect(menu.menu).toEqual(buildAssetActionMenu(buildImageAssetMenu({ remote: true, canSetAsCover: true })));
     expect(menu.menu.map((item) => item.id)).toEqual(expect.arrayContaining(['save-to-vault', 'open-in-browser', 'copy-link', 'download']));
   });
 
@@ -62,5 +64,55 @@ describe('buildAssetItemMenu — a remote image', () => {
   it('has no menu without the actions, or for a remote PDF', () => {
     expect(buildAssetItemMenu(application, {}, remoteAsset('https://a/x.png'))).toBeNull();
     expect(buildAssetItemMenu(application, { remoteImage: actions() }, remoteAsset('https://a/x.pdf', 'pdf'))).toBeNull();
+  });
+});
+
+
+describe('buildAssetItemMenu — local file parity', () => {
+  const root = { id: 'assets', name: 'Assets', path: '/vault/Assets', parentId: null, metadata: {} };
+  const fixture = (kind: 'image' | 'pdf') => {
+    const name = kind === 'image' ? 'photo.png' : 'document.pdf';
+    const resource = { id: 'r1', kind, name, path: '/vault/Assets/' + name, parentId: root.id };
+    const application = {
+      vault: { root: '/vault', getResource: vi.fn(() => resource), isResourceEffectivelyArchived: vi.fn(() => false) },
+      membershipSelector: { getMoveZoneRoot: () => root, getVisibleChildFolders: () => [],
+        isSystemFolder: () => false, isAssetsStorageFolder: () => true, assetMovesMayLeaveAssets: false },
+      folderOperations: { create: vi.fn() },
+    };
+    const asset = { id: resource.id, source: 'local', kind, name, resource, references: [] } as Asset;
+    return { application, resource, asset };
+  };
+
+  it.each(['image', 'pdf'] as const)('matches the expanded %s menu except for collection-only Rename', kind => {
+    const { application, asset, resource } = fixture(kind);
+    const actions = { onRenameResource: vi.fn(), onMoveResource: vi.fn(), onDownloadResource: vi.fn(),
+      onArchiveResource: vi.fn(), onRevealResourceInFinder: vi.fn(), onRevealResourceInClutter: vi.fn(),
+      onCopyResourcePath: vi.fn(), onCopyImage: vi.fn(), onSetLocalAsCover: vi.fn() };
+    const menu = buildAssetItemMenu(application as never, actions, asset)!;
+    const viewer = buildAssetActionMenu(buildLocalMediaAssetActionMenu(actions, {
+      assetKind: kind, canMove: true, canCopyImage: kind === 'image', canSetAsCover: kind === 'image',
+    }));
+    expect(menu.menu[0]?.id).toBe('rename');
+    expect(menu.menu.slice(1).map((item, index) => index === 0 ? { ...item, separatorBefore: false } : item)).toEqual(viewer);
+    expect(menu.menu.map(item => item.id)).toContain('download');
+    menu.handlers!['download']!();
+    expect(actions.onDownloadResource).toHaveBeenCalledWith(resource.id);
+    menu.handlers!['reveal-in-clutter']!();
+    expect(actions.onRevealResourceInClutter).toHaveBeenCalledWith(resource.id);
+    if (kind === 'image') {
+      menu.handlers!['copy-image']!();
+      menu.handlers!['set-as-cover-image']!();
+      expect(actions.onCopyImage).toHaveBeenCalledWith('Assets/photo.png');
+      expect(actions.onSetLocalAsCover).toHaveBeenCalledWith('Assets/photo.png');
+    } else {
+      expect(menu.menu.map(item => item.id)).not.toContain('copy-image');
+      expect(menu.menu.map(item => item.id)).not.toContain('set-as-cover-image');
+    }
+  });
+
+  it('does not invent actions when the corresponding operation is unavailable', () => {
+    const { application, asset } = fixture('pdf');
+    const menu = buildAssetItemMenu(application as never, { onDownloadResource: vi.fn() }, asset)!;
+    expect(menu.menu.map(item => item.id)).toEqual(['download']);
   });
 });

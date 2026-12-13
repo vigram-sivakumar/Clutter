@@ -5,7 +5,7 @@ Branch: `testing/asset-embed-refinements`. Accepted base and reviewed source: `b
 ## Scope and status
 
 Owner requested backlog completion one by one; this branch is limited to related asset/embed refinements:
-- [ ] Assets collection vs standalone asset viewer action parity, distinguishing Markdown occurrence actions.
+- [x] Assets collection vs standalone asset viewer action parity, distinguishing Markdown occurrence actions (candidate, tests pending).
 - [ ] Move to for eligible local assets, including Attachments promotion; verify existing shared move path before changing.
 - [ ] Local path vs remote URL copy wording; check all live media surfaces.
 - [ ] Invalid embed CSS, missing-note control wrapper and right-edge alignment; no margins on CM-managed lines/wrappers.
@@ -24,6 +24,10 @@ Separate later branches: shared UI (tooltips, shortcuts, submenu Escape and coll
 - Existing invalidEmbedCard.ts/invalidEmbedCard.css own broken-media controls; inspect missing-note construction and CM6 boundary before alignment correction.
 - Prior Shift+Enter decision is deliberate (2026-12-03, docs/editor/keyboard-and-folding.md, markdownEnterKeymap.ts). Defer to Markdown branch, do not treat as a bug or alter without scoped approval.
 
+## Menu parity checkpoint — owner approved separation
+
+Asset collection and expanded viewers use the neutral asset projection in the canonical builder; inline Markdown retains its occurrence projection using the same file groups. Image admission and URL handlers moved from the editor component into the existing asset handler helper; collection grants real image copy/cover, Reveal and PDF export. Preserve collection-only Rename and existing locked/archived/embed-origin grants. Added collection parity and capability tests; no execution or acceptance claimed. No new UI primitive or mutation path. Existing asset picker/batch bindings unchanged.
+
 ## Next action
 
-Implement first menu parity checkpoint by extending existing capability admission and canonical resource action presentation rather than creating another menu. Keep the standalone resource menu distinct from Markdown-specific controls and preserve collection-only Rename, unless separately amended. Trace live image/PDF/remote grants and handlers, test ordering/dividers, action targets, unavailable cases, selection and locked/archived/occurrence exclusions. Compare against existing ImageOverlay/PdfViewer and collection tests. No actual runtime reproduction, build or regression executed; source review only, independent review not performed. All candidate checks pending; run full portable/native/advisory and manual/hosted final gate on exact clean candidate unless owner explicitly approves a scoped exception.
+Verify Move to admission across inline image/PDF and expanded viewers, including lazy Assets and Attachments, before further edits. Review menu parity candidate against native and integration contracts. Final gate and explicit promotion approval pending.

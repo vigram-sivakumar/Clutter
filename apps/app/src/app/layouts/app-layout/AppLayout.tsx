@@ -59,7 +59,7 @@ import {
   isRemoteImageReference,
   type ImageFileActions,
 } from '@app/layouts/page/ImageFileActionsContext';
-import type { RemoteImageActions } from '@features/markdown/editor/codemirror/image/ImageOverlayMoreActions';
+import type { RemoteImageActions } from '@features/notes/helpers/buildAssetMenuHandlers';
 import { PdfOverlay } from '@features/pdf/PdfOverlay';
 import {
   DEFAULT_TASK_DISPLAY_CONFIG,

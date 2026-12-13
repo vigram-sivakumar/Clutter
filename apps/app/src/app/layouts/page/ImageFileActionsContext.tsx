@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { RemoteImageActions } from '@features/markdown/editor/codemirror/image/ImageOverlayMoreActions';
+import type { RemoteImageActions } from '@features/notes/helpers/buildAssetMenuHandlers';
 
 /**
  * What an image shown in a page can do with the file itself — a cover image's menu and an image

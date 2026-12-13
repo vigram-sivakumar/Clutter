@@ -7,7 +7,8 @@ import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { Overlay } from '@components/overlay/Overlay';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
-import { ImageOverlayMoreActions, type RemoteImageActions } from './ImageOverlayMoreActions';
+import { ImageOverlayMoreActions } from './ImageOverlayMoreActions';
+import type { RemoteImageActions } from '@features/notes/helpers/buildAssetMenuHandlers';
 
 import './ImageOverlay.css';
 

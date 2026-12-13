@@ -2,7 +2,7 @@ import { buildSelectionBatchItem } from './selectionBatchFeedback';
 import type { Application } from '@core/application/Application';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 
-import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMenuFromDefinitions, buildAssetActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import { PAGE_DELETE_CONFIRMATION_MESSAGE } from '@features/notes/helpers/folderActionConfirmation';
@@ -11,8 +11,11 @@ import {
   buildImageAssetMenu,
   buildRemoteImageMenuHandlers,
   type RemoteImageActions,
-} from '@features/markdown/editor/codemirror/image/ImageOverlayMoreActions';
-import { buildAssetMenuHandlers, type AssetMenuActions } from '@features/notes/helpers/buildAssetMenuHandlers';
+  buildAssetMenuHandlers,
+  buildLocalMediaAssetActionMenu,
+  type AssetMenuActions,
+} from '@features/notes/helpers/buildAssetMenuHandlers';
+import { VaultPath } from '@core/vault/ingest/VaultPath';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
 import { buildMoveDestinationItems } from '@features/notes/helpers/buildMoveDestinationItems';
 import { createFolderInZone } from '@features/notes/helpers/createFolderInZone';
@@ -64,6 +67,8 @@ export function buildAssetItemMenu(
     remoteImage?: RemoteImageActions;
     /** Picks a note to set the image as cover of — what opening the remote image's overlay offers. */
     onSetRemoteAsCover?(url: string): void;
+    onSetLocalAsCover?(reference: string): void;
+    onCopyImage?(reference: string): void;
     /** Moves a vault file; a move that fails is reported by whoever supplies this, which owns the toast. */
     onMoveResource?(resourceId: string, destinationFolderId: string | null): void;
     /** Renames a vault file (`ResourceOperations.renameResource`); a rejection is shown in the Rename dialog. */
@@ -72,28 +77,41 @@ export function buildAssetItemMenu(
   asset: Asset
 ): ResourceTopBarActionsProps | null {
   if (asset.source === 'remote') {
-    const { remoteImage, onSetRemoteAsCover } = actions;
+    const { remoteImage, onSetRemoteAsCover, onCopyImage } = actions;
     if (asset.kind !== 'image' || !remoteImage) {
       return null;
     }
     return {
-      menu: buildImageAssetMenu({ remote: true, canSetAsCover: Boolean(onSetRemoteAsCover) }),
+      menu: buildAssetActionMenu(buildImageAssetMenu({ remote: true, canSetAsCover: Boolean(onSetRemoteAsCover), canCopyImage: Boolean(onCopyImage) })),
       handlers: {
         ...buildRemoteImageMenuHandlers({ url: asset.url, actions: remoteImage }),
         'set-as-cover-image': () => onSetRemoteAsCover?.(asset.url),
+        'copy-image': () => onCopyImage?.(asset.url),
       },
     };
   }
 
   const { membershipSelector, folderOperations } = application;
   const id = asset.resource.id;
+  const moveDestinations = buildMoveDestinationItems(membershipSelector, undefined, 'assets');
+  const onCreateFolder = createFolderInZone(folderOperations, membershipSelector, 'assets');
+  const canMove = Boolean(actions.onMoveResource) && (moveDestinations.length > 0 || Boolean(onCreateFolder));
+  const liveImageReference = () => {
+    const resource = application.vault.getResource(id);
+    return resource?.kind === 'image' && !application.vault.isResourceEffectivelyArchived(resource)
+      ? VaultPath.relativeTo(resource.path, application.vault.root) : undefined;
+  };
+  const imageAction = (action?: (reference: string) => void) => () => {
+    const reference = liveImageReference();
+    if (reference !== undefined) action?.(reference);
+  };
 
   return {
-    menu: buildResourceActionMenu(
-      'asset',
-      { assetKind: asset.kind, status: 'active', isEffectivelyArchived: false, isDeletable: false },
-      'assets-collection'
-    ),
+    menu: buildAssetActionMenu(buildLocalMediaAssetActionMenu(actions, {
+      assetKind: asset.kind, canMove, canRename: Boolean(actions.onRenameResource),
+      canSetAsCover: asset.kind === 'image' && Boolean(actions.onSetLocalAsCover),
+      canCopyImage: asset.kind === 'image' && Boolean(actions.onCopyImage),
+    })),
     // A file has a name and nothing else the dialog could edit — no description, no emoji.
     rename: actions.onRenameResource
       ? {
@@ -104,16 +122,20 @@ export function buildAssetItemMenu(
           onSubmit: (name) => (name === getResourceDisplayName(asset) ? Promise.resolve() : actions.onRenameResource!(id, name)),
         }
       : undefined,
-    handlers: buildAssetMenuHandlers(actions, id),
+    handlers: {
+      ...buildAssetMenuHandlers(actions, id),
+      'set-as-cover-image': imageAction(actions.onSetLocalAsCover),
+      'copy-image': imageAction(actions.onCopyImage),
+    },
     resourceId: id,
     isArchived: () => {
       const live = application.vault.getResource(id);
       return live !== undefined && application.vault.isResourceEffectivelyArchived(live);
     },
     batch: buildSelectionBatchItem(application, 'asset', id),
-    moveDestinations: buildMoveDestinationItems(membershipSelector, undefined, 'assets'),
+    moveDestinations,
     onMove: (destinationFolderId) => actions.onMoveResource?.(id, destinationFolderId),
-    onCreateFolder: createFolderInZone(folderOperations, membershipSelector, 'assets'),
+    onCreateFolder,
   };
 }
 

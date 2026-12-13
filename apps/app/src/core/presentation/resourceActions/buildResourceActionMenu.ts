@@ -96,14 +96,8 @@ export function buildInlineImageFileMenu(executable: readonly string[], isRemote
   return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable, isRemote }, 'overlay');
 }
 
-/** Shared media layout. Size/Position retain replacement panels; file
- * actions remain directly available. Derive section boundaries only after
- * capability admission. Never emit a divider for an empty section. */
-export function buildMediaActionMenu(items: readonly OverflowMenuItemConfig[], options: {
-  presentation?: readonly OverflowMenuItemConfig[];
-  editSource?: OverflowMenuItemConfig;
-  remove?: OverflowMenuItemConfig;
-} = {}): OverflowMenuItemConfig[] {
+/** Common file grouping: only admitted resource actions, no occurrence policy. */
+function assetActionSections(items: readonly OverflowMenuItemConfig[]) {
   const directIds = ['set-as-cover-image', 'copy-image'];
   const extracted = new Set([...directIds, 'move-to', 'archive']);
   const direct = directIds.flatMap(id => items.filter(item => item.id === id));
@@ -116,16 +110,31 @@ export function buildMediaActionMenu(items: readonly OverflowMenuItemConfig[], o
     groups[groups.length - 1]!.push(item);
     boundary = false;
   }
-  const sections = [
-    options.presentation ?? [],
-    direct,
-    items.filter(item => item.id === 'move-to'),
-    ...groups,
-    options.editSource ? [options.editSource] : [],
-    items.filter(item => item.id === 'archive'),
-    options.remove ? [options.remove] : [],
-  ].filter(section => section.length > 0);
-  return sections.flatMap((section, index) => section.map((item, row) => ({
+  const identity = groups.flatMap(group => group.filter(item => item.id === 'rename'));
+  const remaining = groups.map(group => group.filter(item => item.id !== 'rename'));
+  return { file: [identity, direct, items.filter(item => item.id === 'move-to'), ...remaining],
+    archive: items.filter(item => item.id === 'archive') };
+}
+
+function flattenActionSections(sections: readonly (readonly OverflowMenuItemConfig[])[]): OverflowMenuItemConfig[] {
+  return sections.filter(section => section.length > 0).flatMap((section, index) => section.map((item, row) => ({
     ...item, separatorBefore: index > 0 && row === 0,
   })));
+}
+
+/** Standalone asset menu: no editor presentation or occurrence actions. */
+export function buildAssetActionMenu(items: readonly OverflowMenuItemConfig[]): OverflowMenuItemConfig[] {
+  const { file, archive } = assetActionSections(items);
+  return flattenActionSections([...file, archive]);
+}
+
+/** Embed projection adds its own presentation and occurrence sections. */
+export function buildMediaActionMenu(items: readonly OverflowMenuItemConfig[], options: {
+  presentation?: readonly OverflowMenuItemConfig[];
+  editSource?: OverflowMenuItemConfig;
+  remove?: OverflowMenuItemConfig;
+} = {}): OverflowMenuItemConfig[] {
+  const { file, archive } = assetActionSections(items);
+  return flattenActionSections([options.presentation ?? [], ...file,
+    options.editSource ? [options.editSource] : [], archive, options.remove ? [options.remove] : []]);
 }

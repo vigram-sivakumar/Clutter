@@ -1,5 +1,6 @@
+import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
-import { buildMenuFromDefinitions } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
@@ -48,12 +49,14 @@ export function buildLocalMediaAssetActionMenu(actions: AssetMenuActions, option
   safeOnly?: boolean;
   canSetAsCover?: boolean;
   canCopyImage?: boolean;
+  canRename?: boolean;
 }) {
   const ids: (string | false | undefined)[] = options.archived
     ? [options.assetKind === 'image' && actions.onDownloadResource !== undefined && 'download',
         actions.onRestoreResource && !options.safeOnly && 'restore',
         actions.onDeleteResource && !options.safeOnly && 'delete']
-    : [!options.safeOnly && options.canMove && 'move-to',
+    : [!options.safeOnly && options.canRename && 'rename',
+        !options.safeOnly && options.canMove && 'move-to',
         !options.safeOnly && options.canSetAsCover && 'set-as-cover-image',
         options.canCopyImage && 'copy-image',
         actions.onRevealResourceInClutter && 'reveal-in-clutter',
@@ -66,5 +69,77 @@ export function buildLocalMediaAssetActionMenu(actions: AssetMenuActions, option
     isEffectivelyArchived: options.archived, isDeletable: options.archived,
     canMove: options.canMove, executable,
     setAsCoverImage: options.canSetAsCover ? 'enabled' : undefined,
-  }, 'overlay', 'asset');
+  }, options.canRename ? 'assets-collection' : 'overlay', 'asset');
 }
+
+/**
+ * What the menu does for an asset with no vault file (a remote asset, an
+ * external URL) — each takes the image's URL. All four are the app's existing
+ * behaviors (the editor's image menu already downloads and copies; Save to
+ * vault is `Application.saveRemoteImageToVault`), supplied by the caller.
+ */
+export interface RemoteImageActions {
+  onSaveToVault: (url: string) => void;
+  onOpenInBrowser: (url: string) => void;
+  onCopyLink: (url: string) => void;
+  onDownload: (url: string) => void;
+}
+
+/**
+ * The one image-asset menu (the canonical asset actions on the overlay surface), adapted to the asset's
+ * source: a vault file gets the resource menu, a remote image the same menu in the same order with URL
+ * counterparts. Rename has no home in this context (a deliberate product decision); Set as cover image is
+ * offered when the caller supplies the capability — and, for a remote image, always listed (unavailable
+ * when there is none, since it would do nothing and a live control must never be a silent no-op). Shared
+ * with the Assets collection's right-click menu, so an image shows the same menu from either place.
+ */
+export function buildImageAssetMenu({
+  remote,
+  archived = false,
+  actions = {},
+  canMove = false,
+  canSetAsCover,
+  canCopyImage = false,
+  safeOnly = false,
+}: {
+  remote: boolean;
+  archived?: boolean;
+  actions?: AssetMenuActions;
+  canMove?: boolean;
+  canSetAsCover: boolean;
+  canCopyImage?: boolean;
+  safeOnly?: boolean;
+}): OverflowMenuItemConfig[] {
+  if (!remote) return buildLocalMediaAssetActionMenu(actions, {
+    assetKind: 'image', archived, canMove, canSetAsCover, canCopyImage, safeOnly,
+  });
+  const context = {
+      assetKind: 'image',
+      isRemote: true,
+      status: 'active',
+      isEffectivelyArchived: archived,
+      isDeletable: archived,
+      setAsCoverImage: canSetAsCover ? 'enabled' : 'disabled',
+      executable: !archived && canCopyImage ? ['copy-image'] : [],
+    } as const;
+  // Location is the canonical non-mutating access/export group. Preserve
+  // URL/file availability and derive dividers after admission.
+  return safeOnly
+    ? buildMenuFromDefinitions(RESOURCE_ACTIONS.asset.filter(definition => definition.group === 'location'),
+        context, 'overlay', 'asset')
+    : buildResourceActionMenu('asset', context, 'overlay');
+}
+
+/** The id → operation map for a remote image's menu: each action runs on the image's own URL. */
+export function buildRemoteImageMenuHandlers(remote: {
+  readonly url: string;
+  readonly actions: RemoteImageActions;
+}): ResourceActionHandlers {
+  return {
+    'save-to-vault': () => remote.actions.onSaveToVault(remote.url),
+    'open-in-browser': () => remote.actions.onOpenInBrowser(remote.url),
+    'copy-link': () => remote.actions.onCopyLink(remote.url),
+    download: () => remote.actions.onDownload(remote.url),
+  };
+}
+
