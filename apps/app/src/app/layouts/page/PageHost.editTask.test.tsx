@@ -207,9 +207,14 @@ describe('PageHost: Edit task from the Task Collection', () => {
       [...actions.children].map((child) => child.getAttribute('aria-label'))
     ).toEqual(['Edit task']);
     const trailing = actions.closest('.collection-entry')!.querySelector('.collection-entry__trailing')!;
-    expect(trailing.firstElementChild).toBe(dateFor('Collect the bill'));
-    expect(dateFor('Collect the bill')).toHaveTextContent('@');
-    expect(trailing.lastElementChild).toHaveAttribute('role', 'link');
+    const properties = trailing.querySelector('.collection-entry-properties')!;
+    const date = dateFor('Collect the bill');
+    expect(properties).toBe(trailing.firstElementChild);
+    expect(properties.children).toHaveLength(2);
+    expect(properties.firstElementChild).toBe(date);
+    expect(date).toHaveTextContent('@');
+    expect(properties.lastElementChild).toHaveAttribute('role', 'link');
+    expect(properties.lastElementChild).toHaveAccessibleName('Open p1');
   });
 
   it('Edit opens the New task dialog in edit mode, prepopulated with that task', async () => {
