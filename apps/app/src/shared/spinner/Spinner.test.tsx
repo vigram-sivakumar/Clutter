@@ -19,10 +19,10 @@ describe('Spinner', () => {
   it('uses a theme-aware circular spinner with transform-only animation and a static reduced-motion indicator', () => {
     const css = readFileSync(join(__dirname, 'Spinner.css'), 'utf8');
     expect(css).toContain('box-sizing: border-box;');
-    expect(css).toContain('width: 18px;');
-    expect(css).toContain('height: 18px;');
+    expect(css).toContain('width: 20px;');
+    expect(css).toContain('height: 20px;');
     expect(css).toContain('border: 2px solid var(--surface-tertiary);');
-    expect(css).toContain('border-top-color: var(--foreground-tertiary);');
+    expect(css).toContain('border-top-color: var(--foreground-secondary);');
     expect(css).toContain('border-radius: 50%;');
     expect(css).toContain('animation: spinner-spin 850ms linear infinite;');
     expect(css).toMatch(/@keyframes spinner-spin\s*\{\s*to\s*\{\s*transform: rotate\(360deg\);\s*\}\s*\}/);
