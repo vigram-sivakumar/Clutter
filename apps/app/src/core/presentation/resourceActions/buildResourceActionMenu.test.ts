@@ -325,6 +325,17 @@ describe('asset menu', () => {
     expect(dividedIds(menu)).toEqual(['archive']);
     expect(ids(asset({ assetKind: 'pdf', canMove: true }, 'overlay'))).toContain('move-to');
   });
+  it('gates Reveal in Clutter by the actual reachable local source, with the same location order', () => {
+    const executable = ['reveal-in-clutter', 'reveal-in-finder', 'copy-image', 'download'];
+    const inline = buildInlineImageFileMenu(executable);
+    expect(ids(inline)).toEqual(executable);
+    expect(dividedIds(inline)).toEqual([]);
+    const menu = asset({ assetKind: 'image', executable }, 'overlay');
+    expect(menu.find(item => item.id === 'reveal-in-clutter')).toMatchObject(inline[0]!);
+    expect(ids(asset({ assetKind: 'image' }, 'overlay'))).not.toContain('reveal-in-clutter');
+    expect(ids(asset({ assetKind: 'image', isRemote: true, executable }, 'overlay'))).not.toContain('reveal-in-clutter');
+    expect(ids(asset({ assetKind: 'image', status: 'archived', executable }, 'overlay'))).not.toContain('reveal-in-clutter');
+  });
   it('PDF Download is capability-gated and shares the canonical image label, icon and location group', () => {
     expect(ids(asset({ assetKind: 'pdf' }))).toEqual(['rename', 'move-to', 'reveal-in-finder', 'copy-path', 'archive']);
     const menu = asset({ assetKind: 'pdf', executable: ['download'] }, 'overlay');

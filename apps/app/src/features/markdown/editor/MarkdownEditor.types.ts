@@ -1,6 +1,7 @@
 import type { PasteAssets } from './codemirror/paste/assetPaste';
 import type { MetadataHistoryChange, MetadataHistoryStep } from './codemirror/metadataHistoryStep';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
+import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 import type { ImageOverlayImage } from './codemirror/image/ImageOverlay';
 
@@ -370,6 +371,8 @@ export interface MarkdownEditorProps {
   readonly onArchiveResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
   readonly onRevealPageInFinder?: (pageId: string) => void;
+  readonly canRevealInClutter?: (target: ClutterRevealTarget) => boolean;
+  readonly onRevealInClutter?: (target: ClutterRevealTarget) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
     format: LocationPathFormat

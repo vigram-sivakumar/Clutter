@@ -4,7 +4,8 @@ import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useItemSelection, type ItemSelection } from '@components/selection/useItemSelection';
 import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
-import { projectTree } from './treeVisibility';
+import { planTreeReveal, projectTree, ROOT_FOLDER_CAP_KEY } from './treeVisibility';
+import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
 import { dragRevealStore } from './dragRevealStore';
@@ -35,8 +36,6 @@ import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/pa
 import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import {
   FolderTree,
-  getLevelIndex,
-  ROOT_FOLDER_CAP_KEY,
   type SidebarRowActions,
 } from './FolderTree';
 import { moveZoneFor } from '@core/presentation/resourceActions/moveZoneFor';
@@ -69,7 +68,6 @@ import { createLocationActions } from '../helpers/createLocationActions';
 import { countFolderItems } from '../helpers/countFolderItems';
 import { scrollRowIntoView } from '@shared/helpers/scrollRowIntoView';
 import { flashRevealHighlight } from '@shared/helpers/flashRevealHighlight';
-import { testIds } from '@shared/testing/selectors';
 
 interface NotesProps {
   vault: Vault;
@@ -101,18 +99,9 @@ interface NotesProps {
    * FolderTree's own onResourceClick already has.
    */
   onOpenResource?(resource: VaultResource): void;
-  /**
-   * A pageId some other sidebar surface (today: the Tags sidebar's
-   * "Reveal in Clutter" note action) requested be located in this folder
-   * tree — expands every ancestor folder required, scrolls the row into
-   * view, and flashes it temporarily (`entry-reveal-highlight`). Never
-   * opens the note, selects it, or touches the active page/editor — this
-   * is a sidebar-location action only. One-shot: cleared via
-   * `onRevealHandled` once applied, same request/ack shape as
-   * `PendingEditorReveal`/`onRevealApplied`.
-   */
-  revealPageId?: string | null;
-  onRevealHandled?(): void;
+  /** One-shot note or asset location request; never activates the target. */
+  revealTarget?: ClutterRevealTarget | null;
+  onRevealHandled?(target: ClutterRevealTarget): void;
   /** Folders (by id, or the root key) whose "N more" row was clicked — owned by Sidebar so it outlives this panel unmounting on a tab switch, and resets on restart. */
   expandedFolders?: readonly string[];
   onToggleFolderCap?(key: string): void;
@@ -143,7 +132,7 @@ export function Notes({
   onRequestNewFolder,
   onOpenDraft,
   onOpenResource,
-  revealPageId,
+  revealTarget,
   onRevealHandled,
   expandedFolders,
   onToggleFolderCap,
@@ -158,102 +147,47 @@ export function Notes({
   const folderItemLimit = useFolderItemLimit();
   const showAssets = useShowAssetsInFolders();
   const dragRevealedCaps = useSyncExternalStore(dragRevealStore.subscribe, dragRevealStore.get);
-  const tree = projectTree({
+  const treeOptions = {
     membershipSelector, showAssets, folderItemLimit, expandedFolders: expandedFolders ?? [],
     dragRevealedCaps, getFolderSort, getLevelOrder,
-  }, workspace, null, workspace.isSectionExpanded('folders'));
+  };
+  const tree = projectTree(treeOptions, workspace, null, workspace.isSectionExpanded('folders'));
   const selection = useItemSelection(tree.selectionIds, { clearOnOutsideClick: true });
 
-  // "Reveal in Clutter" (Tags sidebar) target, once its required ancestor
-  // folders have been force-expanded below but before the row they
-  // reveal has necessarily re-rendered yet — the effect after this one
-  // (no dependency array, runs after every render) picks it up once the
-  // DOM node actually exists, same two-phase "expand now, find/scroll on
-  // a later render" shape as DailyNotesList.tsx's own
-  // pendingScrollDateRef/scrollToDate.
-  const pendingRevealPageIdRef = useRef<string | null>(null);
-
+  const pendingRevealRef = useRef<{ target: ClutterRevealTarget; rowId: string } | null>(null);
   useEffect(() => {
-    if (!revealPageId) {
-      return;
+    pendingRevealRef.current = null;
+    if (!revealTarget) return;
+    const plan = planTreeReveal(treeOptions, vault, query, revealTarget);
+    if (!plan) { onRevealHandled?.(revealTarget); return; }
+    if (!workspace.isSectionExpanded('folders')) workspace.toggleSectionExpanded('folders');
+    for (const id of plan.ancestorIds) {
+      if (!workspace.isFolderExpanded(id)) workspace.setFolderExpanded(id, true);
     }
-
-    const page = vault.getPage(revealPageId);
-
-    if (!page) {
-      onRevealHandled?.();
-      return;
+    for (const { parentId, index } of plan.steps) {
+      const key = parentId ?? ROOT_FOLDER_CAP_KEY;
+      if (index >= folderItemLimit && !expandedFolders?.includes(key)) onToggleFolderCap?.(key);
     }
-
-    // Every ancestor folder containing this note must be expanded for
-    // its row to render at all — forced open (setFolderExpanded, not
-    // toggleFolderExpanded) so an already-expanded ancestor is never
-    // accidentally collapsed by this request.
-    for (const folderId of query.getFolderAndAncestorIds(page.parentId)) {
-      if (!workspace.isFolderExpanded(folderId)) {
-        workspace.setFolderExpanded(folderId, true);
-      }
-    }
-
-    // Anything past its parent's item cap isn't rendered until that parent shows everything —
-    // the note itself, and each ancestor folder on the way down.
-    const expandCapFor = (parentId: string | null, index: number) => {
-      const capKey = parentId ?? ROOT_FOLDER_CAP_KEY;
-      if (index >= folderItemLimit && !expandedFolders?.includes(capKey)) {
-        onToggleFolderCap?.(capKey);
-      }
-    };
-    for (const folderId of query.getFolderAndAncestorIds(page.parentId)) {
-      const folder = vault.getFolder(folderId);
-      if (folder) {
-        expandCapFor(
-          folder.parentId,
-          getLevelIndex(
-            membershipSelector,
-            folder.parentId,
-            'folder',
-            folderId,
-            getFolderSort?.(folder.parentId),
-            getLevelOrder?.(folder.parentId)
-          )
-        );
-      }
-    }
-    expandCapFor(
-      page.parentId ?? null,
-      getLevelIndex(
-        membershipSelector,
-        page.parentId ?? null,
-        'page',
-        revealPageId,
-        getFolderSort?.(page.parentId ?? null),
-        getLevelOrder?.(page.parentId ?? null)
-      )
-    );
-
-    pendingRevealPageIdRef.current = revealPageId;
+    pendingRevealRef.current = { target: revealTarget, rowId: plan.rowId };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealPageId]);
+  }, [revealTarget]);
 
   useEffect(() => {
-    const pageId = pendingRevealPageIdRef.current;
-
-    if (!pageId) {
+    const pending = pendingRevealRef.current;
+    if (!pending) return;
+    // Revalidate if the target disappeared while waiting for expansion.
+    if (!planTreeReveal(treeOptions, vault, query, pending.target)) {
+      pendingRevealRef.current = null;
+      onRevealHandled?.(pending.target);
       return;
     }
-
-    const node = document.querySelector<HTMLElement>(
-      `[data-testid="${testIds.sidebar.noteItem(pageId)}"]`
-    );
-
-    if (!node) {
-      return;
-    }
-
-    pendingRevealPageIdRef.current = null;
+    const node = Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-reveal-id]'))
+      .find(row => row.dataset.sidebarRevealId === pending.rowId);
+    if (!node) return;
+    pendingRevealRef.current = null;
     scrollRowIntoView(node);
     flashRevealHighlight(node);
-    onRevealHandled?.();
+    onRevealHandled?.(pending.target);
   });
 
   // Same composition PageHost.tsx uses to inject the page editor's own

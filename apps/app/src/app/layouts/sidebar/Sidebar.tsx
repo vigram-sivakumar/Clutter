@@ -60,6 +60,7 @@ import { useToast } from '@components/toast/ToastProvider';
 import { createTask } from '@features/tasks/helpers/createTask';
 import { testIds } from '@shared/testing/selectors';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
+import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
 import type { SidebarTab } from '@core/application/workspace/WorkspaceSessionStore';
 
 interface SidebarProps {
@@ -74,6 +75,10 @@ interface SidebarProps {
   readonly tasksViewConfig: TaskDisplayConfig;
   /** See AppLayout's own doc comment on its `pendingReveal` state — set here by Tasks' "Show in note" (and by PageHost's own Tag collection "Open note"), consumed by PageHost. */
   readonly onRequestReveal: (reveal: PendingEditorReveal) => void;
+  readonly sidebarReveal: ClutterRevealTarget | null;
+  readonly canRevealInClutter: (target: ClutterRevealTarget) => boolean;
+  readonly onRequestSidebarReveal: (target: ClutterRevealTarget) => void;
+  readonly onSidebarRevealHandled: (target: ClutterRevealTarget) => void;
   /** Search is an overlay owned by `AppLayout`: its tab opens that overlay instead of showing a panel. */
   readonly onOpenSearch: () => void;
   readonly updateVersion?: string;
@@ -85,6 +90,10 @@ export function Sidebar({
   onOpenResource,
   tasksViewConfig,
   onRequestReveal,
+  sidebarReveal,
+  canRevealInClutter,
+  onRequestSidebarReveal,
+  onSidebarRevealHandled,
   onOpenSearch,
   updateVersion,
   onRestartUpdate,
@@ -133,16 +142,6 @@ export function Sidebar({
     pageOperations
   );
 
-  // "Reveal in Clutter" (Tags sidebar's note action) — purely intra-
-  // Sidebar coordination between the Tags panel (producer) and the Notes
-  // panel (consumer), so it lives here rather than lifted to AppLayout
-  // the way pendingReveal/onRequestReveal is: Sidebar is already the
-  // confirmed common ancestor of both, no sibling outside Sidebar needs
-  // this. One-shot, cleared via onRevealHandled once the Notes panel has
-  // applied it (same request/ack shape as PendingEditorReveal).
-  const [sidebarNoteReveal, setSidebarNoteReveal] = useState<string | null>(
-    null
-  );
   // Tasks groups whose "N more" row was clicked. Session-only on purpose: held here (Sidebar stays
   // mounted, the Tasks panel doesn't) and never written to disk, so a restart collapses them again.
   // Same idea for the Notes tree: folders (by id, or the root key) showing all their notes/files.
@@ -184,8 +183,7 @@ export function Sidebar({
   const newFolder = () => setCreationDialog('folder');
 
   function revealNoteInNotesSidebar(pageId: string): void {
-    workspace.setActiveSidebarTab('notes');
-    setSidebarNoteReveal(pageId);
+    onRequestSidebarReveal({ kind: 'page', id: pageId });
   }
 
   const tabs: Array<{
@@ -262,8 +260,8 @@ export function Sidebar({
                 : [...prev, key]
             )
           }
-          revealPageId={sidebarNoteReveal}
-          onRevealHandled={() => setSidebarNoteReveal(null)}
+          revealTarget={sidebarReveal}
+          onRevealHandled={onSidebarRevealHandled}
         />
       ),
     },
@@ -337,6 +335,7 @@ export function Sidebar({
           onRequestReveal={onRequestReveal}
           onRequestNewTag={() => setCreationDialog('tag')}
           onRevealInNotesSidebar={revealNoteInNotesSidebar}
+          canRevealInNotesSidebar={id => canRevealInClutter({ kind: 'page', id })}
         />
       ),
     },

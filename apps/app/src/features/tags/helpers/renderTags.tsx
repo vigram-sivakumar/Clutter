@@ -6,7 +6,8 @@ import { EmptyEntry } from '@components/entry/EmptyEntry';
 import { FavoritesSection } from '@app/layouts/sidebar/section/FavoritesSection';
 import { Tag } from '../sidebar/Tag';
 import { TagContextEntry } from '../sidebar/TagContextEntry';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { REVEAL_IN_CLUTTER } from '@core/presentation/resourceActions/resourceActionDefinitions';
+import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { buildTagMenuHandlers } from './buildTagMenuHandlers';
 import { groupTagsByFavorite } from './groupTagsByFavorite';
 import {
@@ -117,6 +118,7 @@ interface RenderTagsOptions {
    * offered on a frontmatter note entry, never a context entry.
    */
   onRevealInNotesSidebar?(pageId: string): void;
+  canRevealInNotesSidebar?(pageId: string): boolean;
   /**
    * The tag row's "+" action (same placement/styling as a Folder's own
    * "+") — creates a new note already carrying this tag in its
@@ -145,7 +147,7 @@ interface RenderTagsOptions {
   directlyOpenedNoteId?: string | null;
 }
 
-const REVEAL_IN_NOTES_SIDEBAR_ITEM_ID = 'reveal-in-notes-sidebar';
+const REVEAL_IN_NOTES_SIDEBAR_ITEM_ID = REVEAL_IN_CLUTTER.id;
 
 type ProjectedTag = {
   readonly tag: TagModel;
@@ -206,6 +208,7 @@ function renderTagRow(
     workspace,
     noteRowActions,
     onRevealInNotesSidebar,
+    canRevealInNotesSidebar,
     onCreateNoteForTag,
     onOpenDraftEntry,
     resolveWikiLink,
@@ -298,18 +301,12 @@ function renderTagRow(
                   resolveTag={resolveTag}
                   resolveEmbed={resolveEmbed}
                   extraMenuItems={
-                    onRevealInNotesSidebar && !note.isDraft
-                      ? [
-                          {
-                            id: REVEAL_IN_NOTES_SIDEBAR_ITEM_ID,
-                            label: 'Reveal in Clutter',
-                            icon: 'folder',
-                          },
-                        ]
+                    onRevealInNotesSidebar && !note.isDraft && (canRevealInNotesSidebar?.(note.id) ?? true)
+                      ? buildMenuFromDefinitions([REVEAL_IN_CLUTTER], { executable: [REVEAL_IN_CLUTTER.id] }, 'sidebar')
                       : undefined
                   }
                   onExtraMenuSelect={
-                    onRevealInNotesSidebar && !note.isDraft
+                    onRevealInNotesSidebar && !note.isDraft && (canRevealInNotesSidebar?.(note.id) ?? true)
                       ? (id) => {
                           if (id === REVEAL_IN_NOTES_SIDEBAR_ITEM_ID) {
                             onRevealInNotesSidebar(note.id);

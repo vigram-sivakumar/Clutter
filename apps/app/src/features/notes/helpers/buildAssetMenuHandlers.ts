@@ -8,6 +8,7 @@ export interface AssetMenuActions {
   onStartRename?(resourceId: string): void;
   onArchiveResource?(resourceId: string): void;
   onRevealResourceInFinder?(resourceId: string): void;
+  onRevealResourceInClutter?(resourceId: string): void;
   onCopyResourcePath?(resourceId: string, format: LocationPathFormat): void;
   onDownloadResource?(resourceId: string): void;
   onRestoreResource?(resourceId: string): void;
@@ -27,6 +28,7 @@ export function buildAssetMenuHandlers(
     rename: () => actions.onStartRename?.(resourceId),
     archive: () => actions.onArchiveResource?.(resourceId),
     'reveal-in-finder': () => actions.onRevealResourceInFinder?.(resourceId),
+    'reveal-in-clutter': () => actions.onRevealResourceInClutter?.(resourceId),
     download: () => actions.onDownloadResource?.(resourceId),
     restore: () => actions.onRestoreResource?.(resourceId),
     delete: () => actions.onDeleteResource?.(resourceId),
@@ -42,7 +44,7 @@ export function buildAssetMenuHandlers(
 export function buildPdfAssetActionMenu(actions: AssetMenuActions, options: { canMove: boolean; archived?: boolean }) {
   const ids: (string | false | undefined)[] = options.archived
     ? [actions.onRestoreResource && 'restore', actions.onDeleteResource && 'delete']
-    : [options.canMove && 'move-to', actions.onRevealResourceInFinder && 'reveal-in-finder',
+    : [options.canMove && 'move-to', actions.onRevealResourceInClutter && 'reveal-in-clutter', actions.onRevealResourceInFinder && 'reveal-in-finder',
         actions.onCopyResourcePath && 'copy-path', actions.onDownloadResource && 'download',
         actions.onArchiveResource && 'archive'];
   const executable = ids.filter((id): id is string => typeof id === 'string');

@@ -95,6 +95,20 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     expect(view.state.doc.toString()).toBe('![[Other Note]]');
   });
 
+  it('reveals the note in Clutter through the same resolved source identity', () => {
+    const onRevealInClutter = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown="![[Other Note]]"
+      resolveEmbedImage={declineImage} resolveEmbedPdf={declinePdf}
+      canRevealInClutter={() => true} onRevealInClutter={onRevealInClutter}
+      resolvePageEmbed={resolverFor({ 'Other Note': { status: 'resolved', pageId: 'page-other',
+        title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null } })} />);
+    openMoreActionsMenu();
+    const item = findMenuItem('Reveal in Clutter');
+    expect(item).not.toBeNull();
+    fireEvent.click(item!);
+    expect(onRevealInClutter).toHaveBeenCalledWith({ kind: 'page', id: 'page-other' });
+  });
+
   it('lists exactly Turn into WikiLink, then a divider, then Remove', () => {
     render(
       <MarkdownEditor

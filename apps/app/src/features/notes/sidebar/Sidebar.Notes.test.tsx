@@ -243,6 +243,7 @@ function notesElement(
     onOpenFolder?(folderId: string): void;
     onRequestNewFolder?(): void;
     revealPageId?: string | null;
+    revealTarget?: React.ComponentProps<typeof Notes>['revealTarget'];
     onRevealHandled?(): void;
     getFolderSort?: React.ComponentProps<typeof Notes>['getFolderSort'];
     getLevelOrder?: React.ComponentProps<typeof Notes>['getLevelOrder'];
@@ -266,7 +267,7 @@ function notesElement(
       onOpenFolder={overrides?.onOpenFolder ?? vi.fn()}
       onRequestNewFolder={overrides?.onRequestNewFolder ?? vi.fn()}
       onOpenDraft={vi.fn()}
-      revealPageId={overrides?.revealPageId}
+      revealTarget={overrides?.revealTarget ?? (overrides?.revealPageId ? { kind: 'page', id: overrides.revealPageId } : null)}
       onRevealHandled={overrides?.onRevealHandled}
       getFolderSort={overrides?.getFolderSort}
       getLevelOrder={overrides?.getLevelOrder}
@@ -1356,6 +1357,32 @@ describe('Sidebar Notes: revealPageId ("Reveal in Clutter")', () => {
     expect(deps.workspace.isFolderExpanded('grandparent')).toBe(true);
     expect(deps.workspace.isFolderExpanded('parent')).toBe(true);
     expect(screen.getByTestId('sidebar.noteItem.p1')).toBeInTheDocument();
+  });
+
+  it.each(['image', 'pdf'] as const)('expands the same tree for a nested %s and highlights its exact resource row', kind => {
+    const folders = makeNestedFolders();
+    const resource = makeResource({ kind, parentId: 'parent', path: `${ROOT}/Projects/Work/file.${kind === 'image' ? 'png' : 'pdf'}` });
+    const deps = setup(folders, [], [resource]);
+    const onRevealHandled = vi.fn();
+    const { rerender } = render(<ReactiveNotes deps={deps} />);
+    rerender(<ReactiveNotes deps={deps} overrides={{ revealTarget: { kind: 'resource', id: resource.id }, onRevealHandled }} />);
+    expect(deps.workspace.isFolderExpanded('grandparent')).toBe(true);
+    expect(deps.workspace.isFolderExpanded('parent')).toBe(true);
+    const row = document.querySelector('[data-sidebar-reveal-id="asset:resource-1"]')!;
+    expect(row).toHaveClass('entry-reveal-highlight');
+    expect(deps.workspace.activePageId).toBeNull();
+    expect(onRevealHandled).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a managed Assets target that has no Notes tree row rather than leaving an impossible reveal pending', () => {
+    const folder = makeFolder('assets', `${ROOT}/Assets`);
+    const resource = makeResource({ parentId: folder.id, path: `${folder.path}/photo.png` });
+    const deps = setup([folder], [], [resource]);
+    const onRevealHandled = vi.fn();
+    render(notesElement(deps, { revealTarget: { kind: 'resource', id: resource.id }, onRevealHandled }));
+    expect(onRevealHandled).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-sidebar-reveal-id="asset:resource-1"]')).toBeNull();
+    expect(deps.workspace.activePageId).toBeNull();
   });
 
   it('applies the temporary flash-highlight class to the revealed row', () => {

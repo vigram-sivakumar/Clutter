@@ -15,7 +15,6 @@ import type { MovePickerZone } from '@core/vault/initialize/ReservedResources';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { buildPageMenuHandlers } from '../helpers/buildPageMenuHandlers';
 import { applyFolderSortSelection, buildFolderMenuHandlers } from '../helpers/buildFolderMenuHandlers';
-import { levelEntries } from './sidebarSort';
 import { projectTree, treeSelectionId, treeItemId, treeCapId, type TreeLevelItem, type TreeProjection } from './treeVisibility';
 import type { ItemSelection } from '@components/selection/useItemSelection';
 import type { SidebarSort } from '@core/properties/sidebarSort';
@@ -60,33 +59,6 @@ export { DRAG_REVEAL_DELAY_MS } from './useDropTargetTracking';
 
 /** The key the vault root's own notes/files use in `expandedFolders` (a real folder id is never this). */
 export { ROOT_FOLDER_CAP_KEY } from './treeVisibility';
-
-/**
- * Where a folder or note sits in its parent's list, in the order that list is drawn (folders and notes as
- * one sequence under the level's sort; then, at the root, its own notes; files last in every level) — what
- * the 10-item cap counts against. -1 when the item isn't in that list.
- */
-export function getLevelIndex(
-  membershipSelector: MembershipSelector,
-  parentId: string | null,
-  kind: 'folder' | 'page',
-  id: string,
-  sort?: SidebarSort,
-  order?: readonly string[]
-): number {
-  const sequence = levelEntries(membershipSelector, parentId, sort, order);
-  const index = sequence.findIndex((entry) =>
-    entry.kind === 'folder' ? kind === 'folder' && entry.folder.id === id : kind === 'page' && entry.entry.id === id
-  );
-
-  if (index >= 0 || parentId !== null || kind !== 'page') {
-    return index;
-  }
-
-  // The root draws its own notes after its folders, in name order.
-  const rootNote = membershipSelector.getNotesChildPages(null).findIndex((entry) => entry.id === id);
-  return rootNote < 0 ? -1 : sequence.length + rootNote;
-}
 
 /**
  * Single owner of "which row's overflow menu/rename session is active,"
@@ -486,6 +458,7 @@ export function PageEntry({
     <NoteEntry
       navigationId={navigationId}
       data-testid={testIds.sidebar.noteItem(entry.id)}
+      data-sidebar-reveal-id={selection ? navigationId : undefined}
       title={isEditing ? noteEditingValue : projectSelectedText(label.text, { resolveWikiLink, resolveTag, resolveEmbed })}
       titlePlaceholder={
         isEditing && hasGeneratedName ? getPageTitlePlaceholder(entry.type) : undefined
@@ -621,6 +594,7 @@ function ResourceRow({
   return (
     <ResourceEntry
       navigationId={navigationId}
+      data-sidebar-reveal-id={selection ? navigationId : undefined}
       resource={resource}
       level={level}
       className={drag?.isSource ? 'entry--drag-source' : undefined}

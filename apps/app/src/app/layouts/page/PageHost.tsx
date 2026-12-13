@@ -148,6 +148,7 @@ import { acceptRename, showNameTaken } from '@components/toast/showNameTaken';
 import { waitForImage } from '@shared/helpers/waitForImage';
 import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
+import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
 import { createLocationActions } from '@features/notes/helpers/createLocationActions';
 import { openTaskWithReveal } from '@features/tasks/helpers/openTaskWithReveal';
@@ -361,6 +362,8 @@ interface PageHostProps {
    * component's own render.
    */
   readonly onRequestReveal: (reveal: PendingEditorReveal) => void;
+  readonly canRevealInClutter?: (target: ClutterRevealTarget) => boolean;
+  readonly onRequestSidebarReveal?: (target: ClutterRevealTarget) => void;
   readonly onRevealHandled: () => void;
 }
 
@@ -441,6 +444,8 @@ export function PageHost({
   onTasksTabChange,
   pendingReveal,
   onRequestReveal,
+  canRevealInClutter,
+  onRequestSidebarReveal,
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
@@ -3437,6 +3442,8 @@ export function PageHost({
                 }
                 onRevealResourceInFinder={revealResourceInFinder}
                 onRevealPageInFinder={revealPageInFinder}
+                canRevealInClutter={canRevealInClutter}
+                onRevealInClutter={onRequestSidebarReveal}
                 onCopyResourcePath={copyResourcePath}
                 resourceMoveDestinations={buildMoveDestinationItems(
                   application.membershipSelector,
@@ -3804,6 +3811,8 @@ export function PageHost({
                   isPageReadOnly ? undefined : revealResourceInFinder
                 }
                 onRevealPageInFinder={isPageReadOnly ? undefined : revealPageInFinder}
+                canRevealInClutter={canRevealInClutter}
+                onRevealInClutter={isPageReadOnly ? undefined : onRequestSidebarReveal}
                 onCopyResourcePath={
                   isPageReadOnly ? undefined : copyResourcePath
                 }

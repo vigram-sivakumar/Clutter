@@ -128,6 +128,16 @@ const TOGGLE_REFERENCES: ResourceActionDefinition = activeOnly({
   availability: persistedOnly,
 });
 
+/** A surface must supply a reachable in-app location before offering this action. */
+export const REVEAL_IN_CLUTTER: ResourceActionDefinition = activeOnly({
+  id: 'reveal-in-clutter',
+  group: 'location',
+  order: 5,
+  label: 'Reveal in Clutter',
+  icon: 'folder',
+  availability: whenExecutable('reveal-in-clutter'),
+});
+
 export function revealInFinder(): ResourceActionDefinition {
   return activeOnly({
     id: 'reveal-in-finder',
@@ -284,7 +294,7 @@ function whenExecutable(id: string) {
  * Only executable actions belong to this surface; occurrence Copy link
  * copies the stored reference rather than offering a resource-path submenu. */
 export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
-  [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
+  [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, REVEAL_IN_CLUTTER, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
     ...definition,
     availability: whenExecutable(definition.id),
   }));
@@ -364,6 +374,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
     forFile(MOVE_TO),
     forUrl(SAVE_TO_VAULT),
     SET_AS_COVER_IMAGE,
+    forFile(REVEAL_IN_CLUTTER),
     forFile(revealInFinder()),
     forFile(copyPath('resource')),
     forUrl(OPEN_IN_BROWSER),

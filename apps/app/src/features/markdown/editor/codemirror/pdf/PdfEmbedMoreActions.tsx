@@ -43,6 +43,7 @@ export interface PdfEmbedMoreActionsProps {
   readonly onDownloadResource?: () => void;
   readonly onArchiveResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
+  readonly onRevealResourceInClutter?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
     format: LocationPathFormat
@@ -100,6 +101,7 @@ export function PdfEmbedMoreActions({
   onDownloadResource,
   onArchiveResource,
   onRevealResourceInFinder,
+  onRevealResourceInClutter,
   onCopyResourcePath,
   resourceMoveDestinations,
   onMoveResource,
@@ -109,7 +111,7 @@ export function PdfEmbedMoreActions({
   // actions, then Remove. Titled and highlighted like the image embed's menu.
   const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
   const canMove = resourceMoveDestinations !== undefined && onMoveResource !== undefined;
-  const resourceActions = { onArchiveResource, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
+  const resourceActions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
   const resourceItems = buildPdfAssetActionMenu(resourceActions, { canMove });
   const menuItems: OverflowMenuItemConfig[] = [
     ...positionItems,

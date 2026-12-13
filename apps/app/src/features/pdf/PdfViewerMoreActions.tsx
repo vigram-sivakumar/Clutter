@@ -13,6 +13,7 @@ export interface PdfViewerMoreActionsProps {
   readonly onArchiveResource?: (resourceId: string) => void;
   readonly onDownloadResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
+  readonly onRevealResourceInClutter?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
     format: LocationPathFormat
@@ -50,6 +51,7 @@ export function PdfViewerMoreActions({
   onArchiveResource,
   onDownloadResource,
   onRevealResourceInFinder,
+  onRevealResourceInClutter,
   onCopyResourcePath,
   resourceMoveDestinations,
   onMoveResource,
@@ -58,7 +60,7 @@ export function PdfViewerMoreActions({
   onRestoreResource,
   onDeleteResource,
 }: PdfViewerMoreActionsProps) {
-  const actions = { onArchiveResource, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource };
+  const actions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource };
   const menuItems: OverflowMenuItemConfig[] = buildPdfAssetActionMenu(actions, {
     archived, canMove: resourceMoveDestinations !== undefined && onMoveResource !== undefined,
   });

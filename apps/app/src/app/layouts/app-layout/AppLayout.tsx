@@ -71,6 +71,9 @@ import {
 import { resolveTasksTab, type TasksTabValue } from '@features/tasks/page/TasksTabs';
 import type { PersistedTasksViewConfig } from '@core/application/task/TasksViewConfigStore';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
+import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import { planTreeReveal } from '@features/notes/sidebar/treeVisibility';
+import { readShowAssetsInFolders, useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
 
 /**
  * Resolves persisted task-collection display fields, retaining legacy
@@ -224,6 +227,20 @@ export function AppLayout({
   // this one state/callback pair serves every navigation source, not just
   // Tasks.
   const [pendingReveal, setPendingReveal] = useState<PendingEditorReveal | null>(null);
+  // Tags, inline embeds and viewers share one sidebar-location request.
+  // Admission uses the real tree membership, not a second path heuristic.
+  const [sidebarReveal, setSidebarReveal] = useState<ClutterRevealTarget | null>(null);
+  useShowAssetsInFolders(); // menu capabilities follow the live preference
+  const canRevealInClutter = (target: ClutterRevealTarget) => !!planTreeReveal({
+    membershipSelector: application.membershipSelector, showAssets: readShowAssetsInFolders(),
+    folderItemLimit: 0, expandedFolders: [], dragRevealedCaps: [],
+  }, application.vault, application.query, target);
+  function requestSidebarReveal(target: ClutterRevealTarget) {
+    if (!canRevealInClutter(target)) return;
+    if (!isSidebarVisible) toggleSidebar();
+    workspace.setActiveSidebarTab('notes');
+    setSidebarReveal({ ...target });
+  }
 
   const { revealResourceInFinder, copyResourcePath, downloadResourceById } =
     createResourceLocationActions(application.vault, toast);
@@ -551,6 +568,10 @@ export function AppLayout({
               onOpenResource={openVaultResourceOverlay}
               tasksViewConfig={tasksViewConfig}
               onRequestReveal={setPendingReveal}
+              sidebarReveal={sidebarReveal}
+              canRevealInClutter={canRevealInClutter}
+              onRequestSidebarReveal={requestSidebarReveal}
+              onSidebarRevealHandled={target => setSidebarReveal(current => current === target ? null : current)}
               onOpenSearch={openSearch}
               updateVersion={updateVersion}
               onRestartUpdate={onRestartUpdate}
@@ -584,6 +605,8 @@ export function AppLayout({
           onTasksTabChange={updateTasksTab}
           pendingReveal={pendingReveal}
           onRequestReveal={setPendingReveal}
+          canRevealInClutter={canRevealInClutter}
+          onRequestSidebarReveal={requestSidebarReveal}
           onRevealHandled={() => setPendingReveal(null)}
         />
         </ImageFileActionsProvider>
@@ -653,6 +676,8 @@ export function AppLayout({
           void archiveResourceWithUndo({ vault: application.vault, resourceOperations: application.resourceOperations, toast }, id);
         } : undefined}
         onRevealResourceInFinder={revealResourceInFinder}
+        onRevealResourceInClutter={(openImage?.actionsEnabled || openImage?.safeActionsEnabled) && openImage.image.resourceId && canRevealInClutter({ kind: 'resource', id: openImage.image.resourceId })
+          ? id => { closeResourceOverlay(); requestSidebarReveal({ kind: 'resource', id }); } : undefined}
         onCopyResourcePath={copyResourcePath}
         onDownloadResource={downloadResourceById}
         onRestoreResource={
@@ -743,6 +768,8 @@ export function AppLayout({
         onRevealResourceInFinder={
           openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? revealResourceInFinder : undefined
         }
+        onRevealResourceInClutter={(openPdf?.actionsEnabled || openPdf?.safeActionsEnabled) && canRevealInClutter({ kind: 'resource', id: openPdf.resource.id })
+          ? id => { closeResourceOverlay(); requestSidebarReveal({ kind: 'resource', id }); } : undefined}
         onCopyResourcePath={
           openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? copyResourcePath : undefined
         }

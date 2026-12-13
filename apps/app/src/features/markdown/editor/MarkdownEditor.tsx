@@ -256,6 +256,8 @@ export const MarkdownEditor = forwardRef<
     onArchiveResource,
     onRevealResourceInFinder,
     onRevealPageInFinder,
+    canRevealInClutter,
+    onRevealInClutter,
     onCopyResourcePath,
     resourceMoveDestinations,
     onMoveResource,
@@ -997,23 +999,34 @@ export const MarkdownEditor = forwardRef<
   };
 
   const imageMenuResource = imageMenu ? resolveImageResource?.(imageMenu.copyUrl ?? imageMenu.url) : undefined;
-  const handleRevealImageInFinder = () => {
+  const revealImageLocation = (action: (id: string) => void) => {
     const view = viewRef.current;
     if (!imageMenu || !view || view.state.readOnly || view.composing) return;
     const source = liveMediaActionSource(view, imageMenu.anchor.current);
     if (!source || !source.widget.matches('.cm-image-container') ||
         source.from !== imageMenu.pos || source.to !== imageMenu.to) return;
     const resource = resolveImageResourceRef.current?.(imageMenu.copyUrl ?? imageMenu.url);
-    if (resource && resource.resourceId === imageMenuResource?.resourceId) onRevealResourceInFinder?.(resource.resourceId);
+    if (resource && resource.resourceId === imageMenuResource?.resourceId) action(resource.resourceId);
   };
 
-  const handleRevealNoteInFinder = () => {
+  const revealNoteLocation = (action: (id: string) => void) => {
     const view = viewRef.current;
     if (!noteEmbedMenu || !view || view.state.readOnly || view.composing) return;
     const source = liveMediaActionSource(view, noteEmbedMenu.anchor.current);
     if (!source || !source.widget.matches('.cm-note-embed') ||
         source.from !== noteEmbedMenu.pos || source.to !== noteEmbedMenu.to) return;
-    onRevealPageInFinder?.(noteEmbedMenu.pageId);
+    action(noteEmbedMenu.pageId);
+  };
+
+  const canRevealLocation = (kind: 'page' | 'resource', id: string | undefined) =>
+    !!id && !!onRevealInClutter && !!canRevealInClutter?.({ kind, id });
+  const revealPdfInClutter = (id: string) => {
+    const view = viewRef.current;
+    if (!pdfMenu || !view || view.state.readOnly || view.composing || pdfMenu.resourceId !== id) return;
+    const source = liveMediaActionSource(view, pdfMenu.anchor.current);
+    if (!source || !source.widget.matches('.cm-pdf-embed-container') ||
+        source.from !== pdfMenu.pos || source.to !== pdfMenu.to) return;
+    onRevealInClutter?.({ kind: 'resource', id });
   };
 
   const handleCopyImageLink = () => {
@@ -1818,7 +1831,9 @@ export const MarkdownEditor = forwardRef<
         onSelectMode={handleSelectImageDisplayMode}
         onSelectAlignment={handleSelectImageAlignment}
         onCopyLink={handleCopyImageLink}
-        onRevealInFinder={imageMenuResource && onRevealResourceInFinder ? handleRevealImageInFinder : undefined}
+        onRevealInFinder={imageMenuResource && onRevealResourceInFinder ? () => revealImageLocation(onRevealResourceInFinder) : undefined}
+        onRevealInClutter={canRevealLocation('resource', imageMenuResource?.resourceId)
+          ? () => revealImageLocation(id => onRevealInClutter?.({ kind: 'resource', id })) : undefined}
         onCopyImage={imageMenuCanCopy ? handleCopyImage : undefined}
         onSetCoverImage={onSetCoverImage ? handleSetCoverImage : undefined}
         onSaveToVault={onSaveImageToVault && imageMenuIsRemote ? handleSaveImageToVault : undefined}
@@ -1835,6 +1850,7 @@ export const MarkdownEditor = forwardRef<
         onDownloadResource={onDownloadPdfResource ? handleDownloadPdfResource : undefined}
         onArchiveResource={onArchiveResource}
         onRevealResourceInFinder={onRevealResourceInFinder}
+        onRevealResourceInClutter={canRevealLocation('resource', pdfMenu?.resourceId) ? revealPdfInClutter : undefined}
         onCopyResourcePath={onCopyResourcePath}
         resourceMoveDestinations={resourceMoveDestinations}
         onMoveResource={onMoveResource}
@@ -1843,7 +1859,9 @@ export const MarkdownEditor = forwardRef<
       <NoteEmbedMoreActions
         anchor={noteEmbedMenu?.anchor ?? null}
         onClose={closeNoteEmbedMenu}
-        onRevealInFinder={onRevealPageInFinder ? handleRevealNoteInFinder : undefined}
+        onRevealInFinder={onRevealPageInFinder ? () => revealNoteLocation(onRevealPageInFinder) : undefined}
+        onRevealInClutter={canRevealLocation('page', noteEmbedMenu?.pageId)
+          ? () => revealNoteLocation(id => onRevealInClutter?.({ kind: 'page', id })) : undefined}
         onTurnIntoWikiLink={handleTurnNoteEmbedIntoWikiLink}
         onRemove={handleRemoveNoteEmbed}
       />

@@ -226,3 +226,7 @@ An explicitly locked active note grants safe media viewer access only while its 
 ### Finder reveal parity (13 December 2026)
 
 Resolved local image and note embeds expose the canonical Reveal in Finder action in their shared inline menu. Use the existing path reveal capability on the live resource/page identity; never reinterpret arbitrary URL or Markdown text as an operating-system path. Missing or remote targets do not gain a local file action. The action does not edit the occurrence or target. PDF and local viewers retain their existing Finder action. Locked inline grants remain a separate migration. Native execution pending.
+
+### In-app reveal of existing sidebar rows (13 December 2026)
+
+Reveal in Clutter is a source-location operation, distinct from editor occurrence navigation. Use the same canonical capability-gated location item for Tags, inline media/note and full-screen local viewers. AppLayout owns the single sidebar location request; Notes plans expansion and cap changes from the same ordered tree levels used by rendering and keyboard selection, then scrolls and flashes the exact row. Reveal does not select/open the target or change the active note; viewer reveal closes the viewer. This checkpoint admits only a currently reachable sidebar row; the managed Assets storage root remains excluded, hidden-file preference remains intact, and no unsupported destination or persistent preference change is introduced. Managed/hidden asset UX is outstanding; native geometry and automated execution pending.

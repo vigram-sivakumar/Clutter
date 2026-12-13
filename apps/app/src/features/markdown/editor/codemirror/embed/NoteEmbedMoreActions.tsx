@@ -6,7 +6,7 @@ import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION } from '../blockActionItems';
 import { buildMenuFromDefinitions } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { revealInFinder } from '@core/presentation/resourceActions/resourceActionDefinitions';
+import { REVEAL_IN_CLUTTER, revealInFinder } from '@core/presentation/resourceActions/resourceActionDefinitions';
 
 export type NoteEmbedMoreActionsAnchor = BlockMenuAnchor;
 
@@ -15,6 +15,7 @@ export interface NoteEmbedMoreActionsProps {
   readonly anchor: NoteEmbedMoreActionsAnchor | null;
   readonly onClose: () => void;
   readonly onRevealInFinder?: () => void;
+  readonly onRevealInClutter?: () => void;
   /** Converts this embed's `![[Note]]` into a plain `[[Note]]` WikiLink in the current note only — never touches the source note. */
   readonly onTurnIntoWikiLink?: () => void;
   /** Removes this embed's own `![[...]]` Markdown from the current note only — never the underlying note. See `embedRemovalRange.ts`'s own doc comment for the Remove-vs-source-note product rule. */
@@ -41,9 +42,13 @@ export function NoteEmbedMoreActions({
   onTurnIntoWikiLink,
   onRemove,
   onRevealInFinder,
+  onRevealInClutter,
 }: NoteEmbedMoreActionsProps) {
   const suppressReturnFocusRef = useRef(false);
-  const locationItems = onRevealInFinder ? buildMenuFromDefinitions([revealInFinder()], {}, 'overlay') : [];
+  const locationItems = buildMenuFromDefinitions([
+    ...(onRevealInClutter ? [REVEAL_IN_CLUTTER] : []),
+    ...(onRevealInFinder ? [revealInFinder()] : []),
+  ], { executable: onRevealInClutter ? ['reveal-in-clutter'] : [] }, 'overlay');
   const items: OverflowMenuItemConfig[] = [
     ...locationItems,
     ...(onTurnIntoWikiLink ? [{ ...CONVERT_NOTE_EMBED_ACTION, separatorBefore: locationItems.length > 0 }] : []),
@@ -51,7 +56,9 @@ export function NoteEmbedMoreActions({
   ];
 
   function handleSelect(id: string) {
-    if (id === 'reveal-in-finder') {
+    if (id === 'reveal-in-clutter') {
+      onRevealInClutter?.();
+    } else if (id === 'reveal-in-finder') {
       onRevealInFinder?.();
     } else if (id === 'turn-into-wikilink') {
       onTurnIntoWikiLink?.();

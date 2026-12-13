@@ -1281,6 +1281,24 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     expect(onRevealResourceInFinder).toHaveBeenCalledWith('image-id');
   });
 
+  it.each([true, false])('gates the shared local image Reveal in Clutter action by reachability (%s)', canReveal => {
+    const onRevealInClutter = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown="![[Assets/image.jpg]]"
+      resolveEmbedImage={() => ({ status: 'image', url: 'app://vault/Assets/image.jpg', alt: 'image', copyUrl: 'Assets/image.jpg' })}
+      resolveImageResource={() => ({ resourceId: 'image-id' })}
+      canRevealInClutter={() => canReveal} onRevealInClutter={onRevealInClutter} />);
+    openSizeMenu();
+    const item = findMenuItem('Reveal in Clutter');
+    if (canReveal) {
+      expect(item).not.toBeNull();
+      fireEvent.click(item!);
+      expect(onRevealInClutter).toHaveBeenCalledWith({ kind: 'resource', id: 'image-id' });
+    } else {
+      expect(item).toBeNull();
+      expect(onRevealInClutter).not.toHaveBeenCalled();
+    }
+  });
+
   it('omits Reveal in Finder for a URL without a local resource', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} resolveImageResource={() => undefined}
       onRevealResourceInFinder={vi.fn()} />);

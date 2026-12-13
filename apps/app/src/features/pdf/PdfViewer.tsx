@@ -37,6 +37,7 @@ export interface PdfViewerProps {
   readonly onArchiveResource?: (resourceId: string) => void;
   readonly onDownloadResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
+  readonly onRevealResourceInClutter?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
     format: LocationPathFormat
@@ -83,6 +84,7 @@ export function PdfViewer({
   onArchiveResource,
   onDownloadResource,
   onRevealResourceInFinder,
+  onRevealResourceInClutter,
   onCopyResourcePath,
   resourceMoveDestinations,
   onMoveResource,
@@ -259,6 +261,7 @@ export function PdfViewer({
             (onArchiveResource ||
               onDownloadResource ||
               onRevealResourceInFinder ||
+              onRevealResourceInClutter ||
               onCopyResourcePath ||
               onMoveResource ||
               onRestoreResource ||
@@ -268,6 +271,7 @@ export function PdfViewer({
                 onArchiveResource={onArchiveResource}
                 onDownloadResource={onDownloadResource}
                 onRevealResourceInFinder={onRevealResourceInFinder}
+                onRevealResourceInClutter={onRevealResourceInClutter}
                 onCopyResourcePath={onCopyResourcePath}
                 resourceMoveDestinations={resourceMoveDestinations}
                 onMoveResource={onMoveResource}

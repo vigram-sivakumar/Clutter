@@ -109,6 +109,7 @@ class IntersectionObserverMock {
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', ResizeObserverMock);
   vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
+  Element.prototype.scrollIntoView = vi.fn();
   // jsdom has no real 2D canvas context — PdfPageCanvas only needs a
   // truthy object to pass to the (mocked) page.render() call.
   HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as never;
@@ -266,7 +267,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     const menu = document.querySelector('[role="menu"]')!;
     const labels = Array.from(menu.querySelectorAll('[role="menuitem"]')).map(item => item.textContent);
     expect(labels.filter(label => !['Left', 'Center', 'Remove'].includes(label ?? ''))).toEqual(
-      ['Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive']
+      ['Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive']
     );
     expect(labels.includes('Remove')).toBe(trigger !== 'viewer');
     fireEvent.click(Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent === 'Download')!);
@@ -274,6 +275,38 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);
     expect(view.state.doc.toString()).toBe(original);
     expect(application.vault.getResource(resource.id)).toEqual(resource);
+  });
+
+  it.each(['button', 'pointer', 'viewer'] as const)('reveals the same local PDF row from the %s without navigating away', async trigger => {
+    const page = buildNotePage('Body text\n\n![[document.pdf]]\n');
+    const resource = makeResource();
+    const application = makeApplication(page, [resource]);
+    await application.pageOperations.open(page.id);
+    application.workspace.setActiveSidebarTab('tasks');
+    render(<AppLayout application={application} />);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    if (trigger === 'viewer') {
+      fireEvent.click(card.querySelector('[aria-label="Expand"]')!);
+      await flush();
+      fireEvent.click(document.querySelector('.pdf-viewer button[aria-label="More actions"]')!);
+    } else if (trigger === 'pointer') {
+      fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    } else {
+      const button = card.querySelector('[aria-label="More actions"]')!;
+      fireEvent.mouseDown(button);
+      fireEvent.click(button);
+    }
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Reveal in Clutter');
+    expect(item).toBeDefined();
+    fireEvent.click(item!);
+    await flush();
+    expect(application.workspace.activeSidebarTab).toBe('notes');
+    const row = document.querySelector(`[data-sidebar-reveal-id="asset:${resource.id}"]`);
+    expect(row?.classList.contains('entry-reveal-highlight')).toBe(true);
+    expect(application.workspace.activePageId).toBe(page.id);
+    expect(application.vault.getResource(resource.id)).toEqual(resource);
+    expect(document.querySelector('.pdf-viewer')).toBeNull();
   });
 
   it('a locked note grants only existing PDF access/export actions in the viewer', async () => {
@@ -287,7 +320,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     await flush();
     fireEvent.click(document.querySelector('.pdf-viewer button[aria-label="More actions"]')!);
     expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(
-      ['Reveal in Finder', 'Copy path', 'Download']
+      ['Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download']
     );
     vi.mocked(downloadResource).mockClear();
     fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Download')!);

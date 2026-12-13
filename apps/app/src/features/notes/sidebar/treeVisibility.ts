@@ -1,5 +1,8 @@
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import type { Workspace } from '@core/workspace/Workspace';
+import type { Vault } from '@core/vault/models/Vault';
+import type { VaultQuery } from '@core/vault/queries/VaultQuery';
+import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { SidebarSort } from '@core/properties/sidebarSort';
 import { levelEntries, type LevelEntry } from './sidebarSort';
@@ -112,4 +115,27 @@ export function projectTree(
 
   if (sectionExpanded) visit(rootParentId, root);
   return { levels, folders, rows, selectionIds: rows.flatMap(row => row.selectionId === undefined ? [] : [row.selectionId]) };
+}
+
+/** One location plan for both admission and rendering, using the exact
+ * tree level order (including files and the root's separate note list).
+ * Missing/hidden/reserved rows never produce an impossible pending reveal. */
+export function planTreeReveal(options: TreeVisibility, vault: Vault, query: VaultQuery, target: ClutterRevealTarget) {
+  const entity = target.kind === 'page' ? vault.getPage(target.id) : vault.getResource(target.id);
+  if (!entity) return null;
+  const ancestorIds = query.getFolderAndAncestorIds(entity.parentId);
+  const rowId = target.kind === 'page' ? `note:${target.id}` : `asset:${target.id}`;
+  const steps: { parentId: string | null; index: number }[] = [];
+  for (const id of ancestorIds) {
+    const folder = vault.getFolder(id);
+    if (!folder) return null;
+    const index = treeLevel(options, folder.parentId).items.findIndex(item => treeItemId(item) === `folder:${id}`);
+    if (index < 0) return null;
+    steps.push({ parentId: folder.parentId, index });
+  }
+  if (entity.parentId !== null && ancestorIds[0] !== entity.parentId) return null;
+  const index = treeLevel(options, entity.parentId).items.findIndex(item => treeItemId(item) === rowId);
+  if (index < 0) return null;
+  steps.push({ parentId: entity.parentId, index });
+  return { ancestorIds, steps, rowId };
 }

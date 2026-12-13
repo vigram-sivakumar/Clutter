@@ -35,6 +35,7 @@ export interface ImageOverlayMoreActionsProps {
   remote?: { readonly url: string; readonly actions: RemoteImageActions };
   onArchiveResource?: (resourceId: string) => void;
   onRevealResourceInFinder?: (resourceId: string) => void;
+  onRevealResourceInClutter?: (resourceId: string) => void;
   onCopyResourcePath?: (resourceId: string, format: LocationPathFormat) => void;
   onDownloadResource?: (resourceId: string) => void;
   resourceMoveDestinations?: PickerListItem[];
@@ -70,6 +71,7 @@ export function buildImageAssetMenu({
   canRestore = false,
   canSetAsCover,
   canCopyImage = false,
+  canRevealInClutter = false,
   safeOnly = false,
 }: {
   remote: boolean;
@@ -79,6 +81,7 @@ export function buildImageAssetMenu({
   canRestore?: boolean;
   canSetAsCover: boolean;
   canCopyImage?: boolean;
+  canRevealInClutter?: boolean;
   safeOnly?: boolean;
 }): OverflowMenuItemConfig[] {
   const context = {
@@ -88,7 +91,7 @@ export function buildImageAssetMenu({
       isEffectivelyArchived: archived,
       isDeletable: archived,
       setAsCoverImage: canSetAsCover ? 'enabled' : remote ? 'disabled' : undefined,
-      executable: canCopyImage && !archived ? ['copy-image'] : [],
+      executable: archived ? [] : [...(canCopyImage ? ['copy-image'] : []), ...(canRevealInClutter && !remote ? ['reveal-in-clutter'] : [])],
     } as const;
   // Location is the canonical non-mutating access/export group. Preserve
   // URL/file availability and derive dividers after admission.
@@ -152,6 +155,7 @@ export function ImageOverlayMoreActions({
   remote,
   onArchiveResource,
   onRevealResourceInFinder,
+  onRevealResourceInClutter,
   onCopyResourcePath,
   onDownloadResource,
   resourceMoveDestinations,
@@ -169,6 +173,7 @@ export function ImageOverlayMoreActions({
     canRestore: Boolean(onRestoreResource),
     canSetAsCover: Boolean(onSetCoverImage),
     canCopyImage: Boolean(onCopyImage),
+    canRevealInClutter: Boolean(onRevealResourceInClutter),
     safeOnly,
   });
   const [open, setOpen] = useState(false);
@@ -186,7 +191,7 @@ export function ImageOverlayMoreActions({
         buildRemoteImageMenuHandlers(remote)[id]?.();
       } else if (resourceId !== undefined) {
         buildAssetMenuHandlers(
-          { onArchiveResource, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource },
+          { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource },
           resourceId
         )[id]?.();
       }

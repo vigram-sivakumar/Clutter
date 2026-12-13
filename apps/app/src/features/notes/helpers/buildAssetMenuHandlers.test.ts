@@ -58,6 +58,14 @@ describe('shared PDF file action menu', () => {
     expect(labels(buildPdfAssetActionMenu({ onDownloadResource: actions.onDownloadResource }, { canMove: false }))).toEqual(['download']);
     expect(buildPdfAssetActionMenu({}, { canMove: false })).toEqual([]);
   });
+  it('projects and dispatches the shared local Reveal action only with its capability', () => {
+    const onRevealResourceInClutter = vi.fn();
+    const actions = { onRevealResourceInClutter, onRevealResourceInFinder: vi.fn() };
+    expect(labels(buildPdfAssetActionMenu(actions, { canMove: false }))).toEqual(['reveal-in-clutter', 'reveal-in-finder']);
+    buildAssetMenuHandlers(actions, 'resource-pdf')['reveal-in-clutter']?.();
+    expect(onRevealResourceInClutter).toHaveBeenCalledWith('resource-pdf');
+    expect(labels(buildPdfAssetActionMenu(actions, { canMove: false, archived: true }))).toEqual([]);
+  });
   it('never widens an archived PDF grant into export or active-file actions', () => {
     const actions = { onDownloadResource: vi.fn(), onArchiveResource: vi.fn(), onRestoreResource: vi.fn(), onDeleteResource: vi.fn() };
     expect(labels(buildPdfAssetActionMenu(actions, { archived: true, canMove: true }))).toEqual(['restore', 'delete']);

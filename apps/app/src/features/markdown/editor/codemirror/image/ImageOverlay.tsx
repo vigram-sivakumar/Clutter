@@ -46,6 +46,7 @@ export interface ImageOverlayProps {
    */
   readonly onArchiveResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
+  readonly onRevealResourceInClutter?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
     format: LocationPathFormat
@@ -116,6 +117,7 @@ export function ImageOverlay({
   onClose,
   onArchiveResource,
   onRevealResourceInFinder,
+  onRevealResourceInClutter,
   onCopyResourcePath,
   onDownloadResource,
   onCopyImage,
@@ -145,6 +147,7 @@ export function ImageOverlay({
               safeOnly={safeOnly}
               onArchiveResource={onArchiveResource}
               onRevealResourceInFinder={onRevealResourceInFinder}
+              onRevealResourceInClutter={onRevealResourceInClutter}
               onCopyResourcePath={onCopyResourcePath}
               onDownloadResource={onDownloadResource}
               onCopyImage={onCopyImage}

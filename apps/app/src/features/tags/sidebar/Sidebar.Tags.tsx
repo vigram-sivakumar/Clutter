@@ -75,6 +75,7 @@ interface TagsPanelProps {
    * revealNoteInNotesSidebar for the combined implementation.
    */
   readonly onRevealInNotesSidebar: (pageId: string) => void;
+  readonly canRevealInNotesSidebar?: (pageId: string) => boolean;
 }
 
 export function Tags({
@@ -91,6 +92,7 @@ export function Tags({
   onRequestReveal,
   onRequestNewTag,
   onRevealInNotesSidebar,
+  canRevealInNotesSidebar,
 }: TagsPanelProps) {
   // Delete is confirmed here — the same shared surface the tag page's Delete uses.
   const confirmation = useConfirmationSurface();
@@ -222,6 +224,7 @@ export function Tags({
     effectivePageState,
     noteRowActions,
     onRevealInNotesSidebar,
+    canRevealInNotesSidebar,
     onCreateNoteForTag: (tagName) =>
       void createNoteForTag(pageOperations, tagExpansionStore, tagName),
     resolveWikiLink,

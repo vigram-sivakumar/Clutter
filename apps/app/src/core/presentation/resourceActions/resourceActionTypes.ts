@@ -113,3 +113,6 @@ export interface ResourceActionDefinition {
 
 /** Action id → the existing operation to run. The shape the topbar already used. */
 export type ResourceActionHandlers = Partial<Record<string, () => void>>;
+
+/** A persisted source to locate in Clutter, independent of editor occurrence reveals. */
+export type ClutterRevealTarget = { readonly kind: 'page' | 'resource'; readonly id: string };
