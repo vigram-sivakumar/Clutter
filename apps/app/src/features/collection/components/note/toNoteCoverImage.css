@@ -30,7 +30,7 @@
 }
 
 /* The frame already reserves its width and height, even when empty. */
-.note-cover-image__credited[data-cover-pending] > .collection-image {
+.note-cover-image__credited[data-cover-pending] > :is(.collection-image, .collection-image__quality-frame) {
   opacity: 0.35;
 }
 .note-cover-image__pending-indicator {

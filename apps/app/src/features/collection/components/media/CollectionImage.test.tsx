@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionImage } from './CollectionImage';
 
@@ -81,5 +81,62 @@ describe('CollectionImage', () => {
 
     rerender(<CollectionImage className="mine" fallback="x" />);
     expect(container.firstElementChild).toHaveClass('collection-image__fallback', 'mine');
+  });
+});
+
+describe('CollectionImage progressive presentation', () => {
+  const canonical = 'https://images.unsplash.com/photo-a?ixid=1&w=4800';
+  const regular = 'https://images.unsplash.com/photo-a?ixid=1&w=1080';
+
+  function dimensions(element: HTMLImageElement) {
+    Object.defineProperties(element, {
+      naturalWidth: { configurable: true, value: 1080 },
+      naturalHeight: { configurable: true, value: 1080 },
+    });
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, width: 1700, height: 900, top: 0, left: 0, right: 1700, bottom: 900,
+      toJSON: () => ({}),
+    });
+  }
+
+  it.each([true, false])('keeps the decoded regular image through quality load (success=%s)', async success => {
+    const { container } = render(<CollectionImage src={canonical} className="collection-image--banner" fallback="Fallback" alt="Mountain" />);
+    const initial = image(container);
+    expect(initial.src).toBe(regular);
+    expect(initial).toHaveAttribute('loading', 'lazy');
+    const frame = initial.parentElement;
+    expect(frame).toHaveClass('collection-image--banner');
+    dimensions(initial);
+    await act(async () => { fireEvent.load(initial); });
+    const candidate = container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(candidate).not.toBeNull();
+    expect(candidate.src).not.toBe(regular);
+    expect(candidate).toHaveAttribute('loading', 'eager');
+    expect(candidate).toHaveAttribute('aria-hidden', 'true');
+    expect(image(container)).toBe(initial);
+    await act(async () => {
+      if (success) fireEvent.load(candidate);
+      else fireEvent.error(candidate);
+    });
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(image(container)).toBe(success ? candidate : initial);
+    expect(image(container).parentElement).toBe(frame);
+    expect(image(container)).toHaveAttribute('alt', 'Mountain');
+    expect(screen.queryByText('Fallback')).toBeNull();
+  });
+
+  it('does not retain another source or rewrite arbitrary URLs', async () => {
+    const { container, rerender } = render(<CollectionImage src={canonical} fallback="Fallback" />);
+    const initial = image(container);
+    dimensions(initial);
+    await act(async () => { fireEvent.load(initial); });
+    const candidate = container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    const external = 'https://example.com/image?w=4800';
+    rerender(<CollectionImage src={external} fallback="Fallback" />);
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(image(container).src).toBe(external);
+    fireEvent.error(candidate);
+    expect(image(container).src).toBe(external);
+    expect(screen.queryByText('Fallback')).toBeNull();
   });
 });

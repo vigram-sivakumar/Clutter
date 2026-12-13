@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
+import { useProgressiveImage } from '@shared/image/useProgressiveImage';
+import { unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import './CollectionImage.css';
 
 export interface CollectionImageProps {
@@ -26,24 +28,57 @@ export function CollectionImage({
   alt = '',
   className,
 }: CollectionImageProps) {
-  // The URL that failed, so a new `src` gets a fresh try.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const source = src ?? '';
+  const initialSrc = unsplashInitialDisplayUrl(source);
+  const progressive = initialSrc !== source;
+  const selectUpgrade = useCallback((image: HTMLImageElement, current: string) => {
+    const rect = image.getBoundingClientRect();
+    return unsplashDisplayUpgradeUrl(source, current, {
+      naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
+      width: rect.width, height: rect.height, pixelRatio: window.devicePixelRatio || 1,
+    });
+  }, [source]);
+  const { presentation, visibleRef } = useProgressiveImage({
+    scope: source, initialSrc, enabled: progressive, selectUpgrade,
+  });
 
-  if (!src || failedSrc === src) {
+  if (!source || (presentation.status === 'failed' && !presentation.retainedImage)) {
     return fallback ? (
       <span className={['collection-image__fallback', className].filter(Boolean).join(' ')}>{fallback}</span>
     ) : null;
   }
 
-  return (
-    <img
-      className={['collection-image', className].filter(Boolean).join(' ')}
-      src={src}
-      alt={alt}
-      draggable={false}
-      loading="lazy"
-      style={{ objectPosition: `50% ${positionY}%` }}
-      onError={() => setFailedSrc(src)}
-    />
-  );
+  const images = [
+    ...(presentation.retainedImage ? [presentation.retainedImage] : []),
+    ...(!presentation.retainedImage || presentation.status !== 'failed'
+      ? [{ src: presentation.src, key: presentation.imageKey! }] : []),
+  ];
+  const nodes = images.map(image => {
+    const current = image.key === presentation.imageKey;
+    const pending = current && !!presentation.retainedImage;
+    return (
+      <img
+        key={image.key}
+        ref={pending ? undefined : visibleRef}
+        className={['collection-image', !progressive && className].filter(Boolean).join(' ')}
+        data-quality-pending={pending || undefined}
+        src={image.src}
+        alt={pending ? '' : alt}
+        aria-hidden={pending || undefined}
+        draggable={false}
+        loading={pending ? 'eager' : 'lazy'}
+        style={{ objectPosition: `50% ${positionY}%` }}
+        onLoad={current ? event => presentation.onLoad(event.currentTarget) : undefined}
+        onError={current ? presentation.onError : undefined}
+      />
+    );
+  });
+
+  // Only eligible URLs need a two-layer slot. Ordinary images retain
+  // their original direct layout, lazy request, and fallback contract.
+  return progressive ? (
+    <span className={['collection-image__quality-frame', className].filter(Boolean).join(' ')}>
+      {nodes}
+    </span>
+  ) : <>{nodes}</>;
 }
