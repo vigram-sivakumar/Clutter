@@ -4,10 +4,21 @@
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  border: 2px solid var(--surface-tertiary);
-  border-top-color: var(--foreground-secondary);
-  border-radius: 50%;
   animation: spinner-spin 850ms linear infinite;
+}
+
+.spinner__ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.spinner__track {
+  stroke: var(--surface-tertiary);
+}
+
+.spinner__arc {
+  stroke: var(--foreground-secondary);
 }
 
 @keyframes spinner-spin {
