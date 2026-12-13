@@ -31,3 +31,12 @@ export function createImageQualityRegistry(limit = 256) {
 }
 
 export const imageQualityRegistry = createImageQualityRegistry();
+
+/** Display variants preserve the source's aspect ratio. Admit only a real
+ * increase in intrinsic width, never merely a larger requested URL. */
+export function isHigherImageQuality(
+  candidate: Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>,
+  visible: Pick<HTMLImageElement, 'naturalWidth'>,
+): boolean {
+  return candidate.naturalWidth > visible.naturalWidth && candidate.naturalHeight > 0;
+}

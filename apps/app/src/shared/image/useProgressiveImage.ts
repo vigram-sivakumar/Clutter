@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useImagePresentation } from './useImagePresentation';
-import { imageQualityRegistry } from './imageQualityRegistry';
+import { imageQualityRegistry, isHigherImageQuality } from './imageQualityRegistry';
 
 interface Options {
   readonly scope: string;
@@ -23,6 +23,7 @@ interface QualityRequest {
   readonly qualitySource?: string;
   readonly src: string;
   readonly failedPreferred?: string;
+  readonly rejectedUpgrades?: readonly string[];
 }
 
 export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource, variantWidth, selectUpgrade }: Options) {
@@ -61,10 +62,13 @@ export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource,
       if (!active) return;
       const proposed = selectUpgrade(image, current.src);
       if (!proposed) return;
-      const upgrade = qualitySource && variantWidth
+      const preferred = qualitySource && variantWidth
         ? imageQualityRegistry.preferred(qualitySource, proposed, variantWidth(proposed) ?? Infinity)
         : proposed;
-      if (upgrade !== current.src && upgrade !== current.failedPreferred) {
+      const admissible = (url: string) => url !== current.src &&
+        url !== current.failedPreferred && !current.rejectedUpgrades?.includes(url);
+      const upgrade = [preferred, proposed].find(admissible);
+      if (upgrade) {
         setRequest(previous => previous === current ? { ...current, src: upgrade } : previous);
       }
     };
@@ -79,6 +83,20 @@ export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource,
     };
   }, [current, presentation.status, enabled, qualitySource, variantWidth, selectUpgrade]);
 
+  const onLoad = (image?: HTMLImageElement) => {
+    const retained = presentation.retainedImage;
+    if (retained && (!image || !visibleRef.current || !isHigherImageQuality(image, visibleRef.current))) {
+      // A CDN may return fewer pixels than the requested tier. Restore the
+      // already mounted node and retire only this URL for this occurrence;
+      // later geometry can still justify a different, larger tier.
+      setRequest(previous => previous === current
+        ? { ...current, src: retained.src, rejectedUpgrades: [...(current.rejectedUpgrades ?? []), current.src] }
+        : previous);
+      return;
+    }
+    presentation.onLoad(image);
+  };
+
   const onError = () => {
     if (qualitySource) imageQualityRegistry.forget(qualitySource, current.src);
     if (qualitySource && current.src !== initialSrc && !presentation.retainedImage &&
@@ -92,5 +110,5 @@ export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource,
     presentation.onError();
   };
 
-  return { presentation: { ...presentation, onError }, visibleRef };
+  return { presentation: { ...presentation, onLoad, onError }, visibleRef };
 }

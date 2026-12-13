@@ -5,7 +5,7 @@ import { createBlockControlButton, createEmbedControls } from '../mediaPresentat
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
-import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
+import { imageQualityRegistry, isHigherImageQuality } from '@shared/image/imageQualityRegistry';
 import { unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { markBlockRange } from '../blockRangeSelection';
 import type { EditorState } from '@codemirror/state';
@@ -850,7 +850,7 @@ export class ImageWidget extends WidgetType {
       if (ready) {
         const next = ready;
         ready = undefined;
-        if (next.naturalWidth <= visible.naturalWidth || next.naturalHeight <= 0) return;
+        if (!isHigherImageQuality(next, visible)) return;
         prepareImage(next, current.ui);
         preserveRatio(next);
         visible.replaceWith(next);

@@ -699,6 +699,22 @@ describe('live Unsplash quality promotion', () => {
     } finally { view.destroy(); vi.restoreAllMocks(); }
   });
 
+  it.each([800, 1080])('retains the mounted image when the candidate is only %ipx', width => {
+    const { view, regular, upgrade } = mountRegular();
+    try {
+      const before = view.state;
+      Object.defineProperties(upgrade, { naturalWidth: { value: width }, naturalHeight: { value: 500 } });
+      upgrade.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(regular);
+      expect(upgrade.isConnected).toBe(false);
+      const count = capturedProbes.length;
+      window.dispatchEvent(new Event('resize'));
+      expect(capturedProbes).toHaveLength(count);
+      expect(view.state.doc).toBe(before.doc);
+      expect(view.state.selection).toBe(before.selection);
+    } finally { view.destroy(); vi.restoreAllMocks(); }
+  });
+
   it('holds the decoded upgrade until existing layout transitions settle', async () => {
     const { view, regular, upgrade } = mountRegular();
     const container = getContainer(view);

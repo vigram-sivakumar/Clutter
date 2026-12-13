@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '@testing-library/jest-dom/vitest';
@@ -537,6 +538,8 @@ describe('ImageOverlay progressive display', () => {
     alt: 'Mountain',
   };
 
+  afterEach(() => imageQualityRegistry.forget(remote.url, imageQualityRegistry.preferred(remote.url, '')));
+
   async function startUpgrade() {
     const regular = screen.getByAltText('Mountain') as HTMLImageElement;
     expect(regular).toHaveAttribute('src', remote.url.replace('4800', '1080'));
@@ -559,7 +562,10 @@ describe('ImageOverlay progressive display', () => {
     expect(Number(new URL(candidate.src).searchParams.get('w'))).toBeGreaterThan(1080);
     const style = frame.getAttribute('style');
     expect(style).toContain('aspect-ratio');
-    if (success) fireEvent.load(candidate); else fireEvent.error(candidate);
+    if (success) {
+      Object.defineProperties(candidate, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 } });
+      fireEvent.load(candidate);
+    } else fireEvent.error(candidate);
     await waitFor(() => expect(document.querySelector('img[data-quality-pending]')).toBeNull());
     expect(screen.getByAltText('Mountain')).toBe(success ? candidate : regular);
     expect(frame.getAttribute('style')).toBe(style);

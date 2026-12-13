@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -930,6 +931,7 @@ describe('PageCover — progressive quality', () => {
   const canonical = 'https://images.unsplash.com/photo-a?ixid=abc&w=4800';
   const regular = canonical.replace('4800', '1080');
   const high = canonical.replace('4800', '2400');
+  afterEach(() => imageQualityRegistry.forget(canonical, imageQualityRegistry.preferred(canonical, '')));
   function prepare(image: HTMLImageElement) {
     Object.defineProperty(image, 'naturalWidth', { value: 1080 });
     Object.defineProperty(image, 'naturalHeight', { value: 720 });
@@ -947,6 +949,7 @@ describe('PageCover — progressive quality', () => {
     const upgrade = pending(container)!;
     expect(upgrade.src).toBe(high);
     expect(visible(container)).toBe(initial);
+    Object.defineProperties(upgrade, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 } });
     let finish!: () => void;
     Object.defineProperty(upgrade, 'decode', { value: () => new Promise<void>(resolve => { finish = resolve; }) });
     fireEvent.load(upgrade);

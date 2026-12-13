@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -87,6 +88,7 @@ describe('CollectionImage', () => {
 describe('CollectionImage progressive presentation', () => {
   const canonical = 'https://images.unsplash.com/photo-a?ixid=1&w=4800';
   const regular = 'https://images.unsplash.com/photo-a?ixid=1&w=1080';
+  afterEach(() => imageQualityRegistry.forget(canonical, imageQualityRegistry.preferred(canonical, '')));
 
   function dimensions(element: HTMLImageElement) {
     Object.defineProperties(element, {
@@ -115,7 +117,10 @@ describe('CollectionImage progressive presentation', () => {
     expect(candidate).toHaveAttribute('aria-hidden', 'true');
     expect(image(container)).toBe(initial);
     await act(async () => {
-      if (success) fireEvent.load(candidate);
+      if (success) {
+        Object.defineProperties(candidate, { naturalWidth: { value: 2400 }, naturalHeight: { value: 2400 } });
+        fireEvent.load(candidate);
+      }
       else fireEvent.error(candidate);
     });
     expect(container.querySelectorAll('img')).toHaveLength(1);
@@ -123,6 +128,36 @@ describe('CollectionImage progressive presentation', () => {
     expect(image(container).parentElement).toBe(frame);
     expect(image(container)).toHaveAttribute('alt', 'Mountain');
     expect(screen.queryByText('Fallback')).toBeNull();
+  });
+
+  it.each([0, 800, 1080])('rejects a non-improving %ipx candidate and can still request a different tier', async width => {
+    const { container } = render(<CollectionImage src={canonical} fallback="Fallback" />);
+    const initial = image(container);
+    dimensions(initial);
+    await act(async () => { fireEvent.load(initial); });
+    const candidate = container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(candidate).not.toBeNull();
+    const rejectedSrc = candidate.src;
+    Object.defineProperties(candidate, { naturalWidth: { value: width }, naturalHeight: { value: width } });
+    await act(async () => { fireEvent.load(candidate); });
+    expect(image(container)).toBe(initial);
+    expect(candidate.isConnected).toBe(false);
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(screen.queryByText('Fallback')).toBeNull();
+    expect(imageQualityRegistry.preferred(canonical, regular)).toBe(regular);
+    await act(async () => { window.dispatchEvent(new Event('resize')); });
+    expect(container.querySelector('img[data-quality-pending]')).toBeNull();
+    vi.mocked(initial.getBoundingClientRect).mockReturnValue({
+      x: 0, y: 0, width: 3500, height: 3500, top: 0, left: 0, right: 3500, bottom: 3500,
+      toJSON: () => ({}),
+    });
+    await act(async () => { window.dispatchEvent(new Event('resize')); });
+    const larger = container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(larger).not.toBeNull();
+    expect(larger.src).not.toBe(rejectedSrc);
+    Object.defineProperties(larger, { naturalWidth: { value: 4800 }, naturalHeight: { value: 4800 } });
+    await act(async () => { fireEvent.load(larger); });
+    expect(image(container)).toBe(larger);
   });
 
   it('does not retain another source or rewrite arbitrary URLs', async () => {
