@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { getImageUiState } from '../image/imageUiState';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -227,5 +229,97 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     fireEvent.click(findMenuItem('Remove')!);
 
     expect(onOpenPage).not.toHaveBeenCalled();
+  });
+});
+
+describe('Invalid embed action menus', () => {
+  const menuLabels = () => Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent);
+  function openInvalidCard(selector: string, pointer = true) {
+    const card = document.querySelector<HTMLElement>(selector)!;
+    expect(card).not.toBeNull();
+    if (pointer) fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    else fireEvent.click(card.querySelector('[aria-label="More actions"]')!);
+    return card;
+  }
+
+  it.each(['missing.png', 'missing.pdf', 'unsupported.xyz'])('offers only source editing and occurrence removal for %s without a loadable resource', target => {
+    const markdown = `Before\n\n![[${target}]]\n\nAfter`;
+    render(<MarkdownEditor pageId="invalid-asset" markdown={markdown} resolveEmbedImage={declineImage}
+      resolveEmbedPdf={path => path.endsWith('.pdf') ? { status: 'unresolved', title: path } : { status: 'non-pdf' }}
+      resolvePageEmbed={resolverFor({})} />);
+    const card = openInvalidCard('.cm-invalid-embed', false);
+    expect(menuLabels()).toEqual(['Edit source', 'Remove']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    openInvalidCard('.cm-invalid-embed');
+    expect(menuLabels()).toEqual(['Edit source', 'Remove']);
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    fireEvent.click(findMenuItem('Remove')!);
+    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(markdown);
+  });
+
+  it('explicit source editing from an invalid pointer menu reveals the exact occurrence without editing Markdown', () => {
+    const markdown = '![[unsupported.xyz]]';
+    render(<MarkdownEditor pageId="invalid-source" markdown={markdown} resolveEmbedImage={declineImage}
+      resolveEmbedPdf={declinePdf} />);
+    const card = openInvalidCard('.cm-invalid-embed');
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    fireEvent.click(findMenuItem('Edit source')!);
+    expect(view.state.doc.toString()).toContain(markdown);
+    expect(getImageUiState(view.state, 0, markdown.length).revealed).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('offers Create only while the existing missing-note creation capability is available', async () => {
+    let complete!: () => void;
+    const pending = new Promise<void>(resolve => { complete = resolve; });
+    const create = vi.fn(() => pending);
+    render(<MarkdownEditor pageId="missing-note" markdown="![[Missing note]]" resolveEmbedImage={declineImage}
+      resolveEmbedPdf={declinePdf} resolvePageEmbed={resolverFor({
+        'Missing note': { status: 'unresolved', displayLabel: 'Missing note', creatable: true, create },
+      })} />);
+    openInvalidCard('.cm-note-embed--missing');
+    expect(menuLabels()).toEqual(['Create note', 'Edit source', 'Turn into WikiLink', 'Remove']);
+    fireEvent.click(findMenuItem('Create note')!);
+    expect(create).toHaveBeenCalledTimes(1);
+    openInvalidCard('.cm-note-embed--missing', false);
+    expect(menuLabels()).toEqual(['Edit source', 'Turn into WikiLink', 'Remove']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await act(async () => { complete(); await pending; });
+    openInvalidCard('.cm-note-embed--missing', false);
+    expect(menuLabels()).toContain('Create note');
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('converts a circular embed through the existing note occurrence transaction, without Create or Retry', () => {
+    const markdown = 'Before\n\n![[Self]]\n\nAfter';
+    render(<MarkdownEditor pageId="self" markdown={markdown} resolveEmbedImage={declineImage}
+      resolveEmbedPdf={declinePdf} resolvePageEmbed={resolverFor({
+        Self: { status: 'resolved', pageId: 'self', title: 'Self', markdown, icon: 'note', emoji: null },
+      })} />);
+    const card = openInvalidCard('.cm-invalid-embed');
+    expect(card.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(menuLabels()).toEqual(['Edit source', 'Turn into WikiLink', 'Remove']);
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    fireEvent.click(findMenuItem('Turn into WikiLink')!);
+    expect(view.state.doc.toString()).toBe('Before\n\n[[Self]]\n\nAfter');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(markdown);
+  });
+
+  it('refuses the same mutating menu in a read-only root', () => {
+    render(<MarkdownEditor pageId="locked-invalid" markdown="![[missing.png]]" readOnly
+      resolveEmbedImage={declineImage} resolveEmbedPdf={declinePdf} />);
+    const card = document.querySelector<HTMLElement>('.cm-invalid-embed')!;
+    expect(card).not.toBeNull();
+    fireEvent.contextMenu(card);
+    expect(menuLabels()).not.toContain('Edit source');
+    expect(menuLabels()).not.toContain('Remove');
+    const button = card.querySelector('[aria-label="More actions"]');
+    if (button) fireEvent.click(button);
+    expect(menuLabels()).not.toContain('Remove');
   });
 });

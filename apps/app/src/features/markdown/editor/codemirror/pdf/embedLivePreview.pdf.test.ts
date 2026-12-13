@@ -16,6 +16,7 @@ import type { EmbedImageResolution, ResolveEmbedImage } from '../embed/embedImag
 import type { GetEmbedSuggestions } from '../embed/embedSuggestion';
 import type { EmbedPdfResolution, ResolveEmbedPdf } from './embedPdfResolution';
 import type { OnOpenPdfMenu, OnPdfEmbedClick } from './PdfEmbedWidget';
+import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from '../mediaPresentation/invalidEmbedMenu';
 
 // Same PDF.js mocking shape PdfPageCanvas.test.tsx/PdfViewer.test.tsx
 // already establish — this suite is about the Embed lifecycle wiring
@@ -142,7 +143,8 @@ function mountView(
   resolveEmbedPdf: ResolveEmbedPdf,
   anchor = 0,
   onPdfEmbedClick: OnPdfEmbedClick = () => {},
-  onOpenPdfMenu: OnOpenPdfMenu = () => {}
+  onOpenPdfMenu: OnOpenPdfMenu = () => {},
+  onInvalidEmbedMenu?: (request: InvalidEmbedMenuRequest) => void
 ): EditorView {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
@@ -161,6 +163,7 @@ function mountView(
         onPdfEmbedClick: () => onPdfEmbedClick,
         onOpenPdfMenu: () => onOpenPdfMenu,
       }),
+      ...(onInvalidEmbedMenu ? [invalidEmbedMenuOpener.of(onInvalidEmbedMenu)] : []),
     ],
   });
   return new EditorView({ state, parent });
@@ -342,6 +345,42 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     expect(getPdfEmbed(view)).toBeNull();
     expect(view.dom.querySelector('.cm-image-container')).toBeNull();
     expect(view.dom.textContent).toContain('![[note.txt]]');
+  });
+
+  it('explicit Retry on a failed PDF reuses the cache recovery and replaces only the failed card', async () => {
+    pdfjsMock.state.shouldFail = true;
+    const requests: InvalidEmbedMenuRequest[] = [];
+    const view = mountView(
+      `x\n${PDF}`,
+      imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
+      pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') }),
+      0, () => {}, () => {}, request => requests.push(request),
+    );
+    try {
+      await flush();
+      await flush();
+      const card = view.dom.querySelector('.cm-invalid-embed')!;
+      expect(card).not.toBeNull();
+      const button = card.querySelector<HTMLButtonElement>('[aria-label="More actions"]')!;
+      button.click();
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.items.map(item => item.label)).toEqual(['Retry', 'Edit source', 'Remove']);
+      const before = pdfjsMock.state.getDocumentUrls.length;
+      const source = view.state.doc.toString();
+      pdfjsMock.state.shouldFail = false;
+      requests[0]!.select('retry');
+      await flush();
+      await flush();
+      expect(pdfjsMock.state.getDocumentUrls.length).toBe(before + 1);
+      expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+      expect(getPdfEmbed(view)).not.toBeNull();
+      expect(view.state.doc.toString()).toBe(source);
+      requests[0]!.select('remove-embed');
+      expect(view.state.doc.toString()).toBe(source);
+    } finally {
+      pdfjsMock.state.shouldFail = false;
+      view.destroy();
+    }
   });
 
   it('a genuine getDocument() failure (corrupt/invalid PDF) flips to the same broken state, via the shared imageUiState mechanism', async () => {

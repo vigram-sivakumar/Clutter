@@ -122,7 +122,8 @@
 }
 
 .cm-editor .cm-invalid-embed:hover .cm-invalid-embed__controls,
-.cm-editor .cm-invalid-embed:focus-within .cm-invalid-embed__controls {
+.cm-editor .cm-invalid-embed:focus-within .cm-invalid-embed__controls,
+.cm-editor .cm-invalid-embed[data-menu-open='true'] .cm-invalid-embed__controls {
   opacity: 1;
   pointer-events: auto;
 }

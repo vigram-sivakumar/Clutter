@@ -33,7 +33,7 @@ export function commitMediaPresentation(view: EditorView, source: NonNullable<Re
 /** Convert only the live note embed occurrence, never the source note. */
 export function commitNoteEmbedToWikiLink(view: EditorView, anchor: HTMLElement | null): boolean {
   const source = liveMediaActionSource(view, anchor);
-  if (!source || source.kind !== 'Embed' || !source.widget.matches('.cm-note-embed') ||
+  if (!source || source.kind !== 'Embed' || !source.widget.matches('.cm-note-embed, .cm-invalid-embed[data-invalid-note-embed="true"]') ||
       !source.source.startsWith('![[')) return false;
   const state = view.state;
   const changes = { from: source.from, to: source.from + 1, insert: '' };

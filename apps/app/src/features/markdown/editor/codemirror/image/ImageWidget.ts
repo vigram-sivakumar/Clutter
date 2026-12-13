@@ -209,7 +209,7 @@ export function currentImageSource(state: EditorState, pos: number): CurrentImag
  *   (superseded: that version lost the controls entirely, which this UX
  *   explicitly still wants, just
  *   trimmed down).
- * - Controls contain **only** Edit source + Delete — no size button, so no
+ * - Controls contain Edit source + Delete, plus root recovery More actions — no size button, so no
  *   `OnOpenImageMenu` call is ever wired up for a broken image, and no
  *   size/options menu can ever open for one.
  * - Nothing in the broken representation opens `ImageOverlay` — there is
@@ -504,9 +504,7 @@ export class ImageWidget extends WidgetType {
     // direct DOM mutation instead, specifically so opening/closing the
     // menu never goes through eq()/toDOM() and therefore never risks
     // recreating (and thereby detaching) the very button Overlay is
-    // anchored to. A broken image has no size button to open a menu from
-    // at all, so this is dead weight for it, but harmless — no rule this
-    // attribute's rendering.
+    // anchored to. A broken image uses this attribute for its recovery-only menu.
     container.dataset.menuOpen = 'false';
 
     if (this.referenceOnly) {
@@ -799,7 +797,14 @@ export class ImageWidget extends WidgetType {
     // menu is somehow open. See `invalidEmbedCard.ts`'s own doc comment for
     // the shared shape/controls this and `PdfEmbedWidget.renderBroken`
     // both use.
+    let cancelRecovery: (() => void) | undefined;
+    const retry = () => {
+      cancelRecovery?.();
+      cancelRecovery = this.probeForRecovery(container, view, signal);
+    };
     renderInvalidEmbedCard(container, {
+      view,
+      onRetry: this.url ? retry : undefined,
       icon: IMAGE_ICON,
       source: this.copyUrl ?? this.url,
       removeLabel: 'Remove image',
@@ -818,7 +823,7 @@ export class ImageWidget extends WidgetType {
       },
     });
 
-    this.probeForRecovery(container, view, signal);
+    retry();
 
     {
       container.addEventListener('mousedown', (event) => {
@@ -860,7 +865,7 @@ export class ImageWidget extends WidgetType {
    * request may still finish. A live result must also match the exact current
    * resolved occurrence, since resource resolution may change before refresh.
    */
-  private probeForRecovery(container: HTMLElement, view: EditorView, signal: AbortSignal): void {
+  private probeForRecovery(container: HTMLElement, view: EditorView, signal: AbortSignal): (() => void) | undefined {
     if (!this.url) return;
     const loaded = (image: HTMLImageElement) => {
       const current = this.liveLoadTarget(container, view, signal);
@@ -885,7 +890,7 @@ export class ImageWidget extends WidgetType {
         }
       }
     };
-    loadImageElement(new Image(), mediaResourceRequestUrl(this.url, this.resourceKey), {
+    return loadImageElement(new Image(), mediaResourceRequestUrl(this.url, this.resourceKey), {
       signal,
       onReady: loaded,
       onFailure: () => {},

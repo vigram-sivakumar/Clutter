@@ -20,8 +20,10 @@ import {
   EDIT_ICON,
   TRASH_ICON,
   renderInvalidEmbedCard,
+  appendInvalidEmbedMenu,
 } from '../mediaPresentation/invalidEmbedCard';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
+import { commitNoteEmbedToWikiLink } from '../mediaPresentation/mediaPresentationCommit';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
 import type { PageEmbedResolution } from '../../../render/blocks/pageEmbedResolution';
 import { systemIconSvg } from '@shared/icon/systemIconSvg';
@@ -447,8 +449,8 @@ export class NoteEmbedWidget extends WidgetType {
     // the DOM-mutation mechanism this initializes; `NoteEmbedWidget.css`'s
     // own `[data-menu-open='true']` rule is what actually keeps
     // `.cm-note-embed__controls` visible while More actions is open. Not
-    // meaningful for `renderBroken`'s own card — no More actions/size menu
-    // exists there at all, same as Image/PDF's own broken state.
+    // meaningful for the working state here; the shared invalid card
+    // independently uses the same DOM attribute for recovery actions.
     container.dataset.menuOpen = 'false';
 
     const header = document.createElement('div');
@@ -746,9 +748,8 @@ export class NoteEmbedWidget extends WidgetType {
    * (shared system icon) and reason-specific title (overriding the
    * shared default `"Unable to load"` — see `invalidEmbedCard.ts`'s own
    * `title` option doc comment) are note-specific; `source` is `this.path`,
-   * the original reference text itself. No More actions/size menu here at all —
-   * matching Image/PDF's own broken-card requirement — only Remove and Edit
-   * source.
+   * the original reference text itself. Root recovery actions can edit,
+   * convert or remove this occurrence; never working media sizing actions.
    */
   /** A well-formed missing note is not an invalid asset. Creation is explicit and editable-host only. */
   private renderMissing(container: HTMLElement, view: EditorView): HTMLElement {
@@ -784,17 +785,19 @@ export class NoteEmbedWidget extends WidgetType {
     hint.className = 'cm-note-embed__missing-hint';
     hint.textContent = 'Note doesn’t exist yet';
     body.append(hint);
+    let createAction: (() => void) | undefined;
+    let canCreate: (() => boolean) | undefined;
     if (editable && this.missingNote?.getCreate) {
       const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed__create cm-note-embed-control--mutating' });
       create.tabIndex = -1;
       create.setAttribute('aria-label', 'Create note');
       create.addEventListener('pointerdown', event => event.stopPropagation());
       create.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
-      create.addEventListener('click', event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (view.state.readOnly || !view.state.facet(EditorView.editable) || create.disabled) return;
-        const action = this.missingNote?.getCreate?.();
+      const resolveCreate = () => view.state.readOnly || !view.state.facet(EditorView.editable) ||
+        create.disabled || !container.isConnected ? undefined : this.missingNote?.getCreate?.();
+      canCreate = () => !!resolveCreate();
+      createAction = () => {
+        const action = resolveCreate();
         if (!action) return;
         create.disabled = true;
         label.textContent = 'Creating…';
@@ -803,16 +806,28 @@ export class NoteEmbedWidget extends WidgetType {
           create.disabled = false;
           label.textContent = 'Create';
         });
+      };
+      create.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        createAction?.();
       });
       body.append(create);
     }
     if (editable) {
       const controls = document.createElement('div');
       controls.className = 'cm-note-embed__controls cm-note-embed-control--mutating';
+      const onRemove = () => removeEmbedAtWidget(view, container);
+      const onEdit = () => this.toggleMissingSource(view);
+      const editLabel = this.ui.revealed ? 'Hide source' : 'Edit source';
       controls.append(
-        this.makeButton(TRASH_ICON, 'Remove embed', () => removeEmbedAtWidget(view, container)),
-        this.makeButton(EDIT_ICON, this.ui.revealed ? 'Hide source' : 'Edit source', () => this.toggleMissingSource(view)),
+        this.makeButton(TRASH_ICON, 'Remove embed', onRemove),
+        this.makeButton(EDIT_ICON, editLabel, onEdit),
       );
+      appendInvalidEmbedMenu(controls, container, view, {
+        editLabel, onEdit, onRemove, onCreate: createAction, canCreate,
+        onConvert: () => commitNoteEmbedToWikiLink(view, container),
+      });
       header.append(controls);
     }
     container.append(header, body);
@@ -839,7 +854,10 @@ export class NoteEmbedWidget extends WidgetType {
   }
 
   private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
+    container.dataset.invalidNoteEmbed = 'true';
     renderInvalidEmbedCard(container, {
+      view,
+      onConvert: () => commitNoteEmbedToWikiLink(view, container),
       icon: systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),
       title: this.failureReason === 'cycle'
         ? 'Circular embed'

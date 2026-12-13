@@ -1,5 +1,7 @@
 import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
+import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from './codemirror/mediaPresentation/invalidEmbedMenu';
+import { InvalidEmbedMoreActions } from './codemirror/mediaPresentation/InvalidEmbedMoreActions';
 import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from './codemirror/semanticBlockSelection/semanticBlockRanges';
 import { scrollViewportBounds, physicalScrollBounds, centeredRevealDelta, selectedCellRevealDelta } from '@shared/interaction';
@@ -451,20 +453,23 @@ export const MarkdownEditor = forwardRef<
     | ({ kind: 'image' } & Omit<OpenImageMenuParams, 'anchor'> & { anchor: BlockMenuAnchor })
     | ({ kind: 'pdf' } & Omit<OpenPdfMenuParams, 'anchor'> & { anchor: BlockMenuAnchor })
     | ({ kind: 'note' } & Omit<OpenNoteEmbedMenuParams, 'anchor'> & { anchor: BlockMenuAnchor })
-    | ({ kind: 'code' } & Omit<OpenFencedCodeMenuParams, 'anchor'> & { anchor: BlockMenuAnchor; currentRawInfo: string });
+    | ({ kind: 'code' } & Omit<OpenFencedCodeMenuParams, 'anchor'> & { anchor: BlockMenuAnchor; currentRawInfo: string })
+    | { kind: 'invalid'; anchor: BlockMenuAnchor; request: InvalidEmbedMenuRequest };
   const [blockMenu, setBlockMenu] = useState<BlockRequest | null>(null);
   const blockMenuRef = useRef<BlockRequest | null>(null);
   const imageMenu = blockMenu?.kind === 'image' ? blockMenu : null;
   const pdfMenu = blockMenu?.kind === 'pdf' ? blockMenu : null;
   const noteEmbedMenu = blockMenu?.kind === 'note' ? blockMenu : null;
   const fencedCodeMenu = blockMenu?.kind === 'code' ? blockMenu : null;
+  const invalidMenu = blockMenu?.kind === 'invalid' ? blockMenu : null;
   function paintBlockMenu(request: BlockRequest, open: boolean) {
     const view = viewRef.current;
     if (request.kind === 'code') {
       if (view) setFencedCodeMenuButtonOpen(view, request.nodeFrom, open);
     } else {
       setMediaMenuButtonOpen(request.anchor.current, open,
-        request.kind === 'image' ? '.cm-image-container' : request.kind === 'pdf' ? '.cm-pdf-embed-container' : '.cm-note-embed');
+        request.kind === 'image' ? '.cm-image-container' : request.kind === 'pdf' ? '.cm-pdf-embed-container' :
+          request.kind === 'invalid' ? '.cm-invalid-embed, .cm-note-embed--missing' : '.cm-note-embed');
     }
   }
   function closeBlockMenu(kind?: BlockRequest['kind']) {
@@ -493,6 +498,8 @@ export const MarkdownEditor = forwardRef<
     openBlockMenu({ kind: 'pdf', ...params, anchor: blockAnchor(anchor, point) }));
   const onOpenNoteEmbedMenuRef = useRef<OnOpenNoteEmbedMenu>(({ anchor, point, ...params }) =>
     openBlockMenu({ kind: 'note', ...params, anchor: blockAnchor(anchor, point) }));
+  const onOpenInvalidMenuRef = useRef((request: InvalidEmbedMenuRequest) =>
+    openBlockMenu({ kind: 'invalid', request, anchor: blockAnchor(request.anchor, request.point) }));
   const closeImageMenu = () => closeBlockMenu('image');
   const closePdfMenu = () => closeBlockMenu('pdf');
   const closeNoteEmbedMenu = () => closeBlockMenu('note');
@@ -1369,12 +1376,16 @@ export const MarkdownEditor = forwardRef<
       // Mode-dependent groups live in compartments (buildSwitchableEditorExtensions), so archiving or restoring
       // an open page re-configures THIS view instead of replacing it. Arrowing out of the top of the body into
       // the title is a caret movement: the exit-up keymap exists only while editable.
-      extensions: buildSwitchableEditorExtensions(extensionOptions, startReadOnly, [
+      extensions: [...buildSwitchableEditorExtensions(extensionOptions, startReadOnly, [
         editorExitUp(() => onExitUpRef.current),
         // Main page editor only (embeds, references and table cells never install it).
         caretBottomClearanceExtension(),
         editorBottomClick,
-      ]),
+      ]), invalidEmbedMenuOpener.of(onOpenInvalidMenuRef.current),
+        EditorView.updateListener.of(() => {
+          const request = blockMenuRef.current;
+          if (request?.kind === 'invalid' && !request.anchor.current.isConnected) closeBlockMenu('invalid');
+        })],
       onDocChange: (nextMarkdown) => onEditRef.current?.(nextMarkdown),
       canEdit: () => canEditRef.current?.() ?? true,
       onMetadataHistoryStep: (change) => onMetadataHistoryStepRef.current?.(change),
@@ -1594,6 +1605,7 @@ export const MarkdownEditor = forwardRef<
       closeImageMenu();
       closePdfMenu();
       closeNoteEmbedMenu();
+      closeBlockMenu('invalid');
       closeTableHandleMenu();
       closeFencedCodeMenu();
       handleDismissUrlPaste();
@@ -1760,6 +1772,8 @@ export const MarkdownEditor = forwardRef<
         linkContextMenu.onContextMenu(event);
       }} />
       {linkContextMenu.overlay}
+      <InvalidEmbedMoreActions anchor={invalidMenu?.anchor ?? null} request={invalidMenu?.request ?? null}
+        onClose={() => closeBlockMenu('invalid')} />
       <ImageOptionsMenu
         anchor={imageMenu?.anchor ?? null}
         currentMode={imageMenuCurrentMode}

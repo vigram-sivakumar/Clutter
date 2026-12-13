@@ -74,9 +74,8 @@ import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpda
  * `ImageWidget` — and therefore an `<img>` that could ever fire `error` —
  * is created in the first place). Safe to diff via `eq()` the ordinary way
  * `revealed`/`displayMode` are, unlike the options-menu's `menuOpen`
- * (removed, see below): nothing external is anchored to a piece of the
- * broken-state DOM, so recreating it on a `broken` transition has no
- * anchor-staleness risk.
+ * (removed, see below): the host closes the recovery menu when its
+ * invalid-card anchor is detached by a `broken` transition.
  *
  * **`broken` on a genuine edit to the node's own text: pessimistic, not
  * optimistic** (revised 2026-09-02 after an intermittent-flicker
@@ -136,7 +135,7 @@ import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpda
  * placing the menu at the viewport's top-left corner. `revealed`/
  * `displayMode`/`broken` never have this failure mode because nothing
  * anchors an external, portal-rendered popover to a piece of *their* DOM
- * (a broken image shows no options menu at all — see `ImageWidget.ts`).
+ * (a broken image has a recovery-only menu; its host closes a detached anchor).
  * Menu-open visibility (`[data-menu-open]`, `MarkdownEditor.css`) and the
  * size button's active styling are driven by plain, direct DOM mutation
  * from `MarkdownEditor.tsx`'s `onOpenImageMenuRef`/`closeImageMenu`

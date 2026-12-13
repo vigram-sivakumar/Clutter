@@ -306,7 +306,10 @@ export class PdfEmbedWidget extends WidgetType {
     // and hint text are PDF-specific. `container` stays generic
     // (`.cm-media-block .cm-invalid-embed`) — never `cm-pdf-embed`, which
     // `toDOM` above deliberately withheld for exactly this branch.
+    const retry = () => this.retryBrokenLoad(container, view);
     renderInvalidEmbedCard(container, {
+      view,
+      onRetry: this.url ? retry : undefined,
       icon: BROKEN_PDF_ICON,
       source: this.path,
       removeLabel: 'Remove embed',
@@ -331,14 +334,21 @@ export class PdfEmbedWidget extends WidgetType {
       selectEmbedObject(view, this.pos, this.to, event);
     });
 
+    retry();
+    return container;
+  }
+
+  private retryBrokenLoad(container: HTMLElement, view: EditorView): void {
     // Missing resources have no transport address. For a resolved broken
-    // occurrence, attempt recovery once per DOM lifetime, not on every
+    // occurrence, attempt recovery on mount or explicit Retry, not on every
     // unrelated presentation refresh. A successful lease is retained by
     // the cache for the replacement working widget.
     if (this.url) {
+      const owned = container as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void };
+      owned[PDF_EMBED_DESTROY]?.();
       let retired = false;
       const lease = this.docCache.acquire(this.url, this.resourceKey);
-      (container as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void })[PDF_EMBED_DESTROY] = () => {
+      owned[PDF_EMBED_DESTROY] = () => {
         if (retired) return;
         retired = true;
         lease.release();
@@ -354,8 +364,6 @@ export class PdfEmbedWidget extends WidgetType {
         });
       }, () => { /* Keep the existing broken card; no retry loop. */ });
     }
-
-    return container;
   }
 
   private renderWorking(container: HTMLElement, view: EditorView): HTMLElement {

@@ -69,6 +69,7 @@ export class UnknownEmbedWidget extends WidgetType {
     if (!this.ui.revealed) container.dataset.embedFrom = String(this.pos);
 
     renderInvalidEmbedCard(container, {
+      view,
       icon: UNKNOWN_FILE_ICON,
       title: 'Unsupported file',
       source: this.path,

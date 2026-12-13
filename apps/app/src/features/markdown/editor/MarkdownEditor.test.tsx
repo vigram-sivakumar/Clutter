@@ -1722,6 +1722,31 @@ describe('MarkdownEditor: broken image fallback', () => {
     expect(document.querySelector('.cm-media-control[aria-label="Image size options"]')).toBeNull();
   });
 
+  it('shares recovery actions between the invalid image button and pointer menu, then retries through the detached loader', () => {
+    renderWithLoadedImage(IMAGE_MD);
+    fireEvent.error(document.querySelector('img.tok-image')!);
+    const card = document.querySelector<HTMLElement>('.cm-invalid-embed')!;
+    const labels = () => Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent);
+    fireEvent.click(card.querySelector('[aria-label="More actions"]')!);
+    expect(labels()).toEqual(['Retry', 'Edit source', 'Remove']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.contextMenu(card, { clientX: 64, clientY: 72 });
+    expect(labels()).toEqual(['Retry', 'Edit source', 'Remove']);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    const previous = capturedProbes.at(-1)!;
+    const retry = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(el => el.textContent === 'Retry')!;
+    fireEvent.click(retry);
+    const latest = capturedProbes.at(-1)!;
+    expect(latest).not.toBe(previous);
+    fireEvent.load(previous);
+    expect(document.querySelector('img.tok-image')).toBeNull();
+    fireEvent.load(latest);
+    expect(document.querySelector('img.tok-image')).not.toBeNull();
+    expect(view.state.doc.toString()).toContain(IMAGE_MD);
+  });
+
   it('Remove works from the broken state and supports undo', () => {
     renderWithLoadedImage(IMAGE_MD);
     fireEvent.error(document.querySelector('img.tok-image')!);

@@ -1,4 +1,7 @@
 import { createEditorWidgetButton } from '../editorFocus';
+import type { EditorView } from '@codemirror/view';
+import { MORE_ICON } from './embedControlIcons';
+import { bindInvalidEmbedMenu, invalidEmbedMenuOpener, type InvalidEmbedActions } from './invalidEmbedMenu';
 /**
  * The invalid-embed card — one small shared component used by every media
  * widget that can be broken (`ImageWidget.ts`, `PdfEmbedWidget.ts`,
@@ -45,8 +48,8 @@ import { createEditorWidgetButton } from '../editorFocus';
  * directly — no second, type-scoped copy of it, and no dependency on any
  * container class beyond `.cm-invalid-embed` itself. `onRemove`/`onEdit`
  * are plain callbacks — this module has no opinion on what removing or
- * editing means for a given widget, and no CodeMirror/state dependency of
- * its own. `onRemove` in particular must only ever strip this embed's own
+ * editing means for a given widget. An optional root view supplies the
+ * shared recovery menu binding; passive renderers retain the same card. `onRemove` in particular must only ever strip this embed's own
  * Markdown from the current note — never touch the underlying resource;
  * see `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive
  * product rule every caller of this card follows.
@@ -100,6 +103,20 @@ export interface InvalidEmbedCardOptions {
   readonly onRemove: () => void;
   readonly editLabel: string;
   readonly onEdit: () => void;
+  readonly view?: EditorView;
+  readonly onRetry?: () => void;
+  readonly onConvert?: () => void;
+}
+
+/** The same trigger and context-menu binding also serve the missing-note
+ * card, whose Create control belongs to its existing note renderer. */
+export function appendInvalidEmbedMenu(controls: HTMLElement, container: HTMLElement, view: EditorView, actions: InvalidEmbedActions): void {
+  if (!view.state.facet(invalidEmbedMenuOpener).length) return;
+  const button = buildControlButton(MORE_ICON, 'More actions', () => open());
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+  const open = bindInvalidEmbedMenu(view, container, button, actions);
+  controls.append(button);
 }
 
 /**
@@ -152,6 +169,8 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
     buildControlButton(TRASH_ICON, options.removeLabel, options.onRemove),
     buildControlButton(EDIT_ICON, options.editLabel, options.onEdit)
   );
+
+  if (options.view) appendInvalidEmbedMenu(controls, container, options.view, options);
 
   row.append(content, controls);
   container.append(row);
