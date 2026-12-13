@@ -14,6 +14,8 @@ import { isTokenEngaged } from '../semanticToken/tokenEngagement';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from './taskEngagement';
 import { TaskCheckboxWidget } from './TaskCheckboxWidget';
 import { engagementPresentationChanged } from '../sourceMarkerPresentation';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
+import { overdueTaskPresentation, taskOverduePresentationEnabled } from './taskOverduePresentation';
 
 /**
  * Visual rendering for `TaskMarker` — the missing presentation layer the
@@ -102,7 +104,10 @@ function buildDecorations(view: EditorView): { decorations: DecorationSet; atomi
     }
 
     const raw = view.state.sliceDoc(taskMarker.from, taskMarker.to);
-    const widget = new TaskCheckboxWidget(isTaskMarkerChecked(raw));
+    const widget = new TaskCheckboxWidget(
+      isTaskMarkerChecked(raw),
+      overdueTaskPresentation(view.state, taskMarker) !== null
+    );
     const checkboxRange = Decoration.replace({ widget }).range(taskMarker.from, taskMarker.to);
     ranges.push(checkboxRange);
     // One visible checkbox represents the entire concealed list/checkbox prefix.
@@ -178,7 +183,11 @@ export function taskCheckboxDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (engagementPresentationChanged(update)) {
+        if (
+          engagementPresentationChanged(update) ||
+          (update.state.facet(taskOverduePresentationEnabled) &&
+            update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refreshInlinePresentation))))
+        ) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(update.view));
         }
       }

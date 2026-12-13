@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanTaskLine } from './taskLineScanner';
+import { scanTaskLine, scanTaskLineWithDueDateRange } from './taskLineScanner';
 
 describe('shared physical task-line grammar', () => {
   it.each([
@@ -23,5 +23,29 @@ describe('shared physical task-line grammar', () => {
 
   it('keeps the existing legacy capture behaviour for metadata inside a reference', () => {
     expect(scanTaskLine('- [ ] Review ![[Meeting @2026-12-05]]')?.dueDate).toBe('2026-12-05');
+  });
+});
+
+describe('the due-date occurrence in the original source line', () => {
+  it('maps past stripped metadata and whitespace to the first exact date, including its time', () => {
+    const token = '@2026-12-05T14:30';
+    const source = `  - [ ] Review @completed:old  @completed:new   ${token} then ${token}`;
+    const result = scanTaskLineWithDueDateRange(source);
+    const from = source.indexOf(token);
+    expect(result?.dueDateRange).toEqual({ from, to: from + token.length });
+    expect(result?.task).toEqual(scanTaskLine(source));
+  });
+
+  it('does not nominate an ordinary date when legacy due metadata wins, even at the same value', () => {
+    const source = '- [ ] Review @2026-12-05 @due:2026-12-05';
+    expect(scanTaskLineWithDueDateRange(source)).toEqual({
+      task: scanTaskLine(source), dueDateRange: undefined,
+    });
+    expect(scanTaskLine(source)?.dueDate).toBe('2026-12-05');
+  });
+
+  it('does not assign a range to an undated task or recognise an ordered checkbox as a task', () => {
+    expect(scanTaskLineWithDueDateRange('- [ ] Review')?.dueDateRange).toBeUndefined();
+    expect(scanTaskLineWithDueDateRange('1. [ ] Review @2026-12-05')).toBeNull();
   });
 });
