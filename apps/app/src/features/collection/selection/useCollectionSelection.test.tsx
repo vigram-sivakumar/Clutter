@@ -344,12 +344,11 @@ describe('selected styling', () => {
     const checkbox = readFileSync(join(COMPONENTS, '../../../components/checkbox/Checkbox.css'), 'utf8');
     expect(entry).not.toMatch(/\.collection-entry__selection-checkbox [^{]*circle/);
     expect(entry.match(/\.collection-entry__selection-checkbox\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
-    expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\)\s*\{\s*color:\s*var\(--foreground-secondary\);/);
-    expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\) \[data-icon='checkboxUnchecked'\] rect\s*\{\s*fill:\s*var\(--surface-raised\);/);
-    expect(checkbox).toMatch(/\.checkbox:not\(\.checkbox--filled\):not\(\.checkbox--checked\):not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{\s*color:\s*var\(--foreground-secondary\);/);
-    expect(checkbox).toMatch(/\.checkbox:not\(\.checkbox--filled\):not\(\.checkbox--checked\):not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\) \[data-icon='checkboxUnchecked'\] rect\s*\{\s*fill:\s*var\(--surface-raised\);/);
+    expect(checkbox).not.toContain('var(--foreground-secondary)');
+    expect(checkbox).toMatch(/\.checkbox\s*\{[^}]*background:\s*transparent;[^}]*color:\s*var\(--foreground-tertiary\);/);
+    expect(checkbox).toContain(".checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect,\n:is(.checkbox, .cm-task-checkbox)[aria-checked='false']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) svg rect {\n  fill: var(--surface-raised);");
     expect(checkbox).toMatch(/\.checkbox--checked\s*\{\s*color:\s*var\(--accent\);/);
-    expect(checkbox).toMatch(/\.checkbox--checked:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{\s*color:\s*color-mix\(\s*in srgb,\s*var\(--surface-brand\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);/);
+    expect(checkbox).toContain(":is(.checkbox, .cm-task-checkbox)[aria-checked='true']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {\n  color: color-mix(\n    in srgb,\n    var(--surface-brand),\n    rgb(var(--state-base)) var(--state-hover-strength)\n  );");
   });
 
   it('marks every checked card with the same selection border without changing its size', () => {

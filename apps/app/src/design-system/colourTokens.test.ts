@@ -746,9 +746,11 @@ describe('shared danger colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('uses the existing danger foreground only for the editor overdue task state', () => {
+  it('preserves the overdue task class and danger date while using the neutral checkbox outline', () => {
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
-    expect(editor).toContain(".cm-editor .cm-task-checkbox.cm-task-overdue[aria-checked='false'] {\n  color: var(--foreground-danger);");
+    expect(editor).toContain(".cm-editor .cm-task-checkbox.cm-task-overdue[aria-checked='false'] {\n  color: var(--foreground-tertiary);");
+    expect(editor).toMatch(/\.cm-editor \.cm-task-checkbox\s*\{[^}]*background:\s*transparent;[^}]*color:\s*var\(--foreground-tertiary\);/);
+    expect(readFileSync(join(src, 'features/markdown/editor/editorSurfaceStyles.ts'), 'utf8')).toContain("import '@components/checkbox/Checkbox.css';");
     expect(editor).toContain('.cm-editor .tok-date.cm-task-overdue {\n  color: var(--foreground-danger);');
     expect(readFileSync(join(src, 'components/checkbox/Checkbox.css'), 'utf8')).not.toContain('cm-task-overdue');
   });

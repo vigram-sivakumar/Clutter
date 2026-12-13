@@ -513,7 +513,7 @@
 }
 
 .cm-editor .cm-task-checkbox.cm-task-overdue[aria-checked='false'] {
-  color: var(--foreground-danger);
+  color: var(--foreground-tertiary);
 }
 
 .cm-editor .cm-task-checkbox[aria-checked='true'] {

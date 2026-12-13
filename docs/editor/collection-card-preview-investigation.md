@@ -1238,3 +1238,5 @@ Owner decision resolved: retain dark app tertiary neutral-800 (#272727) and perm
 
 
 Owner's subsequent local regression reported 19,325 passed and one failed of 19,326 tests (1,023 passed and one failed of 1,024 files, 245.14s). The remaining RichMarkdown.css assertion expected the old selection accent rather than the implemented persistent accent-subtle role; both editor and card rules were source-checked and agree on background and foreground. Test-only correction with design-system documentation; no runtime change. The full portable and native gates still require local evidence; no main promotion.
+
+Owner amendment (2026-12-13): for the existing opt-in opaque checkbox and ordinary interactive unchecked hover/focus, use `surface-raised` and retain the resting `foreground-tertiary` outline. This supersedes the earlier fill/stroke token choices only. The checkbox button remains transparent, the default glyph is unfilled at rest, and the existing checked/disabled/selection behaviour is preserved. The editor shares the same glyph state rules; editor-specific marker geometry is unchanged. Source-reviewed candidate; verification pending.

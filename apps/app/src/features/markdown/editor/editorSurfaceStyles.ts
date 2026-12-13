@@ -1,5 +1,7 @@
 // Both live editor and raster renderer load the same surface stylesheet owners.
 import './MarkdownEditor.css';
+// The raw-DOM task widget shares checkbox glyph states with the React control.
+import '@components/checkbox/Checkbox.css';
 // Shared embed/media CSS — genuinely used by more than one embed widget
 // (Image, PDF, and/or Note), so no single widget's own `.ts` module
 // imports it; imported once, centrally, from this shared surface entry instead. Each widget's
