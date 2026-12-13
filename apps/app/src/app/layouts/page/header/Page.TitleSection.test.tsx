@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -128,6 +131,14 @@ describe('PageTitleSection — the controls wrapper stays mounted', () => {
 });
 
 describe('PageTitleSection — tabs slot', () => {
+  it('offsets only collection header ghost tabs by their existing inline padding', () => {
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const collectionCss = readFileSync(join(dir, '../body/CollectionBody.css'), 'utf8');
+    const tabsCss = readFileSync(join(dir, '../../../../components/tabs/Tabs.css'), 'utf8');
+    expect(tabsCss).toMatch(/\.tabs--ghost \.tab\s*\{[^}]*padding-inline:\s*var\(--space-12\);/);
+    expect(collectionCss).toContain(".page__header:has(+ .page__body .collection__content) .page-title-section__tabs-row > .tabs--ghost {\n  margin-inline-start: calc(-1 * var(--space-12));\n}");
+  });
+
   it('renders nothing extra, and keeps the actions beside the title, when tabs is omitted', () => {
     render(<PageTitleSection title="Untitled" actions={<button>View</button>} />);
 
