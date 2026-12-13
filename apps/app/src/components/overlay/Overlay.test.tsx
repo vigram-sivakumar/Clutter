@@ -26,6 +26,7 @@ import { Overlay } from './Overlay';
 import { hasOpenOverlay } from './hooks/useEscape';
 import { hasOwnedOverlayFocusScope, overlayFocusScopeForTarget } from './overlayFocusScope';
 import { Menu } from '../menu/Menu';
+import { BlockMenuOverlay, type BlockMenuAnchor } from '../menu/BlockMenuOverlay';
 import type { OverlayAlignment, OverlayScrim, OverlaySide } from './Overlay.types';
 
 type RectInput = {
@@ -1458,5 +1459,41 @@ describe('Overlay — the window drag region', () => {
 
     expect(backdrop.closest('.overlay')!.parentElement).toBe(document.body);
     expect(screen.getByTestId('topbar').contains(backdrop)).toBe(false);
+  });
+});
+
+describe('block menu return focus is independent of placement', () => {
+  it.each(['button', 'pointer'] as const)('uses the live editor target after the %s action retires the trigger', trigger => {
+    function Harness() {
+      const editor = useRef<HTMLDivElement>(null);
+      const [anchor, setAnchor] = useState<BlockMenuAnchor | null>(null);
+      const [showTrigger, setShowTrigger] = useState(true);
+      return <>
+        <div ref={editor} contentEditable suppressContentEditableWarning tabIndex={0} data-testid="editor-target">Selected content</div>
+        {showTrigger && <button onClick={event => setAnchor({
+          current: event.currentTarget, returnTarget: editor.current!,
+          ...(trigger === 'pointer' ? { point: { x: 72, y: 84 } } : {}),
+        })}>Open block menu</button>}
+        <BlockMenuOverlay anchor={anchor} onClose={() => setAnchor(null)}>
+          <Menu><button onClick={() => { setShowTrigger(false); setAnchor(null); }}>Apply action</button></Menu>
+        </BlockMenuOverlay>
+      </>;
+    }
+    render(<Harness />);
+    const editor = screen.getByTestId('editor-target');
+    const focus = vi.spyOn(editor, 'focus');
+    try {
+      const button = screen.getByRole('button', { name: 'Open block menu' });
+      fireEvent.pointerDown(button);
+      fireEvent.click(button);
+      expect(screen.getByRole('menu')).toHaveFocus();
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Apply action' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Apply action' }));
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(button.isConnected).toBe(false);
+      expect(editor).toHaveFocus();
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally { focus.mockRestore(); }
   });
 });

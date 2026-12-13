@@ -21,14 +21,16 @@ export function BlockMenuOverlay({ anchor, onClose, children, suppressReturnFocu
     lastOpening.current = anchor;
     returnRef.current = anchor.returnTarget ?? anchor.current;
   }
-  // A closing Overlay reads its latest return target. Do not retire it
-  // with the invisible geometry node in the same commit.
+  // Placement and focus ownership are independent for both triggers.
+  // Keep the stable editor return target when the occurrence or its
+  // geometry disappears during the action. Overlay still owns modality,
+  // preventScroll, and successor-focus suppression.
   const point = lastOpening.current?.point;
   return <>
     {anchor?.point && <MenuPointAnchor point={anchor.point} anchorRef={pointRef} />}
     <Overlay open={anchor !== null} onClose={onClose}
       anchorRef={point ? pointRef : (anchor ?? { current: null }) as RefObject<HTMLElement>}
-      returnFocusRef={point ? returnRef : undefined}
+      returnFocusRef={returnRef}
       suppressReturnFocusRef={suppressReturnFocusRef}
       side="bottom" alignment={point ? 'start' : 'end'} offset={point ? 0 : undefined}>
       {children}

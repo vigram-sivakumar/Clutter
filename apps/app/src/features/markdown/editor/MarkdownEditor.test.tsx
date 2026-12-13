@@ -1156,6 +1156,33 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     ) ?? null;
   }
 
+  it.each(['button', 'pointer'] as const)('returns from a %s menu action without requesting a document scroll', async trigger => {
+    const onCopyImage = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} onCopyImage={onCopyImage} />);
+    const image = document.querySelector<HTMLElement>('.cm-image-container')!;
+    const view = EditorView.findFromDOM(image.closest<HTMLElement>('.cm-editor')!)!;
+    if (trigger === 'button') openSizeMenu();
+    else fireEvent.contextMenu(image, { clientX: 72, clientY: 84 });
+    const selection = view.state.selection;
+    const source = view.state.doc.toString();
+    const history = undoDepth(view.state);
+    const dispatch = vi.spyOn(view, 'dispatch');
+    try {
+      fireEvent.click(findMenuItem('Copy image')!);
+      await Promise.resolve();
+      expect(onCopyImage).toHaveBeenCalledTimes(1);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(undoDepth(view.state)).toBe(history);
+      expect(document.querySelector('.menu')).toBeNull();
+      expect(document.activeElement).toBe(view.contentDOM);
+      // The real root's transaction path, not a simulated viewport.
+      // Focus-only restoration must not dispatch a document/selection reveal.
+      expect(dispatch.mock.calls.flat().some(arg =>
+        'scrollIntoView' in arg && arg.scrollIntoView === true)).toBe(false);
+    } finally { dispatch.mockRestore(); }
+  });
+
   it('right-click opens the same image actions and Remove edits the selected occurrence', () => {
     const onEdit = vi.fn();
     render(<MarkdownEditor pageId="test-page" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} onEdit={onEdit} />);
