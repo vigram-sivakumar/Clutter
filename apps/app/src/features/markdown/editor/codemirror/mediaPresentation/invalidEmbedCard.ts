@@ -1,4 +1,4 @@
-import { createBlockControlButton } from './createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from './createBlockControlButton';
 import type { EditorView } from '@codemirror/view';
 import { MORE_ICON } from './embedControlIcons';
 import { bindInvalidEmbedMenu, invalidEmbedMenuOpener, type InvalidEmbedActions } from './invalidEmbedMenu';
@@ -76,9 +76,7 @@ export function renderInvalidEmbedCard(container: HTMLElement, options: InvalidE
 
   content.append(text);
 
-  const controls = document.createElement('div');
-  controls.classList.add('cm-invalid-embed__controls');
-  controls.contentEditable = 'false';
+  const controls = createEmbedControls(['cm-invalid-embed__controls']);
   if (options.view) appendInvalidEmbedMenu(controls, container, options.view, options);
 
   row.append(content);

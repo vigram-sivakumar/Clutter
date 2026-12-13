@@ -749,7 +749,9 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     const nestedControls = body.querySelector('.cm-note-embed__controls')!;
     expect(nestedControls.matches(selector)).toBe(true);
     expect(header.querySelector('.cm-note-embed__controls')!.matches(selector)).toBe(false);
-    expect(css).toContain('.cm-note-embed:hover > .cm-note-embed__header > .cm-note-embed__controls');
+    const shared = readFileSync(join(__dirname, '../mediaPresentation/MediaFloatingControls.css'), 'utf8');
+    expect(shared).toContain(".cm-note-embed:is(:hover, :focus-within, [data-menu-open='true']) > .cm-note-embed__header > .cm-embed-controls");
+    expect(header.querySelector('.cm-note-embed__controls')!.classList.contains('cm-embed-controls')).toBe(true);
 
     // The selector contract is tested independently of jsdom's incomplete
     // stylesheet/layout support; the real nested widget is exercised above.
@@ -1255,12 +1257,15 @@ describe('hover presentation stays separate from collapsed/expanded title typogr
   // transition (an instant show/hide) removes the per-frame boundary
   // recomposite entirely, the same fix that resolved `::before`'s jitter.
   it('.cm-note-embed__controls never transitions opacity (instant reveal, no group-opacity layer churn against the title)', () => {
-    const css = readFileSync(join(__dirname, 'NoteEmbedWidget.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '../mediaPresentation/MediaFloatingControls.css'), 'utf8');
     const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-    const controlsMatch = cssWithoutComments.match(/\.cm-note-embed__controls\s*\{([^}]*)\}/);
-    expect(controlsMatch, '.cm-note-embed__controls rule not found').not.toBeNull();
+    const controlsMatch = cssWithoutComments.match(/\.cm-embed-controls\s*\{([^}]*)\}/);
+    expect(controlsMatch, 'shared controls rule not found').not.toBeNull();
     expect(controlsMatch![1]).not.toMatch(/transition\s*:/);
+    const visibility = cssWithoutComments.match(/\.cm-embed-controls:not\(\.cm-embed-controls--always-visible\)\s*\{([^}]*)\}/);
+    expect(visibility).not.toBeNull();
+    expect(visibility![1]).not.toMatch(/transition\s*:/);
   });
 
   // Each individual button inside the controls row never has its own
@@ -1279,7 +1284,7 @@ describe('hover presentation stays separate from collapsed/expanded title typogr
     const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
     const controlMatch = cssWithoutComments.match(
-      /\.cm-media-control,\s*\n\.cm-invalid-embed__control\s*\{([^}]*)\}/
+      /\.cm-media-control,\s*\n\.cm-invalid-embed__control,\s*\n\.cm-pdf-control\s*\{([^}]*)\}/
     );
     expect(controlMatch, '.cm-media-control, .cm-invalid-embed__control rule not found').not.toBeNull();
     expect(controlMatch![1]).not.toMatch(/transition\s*:[\s\S]*?opacity/);
@@ -1981,12 +1986,16 @@ it('renders a creatable missing note as a normal card, creates only on click, an
   expect(card.textContent).toContain('Plan');
   expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
   expect(create).not.toHaveBeenCalled();
-  const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > button[aria-label="Create note"]')!;
+  const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
   expect(button.classList.contains('button--small')).toBe(true);
   expect(button.classList.contains('button--outline')).toBe(true);
   expect(button.querySelector('.button__content')?.textContent).toBe('Create');
   expect(card.querySelector('.cm-note-embed__missing-body button')).toBeNull();
-  expect(card.querySelector('.cm-note-embed__controls')).toBeNull();
+  const controls = card.querySelector<HTMLElement>('.cm-note-embed__header > .cm-note-embed__controls.cm-embed-controls--always-visible')!;
+  expect(controls).not.toBeNull();
+  expect(controls.classList.contains('cm-embed-controls')).toBe(true);
+  expect(controls.firstElementChild).toBe(button);
+  expect(controls.contentEditable).toBe('false');
   expect(card.querySelectorAll('button')).toHaveLength(1);
   button.click();
   expect(create).toHaveBeenCalledTimes(1);

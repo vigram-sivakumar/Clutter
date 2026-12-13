@@ -4,11 +4,36 @@
    pill retain their own layout rules. React fullscreen viewer buttons use
    the design-system Button instead of these raw CodeMirror controls. */
 
-.cm-media-controls,
-.cm-invalid-embed__controls {
+/* Shared action-group layout. Header actions are unboxed; the image
+   overlay alone adds a floating surface. PDF keeps its measured hover
+   geometry and pagination interaction below its own header. */
+.cm-embed-controls {
   display: flex;
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  color: var(--foreground-secondary);
+}
+
+/* Note and invalid headers reserve the same action width at rest.
+   Instant reveal avoids the proven note-title compositing jitter. The
+   direct-child scopes prevent an outer note from revealing nested controls. */
+:is(.cm-note-embed__header, .cm-invalid-embed__row) > .cm-embed-controls:not(.cm-embed-controls--always-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cm-note-embed:is(:hover, :focus-within, [data-menu-open='true']) > .cm-note-embed__header > .cm-embed-controls,
+.cm-invalid-embed:is(:hover, :focus-within, [data-menu-open='true']) > .cm-invalid-embed__row > .cm-embed-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Only invalid/missing cards opt into the owner's optical offset.
+   These groups are internal flex children, not CM6-managed block/line elements. */
+.cm-invalid-embed__row > .cm-embed-controls,
+.cm-note-embed--missing > .cm-note-embed__header > .cm-embed-controls {
+  margin-inline-end: -6px;
 }
 
 /* The pill's own background/padding/inset-shadow — `.cm-media-controls`
@@ -25,6 +50,7 @@
   background: var(--surface-primary);
   padding: var(--group-padding);
   gap: var(--btn-gap-xs);
+  overflow: hidden;
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
 
@@ -36,7 +62,7 @@
   justify-content: center;
   width: var(--height-sm);
   aspect-ratio: 1;
-  padding: 1;
+  padding: 1px;
   border: none;
   color: var(--foreground-secondary);
   border-radius: var(--radius-sm);
@@ -46,6 +72,20 @@
     background 150ms ease,
     color 150ms ease;
 }
+/* All embed toolbar icon buttons share explicit square geometry and
+   transparent resting chrome. The design-system text Create button is
+   deliberately excluded, as are the separately positioned fenced controls. */
+.cm-embed-controls > :is(.cm-media-control, .cm-invalid-embed__control, .cm-pdf-control) {
+  height: var(--height-sm);
+  flex-shrink: 0;
+}
+
+/* Keep resting paint below the existing hover and active states without
+   duplicating hover selectors or depending on stylesheet import order. */
+:where(.cm-embed-controls) > :is(.cm-media-control, .cm-invalid-embed__control, .cm-pdf-control) {
+  background: transparent;
+}
+
 /* PDF shares the same chrome, with its existing opacity transition.
    Keep the transition here after the base rule, independent of stylesheet
    import order. Header and pagination reveal rules remain more specific. */

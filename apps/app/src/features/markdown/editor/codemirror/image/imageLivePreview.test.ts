@@ -1527,7 +1527,7 @@ describe('Broken image fallback', () => {
     const view = mountView(IMAGE_MD);
     getImg(view)!.dispatchEvent(new Event('error'));
 
-    expect([...view.dom.querySelectorAll('.cm-invalid-embed__controls button')].map(button => button.getAttribute('aria-label'))).toEqual(['More actions']);
+    expect([...view.dom.querySelectorAll('.cm-invalid-embed__controls.cm-embed-controls button')].map(button => button.getAttribute('aria-label'))).toEqual(['More actions']);
   });
 
   it('never opens the image overlay — no image button/click-to-open wiring exists in the broken state', () => {

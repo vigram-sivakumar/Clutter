@@ -551,24 +551,35 @@ describe('contained block surfaces and independent selection feedback', () => {
 
 describe('stable editor header and inline badge geometry', () => {
   const editor = 'features/markdown/editor/MarkdownEditor.css';
-  const invalid = 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
   const layout = 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css';
 
   it('reserves invalid action space and changes only visibility on hover or focus', () => {
-    const rules = [...cssRules(invalid)];
-    const rest = rules.find(({ selectors }) => selectors.trim() === '.cm-invalid-embed__controls');
-    expect(rest?.declarations).toContain('flex: 0 0 auto;');
+    const rules = [...cssRules('features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css')]
+      .map(({ selectors, declarations }) => ({ selectors: selectors.replace(/\/\*[\s\S]*?\*\//g, ''), declarations }));
+    const base = rules.find(({ selectors }) => selectors.trim() === '.cm-embed-controls');
+    expect(base?.declarations).toContain('flex: 0 0 auto;');
+    const rest = rules.find(({ selectors }) => selectors.includes('.cm-embed-controls:not(.cm-embed-controls--always-visible)'));
     expect(rest?.declarations).toContain('opacity: 0;');
     expect(rest?.declarations).toContain('pointer-events: none;');
     const reveal = rules.find(({ selectors }) =>
-      selectors.includes('.cm-invalid-embed:hover .cm-invalid-embed__controls') &&
-      selectors.includes('.cm-invalid-embed:focus-within .cm-invalid-embed__controls'));
+      selectors.includes(".cm-invalid-embed:is(:hover, :focus-within, [data-menu-open='true'])") &&
+      selectors.includes(".cm-note-embed:is(:hover, :focus-within, [data-menu-open='true'])"));
     expect(reveal?.declarations).toContain('opacity: 1;');
     expect(reveal?.declarations).toContain('pointer-events: auto;');
     expect(reveal?.declarations).not.toMatch(/(?:^|;)\s*(?:flex(?:-[\w-]+)?|display|width|height|padding(?:-[\w-]+)?|overflow|margin(?:-[\w-]+)?):/);
     const readOnly = [...cssRules(layout)].find(({ selectors }) =>
       selectors.includes(".cm-content[contenteditable='false'] .cm-invalid-embed__controls"));
     expect(readOnly?.declarations).toContain('display: none;');
+    const offsets = rules.filter(({ declarations }) => declarations.includes('margin-inline-end: -6px;'));
+    expect(offsets).toHaveLength(1);
+    expect(offsets[0]?.selectors.trim()).toBe('.cm-invalid-embed__row > .cm-embed-controls,\n.cm-note-embed--missing > .cm-note-embed__header > .cm-embed-controls');
+    expect(base?.declarations).not.toContain('margin-inline-end');
+    expect(rest?.selectors).toContain('.cm-embed-controls:not(.cm-embed-controls--always-visible)');
+    expect(reveal?.selectors).toContain('> .cm-note-embed__header > .cm-embed-controls');
+    expect(reveal?.selectors).toContain('> .cm-invalid-embed__row > .cm-embed-controls');
+    const pdf = [...cssRules('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css')].find(({ selectors }) =>
+      selectors.trim().endsWith('.cm-embed-controls.cm-pdf-controls'));
+    expect(pdf?.declarations).toContain('flex: 0 0 0;');
   });
 
   it('keeps the proportional tag inline with font-native line metrics and its existing badge paint', () => {

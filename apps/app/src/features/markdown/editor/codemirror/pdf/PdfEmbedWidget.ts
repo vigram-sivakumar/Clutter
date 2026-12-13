@@ -1,6 +1,6 @@
 import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
-import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from '../mediaPresentation/createBlockControlButton';
 import { markBlockRange } from '../blockRangeSelection';
 import type { EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
@@ -153,15 +153,9 @@ const PDF_CONTROL_OPTIONS = { classNames: ['cm-pdf-control'], blurAfterActivatio
  * exact same `.pdf-viewer__title` text styling `PdfViewer.css` already
  * defines, reused verbatim rather than redefined here) sits above the
  * page; the action buttons are built from their own independent,
- * self-contained `.cm-pdf-controls`/`.cm-pdf-control` chrome
- * (`PdfEmbedWidget.css`) — deliberately *not* the shared
- * `.cm-media-controls`/`.cm-media-control` primitive (`ImageWidget.ts`'s
- * own working-state controls, `MediaFloatingControls.css`); see
- * `PdfEmbedWidget.css`'s own doc comment for why the working state's
- * reveal semantics differ enough to need its own class. The same shared
- * visual chrome IS reused, verbatim, by this widget's *broken/invalid*
- * state instead, under its own `.cm-invalid-embed__controls`/
- * `.cm-invalid-embed__control` names — see `invalidEmbedCard.ts`.
+ * shared action group and icon-button chrome (MediaFloatingControls.css),
+ * with PDF-specific placement and hover geometry (PdfEmbedWidget.css).
+ * Broken cards use the same group through invalidEmbedCard.ts.
  * Working-state controls reveal on hover/focus, same as `ImageWidget`'s
  * own controls; the title itself is always visible. Expand opens the
  * existing `PdfOverlay` for this same resource via `getOnPdfEmbedClick` —
@@ -407,8 +401,7 @@ export class PdfEmbedWidget extends WidgetType {
     titleSpan.textContent = this.title;
     titleSpan.title = this.title;
 
-    const actionsGroup = document.createElement('div');
-    actionsGroup.classList.add('cm-pdf-controls');
+    const actionsGroup = createEmbedControls(['cm-pdf-controls']);
     const openMenu = (point?: MenuPoint) => {
       this.getOnOpenPdfMenu()?.({
         anchor: moreActionsButton,

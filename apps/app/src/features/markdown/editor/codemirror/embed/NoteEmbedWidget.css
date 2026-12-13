@@ -156,28 +156,9 @@
   line-height: var(--lh-body);
 } */
 
-/* Controls and the caret are hidden at rest and revealed on hover or focus of the whole card. */
-.cm-note-embed__controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-  opacity: 0;
-}
-
-.cm-note-embed:hover > .cm-note-embed__header > .cm-note-embed__controls,
-.cm-note-embed:focus-within > .cm-note-embed__header > .cm-note-embed__controls {
-  opacity: 1;
-}
-
+/* The shared action group owns toolbar reveal; the caret has its own placement. */
 .cm-note-embed:hover > .cm-note-embed__header > .cm-fold-toggle,
 .cm-note-embed:focus-within > .cm-note-embed__header > .cm-fold-toggle {
-  opacity: 1;
-}
-
-/* While More actions is open its menu is a portal outside the card, so neither :hover nor :focus-within
- * matches; `data-menu-open` (set by direct DOM mutation) keeps the controls visible. */
-.cm-note-embed[data-menu-open='true'] > .cm-note-embed__header > .cm-note-embed__controls {
   opacity: 1;
 }
 

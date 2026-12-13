@@ -1,11 +1,32 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBlockControlButton } from './createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from './createBlockControlButton';
 import { MORE_ICON } from './embedControlIcons';
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
+});
+
+describe('shared embed control group', () => {
+  it.each([
+    'cm-media-controls', 'cm-pdf-controls', 'cm-note-embed__controls', 'cm-invalid-embed__controls',
+  ])('owns the same inert wrapper for %s', className => {
+    const group = createEmbedControls([className]);
+    expect(group.tagName).toBe('DIV');
+    expect(group.classList.contains('cm-embed-controls')).toBe(true);
+    expect(group.classList.contains(className)).toBe(true);
+    expect(group.classList.contains('cm-embed-controls--always-visible')).toBe(false);
+    expect(group.contentEditable).toBe('false');
+  });
+
+  it('keeps Create in the same group with permanent visibility and the mutation guard', () => {
+    const group = createEmbedControls(['cm-note-embed__controls', 'cm-note-embed-control--mutating'], true);
+    expect([...group.classList]).toEqual([
+      'cm-embed-controls', 'cm-note-embed__controls', 'cm-note-embed-control--mutating', 'cm-embed-controls--always-visible',
+    ]);
+    expect(group.contentEditable).toBe('false');
+  });
 });
 
 describe('shared document block control', () => {

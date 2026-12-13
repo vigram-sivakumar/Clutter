@@ -1,5 +1,18 @@
 import { createEditorWidgetButton } from '../editorFocus';
 
+/** Shared widget-owned action group. Surface classes remain behavioural
+ * hooks for positioning, menu admission and passive/read-only hiding. */
+export function createEmbedControls(
+  classNames: readonly string[],
+  alwaysVisible = false,
+): HTMLDivElement {
+  const controls = document.createElement('div');
+  controls.classList.add('cm-embed-controls', ...classNames);
+  if (alwaysVisible) controls.classList.add('cm-embed-controls--always-visible');
+  controls.contentEditable = 'false';
+  return controls;
+}
+
 interface BlockControlOptions {
   readonly classNames?: readonly string[];
   /** PDF controls release their own focus after activation so pagination

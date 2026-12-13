@@ -108,26 +108,6 @@
   border-radius: var(--md-block-radius);
 }
 
-/* Like a resolved note header, reserve the actions' intrinsic space in
-   every state. Hover/focus changes visibility, never row geometry. Keep
-   keyboard focus available, but prevent invisible pointer targets. The
-   existing read-only rule in embedLayout.css still removes these controls. */
-.cm-invalid-embed__controls {
-  flex: 0 0 auto;
-  align-items: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms ease;
-  color: var(--foreground-secondary);
-}
-
-.cm-editor .cm-invalid-embed:hover .cm-invalid-embed__controls,
-.cm-editor .cm-invalid-embed:focus-within .cm-invalid-embed__controls,
-.cm-editor .cm-invalid-embed[data-menu-open='true'] .cm-invalid-embed__controls {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 .cm-editor .cm-invalid-embed__content {
   display: flex;
   align-items: center;

@@ -367,7 +367,7 @@ describe('Invalid embed action menus', () => {
         'Missing note': { status: 'unresolved', displayLabel: 'Missing note', creatable: true, create },
       })} />);
     const card = document.querySelector<HTMLElement>('.cm-note-embed--missing')!;
-    const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > button[aria-label="Create note"]')!;
+    const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > .cm-embed-controls--always-visible > button[aria-label="Create note"]')!;
     expect(button).not.toBeNull();
     expect(card.querySelectorAll('button')).toHaveLength(1);
     expect(card.querySelector('.cm-note-embed__missing-body button')).toBeNull();

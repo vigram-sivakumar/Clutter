@@ -1,7 +1,7 @@
 import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
-import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from '../mediaPresentation/createBlockControlButton';
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
@@ -549,9 +549,7 @@ export class ImageWidget extends WidgetType {
     container.dataset.nodeTo = String(this.to);
     const getCurrentTo = () => Number(container.dataset.nodeTo);
 
-    const controls = document.createElement('div');
-    controls.classList.add('cm-media-controls');
-    controls.contentEditable = 'false';
+    const controls = createEmbedControls(['cm-media-controls']);
 
     const openMenu = (point?: MenuPoint) => {
       this.getOnOpenImageMenu()?.({

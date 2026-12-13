@@ -155,26 +155,20 @@
    This layout-aware approach allows the title to use the full width when controls
    are hidden, and truncate appropriately when controls become visible.
    Button styling is shared; header layout is PDF-specific. */
-.cm-pdf-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: transparent;
-  border-radius: var(--radius-sm);
+.cm-embed-controls.cm-pdf-controls {
   flex: 0 0 0;
   overflow: hidden;
 }
 
 /* Shared button chrome lives in MediaFloatingControls.css. These are
    PDF-specific sizing and layout requirements. */
-.cm-pdf-control {
+.cm-pdf-embed-pagination .cm-pdf-control {
   height: var(--height-sm);
-  padding: 1px;
   background: transparent;
   flex-shrink: 0;
 }
 
-.cm-pdf-control--active {
+.cm-pdf-controls .cm-pdf-control--active {
   background: var(--surface-hover);
 }
 

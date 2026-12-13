@@ -9,12 +9,6 @@ import '@components/checkbox/Checkbox.css';
 // (ImageWidget.ts, PdfEmbedWidget.ts, NoteEmbedWidget.ts) instead of here.
 import './codemirror/mediaPresentation/embedLayout.css';
 import './codemirror/mediaPresentation/invalidEmbedCard.css';
-// The inline media widgets' own floating controls (ImageWidget.ts and
-// PdfEmbedWidget.ts's broken/invalid card, raw CM6 DOM) style themselves
-// via `.cm-media-controls`/`.cm-media-control` — MarkdownEditor.css only
-// carries this file's own CM6-specific rules on top of those classes now;
-// the shared chrome itself lives here, imported explicitly so the inline
-// widgets' styling doesn't depend on whichever other component happens to
-// import it (currently ImageOverlay, but that's an implementation detail
-// this file's own raw-DOM consumers shouldn't rely on transitively).
+// Shared native embed action groups and button chrome: explicit on both
+// the live editor and raster surface, independent of widget import order.
 import './codemirror/mediaPresentation/MediaFloatingControls.css';

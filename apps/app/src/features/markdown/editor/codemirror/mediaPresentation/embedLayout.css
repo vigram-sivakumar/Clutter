@@ -210,27 +210,9 @@ body.cm-pdf-resizing-nesw * {
   cursor: nesw-resize !important;
 }
 
-/* Container appearance (background/radius/shadow/padding) and button
-   chrome (sizing/color/hover/active/icon) live in
-   `mediaPresentation/MediaFloatingControls.css` — the shared visual
-   primitive both `ImageWidget.ts`'s working-state controls
-   (`.cm-media-controls`/`.cm-media-control`) and `invalidEmbedCard.ts`'s
-   own broken/invalid-embed card controls
-   (`.cm-invalid-embed__controls`/`.cm-invalid-embed__control`) resolve
-   to. ImageOverlay's own floating control (ImageOverlayMoreActions.tsx)
-   deliberately does NOT reuse either (its own doc comment and
-   `ImageOverlay.css` explain why) — it uses the project's real `Button`
-   component instead. This file keeps only what's genuinely specific to
-   being anchored inside a CM6 *working-state* Image widget: absolute
-   positioning within `.cm-image-container`, and the hover/focus-within
-   reveal-on-engagement opacity toggle for `.cm-media-controls`
-   specifically — `.cm-invalid-embed__controls`'s own identical-looking
-   toggle is deliberately NOT here; `invalidEmbedCard.ts`'s broken card
-   never carries `.cm-image-container` at all (see that module's own doc
-   comment), so it owns this same mechanism itself, self-contained, in
-   `invalidEmbedCard.css`. Image's own additional `[data-menu-open]`
-   variant of this toggle lives in `image/ImageWidget.css` instead — see
-   that file's own doc comment. */
+/* Image-specific placement and reveal of the shared action group.
+   Shared group geometry, chrome and inline header visibility live in
+   MediaFloatingControls.css. The image menu-open hook remains in ImageWidget.css. */
 .cm-editor .cm-media-controls {
   position: absolute;
   top: var(--space-6);

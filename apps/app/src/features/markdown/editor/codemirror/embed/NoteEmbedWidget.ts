@@ -1,7 +1,7 @@
 import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
-import { createBlockControlButton } from '../mediaPresentation/createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from '../mediaPresentation/createBlockControlButton';
 import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
@@ -506,9 +506,7 @@ export class NoteEmbedWidget extends WidgetType {
       text.append(pathSpan);
     }
 
-    const controls = document.createElement('div');
-    controls.classList.add('cm-note-embed__controls');
-    controls.contentEditable = 'false';
+    const controls = createEmbedControls(['cm-note-embed__controls']);
 
     const openMenu = (point?: MenuPoint) => {
       this.getOnOpenNoteEmbedMenu()?.({
@@ -778,12 +776,12 @@ export class NoteEmbedWidget extends WidgetType {
         event.stopPropagation();
         createAction();
       });
-      // The sole action for a creatable missing note is always visible.
-      // Keep it outside the hover-revealed controls group.
-      header.append(create);
+      // Creation uses the same header action group, with permanent visibility.
+      const controls = createEmbedControls(['cm-note-embed__controls', 'cm-note-embed-control--mutating'], true);
+      controls.append(create);
+      header.append(controls);
     } else if (editable) {
-      const controls = document.createElement('div');
-      controls.className = 'cm-note-embed__controls cm-note-embed-control--mutating';
+      const controls = createEmbedControls(['cm-note-embed__controls', 'cm-note-embed-control--mutating']);
       const onRemove = () => removeEmbedAtWidget(view, container);
       const onEdit = () => { toggleMediaSource(view, container); };
       const editLabel = this.ui.revealed ? 'Hide source' : 'Edit source';
@@ -791,7 +789,7 @@ export class NoteEmbedWidget extends WidgetType {
         editLabel, onEdit, onRemove,
         onConvert: () => commitNoteEmbedToWikiLink(view, container),
       });
-      header.append(controls);
+      if (controls.childElementCount) header.append(controls);
     }
     container.append(header, body);
     container.addEventListener('mousedown', event => {

@@ -847,7 +847,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
     }
   });
 
-  it('More actions and Expand are floating `.cm-pdf-control` buttons — the exact same visual system ImageWidget’s own controls use, not a PdfViewer-toolbar button', () => {
+  it('More actions and Expand use the shared embed controls group, not a PdfViewer-toolbar button', () => {
     const view = mountView(
       `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
@@ -860,7 +860,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
     )!;
 
     for (const button of [expandButton, moreActionsButton]) {
-      expect(button.closest('.cm-pdf-controls')).not.toBeNull();
+      expect(button.closest('.cm-pdf-controls.cm-embed-controls')).not.toBeNull();
       expect(button.classList.contains('cm-pdf-control')).toBe(true);
       expect(button.closest('.pdf-viewer__toolbar')).toBeNull();
     }
@@ -1283,7 +1283,7 @@ describe('embedLivePreview — PDF embeds, floating controls sizing with custom 
     // (.cm-pdf-controls flex container with limited available width).
     for (const button of [expandButton, moreActionsButton]) {
       expect(button.classList.contains('cm-pdf-control')).toBe(true);
-      expect(button.closest('.cm-pdf-controls')).not.toBeNull();
+      expect(button.closest('.cm-pdf-controls.cm-embed-controls')).not.toBeNull();
     }
   });
 
