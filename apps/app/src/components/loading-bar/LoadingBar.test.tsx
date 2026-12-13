@@ -16,16 +16,17 @@ describe('LoadingBar', () => {
     expect(bar).toHaveTextContent('');
     expect(bar.children).toHaveLength(0);
   });
-  it('uses a theme-aware transform-only animation and a static reduced-motion indicator', () => {
+  it('uses a theme-aware circular spinner with transform-only animation and a static reduced-motion indicator', () => {
     const css = readFileSync(join(__dirname, 'LoadingBar.css'), 'utf8');
-    expect(css).toContain('width: 120px;');
-    expect(css).toContain('height: 4px;');
-    expect(css).toContain('background: var(--surface-tertiary);');
-    expect(css).toContain('background: var(--foreground-tertiary);');
-    expect(css).toContain('width: 40%;');
-    expect(css).toContain('animation: loading-bar-flow 1.6s ease-in-out infinite alternate;');
-    expect(css).toMatch(/@keyframes loading-bar-flow\s*\{\s*from\s*\{\s*transform: translateX\(0\);\s*\}\s*to\s*\{\s*transform: translateX\(150%\);\s*\}\s*\}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.loading-bar::before\s*\{\s*animation: none;/);
+    expect(css).toContain('box-sizing: border-box;');
+    expect(css).toContain('width: 18px;');
+    expect(css).toContain('height: 18px;');
+    expect(css).toContain('border: 2px solid var(--surface-tertiary);');
+    expect(css).toContain('border-top-color: var(--foreground-tertiary);');
+    expect(css).toContain('border-radius: 50%;');
+    expect(css).toContain('animation: loading-bar-spin 850ms linear infinite;');
+    expect(css).toMatch(/@keyframes loading-bar-spin\s*\{\s*to\s*\{\s*transform: rotate\(360deg\);\s*\}\s*\}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.loading-bar\s*\{\s*animation: none;/);
     expect(css).not.toContain('gradient-grainy');
   });
 });

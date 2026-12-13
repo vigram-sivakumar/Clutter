@@ -1,32 +1,20 @@
 .loading-bar {
-  position: relative;
-  width: 120px;
-  height: 4px;
-  max-width: 100%;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--surface-tertiary);
+  border: 2px solid var(--surface-tertiary);
+  border-top-color: var(--foreground-tertiary);
+  border-radius: 50%;
+  animation: loading-bar-spin 850ms linear infinite;
 }
 
-.loading-bar::before {
-  content: '';
-  display: block;
-  width: 40%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--foreground-tertiary);
-  animation: loading-bar-flow 1.6s ease-in-out infinite alternate;
-}
-
-@keyframes loading-bar-flow {
-  from { transform: translateX(0); }
-  to { transform: translateX(150%); }
+@keyframes loading-bar-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-bar::before {
+  .loading-bar {
     animation: none;
-    transform: translateX(75%);
   }
 }
