@@ -124,14 +124,14 @@ afterEach(() => {
 
 const ROOT = '/vault';
 
-function buildNotePage(markdown: string, pathSegment = 'Note.md'): Page {
+function buildNotePage(markdown: string, pathSegment = 'Note.md', locked = false): Page {
   const builder = new PageBuilder(ROOT);
   return builder.build({
     parentId: null,
     page: {
       path: `${ROOT}/${pathSegment}`,
       directoryPath: ROOT,
-      frontmatter: { id: 'page-1' },
+      frontmatter: { id: 'page-1', locked },
       frontmatterAnalysis: { aliases: [] },
       content: markdown,
       analysis: {
@@ -273,6 +273,26 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     expect(downloadResource).toHaveBeenCalledTimes(1);
     expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);
     expect(view.state.doc.toString()).toBe(original);
+    expect(application.vault.getResource(resource.id)).toEqual(resource);
+  });
+
+  it('a locked note grants only existing PDF access/export actions in the viewer', async () => {
+    const page = buildNotePage('![[document.pdf]]', 'Note.md', true);
+    const resource = makeResource();
+    const application = makeApplication(page, [resource]);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    fireEvent.click(document.querySelector('.cm-pdf-embed button[aria-label="Expand"]')!);
+    await flush();
+    fireEvent.click(document.querySelector('.pdf-viewer button[aria-label="More actions"]')!);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(
+      ['Reveal in Finder', 'Copy path', 'Download']
+    );
+    vi.mocked(downloadResource).mockClear();
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Download')!);
+    expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);
+    expect(application.vault.getPage(page.id)?.metadata.locked).toBe(true);
     expect(application.vault.getResource(resource.id)).toEqual(resource);
   });
 

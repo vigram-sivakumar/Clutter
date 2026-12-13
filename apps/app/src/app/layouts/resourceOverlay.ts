@@ -40,6 +40,8 @@ export type ResourceOverlayState =
        * image would otherwise get. Absent means actions are offered, as before.
        */
       readonly actionsEnabled?: boolean;
+      /** Narrow, live host grant for non-mutating media access from a locked note. */
+      readonly canAccessLockedMedia?: () => boolean;
     }
   | {
       readonly kind: 'pdf';
@@ -49,6 +51,7 @@ export type ResourceOverlayState =
       readonly archived?: boolean;
       /** A read-only source grants no file actions, including archive actions. */
       readonly viewOnly?: boolean;
+      readonly canAccessLockedMedia?: () => boolean;
     }
   | null;
 
@@ -64,7 +67,8 @@ export function resolveOpenPdf(overlay: ResourceOverlayState, vault: Vault) {
   // not gain Restore/Delete, just as the image projection does not.
   const archived = Boolean(overlay.archived && !overlay.viewOnly && isArchived);
   return { resource, resourceKey: resourceContentKey(vault, resource), archived,
-    actionsEnabled: overlay.actionsEnabled && !isArchived && !overlay.viewOnly };
+    actionsEnabled: overlay.actionsEnabled && !isArchived && !overlay.viewOnly,
+    safeActionsEnabled: !isArchived && !!overlay.viewOnly && (overlay.canAccessLockedMedia?.() ?? false) };
 }
 
 /** Keep viewing identity separate from action authority. A read-only image
@@ -73,18 +77,21 @@ export function resolveOpenImage(overlay: ResourceOverlayState, vault: Vault, re
   if (overlay?.kind !== 'image') return null;
   const { image } = overlay;
   const permitted = overlay.actionsEnabled !== false;
-  if (!image.resourceId) return { image, actionsEnabled: permitted, coverReference: image.copyUrl ?? image.url };
+  const safeGrant = !permitted && (overlay.canAccessLockedMedia?.() ?? false);
+  if (!image.resourceId) return { image, actionsEnabled: permitted, safeActionsEnabled: safeGrant, coverReference: image.copyUrl ?? image.url };
   const resource = vault.getResource(image.resourceId);
   if (!resource || resource.kind !== 'image') return null;
   const isArchived = vault.isResourceEffectivelyArchived(resource);
   const archiveMenu = Boolean(image.archived && isArchived);
   const actionsEnabled = permitted && !isArchived;
+  const safeActionsEnabled = safeGrant && !isArchived;
   const reference = resource.path.slice(vault.root.length + 1);
   return {
     image: { ...image, url: resolveUrl(resource.path), resourceKey: resourceContentKey(vault, resource),
-      resourceId: actionsEnabled || archiveMenu ? resource.id : undefined,
+      resourceId: actionsEnabled || safeActionsEnabled || archiveMenu ? resource.id : undefined,
       archived: archiveMenu, copyUrl: reference },
     actionsEnabled,
+    safeActionsEnabled,
     coverReference: reference,
   };
 }

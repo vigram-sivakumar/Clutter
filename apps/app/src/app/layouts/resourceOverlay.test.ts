@@ -80,3 +80,31 @@ describe('PDF view-only intent', () => {
     expect(result?.actionsEnabled).toBe(false);
   });
 });
+
+describe('locked-note viewer access', () => {
+  it.each(['image', 'pdf'] as const)('keeps %s access separate from mutation and archive grants', kind => {
+    const resource: VaultResource = { id: 'r', path: '/vault/a.' + (kind === 'pdf' ? 'pdf' : 'png'), name: 'a', parentId: null, kind };
+    let allowed = true;
+    let archived = false;
+    const vault = { root: '/vault', getResource: () => resource, getResourceContentRevision: () => 0,
+      isResourceEffectivelyArchived: () => archived } as unknown as Vault;
+    const canAccessLockedMedia = () => allowed;
+    const project = () => kind === 'pdf'
+      ? resolveOpenPdf({ kind: 'pdf', resourceId: 'r', actionsEnabled: false, viewOnly: true, canAccessLockedMedia }, vault)
+      : resolveOpenImage({ kind: 'image', image: { url: 'app:///vault/a.png', alt: 'a', resourceId: 'r' },
+          actionsEnabled: false, canAccessLockedMedia }, vault, path => 'app://' + path);
+    expect(project()).toMatchObject({ actionsEnabled: false, safeActionsEnabled: true });
+    allowed = false;
+    expect(project()).toMatchObject({ actionsEnabled: false, safeActionsEnabled: false });
+    allowed = true;
+    archived = true;
+    expect(project()).toMatchObject({ actionsEnabled: false, safeActionsEnabled: false });
+  });
+  it('does not grant remote access without the locked-note capability', () => {
+    const image = { url: 'https://example.test/a.png', alt: 'a' };
+    const vault = {} as Vault;
+    const resolve = () => '';
+    expect(resolveOpenImage({ kind: 'image', image, actionsEnabled: false }, vault, resolve)?.safeActionsEnabled).toBe(false);
+    expect(resolveOpenImage({ kind: 'image', image, actionsEnabled: false, canAccessLockedMedia: () => true }, vault, resolve)?.safeActionsEnabled).toBe(true);
+  });
+});

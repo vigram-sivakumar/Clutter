@@ -252,7 +252,7 @@ export function AppLayout({
   // while ImageOverlay's own `image.resourceId` gate already covers image.
   function openVaultResourceOverlay(
     resource: VaultResource,
-    options?: { readonly archived?: boolean; readonly viewOnly?: boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ): void {
     const actionsEnabled = !options?.archived && !options?.viewOnly;
     switch (resource.kind) {
@@ -268,10 +268,11 @@ export function AppLayout({
           },
           onSetCoverImage: actionsEnabled ? askForCoverNote : undefined,
           actionsEnabled,
+          canAccessLockedMedia: options?.viewOnly ? options.canAccessLockedMedia : undefined,
         });
         return;
       case 'pdf':
-        setResourceOverlay({ kind: 'pdf', resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly });
+        setResourceOverlay({ kind: 'pdf', resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly, canAccessLockedMedia: options?.viewOnly ? options.canAccessLockedMedia : undefined });
         return;
     }
   }
@@ -284,13 +285,14 @@ export function AppLayout({
   // Markdown image URL, which has no VaultResource to synthesize.
   function openImageOverlay(
     image: ImageOverlayImage,
-    options?: { readonly onSetCoverImage?: (reference: string) => void; readonly actionsEnabled?: boolean }
+    options?: { readonly onSetCoverImage?: (reference: string) => void; readonly actionsEnabled?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ): void {
     setResourceOverlay({
       kind: 'image',
       image,
       onSetCoverImage: options?.onSetCoverImage,
       actionsEnabled: options?.actionsEnabled,
+      canAccessLockedMedia: options?.actionsEnabled === false ? options.canAccessLockedMedia : undefined,
     });
   }
 
@@ -644,11 +646,12 @@ export function AppLayout({
       />
       <ImageOverlay
         image={openImage?.image ?? null}
+        safeOnly={openImage?.safeActionsEnabled}
         onClose={closeResourceOverlay}
-        onArchiveResource={(id) => {
+        onArchiveResource={openImage?.actionsEnabled ? (id) => {
           closeResourceOverlay();
           void archiveResourceWithUndo({ vault: application.vault, resourceOperations: application.resourceOperations, toast }, id);
-        }}
+        } : undefined}
         onRevealResourceInFinder={revealResourceInFinder}
         onCopyResourcePath={copyResourcePath}
         onDownloadResource={downloadResourceById}
@@ -659,18 +662,20 @@ export function AppLayout({
             ? restoreArchivedResource
             : undefined
         }
-        onDeleteResource={askToDeleteResource}
-        resourceMoveDestinations={resourceMoveDestinations}
-        onMoveResource={(id, destinationFolderId) =>
+        onDeleteResource={openImage?.image.archived ? askToDeleteResource : undefined}
+        resourceMoveDestinations={openImage?.actionsEnabled ? resourceMoveDestinations : undefined}
+        onMoveResource={openImage?.actionsEnabled ? (id, destinationFolderId) =>
           void application.resourceOperations
             .moveResource(id, destinationFolderId)
             .catch((error: unknown) => reportMoveFailure(toast, 'file', error))
+          : undefined
         }
-        onCreateFolder={createAssetFolder}
+        onCreateFolder={openImage?.actionsEnabled ? createAssetFolder : undefined}
         remoteImageActions={
-          openImage?.actionsEnabled ? remoteImageActions : undefined
+          openImage?.actionsEnabled || (openImage?.safeActionsEnabled && isRemoteImageReference(openImage.coverReference))
+            ? remoteImageActions : undefined
         }
-        onCopyImage={openImage?.actionsEnabled && (openImage.image.resourceId || isRemoteImageReference(openImage.coverReference))
+        onCopyImage={(openImage?.actionsEnabled || openImage?.safeActionsEnabled) && (openImage.image.resourceId || isRemoteImageReference(openImage.coverReference))
           ? () => coverImageActions.copyImage(openImage.coverReference) : undefined}
         onSetCoverImage={
           resourceOverlay?.kind === 'image' && openImage?.actionsEnabled && resourceOverlay.onSetCoverImage
@@ -736,16 +741,12 @@ export function AppLayout({
             : undefined
         }
         onRevealResourceInFinder={
-          openPdf?.actionsEnabled
-            ? revealResourceInFinder
-            : undefined
+          openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? revealResourceInFinder : undefined
         }
         onCopyResourcePath={
-          openPdf?.actionsEnabled
-            ? copyResourcePath
-            : undefined
+          openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? copyResourcePath : undefined
         }
-        onDownloadResource={openPdf?.actionsEnabled ? downloadResourceById : undefined}
+        onDownloadResource={openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? downloadResourceById : undefined}
         resourceMoveDestinations={
           openPdf?.actionsEnabled
             ? resourceMoveDestinations

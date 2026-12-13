@@ -36,6 +36,7 @@ export interface ImageOverlayImage {
 
 export interface ImageOverlayProps {
   readonly image: ImageOverlayImage | null;
+  readonly safeOnly?: boolean;
   readonly onClose: () => void;
   /**
    * Forwarded straight through to `ImageOverlayMoreActions` — see
@@ -111,6 +112,7 @@ export interface ImageOverlayProps {
  */
 export function ImageOverlay({
   image,
+  safeOnly,
   onClose,
   onArchiveResource,
   onRevealResourceInFinder,
@@ -140,6 +142,7 @@ export function ImageOverlay({
           {image.resourceId ? (
             <ImageOverlayMoreActions
               resourceId={image.resourceId}
+              safeOnly={safeOnly}
               onArchiveResource={onArchiveResource}
               onRevealResourceInFinder={onRevealResourceInFinder}
               onCopyResourcePath={onCopyResourcePath}
@@ -156,6 +159,7 @@ export function ImageOverlay({
           ) : remoteImageActions ? (
             <ImageOverlayMoreActions
               remote={{ url: image.url, actions: remoteImageActions }}
+              safeOnly={safeOnly}
               onCopyImage={onCopyImage}
               onSetCoverImage={onSetCoverImage}
             />

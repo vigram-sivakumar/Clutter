@@ -514,6 +514,20 @@ describe('Phase 7 — embedded images open view-only in an archived note', () =>
     expect(overlayActions()).not.toBeNull();
   });
 
+  it('a locked active note offers only safe remote image viewer actions', async () => {
+    await openWithImage({ locked: true });
+    expect(overlayActions()).not.toBeNull();
+    fireEvent.click(overlayActions()!);
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(labels).toEqual(['Open in browser', 'Copy link', 'Copy image', 'Download']);
+  });
+
+  it('an archived and locked note remains view-only', async () => {
+    await openWithImage({ locked: true, status: 'archived' });
+    expect(document.querySelector('.image-overlay')).not.toBeNull();
+    expect(overlayActions()).toBeNull();
+  });
+
   it('an archived note\'s image still opens, but with no actions at all — no vault-file menu, no URL menu, no set-as-cover', async () => {
     await openWithImage({ status: 'archived' });
 

@@ -8,7 +8,8 @@ import { MoveDestinationPicker } from '@components/move-destination-picker/MoveD
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
 import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
@@ -29,6 +30,7 @@ export interface RemoteImageActions {
 export interface ImageOverlayMoreActionsProps {
   /** A vault file's id — the resource menu. Exactly one of `resourceId` and `remote` is given. */
   resourceId?: string;
+  safeOnly?: boolean;
   /** A remote image — the same menu, adapted to a URL with no file behind it. */
   remote?: { readonly url: string; readonly actions: RemoteImageActions };
   onArchiveResource?: (resourceId: string) => void;
@@ -68,6 +70,7 @@ export function buildImageAssetMenu({
   canRestore = false,
   canSetAsCover,
   canCopyImage = false,
+  safeOnly = false,
 }: {
   remote: boolean;
   archived?: boolean;
@@ -76,10 +79,9 @@ export function buildImageAssetMenu({
   canRestore?: boolean;
   canSetAsCover: boolean;
   canCopyImage?: boolean;
+  safeOnly?: boolean;
 }): OverflowMenuItemConfig[] {
-  return buildResourceActionMenu(
-    'asset',
-    {
+  const context = {
       assetKind: 'image',
       isRemote: remote,
       status: archived && canRestore ? 'archived' : 'active',
@@ -87,9 +89,13 @@ export function buildImageAssetMenu({
       isDeletable: archived,
       setAsCoverImage: canSetAsCover ? 'enabled' : remote ? 'disabled' : undefined,
       executable: canCopyImage && !archived ? ['copy-image'] : [],
-    },
-    'overlay'
-  );
+    } as const;
+  // Location is the canonical non-mutating access/export group. Preserve
+  // URL/file availability and derive dividers after admission.
+  return safeOnly
+    ? buildMenuFromDefinitions(RESOURCE_ACTIONS.asset.filter(definition => definition.group === 'location'),
+        context, 'overlay', 'asset')
+    : buildResourceActionMenu('asset', context, 'overlay');
 }
 
 /** The id → operation map for a remote image's menu: each action runs on the image's own URL. */
@@ -142,6 +148,7 @@ export function buildRemoteImageMenuHandlers(remote: {
  */
 export function ImageOverlayMoreActions({
   resourceId,
+  safeOnly,
   remote,
   onArchiveResource,
   onRevealResourceInFinder,
@@ -162,12 +169,14 @@ export function ImageOverlayMoreActions({
     canRestore: Boolean(onRestoreResource),
     canSetAsCover: Boolean(onSetCoverImage),
     canCopyImage: Boolean(onCopyImage),
+    safeOnly,
   });
   const [open, setOpen] = useState(false);
   const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
   const suppressReturnFocusRef = useRef(false);
 
   function handleSelect(id: string) {
+    if (safeOnly && !menuItems.some(item => !item.disabled && (item.id === id || item.submenu?.some(leaf => leaf.id === id)))) return;
     moveTrigger.handleSelect(id, (id) => {
       if (id === 'copy-image') {
         onCopyImage?.();

@@ -303,7 +303,7 @@ interface PageHostProps {
    */
   readonly onOpenResource: (
     resource: VaultResource,
-    options?: { readonly archived?: boolean; readonly viewOnly?: boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ) => void;
   /**
    * Opens the shared resource overlay for an image that doesn't necessarily
@@ -326,6 +326,7 @@ interface PageHostProps {
     options?: {
       readonly onSetCoverImage?: (reference: string) => void;
       readonly actionsEnabled?: boolean;
+      readonly canAccessLockedMedia?: () => boolean;
     }
   ) => void;
   /** Legacy persisted completion preferences, still used by the separate Inbox collection. */
@@ -3514,6 +3515,16 @@ export function PageHost({
   const isPageArchived =
     application.membershipSelector.isEntityEffectivelyArchived(page);
   const isPageReadOnly = isPageArchived || structuralEditBlocked || page.metadata.locked === true;
+  // A lock protects editing, not copying/exporting existing media. Archive
+  // and structural restrictions remain view-only. Read the current host
+  // again while its viewer is open; never infer access from readOnly alone.
+  const canAccessLockedMedia = () => {
+    const live = vault.getPage(activePageId);
+    return !!live && application.pageOperations.isNoteLocked(activePageId) &&
+      !application.pageOperations.isStructuralEditBlocked(activePageId) &&
+      !application.membershipSelector.isEntityEffectivelyArchived(live);
+  };
+  const lockedMediaGrant = canAccessLockedMedia() ? canAccessLockedMedia : undefined;
   const isRenameable = isPageTitleEditable(page.type) && !isPageReadOnly;
   // An archived note is read-only throughout: its links and dates still open what EXISTS, but cannot
   // create a missing page or Daily Note, and its editor offers no way to change the document, the
@@ -3555,7 +3566,7 @@ export function PageHost({
     ? (image) =>
         onOpenImageOverlay(
           image,
-          { actionsEnabled: false }
+          { actionsEnabled: false, canAccessLockedMedia: lockedMediaGrant }
         )
     : (image, options) => {
         // An image that resolved to a file now in the Archive (found by where it was archived from) opens to view
@@ -3580,7 +3591,7 @@ export function PageHost({
     ? (path: string): void => {
         const resource = resolveResourceEmbed(vault, path);
         if (resource) {
-          onOpenResource(resource, { viewOnly: true });
+          onOpenResource(resource, { viewOnly: true, canAccessLockedMedia: lockedMediaGrant });
         }
       }
     : onPdfEmbedClick;
