@@ -850,12 +850,17 @@ export class ImageWidget extends WidgetType {
       if (ready) {
         const next = ready;
         ready = undefined;
-        if (!isHigherImageQuality(next, visible)) return;
-        prepareImage(next, current.ui);
-        preserveRatio(next);
-        visible.replaceWith(next);
-        visible = next;
-        imageQualityRegistry.remember(source, next.src, next.naturalWidth);
+        if (!isHigherImageQuality(next, visible)) {
+          // Reject contradicted evidence for this URL, not another variant.
+          imageQualityRegistry.forget(source, next.src);
+          imageQualityRegistry.remember(source, visible.src, visible.naturalWidth);
+        } else {
+          prepareImage(next, current.ui);
+          preserveRatio(next);
+          visible.replaceWith(next);
+          visible = next;
+          imageQualityRegistry.remember(source, next.src, next.naturalWidth);
+        }
       }
       if (loading) return;
       const { width, height } = visible.getBoundingClientRect();
@@ -864,8 +869,9 @@ export class ImageWidget extends WidgetType {
         width, height, pixelRatio: container.ownerDocument.defaultView?.devicePixelRatio || 1,
       });
       if (!proposed) return;
-      const upgrade = imageQualityRegistry.preferred(source, proposed, unsplashDisplayMaxWidth(proposed) ?? Infinity);
-      if (upgrade === visible.src || attempted.has(upgrade)) return;
+      const preferred = imageQualityRegistry.preferred(source, proposed, unsplashDisplayMaxWidth(proposed) ?? Infinity);
+      const upgrade = [preferred, proposed].find(url => url !== visible.src && !attempted.has(url));
+      if (!upgrade) return;
       attempted.add(upgrade);
       loading = true;
       loadImageElement(new Image(), upgrade, {

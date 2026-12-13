@@ -715,6 +715,45 @@ describe('live Unsplash quality promotion', () => {
     } finally { view.destroy(); vi.restoreAllMocks(); }
   });
 
+  it('retires contradicted shared quality evidence and tries the distinct useful tier without replacing visible pixels', () => {
+    const view = mountView(markdown, false);
+    try {
+      const regular = capturedProbes[0]!;
+      const regularSrc = canonical.replace('4800', '1080');
+      expect(regular.src).toBe(regularSrc);
+      Object.defineProperties(regular, { naturalWidth: { value: 1080 }, naturalHeight: { value: 1080 } });
+      const small = { x: 0, y: 0, width: 100, height: 100, top: 0, left: 0, right: 100, bottom: 100, toJSON: () => ({}) };
+      const geometry = vi.spyOn(regular, 'getBoundingClientRect').mockReturnValue(small);
+      regular.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(regular);
+      expect(capturedProbes).toHaveLength(1);
+
+      imageQualityRegistry.remember(canonical, canonical, 4800);
+      geometry.mockReturnValue({ ...small, width: 1300, height: 900, right: 1300, bottom: 900 });
+      window.dispatchEvent(new Event('resize'));
+      const preferred = capturedProbes[1]!;
+      expect(preferred?.src).toBe(canonical);
+      const before = view.state;
+      Object.defineProperties(preferred, { naturalWidth: { value: 800 }, naturalHeight: { value: 800 } });
+      preferred.dispatchEvent(new Event('load'));
+
+      expect(getImg(view)).toBe(regular);
+      expect(preferred.isConnected).toBe(false);
+      expect(imageQualityRegistry.preferred(canonical, regularSrc)).toBe(regularSrc);
+      const alternative = capturedProbes[2]!;
+      expect(alternative).toBeDefined();
+      expect(alternative.src).not.toBe(canonical);
+      expect(alternative.src).not.toBe(regularSrc);
+      Object.defineProperties(alternative, { naturalWidth: { value: 1600 }, naturalHeight: { value: 1600 } });
+      alternative.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(alternative);
+      expect(imageQualityRegistry.preferred(canonical, regularSrc)).toBe(alternative.src);
+      expect(view.state.doc).toBe(before.doc);
+      expect(view.state.selection).toBe(before.selection);
+      expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+    } finally { view.destroy(); vi.restoreAllMocks(); }
+  });
+
   it('holds the decoded upgrade until existing layout transitions settle', async () => {
     const { view, regular, upgrade } = mountRegular();
     const container = getContainer(view);

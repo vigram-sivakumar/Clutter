@@ -87,8 +87,12 @@ export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource,
     const retained = presentation.retainedImage;
     if (retained && (!image || !visibleRef.current || !isHigherImageQuality(image, visibleRef.current))) {
       // A CDN may return fewer pixels than the requested tier. Restore the
-      // already mounted node and retire only this URL for this occurrence;
-      // later geometry can still justify a different, larger tier.
+      // already mounted node and retire only this URL for this occurrence.
+      // Actual pixels also contradict any matching session quality hint.
+      // The restored visible node supplies its own evidence on settlement.
+      if (qualitySource && image && visibleRef.current) {
+        imageQualityRegistry.forget(qualitySource, current.src);
+      }
       setRequest(previous => previous === current
         ? { ...current, src: retained.src, rejectedUpgrades: [...(current.rejectedUpgrades ?? []), current.src] }
         : previous);

@@ -160,6 +160,39 @@ describe('CollectionImage progressive presentation', () => {
     expect(image(container)).toBe(larger);
   });
 
+  it('invalidates a contradicted shared quality hint and requests the useful alternative without replacing visible pixels', async () => {
+    const { container } = render(<CollectionImage src={canonical} fallback="Fallback" />);
+    const initial = image(container);
+    dimensions(initial);
+    const geometry = vi.mocked(initial.getBoundingClientRect);
+    const small = { x: 0, y: 0, width: 100, height: 100, top: 0, left: 0, right: 100, bottom: 100, toJSON: () => ({}) };
+    geometry.mockReturnValue(small);
+    await act(async () => { fireEvent.load(initial); });
+    expect(container.querySelector('[data-quality-pending]')).toBeNull();
+
+    // Another occurrence previously loaded the highest quality.
+    imageQualityRegistry.remember(canonical, canonical, 4800);
+    geometry.mockReturnValue({ ...small, width: 1300, height: 900, right: 1300, bottom: 900 });
+    await act(async () => { window.dispatchEvent(new Event('resize')); });
+    const preferred = container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(preferred?.src).toBe(canonical);
+    Object.defineProperties(preferred, { naturalWidth: { value: 800 }, naturalHeight: { value: 800 } });
+    await act(async () => { fireEvent.load(preferred); });
+
+    expect(preferred.isConnected).toBe(false);
+    expect(image(container)).toBe(initial);
+    expect(imageQualityRegistry.preferred(canonical, regular)).toBe(regular);
+    const alternative = container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(alternative).not.toBeNull();
+    expect(alternative.src).not.toBe(canonical);
+    expect(alternative.src).not.toBe(regular);
+    Object.defineProperties(alternative, { naturalWidth: { value: 1600 }, naturalHeight: { value: 1600 } });
+    await act(async () => { fireEvent.load(alternative); });
+    expect(image(container)).toBe(alternative);
+    expect(imageQualityRegistry.preferred(canonical, regular)).toBe(alternative.src);
+    expect(screen.queryByText('Fallback')).toBeNull();
+  });
+
   it('does not retain another source or rewrite arbitrary URLs', async () => {
     const { container, rerender } = render(<CollectionImage src={canonical} fallback="Fallback" />);
     const initial = image(container);

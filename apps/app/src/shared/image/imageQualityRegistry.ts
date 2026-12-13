@@ -24,7 +24,7 @@ export function createImageQualityRegistry(limit = 256) {
       }
     },
     forget(source: string, src: string): void {
-      // Failure of a different candidate must not erase a good one.
+      // Failure or contradicted actual-pixel evidence may retire only its matching hint.
       if (entries.get(source)?.src === src) entries.delete(source);
     },
   };
