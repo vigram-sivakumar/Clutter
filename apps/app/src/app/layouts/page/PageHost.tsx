@@ -149,6 +149,7 @@ import { waitForImage } from '@shared/helpers/waitForImage';
 import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
+import { createLocationActions } from '@features/notes/helpers/createLocationActions';
 import { openTaskWithReveal } from '@features/tasks/helpers/openTaskWithReveal';
 import { createArchiveActions } from '@features/notes/helpers/archiveWithUndo';
 import { reportMoveFailure } from '@features/notes/helpers/reportMoveFailure';
@@ -882,6 +883,7 @@ export function PageHost({
   // inline copy of the same three functions.
   const { revealResourceInFinder, copyResourcePath, downloadResourceById } =
     createResourceLocationActions(vault, toast);
+  const revealPageInFinder = (id: string) => createLocationActions(vault.root, toast).reveal(vault.getPage(id)?.path);
   // MarkdownEditor's inline image options menu — Download, for both a
   // local Resource embed/image (resolves via the same resolveImageResource
   // boundary onImageClickRef already uses) and a genuinely external URL
@@ -3434,6 +3436,7 @@ export function PageHost({
                   void archiveActions.archiveResource(id)
                 }
                 onRevealResourceInFinder={revealResourceInFinder}
+                onRevealPageInFinder={revealPageInFinder}
                 onCopyResourcePath={copyResourcePath}
                 resourceMoveDestinations={buildMoveDestinationItems(
                   application.membershipSelector,
@@ -3800,6 +3803,7 @@ export function PageHost({
                 onRevealResourceInFinder={
                   isPageReadOnly ? undefined : revealResourceInFinder
                 }
+                onRevealPageInFinder={isPageReadOnly ? undefined : revealPageInFinder}
                 onCopyResourcePath={
                   isPageReadOnly ? undefined : copyResourcePath
                 }

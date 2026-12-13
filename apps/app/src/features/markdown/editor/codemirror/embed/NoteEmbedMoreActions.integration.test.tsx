@@ -78,6 +78,23 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 
+  it.each(['button', 'pointer'])('reveals the source page in Finder via %s without editing the occurrence', trigger => {
+    const onRevealPageInFinder = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown="![[Other Note]]"
+      resolveEmbedImage={declineImage} resolveEmbedPdf={declinePdf} onRevealPageInFinder={onRevealPageInFinder}
+      resolvePageEmbed={resolverFor({ 'Other Note': { status: 'resolved', pageId: 'page-other',
+        title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null } })} />);
+    const card = document.querySelector('.cm-note-embed')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    if (trigger === 'button') openMoreActionsMenu();
+    else fireEvent.contextMenu(card, { clientX: 90, clientY: 100 });
+    const item = findMenuItem('Reveal in Finder');
+    expect(item).not.toBeNull();
+    fireEvent.click(item!);
+    expect(onRevealPageInFinder).toHaveBeenCalledWith('page-other');
+    expect(view.state.doc.toString()).toBe('![[Other Note]]');
+  });
+
   it('lists exactly Turn into WikiLink, then a divider, then Remove', () => {
     render(
       <MarkdownEditor

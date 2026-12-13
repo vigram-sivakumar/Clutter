@@ -222,3 +222,7 @@ Both inline PDF triggers and the full-screen viewer use the canonical file actio
 ### Locked note viewer access (13 December 2026)
 
 An explicitly locked active note grants safe media viewer access only while its live host remains locked, exists, is not structurally blocked and is not effectively archived. Archived notes and structurally restricted pages retain view-only authority; archived resources never gain this access. Reuse canonical location (access/export) actions: remote image Open in browser, Copy link, Copy image and Download; local image Reveal in Finder, Copy path, Copy image and Download; PDF Reveal in Finder, Copy path and Download. Existing viewer grant and source/resource identities remain distinct. No Move, Archive, Restore, Delete, Save to vault or Set as cover image through this grant. No changes to inline editability, selection or passive nested editor controls in this checkpoint; inline safe actions remain pending. Native verification pending.
+
+### Finder reveal parity (13 December 2026)
+
+Resolved local image and note embeds expose the canonical Reveal in Finder action in their shared inline menu. Use the existing path reveal capability on the live resource/page identity; never reinterpret arbitrary URL or Markdown text as an operating-system path. Missing or remote targets do not gain a local file action. The action does not edit the occurrence or target. PDF and local viewers retain their existing Finder action. Locked inline grants remain a separate migration. Native execution pending.

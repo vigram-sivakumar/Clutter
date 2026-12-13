@@ -21,6 +21,7 @@ export interface ImageOptionsMenuProps {
   readonly onSelectMode: (mode: ImageDisplayMode) => void;
   readonly onSelectAlignment: (alignment: MediaAlignment) => void;
   readonly onCopyLink: () => void;
+  readonly onRevealInFinder?: () => void;
   /** Original raster data, not its reference. Omitted without a clipboard capability. */
   readonly onCopyImage?: () => void;
   /** Offered only for a remote image: copies it into the vault ("Save to vault"), the same action the asset menu has. Absent omits the item. */
@@ -67,11 +68,12 @@ const MODE_ITEMS: ReadonlyArray<{
  * use the same definitions as asset/viewer menus. */
 export function ImageOptionsMenu({
   anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment,
-  onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove,
+  onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder,
 }: ImageOptionsMenuProps) {
   const suppressReturnFocusRef = useRef(false);
   const handlers: ResourceActionHandlers = {
     'copy-link': onCopyLink,
+    'reveal-in-finder': onRevealInFinder,
     'copy-image': onCopyImage,
     'save-to-vault': onSaveToVault,
     'set-as-cover-image': onSetCoverImage,

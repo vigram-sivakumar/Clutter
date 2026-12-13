@@ -103,6 +103,7 @@ export function embedFolderPath(target: string): string {
  */
 export interface OpenNoteEmbedMenuParams {
   readonly anchor: HTMLElement;
+  readonly pageId: string;
   readonly point?: MenuPoint;
   readonly pos: number;
   readonly to: number;
@@ -537,6 +538,7 @@ export class NoteEmbedWidget extends WidgetType {
     const openMenu = (point?: MenuPoint) => {
       this.getOnOpenNoteEmbedMenu()?.({
         anchor: moreActionsButton,
+        pageId: resolution.pageId,
         pos: this.pos,
         to: this.to,
         point,

@@ -128,7 +128,7 @@ const TOGGLE_REFERENCES: ResourceActionDefinition = activeOnly({
   availability: persistedOnly,
 });
 
-function revealInFinder(): ResourceActionDefinition {
+export function revealInFinder(): ResourceActionDefinition {
   return activeOnly({
     id: 'reveal-in-finder',
     group: 'location',
@@ -284,7 +284,7 @@ function whenExecutable(id: string) {
  * Only executable actions belong to this surface; occurrence Copy link
  * copies the stored reference rather than offering a resource-path submenu. */
 export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
-  [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
+  [SAVE_TO_VAULT, SET_AS_COVER_IMAGE, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
     ...definition,
     availability: whenExecutable(definition.id),
   }));

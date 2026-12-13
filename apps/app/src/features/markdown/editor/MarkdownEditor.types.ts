@@ -369,6 +369,7 @@ export interface MarkdownEditorProps {
    */
   readonly onArchiveResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
+  readonly onRevealPageInFinder?: (pageId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
     format: LocationPathFormat

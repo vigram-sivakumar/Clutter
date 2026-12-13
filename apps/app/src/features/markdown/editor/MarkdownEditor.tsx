@@ -255,6 +255,7 @@ export const MarkdownEditor = forwardRef<
     resolveImageResource,
     onArchiveResource,
     onRevealResourceInFinder,
+    onRevealPageInFinder,
     onCopyResourcePath,
     resourceMoveDestinations,
     onMoveResource,
@@ -993,6 +994,26 @@ export const MarkdownEditor = forwardRef<
     const current = getPdfPresentation(view.state, source.to);
     const changes = computePdfPresentationUpdate(view.state, source.to, { ...current, alignment });
     commitMediaPresentation(view, source, changes);
+  };
+
+  const imageMenuResource = imageMenu ? resolveImageResource?.(imageMenu.copyUrl ?? imageMenu.url) : undefined;
+  const handleRevealImageInFinder = () => {
+    const view = viewRef.current;
+    if (!imageMenu || !view || view.state.readOnly || view.composing) return;
+    const source = liveMediaActionSource(view, imageMenu.anchor.current);
+    if (!source || !source.widget.matches('.cm-image-container') ||
+        source.from !== imageMenu.pos || source.to !== imageMenu.to) return;
+    const resource = resolveImageResourceRef.current?.(imageMenu.copyUrl ?? imageMenu.url);
+    if (resource && resource.resourceId === imageMenuResource?.resourceId) onRevealResourceInFinder?.(resource.resourceId);
+  };
+
+  const handleRevealNoteInFinder = () => {
+    const view = viewRef.current;
+    if (!noteEmbedMenu || !view || view.state.readOnly || view.composing) return;
+    const source = liveMediaActionSource(view, noteEmbedMenu.anchor.current);
+    if (!source || !source.widget.matches('.cm-note-embed') ||
+        source.from !== noteEmbedMenu.pos || source.to !== noteEmbedMenu.to) return;
+    onRevealPageInFinder?.(noteEmbedMenu.pageId);
   };
 
   const handleCopyImageLink = () => {
@@ -1797,6 +1818,7 @@ export const MarkdownEditor = forwardRef<
         onSelectMode={handleSelectImageDisplayMode}
         onSelectAlignment={handleSelectImageAlignment}
         onCopyLink={handleCopyImageLink}
+        onRevealInFinder={imageMenuResource && onRevealResourceInFinder ? handleRevealImageInFinder : undefined}
         onCopyImage={imageMenuCanCopy ? handleCopyImage : undefined}
         onSetCoverImage={onSetCoverImage ? handleSetCoverImage : undefined}
         onSaveToVault={onSaveImageToVault && imageMenuIsRemote ? handleSaveImageToVault : undefined}
@@ -1821,6 +1843,7 @@ export const MarkdownEditor = forwardRef<
       <NoteEmbedMoreActions
         anchor={noteEmbedMenu?.anchor ?? null}
         onClose={closeNoteEmbedMenu}
+        onRevealInFinder={onRevealPageInFinder ? handleRevealNoteInFinder : undefined}
         onTurnIntoWikiLink={handleTurnNoteEmbedIntoWikiLink}
         onRemove={handleRemoveNoteEmbed}
       />

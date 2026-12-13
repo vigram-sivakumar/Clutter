@@ -1267,6 +1267,27 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     expect(findMenuItem('Download')).not.toBeNull();
   });
 
+  it.each(['button', 'pointer'])('reveals a local image in Finder via %s using its resource identity', trigger => {
+    const onRevealResourceInFinder = vi.fn();
+    const resolveImageResource = (reference: string) => reference === 'Assets/image.jpg' ? { resourceId: 'image-id' } : undefined;
+    render(<MarkdownEditor pageId="test-page" markdown="![[Assets/image.jpg]]"
+      resolveEmbedImage={() => ({ status: 'image', url: 'app://vault/Assets/image.jpg', alt: 'image', copyUrl: 'Assets/image.jpg' })}
+      resolveImageResource={resolveImageResource} onRevealResourceInFinder={onRevealResourceInFinder} />);
+    if (trigger === 'button') openSizeMenu();
+    else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
+    const item = findMenuItem('Reveal in Finder');
+    expect(item).not.toBeNull();
+    fireEvent.click(item!);
+    expect(onRevealResourceInFinder).toHaveBeenCalledWith('image-id');
+  });
+
+  it('omits Reveal in Finder for a URL without a local resource', () => {
+    render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} resolveImageResource={() => undefined}
+      onRevealResourceInFinder={vi.fn()} />);
+    openSizeMenu();
+    expect(findMenuItem('Reveal in Finder')).toBeNull();
+  });
+
   it('omits Copy image without an image clipboard capability', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
