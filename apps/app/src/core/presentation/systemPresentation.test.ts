@@ -31,6 +31,15 @@ const VIEW_LOCATIONS: readonly SystemLocationId[] = [
 ];
 
 describe('getSystemLocationPresentation', () => {
+  it('presents the Tasks destination consistently without changing its navigation identity', () => {
+    expect(getSystemLocationPresentation('tasks-all')).toMatchObject({
+      id: 'tasks-all', label: 'Tasks', icon: 'circleTick',
+    });
+    expect(getSystemLocationPresentation('tasks-all', 'page-header').label).toBe('Tasks');
+    expect(getSystemLocationPresentation('tasks').label).toBe('Tasks');
+    expect(getSystemLocationPresentation('tasks-inbox').label).toBe('Inbox');
+  });
+
   describe('default (no surface)', () => {
     it('returns the canonical icon for a folder-backed location, unaffected by the page-header flag', () => {
       expect(getSystemLocationPresentation('archive').icon).toBe('archive');

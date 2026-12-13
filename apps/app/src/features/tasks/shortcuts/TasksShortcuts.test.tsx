@@ -174,6 +174,14 @@ describe('TasksShortcuts', () => {
     expect(onShortcut).toHaveBeenCalledWith(id);
   });
 
+  it('labels the main destination Tasks and retains its existing shortcut identity', () => {
+    const { onShortcut } = renderTasksShortcuts();
+    expect(screen.queryByText('All tasks')).toBeNull();
+    expect(screen.getByText('Inbox')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Tasks'));
+    expect(onShortcut).toHaveBeenCalledExactlyOnceWith('all-tasks');
+  });
+
   it('does not render an Options row; task display preferences live in Settings', () => {
     renderTasksShortcuts();
 
