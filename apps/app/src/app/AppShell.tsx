@@ -38,7 +38,7 @@ import { AppLayout } from './layouts/app-layout/AppLayout';
 import { useFrontendReady } from './frontendReady';
 import { StartupFrame } from './StartupFrame';
 import { useInitialLoadingFrame } from './useInitialLoadingFrame';
-import { LoadingBar } from '@components/loading-bar/LoadingBar';
+import { Spinner } from '@components/spinner/Spinner';
 import { GradientGrainy } from '../components/gradient-grainy/GradientGrainy';
 import { scheduleAfterFirstPaint } from './scheduleAfterFirstPaint';
 import { createWindowCloseHandler, QUIT_MENU_EVENT, type UnsavedCloseChoice } from './windowCloseHandler';
@@ -1633,7 +1633,7 @@ function AppShellContent() {
   // Initial opening has one persistent, opaque cover rendered alongside
   // this frame. Later recoveries retain the existing standalone loading frame.
   if (isLoading || (!application && (recovering || (lostActiveSpace && recoveryDoneFor !== vaultPath)))) {
-    return showInitialCover ? null : <StartupFrame loading><LoadingBar label="Opening Clutter…" /></StartupFrame>;
+    return showInitialCover ? null : <StartupFrame loading><Spinner label="Opening Clutter…" /></StartupFrame>;
   }
 
   if (!application) {
@@ -1719,7 +1719,7 @@ function AppShellContent() {
         returnFocusRef={startupReturnFocusRef}
         aria-label="Opening Clutter"
       >
-        <StartupFrame loading fading={initialLoading === 'fading'}><LoadingBar label="Opening Clutter…" /></StartupFrame>
+        <StartupFrame loading fading={initialLoading === 'fading'}><Spinner label="Opening Clutter…" /></StartupFrame>
       </Overlay>
       <UnsavedCloseDialog
         unsavedCount={unsavedClose?.count ?? null}

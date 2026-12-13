@@ -21,8 +21,21 @@
   pointer-events: none;
 }
 
-.app-thumbnail[data-thumbnail-state='loading'] > .app-thumbnail__image {
+.app-thumbnail[data-thumbnail-state='loading'] > .app-thumbnail__image:not([data-thumbnail-retained]) {
   position: absolute;
   inset: 0;
   visibility: hidden;
+}
+
+/* Only a delayed replacement dims the retained visual. The spinner is
+   centred independently of its rotating transform; neither alters layout. */
+.app-thumbnail[data-thumbnail-replacing] > :not(.spinner) {
+  opacity: 0.35;
+}
+
+.app-thumbnail > .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
 }

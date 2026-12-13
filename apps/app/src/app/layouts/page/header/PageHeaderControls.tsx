@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '@components/button/Button';
 import { IconPicker } from '@components/icon-picker/IconPicker';
 import { AppIcon } from '@shared/icon';
-import { AppThumbnail, type ThumbnailLoadState } from '@shared/thumbnail';
+import { AppThumbnail, hasVisibleThumbnail, type ThumbnailLoadState } from '@shared/thumbnail';
 import type { SystemIcon } from '@shared/icon';
 import { PageHeaderMoreActionsMenu } from './PageHeaderMoreActionsMenu';
 import './PageHeaderControls.css';
@@ -108,13 +108,15 @@ export function PageHeaderControls({
   // (Folder.tsx/Note.tsx/Tag.tsx) — not a second implementation, just a
   // new anchor. Kept independent of PageHeaderMoreActionsMenu's own
   // in-place Emoji view below, which also recovers unavailable images.
-  const hasVisibleIdentity = iconImage ? iconImage.status === 'loaded' : Boolean(emoji);
-  // An eager image must remain mounted while loading, but the hidden host
-  // occupies no layout space and cannot receive focus or pointer input.
+  const hasVisibleIdentity = iconImage ? hasVisibleThumbnail(iconImage) : Boolean(emoji);
+  // A first image loads in a hidden host. A replacement retains the visible
+  // slot and its original geometry until the pending image is ready.
   const mountIdentity = hasVisibleIdentity || iconImage?.status === 'loading';
   const visualClass = onSelectEmoji ? 'icon-picker-trigger__visual' : undefined;
   const identityVisual = iconImage
-    ? <AppThumbnail loadState={iconImage} size={72} radius={12} className={visualClass} />
+    ? <AppThumbnail loadState={iconImage} size={72} radius={12} className={visualClass}
+        fallback={iconImage.retainedFallback ? <AppIcon emoji={iconImage.retainedFallback} size={64} /> : undefined}
+        showFallbackWhileLoading />
     : <AppIcon emoji={emoji} size={64} className={visualClass} />;
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
@@ -146,6 +148,7 @@ export function PageHeaderControls({
             variant="ghost"
             interaction="subtle"
             aria-label={onUploadIcon ? 'Change icon' : 'Change emoji'}
+            aria-busy={iconImage?.status === 'loading' || undefined}
             onClick={() => setEmojiPickerOpen(true)}
             >
             {identityVisual}
@@ -187,7 +190,7 @@ export function PageHeaderControls({
           {...menuState('more')}
           emoji={emoji}
           hasImageIcon={Boolean(iconImage)}
-          imageIconVisible={iconImage?.status === 'loaded'}
+          imageIconVisible={iconImage ? hasVisibleThumbnail(iconImage) : undefined}
           onSelectEmoji={onSelectEmoji}
           onUploadIcon={onUploadIcon}
           onRemoveEmoji={onRemoveEmoji}

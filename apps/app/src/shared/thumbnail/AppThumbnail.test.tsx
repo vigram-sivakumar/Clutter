@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { AppThumbnail } from './AppThumbnail';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppThumbnail, useThumbnailLoadState } from './AppThumbnail';
 import { createAppThumbnail } from './createAppThumbnail';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('shared image identity', () => {
   it('uses the same frame, size and radius contract in React and DOM', () => {
@@ -68,5 +68,80 @@ describe('shared image identity', () => {
     const { container } = render(<AppThumbnail src=" " fallback="icon" />);
     expect(container.querySelector('img')).toBeNull();
     expect(container.textContent).toBe('icon');
+  });
+});
+
+describe('retained thumbnail replacement', () => {
+  function Sample({ src, scope = 'note', reference = src, emoji }: { src: string; scope?: string; reference?: string; emoji?: string }) {
+    const state = useThumbnailLoadState(src, { scope, reference: reference || undefined, fallback: emoji });
+    return <AppThumbnail loadState={state} fallback={state.retainedFallback} showFallbackWhileLoading />;
+  }
+  const image = (container: HTMLElement, src: string) => container.querySelector<HTMLImageElement>('img[src="' + src + '"]')!;
+  const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+  it('retains the actual loaded node, shows a spinner only after 300ms, then promotes the pending node', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<Sample src="a.png" />);
+    const a = image(container, 'a.png');
+    fireEvent.load(a);
+    rerender(<Sample src="b.png" />);
+    expect(image(container, 'a.png')).toBe(a);
+    expect(a).toHaveAttribute('data-thumbnail-retained');
+    const b = image(container, 'b.png');
+    expect(b.style.visibility).toBe('hidden');
+    tick(299);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    tick(1);
+    expect(screen.getByRole('progressbar', { name: 'Loading icon…' })).toBeInTheDocument();
+    fireEvent.load(b);
+    expect(image(container, 'a.png')).toBeNull();
+    expect(image(container, 'b.png')).toBe(b);
+    expect(b.style.visibility).toBe('');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('does not flash a spinner after quick replacement, supersession, removal or a page change', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<Sample src="a.png" />);
+    fireEvent.load(image(container, 'a.png'));
+    rerender(<Sample src="b.png" />);
+    const b = image(container, 'b.png');
+    rerender(<Sample src="c.png" />);
+    fireEvent.load(b);
+    expect(image(container, 'a.png')).not.toBeNull();
+    expect(image(container, 'c.png').style.visibility).toBe('hidden');
+    fireEvent.load(image(container, 'c.png'));
+    tick(400);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    rerender(<Sample src="d.png" />);
+    rerender(<Sample src="" />);
+    expect(container.querySelector('img')).toBeNull();
+    rerender(<Sample src="e.png" />);
+    fireEvent.load(image(container, 'e.png'));
+    rerender(<Sample src="f.png" scope="another-note" />);
+    expect(image(container, 'e.png')).toBeNull();
+    tick(400);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('retains a previous emoji on replacement error, but not an unresolved initial reference', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<Sample src="" emoji="🚀" />);
+    rerender(<Sample src="b.png" />);
+    expect(container.textContent).toBe('🚀');
+    tick(300);
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    fireEvent.error(image(container, 'b.png'));
+    expect(container.textContent).toBe('🚀');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    rerender(<Sample src="" reference="missing.png" scope="another-note" />);
+    expect(container.textContent).toBe('');
+  });
+
+  it('does not retain an image when its existing reference becomes unavailable', () => {
+    const { container, rerender } = render(<Sample src="a.png" reference="asset.png" />);
+    fireEvent.load(image(container, 'a.png'));
+    rerender(<Sample src="" reference="asset.png" />);
+    expect(container.querySelector('img')).toBeNull();
   });
 });

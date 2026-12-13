@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRef } from 'react';
 import { Page, type PageFocusHandle } from './Page';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
+import { ToastProvider } from '@components/toast/ToastProvider';
 import { CoverSuppressedContext } from './CoverSuppressedContext';
 
 afterEach(() => {
@@ -85,6 +87,40 @@ describe('Page — cover layout placement', () => {
     render(<Page title="Note" body={<div />} coverLayout="above" />);
 
     expect(document.querySelector('.page__cover')).toBeNull();
+  });
+});
+
+describe('Page — image identity replacement', () => {
+  it('keeps the same header control and cover overlap until the new image loads, fails or is removed', () => {
+    const ui = (src?: string, scope = 'note') => (
+      <ToastProvider><IdentityImageContext.Provider value={reference => reference}>
+        <Page title="Note" coverKey={scope} body={<div />} coverImage="cover.png" coverLayout="above"
+          iconImage={src} onSelectEmoji={vi.fn()} onUploadIcon={vi.fn()} />
+      </IdentityImageContext.Provider></ToastProvider>
+    );
+    const { container, rerender } = render(ui('a.png'));
+    const image = (src: string) => container.querySelector('img[src="' + src + '"]')!;
+    const cover = () => container.querySelector('.page__cover')!;
+    fireEvent.load(image('a.png'));
+    const trigger = screen.getByRole('button', { name: 'Change icon' });
+    expect(cover()).toHaveAttribute('data-emoji-overlap');
+    rerender(ui('b.png'));
+    expect(screen.getByRole('button', { name: 'Change icon' })).toBe(trigger);
+    expect(cover()).toHaveAttribute('data-emoji-overlap');
+    fireEvent.error(image('b.png'));
+    expect(screen.getByText('Couldn’t load the new icon')).toBeInTheDocument();
+    expect(image('a.png')).toHaveAttribute('data-thumbnail-retained');
+    expect(cover()).toHaveAttribute('data-emoji-overlap');
+    rerender(ui('c.png'));
+    fireEvent.load(image('c.png'));
+    expect(image('a.png')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change icon' })).toBe(trigger);
+    expect(cover()).toHaveAttribute('data-emoji-overlap');
+    rerender(ui(undefined));
+    expect(screen.queryByRole('button', { name: 'Change icon' })).toBeNull();
+    expect(cover()).not.toHaveAttribute('data-emoji-overlap');
+    rerender(ui('d.png', 'other-note'));
+    expect(cover()).not.toHaveAttribute('data-emoji-overlap');
   });
 });
 

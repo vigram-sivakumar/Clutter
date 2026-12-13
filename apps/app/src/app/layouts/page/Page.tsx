@@ -6,11 +6,12 @@ import { shouldShowHeaderSeparator, useHeaderSeparatorMode, useHeaderSeparatorSt
 import type { PageHeaderControlsProps } from './header/PageHeaderControls';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useShortcutHandler } from '@app/shortcuts/ShortcutsProvider';
-import { useContext, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { EditableTextHandle } from '@components/editable-text/EditableText.types';
 import type { SystemIcon } from '@shared/icon';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
-import { useThumbnailLoadState } from '@shared/thumbnail';
+import { hasVisibleThumbnail, useThumbnailLoadState } from '@shared/thumbnail';
+import { useToast } from '@components/toast/ToastProvider';
 import type { CoverLayout } from '@core/vault/models/PageMetadata';
 import './Page.css';
 import { usePageScrollClearance } from './usePageScrollClearance';
@@ -346,11 +347,20 @@ export function Page({
   // The cover's image failed to load, so it is collapsed out of view: the title controls treat the page as having no
   // cover (offering "Cover image" and its picker) until it is replaced, removed, or loads. Nothing is written to the note.
   const [coverLoadFailed, setCoverLoadFailed] = useState(false);
-  // A custom image contributes header geometry only when its actual thumbnail
-  // loads. Unresolved/failed references remain metadata, not visual icons.
+  // The displayed identity, not a pending replacement, owns header geometry
+  // and cover overlap. Scope retention to the actual note/folder identity.
   const resolveIdentityImage = useContext(IdentityImageContext);
-  const iconImageLoad = useThumbnailLoadState(iconImage ? resolveIdentityImage(iconImage) ?? '' : '');
-  const hasVisibleIdentity = iconImage ? iconImageLoad.status === 'loaded' : Boolean(emoji);
+  const iconImageLoad = useThumbnailLoadState(iconImage ? resolveIdentityImage(iconImage) ?? '' : '', {
+    scope: coverKey ?? titleKey ?? '',
+    reference: iconImage,
+    fallback: emoji,
+  });
+  const hasVisibleIdentity = iconImage ? hasVisibleThumbnail(iconImageLoad) : Boolean(emoji);
+  const toast = useToast();
+  const replacementFailed = iconImageLoad.status === 'failed' && hasVisibleThumbnail(iconImageLoad);
+  useEffect(() => {
+    if (replacementFailed) toast.fail('Couldn’t load the new icon');
+  }, [replacementFailed, iconImage, iconImageLoad.imageKey, coverKey, titleKey, toast]);
   // One rule for every note page (notes and daily notes both render through here, and opt in): the preference, and whether the Properties
   // section — its rows, or only its "Add a property" row — is on screen, which is exactly whether `properties` was given.
   const headerSeparatorMode = useHeaderSeparatorMode();
