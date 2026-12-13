@@ -26,12 +26,18 @@ export function useInitialLoadingFrame(opening: boolean, ready: boolean, interru
       const timer = setTimeout(() => setPhase('done'), STARTUP_LOADER_FADE_MS);
       return () => clearTimeout(timer);
     }
-    const remaining = Math.max(0, STARTUP_LOADER_MIN_MS - (performance.now() - started.current));
+    const prefersReducedMotion = () => typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const elapsed = performance.now() - started.current;
+    // The bar returns to centre at the end of each minimum-duration cycle.
+    // Only the initial opening waits for this boundary; reduced motion keeps
+    // the existing minimum hold without waiting for a motion cycle.
+    const finishAt = prefersReducedMotion()
+      ? STARTUP_LOADER_MIN_MS
+      : Math.max(STARTUP_LOADER_MIN_MS, Math.ceil(elapsed / STARTUP_LOADER_MIN_MS) * STARTUP_LOADER_MIN_MS);
     const timer = setTimeout(() => {
-      const reduced = typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      setPhase(reduced ? 'done' : 'fading');
-    }, remaining);
+      setPhase(prefersReducedMotion() ? 'done' : 'fading');
+    }, Math.max(0, finishAt - elapsed));
     return () => clearTimeout(timer);
   }, [opening, ready, interrupted, phase]);
 

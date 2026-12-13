@@ -1,28 +1,44 @@
 .loading-bar {
-  width: var(--space-64);
-  height: var(--space-64);
+  --loading-bar-cycle-duration: 1500ms;
+  position: relative;
+  width: 120px;
+  height: 4px;
+  max-width: 100%;
   flex-shrink: 0;
-  color: var(--foreground-primary);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-tertiary);
 }
 
-.loading-bar svg {
+.loading-bar::before {
+  content: '';
   display: block;
-  width: 100%;
+  width: 40%;
   height: 100%;
-  animation: loading-bar-breathe 2s ease-in-out infinite;
+  border-radius: inherit;
+  background: var(--foreground-tertiary);
+  animation:
+    loading-bar-opening var(--loading-bar-cycle-duration) ease-in-out forwards,
+    loading-bar-flow var(--loading-bar-cycle-duration) ease-in-out var(--loading-bar-cycle-duration) infinite;
 }
 
-.loading-bar svg path {
-  fill: currentColor;
+/* First pass: reach the far edge at 900ms and return to centre at 1500ms. */
+@keyframes loading-bar-opening {
+  0% { transform: translateX(0); }
+  60% { transform: translateX(150%); }
+  100% { transform: translateX(75%); }
 }
 
-@keyframes loading-bar-breathe {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+/* Subsequent passes begin and end at centre, without a jump between cycles. */
+@keyframes loading-bar-flow {
+  0%, 100% { transform: translateX(75%); }
+  30% { transform: translateX(0); }
+  70% { transform: translateX(150%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-bar svg {
+  .loading-bar::before {
     animation: none;
+    transform: translateX(75%);
   }
 }

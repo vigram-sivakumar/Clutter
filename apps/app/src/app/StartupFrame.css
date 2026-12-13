@@ -33,6 +33,12 @@
   transition: opacity var(--startup-loader-fade-duration, 150ms) var(--layout-transition-collapse-easing, ease);
 }
 
+/* Both motion passes end at centre. Keep that position throughout the fade. */
+.startup-frame[data-fading='true'] .loading-bar::before {
+  animation: none;
+  transform: translateX(75%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .startup-frame[data-fading='true'] .loading-bar {
     transition: none;

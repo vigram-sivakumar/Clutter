@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useInitialLoadingFrame } from './useInitialLoadingFrame';
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 
 describe('initial loading presentation', () => {
@@ -21,6 +21,32 @@ describe('initial loading presentation', () => {
     tick(150);
     expect(result.current).toBe('done');
     rerender({ opening: true, ready: false, interrupted: false });
+    expect(result.current).toBe('done');
+  });
+
+  it('finishes a slow startup at the next centre boundary rather than interrupting the motion', () => {
+    const { result, rerender } = renderHook(({ opening, ready }) =>
+      useInitialLoadingFrame(opening, ready, false),
+      { initialProps: { opening: true, ready: false } });
+    tick(2100);
+    expect(result.current).toBe('holding');
+    rerender({ opening: false, ready: true });
+    tick(899);
+    expect(result.current).toBe('holding');
+    tick(1);
+    expect(result.current).toBe('fading');
+    tick(150);
+    expect(result.current).toBe('done');
+  });
+
+  it('does not wait for a motion cycle or fade with reduced motion', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const { result, rerender } = renderHook(({ opening, ready }) =>
+      useInitialLoadingFrame(opening, ready, false),
+      { initialProps: { opening: true, ready: false } });
+    tick(2100);
+    rerender({ opening: false, ready: true });
+    tick(0);
     expect(result.current).toBe('done');
   });
 
