@@ -542,6 +542,7 @@ describe('contained block surfaces and independent selection feedback', () => {
     expect(selection).toContain('opacity: 0.12;');
     expect(selection).toContain('border-radius: calc(var(--md-block-radius) + 4px);');
     expect(selection).toContain('pointer-events: none;');
+    expect(selection).toContain('z-index: 5;');
     const reveal = declarationsFor(editor, '.cm-reveal-bg::before');
     expect(reveal).toContain('inset-inline: calc(-1 * var(--space-6));');
     expect(reveal).toContain('inset-block: calc(-1 * var(--space-2));');
@@ -705,6 +706,14 @@ describe('semantic block surface geometry', () => {
     const handles = [...cssRules(base + 'mediaPresentation/embedLayout.css')].find(
       ({ selectors }) => selectors.trim() === '.cm-editor .cm-media-resize-handle');
     expect(handles?.declarations).toContain('z-index: 6;');
+    const controls = [...cssRules(base + 'mediaPresentation/MediaFloatingControls.css')].find(
+      ({ selectors }) => selectors.includes('.cm-embed-controls') && selectors.includes('.cm-pdf-embed-pagination'));
+    expect(controls?.declarations.trim()).toBe('z-index: 6;');
+    const pagination = [...cssRules(base + 'pdf/PdfEmbedWidget.css')].find(
+      ({ selectors }) => selectors.trim().endsWith('.cm-pdf-embed-pagination'));
+    expect(pagination?.declarations).toContain('position: relative;');
+    expect(pagination?.declarations).not.toMatch(/(?:^|;)\s*(?:bottom|top|inset(?:-[\w-]+)?|z-index)\s*:/);
+    expect(read(base + 'image/ImageWidget.css')).not.toContain('.cm-image-container > .cm-media-controls');
     const halo = [...cssRules(object)].find(rule => rule.selectors.includes('.cm-media-block.cm-embed-object-selected::after'));
     expect(halo?.declarations).toContain('z-index: 5;');
     expect(read(base + 'image/ImageWidget.css')).not.toContain('.cm-image-container > .cm-media-resize-handle');

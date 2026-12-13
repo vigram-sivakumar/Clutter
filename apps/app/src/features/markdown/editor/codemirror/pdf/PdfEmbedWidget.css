@@ -204,19 +204,11 @@
    is a chicken-and-egg bug: the arrows would need to already be visible
    for the pointer to reach them and trigger their own reveal).
 
-   `z-index: 1` is load-bearing, the same reason it was for the earlier
-   overlay iteration of this widget's controls: `.textLayer` (PdfViewer.css)
-   sets an *explicit* `z-index: 0` on itself, which — being a positioned
-   element with a non-auto z-index — creates its own stacking context. This
-   pill is `position: absolute` with an implicit `z-index: auto` otherwise,
-   which would land it at the same stacking level as that text-layer
-   context, ordered by DOM tree order — and since the pill is appended
-   after `.cm-pdf-embed-page` (containing the current page's own
-   `.textLayer`), it would paint *underneath* the page's text layer without
-   this. An explicit z-index above 0 sidesteps that DOM-order tiebreak. */
+   Pagination stays in normal flow. Relative positioning admits the shared
+   control stacking level above the selection tint and the PDF text layer
+   without changing its existing layout. */
 .cm-pdf-embed-pagination {
-  bottom: var(--space-8);
-  z-index: 1;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;

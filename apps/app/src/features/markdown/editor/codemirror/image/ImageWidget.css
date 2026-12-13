@@ -170,14 +170,6 @@ body.cm-image-resizing-nesw .cm-image-container .tok-image {
   transition: none;
 }
 
-/* The semantic full-width presentation positions the image button.
-   Its later DOM order must never cover the controls. Keep the floating controls
-   above the image and the root semantic tint (z=5); shared handle stacking lives in embedLayout.css,
-   without raising the entire widget above neighbouring editor content. */
-.cm-editor .cm-image-container > .cm-media-controls {
-  z-index: 6;
-}
-
 /* The intermediate `<button class="cm-image-button">` wrapping the `<img>`
    (ImageWidget.ts) is `display: block` — normally that means "fill the
    containing block," but confirmed directly (real mounted app, computed

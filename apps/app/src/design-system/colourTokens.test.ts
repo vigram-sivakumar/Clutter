@@ -657,7 +657,7 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(note).toMatch(/\.cm-note-embed\.cm-note-embed--nested::before\s*\{[^}]*background-color:\s*transparent;[^}]*box-shadow:\s*none/);
     expect(note).toMatch(/\.cm-note-embed--nested\.cm-note-embed--collapsed::before\s*\{[^}]*background:\s*none;[^}]*box-shadow:\s*none/);
     const invalidRule = invalid.match(/\.cm-editor \.cm-invalid-embed::before\s*\{([^}]+)\}/)?.[1];
-    expect(invalidRule).toContain('background: var(--surface-raised);');
+    expect(invalidRule).toContain('background: var(--surface-secondary);');
     expect(invalidRule).not.toMatch(/(?:^|;)\s*(?:box-shadow|border(?:-width)?)\s*:/);
     expect(invalid).not.toMatch(/\.cm-note-embed__content \.cm-invalid-embed::before\s*\{/);
     const image = readFileSync(join(src, 'features/markdown/editor/codemirror/image/ImageWidget.css'), 'utf8');

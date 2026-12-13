@@ -5,6 +5,14 @@
   flex: 0 0 auto;
 }
 
+/* Inline groups are flex items; image controls are positioned absolutely
+   and PDF pagination relatively. Keep all above the widget-local selection
+   tint (z=5), alongside the resize handles, without lifting the widget. */
+.cm-embed-controls,
+.cm-pdf-embed-pagination {
+  z-index: 6;
+}
+
 /* Note and invalid headers reserve the same action width at rest.
    Instant reveal avoids the proven note-title compositing jitter. The
    direct-child scopes prevent an outer note from revealing nested controls. */

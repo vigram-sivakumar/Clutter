@@ -79,7 +79,7 @@
   position: absolute;
   inset: 0;
   border-radius: var(--md-block-radius);
-  background: var(--surface-raised);
+  background: var(--surface-secondary);
   pointer-events: none;
   z-index: -1;
 }
