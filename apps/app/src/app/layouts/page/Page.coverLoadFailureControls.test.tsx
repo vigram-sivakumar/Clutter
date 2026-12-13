@@ -117,3 +117,33 @@ describe('title controls, a cover the note itself hides', () => {
     expect(screen.queryByText('Cover image')).toBeNull();
   });
 });
+
+describe('pending cover presentation', () => {
+  it.each(['side', 'above'] as const)('preserves the existing %s image node and uses one spinner', coverLayout => {
+    const { rerender } = render(
+      <ToastProvider><Page title="Note" body={<div />} coverImage={REMOTE} coverLayout={coverLayout} /></ToastProvider>
+    );
+    const before = coverImage();
+    expect(before).not.toBeNull();
+    rerender(<ToastProvider><Page title="Note" body={<div />} coverImage={REMOTE} coverLayout={coverLayout} coverPending /></ToastProvider>);
+    expect(coverImage()).toBe(before);
+    expect(before.closest('aside')).toHaveAttribute('data-cover-pending');
+    expect(screen.getAllByRole('progressbar', { name: 'Loading cover image' })).toHaveLength(1);
+    rerender(<ToastProvider><Page title="Note" body={<div />} coverImage={REMOTE} coverLayout={coverLayout} /></ToastProvider>);
+    expect(coverImage()).toBe(before);
+    expect(screen.queryByRole('progressbar', { name: 'Loading cover image' })).toBeNull();
+  });
+
+  it('uses the existing title controls for a first cover without mounting a temporary cover', () => {
+    renderPage({ coverImage: undefined, coverPending: true });
+    expect(document.querySelector('aside.page__cover')).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Loading cover image' }).closest('.page-header-controls')).not.toBeNull();
+  });
+
+  it('uses the title controls, not the collapsed cover, when the existing cover is hidden', () => {
+    renderPage({ coverHidden: true, coverPending: true });
+    expect(document.querySelector('aside.page__cover')).toHaveAttribute('data-hidden');
+    expect(screen.getAllByRole('progressbar', { name: 'Loading cover image' })).toHaveLength(1);
+    expect(screen.getByRole('progressbar', { name: 'Loading cover image' }).closest('.page-header-controls')).not.toBeNull();
+  });
+});

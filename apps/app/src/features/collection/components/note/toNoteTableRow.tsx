@@ -34,6 +34,7 @@ export interface NoteTableRowOptions {
    */
   readonly cover?: {
     readonly url: string | null;
+    readonly pending?: boolean;
     readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   };
 }
@@ -73,7 +74,7 @@ export function toNoteTableRow(
   if (visible.includes('cover') && cover) {
     cells.cover = {
       variant: 'media',
-      children: toNoteCoverImage(cover.url, entry.coverPositionAbove, noteCoverAttributionLabel(entry)),
+      children: toNoteCoverImage(cover.url, entry.coverPositionAbove, noteCoverAttributionLabel(entry), cover.pending),
       onClick: cover.onClick,
       label: cover.url ? 'Change cover image' : 'Add cover image',
     };

@@ -23,6 +23,7 @@ export interface NoteListItemOptions {
    */
   readonly cover?: {
     readonly url: string | null;
+    readonly pending?: boolean;
     readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   };
 }
@@ -60,7 +61,7 @@ export function toNoteListItem(
     mediaIndex,
     ...(tagContent?.source && visible.includes('source') && { trailing: tagContent.source }),
     media: cover && {
-      children: toNoteCoverImage(cover.url, entry.coverPositionAbove, noteCoverAttributionLabel(entry)),
+      children: toNoteCoverImage(cover.url, entry.coverPositionAbove, noteCoverAttributionLabel(entry), cover.pending),
       onClick: cover.onClick,
       label: cover.url ? 'Change cover image' : 'Add cover image',
     },

@@ -28,3 +28,25 @@
 :is(.collection-table-row--selecting, .collection-entry--selecting) .collection-media:has(.note-cover-image__empty) {
   pointer-events: none;
 }
+
+/* The frame already reserves its width and height, even when empty. */
+.note-cover-image__credited[data-cover-pending] > .collection-image {
+  opacity: 0.35;
+}
+.note-cover-image__pending-indicator {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* An empty pending cell keeps the established empty-cell selection
+   guard. Show its loading feedback even when the row is not hovered,
+   while the plus itself is not painted. */
+.collection-media:has(.note-cover-image__pending-indicator) {
+  opacity: 1;
+}
+.note-cover-image__credited[data-cover-pending] .note-cover-image__empty {
+  opacity: 0;
+}

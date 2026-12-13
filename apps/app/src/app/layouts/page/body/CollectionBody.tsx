@@ -64,6 +64,7 @@ const DEFAULT_VIEW = resolveCollectionView(FOLDER_COLLECTION);
  * gate — absent, the column isn't offered (the Archive, for one).
  */
 export interface NoteCoverActions {
+  isPending?(noteId: string): boolean;
   /** A persisted cover reference → a loadable URL (`Application.resolveCoverImageForDisplay`). */
   resolveUrl(cover: string): string | null;
   /** Link or Unsplash pick. */
@@ -153,6 +154,7 @@ interface RenderNoteListOptions {
    */
   coverFor?: (entry: CollectionEntryModel) => {
     url: string | null;
+    pending?: boolean;
     onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   };
   /** The list's trailing Create row's handler; absent, none renders. */
@@ -202,6 +204,7 @@ interface RenderNoteTableOptions {
   /** The Cover image column's per-note cell — present only when the host can change covers (see `NoteCoverActions`). */
   coverFor?: (entry: CollectionEntryModel) => {
     url: string | null;
+    pending?: boolean;
     onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   };
   /** The table's trailing Create row's handler — absent, none renders (the Archive has nothing to create). */
@@ -322,6 +325,7 @@ export function CollectionBody({
         // A hidden cover isn't shown anywhere in the collection (the Card
         // view hides it too), so its note reads as having none here.
         url: entry.values.cover ? noteCover.resolveUrl(entry.values.cover) : null,
+        pending: noteCover.isPending?.(entry.noteId ?? entry.id),
         onClick: (event: MouseEvent<HTMLButtonElement>) => {
           coverAnchorRef.current = event.currentTarget;
           // A Tag collection's matching-content entry changes its source note's cover.

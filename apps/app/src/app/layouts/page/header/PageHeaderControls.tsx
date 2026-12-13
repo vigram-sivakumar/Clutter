@@ -1,3 +1,4 @@
+import { Spinner } from '@components/spinner/Spinner';
 import type { PropertiesControl } from './propertiesControl';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useRef, useState, type ReactNode } from 'react';
@@ -64,6 +65,7 @@ export interface PageHeaderControlsProps {
   hasCoverImage?: boolean;
   /** Whether an existing cover is currently suppressed from view — see PageHeaderMoreActionsMenu's own doc comment for how this swaps "Cover image" for "Show cover image". */
   coverHidden?: boolean;
+  coverPending?: boolean;
   onSetCoverImage?: (url: string, credit?: CoverCredit | null) => void;
   onSetCoverImageFromUpload?: (sourcePath: string) => void;
   onRemoveCoverImage?: () => void;
@@ -101,6 +103,7 @@ export function PageHeaderControls({
   onEditDescription,
   propertiesControl,
   extraControls,
+  coverPending,
 }: PageHeaderControlsProps) {
   // The one already-set-emoji entry point — "Clicking the visible emoji
   // opens the picker directly, without opening More Actions first." Same
@@ -175,6 +178,7 @@ export function PageHeaderControls({
             />
         </>
       )}
+      {coverPending && <span className="page-header-controls__cover-pending"><Spinner label="Loading cover image" /></span>}
       {extraControls && (
         <div className="page-header-controls__extra">
           {typeof extraControls === 'function' ? extraControls(menuState('extra')) : extraControls}

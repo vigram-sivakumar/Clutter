@@ -279,3 +279,15 @@
   pointer-events: none;
   visibility: hidden;
 }
+
+/* Keep the old cover and credit in place. Quality upgrades remain silent. */
+.page__cover[data-cover-pending] > .page-cover__image:not([data-quality-pending]) {
+  opacity: 0.35;
+}
+.page__cover__pending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}

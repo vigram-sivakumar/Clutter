@@ -43,6 +43,7 @@ interface PageTitleSectionProps extends Omit<
   hasCoverImage?: boolean;
   /** Whether an existing cover is currently suppressed from view — see PageHeaderControls' own doc comment. */
   coverHidden?: boolean;
+  coverPending?: boolean;
   onSetCoverImage?: (url: string, credit?: CoverCredit | null) => CoverApplyResult;
   onSetCoverImageFromUpload?: (sourcePath: string) => CoverApplyResult;
   onRemoveCoverImage?: () => void;
@@ -76,6 +77,7 @@ export function PageTitleSection({
   onRemoveEmoji,
   hasCoverImage,
   coverHidden,
+  coverPending,
   onSetCoverImage,
   onSetCoverImageFromUpload,
   onRemoveCoverImage,
@@ -105,6 +107,7 @@ export function PageTitleSection({
         onRemoveEmoji={onRemoveEmoji}
         hasCoverImage={hasCoverImage}
         coverHidden={coverHidden}
+        coverPending={coverPending}
         onSetCoverImage={onSetCoverImage}
         onSetCoverImageFromUpload={onSetCoverImageFromUpload}
         onRemoveCoverImage={onRemoveCoverImage}

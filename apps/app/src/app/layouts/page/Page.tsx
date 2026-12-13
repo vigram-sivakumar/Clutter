@@ -131,6 +131,7 @@ type PageProps = {
    */
   bodyOverlay?: ReactNode;
   coverImage?: string;
+  coverPending?: boolean;
   /** The Unsplash credit for `coverImage` (ADR-054), drawn on the cover. */
   coverCredit?: CoverCredit | null;
   /** Forwarded to PageCover's "Remove" menu action AND to the More-actions "Cover image" picker's own removal — both clear the same underlying cover, see Page.Cover.tsx's own doc comment for the collapse-then-remove sequencing. */
@@ -302,6 +303,7 @@ export function Page({
   body,
   bodyOverlay,
   coverImage,
+  coverPending = false,
   coverCredit,
   onRemoveCoverImage,
   coverHidden,
@@ -399,11 +401,14 @@ export function Page({
 
   // All banners use the same layout; a hidden or failed top cover does not overlap.
   const hasAboveCover = Boolean(coverImage && !coverHidden && !coverLoadFailed && coverLayout === 'above');
+  const coverVisible = Boolean(coverImage && !coverHidden && !coverLoadFailed &&
+    (coverLayout === 'above' || !isCoverSuppressed));
   const cover = coverImage && (
     <PageCover
       key={coverKey}
       editable={coverEditable}
       src={coverImage}
+      pending={coverPending && coverVisible}
       coverCredit={coverCredit}
       onRemove={onRemoveCoverImage}
       // The above-title cover is never hidden by the window's width, only by the note's own `coverHidden`.
@@ -575,6 +580,7 @@ export function Page({
               hasDescription={Boolean(description)}
               onEditDescription={onEditDescription}
               propertiesControl={propertiesControl}
+              coverPending={coverPending && !coverVisible}
               hasCoverImage={Boolean(coverImage) && !coverLoadFailed}
               coverHidden={coverHidden}
               onSetCoverImage={onSetCoverImage}

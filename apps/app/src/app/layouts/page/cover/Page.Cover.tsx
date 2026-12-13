@@ -1,3 +1,4 @@
+import { Spinner } from '@components/spinner/Spinner';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useProgressiveImage } from '@shared/image/useProgressiveImage';
 import { CoverAttribution } from '@components/cover-attribution/CoverAttribution';
@@ -21,6 +22,7 @@ import type { CoverLayout } from '@core/vault/models/PageMetadata';
 
 type PageCoverProps = {
   src?: string;
+  pending?: boolean;
   /**
    * The real removal — clears `cover` in persisted state (PageHost.tsx's
    * existing onRemoveCoverImage, previously only reachable from the
@@ -169,6 +171,7 @@ const DRAG_SENSITIVITY = 0.45;
  */
 export function PageCover({
   src,
+  pending = false,
   coverCredit,
   onRemove,
   hidden,
@@ -665,6 +668,7 @@ export function PageCover({
       data-load-failed={firstImageFailed || loadFailure !== null || undefined}
       data-emoji-overlap={hasEmoji || undefined}
       data-repositioning={repositioning || undefined}
+      data-cover-pending={pending || undefined}
     >
       {/* Side layout only: the Above layout sits under the topbar, which is already a drag region. An overlay
           (absolute) and a sibling of the image, never the cover or image itself; first, so the actions below
@@ -934,6 +938,7 @@ export function PageCover({
             onContextMenu={pending ? undefined : handleImageContextMenu}
           />;
       })}
+      {pending && <span className="page__cover__pending"><Spinner label="Loading cover image" /></span>}
       {imageMenu && (
         <ResourceContextMenu
           // A right-click on the image again (or elsewhere) starts a fresh menu.

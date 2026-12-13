@@ -451,6 +451,7 @@ export function PageHost({
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
+  const pendingCovers = useSyncExternalStore(coverSelection.subscribe, coverSelection.getPendingFeedback);
   const tasksTabsId = useId();
   const tasksPanelId = `${tasksTabsId}-panel`;
   const tagDisplayStyle = useTagDisplayStyle();
@@ -1778,6 +1779,7 @@ export function PageHost({
   // page's. A new cover also un-hides a hidden one and re-centers the framing,
   // since the collection shows a hidden cover as none (see CollectionBody).
   const noteCoverActions: NoteCoverActions = {
+    isPending: noteId => pendingCovers.has('note:' + noteId),
     resolveUrl: (cover) => application.resolveCoverImageForDisplay(cover),
     onSet: (noteId, url, credit) => {
       void coverSelection.set({ kind: 'note', id: noteId }, url, credit).catch(coverFailed);
@@ -2367,6 +2369,7 @@ export function PageHost({
           coverPositionAbove={model.coverPositionAbove}
           coverPositionSide={model.coverPositionSide}
           onSaveCoverPosition={onSaveFolderCoverPosition}
+          coverPending={!isFolderReadOnly && pendingCovers.has('folder:' + folder.id)}
           coverKey={folder.id}
           coverEditable={!isFolderReadOnly}
           fileDrop={
@@ -3259,6 +3262,7 @@ export function PageHost({
         onSetCoverImage={onSetCoverImage}
         onSetCoverImageFromUpload={onSetCoverImageFromUpload}
         onRemoveCoverImage={onRemoveCoverImage}
+        coverPending={pendingCovers.has('note:' + activePageId)}
         coverKey={activePageId}
         bodyFocusRef={editorRef}
         pageFocusRef={pageFocusRef}
@@ -3602,6 +3606,7 @@ export function PageHost({
         coverPositionAbove={model.coverPositionAbove}
         coverPositionSide={model.coverPositionSide}
         onSaveCoverPosition={onSaveCoverPosition}
+        coverPending={!isPageReadOnly && pendingCovers.has('note:' + activePageId)}
         coverKey={activePageId}
         coverEditable={!isPageReadOnly}
         bodyFocusRef={isPageReadOnly ? undefined : editorRef}

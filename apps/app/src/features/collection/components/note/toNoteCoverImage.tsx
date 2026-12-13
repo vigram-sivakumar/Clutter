@@ -1,3 +1,4 @@
+import { Spinner } from '@components/spinner/Spinner';
 import type { ReactNode } from 'react';
 import { AppIcon } from '@shared/icon';
 import { CollectionImage } from '@features/collection/components/media/CollectionImage';
@@ -18,7 +19,8 @@ export function toNoteCoverImage(
    * A thumbnail has no room for the credit line the card and page cover draw, so it carries the
    * credit as its tooltip and accessible name (ADR-054).
    */
-  attributionLabel?: string
+  attributionLabel?: string,
+  pending = false
 ): ReactNode {
   const image = (
     <CollectionImage
@@ -29,11 +31,12 @@ export function toNoteCoverImage(
     />
   );
 
-  return attributionLabel ? (
-    <span className="note-cover-image__credited" title={attributionLabel}>
+  // Keep the same image subtree when pending or credit changes. The
+  // wrapper contributes no box to the existing collection-media frame.
+  return (
+    <span className="note-cover-image__credited" title={attributionLabel} data-cover-pending={pending || undefined}>
       {image}
+      {pending && <span className="note-cover-image__pending-indicator"><Spinner label="Loading cover image" /></span>}
     </span>
-  ) : (
-    image
   );
 }

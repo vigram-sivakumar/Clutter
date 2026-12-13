@@ -121,3 +121,13 @@
   opacity: 1;
   pointer-events: auto;
 }
+
+/* First/hidden cover feedback uses the existing controls-row floor. */
+.page-header-controls__cover-pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  width: var(--height-sm);
+  flex-shrink: 0;
+}

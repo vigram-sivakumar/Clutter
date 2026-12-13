@@ -239,6 +239,69 @@ describe('shared cover selection admission through existing page persistence', (
     expect(application.vault.getPage(page.id)?.source.markdown).toBe(body);
   });
 
+  it('delays feedback, retains it across supersession, and clears it on removal', async () => {
+    const { application, page, selection } = fixture();
+    const finish = new Map<string, (value: boolean) => void>();
+    const changed = vi.fn();
+    const unsubscribe = selection.subscribe(changed);
+    vi.useFakeTimers();
+    vi.mocked(waitForImage).mockImplementation(url => new Promise(resolve => finish.set(url, resolve)));
+    try {
+      const earlier = selection.set(target, first);
+      await Promise.resolve();
+      vi.advanceTimersByTime(299);
+      expect(selection.getPendingFeedback().size).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(selection.getPendingFeedback().has('note:' + page.id)).toBe(true);
+      expect(changed).toHaveBeenCalledTimes(1);
+      const latest = selection.set(target, second);
+      await Promise.resolve();
+      finish.get(first)!(false);
+      expect(await earlier).toBe(false);
+      expect(selection.getPendingFeedback().has('note:' + page.id)).toBe(true);
+      expect(changed).toHaveBeenCalledTimes(1);
+      // Switch back to the real clock before entering the real persistence facade.
+      vi.useRealTimers();
+      await selection.remove(target);
+      expect(selection.getPendingFeedback().size).toBe(0);
+      finish.get(second)!(true);
+      expect(await latest).toBe(false);
+      expect(application.vault.getPage(page.id)?.metadata.cover).toBeNull();
+      expect(changed).toHaveBeenCalledTimes(2);
+    } finally {
+      selection.cancelPending();
+      unsubscribe();
+      vi.useRealTimers();
+      vi.mocked(waitForImage).mockResolvedValue(true);
+    }
+  });
+
+  it('never shows delayed feedback for a fast failed request or after teardown', async () => {
+    const { selection } = fixture();
+    vi.useFakeTimers();
+    try {
+      vi.mocked(waitForImage).mockResolvedValueOnce(false);
+      await expect(selection.set(target, first)).rejects.toThrow('The image could not be loaded.');
+      vi.advanceTimersByTime(300);
+      expect(selection.getPendingFeedback().size).toBe(0);
+      let finish!: (value: boolean) => void;
+      vi.mocked(waitForImage).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      const pending = selection.set(target, second);
+      await Promise.resolve();
+      vi.advanceTimersByTime(300);
+      expect(selection.getPendingFeedback().size).toBe(1);
+      selection.cancelPending();
+      expect(selection.getPendingFeedback().size).toBe(0);
+      finish(true);
+      expect(await pending).toBe(false);
+      vi.advanceTimersByTime(300);
+      expect(selection.getPendingFeedback().size).toBe(0);
+    } finally {
+      selection.cancelPending();
+      vi.useRealTimers();
+    }
+  });
+
   it('does not apply a choice after the Space presentation owner retires', async () => {
     const { application, page, selection } = fixture();
     let complete!: (value: boolean) => void;
