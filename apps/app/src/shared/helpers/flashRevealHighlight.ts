@@ -12,8 +12,8 @@ const REVEAL_FADE_MS = 400;
  * Temporarily flashes `node` using the shared data-reveal-highlight
  * presentation marker, then fades and clears it —
  * the sidebar-row counterpart to the editor's `cm-reveal-line`/
- * `cm-reveal-line--visible` toggle, reimplemented with a DOM attribute
- * calls (no React state) since this targets an arbitrary DOM node by id,
+ * `cm-reveal-line--visible` toggle, using a DOM attribute
+ * (no React state) since this targets an arbitrary DOM node by id,
  * not a component this caller necessarily re-renders.
  */
 export function flashRevealHighlight(node: HTMLElement): void {

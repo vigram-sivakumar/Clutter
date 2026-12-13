@@ -197,7 +197,7 @@
   transition: background-color 400ms ease;
 }
 
-[data-reveal-highlight='visible'] {
+[data-reveal-highlight][data-reveal-highlight='visible'] {
   background-color: var(--surface-selected-accent);
 }
 

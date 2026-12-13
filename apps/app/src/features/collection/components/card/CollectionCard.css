@@ -178,7 +178,7 @@
 .collection-card[data-reveal-highlight]::after {
   transition: background-color 400ms ease, box-shadow 400ms ease;
 }
-.collection-card[data-reveal-highlight='visible']::after {
+.collection-card[data-reveal-highlight][data-reveal-highlight='visible']::after {
   background: color-mix(in srgb, var(--surface-selected-accent) 35%, transparent);
   box-shadow: var(--ring-inner), inset 0 0 0 2px var(--border-accent);
 }

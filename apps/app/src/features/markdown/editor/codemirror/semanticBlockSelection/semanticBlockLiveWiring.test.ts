@@ -4,6 +4,7 @@ import { history, undo, redo, undoDepth, redoDepth, toggleTabFocusMode } from '@
 import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { codeFolding, foldEffect, unfoldEffect, foldedRanges } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
+import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection, nearestSemanticTextEdge, safeTextPosition } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
@@ -2163,12 +2164,26 @@ describe('normal caret navigation across rendered blocks', () => {
     const edited = view.state.doc.toString(), depth = undoDepth(view.state);
     expect(edited).not.toBe(doc);
     expect(depth).toBe(1);
-    // Blur may publish an effects-only transaction before dismissal.
-    // Do not silently abandon the mapped reveal in that case.
+    // Editing a reference can activate completion even while its source
+    // is explicitly revealed. The existing completion owner has first
+    // Escape refusal, including a pending query before the popup paints.
+    if (completionStatus(view.state) === null) startCompletion(view);
+    expect(completionStatus(view.state)).not.toBeNull();
+    expect(press(view, 'Escape')).toBe(true);
+    expect(completionStatus(view.state)).toBeNull();
+    expect(getImageUiState(view.state, from, to).revealed).toBe(true);
+    expect(view.state.doc.toString()).toBe(edited);
+    expect(undoDepth(view.state)).toBe(depth);
+
+    // Once completion is dismissed, blur may publish an effects-only
+    // transaction before source dismissal. Do not abandon that reveal.
+    let blurDispatched = false;
     view.contentDOM.addEventListener('blur', () => {
+      blurDispatched = true;
       view.dispatch({ effects: StateEffect.appendConfig.of([]) });
     }, { once: true });
     expect(press(view, 'Escape')).toBe(true);
+    expect(blurDispatched).toBe(true);
     expect(getImageUiState(view.state, from, to).revealed).toBe(false);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.hasFocus).toBe(false);
