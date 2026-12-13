@@ -3799,11 +3799,20 @@ describe('AppShell: switching Spaces', () => {
       expect(change).not.toHaveClass('button--danger');
     });
 
-    it('declares Change location as the safe default action, never Remove space', async () => {
+    it('runs the safe Change location default on Enter, never Remove space', async () => {
+      tauri.isTauri = true;
       await chooseMissing();
-      expect(screen.getByRole('dialog', { name: 'Space not found' })).toBeInTheDocument();
+      const before = SAVED();
+      const surface = screen.getByRole('dialog', { name: 'Space not found' });
       expect(screen.getByRole('button', { name: 'Change location' })).toHaveAttribute('data-overlay-default-action');
       expect(screen.getByRole('button', { name: 'Remove space' })).not.toHaveAttribute('data-overlay-default-action');
+      await waitFor(() => expect(surface).toHaveFocus());
+      tauri.openDialog.mockResolvedValueOnce(null);
+      await act(async () => void fireEvent.keyDown(surface, { key: 'Enter' }));
+      expect(tauri.openDialog).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('dialog', { name: 'Space not found' })).toBeInTheDocument();
+      expect(SAVED()).toBe(before);
+      expect(screen.getByTestId('open-root')).toHaveTextContent('/web-dev-vault');
     });
 
     it('closing it (Escape) changes nothing', async () => {

@@ -20,6 +20,10 @@ Backspace first handles a hard-break boundary, literal same-line marker chains, 
 
 [editorDefaultKeymap.ts](../../apps/app/src/features/markdown/editor/codemirror/editorDefaultKeymap.ts) removes Mod-[ and Mod-] from the CM6 default keymap, because application Go back/forward own them. A no-op handler would still intercept the event. Table cells have separate intentional navigation and visual line-break handling; see [tables](tables.md).
 
+## Application-level navigation boundary
+
+The owner-approved [keyboard interaction contract](../design-system/keyboard-interaction.md#current-implementation-and-adoption-contract) establishes one sequential application-level stop for the actual document root, not its blocks or widgets. F6/Shift+F6 transfers focus between layout regions without modifying selection or Markdown. Preserve CodeMirror indentation, table-specific keys, Tab-focus mode and existing atomic block behaviour. The shared contract owns the application navigation policy; this editor guide retains the editing-specific contracts below.
+
 ## Rendered embed keyboard contract
 
 The [permanent embed atomicity invariant](../decisions/embed-block-boundaries.md#permanent-embed-atomicity-invariant) is binding: a rendered standalone embed is an atomic object, not a text caret destination. The canonical decision specifies directional boundary deletion, empty-line removal with object selection, explicit source editing, navigation and required regression coverage. Preserve these rules alongside ordinary text/list/table keyboard contracts; a change to whitespace handling must not silently weaken object selection.

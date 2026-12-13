@@ -119,6 +119,11 @@ describe('main Markdown editor overdue presentation', () => {
     expect(overdue(locked, '.tok-date')).toEqual([true]);
     expect(overdue(passive, '.cm-task-checkbox')).toEqual([false]);
     expect(overdue(passive, '.tok-date')).toEqual([false]);
+    // The overdue presentation and the root-only application Tab contract
+    // meet at the same native checkbox widget, including after refresh.
+    for (const view of [root, locked, passive]) {
+      expect([...view.dom.querySelectorAll<HTMLButtonElement>('.cm-task-checkbox')].map(button => button.tabIndex)).toEqual([-1]);
+    }
     expect(root.state.doc.toString()).toBe(source);
     expect(root.state.selection.eq(selection)).toBe(true);
     expect(undoDepth(root.state)).toBe(depth);

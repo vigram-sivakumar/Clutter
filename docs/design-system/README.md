@@ -4,7 +4,7 @@
 
 [Application typography](typography.md) records the owner-approved UI size roles, protected document metrics and migration checks. [Typography and geometry sprint progress](typography-geometry-progress.md) tracks the active candidate, remaining work and verification evidence.
 
-[Keyboard interaction architecture](keyboard-interaction.md) records the owner-approved research direction, current interaction inventory, adoption principles and evaluation/acceptance criteria. Existing approved behavioural contracts remain in force until a coordinated, verified amendment.
+[Keyboard interaction architecture](keyboard-interaction.md#current-implementation-and-adoption-contract) records the current owner-approved implementation and adoption contract, manual UX sign-off, historical research and outstanding engineering acceptance. Use the current contract before earlier candidate proposals; no verified release or accessibility-conformance claim.
 
 ## Foundations
 
