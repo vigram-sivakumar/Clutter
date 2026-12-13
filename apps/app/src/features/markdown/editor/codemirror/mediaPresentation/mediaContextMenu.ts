@@ -44,8 +44,6 @@ export function refreshLockedMediaControls(view: EditorView): void {
 export function attachMediaContextMenu(container: HTMLElement, view: EditorView, trigger: HTMLElement,
   range: () => { from: number; to: number }, available: () => boolean, open: (point: MenuPoint) => void,
   lockedTarget?: LockedMediaTarget, lockedControl?: HTMLElement): void {
-  trigger.setAttribute('aria-haspopup', 'menu');
-  trigger.setAttribute('aria-expanded', 'false');
   const allowedWhenLocked = () => !!lockedTarget && view.state.facet(lockedMediaAccess)(lockedTarget) && available();
   if (lockedControl && lockedTarget) registerLockedMenuControl(view, lockedControl, lockedTarget, available);
   container.addEventListener('contextmenu', event => {

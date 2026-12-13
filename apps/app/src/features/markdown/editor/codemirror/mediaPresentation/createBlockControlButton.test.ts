@@ -43,13 +43,15 @@ describe('shared document block control', () => {
     parent.addEventListener('mousedown', parentMouseDown);
     parent.addEventListener('click', parentClick);
     const activate = vi.fn();
-    const button = createBlockControlButton(MORE_ICON, 'More actions', activate, { classNames });
+    const button = createBlockControlButton(MORE_ICON, 'More actions', activate, { classNames, menu: true });
     parent.append(button);
     document.body.append(parent);
     expect(button.type).toBe('button');
     expect(button.tabIndex).toBe(-1);
     expect(button.getAttribute('aria-label')).toBe('More actions');
     expect(button.title).toBe('More actions');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     expect([...button.classList]).toEqual([
       'button', 'button--ghost', 'button--small', 'button--default', ...classNames, 'button--icon',
     ]);
@@ -72,6 +74,8 @@ describe('shared document block control', () => {
       { classNames: ['cm-pdf-control'], blurAfterActivation: true });
     document.body.append(button);
     button.focus();
+    expect(button.hasAttribute('aria-haspopup')).toBe(false);
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
     button.setAttribute('aria-disabled', 'true');
     button.click();
     expect(button.disabled).toBe(false);

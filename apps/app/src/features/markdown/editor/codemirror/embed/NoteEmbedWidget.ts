@@ -514,7 +514,7 @@ export class NoteEmbedWidget extends WidgetType {
         point,
       });
     };
-    const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu());
+    const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu(), { menu: true });
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: this.to }),
       () => !!this.getOnOpenNoteEmbedMenu(), openMenu, { kind: 'note', pageId: resolution.pageId }, moreActionsButton);
     moreActionsButton.classList.add('cm-note-embed-control--menu');

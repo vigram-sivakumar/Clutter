@@ -56,7 +56,7 @@ export class FencedCodeActionsButtonWidget extends WidgetType {
         nodeFrom: this.fencedCodeFrom,
         nodeTo: this.fencedCodeTo,
       });
-    }, { classNames: ['cm-media-control', 'cm-code-block-actions'] });
+    }, { classNames: ['cm-media-control', 'cm-code-block-actions'], menu: true });
     registerLockedMenuControl(view, button, { kind: 'code' }, () => !!this.getOnOpenFencedCodeMenu());
 
     return button;

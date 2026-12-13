@@ -4,7 +4,7 @@ import { MORE_ICON } from './embedControlIcons';
 import { bindInvalidEmbedMenu, invalidEmbedMenuOpener, type InvalidEmbedActions } from './invalidEmbedMenu';
 /** Shared unresolved/failed/reference-only media card. The interactive root
  * supplies the existing recovery menu; passive projections have no actions. */
-const INVALID_CONTROL_OPTIONS = { classNames: ['cm-invalid-embed__control'] } as const;
+const INVALID_CONTROL_OPTIONS = { classNames: ['cm-invalid-embed__control'], menu: true } as const;
 
 export interface InvalidEmbedCardOptions {
   /** The media-specific broken icon — a broken-image glyph, a PDF/document glyph, or (Note) a note glyph. The one meaningful difference between most callers. */

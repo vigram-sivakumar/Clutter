@@ -53,6 +53,8 @@ describe('Fenced code "More actions" — Change language', () => {
     const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
     const button = view.dom.querySelector<HTMLElement>('.cm-code-block-actions')!;
     expect(button.dataset.lockedMediaMenu).toBe('true');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     const history = undoDepth(view.state);
     const open = () => {
       if (trigger === 'button') fireEvent.click(button);

@@ -17,6 +17,8 @@ export function createEmbedControls(
 
 interface BlockControlOptions {
   readonly classNames?: readonly string[];
+  /** The control opens a menu; the existing menu owner updates expanded state. */
+  readonly menu?: boolean;
   /** PDF controls release their own focus after activation so pagination
    * does not leave the hover-reveal header permanently visible. */
   readonly blurAfterActivation?: boolean;
@@ -40,6 +42,10 @@ export function createBlockControlButton(
     className: (options.classNames ?? ['cm-media-control']).join(' '),
   });
   button.setAttribute('aria-label', label);
+  if (options.menu) {
+    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-expanded', 'false');
+  }
   button.title = label;
   const content = document.createElement('span');
   content.className = 'button__content';

@@ -412,7 +412,7 @@ export class PdfEmbedWidget extends WidgetType {
         point,
       });
     };
-    const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu(), PDF_CONTROL_OPTIONS);
+    const moreActionsButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu(), { ...PDF_CONTROL_OPTIONS, menu: true });
     attachMediaContextMenu(container, view, moreActionsButton, () => ({ from: this.pos, to: getCurrentTo() }),
       () => !!this.getOnOpenPdfMenu(), openMenu, { kind: 'pdf', resourceId: this.resourceId }, moreActionsButton);
     const expandButton = createBlockControlButton(EXPAND_ICON, 'Expand', () => {

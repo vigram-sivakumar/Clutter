@@ -562,7 +562,7 @@ export class ImageWidget extends WidgetType {
         point,
       });
     };
-    const sizeButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu());
+    const sizeButton = createBlockControlButton(MORE_ICON, 'More actions', () => openMenu(), { menu: true });
     attachMediaContextMenu(container, view, sizeButton, () => ({ from: this.pos, to: getCurrentTo() }),
       () => !!this.getOnOpenImageMenu(), openMenu, { kind: 'image', url: this.url, copyUrl: this.copyUrl }, controls);
     controls.append(sizeButton);
