@@ -353,6 +353,23 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     await waitFor(() => expect(document.querySelector('.pdf-overlay .pdf-viewer')).not.toBeNull());
   });
 
+  it.each(['image', 'pdf'] as const)('omits redundant Reveal in Clutter in the %s viewer opened from Assets', async kind => {
+    render(<AppLayout application={setup([kind === 'image' ? image() : pdf()])} />);
+    await flush();
+    fireEvent.click(document.querySelector('.collection-card')!);
+    const selector = kind === 'image'
+      ? '.image-overlay__controls-viewport button[aria-label="More actions"]'
+      : '.pdf-viewer button[aria-label="More actions"]';
+    await waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
+    fireEvent.click(document.querySelector(selector)!);
+    await flush();
+    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(labels).not.toContain('Reveal in Clutter');
+    expect(labels).toContain('Reveal in Finder');
+    expect(labels).toContain('Move to…');
+    expect(labels).toContain('Move to archive');
+  });
+
   it("remembers the layout per collection: the choice is persisted under the Assets key", async () => {
     const application = setup([image()]);
     render(<AppLayout application={application} />);

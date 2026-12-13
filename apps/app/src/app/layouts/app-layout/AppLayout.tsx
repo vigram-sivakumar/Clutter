@@ -279,7 +279,7 @@ export function AppLayout({
   // while ImageOverlay's own `image.resourceId` gate already covers image.
   function openVaultResourceOverlay(
     resource: VaultResource,
-    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly fromEmbed?: boolean; readonly canAccessLockedMedia?: () => boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly fromEmbed?: boolean; readonly fromAssetCollection?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ): void {
     const actionsEnabled = !options?.archived && !options?.viewOnly;
     switch (resource.kind) {
@@ -287,6 +287,7 @@ export function AppLayout({
         setResourceOverlay({
           kind: 'image',
           fromEmbed: options?.fromEmbed,
+          fromAssetCollection: options?.fromAssetCollection,
           image: {
             url: application.resolveResourceImageUrl(resource.path),
             alt: getResourceDisplayName(resource),
@@ -300,7 +301,7 @@ export function AppLayout({
         });
         return;
       case 'pdf':
-        setResourceOverlay({ kind: 'pdf', fromEmbed: options?.fromEmbed, resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly, canAccessLockedMedia: options?.viewOnly ? options.canAccessLockedMedia : undefined });
+        setResourceOverlay({ kind: 'pdf', fromEmbed: options?.fromEmbed, fromAssetCollection: options?.fromAssetCollection, resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly, canAccessLockedMedia: options?.viewOnly ? options.canAccessLockedMedia : undefined });
         return;
     }
   }
@@ -678,7 +679,7 @@ export function AppLayout({
           void archiveResourceWithUndo({ vault: application.vault, resourceOperations: application.resourceOperations, toast }, id);
         } : undefined}
         onRevealResourceInFinder={revealResourceInFinder}
-        onRevealResourceInClutter={(openImage?.actionsEnabled || openImage?.safeActionsEnabled) && openImage.image.resourceId && canRevealInClutter({ kind: 'resource', id: openImage.image.resourceId })
+        onRevealResourceInClutter={!resourceOverlay?.fromAssetCollection && (openImage?.actionsEnabled || openImage?.safeActionsEnabled) && openImage.image.resourceId && canRevealInClutter({ kind: 'resource', id: openImage.image.resourceId })
           ? id => { closeResourceOverlay(); requestClutterReveal({ kind: 'resource', id }); } : undefined}
         onCopyResourcePath={copyResourcePath}
         onDownloadResource={downloadResourceById}
@@ -765,7 +766,7 @@ export function AppLayout({
         onRevealResourceInFinder={
           openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? revealResourceInFinder : undefined
         }
-        onRevealResourceInClutter={(openPdf?.actionsEnabled || openPdf?.safeActionsEnabled) && canRevealInClutter({ kind: 'resource', id: openPdf.resource.id })
+        onRevealResourceInClutter={!resourceOverlay?.fromAssetCollection && (openPdf?.actionsEnabled || openPdf?.safeActionsEnabled) && canRevealInClutter({ kind: 'resource', id: openPdf.resource.id })
           ? id => { closeResourceOverlay(); requestClutterReveal({ kind: 'resource', id }); } : undefined}
         onCopyResourcePath={
           openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? copyResourcePath : undefined

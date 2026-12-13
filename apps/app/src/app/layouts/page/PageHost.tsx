@@ -301,7 +301,7 @@ interface PageHostProps {
    */
   readonly onOpenResource: (
     resource: VaultResource,
-    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly fromEmbed?: boolean; readonly canAccessLockedMedia?: () => boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean; readonly fromEmbed?: boolean; readonly fromAssetCollection?: boolean; readonly canAccessLockedMedia?: () => boolean }
   ) => void;
   /**
    * Opens the shared resource overlay for an image that doesn't necessarily
@@ -1273,7 +1273,7 @@ export function PageHost({
       // A vault file opens in its viewer (with its actions); a remote image in the plain image overlay.
       onOpenAsset={(asset) =>
         asset.source === 'local'
-          ? onOpenResource(asset.resource)
+          ? onOpenResource(asset.resource, { fromAssetCollection: true })
           : onOpenImageOverlay(
               { url: asset.url, alt: getResourceDisplayName(asset) },
               { onSetCoverImage: () => onSetAssetAsCover(asset.url) }

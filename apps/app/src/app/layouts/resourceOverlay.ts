@@ -33,6 +33,8 @@ export type ResourceOverlayState =
   | {
       readonly kind: 'image';
       readonly fromEmbed?: boolean;
+      /** Opened from the asset's own collection; revealing it there is redundant. */
+      readonly fromAssetCollection?: boolean;
       readonly image: ImageOverlayImage;
       readonly onSetCoverImage?: (reference: string) => void;
       /**
@@ -47,6 +49,8 @@ export type ResourceOverlayState =
   | {
       readonly kind: 'pdf';
       readonly fromEmbed?: boolean;
+      /** Opened from the asset's own collection; revealing it there is redundant. */
+      readonly fromAssetCollection?: boolean;
       readonly resourceId: string;
       readonly actionsEnabled: boolean;
       /** The file is archived (opened from the Archive): its viewer offers Restore and Delete only. */
