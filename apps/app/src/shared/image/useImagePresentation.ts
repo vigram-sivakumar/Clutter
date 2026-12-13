@@ -28,6 +28,8 @@ export interface ImageRetention {
   readonly fallback?: string;
   /** Quality changes never present a blocking spinner. */
   readonly silent?: boolean;
+  /** Managed identities may retire the previous source on replacement. */
+  readonly retainOnFailure?: boolean;
 }
 
 interface LoadAttempt {
@@ -45,7 +47,7 @@ function startAttempt(src: string, retention?: ImageRetention, previous?: LoadAt
   const replacement = sameOwner && !!retention.reference &&
     retention.reference !== previous?.retention?.reference;
   const continuing = sameOwner && !!src && retention.reference === previous?.retention?.reference;
-  const retain = replacement || continuing;
+  const retain = (replacement || continuing) && (Boolean(src.trim()) || retention?.retainOnFailure !== false);
   const retainedImage = retain && previous?.status === 'loaded'
     ? { src: previous.src, key: previous.imageKey }
     : retain ? previous?.retainedImage : undefined;
@@ -71,7 +73,8 @@ export function useImagePresentation(src: string, retention?: ImageRetention): I
     attempt.retention?.scope === retention?.scope &&
     attempt.retention?.reference === retention?.reference &&
     attempt.retention?.fallback === retention?.fallback &&
-    attempt.retention?.silent === retention?.silent;
+    attempt.retention?.silent === retention?.silent &&
+    attempt.retention?.retainOnFailure === retention?.retainOnFailure;
   const current = sameRequest ? attempt : startAttempt(src, retention, attempt);
   if (current !== attempt) setAttempt(current);
 
@@ -86,7 +89,8 @@ export function useImagePresentation(src: string, retention?: ImageRetention): I
   const settle = (status: ImageStatus) => {
     setAttempt(previous => previous === current && previous.status !== status
       ? { ...previous, status,
-          ...(status === 'loaded' ? { retainedImage: undefined, retainedFallback: undefined } : {}) }
+          ...(status === 'loaded' || (status === 'failed' && previous.retention?.retainOnFailure === false)
+            ? { retainedImage: undefined, retainedFallback: undefined } : {}) }
       : previous);
   };
   return {

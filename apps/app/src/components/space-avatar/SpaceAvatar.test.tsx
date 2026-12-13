@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SpaceAvatar, type SpaceAvatarProps } from './SpaceAvatar';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 function renderAvatar(props: Partial<SpaceAvatarProps> & Pick<SpaceAvatarProps, 'avatar'>) {
@@ -90,6 +91,76 @@ describe('SpaceAvatar: image', () => {
     fireEvent.error(container.querySelector('img')!);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('.space__initial')).toHaveTextContent('N');
+  });
+
+  it('retains the actual old image while replacing the same registered Space, then promotes the loaded node', () => {
+    vi.useFakeTimers();
+    const ui = (src: string, spaceKey = '/spaces/vault') => (
+      <SpaceAvatar avatar={{ type: 'image', src }} folderName="vault" spaceKey={spaceKey} showReplacementSpinner />
+    );
+    const { container, rerender } = render(ui('old.png'));
+    const old = container.querySelector('img')!;
+    const frame = container.querySelector('.space__avatar');
+    fireEvent.load(old);
+    rerender(ui('new.png'));
+    const pending = container.querySelector<HTMLImageElement>('img[data-thumbnail-pending]')!;
+    expect(container.querySelector('.space__avatar')).toBe(frame);
+    expect(container.querySelector('img[data-thumbnail-retained]')).toBe(old);
+    expect(old).toBeVisible();
+    expect(pending).not.toBeVisible();
+    expect(container.querySelector('.space__initial')).toBeNull();
+    act(() => vi.advanceTimersByTime(299));
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    fireEvent.load(pending);
+    expect(container.querySelector('img')).toBe(pending);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    rerender(ui('other.png', '/different/vault'));
+    expect(container.querySelector('img[data-thumbnail-retained]')).toBeNull();
+    expect(container.querySelector('.space__initial')).toHaveTextContent('V');
+  });
+
+  it('retains the same Space’s emoji during image loading, then uses the initial if the replacement fails', () => {
+    const ui = (avatar: SpaceAvatarProps['avatar']) => (
+      <SpaceAvatar avatar={avatar} folderName="vault" spaceKey="/spaces/vault" />
+    );
+    const { container, rerender } = render(ui({ type: 'emoji', emoji: '🚀' }));
+    rerender(ui({ type: 'image', src: 'new.png' }));
+    expect(container.querySelector('.emoji-icon')).toHaveTextContent('🚀');
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('.emoji-icon')).toBeNull();
+    expect(container.querySelector('.space__initial')).toHaveTextContent('V');
+    rerender(ui({ type: 'image', src: 'next.png' }));
+    expect(container.querySelector('.emoji-icon')).toBeNull();
+    fireEvent.load(container.querySelector('img')!);
+    rerender(ui({ type: 'initial' }));
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.space__initial')).toHaveTextContent('V');
+  });
+
+  it('does not retain the retired private file after a failed replacement or reuse it for the next request', () => {
+    const ui = (src: string) => <SpaceAvatar folderName="vault" spaceKey="/vault" avatar={{ type: 'image', src }} />;
+    const { container, rerender } = render(ui('old.png'));
+    fireEvent.load(container.querySelector('img')!);
+    rerender(ui('broken.png'));
+    fireEvent.error(container.querySelector('img[data-thumbnail-pending]')!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.space__initial')).toHaveTextContent('V');
+    rerender(ui('next.png'));
+    expect(container.querySelector('img[data-thumbnail-retained]')).toBeNull();
+  });
+
+  it('discards a retired avatar immediately when a replacement cannot resolve', () => {
+    const ui = (src: string) => <SpaceAvatar folderName="vault" spaceKey="/vault"
+      avatar={{ type: 'image', src }} resolveImageUrl={value => value === 'missing.png' ? null : value} />;
+    const { container, rerender } = render(ui('old.png'));
+    fireEvent.load(container.querySelector('img')!);
+    rerender(ui('missing.png'));
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.space__initial')).toHaveTextContent('V');
+    rerender(ui('next.png'));
+    expect(container.querySelector('img[data-thumbnail-retained]')).toBeNull();
   });
 
   it('loads a local asset path through the injected resolver', () => {

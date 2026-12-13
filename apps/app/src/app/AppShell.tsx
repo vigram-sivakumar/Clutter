@@ -1514,6 +1514,7 @@ function AppShellContent() {
               profiles[application.vault.root] ?? null
             ) ?? { type: 'initial' },
             folderName: spaceName(application.vault.root),
+            spaceKey: application.vault.root,
             resolveImageUrl: resolveSpaceAvatarImage,
           }
         : null,

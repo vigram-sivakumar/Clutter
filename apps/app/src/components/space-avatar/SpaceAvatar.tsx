@@ -1,5 +1,6 @@
 import './SpaceAvatar.css';
 import { AppThumbnail } from '@shared/thumbnail';
+import { useImagePresentation } from '@shared/image/useImagePresentation';
 import { AppIcon } from '@shared/icon';
 
 /**
@@ -19,6 +20,10 @@ export interface SpaceAvatarProps {
   avatar: SpaceAvatarValue;
   /** The vault folder's name — the source of the `initial` variant, and the fallback for the other two. */
   folderName: string;
+  /** Stable identity of the registered Space. Unscoped previews never retain another image. */
+  spaceKey?: string;
+  /** Only the large editable Settings presentation shows delayed replacement feedback. */
+  showReplacementSpinner?: boolean;
   /**
    * Turns an `image` avatar's `src` into a loadable URL; `null` means there is
    * nothing to load (the initial is shown instead). Defaults to using `src` as-is.
@@ -45,23 +50,34 @@ function Initial({ folderName }: { folderName: string }) {
   return <div className="space__initial">{firstLetter(folderName)}</div>;
 }
 
-function Avatar({ avatar, folderName, resolveImageUrl = identity }: SpaceAvatarProps) {
+function Avatar({ avatar, folderName, resolveImageUrl = identity, spaceKey, showReplacementSpinner = false }: SpaceAvatarProps) {
+  const reference = avatar.type === 'image' && avatar.src.trim() ? avatar.src : undefined;
+  const url = reference ? resolveImageUrl(reference) : null;
+  const state = useImagePresentation(url ?? '', spaceKey === undefined ? undefined : {
+    scope: spaceKey,
+    reference,
+    fallback: avatar.type === 'emoji' ? avatar.emoji : undefined,
+    silent: !showReplacementSpinner,
+    retainOnFailure: false,
+  });
   switch (avatar.type) {
     case 'emoji':
       return avatar.emoji ? <AppIcon emoji={avatar.emoji} /> : <Initial folderName={folderName} />;
     case 'image': {
-      if (!avatar.src.trim()) return <Initial folderName={folderName} />;
-      const url = resolveImageUrl(avatar.src);
-      // Keyed on the URL so a new image gets a fresh load attempt after an earlier failure.
-      return url ? (
+      if (!reference || (!url && !state.retainedImage && !state.retainedFallback)) {
+        return <Initial folderName={folderName} />;
+      }
+      // A replaced private avatar may already have been deleted on disk.
+      // A failure uses the existing initial fallback, not the retired file.
+      return (
         <AppThumbnail
-          src={url}
+          loadState={state}
           className="space__avatar"
-          fallback={<Initial folderName={folderName} />}
+          fallback={state.retainedFallback
+            ? <AppIcon emoji={state.retainedFallback} />
+            : <Initial folderName={folderName} />}
           showFallbackWhileLoading
         />
-      ) : (
-        <Initial folderName={folderName} />
       );
     }
     case 'initial':

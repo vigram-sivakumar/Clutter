@@ -93,6 +93,7 @@ export function Footer({
   const avatarView = (
     <SpaceAvatar
       avatar={activeAvatar}
+      spaceKey={activeSpacePath}
       folderName={vaultFolderName}
       resolveImageUrl={resolveImageUrl}
     />

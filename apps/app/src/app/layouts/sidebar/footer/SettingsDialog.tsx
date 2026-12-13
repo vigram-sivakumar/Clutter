@@ -64,7 +64,7 @@ export function SettingsDialog({
       ? avatar
       : (spaces?.find((space) => space.path === activeSpacePath)?.avatar ?? avatar);
   const avatarView = (
-    <SpaceAvatar avatar={activeAvatar} folderName={vaultFolderName} resolveImageUrl={resolveImageUrl} />
+    <SpaceAvatar avatar={activeAvatar} folderName={vaultFolderName} spaceKey={activeSpacePath || undefined} resolveImageUrl={resolveImageUrl} />
   );
 
   if (!state) return null;
@@ -100,15 +100,18 @@ export function SettingsDialog({
                 <SpaceAvatar
                   avatar={listed.avatar ?? DEFAULT_SPACE_AVATAR}
                   folderName={space.name}
+                  spaceKey={space.path || undefined}
                   resolveImageUrl={resolveImageUrl}
                   badge={listed.missing ? 'error' : undefined}
                   badgeLabel={listed.missing ? 'Folder not found' : undefined}
                 />
               ),
-              pageAvatar: active ? undefined : (
+              pageAvatar: (
                 <SpaceAvatar
-                  avatar={listed.avatar ?? DEFAULT_SPACE_AVATAR}
-                  folderName={space.name}
+                  avatar={active ? activeAvatar : (listed.avatar ?? DEFAULT_SPACE_AVATAR)}
+                  folderName={active ? vaultFolderName : space.name}
+                  spaceKey={space.path || undefined}
+                  showReplacementSpinner
                   resolveImageUrl={resolveImageUrl}
                 />
               ),

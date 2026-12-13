@@ -35,7 +35,7 @@ interface Props {
   vaultFolderName?: string;
   spaceName?: string;
   avatar?: SpaceAvatarValue;
-  spaces?: { path: string; name: string; avatar?: { type: 'emoji'; emoji: string } }[];
+  spaces?: { path: string; name: string; avatar?: SpaceAvatarValue }[];
   activeSpacePath?: string;
   onSwitchSpace?: (path: string) => void;
   onRemoveSpace?: (path: string) => void;
@@ -314,6 +314,37 @@ describe('Settings dialog: renaming from a Space page', () => {
 
     fireEvent.click(within(sidebar()).getByText('Beta'));
     expect(document.querySelector('.space-page__avatar')).toHaveTextContent('🍒');
+  });
+
+  it.each(['/a', '/b'])('retains the selected Settings avatar and its page slot during replacement (%s)', (path) => {
+    const props = (src: string): Props => ({
+      vaultFolderName: 'Alpha', activeSpacePath: '/a',
+      spaces: [
+        { path: '/a', name: 'Alpha', avatar: { type: 'image', src: path === '/a' ? src : 'alpha.png' } },
+        { path: '/b', name: 'Beta', avatar: { type: 'image', src: path === '/b' ? src : 'beta.png' } },
+      ],
+      onChangeActiveSpaceAvatar: vi.fn(async () => ({})),
+      onChangeInactiveSpaceAvatar: vi.fn(async () => ({})),
+    });
+    const { rerender } = renderHarness(props('old.png'));
+    openSettings();
+    const sidebar = document.querySelector('.settings-sidebar')!;
+    fireEvent.click(within(sidebar as HTMLElement).getByText(path === '/a' ? 'Alpha' : 'Beta'));
+    const slot = document.querySelector('.space-page__avatar')!;
+    const group = document.querySelector('.space-page__section .settings-group')!;
+    const old = slot.querySelector('img')!;
+    fireEvent.load(old);
+    rerender(<Harness {...props('new.png')} />);
+    expect(document.querySelector('.space-page__avatar')).toBe(slot);
+    expect(document.querySelector('.space-page__section .settings-group')).toBe(group);
+    expect(slot.querySelector('img[data-thumbnail-retained]')).toBe(old);
+    expect(slot.querySelector('.space__initial')).toBeNull();
+    const pending = slot.querySelector('img[data-thumbnail-pending]')!;
+    expect(pending).toHaveAttribute('src', 'new.png');
+    fireEvent.load(pending);
+    expect(slot.querySelector('img')).toBe(pending);
+    fireEvent.click(within(sidebar as HTMLElement).getByText(path === '/a' ? 'Beta' : 'Alpha'));
+    expect(document.querySelector('.space-page__avatar img[data-thumbnail-retained]')).toBeNull();
   });
 
   it('without a way to change another Space’s avatar, only the open Space’s page offers it, and Remove follows whether it has one', async () => {

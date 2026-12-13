@@ -78,6 +78,7 @@ export function SpaceMenu({
                 <SpaceAvatar
                   avatar={(space as ListedSpace).avatar ?? DEFAULT_SPACE_AVATAR}
                   folderName={space.name}
+                  spaceKey={space.path}
                   resolveImageUrl={resolveImageUrl}
                   badge={(space as ListedSpace).missing ? 'error' : undefined}
                   badgeLabel={(space as ListedSpace).missing ? 'Folder not found' : undefined}
