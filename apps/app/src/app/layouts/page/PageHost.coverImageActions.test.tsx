@@ -500,7 +500,7 @@ describe('PageHost: inline image Move to', () => {
   });
 });
 
-describe('PageHost: cover image — Copy image address and Copy image', () => {
+describe('PageHost: cover image — Copy URL and Copy image', () => {
   const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
   class FakeClipboardItem {
@@ -580,24 +580,24 @@ describe('PageHost: cover image — Copy image address and Copy image', () => {
   it('both are offered, after Position and before Download', async () => {
     await openCoverMenu('https://example.com/photos/mountain.png');
 
-    const labels = screen.getAllByText(/^(Copy image|Copy image address|Download)$/).map((el) => el.textContent);
-    expect(labels).toEqual(['Copy image', 'Copy image address', 'Download']);
+    const labels = screen.getAllByText(/^(Copy image|Copy URL|Download)$/).map((el) => el.textContent);
+    expect(labels).toEqual(['Copy image', 'Copy URL', 'Download']);
   });
 
-  it('Copy image address on a remote cover copies its URL exactly, query parameters included', async () => {
+  it('Copy URL on a remote cover copies its URL exactly, query parameters included', async () => {
     const url = 'https://images.unsplash.com/photo-a?crop=entropy&ixid=abc%3D&q=80&w=4800';
     await openCoverMenu(url);
 
-    fireEvent.click(screen.getByText('Copy image address'));
+    fireEvent.click(screen.getByText('Copy URL'));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(url));
-    expect(await screen.findByText('Image address copied')).toBeInTheDocument();
+    expect(await screen.findByText('URL copied')).toBeInTheDocument();
   });
 
-  it('lists no Copy image address for a vault cover: a file in Assets has no address to copy, only a remote image does', async () => {
+  it('lists no Copy URL for a vault cover: a file in Assets has no address to copy, only a remote image does', async () => {
     await openCoverMenu('Assets/photos/mountain.png');
 
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
     expect(screen.getByText('Copy image')).toBeInTheDocument();
     expect(writeText).not.toHaveBeenCalled();
   });
@@ -698,12 +698,12 @@ describe('PageHost: right-click on the cover image', () => {
     return image!;
   }
 
-  it('shows Clutter’s menu — Copy and Copy image address — and suppresses the native one', async () => {
+  it('shows Clutter’s menu — Copy and Copy URL — and suppresses the native one', async () => {
     const image = await renderCover('https://example.com/photos/mountain.png');
 
     expect(fireEvent.contextMenu(image, { clientX: 30, clientY: 50 })).toBe(false);
 
-    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Copy', 'Copy image address']);
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Copy', 'Copy URL']);
   });
 
   it('Copy on a remote cover writes image data — not text — to the clipboard, then says so', async () => {
@@ -730,14 +730,15 @@ describe('PageHost: right-click on the cover image', () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it('Copy image address copies a remote URL exactly, query parameters included', async () => {
+  it('Copy URL copies a remote URL exactly, query parameters included', async () => {
     const url = 'https://images.unsplash.com/photo-a?crop=entropy&ixid=abc%3D&q=80&w=4800';
     const image = await renderCover(url);
     fireEvent.contextMenu(image);
 
-    fireEvent.click(screen.getByText('Copy image address'));
+    fireEvent.click(screen.getByText('Copy URL'));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(url));
+    expect(await screen.findByText('URL copied')).toBeInTheDocument();
   });
 
   it('a failed copy shows an error toast and no success', async () => {
@@ -756,7 +757,7 @@ describe('PageHost: right-click on the cover image', () => {
 
     fireEvent.contextMenu(document.body);
 
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
   });
 });
 

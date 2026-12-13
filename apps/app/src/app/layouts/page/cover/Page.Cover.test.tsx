@@ -173,14 +173,14 @@ describe('PageCover — right-click on the cover image', () => {
     return { ...utils, image, onCopyImage, onCopyImageAddress };
   }
 
-  it.each(['side', 'above'] as const)('suppresses the native menu and shows Copy and Copy image address — %s layout', (layout) => {
+  it.each(['side', 'above'] as const)('suppresses the native menu and shows Copy and Copy URL — %s layout', (layout) => {
     const { image } = renderPlain({ layout });
 
     // fireEvent returns false when the event's default (the WebView's own menu) was prevented.
     expect(fireEvent.contextMenu(image, { clientX: 40, clientY: 60 })).toBe(false);
 
     const labels = screen.getAllByRole('menuitem').map((el) => el.textContent);
-    expect(labels).toEqual(['Copy', 'Copy image address']);
+    expect(labels).toEqual(['Copy', 'Copy URL']);
   });
 
   it('Copy runs the copy-image operation and closes the menu', () => {
@@ -191,14 +191,14 @@ describe('PageCover — right-click on the cover image', () => {
 
     expect(onCopyImage).toHaveBeenCalledTimes(1);
     expect(onCopyImageAddress).not.toHaveBeenCalled();
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
   });
 
-  it('Copy image address runs the copy-address operation and closes the menu', () => {
+  it('Copy URL runs the copy-address operation and closes the menu', () => {
     const { image, onCopyImage, onCopyImageAddress } = renderPlain();
     fireEvent.contextMenu(image);
 
-    fireEvent.click(screen.getByText('Copy image address'));
+    fireEvent.click(screen.getByText('Copy URL'));
 
     expect(onCopyImageAddress).toHaveBeenCalledTimes(1);
     expect(onCopyImage).not.toHaveBeenCalled();
@@ -217,7 +217,7 @@ describe('PageCover — right-click on the cover image', () => {
     const { image } = renderPlain({ onCopyImage: undefined });
     fireEvent.contextMenu(image);
 
-    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Copy image address']);
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Copy URL']);
   });
 
   it('with neither operation there is nothing to list: the native menu is still suppressed and none opens', () => {
@@ -235,7 +235,7 @@ describe('PageCover — right-click on the cover image', () => {
 
     fireEvent.contextMenu(image);
 
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
   });
 
   it('is only the image: a right-click elsewhere on the cover is left to the existing handlers', () => {
@@ -252,21 +252,21 @@ describe('PageCover — right-click on the cover image', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
-    expect(screen.getAllByText(/Change cover image|Copy image address|Hide|Remove/).map((el) => el.textContent)).toEqual([
+    expect(screen.getAllByText(/Change cover image|Copy URL|Hide|Remove/).map((el) => el.textContent)).toEqual([
       'Change cover image',
-      'Copy image address',
+      'Copy URL',
       'Hide',
       'Remove',
     ]);
   });
 });
 
-describe('PageCover — Copy image and Copy image address', () => {
+describe('PageCover — Copy image and Copy URL', () => {
   it('lists neither without the callbacks, leaving the menu as it was', () => {
     renderCover();
 
     expect(screen.queryByText('Copy image')).not.toBeInTheDocument();
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
   });
 
   it('places them after Reposition and before Download, Hide and Remove, in the same group as Download', () => {
@@ -292,7 +292,7 @@ describe('PageCover — Copy image and Copy image address', () => {
       'Reposition',
       '---',
       'Copy image',
-      'Copy image address',
+      'Copy URL',
       'Download',
       '---',
       'Hide',
@@ -310,20 +310,20 @@ describe('PageCover — Copy image and Copy image address', () => {
     expect(screen.queryByText('Copy image')).not.toBeInTheDocument();
   });
 
-  it('Copy image address runs its callback and closes the menu', () => {
+  it('Copy URL runs its callback and closes the menu', () => {
     const onCopyImageAddress = vi.fn();
     renderCover({ onCopyImageAddress });
 
-    fireEvent.click(screen.getByText('Copy image address'));
+    fireEvent.click(screen.getByText('Copy URL'));
 
     expect(onCopyImageAddress).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
   });
 
-  it('does not list Copy image address for an image stored in the vault, keeping Copy image and Download', () => {
+  it('does not list Copy URL for an image stored in the vault, keeping Copy image and Download', () => {
     renderCover({ isLocalImage: true, onCopyImage: vi.fn(), onCopyImageAddress: vi.fn(), onDownload: vi.fn() });
 
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
     expect(screen.getByText('Copy image')).toBeInTheDocument();
     expect(screen.getByText('Download')).toBeInTheDocument();
   });
@@ -331,7 +331,7 @@ describe('PageCover — Copy image and Copy image address', () => {
   it('leaves no empty group or stray divider when a vault image has only the address operation', () => {
     renderCover({ isLocalImage: true, onCopyImageAddress: vi.fn() });
 
-    expect(screen.queryByText('Copy image address')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy URL')).not.toBeInTheDocument();
     const items = Array.from(document.querySelectorAll('.menu > *')).map((el) =>
       el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')
     );
@@ -339,10 +339,10 @@ describe('PageCover — Copy image and Copy image address', () => {
     expect(items.join('|')).not.toMatch(/---\|---/);
   });
 
-  it('still lists Copy image address for an image from a URL', () => {
+  it('still lists Copy URL for an image from a URL', () => {
     renderCover({ isLocalImage: false, onCopyImageAddress: vi.fn() });
 
-    expect(screen.getByText('Copy image address')).toBeInTheDocument();
+    expect(screen.getByText('Copy URL')).toBeInTheDocument();
   });
 
   it('leaves Download, Hide and Remove working beside them', () => {

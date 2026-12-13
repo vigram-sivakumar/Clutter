@@ -11,3 +11,4 @@ export const ARCHIVE_ACTION_LABEL = 'Move to archive';
 export const DELETE_ACTION_LABEL = 'Delete permanently';
 export const FAVORITE_ACTION_LABEL = 'Add to favorites';
 export const UNFAVORITE_ACTION_LABEL = 'Remove from favorites';
+export const COPY_URL_LABEL = 'Copy URL';

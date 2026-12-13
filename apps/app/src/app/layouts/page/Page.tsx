@@ -151,7 +151,7 @@ type PageProps = {
   onDownloadCoverImage?(): void;
   /** Forwarded to PageCover's "Copy image" menu item. */
   onCopyCoverImage?(): void;
-  /** Forwarded to PageCover's "Copy image address" menu item. */
+  /** Forwarded to PageCover's "Copy URL" menu item. */
   onCopyCoverImageAddress?(): void;
   /** The cover is a file in the vault (not a URL): PageCover gives its image no right-click menu. */
   coverImageIsLocal?: boolean;

@@ -497,7 +497,10 @@ export function AppLayout({
         'Image copied',
         toast
       ),
-    copyAddress: (reference) => void copyWithFeedback(reference, 'Image address copied', toast),
+    copyAddress: (reference) => {
+      if (isRemoteImageReference(reference)) remoteImageActions.onCopyLink(reference);
+      else void copyWithFeedback(reference, 'Path copied', toast);
+    },
     download: (reference) => {
       if (isRemoteImageReference(reference)) {
         downloadRemote(reference);

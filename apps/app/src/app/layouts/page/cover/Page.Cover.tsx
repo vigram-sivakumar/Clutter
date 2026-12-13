@@ -6,6 +6,7 @@ import { coverAttributionFor } from '@core/integrations/unsplash/unsplashAttribu
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { COPY_URL_LABEL } from '@core/presentation/resourceActionLabels';
 import { ResourceContextMenu, type ContextMenuPoint } from '../body/ResourceContextMenu';
 import type { ResourceTopBarActionsProps } from '../topbar/ResourceTopBarActions';
 import { Button } from '@components/button/Button';
@@ -145,7 +146,7 @@ type PageCoverProps = {
   onDownload?: () => void;
   /** Puts the cover image itself on the clipboard ("Copy image"). */
   onCopyImage?: () => void;
-  /** Copies the cover's URL ("Copy image address"). Listed only for an image from a URL, never for a file in the vault's Assets. */
+  /** Copies the cover's URL ("Copy URL"). Listed only for an image from a URL, never for a file in the vault's Assets. */
   onCopyImageAddress?: () => void;
   /** The cover is a file in the vault's Assets: right-clicking its image opens nothing (and shows no native menu). */
   isLocalImage?: boolean;
@@ -193,7 +194,7 @@ export function PageCover({
   isLocalImage = false,
 }: PageCoverProps) {
   // An address only means something for an image from a URL. A file in the vault's Assets has no address to copy, so the
-  // "⋮" menu lists no "Copy image address" for it (as its right-click menu already opens nothing).
+  // "⋮" menu lists no "Copy URL" for it (as its right-click menu already opens nothing).
   const copyImageAddress = isLocalImage ? undefined : onCopyImageAddress;
   const [open, setOpen] = useState(false);
   const attribution = coverAttributionFor(src, coverCredit);
@@ -268,7 +269,7 @@ export function PageCover({
   // whenever it's null, which is what makes "ends without Save Position"
   // a no-op on persisted metadata for free, with no separate revert step.
   const [repositioning, setRepositioning] = useState(false);
-  // The image's right-click menu (Copy, Copy image address), open at the pointer.
+  // The image's right-click menu (Copy, Copy URL), open at the pointer.
   const [imageMenu, setImageMenu] = useState<{ menu: ResourceTopBarActionsProps; point: ContextMenuPoint; seq: number } | null>(null);
   const imageMenuSeqRef = useRef(0);
   const [dragPreview, setDragPreview] = useState<number | null>(null);
@@ -811,7 +812,7 @@ export function PageCover({
                       copyImageAddress();
                     }}
                   >
-                    Copy image address
+                    {COPY_URL_LABEL}
                   </MenuItem>
                 )}
                 {onDownload && (

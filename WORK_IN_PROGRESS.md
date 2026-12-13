@@ -7,7 +7,7 @@ Branch: `testing/asset-embed-refinements`. Accepted base and reviewed source: `b
 Owner requested backlog completion one by one; this branch is limited to related asset/embed refinements:
 - [x] Assets collection vs standalone asset viewer action parity, distinguishing Markdown occurrence actions (candidate, tests pending).
 - [x] Move to for eligible local assets, including Attachments promotion; existing shared path reviewed, missing-root opt-in destination edge corrected (candidate, tests pending).
-- [ ] Local path vs remote URL copy wording; check all live media surfaces.
+- [x] Local path vs remote URL copy wording; canonical media menus reviewed, remote cover URL wording aligned (candidate, tests pending).
 - [ ] Invalid embed CSS, missing-note control wrapper and right-edge alignment; no margins on CM-managed lines/wrappers.
 - [ ] Final source review, permanent decision/evidence update, ledger retirement, manual acceptance gate and owner approval.
 
@@ -40,6 +40,10 @@ Reviewed `8549ab47b774aa81c2d9438899c29ceaf5c32719`. The collection click now pa
 
 Reviewed `8a1df36fedf151af2c3383f4d3b6941433ed2bfa`. PageHost and AppLayout already use createAssetMoveActions for inline and expanded media; useBlockResourceMove revalidates the occurrence and live grants, and the existing Gate owns reference-safe moves (including Attachments promotion, collision handling and refusal/incomplete feedback). Real library collection assets have an Assets root; existing collection and batch bindings stay unchanged. ADR-049's opt-in workspace destinations were accidentally skipped when the physical Assets root was absent: the shared buildMoveDestinationItems returned before its existing workspace walk. Skip only the absent subtree instead. Impact: with the preference enabled, ordinary destinations (including nested ones) remain visible without creating Assets; disabled preference, reserved/hidden/archived exclusions, file root prohibition, existing Assets-first ordering and passive lazy root behavior remain unchanged. The existing media helper still prepends its lazy Assets row and resolves it only on explicit selection; no sentinel enters batch or Gate. Added real MembershipSelector builder assertions for absent/present root and preference toggling. Existing PageHost.pdfEmbedPosition, PageHost.archivedControls and Application.assetMove cover lazy creation/cancellation, restrictions and reference maintenance. Source self-review only; execution pending final batch gate.
 
+## Copy path / Copy URL checkpoint
+
+Reviewed `46267508c985071ecd5c7041eccb66cc3514f875`. Collection, overlay and PDF inline menus already bind local Copy path to createResourceLocationActions → createLocationActions and the existing From vault / Full path / As Markdown formats; the inline image intentionally copies the stored occurrence reference directly (embed-block-boundaries decision, 13 December). Remote asset surfaces already copy the original URL via the shared remote handlers; inline uses the same clipboard owner with live occurrence validation. Remote covers alone still used Copy image address / Image address copied. Align both cover triggers with the existing Copy URL label and remote URL handler; retain the existing cover-only remote admission, no new local cover action, no changes to bitmap copying, path representations or stored references. Tests updated for both cover menus, exact URL query preservation, feedback and local omission; canonical definitions share one URL label. Source self-review; tests not executed.
+
 ## Next action
 
-Audit Copy path / Copy URL across live media surfaces. Review menu parity candidate against native and integration contracts. Final gate and explicit promotion approval pending.
+Inspect invalid embed CSS, missing-note control alignment and remaining visual discrepancies. Review menu parity candidate against native and integration contracts. Final gate and explicit promotion approval pending.

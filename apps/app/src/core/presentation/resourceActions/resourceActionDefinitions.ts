@@ -1,6 +1,7 @@
 import { buildCopyPathSubmenu, type LocationEntityKind } from '../getLocationPathRepresentations';
 import {
   ARCHIVE_ACTION_LABEL,
+  COPY_URL_LABEL,
   DELETE_ACTION_LABEL,
   FAVORITE_ACTION_LABEL,
   UNFAVORITE_ACTION_LABEL,
@@ -242,7 +243,7 @@ const COPY_LINK: ResourceActionDefinition = {
   id: 'copy-link',
   group: 'location',
   order: 40,
-  label: context => context.isRemote === false ? COPY_PATH_LABEL : 'Copy URL',
+  label: context => context.isRemote === false ? COPY_PATH_LABEL : COPY_URL_LABEL,
   icon: 'link',
 };
 
@@ -396,7 +397,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
   // A tag's matching line is a reference to a line in a source note, not a note: its one action is Show in note.
   'tag-line': [{ ...OPEN_IN_NOTE, order: 10 }],
   // The right-click menu of a page's cover image: what the WebView's own image menu offers, and nothing else —
-  // Copy (the image itself) and Copy image address (its URL; a vault image has none). Each is listed only when the page
+  // Copy (the image itself) and Copy URL (remote covers only). Each is listed only when the page
   // supplied its operation (`executable`), so a control is never live without a handler.
   'cover-image': [
     { ...COPY_IMAGE, group: 'identity', order: 10, label: 'Copy' },
@@ -404,7 +405,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
       id: 'copy-image-address',
       group: 'identity',
       order: 20,
-      label: 'Copy image address',
+      label: COPY_URL_LABEL,
       icon: 'link',
       availability: whenExecutable('copy-image-address'),
     },
