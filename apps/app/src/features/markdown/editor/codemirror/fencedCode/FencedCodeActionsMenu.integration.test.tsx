@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownEditor } from '../../MarkdownEditor';
 import { EditorView } from '@codemirror/view';
 import { undoDepth } from '@codemirror/commands';
-import { selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
 
 // jsdom has no real ResizeObserver — needed by Overlay's own positioning
 // hook, same stub `NoteEmbedMoreActions.integration.test.tsx` already
@@ -551,6 +551,11 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
         .querySelector('.cm-code-block-actions')
         ?.getAttribute('aria-expanded')
     ).toBe('false');
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.selection.main.to).toBe(['```js', 'const x = 1;', '```'].join('\n').length);
+    expect(undoDepth(view.state)).toBe(0);
   });
 
   it('reopening the menu after a prior Change-Language visit starts back on the Actions view with no leftover search text', () => {

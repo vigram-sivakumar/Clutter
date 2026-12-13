@@ -2,7 +2,7 @@ import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from './codemirror/mediaPresentation/invalidEmbedMenu';
 import { InvalidEmbedMoreActions } from './codemirror/mediaPresentation/InvalidEmbedMoreActions';
-import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, selectBlockAfterMenuEscape } from './codemirror/semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from './codemirror/semanticBlockSelection/semanticBlockRanges';
 import { scrollViewportBounds, physicalScrollBounds, centeredRevealDelta, selectedCellRevealDelta } from '@shared/interaction';
 import { useDeferredMountFocus } from '@shared/interaction/useDeferredMountFocus';
@@ -495,9 +495,30 @@ export const MarkdownEditor = forwardRef<
         ? current.nodeFrom === request.nodeFrom : current.anchor.current === request.anchor.current);
     closeBlockMenu();
     if (toggle || !request.anchor.current.isConnected) return;
-    paintBlockMenu(request, true);
-    blockMenuRef.current = request;
-    setBlockMenu(request);
+    const view = viewRef.current;
+    if (!view) return;
+    const liveSource = () => request.kind === 'code'
+      ? liveFencedCodeActionSource(view, request.anchor.current, request.nodeFrom, request.nodeTo)
+      : liveMediaActionSource(view, request.anchor.current);
+    const before = liveSource();
+    const opening: BlockRequest = {
+      ...request,
+      anchor: {
+        ...request.anchor,
+        prepareEscapeSelection: () => {
+          if (!before || blockMenuRef.current !== opening || viewRef.current !== view || view.composing ||
+              !view.dom.isConnected || (request.kind === 'invalid'
+                ? readOnlyRef.current || view.state.readOnly || !view.state.facet(EditorView.editable) || !(canEditRef.current?.() ?? true)
+                : !mayAccessMedia(request))) return false;
+          const live = liveSource();
+          if (!live || live.from !== before.from || live.to !== before.to || live.source !== before.source) return false;
+          return selectBlockAfterMenuEscape(view, live, request.kind !== 'code');
+        },
+      },
+    };
+    paintBlockMenu(opening, true);
+    blockMenuRef.current = opening;
+    setBlockMenu(opening);
   }
   const blockAnchor = (anchor: HTMLElement, point?: MenuPoint): BlockMenuAnchor =>
     ({ current: anchor, point, returnTarget: viewRef.current?.contentDOM });

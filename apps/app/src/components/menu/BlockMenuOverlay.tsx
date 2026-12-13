@@ -6,6 +6,8 @@ export interface BlockMenuAnchor {
   readonly current: HTMLElement;
   readonly point?: MenuPoint;
   readonly returnTarget?: HTMLElement;
+  /** Editor-owned exact selection admission before Escape returns focus. */
+  readonly prepareEscapeSelection?: () => boolean;
 }
 
 /** One placement adapter for block actions. Never substitute pointer
@@ -29,6 +31,12 @@ export function BlockMenuOverlay({ anchor, onClose, children, suppressReturnFocu
   return <>
     {anchor?.point && <MenuPointAnchor point={anchor.point} anchorRef={pointRef} />}
     <Overlay open={anchor !== null} onClose={onClose}
+      onEscape={anchor?.prepareEscapeSelection ? () => {
+        // If the original occurrence no longer admits selection, close
+        // without asking the editor to place an unrelated text caret.
+        if (!anchor.prepareEscapeSelection?.()) returnRef.current = null;
+        onClose();
+      } : undefined}
       anchorRef={point ? pointRef : (anchor ?? { current: null }) as RefObject<HTMLElement>}
       returnFocusRef={returnRef}
       suppressReturnFocusRef={suppressReturnFocusRef}

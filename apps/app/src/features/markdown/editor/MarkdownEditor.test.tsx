@@ -1187,6 +1187,30 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     } finally { dispatch.mockRestore(); }
   });
 
+  it.each(['button', 'pointer', 'panel'] as const)('Escape from the %s image menu selects the same occurrence without revealing a caret', async trigger => {
+    render(<MarkdownEditor pageId="escape-image-menu" markdown={'Before\n\n' + IMAGE_MD + '\n\nAfter'} />);
+    const image = document.querySelector<HTMLElement>('.cm-image-container')!;
+    const view = EditorView.findFromDOM(image.closest<HTMLElement>('.cm-editor')!)!;
+    const source = view.state.doc.toString(), from = source.indexOf(IMAGE_MD), to = from + IMAGE_MD.length;
+    const history = undoDepth(view.state);
+    if (trigger === 'pointer') fireEvent.contextMenu(image, { clientX: 72, clientY: 84 });
+    else openSizeMenu();
+    if (trigger === 'panel') fireEvent.click(findMenuItem('Size')!);
+    const dispatch = vi.spyOn(view, 'dispatch');
+    try {
+      fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' });
+      await Promise.resolve();
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.main.from).toBe(from);
+      expect(view.state.selection.main.to).toBe(to);
+      expect(document.activeElement).toBe(view.contentDOM);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(history);
+      expect(dispatch.mock.calls.flat().some(arg => 'scrollIntoView' in arg && arg.scrollIntoView === true)).toBe(false);
+    } finally { dispatch.mockRestore(); }
+  });
+
   it('revokes locked media controls and dispatch without remounting the image', () => {
     const copy = vi.fn();
     let allowed = true;
@@ -1891,6 +1915,8 @@ describe('MarkdownEditor: broken image fallback', () => {
     fireEvent.click(card.querySelector('[aria-label="More actions"]')!);
     expect(labels()).toEqual(['Retry', 'Edit source', 'Remove']);
     fireEvent.keyDown(document, { key: 'Escape' });
+    const selectedView = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(selectedView.state)).toBe(true);
     fireEvent.contextMenu(card, { clientX: 64, clientY: 72 });
     expect(labels()).toEqual(['Retry', 'Edit source', 'Remove']);
     expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);

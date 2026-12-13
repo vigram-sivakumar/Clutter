@@ -38,6 +38,7 @@ export function Overlay(props: OverlayProps) {
   const {
     open,
     onClose,
+    onEscape,
     children,
     backdrop = 'transparent',
     scrim = 'default',
@@ -139,6 +140,7 @@ export function Overlay(props: OverlayProps) {
   useEscape({
     open: mountedOpen,
     onClose,
+    onEscape,
     dismissible,
     dismissOnContextMenu,
     hasBackdrop: backdrop !== false,

@@ -66,7 +66,7 @@ function onKeyCapture(event: KeyboardEvent): void {
     (!(target instanceof Element) || !target.closest('.overlay') || background);
   if (!composing && escapeBehindBackdrop) {
     consume(event);
-    if (top.options().dismissible) close(top);
+    if (top.options().dismissible) (top.options().onEscape ?? top.options().onClose)();
     return;
   }
   if (background) {
@@ -120,7 +120,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (top.options().dismissible || top.options().modal) {
       consume(event);
-      if (top.options().dismissible) close(top);
+      if (top.options().dismissible) (top.options().onEscape ?? top.options().onClose)();
     }
     return;
   }

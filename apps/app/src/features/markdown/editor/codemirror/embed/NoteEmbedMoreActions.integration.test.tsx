@@ -95,6 +95,10 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     const buttonLabels = labels();
     fireEvent.keyDown(document, { key: 'Escape' });
     const card = document.querySelector('.cm-note-embed')!;
+    const selectedView = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    expect(inSemanticBlockMode(selectedView.state)).toBe(true);
+    expect(selectedView.state.selection.main.from).toBe(0);
+    expect(selectedView.state.selection.main.to).toBe('![[Other Note]]'.length);
     const trigger = card.querySelector('[aria-label="More actions"]')!;
     fireEvent.contextMenu(card.querySelector('.cm-note-embed__content')!, { clientX: 114, clientY: 82 });
     expect(labels()).toEqual(buttonLabels);

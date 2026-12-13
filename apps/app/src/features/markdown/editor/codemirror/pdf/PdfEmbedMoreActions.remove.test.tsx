@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
 import { getImageUiState } from '../image/imageUiState';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { undoDepth } from '@codemirror/commands';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -165,6 +167,24 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     expect(getImageUiState(view.state, 0, PDF_MD.length).revealed).toBe(false);
     expect(view.state.doc.toString()).toBe(PDF_MD);
     expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it.each(['button', 'pointer'] as const)('Escape from the %s PDF menu selects its occurrence', async trigger => {
+    render(<MarkdownEditor pageId="escape-pdf-menu" markdown={'Before\n\n' + PDF_MD + '\n\nAfter'}
+      resolveEmbedImage={declineImage} resolveEmbedPdf={resolvePdf} />);
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    const source = view.state.doc.toString(), from = source.indexOf(PDF_MD), history = undoDepth(view.state);
+    if (trigger === 'button') openMoreActionsMenu();
+    else fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' });
+    await Promise.resolve();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(from + PDF_MD.length);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(history);
   });
 
   it('omits Download when onDownloadPdfResource is not supplied', () => {

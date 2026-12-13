@@ -4,6 +4,7 @@ import type { RovingFocusPosition } from '@shared/interaction/focusNavigation';
 export interface OverlayInteractionOptions {
   open: boolean;
   onClose: () => void;
+  onEscape?: () => void;
   dismissible: boolean;
   dismissOnContextMenu?: boolean;
   hasBackdrop?: boolean;

@@ -32,6 +32,9 @@ export interface OverlayLayout {
 interface OverlayBaseProps {
   open: boolean;
   onClose: () => void;
+  /** Optional Escape-only dismissal; owns closing, just like onClose.
+   * The existing top-layer dispatcher still owns key admission. */
+  onEscape?: () => void;
 
   backdrop?: OverlayBackdrop;
   scrim?: OverlayScrim;
