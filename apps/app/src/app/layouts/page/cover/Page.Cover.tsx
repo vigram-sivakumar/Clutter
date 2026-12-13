@@ -2,7 +2,7 @@ import { Spinner } from '@components/spinner/Spinner';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useProgressiveImage } from '@shared/image/useProgressiveImage';
 import { CoverAttribution } from '@components/cover-attribution/CoverAttribution';
-import { coverAttributionFor, unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import { coverAttributionFor, unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
@@ -472,6 +472,8 @@ export function PageCover({
   const { presentation: imagePresentation, visibleRef } = useProgressiveImage({
     scope: JSON.stringify([src, attempt]),
     initialSrc: initialDisplaySrc,
+    qualitySource: src && initialDisplaySrc !== src ? src : undefined,
+    variantWidth: unsplashDisplayMaxWidth,
     enabled: initialDisplaySrc !== src && !!src && !hidden && !repositioning && !loadFailed,
     selectUpgrade,
   });

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useProgressiveImage } from '@shared/image/useProgressiveImage';
-import { UNSPLASH_REGULAR_WIDTH, unsplashDisplayMaxWidth, unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import { unsplashDisplayMaxWidth, unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
@@ -194,7 +194,8 @@ function ImageOverlayPicture({ image }: { readonly image: ImageOverlayImage }) {
       pixelRatio: window.devicePixelRatio || 1,
     }), [source]);
   const { presentation, visibleRef } = useProgressiveImage({
-    scope: source, initialSrc, enabled: progressive, selectUpgrade,
+    scope: source, initialSrc, enabled: progressive,
+    qualitySource: progressive ? source : undefined, variantWidth: unsplashDisplayMaxWidth, selectUpgrade,
   });
   const images = [
     ...(presentation.retainedImage ? [presentation.retainedImage] : []),
@@ -227,7 +228,8 @@ function ImageOverlayPicture({ image }: { readonly image: ImageOverlayImage }) {
                 const canonicalWidth = unsplashDisplayMaxWidth(source) ?? element.naturalWidth;
                 setGeometry({
                   ratio: element.naturalWidth / element.naturalHeight,
-                  maxWidth: element.naturalWidth < UNSPLASH_REGULAR_WIDTH ? element.naturalWidth : canonicalWidth,
+                  maxWidth: element.naturalWidth < (unsplashDisplayMaxWidth(element.src) ?? canonicalWidth)
+                    ? element.naturalWidth : canonicalWidth,
                 });
               }
               presentation.onLoad(element);

@@ -155,3 +155,57 @@ describe('compact cover thumbnail', () => {
     expect(container.querySelector('[data-quality-pending]')).toBeNull();
   });
 });
+
+describe('session quality reuse', () => {
+  it('reopens a previously sharpened cover at its loaded variant, without changing compact cells', async () => {
+    const source = 'https://images.unsplash.com/photo-quality-reuse?ixid=1&w=4800';
+    const first = render(<CollectionImage src={source} />);
+    const regular = image(first.container);
+    Object.defineProperties(regular, { naturalWidth: { value: 1080 }, naturalHeight: { value: 720 } });
+    vi.spyOn(regular, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, width: 1700, height: 1100, top: 0, left: 0, right: 1700, bottom: 1100, toJSON: () => ({}),
+    });
+    await act(async () => { fireEvent.load(regular); });
+    const sharp = first.container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+    expect(sharp).not.toBeNull();
+    const sharpSrc = sharp.src;
+    Object.defineProperties(sharp, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 } });
+    await act(async () => { fireEvent.load(sharp); });
+    first.unmount();
+    const second = render(<CollectionImage src={source} />);
+    expect(image(second.container).src).toBe(sharpSrc);
+    const compact = render(<CollectionImage src={source} displaySize="thumb" />);
+    expect(image(compact.container).src).toBe(source.replace('4800', '200'));
+    fireEvent.error(image(second.container));
+    expect(image(second.container).src).toBe(source.replace('4800', '1080'));
+    expect(second.container.querySelectorAll('img')).toHaveLength(1);
+    expect(image(compact.container).src).toBe(source.replace('4800', '200'));
+  });
+});
+
+it('uses a known sharper variant when another already-mounted cover needs more pixels', async () => {
+  const source = 'https://images.unsplash.com/photo-shared-quality?ixid=1&w=4800';
+  const first = render(<CollectionImage src={source} />);
+  const second = render(<CollectionImage src={source} />);
+  const regularA = image(first.container);
+  const regularB = image(second.container);
+  for (const node of [regularA, regularB]) {
+    Object.defineProperties(node, { naturalWidth: { value: 1080 }, naturalHeight: { value: 1080 } });
+  }
+  const rect = (width: number) => ({
+    x: 0, y: 0, width, height: width, top: 0, left: 0, right: width, bottom: width, toJSON: () => ({}),
+  });
+  vi.spyOn(regularA, 'getBoundingClientRect').mockReturnValue(rect(3000));
+  const otherRect = vi.spyOn(regularB, 'getBoundingClientRect').mockReturnValue(rect(100));
+  await act(async () => { fireEvent.load(regularB); fireEvent.load(regularA); });
+  const sharp = first.container.querySelector<HTMLImageElement>('img[data-quality-pending]')!;
+  expect(sharp).not.toBeNull();
+  expect(second.container.querySelector('img[data-quality-pending]')).toBeNull();
+  const sharpSrc = sharp.src;
+  Object.defineProperties(sharp, { naturalWidth: { value: 4800 }, naturalHeight: { value: 4800 } });
+  await act(async () => { fireEvent.load(sharp); });
+  otherRect.mockReturnValue(rect(1300));
+  await act(async () => { window.dispatchEvent(new Event('resize')); });
+  expect(second.container.querySelector<HTMLImageElement>('img[data-quality-pending]')?.src).toBe(sharpSrc);
+  expect(image(second.container)).toBe(regularB);
+});

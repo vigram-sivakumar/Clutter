@@ -3,6 +3,7 @@ import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { initialCoverLayoutPatch, newCoverPatch } from '@core/application/page/coverPatch';
 import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { waitForImage } from '@shared/helpers/waitForImage';
+import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import type { CoverTarget } from '../../app-layout/CoverNotePicker';
 
 /** One Space-local presentation admission owner. The existing metadata
@@ -60,7 +61,15 @@ export function createCoverSelectionActions(application: Application) {
       const { reference, credit } = await prepare();
       if (!isCurrent() || !canPrepare(target)) return false;
       const display = application.resolveCoverImageForDisplay(reference);
-      if (!display || !await waitForImage(unsplashInitialDisplayUrl(display))) {
+      const initial = display ? unsplashInitialDisplayUrl(display) : '';
+      const preferred = display && initial !== display
+        ? imageQualityRegistry.preferred(display, initial) : initial;
+      let usable = !!preferred && await waitForImage(preferred);
+      if (!usable && display && preferred !== initial && isCurrent() && canPrepare(target)) {
+        imageQualityRegistry.forget(display, preferred);
+        usable = await waitForImage(initial);
+      }
+      if (!usable) {
         if (!isCurrent() || !canPrepare(target)) return false;
         throw new Error('The image could not be loaded.');
       }

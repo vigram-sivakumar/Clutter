@@ -5,7 +5,8 @@ import { createBlockControlButton } from '../mediaPresentation/createBlockContro
 import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
-import { unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
+import { unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
@@ -748,22 +749,29 @@ export class ImageWidget extends WidgetType {
       });
     };
 
+    const source = mediaResourceRequestUrl(this.url, this.resourceKey);
+    const initialSrc = this.resourceKey !== undefined ? source : unsplashInitialDisplayUrl(source);
+    const progressive = initialSrc !== source;
+    const tried = new Set<string>();
     const prepareImage = (image: HTMLImageElement, ui: ImageUiState) => {
       image.classList.add('tok-image', `tok-image--${ui.displayMode}`);
       image.alt = this.alt;
       image.addEventListener('error', () => {
-        if (image.parentElement === imageButton) dispatchBroken();
+        if (image.parentElement === imageButton) {
+          if (progressive) imageQualityRegistry.forget(source, image.src);
+          dispatchBroken();
+        }
       }, { once: true, signal });
     };
 
-    const source = mediaResourceRequestUrl(this.url, this.resourceKey);
-    const initialSrc = this.resourceKey !== undefined ? source : unsplashInitialDisplayUrl(source);
     const mountLoaded = (image: HTMLImageElement, ui: ImageUiState) => {
       prepareImage(image, ui);
       imageButton.append(image);
-      if (initialSrc !== source && image.src === initialSrc &&
-          image.naturalWidth > 0 && image.naturalHeight > 0) {
-        this.observeQuality(container, imageButton, view, signal, image, source, prepareImage);
+      if (progressive && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        imageQualityRegistry.remember(source, image.src, image.naturalWidth);
+        if (image.src !== source) {
+          this.observeQuality(container, imageButton, view, signal, image, source, prepareImage, tried);
+        }
       }
     };
 
@@ -788,17 +796,22 @@ export class ImageWidget extends WidgetType {
       if (!current || current.ui.broken) return;
       mountLoaded(image, current.ui);
     };
-    loadImageElement(new Image(), initialSrc, {
-      signal,
-      onReady,
-      onFailure: () => {
-        // A derived URL must not make an otherwise usable canonical
-        // source broken. Preserve the original initial-failure contract.
-        if (initialSrc !== source && this.liveLoadTarget(container, view, signal)) {
-          loadImageElement(new Image(), source, { signal, onReady, onFailure: dispatchBroken });
-        } else dispatchBroken();
-      },
-    });
+    const loadInitial = (url: string) => {
+      tried.add(url);
+      loadImageElement(new Image(), url, {
+        signal, onReady,
+        onFailure: () => {
+          if (progressive) imageQualityRegistry.forget(source, url);
+          if (!this.liveLoadTarget(container, view, signal)) return;
+          // A remembered candidate may have been evicted; a derived URL
+          // must not make an otherwise usable canonical source broken.
+          const fallback = [initialSrc, source].find(candidate => !tried.has(candidate));
+          if (fallback) loadInitial(fallback);
+          else dispatchBroken();
+        },
+      });
+    };
+    loadInitial(progressive ? imageQualityRegistry.preferred(source, initialSrc) : initialSrc);
   }
 
   /** Same detached loader and DOM lifetime as initial loading. The one
@@ -806,7 +819,8 @@ export class ImageWidget extends WidgetType {
    * a sharper decoded candidate can replace it in a stable layout. */
   private observeQuality(container: HTMLElement, imageButton: HTMLElement, view: EditorView,
     signal: AbortSignal, initial: HTMLImageElement, source: string,
-    prepareImage: (image: HTMLImageElement, ui: ImageUiState) => void): void {
+    prepareImage: (image: HTMLImageElement, ui: ImageUiState) => void,
+    attempted: Set<string>): void {
     let visible = initial;
     const ratio = String(initial.naturalWidth / initial.naturalHeight);
     const preserveRatio = (image: HTMLImageElement) => {
@@ -814,7 +828,6 @@ export class ImageWidget extends WidgetType {
       image.dataset.qualityVariant = 'true';
     };
     preserveRatio(visible);
-    const attempted = new Set<string>();
     let retired = false;
     let loading = false;
     let ready: HTMLImageElement | undefined;
@@ -856,14 +869,17 @@ export class ImageWidget extends WidgetType {
         preserveRatio(next);
         visible.replaceWith(next);
         visible = next;
+        imageQualityRegistry.remember(source, next.src, next.naturalWidth);
       }
       if (loading) return;
       const { width, height } = visible.getBoundingClientRect();
-      const upgrade = unsplashDisplayUpgradeUrl(source, visible.src, {
+      const proposed = unsplashDisplayUpgradeUrl(source, visible.src, {
         naturalWidth: visible.naturalWidth, naturalHeight: visible.naturalHeight,
         width, height, pixelRatio: container.ownerDocument.defaultView?.devicePixelRatio || 1,
       });
-      if (!upgrade || attempted.has(upgrade)) return;
+      if (!proposed) return;
+      const upgrade = imageQualityRegistry.preferred(source, proposed, unsplashDisplayMaxWidth(proposed) ?? Infinity);
+      if (upgrade === visible.src || attempted.has(upgrade)) return;
       attempted.add(upgrade);
       loading = true;
       loadImageElement(new Image(), upgrade, {
@@ -875,7 +891,10 @@ export class ImageWidget extends WidgetType {
           consider();
         },
         // Upgrade failure never enters the document's broken-image state.
-        onFailure: () => { loading = false; },
+        onFailure: () => {
+          loading = false;
+          imageQualityRegistry.forget(source, upgrade);
+        },
       });
     };
     signal.addEventListener('abort', retire, { once: true });

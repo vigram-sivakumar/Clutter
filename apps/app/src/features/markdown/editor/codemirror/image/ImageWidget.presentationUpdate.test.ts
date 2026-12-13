@@ -8,6 +8,7 @@ import { history, undo, redo } from '@codemirror/commands';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageLivePreview } from './imageLivePreview';
+import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
 import { cancelPendingDimensionTransitions, flipDimensionTransition } from '../mediaPresentation/mediaLayoutStyle';
 import { getImageUiState, presentationOnlyEdit, setImageUiState, type ImageDisplayMode } from './imageUiState';
 import { getImagePresentation, computeImagePresentationUpdate } from '../mediaPresentation/mediaPresentationUpdate';
@@ -653,6 +654,7 @@ describe('image load lifetime through presentation updates', () => {
 describe('live Unsplash quality promotion', () => {
   const canonical = 'https://images.unsplash.com/photo-a?ixid=1&w=4800';
   const markdown = '![Photo|fit](' + canonical + ')';
+  afterEach(() => imageQualityRegistry.forget(canonical, imageQualityRegistry.preferred(canonical, '')));
 
   function mountRegular() {
     const view = mountView(markdown, false);
@@ -734,6 +736,26 @@ describe('live Unsplash quality promotion', () => {
       expect(getImg(view)).toBe(capturedProbes[1]);
       expect(view.state.doc.toString()).toBe(markdown);
     } finally { view.destroy(); }
+  });
+
+  it('reopens the same Markdown image at its previously promoted quality', () => {
+    const { view, upgrade } = mountRegular();
+    Object.defineProperties(upgrade, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 } });
+    upgrade.dispatchEvent(new Event('load'));
+    expect(getImg(view)).toBe(upgrade);
+    const sharpSrc = upgrade.src;
+    view.destroy();
+    const start = capturedProbes.length;
+    const reopened = mountView(markdown, false);
+    try {
+      const preferred = capturedProbes[start]!;
+      expect(preferred.src).toBe(sharpSrc);
+      preferred.dispatchEvent(new Event('error'));
+      expect(capturedProbes[start + 1]!.src).toBe(canonical.replace('4800', '1080'));
+      capturedProbes[start + 1]!.dispatchEvent(new Event('load'));
+      expect(getImg(reopened)).toBe(capturedProbes[start + 1]);
+      expect(reopened.state.doc.toString()).toBe(markdown);
+    } finally { reopened.destroy(); vi.restoreAllMocks(); }
   });
 
   it('does not publish a detached candidate after the widget is destroyed', () => {

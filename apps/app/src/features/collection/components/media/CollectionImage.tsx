@@ -1,6 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { useProgressiveImage } from '@shared/image/useProgressiveImage';
-import { unsplashInitialDisplayUrl, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import { unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import './CollectionImage.css';
 
 export interface CollectionImageProps {
@@ -42,7 +42,8 @@ export function CollectionImage({
     });
   }, [source]);
   const { presentation, visibleRef } = useProgressiveImage({
-    scope: source, initialSrc, enabled: progressive, selectUpgrade,
+    scope: JSON.stringify([source, displaySize]), initialSrc, enabled: progressive,
+    qualitySource: progressive ? source : undefined, variantWidth: unsplashDisplayMaxWidth, selectUpgrade,
   });
 
   if (!source || (presentation.status === 'failed' && !presentation.retainedImage)) {
