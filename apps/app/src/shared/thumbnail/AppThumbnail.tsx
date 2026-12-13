@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode } from 'react';
-import { Spinner } from '@components/spinner/Spinner';
+import { Spinner } from '@shared/spinner/Spinner';
 import { thumbnailClassName, thumbnailStyle, type ThumbnailAppearance } from './thumbnailPresentation';
 
 import { useImagePresentation, type ImagePresentation } from '@shared/image/useImagePresentation';

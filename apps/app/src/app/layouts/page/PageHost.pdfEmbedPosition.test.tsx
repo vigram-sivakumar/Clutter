@@ -386,10 +386,11 @@ describe('PageHost: PDF Move handoff', () => {
     await flush();
     const cards = document.querySelectorAll<HTMLElement>('.cm-pdf-embed-container');
     expect(cards).toHaveLength(2);
-    const view = EditorView.findFromDOM(cards[0].closest<HTMLElement>('.cm-editor')!)!;
+    const view = EditorView.findFromDOM(cards[0]!.closest<HTMLElement>('.cm-editor')!)!;
     const before = view.state.doc.toString();
     const open = (index: number) => {
       const card = document.querySelectorAll<HTMLElement>('.cm-pdf-embed-container')[index];
+      if (!card) throw new Error(`Expected PDF embed at index ${index}`);
       if (trigger === 'pointer') {
         fireEvent.contextMenu(card, { clientX: 124, clientY: 96 });
         expect(inSemanticBlockMode(view.state)).toBe(true);

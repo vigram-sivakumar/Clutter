@@ -1,4 +1,4 @@
-import { Spinner } from '@components/spinner/Spinner';
+import { Spinner } from '@shared/spinner/Spinner';
 import type { ReactNode } from 'react';
 import { AppIcon } from '@shared/icon';
 import { CollectionImage } from '@features/collection/components/media/CollectionImage';

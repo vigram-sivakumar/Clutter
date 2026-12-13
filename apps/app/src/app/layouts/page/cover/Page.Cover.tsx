@@ -1,4 +1,4 @@
-import { Spinner } from '@components/spinner/Spinner';
+import { Spinner } from '@shared/spinner/Spinner';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useProgressiveImage } from '@shared/image/useProgressiveImage';
 import { CoverAttribution } from '@components/cover-attribution/CoverAttribution';

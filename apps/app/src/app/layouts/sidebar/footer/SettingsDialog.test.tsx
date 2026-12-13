@@ -57,6 +57,11 @@ function Harness({ vaultFolderName = 'vault', ...rest }: Props) {
 }
 const renderHarness = (props: Props = {}) => render(<Harness {...props} />);
 
+const openSettings = () => {
+  fireEvent.click(document.querySelector('.space-selector') as HTMLElement);
+  fireEvent.click(screen.getByText('Settings'));
+};
+
 describe('Settings dialog: opening a preferred template', () => {
   it('closes the Settings dialog and opens the template', async () => {
     // The Theme setting on the Preferences page reads the system color scheme.
@@ -101,10 +106,6 @@ describe('Settings dialog: Spaces', () => {
     { path: '/a', name: 'Alpha' },
     { path: '/b', name: 'Beta' },
   ];
-  const openSettings = () => {
-    fireEvent.click(document.querySelector('.space-selector') as HTMLElement);
-    fireEvent.click(screen.getByText('Settings'));
-  };
 
   it('lists every Space in a Spaces section above the pages; clicking one opens its page, and does not switch', () => {
     const onSwitch = vi.fn();

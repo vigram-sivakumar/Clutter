@@ -1,4 +1,4 @@
-import { Spinner } from '@components/spinner/Spinner';
+import { Spinner } from '@shared/spinner/Spinner';
 import type { PropertiesControl } from './propertiesControl';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useRef, useState, type ReactNode } from 'react';

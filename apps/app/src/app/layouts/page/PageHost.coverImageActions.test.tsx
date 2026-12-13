@@ -553,7 +553,8 @@ describe('PageHost: cover image — Copy image address and Copy image', () => {
       const [items] = write.mock.calls[0] as [FakeClipboardItem[]];
       expect(Object.keys(items[0]!.items)).toEqual(['image/png']);
       const blob = await items[0]!.items['image/png'];
-      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(PNG);
+      expect(blob).toBeDefined();
+      expect(new Uint8Array(await blob!.arrayBuffer())).toEqual(PNG);
       expect(writeText).not.toHaveBeenCalled();
       if (kind === 'remote') {
         expect(fetchRemoteAsset).toHaveBeenCalledWith(remoteUrl);

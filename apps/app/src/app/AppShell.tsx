@@ -38,7 +38,7 @@ import { AppLayout } from './layouts/app-layout/AppLayout';
 import { useFrontendReady } from './frontendReady';
 import { StartupFrame } from './StartupFrame';
 import { useInitialLoadingFrame } from './useInitialLoadingFrame';
-import { Spinner } from '@components/spinner/Spinner';
+import { Spinner } from '@shared/spinner/Spinner';
 import { GradientGrainy } from '../components/gradient-grainy/GradientGrainy';
 import { scheduleAfterFirstPaint } from './scheduleAfterFirstPaint';
 import { createWindowCloseHandler, QUIT_MENU_EVENT, type UnsavedCloseChoice } from './windowCloseHandler';
