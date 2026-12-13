@@ -21,6 +21,8 @@ class ResizeObserverMock {
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterAll(() => {
@@ -96,6 +98,29 @@ describe.each(LAYOUTS)('AssetsCollectionBody — %s layout', (viewMode) => {
     expect(screen.getByText('house')).toBeInTheDocument();
     expect(screen.getByText('manual')).toBeInTheDocument();
     expect(screen.getByText('floorplan')).toBeInTheDocument();
+  });
+
+  it('flashes only the revealed asset by durable identity without opening or selecting it', () => {
+    const resources = [makeResource({ id: 'first' }), makeResource({ id: 'second' })];
+    const onOpenResource = vi.fn();
+    const onRevealHandled = vi.fn();
+    const revealRequest = { destination: 'assets', resourceId: 'second', folderId: null } as const;
+    const { container } = renderAssets({ resources, viewMode, onOpenResource, revealRequest, onRevealHandled,
+      visible: viewMode === 'card' ? [] : ['name'] });
+    const target = container.querySelector('[data-resource-id="second"]')!;
+    expect(target).toHaveClass('entry-reveal-highlight--visible');
+    expect(container.querySelector('[data-resource-id="first"]')).not.toHaveClass('entry-reveal-highlight');
+    expect(target.getAttribute('aria-selected')).not.toBe('true');
+    expect(onOpenResource).not.toHaveBeenCalled();
+    expect(onRevealHandled).toHaveBeenCalledWith(revealRequest);
+  });
+
+  it('acknowledges an absent target without revealing a different asset', () => {
+    const onRevealHandled = vi.fn();
+    const revealRequest = { destination: 'assets', resourceId: 'missing', folderId: null } as const;
+    const { container } = renderAssets({ resources: [makeResource()], viewMode, revealRequest, onRevealHandled });
+    expect(container.querySelector('.entry-reveal-highlight')).toBeNull();
+    expect(onRevealHandled).toHaveBeenCalledWith(revealRequest);
   });
 
   it('renders correctly with an empty collection', () => {

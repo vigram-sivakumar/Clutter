@@ -19,6 +19,8 @@ import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { Page } from '@core/vault/models/Page';
+import type { Folder } from '@core/vault/models/Folder';
+import { writeShowAssetsInFolders, readShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
 
 /**
  * End-to-end regression coverage for the Expand → PdfOverlay wiring bug:
@@ -158,11 +160,11 @@ function makeResource(overrides: Partial<VaultResource> = {}): VaultResource {
   };
 }
 
-function makeApplication(page: Page, resources: VaultResource[]): Application {
+function makeApplication(page: Page, resources: VaultResource[], folders: Folder[] = []): Application {
   const vault = new Vault(
     ROOT,
     [page],
-    [],
+    folders,
     [],
     [],
     [],
@@ -307,6 +309,71 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     expect(application.workspace.activePageId).toBe(page.id);
     expect(application.vault.getResource(resource.id)).toEqual(resource);
     expect(document.querySelector('.pdf-viewer')).toBeNull();
+  });
+
+  it.each([
+    ['library-root', 'pointer'], ['library-subfolder', 'pointer'],
+    ['library-root', 'viewer'], ['library-subfolder', 'viewer'],
+    ['attachments', 'pointer'], ['attachments', 'viewer'],
+    ['hidden-ordinary', 'pointer'], ['hidden-library-folder', 'pointer'],
+  ] as const)('routes or omits Reveal in Clutter for %s from %s according to real membership', async (location, trigger) => {
+    const folder = (id: string, name: string, parent: Folder | null = null): Folder => ({
+      id, name, path: `${parent?.path ?? ROOT}/${name}`, parentId: parent?.id ?? null,
+      metadata: {
+        defaultTemplateId: null, icon: null, favorite: false, description: '',
+        cover: null, coverHidden: false, coverLayout: 'side', coverPositionAbove: 50,
+        coverPositionSide: 50, status: 'active', archivedAt: null, originalPath: null, originalParentId: null,
+      },
+    });
+    const assets = folder('library', 'Assets');
+    const nested = folder('library-subfolder', 'Documents', assets);
+    const attachments = folder('attachments', 'Attachments');
+    const ordinary = folder('ordinary', 'Projects');
+    const hiddenLibrary = folder('hidden-library', '.Hidden', assets);
+    const parent = location === 'library-root' ? assets : location === 'library-subfolder' ? nested :
+      location === 'attachments' ? attachments : location === 'hidden-library-folder' ? hiddenLibrary : ordinary;
+    const reference = parent.path.slice(ROOT.length + 1) + '/document.pdf';
+    const page = buildNotePage(`![[${reference}]]`);
+    const resource = makeResource({ parentId: parent.id, path: `${parent.path}/document.pdf` });
+    const application = makeApplication(page, [resource], [assets, nested, attachments, ordinary, hiddenLibrary]);
+    const previousPreference = readShowAssetsInFolders();
+    try {
+      if (location === 'hidden-ordinary') writeShowAssetsInFolders(false);
+      await application.pageOperations.open(page.id);
+      render(<AppLayout application={application} />);
+      await flush();
+      const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+      if (trigger === 'viewer') {
+        fireEvent.click(card.querySelector('[aria-label="Expand"]')!);
+        await flush();
+        fireEvent.click(document.querySelector('.pdf-viewer button[aria-label="More actions"]')!);
+      } else fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+      const menu = document.querySelector('[role="menu"]')!;
+      const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      expect(items.some(item => item.textContent === 'Reveal in Finder')).toBe(true);
+      const reveal = items.find(item => item.textContent === 'Reveal in Clutter');
+      if (location === 'attachments' || location === 'hidden-ordinary' || location === 'hidden-library-folder') {
+        expect(reveal).toBeUndefined();
+        expect(application.workspace.activePageId).toBe(page.id);
+      } else {
+        expect(reveal).toBeDefined();
+        fireEvent.click(reveal!);
+        await flush();
+        expect(application.workspace.activeView).toEqual(location === 'library-root'
+          ? { type: 'filtered-view', view: { kind: 'assets' } }
+          : { type: 'folder', id: parent.id });
+        expect(document.querySelector(`.collection__content [data-resource-id="${resource.id}"]`)).toHaveClass('entry-reveal-highlight--visible');
+        expect(document.querySelector('.pdf-viewer')).toBeNull();
+        expect(application.workspace.canNavigateBack).toBe(true);
+        application.navigation.back();
+        await flush();
+        expect(application.workspace.activePageId).toBe(page.id);
+      }
+      expect(application.vault.getResource(resource.id)).toEqual(resource);
+    } finally {
+      cleanup();
+      writeShowAssetsInFolders(previousPreference);
+    }
   });
 
   it('a locked note grants only existing PDF access/export actions in the viewer', async () => {

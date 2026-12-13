@@ -1,9 +1,12 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { captureRovingFocusPosition, hasFocusHandoff, rovingRecoveryCandidates, type RovingFocusPosition } from '@shared/interaction/focusNavigation';
 import { isFocusAvailable } from '@shared/interaction/focusAvailability';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
 import { hasOpenOverlay } from '@components/overlay/hooks/useEscape';
 import type { SystemIcon } from '@shared/icon';
+import type { AssetLibraryReveal } from '@app/layouts/ClutterLocationReveal';
+import { scrollRowIntoView } from '@shared/helpers/scrollRowIntoView';
+import { flashRevealHighlight } from '@shared/helpers/flashRevealHighlight';
 
 import { createNewItem } from './collectionCreate';
 import { renderFolderGrid } from './collectionFolders';
@@ -39,6 +42,8 @@ import type { Asset } from '@core/vault/models/Asset';
 
 export interface AssetsCollectionBodyProps {
   navigationScopeKey?: string;
+  readonly revealRequest?: AssetLibraryReveal | null;
+  readonly onRevealHandled?: (request: AssetLibraryReveal) => void;
   /**
    * The folders inside this Assets page (the subfolders of `Assets/`, or of the folder being viewed),
    * drawn as a folders section at the top. Each is itself an Assets page.
@@ -110,6 +115,8 @@ const DEFAULT_VIEW = resolveCollectionView(ASSETS_COLLECTION);
 
 export function AssetsCollectionBody({
   navigationScopeKey,
+  revealRequest,
+  onRevealHandled,
   folders = [],
   assets: unsorted,
   viewMode = DEFAULT_VIEW.layout,
@@ -135,6 +142,25 @@ export function AssetsCollectionBody({
     : unsorted;
   const selection = useCollectionSelection([...sortedFolders.map((entry) => entry.id), ...assets.map((asset) => asset.id)]);
   const marquee = useMarqueeSelection(selection);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const setBodyRef = useCallback((node: HTMLDivElement | null) => {
+    bodyRef.current = node;
+    marquee.ref(node);
+  }, [marquee.ref]);
+  // The existing F2 identity is present on every layout, independent of
+  // display name, sort order or visible properties. Scroll/flash only;
+  // never activate the item, enter selection mode or open its viewer.
+  useEffect(() => {
+    if (!revealRequest) return;
+    const node = Array.from(bodyRef.current?.querySelectorAll<HTMLElement>('[data-resource-id]') ?? [])
+      .find(item => item.dataset.resourceId === revealRequest.resourceId);
+    if (node) {
+      scrollRowIntoView(node);
+      flashRevealHighlight(node);
+    }
+    // A removed/moved target must not leave a latent request.
+    onRevealHandled?.(revealRequest);
+  }, [revealRequest, onRevealHandled]);
   const selectionMenu = useCollectionSelectionMenu(selection, (id) => {
     const folder = folders.find((entry) => entry.id === id);
     if (folder) {
@@ -289,7 +315,7 @@ export function AssetsCollectionBody({
 
   return (
     <NavigationRows value={navigation.rowProps}>
-    <PageBody className="collection__content" ref={marquee.ref} {...navigation.scopeProps}>
+    <PageBody className="collection__content" ref={setBodyRef} {...navigation.scopeProps}>
       {assets.length === 0 && folders.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} action={onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate, icon: emptyCreateIcon } : undefined} />
       ) : (

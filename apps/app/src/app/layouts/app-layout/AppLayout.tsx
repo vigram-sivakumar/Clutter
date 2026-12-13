@@ -72,7 +72,7 @@ import { resolveTasksTab, type TasksTabValue } from '@features/tasks/page/TasksT
 import type { PersistedTasksViewConfig } from '@core/application/task/TasksViewConfigStore';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
 import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
-import { planTreeReveal } from '@features/notes/sidebar/treeVisibility';
+import { isAssetRevealDestination, resolveClutterLocation, type ClutterLocationReveal } from '../ClutterLocationReveal';
 import { readShowAssetsInFolders, useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
 
 /**
@@ -227,20 +227,36 @@ export function AppLayout({
   // this one state/callback pair serves every navigation source, not just
   // Tasks.
   const [pendingReveal, setPendingReveal] = useState<PendingEditorReveal | null>(null);
-  // Tags, inline embeds and viewers share one sidebar-location request.
-  // Admission uses the real tree membership, not a second path heuristic.
-  const [sidebarReveal, setSidebarReveal] = useState<ClutterRevealTarget | null>(null);
+  // One source-location request with two presentation destinations.
+  // No second selection state or navigation history owner.
+  const [locationReveal, setLocationReveal] = useState<ClutterLocationReveal | null>(null);
   useShowAssetsInFolders(); // menu capabilities follow the live preference
-  const canRevealInClutter = (target: ClutterRevealTarget) => !!planTreeReveal({
-    membershipSelector: application.membershipSelector, showAssets: readShowAssetsInFolders(),
-    folderItemLimit: 0, expandedFolders: [], dragRevealedCaps: [],
-  }, application.vault, application.query, target);
-  function requestSidebarReveal(target: ClutterRevealTarget) {
-    if (!canRevealInClutter(target)) return;
-    if (!isSidebarVisible) toggleSidebar();
-    workspace.setActiveSidebarTab('notes');
-    setSidebarReveal({ ...target });
+  const resolveLocation = (target: ClutterRevealTarget) => resolveClutterLocation(application, target, readShowAssetsInFolders());
+  const canRevealInClutter = (target: ClutterRevealTarget) => resolveLocation(target) !== null;
+  function requestClutterReveal(target: ClutterRevealTarget) {
+    const request = resolveLocation(target);
+    if (!request) return;
+    if (request.destination === 'sidebar') {
+      if (!isSidebarVisible) toggleSidebar();
+      workspace.setActiveSidebarTab('notes');
+      setLocationReveal(request);
+    } else {
+      // Normal navigation records Back history and flushes outgoing edits.
+      if (!isAssetRevealDestination(request, workspace.activeView)) {
+        if (request.folderId === null) application.navigation.openAssets();
+        else void application.folderOperations.open(request.folderId).catch(error => {
+          setLocationReveal(current => current === request ? null : current);
+          toast.fail('Couldn’t reveal this file', error);
+        });
+      }
+      setLocationReveal(request);
+    }
   }
+  useEffect(() => {
+    if (locationReveal?.destination === 'assets' && !isAssetRevealDestination(locationReveal, workspace.activeView)) {
+      setLocationReveal(current => current === locationReveal ? null : current);
+    }
+  }, [locationReveal, workspace.activeView]);
 
   const { revealResourceInFinder, copyResourcePath, downloadResourceById } =
     createResourceLocationActions(application.vault, toast);
@@ -568,10 +584,10 @@ export function AppLayout({
               onOpenResource={openVaultResourceOverlay}
               tasksViewConfig={tasksViewConfig}
               onRequestReveal={setPendingReveal}
-              sidebarReveal={sidebarReveal}
+              sidebarReveal={locationReveal?.destination === 'sidebar' ? locationReveal.target : null}
               canRevealInClutter={canRevealInClutter}
-              onRequestSidebarReveal={requestSidebarReveal}
-              onSidebarRevealHandled={target => setSidebarReveal(current => current === target ? null : current)}
+              onRequestSidebarReveal={requestClutterReveal}
+              onSidebarRevealHandled={target => setLocationReveal(current => current?.destination === 'sidebar' && current.target === target ? null : current)}
               onOpenSearch={openSearch}
               updateVersion={updateVersion}
               onRestartUpdate={onRestartUpdate}
@@ -606,7 +622,9 @@ export function AppLayout({
           pendingReveal={pendingReveal}
           onRequestReveal={setPendingReveal}
           canRevealInClutter={canRevealInClutter}
-          onRequestSidebarReveal={requestSidebarReveal}
+          onRequestClutterReveal={requestClutterReveal}
+          assetLibraryReveal={locationReveal?.destination === 'assets' ? locationReveal : null}
+          onAssetLibraryRevealHandled={request => setLocationReveal(current => current === request ? null : current)}
           onRevealHandled={() => setPendingReveal(null)}
         />
         </ImageFileActionsProvider>
@@ -677,7 +695,7 @@ export function AppLayout({
         } : undefined}
         onRevealResourceInFinder={revealResourceInFinder}
         onRevealResourceInClutter={(openImage?.actionsEnabled || openImage?.safeActionsEnabled) && openImage.image.resourceId && canRevealInClutter({ kind: 'resource', id: openImage.image.resourceId })
-          ? id => { closeResourceOverlay(); requestSidebarReveal({ kind: 'resource', id }); } : undefined}
+          ? id => { closeResourceOverlay(); requestClutterReveal({ kind: 'resource', id }); } : undefined}
         onCopyResourcePath={copyResourcePath}
         onDownloadResource={downloadResourceById}
         onRestoreResource={
@@ -769,7 +787,7 @@ export function AppLayout({
           openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? revealResourceInFinder : undefined
         }
         onRevealResourceInClutter={(openPdf?.actionsEnabled || openPdf?.safeActionsEnabled) && canRevealInClutter({ kind: 'resource', id: openPdf.resource.id })
-          ? id => { closeResourceOverlay(); requestSidebarReveal({ kind: 'resource', id }); } : undefined}
+          ? id => { closeResourceOverlay(); requestClutterReveal({ kind: 'resource', id }); } : undefined}
         onCopyResourcePath={
           openPdf?.actionsEnabled || openPdf?.safeActionsEnabled ? copyResourcePath : undefined
         }

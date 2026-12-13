@@ -149,6 +149,7 @@ import { waitForImage } from '@shared/helpers/waitForImage';
 import { unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
 import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import { isAssetRevealDestination, type AssetLibraryReveal } from '@app/layouts/ClutterLocationReveal';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
 import { createLocationActions } from '@features/notes/helpers/createLocationActions';
 import { openTaskWithReveal } from '@features/tasks/helpers/openTaskWithReveal';
@@ -363,7 +364,9 @@ interface PageHostProps {
    */
   readonly onRequestReveal: (reveal: PendingEditorReveal) => void;
   readonly canRevealInClutter?: (target: ClutterRevealTarget) => boolean;
-  readonly onRequestSidebarReveal?: (target: ClutterRevealTarget) => void;
+  readonly onRequestClutterReveal?: (target: ClutterRevealTarget) => void;
+  readonly assetLibraryReveal?: AssetLibraryReveal | null;
+  readonly onAssetLibraryRevealHandled?: (request: AssetLibraryReveal) => void;
   readonly onRevealHandled: () => void;
 }
 
@@ -445,7 +448,9 @@ export function PageHost({
   pendingReveal,
   onRequestReveal,
   canRevealInClutter,
-  onRequestSidebarReveal,
+  onRequestClutterReveal,
+  assetLibraryReveal,
+  onAssetLibraryRevealHandled,
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
@@ -1252,6 +1257,8 @@ export function PageHost({
   }) => (
     <AssetsCollectionBody
       navigationScopeKey={collectionViewKey}
+      revealRequest={assetLibraryReveal && isAssetRevealDestination(assetLibraryReveal, workspace.activeView) ? assetLibraryReveal : null}
+      onRevealHandled={onAssetLibraryRevealHandled}
       assets={props.assets}
       folders={props.folders}
       viewMode={collectionView.layout}
@@ -3443,7 +3450,7 @@ export function PageHost({
                 onRevealResourceInFinder={revealResourceInFinder}
                 onRevealPageInFinder={revealPageInFinder}
                 canRevealInClutter={canRevealInClutter}
-                onRevealInClutter={onRequestSidebarReveal}
+                onRevealInClutter={onRequestClutterReveal}
                 onCopyResourcePath={copyResourcePath}
                 resourceMoveDestinations={buildMoveDestinationItems(
                   application.membershipSelector,
@@ -3812,7 +3819,7 @@ export function PageHost({
                 }
                 onRevealPageInFinder={isPageReadOnly ? undefined : revealPageInFinder}
                 canRevealInClutter={canRevealInClutter}
-                onRevealInClutter={isPageReadOnly ? undefined : onRequestSidebarReveal}
+                onRevealInClutter={isPageReadOnly ? undefined : onRequestClutterReveal}
                 onCopyResourcePath={
                   isPageReadOnly ? undefined : copyResourcePath
                 }
