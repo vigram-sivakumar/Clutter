@@ -120,9 +120,7 @@ async function renderTagPage(definitions: Record<string, TagMetadataEntry>) {
 
 // The top bar's More actions — the title section has its own (Emoji/Cover/…).
 const topBarMoreActions = () =>
-  [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="More actions"]')].find(
-    (button) => !button.closest('.page-header-controls')
-  );
+  document.querySelector<HTMLButtonElement>('.topbar button[aria-label="More actions"]') ?? undefined;
 const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
 const confirmation = () => document.querySelector<HTMLElement>('.confirmation');
 const openDeleteConfirmation = async () => {

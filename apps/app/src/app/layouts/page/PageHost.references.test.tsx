@@ -418,9 +418,7 @@ describe('PageHost: Show references automatically', () => {
 
   /** The page top bar's More actions (the title section has one of its own too). */
   const topBarMenuButton = () =>
-    Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-label="More actions"]')).find(
-      (button) => !button.closest('.page-header-controls')
-    )!;
+    document.querySelector<HTMLButtonElement>('.topbar button[aria-label="More actions"]')!;
   const openTopBarMenu = () => fireEvent.click(topBarMenuButton());
   const noteWithReference = () => makeApplication([note('Some text'), source('See [[Note]] for details.')]);
   const dailyNoteWithReference = () => {

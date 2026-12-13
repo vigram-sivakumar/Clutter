@@ -137,11 +137,16 @@ describe('MissingSpaceDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('gives the focus to the safe action, so Enter never removes the space', () => {
-    renderDialog();
-    expect(
-      screen.getByRole('button', { name: 'Change location' })
-    ).toHaveFocus();
+  it('opens neutrally and Enter runs the safe action, never removing the space', () => {
+    const { onChangeLocation, onRemove, onClose } = renderDialog();
+    const surface = screen.getByRole('dialog', { name: 'Space not found' });
+    expect(surface).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Change location' })).toHaveAttribute('data-overlay-default-action');
+    expect(screen.getByRole('button', { name: 'Remove space' })).not.toHaveAttribute('data-overlay-default-action');
+    fireEvent.keyDown(surface, { key: 'Enter' });
+    expect(onChangeLocation).toHaveBeenCalledTimes(1);
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('dismisses with Escape, through onClose only', () => {

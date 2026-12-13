@@ -139,7 +139,7 @@ async function renderNote(pageId: string): Promise<Application> {
 
 /** Topbar More actions → the "Move to…" row: the shared Move to picker must open. */
 async function chooseMoveTo(): Promise<void> {
-  fireEvent.click(document.querySelector<HTMLElement>('button[aria-label="More actions"]')!);
+  fireEvent.click(document.querySelector<HTMLElement>('.topbar button[aria-label="More actions"]')!);
   await flush();
   const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.trim() === 'Move to…');
   expect(item, 'the Move to… row is offered').toBeDefined();

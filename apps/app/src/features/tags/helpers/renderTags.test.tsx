@@ -1169,7 +1169,7 @@ describe('renderTags', () => {
       expect(page).toEqual(snapshot);
     });
 
-    it('a context entry offers no note-action menu — navigation/reveal only', () => {
+    it('a context entry offers only line reveal, never note-action commands', () => {
       const tagExpansionStore = { isExpanded: () => true, toggleExpanded: noop } as unknown as TagExpansionStore;
       const markdown = 'We need to improve the #design system before release.';
       const page = fakePage({
@@ -1190,8 +1190,13 @@ describe('renderTags', () => {
         </>
       );
 
-      expect(screen.queryByRole('button', { name: /more/i })).toBeNull();
+      const text = screen.getByText(markdown, { selector: '.tag-context-entry__text' });
+      const row = text.closest('.entry')!;
+      const trigger = row.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+      expect(trigger).not.toBeNull();
       expect(screen.queryByRole('menuitem')).toBeNull();
+      fireEvent.click(trigger!);
+      expect(screen.getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual(['Show in note']);
     });
   });
 

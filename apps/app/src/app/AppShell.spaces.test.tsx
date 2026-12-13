@@ -3810,7 +3810,8 @@ describe('AppShell: switching Spaces', () => {
       tauri.openDialog.mockResolvedValueOnce(null);
       await act(async () => void fireEvent.keyDown(surface, { key: 'Enter' }));
       expect(tauri.openDialog).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('dialog', { name: 'Space not found' })).toBeInTheDocument();
+      // Cancelling the native picker closes the warning, without forgetting the Space.
+      expect(screen.queryByRole('dialog', { name: 'Space not found' })).toBeNull();
       expect(SAVED()).toBe(before);
       expect(screen.getByTestId('open-root')).toHaveTextContent('/web-dev-vault');
     });

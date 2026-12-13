@@ -89,7 +89,7 @@ async function renderDraft(options: { title?: string; body?: string } = {}) {
   return { application, id, create, pageExists };
 }
 
-const titleMenuButton = () => document.querySelector<HTMLElement>('button[aria-label="More actions"]')!;
+const titleMenuButton = () => document.querySelector<HTMLElement>('.page-header-controls button[aria-label="More actions"]')!;
 const menuItems = () => Array.from(document.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent);
 const clickMenuItem = (label: string) =>
   fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((item) => item.textContent === label)!);

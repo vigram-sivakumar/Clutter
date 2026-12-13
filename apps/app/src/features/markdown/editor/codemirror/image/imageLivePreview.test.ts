@@ -970,10 +970,9 @@ describe('Image accessibility', () => {
     expect(button.tagName).toBe('BUTTON');
     expect(button.type).toBe('button');
     expect(button.disabled).toBe(false);
-    // No explicit tabindex="-1" (or any tabindex at all) — a native
-    // <button> is keyboard-focusable by default; adding one would only
-    // ever be needed to *remove* it from tab order, never to add it.
-    expect(button.getAttribute('tabindex')).toBeNull();
+    // The root editor is the sole application Tab stop. The native widget
+    // still accepts pointer and explicit activation without sequential admission.
+    expect(button.tabIndex).toBe(-1);
   });
 
   it('Enter (as a real browser would produce via native button activation) opens the overlay', () => {

@@ -142,8 +142,8 @@ const editFor = (title: string) =>
     'button[aria-label="Edit task"]'
   )!;
 const dateFor = (title: string) =>
-  rowOf(title).querySelector<HTMLButtonElement>(
-    'button[aria-label="Set due date"], button[aria-label="Change due date"]'
+  rowOf(title).closest('.collection-entry')!.querySelector<HTMLButtonElement>(
+    'button.task-row__due, button[aria-label="Set due date"], button[aria-label="Change due date"]'
   )!;
 // Scoped to the picker: the sidebar's own calendar has day buttons too.
 const pickDay = (day: string) =>
@@ -154,7 +154,7 @@ const pickDay = (day: string) =>
   );
 const dateButtons = () => [
   ...document.querySelectorAll<HTMLButtonElement>(
-    'button[aria-label="Set due date"], button[aria-label="Change due date"]'
+    'button.task-row__due, button[aria-label="Set due date"], button[aria-label="Change due date"]'
   ),
 ];
 const titleField = () =>
@@ -195,7 +195,7 @@ describe('PageHost: Edit task from the Task Collection', () => {
 
     expect(editButtons()).toHaveLength(2);
     expect(dateButtons()).toHaveLength(2);
-    // Both actions sit in one actions div, the body's (title + description's) sibling inside the entry's main row.
+    // Edit stays beside the title; a dated task's date action is trailing metadata.
     const actions = editFor('Collect the bill').closest(
       '.collection-entry__actions'
     )!;
@@ -205,7 +205,11 @@ describe('PageHost: Edit task from the Task Collection', () => {
     );
     expect(
       [...actions.children].map((child) => child.getAttribute('aria-label'))
-    ).toEqual(['Edit task', 'Change due date']);
+    ).toEqual(['Edit task']);
+    const trailing = actions.closest('.collection-entry')!.querySelector('.collection-entry__trailing')!;
+    expect(trailing.firstElementChild).toBe(dateFor('Collect the bill'));
+    expect(dateFor('Collect the bill')).toHaveTextContent('@');
+    expect(trailing.lastElementChild).toHaveAttribute('role', 'link');
   });
 
   it('Edit opens the New task dialog in edit mode, prepopulated with that task', async () => {
@@ -367,7 +371,7 @@ describe('PageHost: Task Inbox collection', () => {
     const body = document.querySelector('.collection__content')!;
     expect(body).toHaveTextContent('Captured');
     expect(body).not.toHaveTextContent('Elsewhere');
-    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(document.querySelector('.page__content [role="tablist"]')).toBeNull();
     expect(body.closest('.page__content')).not.toBeNull();
     expect(document.querySelector('.collection__bottom-spacer')).toBeNull();
     fireEvent.click(rowOf('Captured'));

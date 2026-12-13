@@ -24,7 +24,7 @@ describe('window drag regions', () => {
     expect(sidepanel.indexOf('<TauriDragStrip />')).toBeGreaterThan(-1);
     expect(sidepanel.indexOf('<TauriDragStrip />')).toBeLessThan(sidepanel.indexOf('<Sidebar'));
 
-    const page = layout.slice(layout.indexOf('<main className="app-layout__page">'));
+    const page = layout.slice(layout.search(/<main\b[^>]*className="app-layout__page"/));
     expect(page.indexOf('<TauriDragStrip />')).toBeGreaterThan(-1);
     expect(page.indexOf('<TauriDragStrip />')).toBeLessThan(page.indexOf('<PageHost'));
   });

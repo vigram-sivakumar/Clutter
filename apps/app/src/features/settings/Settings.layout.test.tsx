@@ -117,7 +117,11 @@ describe('Settings → About', () => {
     const group = screen.getByText('Legal', { selector: '.settings-group__title' }).closest('.settings-group')!;
     const links = within(group as HTMLElement).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual(['Software license', 'Privacy policy', 'Third-party licenses']);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([LEGAL_LINKS.softwareLicense, LEGAL_LINKS.privacyPolicy, LEGAL_LINKS.thirdPartyLicenses]);
+    expect(links.map((link) => link.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON']);
+    for (const link of links) {
+      expect(link).toHaveClass('button--link');
+      expect(link.tabIndex).toBe(0);
+    }
     expect(openExternalUrl).not.toHaveBeenCalled();
     links.forEach((link) => fireEvent.click(link));
     expect(openExternalUrl.mock.calls).toEqual([[LEGAL_LINKS.softwareLicense], [LEGAL_LINKS.privacyPolicy], [LEGAL_LINKS.thirdPartyLicenses]]);

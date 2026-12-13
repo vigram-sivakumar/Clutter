@@ -245,7 +245,7 @@ describe('the hover appearance is the item\'s own :hover rule, not a second one'
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
     const css = readFileSync(join(__dirname, '..', '..', '..', '..', file), 'utf8');
-    expect(css).toContain(`${selector}:is(:hover, [data-context-menu-open='true'])`);
+    expect(css).toContain(`${selector}:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard']) :where([data-collection-navigation-row]):focus, [data-context-menu-open='true'])`);
   });
 });
 

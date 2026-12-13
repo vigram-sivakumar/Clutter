@@ -278,7 +278,9 @@ describe('MoveDestinationPicker', () => {
     }
     render(<EscapeHarness />);
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const input = screen.getByPlaceholderText('Search folders');
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: 'Escape' });
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });

@@ -729,7 +729,7 @@ describe('shared interaction surface contract', () => {
     expect(tabs).toMatch(/\.tabs--ghost \.tab--active\s*\{[^}]*background:\s*var\(--surface-selected\)/);
     expect(tabs).not.toMatch(/\.tabs--ghost \.tab--active:hover\s*\{/);
     expect(entry).toContain(".entry-interactive:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus)");
-    expect(buttons).toMatch(/\.button:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*background:\s*var\(--surface-hover\)/);
+    expect(buttons).toMatch(/\.button:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\),\s*\.button:not\(:disabled\):where\(\.button--ghost\.button--default:not\(\.button--link\)\[aria-haspopup='menu'\]\)\[aria-expanded='true'\]\s*\{[^}]*background:\s*var\(--surface-hover\)/);
     expect(buttons).toMatch(/\.button\.button--active:not\(:disabled\):is\(:hover, :focus-visible, :where\(html\[data-overlay-input='keyboard'\] \.overlay\) :focus\)\s*\{[^}]*background:\s*var\(--surface-selected\)/);
     expect(read('components/switch/Switch.css')).toMatch(/\.switch\s*\{[^}]*background:\s*var\(--surface-tertiary\)/);
     expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
