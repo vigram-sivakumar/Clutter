@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 
 export interface MoveDestinationTrigger {
@@ -32,6 +32,9 @@ export function useMoveDestinationTrigger(
 ): MoveDestinationTrigger {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // Revoking a destination grant retires the opening, not just its rendered picker.
+  const granted = moveDestinations !== undefined;
+  useLayoutEffect(() => { if (!granted) setOpen(false); }, [granted]);
 
   function handleSelect(id: string, fallback: (id: string) => void) {
     if (id === 'move-to' && moveDestinations !== undefined) {

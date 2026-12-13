@@ -272,7 +272,7 @@ describe('PdfViewer — ready state', () => {
         onRevealResourceInFinder={vi.fn()}
         onCopyResourcePath={vi.fn()}
         onMoveResource={vi.fn()}
-        resourceMoveDestinations={[]}
+        resourceMoveDestinations={[{ id: 'folder-1', title: 'Projects', level: 0, parentId: null }]}
       />
     );
     await act(async () => {
@@ -291,6 +291,14 @@ describe('PdfViewer — ready state', () => {
 
     fireEvent.click(screen.getByText('Move to archive'));
     expect(onArchiveResource).toHaveBeenCalledWith('resource-1');
+  });
+
+  it('does not offer Move with an empty destination list and no Create capability', async () => {
+    render(<PdfViewer url="app:///vault/contract.pdf" title="contract.pdf" resourceId="resource-1"
+      resourceMoveDestinations={[]} onMoveResource={vi.fn()} onDownloadResource={vi.fn()} />);
+    await act(async () => { pendingDocResolve!(makeFakeDoc(1)); await Promise.resolve(); });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Download']);
   });
 
   it('a Download-only viewer offers only Download, and dispatches the live resource identity', async () => {

@@ -38,19 +38,33 @@ export function buildAssetMenuHandlers(
   };
 }
 
-/** PDF inline and viewer actions share both canonical definitions and capability admission.
- * No menu entry can outlive the operation grant; groups are derived after filtering.
- * Other asset surfaces retain their existing profiles. */
-export function buildPdfAssetActionMenu(actions: AssetMenuActions, options: { canMove: boolean; archived?: boolean }) {
+/** Local media surfaces share capability admission before the canonical
+ * registry derives wording, availability, order and dividers. Archived
+ * images keep their explicitly granted export; archived PDFs do not. */
+export function buildLocalMediaAssetActionMenu(actions: AssetMenuActions, options: {
+  assetKind: 'image' | 'pdf';
+  canMove: boolean;
+  archived?: boolean;
+  safeOnly?: boolean;
+  canSetAsCover?: boolean;
+  canCopyImage?: boolean;
+}) {
   const ids: (string | false | undefined)[] = options.archived
-    ? [actions.onRestoreResource && 'restore', actions.onDeleteResource && 'delete']
-    : [options.canMove && 'move-to', actions.onRevealResourceInClutter && 'reveal-in-clutter', actions.onRevealResourceInFinder && 'reveal-in-finder',
+    ? [options.assetKind === 'image' && actions.onDownloadResource !== undefined && 'download',
+        actions.onRestoreResource && !options.safeOnly && 'restore',
+        actions.onDeleteResource && !options.safeOnly && 'delete']
+    : [!options.safeOnly && options.canMove && 'move-to',
+        !options.safeOnly && options.canSetAsCover && 'set-as-cover-image',
+        options.canCopyImage && 'copy-image',
+        actions.onRevealResourceInClutter && 'reveal-in-clutter',
+        actions.onRevealResourceInFinder && 'reveal-in-finder',
         actions.onCopyResourcePath && 'copy-path', actions.onDownloadResource && 'download',
-        actions.onArchiveResource && 'archive'];
+        !options.safeOnly && !!actions.onArchiveResource && 'archive'];
   const executable = ids.filter((id): id is string => typeof id === 'string');
   return buildMenuFromDefinitions(RESOURCE_ACTIONS.asset.filter(definition => executable.includes(definition.id)), {
-    assetKind: 'pdf', status: options.archived && actions.onRestoreResource ? 'archived' : 'active',
+    assetKind: options.assetKind, status: options.archived && actions.onRestoreResource ? 'archived' : 'active',
     isEffectivelyArchived: options.archived, isDeletable: options.archived,
     canMove: options.canMove, executable,
+    setAsCoverImage: options.canSetAsCover ? 'enabled' : undefined,
   }, 'overlay', 'asset');
 }

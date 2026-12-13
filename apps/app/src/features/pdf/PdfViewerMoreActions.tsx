@@ -5,7 +5,7 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
-import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildLocalMediaAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 import { buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 
@@ -62,12 +62,14 @@ export function PdfViewerMoreActions({
   onDeleteResource,
 }: PdfViewerMoreActionsProps) {
   const actions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource };
-  const admittedItems: OverflowMenuItemConfig[] = buildPdfAssetActionMenu(actions, {
-    archived, canMove: resourceMoveDestinations !== undefined && onMoveResource !== undefined,
+  const canMove = !archived && !!onMoveResource && resourceMoveDestinations !== undefined &&
+    (resourceMoveDestinations.length > 0 || !!onCreateFolder);
+  const admittedItems: OverflowMenuItemConfig[] = buildLocalMediaAssetActionMenu(actions, {
+    assetKind: 'pdf', archived, canMove,
   });
   const menuItems = archived ? admittedItems : buildMediaActionMenu(admittedItems);
   const [open, setOpen] = useState(false);
-  const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
+  const moveTrigger = useMoveDestinationTrigger(canMove ? resourceMoveDestinations : undefined);
 
   function handleSelect(id: string) {
     moveTrigger.handleSelect(id, (id) =>
@@ -97,7 +99,7 @@ export function PdfViewerMoreActions({
         // aria-label of its own.
         buttonProps={{ 'aria-label': 'More actions' }}
       />
-      {resourceMoveDestinations !== undefined && (
+      {canMove && resourceMoveDestinations !== undefined && (
         <MoveDestinationPicker
           anchorRef={moveTrigger.triggerRef}
           open={moveTrigger.open}

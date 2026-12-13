@@ -43,6 +43,14 @@ const externalImage: ImageOverlayImage = {
   // No resourceId — nothing in the vault backs this URL.
 };
 
+const localFileActions = () => ({
+  onRevealResourceInFinder: vi.fn(),
+  onCopyResourcePath: vi.fn(),
+  onDownloadResource: vi.fn(),
+  onMoveResource: vi.fn(),
+  resourceMoveDestinations: [{ id: 'folder-1', title: 'Projects', level: 0, parentId: null }],
+});
+
 describe('ImageOverlay', () => {
   it('suspends background editor input while an image without actions is open and releases it on close', () => {
     const handler = vi.fn();
@@ -96,12 +104,41 @@ describe('ImageOverlay', () => {
   });
 
   describe('More Actions control', () => {
-    it('is present for an image that resolves to a local VaultResource', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+    it('is present for a local VaultResource with a granted operation', () => {
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
       expect(
         screen.getByRole('button', { name: 'More actions' })
       ).toBeInTheDocument();
+    });
+
+    it('omits an empty local menu and does not offer ungranted actions', () => {
+      const onDownloadResource = vi.fn();
+      const view = render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+      view.rerender(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={onDownloadResource} />);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Download']);
+      fireEvent.click(screen.getByText('Download'));
+      expect(onDownloadResource).toHaveBeenCalledExactlyOnceWith('resource-1');
+    });
+
+    it('retires the Move picker when capability is revoked, without reopening it on regrant', async () => {
+      let finish!: (id: string) => void;
+      const onCreateFolder = vi.fn(() => new Promise<string>(resolve => { finish = resolve; }));
+      const actions = localFileActions();
+      const props = { image: localImage, onClose: vi.fn() };
+      const view = render(<ImageOverlay {...props} {...actions} onCreateFolder={onCreateFolder} />);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      fireEvent.click(screen.getByText('Move to…'));
+      fireEvent.change(screen.getByPlaceholderText('Search folders'), { target: { value: 'Marketing' } });
+      fireEvent.click(document.getElementById('picker-list-create')!);
+      expect(onCreateFolder).toHaveBeenCalledExactlyOnceWith('Marketing');
+      view.rerender(<ImageOverlay {...props} {...actions} safeOnly onCreateFolder={onCreateFolder} />);
+      view.rerender(<ImageOverlay {...props} {...actions} onCreateFolder={onCreateFolder} />);
+      await act(async () => { finish('folder-new'); });
+      expect(actions.onMoveResource).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog', { name: 'Move to' })).toBeNull();
     });
 
     it('is absent for an external URL with no matching VaultResource — never an empty/disabled menu instead', () => {
@@ -113,7 +150,7 @@ describe('ImageOverlay', () => {
     });
 
     it('is visible immediately, with no hover needed', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
       const button = screen.getByRole('button', { name: 'More actions' });
       // No opacity/visibility gating class the way the inline widget's own
@@ -123,7 +160,7 @@ describe('ImageOverlay', () => {
     });
 
     it('has no Edit Source button — only More Actions', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
       expect(
         screen.queryByRole('button', { name: /edit source/i })
@@ -134,7 +171,7 @@ describe('ImageOverlay', () => {
     });
 
     it('exposes file actions directly, with Move and Archive separated', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} onArchiveResource={vi.fn()} />);
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} {...localFileActions()} onArchiveResource={vi.fn()} />);
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
@@ -150,7 +187,7 @@ describe('ImageOverlay', () => {
     });
 
     it('the control remains visible once the menu is open', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
       const button = screen.getByRole('button', { name: 'More actions' });
       fireEvent.click(button);
@@ -191,7 +228,7 @@ describe('ImageOverlay', () => {
     });
 
     it('omits archive when no archive capability is supplied (including embed viewers)', () => {
-      render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+      render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       expect(screen.queryByText('Move to archive')).not.toBeInTheDocument();
       expect(screen.getByText('Download')).toBeInTheDocument();
@@ -241,6 +278,7 @@ describe('ImageOverlay', () => {
         <ImageOverlay
           image={localImage}
           onClose={vi.fn()}
+          {...localFileActions()}
           onCopyResourcePath={onCopyResourcePath}
         />
       );
@@ -329,7 +367,7 @@ describe('ImageOverlay', () => {
 
     describe('Set as cover image', () => {
       it('is omitted from the menu when onSetCoverImage is not supplied — capability-gated, same as the inline ImageOptionsMenu', () => {
-        render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+        render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
         fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
@@ -341,6 +379,7 @@ describe('ImageOverlay', () => {
           <ImageOverlay
             image={localImage}
             onClose={vi.fn()}
+            {...localFileActions()}
             onSetCoverImage={vi.fn()}
             onCopyImage={vi.fn()}
             onArchiveResource={vi.fn()}
@@ -381,7 +420,7 @@ describe('ImageOverlay', () => {
 
     describe('top-right-of-viewport positioning', () => {
       it('keeps viewport controls inside the modal surface but outside the animated image content', () => {
-        render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+        render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
         const dialog = screen.getByRole('dialog', { name: 'Hero image' });
         const button = screen.getByRole('button', { name: 'More actions' });
         const controls = button.closest('.image-overlay__controls-viewport');
@@ -405,7 +444,7 @@ describe('ImageOverlay', () => {
       });
 
       it('includes More actions in modal Tab navigation and prevents background focus', () => {
-        render(<><button>Background</button><ImageOverlay image={localImage} onClose={vi.fn()} /></>);
+        render(<><button>Background</button><ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} /></>);
         const dialog = screen.getByRole('dialog', { name: 'Hero image' });
         const action = screen.getByRole('button', { name: 'More actions' });
         dialog.focus();
@@ -424,7 +463,7 @@ describe('ImageOverlay', () => {
 
     describe('own semantic class — independent from the inline Markdown-media control', () => {
       it('the trigger is a real Button (design-system chrome), not the inline widget\'s .cm-media-control', () => {
-        render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+        render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
         const button = screen.getByRole('button', { name: 'More actions' });
         expect(button.classList.contains('button')).toBe(true);
@@ -434,7 +473,7 @@ describe('ImageOverlay', () => {
       });
 
       it('the button gets no persistent open-state class while the menu is open — no isActive, no .cm-media-control--active (2026-09-11 canonical-behavior pass: no More-actions trigger anywhere in the app keeps a background while open)', () => {
-        render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+        render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
         const button = screen.getByRole('button', { name: 'More actions' });
         fireEvent.click(button);
@@ -444,7 +483,7 @@ describe('ImageOverlay', () => {
       });
 
       it('wrapped in its own .image-overlay__control positioning class, never .cm-media-controls', () => {
-        render(<ImageOverlay image={localImage} onClose={vi.fn()} />);
+        render(<ImageOverlay image={localImage} onClose={vi.fn()} onDownloadResource={vi.fn()} />);
 
         const button = screen.getByRole('button', { name: 'More actions' });
         expect(button.closest('.image-overlay__control.button-group--raised')).not.toBeNull();
@@ -544,7 +583,7 @@ describe('ImageOverlay — remote image actions', () => {
   });
 
   it('a vault image keeps the resource menu — not the remote one — even with remote actions supplied', () => {
-    render(<ImageOverlay image={localImage} onClose={vi.fn()} remoteImageActions={remoteActions()} />);
+    render(<ImageOverlay image={localImage} onClose={vi.fn()} onRevealResourceInFinder={vi.fn()} remoteImageActions={remoteActions()} />);
 
     expect(screen.getAllByRole('button', { name: 'More actions' })).toHaveLength(1);
     openMenu();

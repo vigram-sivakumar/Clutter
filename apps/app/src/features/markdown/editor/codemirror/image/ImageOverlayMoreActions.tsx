@@ -11,7 +11,7 @@ import { AppIcon } from '@shared/icon';
 import { buildMenuFromDefinitions, buildResourceActionMenu, buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import '@components/button/ButtonGroup.css';
 import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
-import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildLocalMediaAssetActionMenu, type AssetMenuActions } from '@features/notes/helpers/buildAssetMenuHandlers';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
@@ -69,30 +69,31 @@ export interface ImageOverlayMoreActionsProps {
 export function buildImageAssetMenu({
   remote,
   archived = false,
-  canRestore = false,
+  actions = {},
+  canMove = false,
   canSetAsCover,
   canCopyImage = false,
-  canRevealInClutter = false,
   safeOnly = false,
 }: {
   remote: boolean;
   archived?: boolean;
-  /** Restore is offered only where a restore handler is (a file archived by itself); one that is
-   *  archived because its folder is — no record of its own — can only be deleted. */
-  canRestore?: boolean;
+  actions?: AssetMenuActions;
+  canMove?: boolean;
   canSetAsCover: boolean;
   canCopyImage?: boolean;
-  canRevealInClutter?: boolean;
   safeOnly?: boolean;
 }): OverflowMenuItemConfig[] {
+  if (!remote) return buildLocalMediaAssetActionMenu(actions, {
+    assetKind: 'image', archived, canMove, canSetAsCover, canCopyImage, safeOnly,
+  });
   const context = {
       assetKind: 'image',
-      isRemote: remote,
-      status: archived && canRestore ? 'archived' : 'active',
+      isRemote: true,
+      status: 'active',
       isEffectivelyArchived: archived,
       isDeletable: archived,
-      setAsCoverImage: canSetAsCover ? 'enabled' : remote ? 'disabled' : undefined,
-      executable: archived ? [] : [...(canCopyImage ? ['copy-image'] : []), ...(canRevealInClutter && !remote ? ['reveal-in-clutter'] : [])],
+      setAsCoverImage: canSetAsCover ? 'enabled' : 'disabled',
+      executable: !archived && canCopyImage ? ['copy-image'] : [],
     } as const;
   // Location is the canonical non-mutating access/export group. Preserve
   // URL/file availability and derive dividers after admission.
@@ -163,25 +164,22 @@ export function ImageOverlayMoreActions({
   onRestoreResource,
   onDeleteResource,
 }: ImageOverlayMoreActionsProps) {
+  const actions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource };
+  const canMove = !remote && !archived && !safeOnly && !!onMoveResource &&
+    resourceMoveDestinations !== undefined && (resourceMoveDestinations.length > 0 || !!onCreateFolder);
   const admittedItems: OverflowMenuItemConfig[] = buildImageAssetMenu({
-    remote: Boolean(remote),
-    archived,
-    canRestore: Boolean(onRestoreResource),
+    remote: Boolean(remote), archived, actions, canMove,
     canSetAsCover: Boolean(onSetCoverImage),
     canCopyImage: Boolean(onCopyImage),
-    canRevealInClutter: Boolean(onRevealResourceInClutter),
     safeOnly,
   });
-  const menuItems = archived ? admittedItems : buildMediaActionMenu(
-    admittedItems.filter(item => item.id !== 'archive' || !!onArchiveResource),
-  );
+  const menuItems = archived ? admittedItems : buildMediaActionMenu(admittedItems);
   const [open, setOpen] = useState(false);
-  const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
+  const moveTrigger = useMoveDestinationTrigger(canMove ? resourceMoveDestinations : undefined);
   const suppressReturnFocusRef = useRef(false);
 
   function handleSelect(id: string) {
-    if (id === 'archive' && !onArchiveResource) return;
-    if (safeOnly && !admittedItems.some(item => !item.disabled && (item.id === id || item.submenu?.some(leaf => leaf.id === id)))) return;
+    if (!admittedItems.some(item => !item.disabled && (item.id === id || item.submenu?.some(leaf => leaf.id === id)))) return;
     moveTrigger.handleSelect(id, (id) => {
       if (id === 'copy-image') {
         onCopyImage?.();
@@ -190,13 +188,12 @@ export function ImageOverlayMoreActions({
       } else if (remote) {
         buildRemoteImageMenuHandlers(remote)[id]?.();
       } else if (resourceId !== undefined) {
-        buildAssetMenuHandlers(
-          { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource },
-          resourceId
-        )[id]?.();
+        buildAssetMenuHandlers(actions, resourceId)[id]?.();
       }
     });
   }
+
+  if (!menuItems.length) return null;
 
   return (
     <div className="image-overlay__control button-group--raised">
@@ -232,7 +229,7 @@ export function ImageOverlayMoreActions({
           suppressReturnFocusRef={suppressReturnFocusRef}
         />
       </Overlay>
-      {resourceId !== undefined && resourceMoveDestinations !== undefined && (
+      {canMove && resourceId !== undefined && resourceMoveDestinations !== undefined && (
         <MoveDestinationPicker
           anchorRef={moveTrigger.triggerRef}
           open={moveTrigger.open}

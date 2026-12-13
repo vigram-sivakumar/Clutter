@@ -6,7 +6,7 @@ import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 import { buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
-import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildLocalMediaAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
 import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
@@ -104,7 +104,7 @@ export function PdfEmbedMoreActions({
   const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
   const canMove = onMove !== undefined;
   const resourceActions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
-  const menuItems = buildMediaActionMenu(buildPdfAssetActionMenu(resourceActions, { canMove }), {
+  const menuItems = buildMediaActionMenu(buildLocalMediaAssetActionMenu(resourceActions, { assetKind: 'pdf', canMove }), {
     presentation: positionItems,
     editSource: onEditSource && editSourceLabel ? editSourceAction(editSourceLabel) : undefined,
     remove: onRemoveEmbed ? REMOVE_BLOCK_ACTION : undefined,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from './buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildLocalMediaAssetActionMenu } from './buildAssetMenuHandlers';
 
 describe('buildAssetMenuHandlers', () => {
   it('dispatches each action to the matching operation for that asset', () => {
@@ -48,27 +48,45 @@ describe('buildAssetMenuHandlers', () => {
   });
 });
 
-describe('shared PDF file action menu', () => {
-  const labels = (items: ReturnType<typeof buildPdfAssetActionMenu>) => items.map(item => item.id);
+describe('shared local media file action menu', () => {
+  const labels = (items: ReturnType<typeof buildLocalMediaAssetActionMenu>) => items.map(item => item.id);
   it('builds the canonical resource group order only from supplied capabilities', () => {
     const actions = { onDownloadResource: vi.fn(), onArchiveResource: vi.fn(), onRevealResourceInFinder: vi.fn(), onCopyResourcePath: vi.fn() };
-    const menu = buildPdfAssetActionMenu(actions, { canMove: true });
+    const menu = buildLocalMediaAssetActionMenu(actions, { assetKind: 'pdf', canMove: true });
     expect(labels(menu)).toEqual(['move-to', 'reveal-in-finder', 'copy-path', 'download', 'archive']);
     expect(menu.filter(item => item.separatorBefore).map(item => item.id)).toEqual(['reveal-in-finder', 'archive']);
-    expect(labels(buildPdfAssetActionMenu({ onDownloadResource: actions.onDownloadResource }, { canMove: false }))).toEqual(['download']);
-    expect(buildPdfAssetActionMenu({}, { canMove: false })).toEqual([]);
+    expect(labels(buildLocalMediaAssetActionMenu({ onDownloadResource: actions.onDownloadResource }, { assetKind: 'pdf', canMove: false }))).toEqual(['download']);
+    expect(buildLocalMediaAssetActionMenu({}, { assetKind: 'pdf', canMove: false })).toEqual([]);
   });
   it('projects and dispatches the shared local Reveal action only with its capability', () => {
     const onRevealResourceInClutter = vi.fn();
     const actions = { onRevealResourceInClutter, onRevealResourceInFinder: vi.fn() };
-    expect(labels(buildPdfAssetActionMenu(actions, { canMove: false }))).toEqual(['reveal-in-clutter', 'reveal-in-finder']);
+    expect(labels(buildLocalMediaAssetActionMenu(actions, { assetKind: 'pdf', canMove: false }))).toEqual(['reveal-in-clutter', 'reveal-in-finder']);
     buildAssetMenuHandlers(actions, 'resource-pdf')['reveal-in-clutter']?.();
     expect(onRevealResourceInClutter).toHaveBeenCalledWith('resource-pdf');
-    expect(labels(buildPdfAssetActionMenu(actions, { canMove: false, archived: true }))).toEqual([]);
+    expect(labels(buildLocalMediaAssetActionMenu(actions, { assetKind: 'pdf', canMove: false, archived: true }))).toEqual([]);
   });
   it('never widens an archived PDF grant into export or active-file actions', () => {
     const actions = { onDownloadResource: vi.fn(), onArchiveResource: vi.fn(), onRestoreResource: vi.fn(), onDeleteResource: vi.fn() };
-    expect(labels(buildPdfAssetActionMenu(actions, { archived: true, canMove: true }))).toEqual(['restore', 'delete']);
-    expect(labels(buildPdfAssetActionMenu({ onDeleteResource: vi.fn() }, { archived: true, canMove: false }))).toEqual(['delete']);
+    expect(labels(buildLocalMediaAssetActionMenu(actions, { assetKind: 'pdf', archived: true, canMove: true }))).toEqual(['restore', 'delete']);
+    expect(labels(buildLocalMediaAssetActionMenu({ onDeleteResource: vi.fn() }, { assetKind: 'pdf', archived: true, canMove: false }))).toEqual(['delete']);
+  });
+});
+
+describe('local image capability admission', () => {
+  it('hides ungranted operations and preserves the image-specific actions', () => {
+    const actions = { onDownloadResource: vi.fn(), onCopyResourcePath: vi.fn() };
+    const options = { assetKind: 'image', canMove: false } as const;
+    expect(buildLocalMediaAssetActionMenu({}, options)).toEqual([]);
+    expect(buildLocalMediaAssetActionMenu(actions, options).map(item => item.id)).toEqual(['copy-path', 'download']);
+    expect(buildLocalMediaAssetActionMenu(actions, { ...options, canSetAsCover: true, canCopyImage: true }).map(item => item.id))
+      .toEqual(['set-as-cover-image', 'copy-path', 'copy-image', 'download']);
+  });
+  it('does not widen a safe-only or archived image grant', () => {
+    const actions = { onArchiveResource: vi.fn(), onDownloadResource: vi.fn(), onRestoreResource: vi.fn(), onDeleteResource: vi.fn() };
+    const options = { assetKind: 'image', canMove: true, canSetAsCover: true, canCopyImage: true } as const;
+    expect(buildLocalMediaAssetActionMenu(actions, { ...options, safeOnly: true }).map(item => item.id)).toEqual(['copy-image', 'download']);
+    expect(buildLocalMediaAssetActionMenu(actions, { ...options, archived: true }).map(item => item.id)).toEqual(['download', 'restore', 'delete']);
+    expect(buildLocalMediaAssetActionMenu({}, { ...options, archived: true })).toEqual([]);
   });
 });
