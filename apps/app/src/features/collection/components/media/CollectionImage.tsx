@@ -13,6 +13,8 @@ export interface CollectionImageProps {
   /** Default empty: the image is decorative. */
   readonly alt?: string;
   readonly className?: string;
+  /** Fixed compact thumbnails need only the smallest provider variant. */
+  readonly displaySize?: 'regular' | 'thumb';
 }
 
 /**
@@ -27,10 +29,11 @@ export function CollectionImage({
   fallback,
   alt = '',
   className,
+  displaySize = 'regular',
 }: CollectionImageProps) {
   const source = src ?? '';
-  const initialSrc = unsplashInitialDisplayUrl(source);
-  const progressive = initialSrc !== source;
+  const initialSrc = unsplashInitialDisplayUrl(source, displaySize);
+  const progressive = displaySize === 'regular' && initialSrc !== source;
   const selectUpgrade = useCallback((image: HTMLImageElement, current: string) => {
     const rect = image.getBoundingClientRect();
     return unsplashDisplayUpgradeUrl(source, current, {

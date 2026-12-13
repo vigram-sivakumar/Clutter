@@ -101,3 +101,5 @@ Pending user selections project delayed feedback after 300 ms from that same adm
 ### Collection display variants (13 December 2026)
 
 The shared CollectionImage renderer now uses the same display-only regular/quality policy as PageCover for eligible Unsplash sources, without changing the persisted reference or credit. Its first request remains lazy; subsequent necessary quality candidates decode in the existing layout slot, with the prior image retained on upgrade failure. Ordinary URLs and local asset transports retain their direct image layout and fallback behaviour. Card banner height remains 96px; cover previews outside cached body rasters are live images. The snapshot raster's own capture, decode, skeleton and visibility contracts are unchanged.
+
+Owner approved compact list/table cover thumbnails use the 200px Unsplash thumb variant, capped by the canonical width, without quality upgrades or extra geometry. Larger card and floating note preview covers retain the 1080px initial policy. Local-only Assets library contract (ADR-079) is unchanged; URL-based library assets are deferred.

@@ -67,10 +67,15 @@ function resizeVariant(variant: { url: URL; width: number }, width: number): str
   return variant.url.toString();
 }
 
-export function unsplashInitialDisplayUrl(source: string): string {
+/** Fixed compact cover cells use the provider's thumb width, never a
+ * full-size download or a resize observer. Preserve the canonical URL. */
+export const UNSPLASH_THUMB_WIDTH = 200;
+
+export function unsplashInitialDisplayUrl(source: string, size: 'regular' | 'thumb' = 'regular'): string {
   const variant = widthVariant(source);
-  return variant && variant.width > UNSPLASH_REGULAR_WIDTH
-    ? resizeVariant(variant, UNSPLASH_REGULAR_WIDTH) : source;
+  const width = size === 'thumb' ? UNSPLASH_THUMB_WIDTH : UNSPLASH_REGULAR_WIDTH;
+  return variant && variant.width > width
+    ? resizeVariant(variant, width) : source;
 }
 
 /** Choose only the next useful tier, not every intermediate tier. The

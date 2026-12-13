@@ -25,6 +25,7 @@ export function toNoteCoverImage(
   const image = (
     <CollectionImage
       src={url}
+      displaySize="thumb"
       positionY={positionAbove}
       alt={attributionLabel}
       fallback={<AppIcon className="note-cover-image__empty" icon="plus" />}

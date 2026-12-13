@@ -147,6 +147,16 @@ describe('Unsplash display-only resolution policy', () => {
     expect(unsplashInitialDisplayUrl(canonical.replace('4800', '400'))).toBe(canonical.replace('4800', '400'));
   });
 
+  it('uses the compact thumb variant only when requested and never enlarges a smaller canonical source', () => {
+    expect(unsplashInitialDisplayUrl(canonical, 'thumb')).toBe(canonical.replace('4800', '200'));
+    expect(unsplashInitialDisplayUrl(regular, 'thumb')).toBe(regular.replace('1080', '200'));
+    const smaller = canonical.replace('4800', '100');
+    expect(unsplashInitialDisplayUrl(smaller, 'thumb')).toBe(smaller);
+    for (const source of [canonical + '&s=sig', canonical + '&h=200', canonical + '&w=100', 'https://example.com/a?w=4800', 'asset://localhost/a.png']) {
+      expect(unsplashInitialDisplayUrl(source, 'thumb')).toBe(source);
+    }
+  });
+
   it('selects a sufficient tier only when needed, including cover cropping', () => {
     expect(unsplashDisplayUpgradeUrl(canonical, regular, geometry)).toBe(canonical.replace('4800', '2400'));
     expect(unsplashDisplayUpgradeUrl(canonical, regular, { ...geometry, width: 300, height: 100 })).toBeNull();

@@ -140,3 +140,18 @@ describe('CollectionImage progressive presentation', () => {
     expect(screen.queryByText('Fallback')).toBeNull();
   });
 });
+
+describe('compact cover thumbnail', () => {
+  it('uses a single 200px lazy candidate and never starts a larger request', async () => {
+    const { container } = render(<CollectionImage src="https://images.unsplash.com/photo-a?ixid=1&w=4800" displaySize="thumb" />);
+    const node = image(container);
+    expect(node).toHaveAttribute('src', 'https://images.unsplash.com/photo-a?ixid=1&w=200');
+    expect(node).toHaveAttribute('loading', 'lazy');
+    Object.defineProperties(node, { naturalWidth: { value: 200 }, naturalHeight: { value: 200 } });
+    vi.spyOn(node, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, width: 1700, height: 900, top: 0, left: 0, right: 1700, bottom: 900, toJSON: () => ({}) });
+    await act(async () => { fireEvent.load(node); });
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(image(container)).toBe(node);
+    expect(container.querySelector('[data-quality-pending]')).toBeNull();
+  });
+});
