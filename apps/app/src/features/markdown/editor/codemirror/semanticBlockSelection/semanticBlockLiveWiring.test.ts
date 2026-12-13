@@ -2120,7 +2120,7 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 
-  it.each(media)('Escape closes explicit source editing for %s before selecting blocks', async atom => {
+  it.each(media)('Escape conceals explicit source and selects the same %s block atomically', atom => {
     const doc = 'Before\n' + atom + '\nAfter';
     const view = mount(doc, false, true, document.body, {
       resolvePageEmbed: () => path => path === 'Other Note'
@@ -2135,15 +2135,26 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(toggleMediaSource(view, widget)).toBe(true);
     expect(getImageUiState(view.state, from, to).revealed).toBe(true);
     view.dispatch({ selection: { anchor: from + 3 } });
+    const transitions: Transaction[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      transitions.push(...update.transactions.filter(tr => tr.isUserEvent('select.semanticBlock')));
+    })) });
     expect(press(view, 'Escape')).toBe(true);
-    expect(getImageUiState(view.state, from, to).revealed).toBe(false);
+    expect(transitions).toHaveLength(1);
+    expect(getImageUiState(transitions[0]!.state, from, to).revealed).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(to);
+    expect(view.hasFocus).toBe(true);
+    expect(press(view, 'Escape')).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(false);
-    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(view.hasFocus).toBe(false);
+    expect(getImageUiState(view.state, from, to).revealed).toBe(false);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('Escape hides an edited embed without reverting its source or adding an undo event', async () => {
+  it('Escape selects an edited embed without reverting its source or adding an undo event', () => {
     const atom = '![[Missing]]', doc = 'Before\n' + atom + '\nAfter';
     const view = mount(doc);
     const from = 'Before\n'.length, to = from + atom.length;
@@ -2156,9 +2167,10 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(edited).not.toBe(doc);
     expect(depth).toBe(1);
     expect(press(view, 'Escape')).toBe(true);
-    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
     expect(getImageUiState(view.state, from, to).revealed).toBe(false);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(to);
     expect(view.state.doc.toString()).toBe(edited);
     expect(undoDepth(view.state)).toBe(depth);
   });

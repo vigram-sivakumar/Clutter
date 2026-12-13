@@ -1,6 +1,6 @@
 import { EditorSelection, type StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { getImageUiState, setImageUiState, presentationOnlyEdit, revealedMediaSourceAtSelection, type ImageUiState } from '../image/imageUiState';
+import { getImageUiState, setImageUiState, presentationOnlyEdit } from '../image/imageUiState';
 import { setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceBlockEdit';
 import { findMediaNodeEndingAt, type MediaPresentationChange } from './mediaPresentationUpdate';
@@ -26,19 +26,7 @@ export function toggleMediaSource(view: EditorView, anchor: HTMLElement | null):
   if (view.state.readOnly || !view.state.facet(EditorView.editable) || view.composing) return false;
   const source = liveMediaActionSource(view, anchor);
   if (!source) return false;
-  return setMediaSourceRevealed(view, source, getImageUiState(view.state, source.from, source.to));
-}
-
-/** Escape closes an explicitly revealed source without a DOM/menu anchor.
- * The root's existing Escape owner admits focus/completion/overlay state;
- * this operation uses the same effect as the menu and no document change. */
-export function dismissRevealedMediaSource(view: EditorView): boolean {
-  if (view.state.readOnly || !view.state.facet(EditorView.editable) || view.composing) return false;
-  const source = revealedMediaSourceAtSelection(view.state);
-  return source ? setMediaSourceRevealed(view, source, source.ui) : false;
-}
-
-function setMediaSourceRevealed(view: EditorView, source: { from: number; to: number }, ui: ImageUiState): boolean {
+  const ui = getImageUiState(view.state, source.from, source.to);
   const revealing = !ui.revealed;
   view.dispatch({
     effects: [

@@ -1,10 +1,11 @@
-import { StateField, Transaction, type EditorState } from '@codemirror/state';
+import { StateField, Transaction, type EditorState, type StateEffect } from '@codemirror/state';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { focusEditorIfNeeded } from '../editorFocus';
 import { findVerticalScrollOwner, scrollViewportBounds, selectedCellRevealDelta } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
+import { revealedMediaSourceAtSelection, setImageUiState } from '../image/imageUiState';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { ensureSyntaxTree } from '@codemirror/language';
@@ -31,14 +32,15 @@ export function inSemanticBlockMode(state: EditorState): boolean {
  * explicitly requests reveal through CM6's existing scroll owner. */
 type SemanticSelectionScroll = 'preserve' | 'reveal';
 
-export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scroll: SemanticSelectionScroll = 'preserve', recordSelectionHistory = true): boolean {
+export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scroll: SemanticSelectionScroll = 'preserve', recordSelectionHistory = true,
+  effects: readonly StateEffect<unknown>[] = []): boolean {
   if (!selection || view.state.field(semanticBlockMode, false) === undefined || view.composing) return false;
   // Let the existing table/token selection filters inspect the exact
   // proposed selection before publishing it. Never enter semantic
   // mode with a different selection than the requested block span.
   const tr = view.state.update({
     selection,
-    effects: setSemanticBlockMode.of(true),
+    effects: [...effects, setSemanticBlockMode.of(true)],
     userEvent: 'select.semanticBlock',
     annotations: recordSelectionHistory && !view.state.readOnly ? undefined : Transaction.addToHistory.of(false),
     // Standalone CM6 surfaces retain their native scroll owner.
@@ -78,12 +80,26 @@ function revealSemanticHead(view: EditorView): void {
   });
 }
 
-/** Explicit Escape entry starts from one caret. Pointer promotion has
- * its own transaction admission when a native range touches a rendered atom. */
+/** Escape enters the active canonical block from one caret, or from
+ * a single selection inside an explicitly revealed media source.
+ * Conceal and select in the same admitted transaction; no transient
+ * ordinary caret on concealed bytes and no separate dismissal command. */
 export function enterSemanticBlockMode(view: EditorView): boolean {
-  const { ranges, main } = view.state.selection;
+  const state = view.state;
+  const { ranges, main } = state.selection;
+  const source = !state.readOnly && state.facet(EditorView.editable)
+    ? revealedMediaSourceAtSelection(state) : null;
+  if (source) {
+    const atom = atomicBlockForSource(state, source);
+    // An incomplete construct or a mixed inline image has no canonical
+    // media block of its own. Use ordinary Escape's active source unit.
+    const position = atom?.from ?? main.head;
+    return applySemanticSelection(view, semanticBlockSpan(state, position, position), 'reveal', true, [
+      setImageUiState.of({ pos: source.from, to: source.to, state: { ...source.ui, revealed: false } }),
+    ]);
+  }
   return ranges.length === 1 && main.empty &&
-    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head), 'reveal');
+    applySemanticSelection(view, semanticBlockSpan(state, main.head, main.head), 'reveal');
 }
 
 /** Fixed anchor for Shift navigation; ordinary navigation selects the
