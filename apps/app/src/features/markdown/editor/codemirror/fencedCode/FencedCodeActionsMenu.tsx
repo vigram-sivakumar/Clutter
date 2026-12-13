@@ -10,6 +10,7 @@ import { Search } from '@components/search/Search';
 import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
 import { useMenuContext } from '@components/menu/Menu.context';
+import { REMOVE_BLOCK_ACTION } from '../blockActionItems';
 
 import { fencedCodeLanguageDescriptions } from './fencedCodeLanguages';
 
@@ -228,15 +229,15 @@ export function FencedCodeActionsMenu({
             </MenuItem>
             <div className="menu__divider" role="separator" />
             <MenuItem
-              variant="danger"
-              leading={<AppIcon icon="trash" />}
+              variant={REMOVE_BLOCK_ACTION.variant}
+              leading={<AppIcon icon={REMOVE_BLOCK_ACTION.icon} />}
               onClick={(event) => {
                 event.stopPropagation();
                 onRemove?.();
                 onClose();
               }}
             >
-              Remove
+              {REMOVE_BLOCK_ACTION.label}
             </MenuItem>
           </>
         ) : (

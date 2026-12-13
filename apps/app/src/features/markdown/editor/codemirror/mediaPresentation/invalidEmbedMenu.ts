@@ -5,6 +5,7 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { attachMediaContextMenu } from './mediaContextMenu';
 import { liveMediaActionSource } from './mediaPresentationCommit';
 import { focusEditorIfNeeded } from '../editorFocus';
+import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION } from '../blockActionItems';
 
 /** Renderer-supplied capabilities. Recovery, source editing and removal
  * remain with their existing occurrence owners. The menu is only a trigger. */
@@ -40,8 +41,8 @@ export function bindInvalidEmbedMenu(view: EditorView, container: HTMLElement, t
     if (actions.onRetry) entries.push({ item: { id: 'retry', label: 'Retry', icon: 'refresh' }, run: actions.onRetry });
     if (actions.onCreate && (actions.canCreate?.() ?? true)) entries.push({ item: { id: 'create-note', label: 'Create note', icon: 'plus' }, run: actions.onCreate });
     entries.push({ item: { id: 'edit-source', label: actions.editLabel, icon: 'edit' }, run: actions.onEdit });
-    if (actions.onConvert) entries.push({ item: { id: 'turn-into-wikilink', label: 'Turn into WikiLink', icon: 'link' }, run: actions.onConvert });
-    entries.push({ item: { id: 'remove-embed', label: 'Remove', icon: 'trash', variant: 'danger', separatorBefore: true }, run: actions.onRemove });
+    if (actions.onConvert) entries.push({ item: CONVERT_NOTE_EMBED_ACTION, run: actions.onConvert });
+    entries.push({ item: { ...REMOVE_BLOCK_ACTION, separatorBefore: entries.length > 0 }, run: actions.onRemove });
     opener({ anchor: trigger, point, items: entries.map(entry => entry.item), select: id => {
       const current = liveMediaActionSource(view, trigger);
       if (!available() || !current || current.widget !== source.widget ||

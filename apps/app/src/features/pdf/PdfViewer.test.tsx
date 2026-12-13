@@ -269,6 +269,10 @@ describe('PdfViewer — ready state', () => {
         title="contract.pdf"
         resourceId="resource-1"
         onArchiveResource={onArchiveResource}
+        onRevealResourceInFinder={vi.fn()}
+        onCopyResourcePath={vi.fn()}
+        onMoveResource={vi.fn()}
+        resourceMoveDestinations={[]}
       />
     );
     await act(async () => {
@@ -287,6 +291,19 @@ describe('PdfViewer — ready state', () => {
 
     fireEvent.click(screen.getByText('Move to archive'));
     expect(onArchiveResource).toHaveBeenCalledWith('resource-1');
+  });
+
+  it('a Download-only viewer offers only Download, and dispatches the live resource identity', async () => {
+    const onDownloadResource = vi.fn();
+    render(<PdfViewer url="app:///vault/contract.pdf" title="contract.pdf" resourceId="resource-1"
+      onDownloadResource={onDownloadResource} />);
+    await act(async () => { pendingDocResolve!(makeFakeDoc(1)); await Promise.resolve(); });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Download']);
+    fireEvent.click(screen.getByText('Download'));
+    expect(onDownloadResource).toHaveBeenCalledTimes(1);
+    expect(onDownloadResource).toHaveBeenCalledWith('resource-1');
+    expect(screen.queryByText('Download')).not.toBeInTheDocument();
   });
 
   it('destroys the loading task on unmount', async () => {

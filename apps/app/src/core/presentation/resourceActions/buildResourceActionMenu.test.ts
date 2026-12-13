@@ -317,8 +317,13 @@ describe('asset menu', () => {
     expect(dividedIds(menu)).toEqual(['archive']);
     expect(ids(asset({ assetKind: 'pdf', canMove: true }, 'overlay'))).toContain('move-to');
   });
-  it('a pdf has no Download', () => {
+  it('PDF Download is capability-gated and shares the canonical image label, icon and location group', () => {
     expect(ids(asset({ assetKind: 'pdf' }))).toEqual(['rename', 'move-to', 'reveal-in-finder', 'copy-path', 'archive']);
+    const menu = asset({ assetKind: 'pdf', executable: ['download'] }, 'overlay');
+    expect(ids(menu)).toEqual(['move-to', 'reveal-in-finder', 'copy-path', 'download', 'archive']);
+    expect(menu.find(item => item.id === 'download')).toEqual(
+      asset({ assetKind: 'image' }, 'overlay').find(item => item.id === 'download')
+    );
   });
 
   it('Copy path offers From vault, Full path, As Markdown, in that order', () => {

@@ -10,8 +10,8 @@ import { useMoveDestinationTrigger } from '@components/move-destination-picker/u
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { REMOVE_BLOCK_ACTION } from '../blockActionItems';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 export type PdfEmbedMoreActionsAnchor = BlockMenuAnchor;
@@ -35,11 +35,10 @@ export interface PdfEmbedMoreActionsProps {
   /** Persists a new alignment into this embed's own Markdown (`![[doc.pdf|…,center]]`) — never touches the PDF file. */
   readonly onSelectAlignment?: (alignment: MediaAlignment) => void;
   /**
-   * Resource-level but non-mutating (a plain file copy, same as the
-   * Sidebar's own Download) — unlike `onRemoveEmbed`, this does touch the
+   * Resource-level but non-mutating (the existing original-file export) —
+   * unlike `onRemoveEmbed`, this reads the
    * resource, just never destructively. Absent omits the Download item
-   * entirely, matching the canonical asset actions' existing
-   * PDF-has-no-Download-yet default until a caller opts in.
+   * entirely, matching the canonical PDF action's explicit export capability.
    */
   readonly onDownloadResource?: () => void;
   readonly onArchiveResource?: (resourceId: string) => void;
@@ -58,8 +57,8 @@ export interface PdfEmbedMoreActionsProps {
 
 /**
  * The inline Markdown PDF embed's own floating "More actions" control.
- * Two kinds of item share this one menu, in this order — Download, Move
- * to…, Reveal in Finder, Copy path ›, Archive, ── divider ──, Remove —
+ * Position is followed by the canonical PDF resource actions (Move to…,
+ * Reveal in Finder, Copy path, Download, Archive), then occurrence Remove —
  * with a real visual divider (`OverflowMenuItemConfig.separatorBefore`,
  * `Menu.css`'s `.menu__divider`) between them, not merely an ordering
  * convention:
@@ -110,10 +109,8 @@ export function PdfEmbedMoreActions({
   // actions, then Remove. Titled and highlighted like the image embed's menu.
   const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
   const canMove = resourceMoveDestinations !== undefined && onMoveResource !== undefined;
-  const resourceItems: OverflowMenuItemConfig[] = [
-    ...(onDownloadResource ? [{ id: 'download', label: 'Download', icon: 'download' as const }] : []),
-    ...buildResourceActionMenu('asset', { assetKind: 'pdf', status: 'active', canMove }, 'overlay'),
-  ];
+  const resourceActions = { onArchiveResource, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
+  const resourceItems = buildPdfAssetActionMenu(resourceActions, { canMove });
   const menuItems: OverflowMenuItemConfig[] = [
     ...positionItems,
     ...resourceItems.map((item, index) =>
@@ -124,7 +121,7 @@ export function PdfEmbedMoreActions({
     // by `separatorBefore`, not merely by ordering. See
     // `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive
     // product rule this separation enforces.
-    { id: 'remove-embed', label: 'Remove', icon: 'trash', separatorBefore: true, variant: 'danger' },
+    ...(onRemoveEmbed ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: positionItems.length + resourceItems.length > 0 }] : []),
   ];
   // The picker has its own existing open state. Capture only the data that
   // would otherwise disappear when OverflowMenuBody closes the parent.
@@ -180,16 +177,7 @@ export function PdfEmbedMoreActions({
       return;
     }
     moveTrigger.handleSelect(id, (id) =>
-      buildAssetMenuHandlers(
-        {
-          onArchiveResource,
-          onRevealResourceInFinder,
-          onCopyResourcePath,
-          // This embed's own Download item (the canonical asset menu has none for a PDF yet).
-          onDownloadResource: onDownloadResource ? () => onDownloadResource() : undefined,
-        },
-        resourceId
-      )[id]?.()
+      buildAssetMenuHandlers(resourceActions, resourceId)[id]?.()
     );
   }
 

@@ -518,9 +518,11 @@ export const MarkdownEditor = forwardRef<
   };
 
   const handleDownloadPdfResource = () => {
-    if (!pdfMenu) {
-      return;
-    }
+    const view = viewRef.current;
+    if (!pdfMenu || !view || view.state.readOnly || view.composing) return;
+    const source = liveMediaActionSource(view, pdfMenu.anchor.current);
+    if (!source || source.kind !== 'Embed' || !source.widget.matches('.cm-pdf-embed-container') ||
+        source.from !== pdfMenu.pos || source.to !== pdfMenu.to) return;
     onDownloadPdfResource?.(pdfMenu.resourceId);
   };
 

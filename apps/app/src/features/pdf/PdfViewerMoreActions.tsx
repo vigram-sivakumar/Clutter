@@ -5,13 +5,13 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 export interface PdfViewerMoreActionsProps {
   readonly resourceId: string;
   readonly onArchiveResource?: (resourceId: string) => void;
+  readonly onDownloadResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
@@ -48,6 +48,7 @@ export interface PdfViewerMoreActionsProps {
 export function PdfViewerMoreActions({
   resourceId,
   onArchiveResource,
+  onDownloadResource,
   onRevealResourceInFinder,
   onCopyResourcePath,
   resourceMoveDestinations,
@@ -57,27 +58,23 @@ export function PdfViewerMoreActions({
   onRestoreResource,
   onDeleteResource,
 }: PdfViewerMoreActionsProps) {
-  const menuItems: OverflowMenuItemConfig[] = buildResourceActionMenu(
-    'asset',
-    {
-      assetKind: 'pdf',
-      status: archived && onRestoreResource ? 'archived' : 'active',
-      isEffectivelyArchived: archived,
-      isDeletable: archived,
-    },
-    'overlay'
-  );
+  const actions = { onArchiveResource, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource, onRestoreResource, onDeleteResource };
+  const menuItems: OverflowMenuItemConfig[] = buildPdfAssetActionMenu(actions, {
+    archived, canMove: resourceMoveDestinations !== undefined && onMoveResource !== undefined,
+  });
   const [open, setOpen] = useState(false);
   const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
 
   function handleSelect(id: string) {
     moveTrigger.handleSelect(id, (id) =>
       buildAssetMenuHandlers(
-        { onArchiveResource, onRevealResourceInFinder, onCopyResourcePath, onRestoreResource, onDeleteResource },
+        actions,
         resourceId
       )[id]?.()
     );
   }
+
+  if (!menuItems.length) return null;
 
   return (
     <>

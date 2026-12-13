@@ -35,6 +35,7 @@ export interface PdfViewerProps {
    */
   readonly resourceId?: string;
   readonly onArchiveResource?: (resourceId: string) => void;
+  readonly onDownloadResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
@@ -65,8 +66,8 @@ export interface PdfViewerProps {
  * `TextLayerBuilder`, kept aligned with the canvas at every scale) — not a
  * flattened bitmap.
  * No search UI yet (the underlying text layer this would search is in
- * place, just no find bar), no annotations, thumbnails, printing, or
- * download — see the
+ * place, just no find bar), no annotations, thumbnails or printing. File
+ * export uses the existing resource action when supplied — see the
  * project's PDF research report for why those are later-phase work.
  *
  * No explicit Close control — same as `ImageOverlay`, closing is Escape/
@@ -80,6 +81,7 @@ export function PdfViewer({
   title,
   resourceId,
   onArchiveResource,
+  onDownloadResource,
   onRevealResourceInFinder,
   onCopyResourcePath,
   resourceMoveDestinations,
@@ -255,6 +257,7 @@ export function PdfViewer({
 
           {resourceId &&
             (onArchiveResource ||
+              onDownloadResource ||
               onRevealResourceInFinder ||
               onCopyResourcePath ||
               onMoveResource ||
@@ -263,6 +266,7 @@ export function PdfViewer({
               <PdfViewerMoreActions
                 resourceId={resourceId}
                 onArchiveResource={onArchiveResource}
+                onDownloadResource={onDownloadResource}
                 onRevealResourceInFinder={onRevealResourceInFinder}
                 onCopyResourcePath={onCopyResourcePath}
                 resourceMoveDestinations={resourceMoveDestinations}

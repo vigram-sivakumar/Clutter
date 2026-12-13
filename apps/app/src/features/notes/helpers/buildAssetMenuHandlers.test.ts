@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { buildAssetMenuHandlers } from './buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from './buildAssetMenuHandlers';
 
 describe('buildAssetMenuHandlers', () => {
   it('dispatches each action to the matching operation for that asset', () => {
@@ -45,5 +45,22 @@ describe('buildAssetMenuHandlers', () => {
         }
       }
     }
+  });
+});
+
+describe('shared PDF file action menu', () => {
+  const labels = (items: ReturnType<typeof buildPdfAssetActionMenu>) => items.map(item => item.id);
+  it('builds the canonical resource group order only from supplied capabilities', () => {
+    const actions = { onDownloadResource: vi.fn(), onArchiveResource: vi.fn(), onRevealResourceInFinder: vi.fn(), onCopyResourcePath: vi.fn() };
+    const menu = buildPdfAssetActionMenu(actions, { canMove: true });
+    expect(labels(menu)).toEqual(['move-to', 'reveal-in-finder', 'copy-path', 'download', 'archive']);
+    expect(menu.filter(item => item.separatorBefore).map(item => item.id)).toEqual(['reveal-in-finder', 'archive']);
+    expect(labels(buildPdfAssetActionMenu({ onDownloadResource: actions.onDownloadResource }, { canMove: false }))).toEqual(['download']);
+    expect(buildPdfAssetActionMenu({}, { canMove: false })).toEqual([]);
+  });
+  it('never widens an archived PDF grant into export or active-file actions', () => {
+    const actions = { onDownloadResource: vi.fn(), onArchiveResource: vi.fn(), onRestoreResource: vi.fn(), onDeleteResource: vi.fn() };
+    expect(labels(buildPdfAssetActionMenu(actions, { archived: true, canMove: true }))).toEqual(['restore', 'delete']);
+    expect(labels(buildPdfAssetActionMenu({ onDeleteResource: vi.fn() }, { archived: true, canMove: false }))).toEqual(['delete']);
   });
 });

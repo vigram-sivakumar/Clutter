@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -85,7 +86,7 @@ beforeEach(() => {
 });
 
 describe('PDF embed "More actions" — Remove/Download/Archive separation', () => {
-  it('lists Position first, then Download, Move to…, Reveal in Finder, Copy path, Archive, then Remove last — with a divider directly above Remove', () => {
+  it('lists Position first, then the canonical PDF file actions, then Remove last — with a divider directly above Remove', () => {
     const onDownloadPdfResource = vi.fn();
     render(
       <MarkdownEditor
@@ -94,6 +95,11 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
         resolveEmbedImage={declineImage}
         resolveEmbedPdf={resolvePdf}
         onDownloadPdfResource={onDownloadPdfResource}
+        onMoveResource={vi.fn()}
+        resourceMoveDestinations={[]}
+        onArchiveResource={vi.fn()}
+        onRevealResourceInFinder={vi.fn()}
+        onCopyResourcePath={vi.fn()}
       />
     );
     openMoreActionsMenu();
@@ -106,21 +112,21 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     expect(labels).toEqual([
       'Left',
       'Center',
-      'Download',
       'Move to…',
       'Reveal in Finder',
       'Copy path',
+      'Download',
       'Move to archive',
       'Remove',
     ]);
 
-    // The divider sits immediately before Remove, not anywhere else — and one more separates the
-    // Position section from the resource actions.
+    // The divider sits immediately before Remove. Position and the canonical resource groups
+    // retain their independent boundaries.
     const children = Array.from(menu.children);
     const removeIndex = children.findIndex((el) => el.textContent === 'Remove');
     expect(children[removeIndex - 1]?.getAttribute('role')).toBe('separator');
     const rows = children.map((el) => (el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')));
-    expect(rows.slice(0, 4)).toEqual(['Position', 'Left', 'Center', '---']);
+    expect(rows).toEqual(['Position', 'Left', 'Center', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Move to archive', '---', 'Remove']);
   });
 
   it('Remove only edits the current note\'s Markdown — never calls onArchiveResource or any other resource action', () => {
@@ -167,6 +173,19 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     fireEvent.click(findMenuItem('Download')!);
 
     expect(onDownloadPdfResource).toHaveBeenCalledWith('resource-1');
+  });
+
+  it('refuses a captured Download after its occurrence is replaced', () => {
+    const onDownloadPdfResource = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown={PDF_MD} resolveEmbedImage={declineImage}
+      resolveEmbedPdf={resolvePdf} onDownloadPdfResource={onDownloadPdfResource} />);
+    openMoreActionsMenu();
+    const download = findMenuItem('Download')!;
+    expect(download).not.toBeNull();
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Replacement' } });
+    fireEvent.click(download);
+    expect(onDownloadPdfResource).not.toHaveBeenCalled();
   });
 
   it('Archive is unchanged — still a real source-resource operation, still calls onArchiveResource', () => {

@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
+import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION } from '../blockActionItems';
 
 export type NoteEmbedMoreActionsAnchor = BlockMenuAnchor;
 
@@ -16,18 +17,6 @@ export interface NoteEmbedMoreActionsProps {
   /** Removes this embed's own `![[...]]` Markdown from the current note only — never the underlying note. See `embedRemovalRange.ts`'s own doc comment for the Remove-vs-source-note product rule. */
   readonly onRemove?: () => void;
 }
-
-const MENU_ITEMS: OverflowMenuItemConfig[] = [
-  { id: 'turn-into-wikilink', label: 'Turn into WikiLink', icon: 'link' },
-  // Visually separated from the action above by a real divider
-  // (`OverflowMenuItemConfig.separatorBefore`, `Menu.css`'s
-  // `.menu__divider`) — the same Remove-last-below-a-divider convention
-  // `PdfEmbedMoreActions.tsx` establishes, applied here even though this
-  // menu (unlike PDF's) has no source-resource actions to separate from:
-  // consistency across every embed's "More actions" menu, not just the
-  // ones that happen to need it for a resource-vs-embed distinction.
-  { id: 'remove-embed', label: 'Remove', icon: 'trash', separatorBefore: true, variant: 'danger' },
-];
 
 /**
  * A note embed's own floating "More actions" control — deliberately its
@@ -51,6 +40,10 @@ export function NoteEmbedMoreActions({
   onRemove,
 }: NoteEmbedMoreActionsProps) {
   const suppressReturnFocusRef = useRef(false);
+  const items: OverflowMenuItemConfig[] = [
+    ...(onTurnIntoWikiLink ? [CONVERT_NOTE_EMBED_ACTION] : []),
+    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: !!onTurnIntoWikiLink }] : []),
+  ];
 
   function handleSelect(id: string) {
     if (id === 'turn-into-wikilink') {
@@ -63,7 +56,7 @@ export function NoteEmbedMoreActions({
   return (
     <BlockMenuOverlay anchor={anchor} onClose={onClose} suppressReturnFocusRef={suppressReturnFocusRef}>
       <OverflowMenuBody
-        items={MENU_ITEMS}
+        items={items}
         size="small"
         onSelect={handleSelect}
         onOpenChange={(open) => {

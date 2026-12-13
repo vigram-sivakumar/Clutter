@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
+import { downloadResource } from '@shared/helpers/downloadResource';
 import { Application } from '@core/application/Application';
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
@@ -41,6 +42,8 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: vi.fn().mockReturnValue(false),
   convertFileSrc: (path: string) => `app://${path}`,
 }));
+
+vi.mock('@shared/helpers/downloadResource', () => ({ downloadResource: vi.fn(async () => {}) }));
 
 // Same PDF.js mocking shape embedLivePreview.pdf.test.ts/PdfViewer.test.tsx
 // already establish — this suite is about the Expand→PdfOverlay wiring,
@@ -236,6 +239,41 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     expect(document.querySelector('.pdf-overlay')).toBeNull();
     expect(editor.closest('[inert]')).toBeNull();
     expect(editorView.state.doc.toString()).toBe(original);
+  });
+
+  it.each(['button', 'pointer', 'viewer'] as const)('exports the same original PDF through the %s menu, without editing the source', async trigger => {
+    vi.mocked(downloadResource).mockClear();
+    const page = buildNotePage('Body text\n\n![[Meeting Notes.pdf]]\n');
+    const resource = makeResource({ name: 'Meeting Notes.pdf', path: `${ROOT}/Meeting Notes.pdf` });
+    const application = makeApplication(page, [resource]);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    const original = view.state.doc.toString();
+    if (trigger === 'viewer') {
+      fireEvent.click(card.querySelector('[aria-label="Expand"]')!);
+      await flush();
+      fireEvent.click(document.querySelector('.pdf-viewer button[aria-label="More actions"]')!);
+    } else if (trigger === 'pointer') {
+      fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+    } else {
+      const button = card.querySelector('[aria-label="More actions"]')!;
+      fireEvent.mouseDown(button);
+      fireEvent.click(button);
+    }
+    const menu = document.querySelector('[role="menu"]')!;
+    const labels = Array.from(menu.querySelectorAll('[role="menuitem"]')).map(item => item.textContent);
+    expect(labels.filter(label => !['Left', 'Center', 'Remove'].includes(label ?? ''))).toEqual(
+      ['Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive']
+    );
+    expect(labels.includes('Remove')).toBe(trigger !== 'viewer');
+    fireEvent.click(Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent === 'Download')!);
+    expect(downloadResource).toHaveBeenCalledTimes(1);
+    expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(application.vault.getResource(resource.id)).toEqual(resource);
   });
 
   it('works for a PDF whose filename contains spaces', async () => {

@@ -245,14 +245,15 @@ const COPY_IMAGE: ResourceActionDefinition = {
   availability: whenExecutable('copy-image'),
 };
 
-/** Download is image-only on the existing asset surfaces; PDF embed export is separate for now. */
+/** Images retain their established default. PDF export is explicitly granted by the media host. */
 const DOWNLOAD: ResourceActionDefinition = {
   id: 'download',
   group: 'location',
   order: 50,
   label: 'Download',
   icon: 'download',
-  availability: (context) => (context.assetKind === 'image' ? 'enabled' : 'hidden'),
+  availability: (context) => context.assetKind === 'image' ||
+    (context.assetKind === 'pdf' && context.executable?.includes('download')) ? 'enabled' : 'hidden',
 };
 
 /** Pinning a tag is its `favorite` metadata (what the Pinned grouping reads) — named Pin, not Favorite. */

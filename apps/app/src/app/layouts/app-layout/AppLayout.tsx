@@ -745,6 +745,7 @@ export function AppLayout({
             ? copyResourcePath
             : undefined
         }
+        onDownloadResource={openPdf?.actionsEnabled ? downloadResourceById : undefined}
         resourceMoveDestinations={
           openPdf?.actionsEnabled
             ? resourceMoveDestinations

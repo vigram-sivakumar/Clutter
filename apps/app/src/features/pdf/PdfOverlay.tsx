@@ -32,6 +32,7 @@ export interface PdfOverlayProps {
    * `ResourceOperations`/`Vault` import here.
    */
   readonly onArchiveResource?: (resourceId: string) => void;
+  readonly onDownloadResource?: (resourceId: string) => void;
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
   readonly onCopyResourcePath?: (
     resourceId: string,
@@ -72,6 +73,7 @@ export function PdfOverlay({
   onClose,
   resolveResourceUrl,
   onArchiveResource,
+  onDownloadResource,
   onRevealResourceInFinder,
   onCopyResourcePath,
   resourceMoveDestinations,
@@ -101,6 +103,7 @@ export function PdfOverlay({
           title={resource.name}
           resourceId={resource.id}
           onArchiveResource={onArchiveResource}
+          onDownloadResource={onDownloadResource}
           onRevealResourceInFinder={onRevealResourceInFinder}
           onCopyResourcePath={onCopyResourcePath}
           resourceMoveDestinations={resourceMoveDestinations}

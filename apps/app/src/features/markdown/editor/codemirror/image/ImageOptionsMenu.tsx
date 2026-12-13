@@ -8,6 +8,7 @@ import type { ResourceActionHandlers } from '@core/presentation/resourceActions/
 import type { ImageDisplayMode } from './imageUiState';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
+import { REMOVE_BLOCK_ACTION } from '../blockActionItems';
 
 
 export type ImageOptionsMenuAnchor = BlockMenuAnchor;
@@ -82,7 +83,7 @@ export function ImageOptionsMenu({
     ...MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })),
     ...buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
     ...fileItems.map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
-    { id: 'remove-embed', label: 'Remove', icon: 'trash', variant: 'danger', separatorBefore: true },
+    { ...REMOVE_BLOCK_ACTION, separatorBefore: true },
   ];
   function handleSelect(id: string) {
     const mode = MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode;
