@@ -1150,8 +1150,14 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
 
   function findMenuItem(label: string): HTMLElement | null {
     return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-      (el) => el.textContent === label
+      (el) => el.querySelector('.entry__content')?.textContent === label
     ) ?? null;
+  }
+
+  function openFilePanel() {
+    const file = findMenuItem('File');
+    expect(file).not.toBeNull();
+    fireEvent.click(file!);
   }
 
   it.each(['button', 'pointer'] as const)('returns from a %s menu action without requesting a document scroll', async trigger => {
@@ -1321,6 +1327,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
 
+    openFilePanel();
     expect(findMenuItem('Download')).not.toBeNull();
   });
 
@@ -1332,6 +1339,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       resolveImageResource={resolveImageResource} onRevealResourceInFinder={onRevealResourceInFinder} />);
     if (trigger === 'button') openSizeMenu();
     else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
+    openFilePanel();
     const item = findMenuItem('Reveal in Finder');
     expect(item).not.toBeNull();
     fireEvent.click(item!);
@@ -1345,6 +1353,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       resolveImageResource={() => ({ resourceId: 'image-id' })}
       canRevealInClutter={() => canReveal} onRevealInClutter={onRevealInClutter} />);
     openSizeMenu();
+    openFilePanel();
     const item = findMenuItem('Reveal in Clutter');
     if (canReveal) {
       expect(item).not.toBeNull();
@@ -1360,6 +1369,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} resolveImageResource={() => undefined}
       onRevealResourceInFinder={vi.fn()} />);
     openSizeMenu();
+    openFilePanel();
     expect(findMenuItem('Reveal in Finder')).toBeNull();
   });
 
@@ -1367,6 +1377,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
     openSizeMenu();
     expect(findMenuItem('Copy image')).toBeNull();
+    openFilePanel();
     expect(findMenuItem('Copy URL')).not.toBeNull();
   });
 
@@ -1386,6 +1397,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       else fireEvent.contextMenu(document.querySelector('.cm-image-container')!, { clientX: 72, clientY: 84 });
       const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
       const depth = undoDepth(view.state);
+      openFilePanel();
       const item = findMenuItem(local ? 'Copy path' : 'Copy URL');
       expect(item).not.toBeNull();
       expect(findMenuItem(local ? 'Copy URL' : 'Copy path')).toBeNull();
@@ -1419,6 +1431,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} onDownloadImage={onDownloadImage} />);
     openSizeMenu();
 
+    openFilePanel();
     const item = findMenuItem('Download');
     expect(item).not.toBeNull();
     fireEvent.click(item!);
@@ -1445,6 +1458,7 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     );
     openSizeMenu();
 
+    openFilePanel();
     fireEvent.click(findMenuItem('Download')!);
 
     expect(onDownloadImage).toHaveBeenCalledWith('Assets/image.jpg');
@@ -1484,13 +1498,14 @@ describe('MarkdownEditor: Fit/Fill toggle never corrupts imageUiState position m
 
   function findMenuItem(label: string): HTMLElement | null {
     return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-      (el) => el.textContent === label
+      (el) => el.querySelector('.entry__content')?.textContent === label
     ) ?? null;
   }
 
   /** Reopens the size menu (it closes on every selection) and clicks the given mode's item — the exact click sequence `handleSelectImageDisplayMode` fires from. */
   function selectMode(label: 'Fit' | 'Fill'): void {
     openSizeMenu();
+    fireEvent.click(findMenuItem('Size')!);
     const item = findMenuItem(label);
     if (!item) {
       throw new Error(`menu item not found: ${label}`);
@@ -2080,13 +2095,14 @@ describe('MarkdownEditor: image options menu — Position', () => {
 
   function menuItem(label: string): HTMLElement | null {
     return (
-      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === label) ??
+      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.querySelector('.entry__content')?.textContent === label) ??
       null
     );
   }
 
   function choose(label: string): void {
     openMenu();
+    fireEvent.click(menuItem(label === 'Fit' || label === 'Fill' ? 'Size' : 'Position')!);
     const item = menuItem(label);
     if (!item) {
       throw new Error(`menu item not found: ${label}`);
@@ -2103,7 +2119,7 @@ describe('MarkdownEditor: image options menu — Position', () => {
     return document.querySelector<HTMLElement>('.cm-image-container')!;
   }
 
-  it('lists a Position section below Fit and Fill: a divider, the title, then Left and Center, then a divider', () => {
+  it('shows compact Size and Position triggers with their current values and opens a replacement panel', () => {
     renderImage();
     openMenu();
 
@@ -2111,19 +2127,29 @@ describe('MarkdownEditor: image options menu — Position', () => {
     const rows = Array.from(menu.children).map((el) =>
       el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')
     );
-    expect(rows.slice(0, 7)).toEqual(['Fit', 'Fill', '---', 'Position', 'Left', 'Center', '---']);
+    expect(rows.slice(0, 3)).toEqual(['SizeFill', 'PositionLeft', '---']);
+    expect(menuItem('Fit')).toBeNull();
+    expect(menuItem('Center')).toBeNull();
+    fireEvent.click(menuItem('Position')!);
+    expect(menuItem('Left')).not.toBeNull();
+    expect(menuItem('Center')).not.toBeNull();
     expect(menuItem('Right')).toBeNull();
+    expect(menuItem('Size')).toBeNull();
+    fireEvent.click(document.querySelector('[aria-label="Back"]')!);
+    expect(menuItem('Size')).not.toBeNull();
   });
 
   it('marks Left as the current position for an image with no alignment, and Center for one set to center', () => {
     renderImage();
     openMenu();
+    fireEvent.click(menuItem('Position')!);
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(true);
     expect(menuItem('Center')?.classList.contains('entry-selected')).toBe(false);
     cleanup();
 
     renderImage('Prefix.\n\n![Photo|320,center](https://example.com/a.jpg)');
     openMenu();
+    fireEvent.click(menuItem('Position')!);
     expect(menuItem('Center')?.classList.contains('entry-selected')).toBe(true);
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(false);
   });
@@ -2146,6 +2172,7 @@ describe('MarkdownEditor: image options menu — Position', () => {
 
     expect(imageContainer().dataset.align).toBe('right');
     openMenu();
+    fireEvent.click(menuItem('Position')!);
     expect(menuItem('Right')).toBeNull();
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(false);
     expect(menuItem('Center')?.classList.contains('entry-selected')).toBe(false);
@@ -2187,7 +2214,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
 
   function menuItem(label: string): HTMLElement | null {
     return (
-      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === label) ??
+      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.querySelector('.entry__content')?.textContent === label) ??
       null
     );
   }
@@ -2201,10 +2228,13 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     const rows = Array.from(document.querySelector('.menu')!.children).map((el) =>
       el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')
     );
-    expect(rows.slice(rows.indexOf('Save to vault') - 1)).toEqual([
-      '---', 'Save to vault', 'Set as cover image', '---', 'Copy URL', 'Copy image', 'Download', '---', 'Remove',
+    expect(rows.slice(rows.indexOf('Set as cover image') - 1)).toEqual([
+      '---', 'Set as cover image', 'Copy image', 'File', '---', 'Edit source', '---', 'Remove',
     ]);
-
+    fireEvent.click(menuItem('File')!);
+    expect(Array.from(document.querySelectorAll('[role="menuitem"]')).map(el => el.textContent)).toEqual([
+      'Save to vault', 'Copy URL', 'Download',
+    ]);
     fireEvent.click(menuItem('Save to vault')!);
 
     expect(onSaveImageToVault).toHaveBeenCalledTimes(1);
@@ -2216,6 +2246,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     render(<MarkdownEditor pageId="test-page" markdown={REMOTE_MD} />);
     openMenu();
 
+    fireEvent.click(menuItem('File')!);
     expect(menuItem('Save to vault')).toBeNull();
     expect(menuItem('Copy URL')).not.toBeNull();
   });
@@ -2235,6 +2266,7 @@ describe('MarkdownEditor: image options menu — Save to vault', () => {
     );
     openMenu();
 
+    fireEvent.click(menuItem('File')!);
     expect(menuItem('Save to vault')).toBeNull();
     expect(menuItem('Download')).not.toBeNull();
   });

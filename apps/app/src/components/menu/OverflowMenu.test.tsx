@@ -924,6 +924,30 @@ describe('OverflowMenu — a row with a panel replaces the menu', () => {
     expect(screen.getByText('Name')).toBeInTheDocument();
   });
 
+  it('one-shot panels reuse root action selection, dividers and copy-path submenus', () => {
+    const onSelect = vi.fn();
+    const items: OverflowMenuItemConfig[] = [{
+      id: 'file', label: 'File', panel: { title: 'File', closeOnSelect: true, items: [
+        { id: 'move', label: 'Move to…' },
+        { id: 'path', label: 'Copy path', separatorBefore: true, submenu: [{ id: 'full', label: 'Full path' }] },
+        { id: 'download', label: 'Download' },
+      ] },
+    }];
+    render(<Harness onSelect={onSelect} itemsOverride={items} />);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('download');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy path' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Full path' }));
+    expect(onSelect.mock.calls).toEqual([['download'], ['full']]);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('the back button returns to the main menu', () => {
     render(<Harness onSelect={vi.fn()} itemsOverride={withPanel} />);
 

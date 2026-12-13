@@ -5,6 +5,7 @@ import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMe
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
+import { mediaFileMenuPanel } from '../mediaPresentation/mediaFileMenuPanel';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildAssetMenuHandlers, buildPdfAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
 import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
@@ -104,7 +105,7 @@ export function PdfEmbedMoreActions({
   const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
   const canMove = onMove !== undefined;
   const resourceActions = { onArchiveResource, onRevealResourceInClutter, onRevealResourceInFinder, onCopyResourcePath, onDownloadResource };
-  const resourceItems = buildPdfAssetActionMenu(resourceActions, { canMove });
+  const resourceItems = mediaFileMenuPanel(buildPdfAssetActionMenu(resourceActions, { canMove }));
   const menuItems: OverflowMenuItemConfig[] = [
     ...positionItems,
     ...resourceItems.map((item, index) =>

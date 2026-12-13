@@ -190,7 +190,7 @@ function menuRows(): string[] {
 
 function menuItem(label: string): HTMLElement | null {
   return (
-    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === label) ??
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.querySelector('.entry__content')?.textContent === label) ??
     null
   );
 }
@@ -212,10 +212,13 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     openMoreActions();
 
     const rows = menuRows();
-    expect(rows.slice(0, 4)).toEqual(['Position', 'Left', 'Center', '---']);
-    expect(menuItem('Right')).toBeNull();
+    expect(rows.slice(0, 3)).toEqual(['PositionLeft', '---', 'File']);
     expect(rows[rows.length - 1]).toBe('Remove');
-    expect(rows).toContain('Move to archive');
+    fireEvent.click(menuItem('File')!);
+    expect(menuItem('Move to archive')).not.toBeNull();
+    fireEvent.click(document.querySelector('[aria-label="Back"]')!);
+    fireEvent.click(menuItem('Position')!);
+    expect(menuItem('Right')).toBeNull();
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(true);
   });
 
@@ -223,6 +226,7 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     const view = await renderPdfNote('Body text\n\n![[document.pdf]]\n');
 
     openMoreActions();
+    fireEvent.click(menuItem('Position')!);
     fireEvent.click(menuItem('Center')!);
     await flush();
     expect(view.state.doc.toString()).toMatch(/!\[\[document\.pdf\|[^\]]*center[^\]]*\]\]/);
@@ -230,6 +234,7 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     expect(document.querySelector<HTMLElement>('.cm-pdf-embed-container')?.dataset.align).toBe('center');
 
     openMoreActions();
+    fireEvent.click(menuItem('Position')!);
     expect(menuItem('Center')?.classList.contains('entry-selected')).toBe(true);
     expect(menuItem('Left')?.classList.contains('entry-selected')).toBe(false);
 
@@ -243,6 +248,7 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     const view = await renderPdfNote('![[document.pdf|20]]\n');
 
     openMoreActions();
+    fireEvent.click(menuItem('Position')!);
     fireEvent.click(menuItem('Center')!);
     await flush();
 
@@ -293,6 +299,7 @@ describe('PageHost: PDF Move handoff', () => {
         fireEvent.mouseDown(button);
         fireEvent.click(button);
       }
+      fireEvent.click(menuItem('File')!);
       expect(menuItem('Move to…')).not.toBeNull();
       fireEvent.click(menuItem('Move to…')!);
       expect(menuItem('Move to…')).toBeNull();

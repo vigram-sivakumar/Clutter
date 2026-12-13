@@ -63,7 +63,7 @@ const PDF_MD = '![[document.pdf]]';
 function findMenuItem(label: string): HTMLElement | null {
   return (
     Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-      (el) => el.textContent === label
+      (el) => el.querySelector('.entry__content')?.textContent === label
     ) ?? null
   );
 }
@@ -107,20 +107,9 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
 
     const menu = document.querySelector('[role="menu"]')!;
     const labels = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).map(
-      (el) => el.textContent
+      (el) => el.querySelector('.entry__content')?.textContent
     );
-    // Position (how the embed sits) comes first; then the resource's own actions; Remove last.
-    expect(labels).toEqual([
-      'Left',
-      'Center',
-      'Move to…',
-      'Reveal in Finder',
-      'Copy path',
-      'Download',
-      'Move to archive',
-      'Edit source',
-      'Remove',
-    ]);
+    expect(labels).toEqual(['Position', 'File', 'Edit source', 'Remove']);
 
     // The divider sits immediately before Remove. Position and the canonical resource groups
     // retain their independent boundaries.
@@ -128,7 +117,15 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     const removeIndex = children.findIndex((el) => el.textContent === 'Remove');
     expect(children[removeIndex - 1]?.getAttribute('role')).toBe('separator');
     const rows = children.map((el) => (el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')));
-    expect(rows).toEqual(['Position', 'Left', 'Center', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Move to archive', '---', 'Edit source', '---', 'Remove']);
+    expect(rows).toEqual(['PositionLeft', '---', 'File', '---', 'Edit source', '---', 'Remove']);
+    fireEvent.click(findMenuItem('File')!);
+    const fileMenu = document.querySelector('[role="menu"]')!;
+    expect(Array.from(fileMenu.querySelectorAll('[role="menuitem"]')).map(el => el.textContent)).toEqual([
+      'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive',
+    ]);
+    expect(fileMenu.querySelectorAll('[role="separator"]')).toHaveLength(3);
+    fireEvent.click(findMenuItem('Copy path')!);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(2);
   });
 
   it('Remove only edits the current note\'s Markdown — never calls onArchiveResource or any other resource action', () => {
@@ -190,6 +187,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     );
     openMoreActionsMenu();
 
+    fireEvent.click(findMenuItem('File')!);
     fireEvent.click(findMenuItem('Download')!);
 
     expect(onDownloadPdfResource).toHaveBeenCalledWith('resource-1');
@@ -200,6 +198,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     render(<MarkdownEditor pageId="test-page" markdown={PDF_MD} resolveEmbedImage={declineImage}
       resolveEmbedPdf={resolvePdf} onDownloadPdfResource={onDownloadPdfResource} />);
     openMoreActionsMenu();
+    fireEvent.click(findMenuItem('File')!);
     const download = findMenuItem('Download')!;
     expect(download).not.toBeNull();
     const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
@@ -221,6 +220,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     );
     openMoreActionsMenu();
 
+    fireEvent.click(findMenuItem('File')!);
     fireEvent.click(findMenuItem('Move to archive')!);
 
     expect(onArchiveResource).toHaveBeenCalledWith('resource-1');

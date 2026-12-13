@@ -19,10 +19,14 @@ export const MEDIA_ALIGNMENT_ITEMS: ReadonlyArray<{
   { alignment: 'center', label: 'Center', icon: 'positionCenter' },
 ];
 
-/** Same title, selection and ids for both live media menus. */
+/** Same replacement panel, selection and ids for both live media menus. */
 export function buildMediaAlignmentMenuItems(currentAlignment?: MediaAlignment): OverflowMenuItemConfig[] {
-  return MEDIA_ALIGNMENT_ITEMS.map(({ alignment, label, icon }, index) => ({
-    id: `align-${alignment}`, label, icon, selected: alignment === currentAlignment,
-    ...(index === 0 ? { groupTitle: 'Position' } : {}),
-  }));
+  const current = MEDIA_ALIGNMENT_ITEMS.find(item => item.alignment === currentAlignment);
+  return [{
+    id: 'media-position', label: 'Position', icon: current?.icon ?? 'positionLeft',
+    trailing: current?.label,
+    panel: { title: 'Position', closeOnSelect: true, items: MEDIA_ALIGNMENT_ITEMS.map(({ alignment, label, icon }) => ({
+      id: `align-${alignment}`, label, icon, selected: alignment === currentAlignment,
+    })) },
+  }];
 }

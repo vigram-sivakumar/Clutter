@@ -8,6 +8,7 @@ import type { ResourceActionHandlers } from '@core/presentation/resourceActions/
 import type { ImageDisplayMode } from './imageUiState';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
+import { mediaFileMenuPanel } from '../mediaPresentation/mediaFileMenuPanel';
 import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
 
 
@@ -90,13 +91,26 @@ export function ImageOptionsMenu({
     download: onDownload,
     'remove-embed': onRemove,
   };
-  const fileItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'), isRemoteReference);
+  const resourceItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'), isRemoteReference);
+  const presentationItems: OverflowMenuItemConfig[] = [
+    ...(onSelectMode ? [{
+      id: 'media-size', label: 'Size', icon: MODE_ITEMS.find(item => item.mode === currentMode)?.icon ?? 'widthFill',
+      trailing: MODE_ITEMS.find(item => item.mode === currentMode)?.label,
+      panel: { title: 'Size', closeOnSelect: true, items: MODE_ITEMS.map(({ mode, label, icon }) => ({
+        id: `mode-${mode}`, label, icon, selected: mode === currentMode,
+      })) },
+    } satisfies OverflowMenuItemConfig] : []),
+    ...(onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : []),
+  ];
+  const directIds = ['set-as-cover-image', 'copy-image'];
+  const directItems = directIds.flatMap(id => resourceItems.filter(item => item.id === id));
+  const fileItems = mediaFileMenuPanel(resourceItems.filter(item => !directIds.includes(item.id)));
+  const actions = [...directItems, ...fileItems];
   const items: OverflowMenuItemConfig[] = [
-    ...(onSelectMode ? MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })) : []),
-    ...(onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 && onSelectMode ? { ...item, separatorBefore: true } : item) : []),
-    ...fileItems.map((item, index) => index === 0 && (onSelectMode || onSelectAlignment) ? { ...item, separatorBefore: true } : item),
-    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: fileItems.length > 0 || !!onSelectMode || !!onSelectAlignment }] : []),
-    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: fileItems.length > 0 || !!onSelectMode || !!onSelectAlignment || !!onEditSource }] : []),
+    ...presentationItems,
+    ...actions.map((item, index) => ({ ...item, separatorBefore: index === 0 && presentationItems.length > 0 })),
+    ...(onEditSource && editSourceLabel ? [{ ...editSourceAction(editSourceLabel), separatorBefore: presentationItems.length + actions.length > 0 }] : []),
+    ...(onRemove ? [{ ...REMOVE_BLOCK_ACTION, separatorBefore: presentationItems.length + actions.length > 0 || !!onEditSource }] : []),
   ];
   function handleSelect(id: string) {
     if (id === 'edit-source') { onEditSource?.(); return; }

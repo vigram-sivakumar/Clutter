@@ -91,7 +91,10 @@ export interface OverflowMenuItemConfig {
 export interface OverflowMenuPanelConfig {
   /** The panel's title, and the back button's context. */
   title: string;
-  items: Omit<OverflowMenuItemConfig, 'submenu' | 'panel' | 'separatorBefore' | 'groupTitle' | 'opensInlineEdit'>[];
+  items: Omit<OverflowMenuItemConfig, 'panel'>[];
+  /** Keep preference panels open by default; one-shot action panels close
+   * through the same selection and focus-return path as root actions. */
+  closeOnSelect?: boolean;
 }
 
 export interface OverflowMenuProps {
@@ -301,62 +304,22 @@ export function OverflowMenuBody({
   const [openPanelId, setOpenPanelId] = useState<string | undefined>(undefined);
   const openPanel = items.find((item) => item.id === openPanelId)?.panel;
 
-  if (openPanel) {
-    return (
-      <Menu key={openPanelId} size={size} menuRef={parentMenuRef}
-        onArrowLeft={() => setOpenPanelId(undefined)}>
-        <MenuGroupTitle
-          trailing={
-            <Button
-              aria-label="Back"
-              onClick={() => setOpenPanelId(undefined)}
-              isIconOnly
-              variant="ghost"
-              interaction="subtle"
-              size="small"
-            >
-              <AppIcon icon="dismiss" />
-            </Button>
-          }
-        >
-          {openPanel.title}
-        </MenuGroupTitle>
-        <div className="menu__divider" role="separator" />
-        {openPanel.items.map((panelItem) => (
-          <MenuItem
-            key={panelItem.id}
-            id={menuItemDomId(panelItem.id)}
-            variant={panelItem.variant}
-            disabled={panelItem.disabled}
-            selected={panelItem.selected}
-            leading={
-              panelItem.icon ? (
-                <AppIcon icon={panelItem.icon} />
-              ) : panelItem.reserveIconSpace ? (
-                <span className="app-icon" />
-              ) : undefined
-            }
-            trailing={panelItem.trailing}
-            onClick={(event) => {
-              // Same portal/bubbling reason as the main menu's items (see below).
-              event.stopPropagation();
-              onSelect(panelItem.id);
-            }}
-          >
-            {panelItem.label}
-          </MenuItem>
-        ))}
-      </Menu>
-    );
-  }
+  const visibleItems = openPanel?.items ?? items;
+  const selectedItems = openPanel?.items.filter(item => item.selected && !item.disabled) ?? [];
+  const back = () => {
+    setOpenSubmenu(undefined);
+    setOpenPanelId(undefined);
+  };
 
   return (
     <Menu
-      key="root"
+      key={openPanel ? openPanelId : 'root'}
       size={size}
       menuRef={parentMenuRef}
+      preferredActiveId={selectedItems.length === 1 ? menuItemDomId(selectedItems[0]!.id) : undefined}
+      onArrowLeft={openPanel ? back : undefined}
       onArrowRight={(activeId) => {
-        const item = items.find(
+        const item = visibleItems.find(
           (candidate) =>
             candidate.submenu && !candidate.disabled && menuItemDomId(candidate.id) === activeId
         );
@@ -365,7 +328,15 @@ export function OverflowMenuBody({
         }
       }}
     >
-      {items.map((item) => (
+      {openPanel && <>
+        <MenuGroupTitle trailing={
+          <Button aria-label="Back" onClick={back} isIconOnly variant="ghost" interaction="subtle" size="small">
+            <AppIcon icon="dismiss" />
+          </Button>
+        }>{openPanel.title}</MenuGroupTitle>
+        <div className="menu__divider" role="separator" />
+      </>}
+      {visibleItems.map((item: OverflowMenuItemConfig) => (
         <Fragment key={item.id}>
           {item.separatorBefore && <div className="menu__divider" role="separator" />}
           {item.groupTitle && <MenuGroupTitle>{item.groupTitle}</MenuGroupTitle>}
@@ -415,6 +386,7 @@ export function OverflowMenuBody({
               event.stopPropagation();
 
               if (item.panel) {
+                setOpenSubmenu(undefined);
                 setOpenPanelId(item.id);
                 return;
               }
@@ -424,7 +396,7 @@ export function OverflowMenuBody({
               }
 
               onSelect(item.id);
-              onOpenChange(false);
+              if (!openPanel || openPanel.closeOnSelect) onOpenChange(false);
             }}
             leading={
               item.icon ? (
@@ -433,7 +405,7 @@ export function OverflowMenuBody({
                 <span className="app-icon" />
               ) : undefined
             }
-            trailing={item.panel ? <AppIcon icon="chevronRight" /> : item.trailing}
+            trailing={item.panel ? <>{item.trailing}<AppIcon icon="chevronRight" /></> : item.trailing}
           >
             {item.label}
           </MenuItem>
