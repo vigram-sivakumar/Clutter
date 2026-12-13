@@ -112,7 +112,7 @@ export function Overlay(props: OverlayProps) {
 
   // Capture the opening focus before modal registration makes the
   // background inert and the browser blurs its active control.
-  useOverlayFocus({
+  const openingFocusRef = useOverlayFocus({
     open: mountedOpen,
     modal,
     portalRef,
@@ -122,6 +122,19 @@ export function Overlay(props: OverlayProps) {
     implicitAnchorReturn: !isCentered && returnFocusRef === undefined,
     suppressReturnFocusRef,
   });
+
+  // Register the actual return owner before modal registration makes
+  // the background inert and moves focus. Explicit null return refs
+  // remain opt-outs; anchored overlays keep their existing origin.
+  useLayoutEffect(() => {
+    if (!mountedOpen || !portalRef.current) return;
+    const implicitModalOrigin = isCentered && modal && !returnFocusRef &&
+      openingFocusRef.current instanceof HTMLElement ? openingFocusRef.current : null;
+    return registerOverlayFocusScope(portalRef.current,
+      isCentered ? implicitModalOrigin : props.anchorRef.current, returnFocusRef?.current);
+    // The opening instance, not later anchor identity, owns this scope.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mountedOpen]);
 
   useEscape({
     open: mountedOpen,
@@ -137,16 +150,6 @@ export function Overlay(props: OverlayProps) {
     surfaceRef,
     blocksBackgroundEscape: isCentered && backdrop !== false,
   });
-
-  // Register before Menu's passive autofocus and any child pointer
-  // event. Keep the initial owner through widget rebuilds until close.
-  useLayoutEffect(() => {
-    if (!mountedOpen || !portalRef.current) return;
-    return registerOverlayFocusScope(portalRef.current,
-      isCentered ? null : props.anchorRef.current, returnFocusRef?.current);
-    // The opening instance, not later anchor identity, owns this scope.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mountedOpen]);
 
   const anchoredPosition = useOverlayPosition({
     open: mountedOpen && !isCentered,

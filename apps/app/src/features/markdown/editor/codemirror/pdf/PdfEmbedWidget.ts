@@ -31,6 +31,7 @@ import type { PdfPresentation } from '../mediaPresentation/mediaPresentationMode
 import { attachPdfResizeHandle } from './pdfResizeHandle';
 import { cancelMediaResize } from '../mediaPresentation/mediaResizeGesture';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
+import { completeMediaViewingGesture, trackMediaViewingClick } from '../mediaPresentation/mediaViewingSelection';
 
 import './PdfEmbedWidget.css';
 
@@ -659,13 +660,18 @@ export class PdfEmbedWidget extends WidgetType {
       if (!isPdfEmbedSurface(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      selectEmbedObject(view, this.pos, getCurrentTo(), event);
+      trackMediaViewingClick(view, this.pos, getCurrentTo(), event,
+        () => selectEmbedObject(view, this.pos, getCurrentTo(), event));
     });
     container.addEventListener('dblclick', (event) => {
       if (!isPdfEmbedSurface(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      this.getOnPdfEmbedClick()?.(this.path);
+      const open = this.getOnPdfEmbedClick();
+      if (open) {
+        completeMediaViewingGesture(view, this.pos, getCurrentTo(), event);
+        open(this.path);
+      }
     });
 
     const lease = this.docCache.acquire(this.url, this.resourceKey);

@@ -127,4 +127,8 @@ export function useOverlayFocus({
       });
     };
   }, [open, portalRef]);
+
+  // The same opening DOM identity also establishes modal editor scope.
+  // Expose the captured ref, not a new live-focus lookup after inert.
+  return openingFocusRef;
 }

@@ -534,6 +534,54 @@ describe('atomic entrypoint interaction parity', () => {
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
   });
 
+  it.each(['![alt](https://example.test/image.png)', '![[image.png]]'])(
+    'preserves the writing caret through a media double-click (%s)', source => {
+      const open = vi.fn();
+      const view = mount(source + '\n\n> First quote\n\nAfter', false, true, document.body, {
+        onImageClick: () => open,
+        resolveEmbedImage: () => () => ({
+          status: 'image', url: 'https://example.test/image.png', copyUrl: 'image.png', alt: 'Image',
+        }),
+      });
+      view.focus();
+      const doc = view.state.doc;
+      view.dispatch({ selection: { anchor: doc.length } });
+      const original = view.state.selection;
+      const historyDepth = undoDepth(view.state);
+      const click = (type: string, detail: number) => view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!
+        .dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail, button: 0 }));
+      click('click', 1);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+      click('click', 2);
+      click('dblclick', 2);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(view.state.selection.eq(original)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.doc).toBe(doc);
+      expect(undoDepth(view.state)).toBe(historyDepth);
+    },
+  );
+
+  it('does not replace an explicitly selected image with an earlier writing caret on a later viewing gesture', () => {
+    const source = '![alt](https://example.test/image.png)';
+    const open = vi.fn();
+    const view = mount(source + '\n\nAfter', false, true, document.body, { onImageClick: () => open });
+    view.focus();
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    const click = (type: string, detail: number) => view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!
+      .dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail, button: 0 }));
+    click('click', 1);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    const selected = view.state.selection;
+    click('click', 1);
+    click('click', 2);
+    click('dblclick', 2);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+  });
+
   it('keeps read-only wiki image double-click and ordinary image single-click viewing actions', () => {
     const open = vi.fn();
     const options: Partial<BuildEditorExtensionsOptions> = {

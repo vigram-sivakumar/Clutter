@@ -1006,6 +1006,35 @@ describe('Overlay — a right-click while open dismisses it', () => {
 
 
 describe('Overlay — layer and editor-scope lifecycle', () => {
+  it.each([false, true])('uses the centred modal opening return scope, respecting explicit null (%s)', explicitNull => {
+    function Fixture() {
+      const [open, setOpen] = useState(false);
+      const nullReturn = useRef<HTMLElement>(null);
+      return <>
+        <div data-overlay-focus-scope="" data-testid="editor-scope">
+          <div role="textbox" contentEditable suppressContentEditableWarning tabIndex={0}
+            onKeyDown={event => { if (event.key === 'Enter') setOpen(true); }}>Editor</div>
+        </div>
+        <Overlay position="centered" modal open={open} onClose={() => setOpen(false)}
+          returnFocusRef={explicitNull ? nullReturn : undefined}>
+          <button>Viewer control</button>
+        </Overlay>
+      </>;
+    }
+    render(<Fixture />);
+    const editor = screen.getByRole('textbox');
+    editor.focus();
+    fireEvent.keyDown(editor, { key: 'Enter' });
+    const control = screen.getByText('Viewer control');
+    const scope = screen.getByTestId('editor-scope');
+    expect(overlayFocusScopeForTarget(control)).toBe(explicitNull ? null : scope);
+    expect(hasOwnedOverlayFocusScope(scope)).toBe(!explicitNull);
+    fireEvent.keyDown(control, { key: 'Escape' });
+    expect(hasOwnedOverlayFocusScope(scope)).toBe(false);
+    expect(control.isConnected).toBe(false);
+  });
+
+
   it('keeps the opening editor scope across geometry retargeting and releases both lifetimes on close', () => {
     function Fixture() {
       const first = useRef<HTMLButtonElement>(null);

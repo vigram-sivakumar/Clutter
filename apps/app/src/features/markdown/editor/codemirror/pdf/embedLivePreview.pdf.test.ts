@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
-import { history } from '@codemirror/commands';
+import { history, undoDepth } from '@codemirror/commands';
+import { buildEditorExtensions } from '../buildEditorExtensions';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { autocompletion } from '@codemirror/autocomplete';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -558,6 +560,48 @@ describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', (
 });
 
 describe('embedLivePreview — PDF embeds, Expand control', () => {
+  it('restores a root writing caret when a PDF double-click opens its viewer', () => {
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const open = vi.fn();
+    const source = PDF + '\n\n> First quote\n\nAfter';
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: source,
+        extensions: [history(), buildEditorExtensions({
+          hostPageId: 'pdf-viewing-selection', readOnly: false,
+          resolveWikiLink: () => undefined,
+          resolveEmbedImage: () => imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
+          resolveEmbedPdf: () => pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') }),
+          onImageClick: () => undefined, onOpenImageMenu: () => undefined,
+          onPdfEmbedClick: () => open, onOpenPdfMenu: () => undefined,
+          resolveImageSrc: () => undefined, resolveTag: () => undefined, resolveDate: () => undefined,
+        })],
+      }),
+    });
+    try {
+      view.focus();
+      const doc = view.state.doc;
+      view.dispatch({ selection: { anchor: doc.length } });
+      const selection = view.state.selection;
+      const depth = undoDepth(view.state);
+      const click = (type: string, detail: number) => view.dom.querySelector<HTMLElement>('.cm-pdf-embed-container')!
+        .dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, detail }));
+      click('click', 1);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+      click('click', 2);
+      click('dblclick', 2);
+      expect(open).toHaveBeenCalledWith('document.pdf');
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.doc).toBe(doc);
+      expect(undoDepth(view.state)).toBe(depth);
+    } finally { view.destroy(); parent.remove(); }
+  });
+
   it('clicking Expand invokes the injected callback with the embed’s own vault-relative path', () => {
     const onPdfEmbedClick = vi.fn();
     const view = mountView(

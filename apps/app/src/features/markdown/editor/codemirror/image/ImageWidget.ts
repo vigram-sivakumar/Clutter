@@ -29,6 +29,7 @@ import { cancelMediaResize } from '../mediaPresentation/mediaResizeGesture';
 import { selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
+import { completeMediaViewingGesture, trackMediaViewingClick } from '../mediaPresentation/mediaViewingSelection';
 
 // Temporary icons only (per this change's own scope) — plain inline SVG
 // following TaskCheckboxWidget.ts's exact established convention for
@@ -639,8 +640,10 @@ export class ImageWidget extends WidgetType {
         return;
       }
       if (this.isEmbed) {
-        selectEmbedObject(view, this.pos, getCurrentTo(), event);
-      } else if (this.ui.revealed || !selectAtomicBlock(view, this.pos, getCurrentTo(), event)) {
+        trackMediaViewingClick(view, this.pos, getCurrentTo(), event,
+          () => selectEmbedObject(view, this.pos, getCurrentTo(), event));
+      } else if (this.ui.revealed || !trackMediaViewingClick(view, this.pos, getCurrentTo(), event,
+          () => selectAtomicBlock(view, this.pos, getCurrentTo(), event))) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
       }
     });
@@ -654,7 +657,11 @@ export class ImageWidget extends WidgetType {
       if (this.isEmbed || (!this.ui.revealed &&
           view.state.field(semanticBlockMode, false) !== undefined &&
           atomicBlockForSource(view.state, { from: this.pos, to: getCurrentTo() }))) {
-        this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
+        const open = this.getOnImageClick();
+        if (open) {
+          completeMediaViewingGesture(view, this.pos, getCurrentTo(), event);
+          open(this.url, this.alt, this.copyUrl);
+        }
       }
     });
 
