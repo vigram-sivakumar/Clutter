@@ -1,6 +1,5 @@
-import { useCallback, type ReactNode } from 'react';
-import { useProgressiveImage } from '@shared/image/useProgressiveImage';
-import { unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import type { ReactNode } from 'react';
+import { useDisplayImage } from '@shared/image/useDisplayImage';
 import './CollectionImage.css';
 
 export interface CollectionImageProps {
@@ -32,18 +31,8 @@ export function CollectionImage({
   displaySize = 'regular',
 }: CollectionImageProps) {
   const source = src ?? '';
-  const initialSrc = unsplashInitialDisplayUrl(source, displaySize);
-  const progressive = displaySize === 'regular' && initialSrc !== source;
-  const selectUpgrade = useCallback((image: HTMLImageElement, current: string) => {
-    const rect = image.getBoundingClientRect();
-    return unsplashDisplayUpgradeUrl(source, current, {
-      naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
-      width: rect.width, height: rect.height, pixelRatio: window.devicePixelRatio || 1,
-    });
-  }, [source]);
-  const { presentation, visibleRef } = useProgressiveImage({
-    scope: JSON.stringify([source, displaySize]), initialSrc, enabled: progressive,
-    qualitySource: progressive ? source : undefined, variantWidth: unsplashDisplayMaxWidth, selectUpgrade,
+  const { presentation, visibleRef, progressive } = useDisplayImage(source, {
+    scope: JSON.stringify([source, displaySize]), size: displaySize,
   });
 
   if (!source || (presentation.status === 'failed' && !presentation.retainedImage)) {

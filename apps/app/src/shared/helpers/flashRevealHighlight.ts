@@ -9,21 +9,21 @@ const REVEAL_HIGHLIGHT_MS = 2500;
 const REVEAL_FADE_MS = 400;
 
 /**
- * Temporarily flashes `node` with Entry.css's `entry-reveal-highlight`/
- * `entry-reveal-highlight--visible` classes, then fades and clears them —
+ * Temporarily flashes `node` using the shared data-reveal-highlight
+ * presentation marker, then fades and clears it —
  * the sidebar-row counterpart to the editor's `cm-reveal-line`/
- * `cm-reveal-line--visible` toggle, reimplemented with plain `classList`
+ * `cm-reveal-line--visible` toggle, reimplemented with a DOM attribute
  * calls (no React state) since this targets an arbitrary DOM node by id,
  * not a component this caller necessarily re-renders.
  */
 export function flashRevealHighlight(node: HTMLElement): void {
-  node.classList.add('entry-reveal-highlight', 'entry-reveal-highlight--visible');
+  node.setAttribute('data-reveal-highlight', 'visible');
 
   window.setTimeout(() => {
-    node.classList.remove('entry-reveal-highlight--visible');
+    node.setAttribute('data-reveal-highlight', 'fading');
 
     window.setTimeout(() => {
-      node.classList.remove('entry-reveal-highlight');
+      node.removeAttribute('data-reveal-highlight');
     }, REVEAL_FADE_MS);
   }, REVEAL_HIGHLIGHT_MS);
 }

@@ -97,3 +97,5 @@ Owner-approved direction: one shared load/decode/retention lifecycle, source-spe
 ### Space avatar replacement — 2026-12-13
 
 Registered Space avatar surfaces use the shared image presentation owner, scoped by Space path, retaining the previous loaded image or emoji during a replacement. Settings retains its existing 64px slot and shows the shared spinner after 300ms; compact sidebar/menu/breadcrumb/picker avatars upgrade silently. Explicit removal or navigation clears retention. Failed replacement uses the existing initial fallback because managed avatar replacement retires the old private file; no persisted profile rollback or retention of deleted files. Unscoped onboarding previews keep their original fallback behaviour. Native visual and automated verification pending.
+
+Verification repair: the generic collection image consumes the shared cover-fit display adapter also used by Page.Cover. Provider URL recognition and width policy remain in the existing Unsplash owner, quality admission/retention in the existing progressive hook, geometry/selection in the surface. No change to requested tiers, credit, canonical reference, fallback or image-node retention.

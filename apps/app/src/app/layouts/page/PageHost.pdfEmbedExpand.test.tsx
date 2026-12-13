@@ -305,7 +305,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     await flush();
     expect(application.workspace.activeSidebarTab).toBe('notes');
     const row = document.querySelector(`[data-sidebar-reveal-id="asset:${resource.id}"]`);
-    expect(row?.classList.contains('entry-reveal-highlight')).toBe(true);
+    expect(row?.getAttribute('data-reveal-highlight')).toBe('visible');
     expect(application.workspace.activePageId).toBe(page.id);
     expect(application.vault.getResource(resource.id)).toEqual(resource);
     expect(document.querySelector('.pdf-viewer')).toBeNull();
@@ -362,7 +362,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
         expect(application.workspace.activeView).toEqual(location === 'library-root'
           ? { type: 'filtered-view', view: { kind: 'assets' } }
           : { type: 'folder', id: parent.id });
-        expect(document.querySelector(`.collection__content [data-resource-id="${resource.id}"]`)).toHaveClass('entry-reveal-highlight--visible');
+        expect(document.querySelector(`.collection__content [data-resource-id="${resource.id}"]`)).toHaveAttribute('data-reveal-highlight', 'visible');
         expect(document.querySelector('.pdf-viewer')).toBeNull();
         expect(application.workspace.canNavigateBack).toBe(true);
         application.navigation.back();

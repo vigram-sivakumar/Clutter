@@ -108,8 +108,8 @@ describe.each(LAYOUTS)('AssetsCollectionBody — %s layout', (viewMode) => {
     const { container } = renderAssets({ resources, viewMode, onOpenResource, revealRequest, onRevealHandled,
       visible: viewMode === 'card' ? [] : ['name'] });
     const target = container.querySelector('[data-resource-id="second"]')!;
-    expect(target).toHaveClass('entry-reveal-highlight--visible');
-    expect(container.querySelector('[data-resource-id="first"]')).not.toHaveClass('entry-reveal-highlight');
+    expect(target).toHaveAttribute('data-reveal-highlight', 'visible');
+    expect(container.querySelector('[data-resource-id="first"]')).not.toHaveAttribute('data-reveal-highlight');
     expect(target.getAttribute('aria-selected')).not.toBe('true');
     expect(onOpenResource).not.toHaveBeenCalled();
     expect(onRevealHandled).toHaveBeenCalledWith(revealRequest);
@@ -119,7 +119,7 @@ describe.each(LAYOUTS)('AssetsCollectionBody — %s layout', (viewMode) => {
     const onRevealHandled = vi.fn();
     const revealRequest = { destination: 'assets', resourceId: 'missing', folderId: null } as const;
     const { container } = renderAssets({ resources: [makeResource()], viewMode, revealRequest, onRevealHandled });
-    expect(container.querySelector('.entry-reveal-highlight')).toBeNull();
+    expect(container.querySelector('[data-reveal-highlight]')).toBeNull();
     expect(onRevealHandled).toHaveBeenCalledWith(revealRequest);
   });
 

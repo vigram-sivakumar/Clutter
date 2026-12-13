@@ -1,8 +1,8 @@
 import { Spinner } from '@shared/spinner/Spinner';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useProgressiveImage } from '@shared/image/useProgressiveImage';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useDisplayImage } from '@shared/image/useDisplayImage';
 import { CoverAttribution } from '@components/cover-attribution/CoverAttribution';
-import { coverAttributionFor, unsplashInitialDisplayUrl, unsplashDisplayMaxWidth, unsplashDisplayUpgradeUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import { coverAttributionFor } from '@core/integrations/unsplash/unsplashAttribution';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
@@ -460,22 +460,8 @@ export function PageCover({
 
   // The persisted source/credit stay canonical. The initial regular image
   // and any higher quality variants belong only to this presentation.
-  const selectUpgrade = useCallback((image: HTMLImageElement, current: string) => {
-    if (!src) return null;
-    const rect = image.getBoundingClientRect();
-    return unsplashDisplayUpgradeUrl(src, current, {
-      naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
-      width: rect.width, height: rect.height, pixelRatio: window.devicePixelRatio || 1,
-    });
-  }, [src]);
-  const initialDisplaySrc = src ? unsplashInitialDisplayUrl(src) : '';
-  const { presentation: imagePresentation, visibleRef } = useProgressiveImage({
-    scope: JSON.stringify([src, attempt]),
-    initialSrc: initialDisplaySrc,
-    qualitySource: src && initialDisplaySrc !== src ? src : undefined,
-    variantWidth: unsplashDisplayMaxWidth,
-    enabled: initialDisplaySrc !== src && !!src && !hidden && !repositioning && !loadFailed,
-    selectUpgrade,
+  const { presentation: imagePresentation, visibleRef } = useDisplayImage(src ?? '', {
+    scope: JSON.stringify([src, attempt]), enabled: !hidden && !repositioning && !loadFailed,
   });
   // Failure of a quality upgrade is not failure of the cover. The original
   // image and credit stay visible; only a failed first image uses Retry.

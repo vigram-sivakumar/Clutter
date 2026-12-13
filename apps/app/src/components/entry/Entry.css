@@ -192,12 +192,12 @@
  * whatever this row's real state (selected, hovered) already renders
  * without owning or replacing it.
  */
-.entry-reveal-highlight {
+[data-reveal-highlight] {
   background-color: transparent;
   transition: background-color 400ms ease;
 }
 
-.entry-reveal-highlight.entry-reveal-highlight--visible {
+[data-reveal-highlight='visible'] {
   background-color: var(--surface-selected-accent);
 }
 

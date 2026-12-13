@@ -1369,7 +1369,7 @@ describe('Sidebar Notes: revealPageId ("Reveal in Clutter")', () => {
     expect(deps.workspace.isFolderExpanded('grandparent')).toBe(true);
     expect(deps.workspace.isFolderExpanded('parent')).toBe(true);
     const row = document.querySelector('[data-sidebar-reveal-id="asset:resource-1"]')!;
-    expect(row).toHaveClass('entry-reveal-highlight');
+    expect(row).toHaveAttribute('data-reveal-highlight', 'visible');
     expect(deps.workspace.activePageId).toBeNull();
     expect(onRevealHandled).toHaveBeenCalledTimes(1);
   });
@@ -1396,8 +1396,8 @@ describe('Sidebar Notes: revealPageId ("Reveal in Clutter")', () => {
     render(notesElement(deps, { revealPageId: 'p1' }));
 
     const row = screen.getByTestId('sidebar.noteItem.p1');
-    expect(row.classList.contains('entry-reveal-highlight')).toBe(true);
-    expect(row.classList.contains('entry-reveal-highlight--visible')).toBe(
+    expect(row.hasAttribute('data-reveal-highlight')).toBe(true);
+    expect(row.getAttribute('data-reveal-highlight') === 'visible').toBe(
       true
     );
   });
