@@ -447,6 +447,25 @@ describe('Sidebar Tasks tab due-task dot', () => {
     expect(tab().querySelector('.tab__indicator')).toBeNull();
     expect(application.vault.getPage(id)).toBeUndefined(); // No autosave/promotion was needed for any update.
   });
+  it('shows the total incomplete count on the Tasks shortcut independently of the due-task dot', async () => {
+    const { application, id, tab, edit } = await setupIndicator([
+      '- [ ] Today @2026-11-13', '- [ ] Overdue @2026-11-12',
+      '- [ ] Future @2026-11-14', '- [ ] Undated', '- [x] Done',
+    ].join('\n'));
+    fireEvent.click(tab());
+    const badge = () => document.querySelector('.sidebar__navigation .count-badge--on-sidebar-hover');
+    expect(badge()).toHaveTextContent('4');
+    expect(tab().querySelector('.tab__indicator')).toBeInTheDocument();
+    edit('- [x] Today @2026-11-13\n- [ ] Future @2026-11-14\n- [ ] Undated');
+    expect(badge()).toHaveTextContent('2');
+    expect(tab().querySelector('.tab__indicator')).toBeNull();
+    edit('- [x] Future @2026-11-14\n- [x] Undated');
+    expect(badge()).toBeNull();
+    edit('- [ ] Reopened');
+    expect(badge()).toHaveTextContent('1');
+    expect(application.vault.getPage(id)).toBeUndefined();
+  });
+
   it('shows just one dot for any number of due tasks', async () => {
     const { tab } = await setupIndicator(Array.from({ length: 105 }, (_, i) => `- [ ] Task ${i} @2026-11-13`).join('\n'));
     expect(tab().querySelectorAll('.tab__indicator')).toHaveLength(1);
@@ -490,9 +509,11 @@ describe('Sidebar Tasks tab due-task dot', () => {
     fireEvent.click(tab);
     expect(screen.getByText('Due')).toBeInTheDocument();
     expect(screen.queryByText('Done')).toBeNull();
+    expect(document.querySelector('.sidebar__navigation .count-badge--on-sidebar-hover')).toHaveTextContent('2');
     const due = application.effectivePageState.getTasks().find((task) => !task.completed && task.dueDate === '2026-11-13')!;
     await act(async () => { await application.taskOperations.toggleComplete(due); });
     expect(screen.queryByText('Due')).toBeNull();
+    expect(document.querySelector('.sidebar__navigation .count-badge--on-sidebar-hover')).toHaveTextContent('1');
     expect(tab.querySelector('.tab__indicator')).toBeNull();
     expect(tab.querySelector('.app-icon')).not.toBeNull();
   });

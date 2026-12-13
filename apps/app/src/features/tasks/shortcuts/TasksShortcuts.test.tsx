@@ -64,6 +64,7 @@ function renderTasksShortcuts(overrides?: {
     <SidebarHost
       onShortcut={onShortcut}
       onCreateTask={onCreateTask}
+      incompleteCount={0}
     />
   );
 
@@ -180,6 +181,26 @@ describe('TasksShortcuts', () => {
     expect(screen.getByText('Inbox')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Tasks'));
     expect(onShortcut).toHaveBeenCalledExactlyOnceWith('all-tasks');
+  });
+
+  it('uses the existing sidebar-hover CountBadge only on Tasks and hides zero', () => {
+    const onShortcut = vi.fn();
+    const onRequestNewTask = vi.fn();
+    const { container, rerender } = render(
+      <TasksShortcuts onShortcut={onShortcut} onRequestNewTask={onRequestNewTask} incompleteCount={7} />
+    );
+    const row = () => screen.getByText('Tasks').closest('.entry')!;
+    const badge = () => row().querySelector('.entry__meta .count-badge');
+    expect(badge()).toHaveTextContent('7');
+    expect(badge()).toHaveClass('count-badge--small', 'count-badge--on-sidebar-hover');
+    expect(container.querySelectorAll('.count-badge')).toHaveLength(1);
+    rerender(<TasksShortcuts onShortcut={onShortcut} onRequestNewTask={onRequestNewTask} incompleteCount={105} />);
+    expect(badge()).toHaveTextContent('99+');
+    expect(badge()).toHaveAttribute('aria-label', '105 items');
+    fireEvent.click(screen.getByText('Tasks'));
+    expect(onShortcut).toHaveBeenCalledExactlyOnceWith('all-tasks');
+    rerender(<TasksShortcuts onShortcut={onShortcut} onRequestNewTask={onRequestNewTask} incompleteCount={0} />);
+    expect(container.querySelector('.count-badge')).toBeNull();
   });
 
   it('does not render an Options row; task display preferences live in Settings', () => {

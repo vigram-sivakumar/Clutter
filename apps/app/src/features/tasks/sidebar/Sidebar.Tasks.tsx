@@ -19,6 +19,7 @@ import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/pa
 import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import { useToast } from '@components/toast/ToastProvider';
 import { createTaskActions } from '../helpers/createTaskActions';
+import { tasksForView } from '../helpers/tasksForView';
 import { useTaskDragToToday } from './useTaskDragToToday';
 import { DragGhost } from '@components/drag-ghost/DragGhost';
 import { DropFeedback } from '@components/drag-ghost/DropFeedback';
@@ -125,6 +126,7 @@ export function Tasks({
         <TasksShortcuts
           onShortcut={onShortcut}
           onRequestNewTask={onRequestNewTask}
+          incompleteCount={tasksForView('tasks-all', tasks, { showCompleted: false }).length}
         />
       }
     >

@@ -56,3 +56,7 @@ Owner's full-run log after the shared opacity refinement: 18,621 passed / 18,627
 ## Amendment: destination label (2026-12-13)
 
 Owner approved renaming the visible All tasks destination to Tasks across sidebar shortcut, breadcrumb/top bar and page title. The existing system presentation registry owns the label; preserve `tasks-all`, `all-tasks`, `view:tasks`, navigation/history/session identity, icon, Inbox label, four tabs and all membership and persistence behaviour. No migration or new presentation owner. Source-reviewed candidate; automated and native visual verification pending.
+
+## Amendment: Tasks sidebar count (2026-12-13)
+
+Owner approved a small CountBadge on the Tasks shortcut showing all incomplete occurrences from the existing effective task projection and tasksForView('tasks-all'). Include Inbox and all date groups, independent of grouping, hidden sections, item limits and selected tab; retain existing source eligibility (no archived/template tasks). Reuse Notes sidebar hover/keyboard-focus reveal, opacity transition, trailing slot, zero suppression and 99+ cap. No count state, new CSS, new badge component or task membership changes. The sidebar tab dot and native Dock badge continue to represent due-today/overdue tasks only. Source-reviewed candidate; execution and native verification pending.
