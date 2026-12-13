@@ -106,7 +106,7 @@
   justify-content: space-between;
   width: 100%;
   gap: var(--space-6);
-  padding: var(--space-6);
+  padding: var(--space-4) var(--space-6);
   border-radius: var(--md-block-radius);
 }
 

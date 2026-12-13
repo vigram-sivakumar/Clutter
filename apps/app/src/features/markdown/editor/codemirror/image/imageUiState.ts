@@ -876,6 +876,25 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
  * pre-existing call site (none of which pass it) keeps compiling and
  * behaving identically unchanged.
  */
+/** The explicit source-edit session owning the current single selection.
+ * Use its mapped span even during temporarily incomplete Markdown; a
+ * same-start reparsed node may extend the span after a delimiter returns.
+ * Pending-first-leave alone is not an explicit reveal. */
+export function revealedMediaSourceAtSelection(state: EditorState): { from: number; to: number; ui: ImageUiState } | null {
+  if (state.selection.ranges.length !== 1) return null;
+  const { from: start, to: end } = state.selection.main;
+  const matches: Array<{ from: number; to: number; ui: ImageUiState }> = [];
+  state.field(imageUiStateField, false)?.between(0, state.doc.length, (from, to, value) => {
+    if (!value.state.revealed) return;
+    const current = mediaNodeStartingAt(state, from);
+    const effectiveTo = Math.max(to, current?.to ?? to);
+    if (start >= from && end <= effectiveTo) {
+      matches.push({ from, to: current?.to ?? to, ui: value.state });
+    }
+  });
+  return matches.length === 1 ? matches[0]! : null;
+}
+
 /**
  * Whether `pos` currently has a *live* entry in this session's
  * `imageUiStateField` — distinct from `getImageUiState`'s own return

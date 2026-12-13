@@ -28,6 +28,7 @@ import { reconcileSemanticSelection, semanticReconciliationFocus, selectionAfter
 import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { concealedMediaSources } from '../blockRangeSelection';
+import { dismissRevealedMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
@@ -47,7 +48,10 @@ function ownsRootInput(view: EditorView): boolean {
 
 const escape: Command = view => {
   if (!ownsRootInput(view)) return false;
-  if (!inSemanticBlockMode(view.state)) return enterSemanticBlockMode(view);
+  if (!inSemanticBlockMode(view.state)) {
+    if (dismissRevealedMediaSource(view)) return true;
+    return enterSemanticBlockMode(view);
+  }
   // Escape dismisses selection, not resumes editing. CM6 retains a
   // safe internal position, but no visible caret or active text focus.
   const dismissed = leaveSemanticBlockMode(view);

@@ -22,7 +22,7 @@ import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndent
 import { planTargetedBlockRemoval, commitTargetedBlockRemoval } from './targetedBlockRemoval';
 import { removeEmbed } from '../mediaPresentation/embedRemovalRange';
 import { commitFencedCodeRemoval } from '../fencedCode/fencedCodeActionCommit';
-import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
+import { commitMediaPresentation, liveMediaActionSource, toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
 import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
 import { commitFencedCodeEdit } from '../fencedCode/fencedCodeActionCommit';
 import { resolveFencedCodeInfoRange, resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
@@ -2118,6 +2118,49 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(view.state.selection.main.head).toBe(pos);
     expect(view.state.doc.toString()).toBe(source);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it.each(media)('Escape closes explicit source editing for %s before selecting blocks', async atom => {
+    const doc = 'Before\n' + atom + '\nAfter';
+    const view = mount(doc, false, true, document.body, {
+      resolvePageEmbed: () => path => path === 'Other Note'
+        ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
+        : { status: 'unresolved', displayLabel: path },
+      resolveEmbedPdf: () => path => path.endsWith('.pdf')
+        ? { status: 'unresolved', title: path } : { status: 'non-pdf' },
+    });
+    const from = 'Before\n'.length, to = from + atom.length;
+    const widget = view.dom.querySelector<HTMLElement>('.cm-content > .cm-line > .cm-media-block')!;
+    expect(widget).not.toBeNull();
+    expect(toggleMediaSource(view, widget)).toBe(true);
+    expect(getImageUiState(view.state, from, to).revealed).toBe(true);
+    view.dispatch({ selection: { anchor: from + 3 } });
+    expect(press(view, 'Escape')).toBe(true);
+    expect(getImageUiState(view.state, from, to).revealed).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('Escape hides an edited embed without reverting its source or adding an undo event', async () => {
+    const atom = '![[Missing]]', doc = 'Before\n' + atom + '\nAfter';
+    const view = mount(doc);
+    const from = 'Before\n'.length, to = from + atom.length;
+    expect(toggleMediaSource(view, view.dom.querySelector<HTMLElement>('.cm-content > .cm-line > .cm-media-block'))).toBe(true);
+    view.focus();
+    view.dispatch({ changes: { from: from + 3, to: from + 4, insert: 'X' },
+      selection: { anchor: from + 4 }, userEvent: 'input.type' });
+    expect(getImageUiState(view.state, from, to).revealed).toBe(true);
+    const edited = view.state.doc.toString(), depth = undoDepth(view.state);
+    expect(edited).not.toBe(doc);
+    expect(depth).toBe(1);
+    expect(press(view, 'Escape')).toBe(true);
+    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(getImageUiState(view.state, from, to).revealed).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(edited);
+    expect(undoDepth(view.state)).toBe(depth);
   });
 
   it('does not skip explicitly revealed media source or mixed inline prose', () => {

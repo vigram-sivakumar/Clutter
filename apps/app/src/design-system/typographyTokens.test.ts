@@ -524,7 +524,7 @@ describe('contained block surfaces and independent selection feedback', () => {
       expect(rule).not.toMatch(/(?:^|;)\s*margin(?:-[\w-]+)?:/);
     }
     expect(declarationsFor(note, '.cm-note-embed__header')).toContain('padding: var(--space-6);');
-    expect(declarationsFor(invalid, '.cm-editor .cm-invalid-embed__row')).toContain('padding: var(--space-6);');
+    expect(declarationsFor(invalid, '.cm-editor .cm-invalid-embed__row')).toContain('padding: var(--space-4) var(--space-6);');
     expect(declarationsFor(note, '.cm-note-embed--nested > .cm-note-embed__header')).toContain('padding: 0;');
     expect(declarationsFor(invalid, '.cm-editor .cm-invalid-embed')).toContain('width: calc(100% - 1px);');
     // A nested invalid card is still a card, not a flat resolved note header.
@@ -533,6 +533,12 @@ describe('contained block surfaces and independent selection feedback', () => {
         expect(declarations).not.toMatch(/(?:^|;)\s*padding(?:-[\w-]+)?:/);
       }
     }
+  });
+
+  it('suppresses only the terminal synthetic break adjacent to blockified media', () => {
+    expect(declarationsFor(media, '.cm-line > .cm-media-block + br:last-child').trim()).toBe('display: none;');
+    expect(declarationsFor(media, '.cm-line > .cm-media-block + .cm-widgetBuffer + br:last-child').trim()).toBe('display: none;');
+    expect(declarationsFor(media, '.cm-media-block + .cm-widgetBuffer')).toContain('height: 0;');
   });
 
   it('retains the blue object selection and ordinary-line navigation highlight as separate paint', () => {

@@ -97,6 +97,16 @@
   height: 0;
 }
 
+/* CM6 may append a zero-source-length terminal BR after an inline widget.
+   A blockified media preview already ends the inline flow; the BR would
+   create an additional empty line box beneath it. Keep the DOM helper but
+   suppress its paint/layout only at this exact terminal widget boundary.
+   Actual Markdown line breaks are separate CM6 lines, not this helper. */
+.cm-line > .cm-media-block + br:last-child,
+.cm-line > .cm-media-block + .cm-widgetBuffer + br:last-child {
+  display: none;
+}
+
 /* Custom resize handle — a generic media primitive shared by every
    resizable media widget (Image, `image/imageResizeHandle.ts`; PDF,
    `pdf/pdfResizeHandle.ts`), not owned by either one. Replaces the
