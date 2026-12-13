@@ -87,7 +87,7 @@ const MOVE_TO: ResourceActionDefinition = activeOnly({
   order: 30,
   label: 'Move to…',
   icon: 'arrowDownRight',
-  availability: activePersistedOnly,
+  availability: (context) => context.canMove === false ? 'hidden' : activePersistedOnly(context),
 });
 
 /**

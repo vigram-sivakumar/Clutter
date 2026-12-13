@@ -26,14 +26,16 @@ export interface MoveDestinationTrigger {
  * before this was extracted for the sidebar to reuse too.
  */
 export function useMoveDestinationTrigger(
-  moveDestinations: PickerListItem[] | undefined
+  moveDestinations: PickerListItem[] | undefined,
+  /** A transient caller can capture its action context before the menu closes. False refuses the handoff. */
+  beforeOpen?: () => boolean
 ): MoveDestinationTrigger {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
   function handleSelect(id: string, fallback: (id: string) => void) {
     if (id === 'move-to' && moveDestinations !== undefined) {
-      setOpen(true);
+      if (!beforeOpen || beforeOpen()) setOpen(true);
       return;
     }
 

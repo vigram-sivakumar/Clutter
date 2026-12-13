@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PdfEmbedMoreActions, type PdfEmbedMoreActionsProps } from './PdfEmbedMoreActions';
+import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
+import type { PickerListItem } from '@components/picker-list/PickerList.types';
+
+class ResizeObserverMock {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+}
+
+beforeAll(() => { vi.stubGlobal('ResizeObserver', ResizeObserverMock); });
+afterAll(() => { vi.unstubAllGlobals(); });
+afterEach(cleanup);
+
+const destinations: PickerListItem[] = [{ id: 'target', title: 'Target', level: 0, parentId: null }];
+
+function Harness({ onMoveResource, onCreateFolder }: Pick<PdfEmbedMoreActionsProps, 'onMoveResource' | 'onCreateFolder'>) {
+  const [request, setRequest] = useState<{ resourceId: string; anchor: BlockMenuAnchor } | null>(null);
+  return (
+    <>
+      {['first', 'second'].map(resourceId => (
+        <button key={resourceId} onClick={event => setRequest({ resourceId, anchor: { current: event.currentTarget } })}>
+          {resourceId}
+        </button>
+      ))}
+      <PdfEmbedMoreActions anchor={request?.anchor ?? null} resourceId={request?.resourceId ?? null}
+        onClose={() => setRequest(null)} resourceMoveDestinations={destinations}
+        onMoveResource={onMoveResource} onCreateFolder={onCreateFolder} />
+    </>
+  );
+}
+
+function openMove(resourceId: string) {
+  fireEvent.click(screen.getByRole('button', { name: resourceId }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+  return screen.getByPlaceholderText('Search folders');
+}
+
+describe('PDF Move continuation', () => {
+  it('ignores delayed Create completion after cancellation without closing or retargeting a newer picker', async () => {
+    let complete!: (id: string) => void;
+    const creation = new Promise<string>(resolve => { complete = resolve; });
+    const onCreateFolder = vi.fn(() => creation);
+    const onMoveResource = vi.fn();
+    render(<Harness onCreateFolder={onCreateFolder} onMoveResource={onMoveResource} />);
+    const search = openMove('first');
+    fireEvent.change(search, { target: { value: 'New destination' } });
+    fireEvent.click(document.getElementById('picker-list-create')!);
+    expect(onCreateFolder).toHaveBeenCalledWith('New destination');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByPlaceholderText('Search folders')).toBeNull();
+
+    openMove('second');
+    await act(async () => { complete('created'); await creation; });
+    expect(onMoveResource).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText('Search folders')).toBeDefined();
+    fireEvent.click(screen.getByText('Target'));
+    expect(onMoveResource).toHaveBeenCalledTimes(1);
+    expect(onMoveResource).toHaveBeenCalledWith('second', 'target');
+  });
+
+  it('closes a pending picker when Move capability disappears and does not offer an unusable Move action', () => {
+    const onMoveResource = vi.fn();
+    const { rerender } = render(<Harness onMoveResource={onMoveResource} />);
+    openMove('first');
+    rerender(<Harness />);
+    expect(screen.queryByPlaceholderText('Search folders')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'second' }));
+    expect(screen.queryByRole('menuitem', { name: 'Move to…' })).toBeNull();
+    expect(onMoveResource).not.toHaveBeenCalled();
+  });
+});

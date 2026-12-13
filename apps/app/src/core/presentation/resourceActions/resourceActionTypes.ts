@@ -49,6 +49,8 @@ export interface ResourceActionContext {
   readonly isTemplate?: boolean;
   readonly isLocked?: boolean;
   readonly canToggleLock?: boolean;
+  /** False when the surface cannot execute Move; omitted preserves the resource's normal availability. */
+  readonly canMove?: boolean;
   /**
    * Notes and Daily Notes: the References section is not currently on screen — explicitly hidden, or
    * automatically hidden because the note has no references. Names what `toggle-references` will do

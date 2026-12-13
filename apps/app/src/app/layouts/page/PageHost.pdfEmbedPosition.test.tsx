@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +18,9 @@ import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { Page } from '@core/vault/models/Page';
+import type { Folder } from '@core/vault/models/Folder';
+import { FrontmatterSerializer } from '@core/vault/ingest/FrontmatterSerializer';
+import { inSemanticBlockMode } from '@features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockMode';
 
 /**
  * The inline PDF embed's More actions menu: its Position section (Left / Center) rewrites
@@ -143,11 +146,11 @@ function makeResource(overrides: Partial<VaultResource> = {}): VaultResource {
   };
 }
 
-function makeApplication(page: Page, resources: VaultResource[]): Application {
+function makeApplication(page: Page, resources: VaultResource[], folders: Folder[] = [], fileSystem = new InMemoryVaultFileSystem()): Application {
   const vault = new Vault(
     ROOT,
     [page],
-    [],
+    folders,
     [],
     [],
     [],
@@ -156,7 +159,7 @@ function makeApplication(page: Page, resources: VaultResource[]): Application {
     new Map(),
     resources
   );
-  const application = new Application(vault, new InMemoryVaultFileSystem());
+  const application = new Application(vault, fileSystem);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   return application;
 }
@@ -244,6 +247,83 @@ describe('PageHost: inline PDF embed More actions — Position', () => {
     await flush();
 
     expect(view.state.doc.toString()).toMatch(/!\[\[document\.pdf\|20,center\]\]/);
+  });
+});
+
+describe('PageHost: PDF Move handoff', () => {
+  const folder = (id: string, name: string, parent: Folder | null = null): Folder => ({
+    id, name, path: `${parent?.path ?? ROOT}/${name}`, parentId: parent?.id ?? null,
+    metadata: {
+      defaultTemplateId: null, icon: null, favorite: false, description: '',
+      cover: null, coverHidden: false, coverLayout: 'side', coverPositionAbove: 50,
+      coverPositionSide: 50, status: 'active', archivedAt: null, originalPath: null,
+      originalParentId: null,
+    },
+  });
+
+  it.each(['button', 'pointer'] as const)('retains the selected resource after the %s menu closes, including cancellation and retry', async (trigger) => {
+    const assets = folder('assets', 'Assets');
+    const destination = folder('target', 'Target', assets);
+    const first = makeResource({ path: `${assets.path}/document.pdf`, parentId: assets.id });
+    const second = makeResource({ id: 'resource-pdf-2', name: 'other.pdf', path: `${assets.path}/other.pdf`, parentId: assets.id });
+    const markdown = '![[Assets/document.pdf]]\n\n![[Assets/other.pdf]]\n';
+    const page = buildNotePage(markdown);
+    const fileSystem = new InMemoryVaultFileSystem();
+    await fileSystem.createDirectory(assets.path);
+    await fileSystem.createDirectory(destination.path);
+    fileSystem.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
+    fileSystem.seedFile(first.path, 'first-pdf');
+    fileSystem.seedFile(second.path, 'second-pdf');
+    const application = makeApplication(page, [first, second], [assets, destination], fileSystem);
+    Reflect.set(application, 'rootPath', ROOT);
+    await application.pageOperations.open(page.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    const cards = document.querySelectorAll<HTMLElement>('.cm-pdf-embed-container');
+    expect(cards).toHaveLength(2);
+    const view = EditorView.findFromDOM(cards[0].closest<HTMLElement>('.cm-editor')!)!;
+    const before = view.state.doc.toString();
+    const open = (index: number) => {
+      const card = document.querySelectorAll<HTMLElement>('.cm-pdf-embed-container')[index];
+      if (trigger === 'pointer') {
+        fireEvent.contextMenu(card, { clientX: 124, clientY: 96 });
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+      } else {
+        const button = card.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!;
+        fireEvent.mouseDown(button);
+        fireEvent.click(button);
+      }
+      expect(menuItem('Move to…')).not.toBeNull();
+      fireEvent.click(menuItem('Move to…')!);
+      expect(menuItem('Move to…')).toBeNull();
+      expect(document.querySelector('[aria-label="Move to"]')).not.toBeNull();
+      if (trigger === 'pointer') {
+        const point = document.querySelector<HTMLElement>('[data-menu-point]')!;
+        expect(point.style.left).toBe('124px');
+        expect(point.style.top).toBe('96px');
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+      }
+    };
+    open(0);
+    const input = document.querySelector<HTMLInputElement>('input[placeholder="Search folders"]')!;
+    expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    await flush();
+    expect(document.querySelector('[aria-label="Move to"]')).toBeNull();
+    if (trigger === 'pointer') expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(await fileSystem.readFile(first.path)).toBe('first-pdf');
+    expect(view.state.doc.toString()).toBe(before);
+    open(1);
+    const row = Array.from(document.querySelectorAll<HTMLElement>('.picker-list__item'))
+      .find(item => item.querySelector('.picker-list__title')?.textContent === 'Target');
+    expect(row).toBeDefined();
+    fireEvent.click(row!);
+    await waitFor(() => expect(application.vault.getResource(second.id)?.path).toBe(`${destination.path}/other.pdf`));
+    expect(await fileSystem.readFile(`${destination.path}/other.pdf`)).toBe('second-pdf');
+    expect(await fileSystem.readFile(first.path)).toBe('first-pdf');
+    expect(await fileSystem.exists(second.path)).toBe(false);
+    expect(document.querySelector('[aria-label="Move to"]')).toBeNull();
   });
 });
 

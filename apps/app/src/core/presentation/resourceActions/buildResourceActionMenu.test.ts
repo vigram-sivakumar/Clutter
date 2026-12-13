@@ -295,6 +295,12 @@ describe('asset menu', () => {
     expect(dividedIds(menu)).toEqual(['move-to', 'reveal-in-finder', 'archive']);
   });
 
+  it('omits unavailable Move capability before grouping PDF actions', () => {
+    const menu = asset({ assetKind: 'pdf', canMove: false }, 'overlay');
+    expect(ids(menu)).toEqual(['reveal-in-finder', 'copy-path', 'archive']);
+    expect(dividedIds(menu)).toEqual(['archive']);
+    expect(ids(asset({ assetKind: 'pdf', canMove: true }, 'overlay'))).toContain('move-to');
+  });
   it('a pdf has no Download', () => {
     expect(ids(asset({ assetKind: 'pdf' }))).toEqual(['rename', 'move-to', 'reveal-in-finder', 'copy-path', 'archive']);
   });
