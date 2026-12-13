@@ -7,6 +7,9 @@ import { findMediaNodeEndingAt, type MediaPresentationChange } from './mediaPres
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
 import { attachedBlockRangeElement, boundedBlockRange } from '../blockRangeSelection';
+import { findVerticalScrollAncestor } from '../selectionDragScroll';
+import { revealRootCaret } from '../caretReveal';
+import { focusEditorIfNeeded } from '../editorFocus';
 
 /** Live root widget provenance. An old menu anchor cannot authorize a
  * write to a different occurrence at the same stored document offset. */
@@ -33,9 +36,17 @@ export function toggleMediaSource(view: EditorView, anchor: HTMLElement | null):
       setImageUiState.of({ pos: source.from, to: source.to, state: { ...ui, revealed: revealing } }),
       ...(revealing ? [setSemanticBlockMode.of(false)] : []),
     ],
-    selection: revealing ? EditorSelection.cursor(source.to) : undefined,
-    scrollIntoView: revealing,
+    // At the source/widget boundary prefer the preceding text, not the
+    // following preview's geometry. The page owner measures after reveal.
+    selection: revealing ? EditorSelection.cursor(source.to, -1) : undefined,
+    scrollIntoView: revealing && !findVerticalScrollAncestor(view.dom),
   });
+  if (revealing && view.state.selection.ranges.length === 1 && view.state.selection.main.empty && view.state.selection.main.head === source.to &&
+      getImageUiState(view.state, source.from, source.to).revealed) {
+    focusEditorIfNeeded(view);
+    revealRootCaret(view, () => !view.state.readOnly && view.state.facet(EditorView.editable) && !view.composing &&
+      getImageUiState(view.state, source.from, source.to).revealed);
+  }
   return true;
 }
 

@@ -4,7 +4,6 @@ import type { MenuPoint } from '@components/menu/MenuAnchor';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { attachMediaContextMenu } from './mediaContextMenu';
 import { liveMediaActionSource } from './mediaPresentationCommit';
-import { focusEditorIfNeeded } from '../editorFocus';
 import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION, editSourceAction } from '../blockActionItems';
 
 /** Renderer-supplied capabilities. Recovery, source editing and removal
@@ -48,7 +47,6 @@ export function bindInvalidEmbedMenu(view: EditorView, container: HTMLElement, t
       const entry = entries.find(entry => entry.item.id === id);
       if (!entry) return;
       entry.run();
-      if (id === 'edit-source' && actions.editLabel === 'Edit source' && !view.state.readOnly) focusEditorIfNeeded(view);
     } });
   };
   attachMediaContextMenu(container, view, trigger, () => ({

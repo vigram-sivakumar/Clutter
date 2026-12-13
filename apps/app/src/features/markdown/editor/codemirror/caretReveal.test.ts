@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blockEntryReveal, directionalRevealDelta, nearestRevealDelta, nestedCaretReveal, usableRevealBounds, revealSelectedCell, selectedCellRevealDelta } from './caretReveal';
+import { blockEntryReveal, directionalRevealDelta, nearestRevealDelta, nestedCaretReveal, usableRevealBounds, revealSelectedCell, selectedCellRevealDelta, revealRootCaret } from './caretReveal';
 
 const safe = { start: 100, end: 700 };
 describe('directional block reveal contract', () => {
@@ -166,5 +166,38 @@ describe('shared page clearance in caret reveal', () => {
     const request=measure.mock.calls[0]![0]!;
     request.write!(request.read(child),child);
     expect(page.scrollTop).toBe(320);
+  });
+});
+
+describe('explicit root source caret reveal', () => {
+  it.each([[380, 400], [720, 444], [80, 380]] as const)('measures the actual text caret at %s and moves only as needed', (y, expected) => {
+    const { page, root } = mount();
+    root.dispatch({ selection: EditorSelection.cursor(4, -1), scrollIntoView: false });
+    root.focus();
+    const coords = vi.spyOn(root, 'coordsAtPos').mockReturnValue({ left: 20, right: 21, top: y, bottom: y + 24 });
+    const measure = vi.spyOn(root, 'requestMeasure').mockImplementation(() => {});
+    revealRootCaret(root, () => true);
+    const request = measure.mock.calls[0]![0]!;
+    request.write!(request.read(root), root);
+    expect(coords).toHaveBeenCalledWith(4, -1);
+    expect(page.scrollTop).toBe(expected);
+  });
+
+  it('does not scroll to estimated geometry or apply a retired reveal after concealment', () => {
+    const { page, root } = mount();
+    root.focus();
+    const coords = vi.spyOn(root, 'coordsAtPos').mockReturnValue(null);
+    const measure = vi.spyOn(root, 'requestMeasure').mockImplementation(() => {});
+    let revealed = true;
+    revealRootCaret(root, () => revealed);
+    const request = measure.mock.calls[0]![0]!;
+    request.write!(request.read(root), root);
+    expect(page.scrollTop).toBe(400);
+    coords.mockReturnValue({ left: 20, right: 21, top: 720, bottom: 744 });
+    const plan = request.read(root);
+    expect(plan).toBe(444);
+    revealed = false;
+    request.write!(plan, root);
+    expect(page.scrollTop).toBe(400);
   });
 });

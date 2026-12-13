@@ -545,8 +545,12 @@ export const MarkdownEditor = forwardRef<
   };
   const handleEditMediaSource = (request: typeof imageMenu | typeof pdfMenu | typeof noteEmbedMenu) => {
     const view = viewRef.current;
-    if (!view || !request || blockMenuRef.current !== request || !editSourceMenuLabel(request)) return;
-    if (toggleMediaSource(view, request.anchor.current)) focusEditorIfNeeded(view);
+    if (!view || !request || blockMenuRef.current !== request) return;
+    const label = editSourceMenuLabel(request);
+    if (!label) return;
+    // Reveal owns caret/focus transfer centrally. Keep the existing
+    // explicit Hide source action's focus behaviour.
+    if (toggleMediaSource(view, request.anchor.current) && label === 'Hide source') focusEditorIfNeeded(view);
   };
   const closeImageMenu = () => closeBlockMenu('image');
   const closePdfMenu = () => closeBlockMenu('pdf');
