@@ -47,20 +47,23 @@ describe('toNoteCoverImage', () => {
     expect(container.querySelector('.note-cover-image__empty')).toBeInTheDocument();
   });
 
-  it('a thumbnail of an Unsplash cover carries the credit as tooltip and accessible name; the image URL is unchanged', () => {
+  it('a thumbnail of an Unsplash cover carries credit and requests only the compact display variant', () => {
     const url = 'https://images.unsplash.com/photo-a?ixid=1&w=1080';
     const { container } = render(<>{toNoteCoverImage(url, 50, 'Photo by Alex Doe on Unsplash')}</>);
 
     const img = container.querySelector('img')!;
-    expect(img).toHaveAttribute('src', url);
+    expect(img).toHaveAttribute('src', 'https://images.unsplash.com/photo-a?ixid=1&w=200');
     expect(img).toHaveAttribute('alt', 'Photo by Alex Doe on Unsplash');
     expect(container.querySelector('[title="Photo by Alex Doe on Unsplash"]')).toBeInTheDocument();
   });
 
-  it('adds no wrapper, tooltip or alt text to a cover that has no attribution (non-Unsplash regression)', () => {
+  it('keeps the layout-neutral wrapper but adds no tooltip or alt text to an uncredited cover', () => {
     const { container } = draw('app://cover.png');
 
-    expect(container.firstElementChild!.tagName).toBe('IMG');
+    expect(container.firstElementChild).toHaveClass('note-cover-image__credited');
+    expect(container.firstElementChild!.querySelector('img')).toHaveAttribute('src', 'app://cover.png');
+    const css = readFileSync(join(__dirname, 'toNoteCoverImage.css'), 'utf8');
+    expect(css).toMatch(/\.note-cover-image__credited\s*\{\s*display: contents;/);
     expect(container.querySelector('[title]')).toBeNull();
     expect(container.querySelector('img')).toHaveAttribute('alt', '');
   });

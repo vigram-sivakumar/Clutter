@@ -165,10 +165,14 @@ describe('Sidebar: opening a local resource image shows ImageOverlay More Action
     fireEvent.click(trigger);
     const parentMenu = screen.getByRole('menu');
 
-    expect(parentMenu.getAttribute('aria-activedescendant')).toBe(screen.getByRole('menuitem', { name: 'Move to…' }).id);
-    fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Set as cover image
-    fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Reveal in Finder
-    fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Copy path
+    const items = within(parentMenu).getAllByRole('menuitem');
+    const copyPath = within(parentMenu).getByRole('menuitem', { name: 'Copy path' });
+    expect(parentMenu.getAttribute('aria-activedescendant')).toBe(within(parentMenu).getByRole('menuitem', { name: 'Set as cover image' }).id);
+    expect(items.indexOf(copyPath)).toBeGreaterThan(items.indexOf(within(parentMenu).getByRole('menuitem', { name: 'Move to…' })));
+    for (const item of items.slice(1, items.indexOf(copyPath) + 1)) {
+      fireEvent.keyDown(parentMenu, { key: 'ArrowDown' });
+      expect(parentMenu.getAttribute('aria-activedescendant')).toBe(item.id);
+    }
     fireEvent.keyDown(parentMenu, { key: 'ArrowRight' });
 
     const submenu = screen.getAllByRole('menu').find((menu) => menu !== parentMenu)!;

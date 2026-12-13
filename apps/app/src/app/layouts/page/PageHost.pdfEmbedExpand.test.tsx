@@ -268,10 +268,11 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     }
     const menu = document.querySelector('[role="menu"]')!;
     const labels = Array.from(menu.querySelectorAll('[role="menuitem"]')).map(item => item.textContent);
-    expect(labels.filter(label => !['Left', 'Center', 'Remove'].includes(label ?? ''))).toEqual(
-      ['Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download', 'Move to archive']
-    );
-    expect(labels.includes('Remove')).toBe(trigger !== 'viewer');
+    // Inline owns presentation and occurrence actions. The embedded
+    // viewer intentionally has no Archive or Remove grant.
+    expect(labels).toEqual(trigger === 'viewer'
+      ? ['Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download']
+      : ['PositionLeft', 'Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download', 'Edit source', 'Move to archive', 'Remove']);
     fireEvent.click(Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent === 'Download')!);
     expect(downloadResource).toHaveBeenCalledTimes(1);
     expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);

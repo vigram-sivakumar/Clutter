@@ -23,6 +23,7 @@ import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { Page } from '@core/vault/models/Page';
 import type { VaultResource } from '@core/vault/models/VaultResource';
+import type { Folder } from '@core/vault/models/Folder';
 
 const { downloadRemoteImage, downloadResource, fetchRemoteAsset } = vi.hoisted(() => ({
   downloadRemoteImage: vi.fn(async () => {}),
@@ -113,11 +114,11 @@ function vaultImage(cover: string): VaultResource {
   return { id: `resource-${cover}`, kind: 'image', name: cover.slice(cover.lastIndexOf('/') + 1), path: `${ROOT}/${cover}`, parentId: null };
 }
 
-function makeApplication(pages: Page[], resources: VaultResource[] = [], fileSystem = new InMemoryVaultFileSystem()): Application {
+function makeApplication(pages: Page[], resources: VaultResource[] = [], fileSystem = new InMemoryVaultFileSystem(), folders: Folder[] = []): Application {
   const vault = new Vault(
     ROOT,
     pages,
-    [],
+    folders,
     [],
     [],
     [],
@@ -445,13 +446,19 @@ describe('PageHost: cover image file actions', () => {
 
 describe('PageHost: inline image Move to', () => {
   it.each(['button', 'pointer'] as const)('promotes an attachment to a lazy Assets library from the %s menu', async trigger => {
-    const resource = vaultImage('Attachments/mountain.png');
+    const attachments: Folder = { id: 'attachments', name: 'Attachments', path: ROOT + '/Attachments', parentId: null,
+      metadata: { defaultTemplateId: null, icon: null, favorite: false, description: '', cover: null,
+        coverHidden: false, coverLayout: 'side', coverPositionAbove: 50, coverPositionSide: 50,
+        status: 'active', archivedAt: null, originalPath: null, originalParentId: null } };
+    const resource = { ...vaultImage('Attachments/mountain.png'), parentId: attachments.id };
     const page = buildNoteWithBody('Before\n\n![[Attachments/mountain.png]]\n\nAfter');
     const fileSystem = new InMemoryVaultFileSystem();
     await fileSystem.createDirectory(ROOT + '/Attachments');
     fileSystem.seedFile(resource.path, 'image-bytes');
     fileSystem.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
-    const application = makeApplication([page], [resource], fileSystem);
+    const application = makeApplication([page], [resource], fileSystem, [attachments]);
+    expect(application.membershipSelector.getRootResources()).not.toContainEqual(resource);
+    expect(application.membershipSelector.isVisibleFolder(attachments)).toBe(false);
     await application.pageOperations.open(page.id);
     render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
     await flush();

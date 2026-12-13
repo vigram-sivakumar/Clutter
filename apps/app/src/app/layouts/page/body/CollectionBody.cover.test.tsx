@@ -235,7 +235,7 @@ describe('CollectionBody — Table: Cover image column', () => {
       });
       fireEvent.click(screen.getByText(/^Add$/));
 
-      await waitFor(() => expect(noteCover.onSet).toHaveBeenCalledWith('a', 'https://example.com/sea.png'));
+      await waitFor(() => expect(noteCover.onSet).toHaveBeenCalledWith('a', 'https://example.com/sea.png', undefined));
       expect(document.querySelector('.image-picker')).toBeNull();
     } finally {
       vi.stubGlobal('Image', OriginalImage);

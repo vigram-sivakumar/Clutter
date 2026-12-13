@@ -76,7 +76,7 @@ describe('page image identity — actual thumbnail readiness', () => {
     expect(props.onRemoveEmoji).toHaveBeenCalledTimes(1);
   });
 
-  it('handles a missing reference and source changes without reusing the previous readiness', () => {
+  it('handles missing references, retains a loaded icon during replacement and discards stale loads', () => {
     const { update } = renderPage({ iconImage: 'missing.png' });
     expect(host()).toBeNull();
     openMore();
@@ -89,13 +89,20 @@ describe('page image identity — actual thumbnail readiness', () => {
     expect(host()).not.toHaveAttribute('hidden');
 
     update({ iconImage: 'second.png' });
-    expect(host()).toHaveAttribute('hidden');
-    expect(image()).not.toBe(first);
+    const second = host()!.querySelector<HTMLImageElement>('img[data-thumbnail-pending]')!;
+    expect(host()).not.toHaveAttribute('hidden');
+    expect(host()!.querySelector('img[data-thumbnail-retained]')).toBe(first);
+    expect(second).not.toBe(first);
     fireEvent.load(first);
-    expect(host()).toHaveAttribute('hidden');
-    fireEvent.error(image()!);
-    expect(host()).toBeNull();
+    expect(host()!.querySelector('img[data-thumbnail-pending]')).toBe(second);
+    fireEvent.error(second);
+    expect(image()).toBe(first);
+    expect(host()).not.toHaveAttribute('hidden');
 
+    update({ iconImage: 'missing.png' });
+    expect(image()).toBe(first);
+    update({ iconImage: undefined });
+    expect(host()).toBeNull();
     update({ iconImage: 'first.png' });
     expect(host()).toHaveAttribute('hidden');
     fireEvent.load(image()!);

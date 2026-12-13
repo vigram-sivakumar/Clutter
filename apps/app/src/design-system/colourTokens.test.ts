@@ -1142,7 +1142,11 @@ describe('flat and elevated surface roles', () => {
       expect(css).not.toMatch(/box-shadow\s*:|var\(--border-inset-|var\(--ring-/);
     }
     const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css'), 'utf8');
-    expect(controls).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-sm)');
+    const group = readFileSync(join(src, 'components/button/ButtonGroup.css'), 'utf8');
+    const factory = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/createBlockControlButton.ts'), 'utf8');
+    expect(factory).toContain("controls.classList.add('button-group--raised', 'cm-embed-controls'");
+    expect(group).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-sm)');
+    expect(controls).not.toMatch(/box-shadow\s*:|var\(--ring-/);
   });
 });
 

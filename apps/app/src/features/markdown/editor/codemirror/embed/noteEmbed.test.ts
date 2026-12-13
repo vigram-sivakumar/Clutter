@@ -675,7 +675,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(moreActionsButton).not.toBeNull();
     moreActionsButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(onOpenNoteEmbedMenu).toHaveBeenCalledWith({ anchor: moreActionsButton, pos: 2, to: 17 });
+    expect(onOpenNoteEmbedMenu).toHaveBeenCalledWith({ anchor: moreActionsButton, pos: 2, to: 17, pageId: 'page-other', point: undefined });
   });
 
   it('nested embeds are inert inside the outer embed: a press selects the outer card and a double-click opens its source', () => {
@@ -895,7 +895,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(cycleCard?.classList.contains('cm-note-embed')).toBe(false);
     expect(cycleCard?.querySelector('.cm-note-embed__header')).toBeNull();
     expect(cycleCard?.querySelector('.cm-editor')).toBeNull();
-    expect(cycleCard?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('B');
+    expect(cycleCard?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Note B');
     expect(cycleCard?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Circular embed');
   });
 });

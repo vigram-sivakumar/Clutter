@@ -61,7 +61,8 @@ describe('radius composition', () => {
     expect(frame).toContain('padding: var(--image-picker-tile-inset);');
     expect(image).toContain('border-radius: max(0px, calc(var(--image-picker-tile-radius) - var(--image-picker-tile-inset)));');
     if (source === 'Unsplash') {
-      expect(css.split(prefix + '__placeholder {')[1]?.split('}')[0])
+      const thumbnail = read('app/layouts/page/cover/image-picker/ImagePickerThumbnail.css');
+      expect(thumbnail.split('.image-picker__thumbnail-placeholder {')[1]?.split('}')[0])
         .toContain('border-radius: max(0px, calc(var(--image-picker-tile-radius) - var(--image-picker-tile-inset)));');
     }
   });
