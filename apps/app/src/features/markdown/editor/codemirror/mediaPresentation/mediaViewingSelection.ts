@@ -1,15 +1,17 @@
-import { Transaction, type EditorState } from '@codemirror/state';
+import { Transaction, type EditorSelection, type EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, safeTextPosition, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /** A browser double-click first delivers ordinary selection clicks. Retain
  * the pre-gesture writing position only for the same media gesture, never
- * as a second active selection or a second history owner. */
+ * as a second active selection or a second history owner. Keep only the
+ * immutable source identity and selections, not complete EditorStates. */
 interface MediaOpeningGesture {
   readonly from: number;
   readonly to: number;
-  readonly before: EditorState;
-  readonly selected: EditorState;
+  readonly doc: EditorState['doc'];
+  readonly before: EditorSelection;
+  readonly selected: EditorSelection;
 }
 
 const openingGestures = new WeakMap<EditorView, MediaOpeningGesture>();
@@ -19,8 +21,8 @@ function ordinaryClick(event: MouseEvent): boolean {
     !event.ctrlKey && !event.altKey;
 }
 
-function sameSelection(state: EditorState, selected: EditorState): boolean {
-  return state.doc === selected.doc && state.selection.eq(selected.selection) &&
+function sameSelection(state: EditorState, gesture: MediaOpeningGesture): boolean {
+  return state.doc === gesture.doc && state.selection.eq(gesture.selected) &&
     inSemanticBlockMode(state);
 }
 
@@ -38,16 +40,16 @@ export function trackMediaViewingClick<T>(
     !inSemanticBlockMode(before) && before.selection.ranges.length === 1 &&
     before.selection.main.empty && safeTextPosition(before, before.selection.main.head);
   const continuing = ordinaryClick(event) && event.detail === 2 && previous &&
-    previous.from === from && previous.to === to && sameSelection(before, previous.selected);
+    previous.from === from && previous.to === to && sameSelection(before, previous);
   const result = select();
   const selected = view.state;
   if (selected.doc !== before.doc || !inSemanticBlockMode(selected)) return result;
   if (startsWritingGesture && selected.selection.ranges.length === 1 &&
       !selected.selection.main.empty && selected.selection.main.from <= from &&
       selected.selection.main.to >= to) {
-    openingGestures.set(view, { from, to, before, selected });
-  } else if (continuing && previous && sameSelection(selected, previous.selected)) {
-    openingGestures.set(view, { ...previous, selected });
+    openingGestures.set(view, { from, to, doc: before.doc, before: before.selection, selected: selected.selection });
+  } else if (continuing && previous && sameSelection(selected, previous)) {
+    openingGestures.set(view, previous);
   }
   return result;
 }
@@ -65,9 +67,9 @@ export function completeMediaViewingGesture(
   const state = view.state;
   if (!gesture || !ordinaryClick(event) || event.detail !== 2 ||
       gesture.from !== from || gesture.to !== to || state.readOnly || view.composing ||
-      view.root.activeElement !== view.contentDOM || !sameSelection(state, gesture.selected) ||
-      !safeTextPosition(state, gesture.before.selection.main.head)) return;
-  const selection = gesture.before.selection;
+      view.root.activeElement !== view.contentDOM || !sameSelection(state, gesture) ||
+      !safeTextPosition(state, gesture.before.main.head)) return;
+  const selection = gesture.before;
   const tr = state.update({
     selection,
     effects: setSemanticBlockMode.of(false),

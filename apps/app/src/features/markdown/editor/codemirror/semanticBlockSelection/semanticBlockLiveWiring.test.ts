@@ -582,6 +582,32 @@ describe('atomic entrypoint interaction parity', () => {
     expect(view.state.selection.eq(selected)).toBe(true);
   });
 
+  it('does not restore a stale writing caret when the source changes between media clicks', () => {
+    const image = '![alt](https://example.test/image.png)';
+    const source = image + '\n\nAfter';
+    const open = vi.fn();
+    const view = mount(source, false, true, document.body, { onImageClick: () => open });
+    view.focus();
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    const originalDoc = view.state.doc;
+    const click = (type: string, detail: number) => view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!
+      .dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail, button: 0 }));
+    click('click', 1);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    const changed = source + ' changed';
+    syncMarkdownIntoView(view, changed);
+    expect(view.state.doc).not.toBe(originalDoc);
+    expect(view.state.doc.toString()).toBe(changed);
+    click('click', 2);
+    const selected = view.state.selection;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    click('dblclick', 2);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(view.state.doc.toString()).toBe(changed);
+  });
+
   it('keeps read-only wiki image double-click and ordinary image single-click viewing actions', () => {
     const open = vi.fn();
     const options: Partial<BuildEditorExtensionsOptions> = {
