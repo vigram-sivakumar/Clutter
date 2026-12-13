@@ -333,25 +333,39 @@ describe('Invalid embed action menus', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 
-  it('offers Create only while the existing missing-note creation capability is available', async () => {
+  it('gives a creatable missing note one permanently placed Create action, with no embed menu', async () => {
     let complete!: () => void;
     const pending = new Promise<void>(resolve => { complete = resolve; });
     const create = vi.fn(() => pending);
-    render(<MarkdownEditor pageId="missing-note" markdown="![[Missing note]]" resolveEmbedImage={declineImage}
+    const markdown = '![[Missing note]]';
+    render(<MarkdownEditor pageId="missing-note" markdown={markdown} resolveEmbedImage={declineImage}
       resolveEmbedPdf={declinePdf} resolvePageEmbed={resolverFor({
         'Missing note': { status: 'unresolved', displayLabel: 'Missing note', creatable: true, create },
       })} />);
-    openInvalidCard('.cm-note-embed--missing');
-    expect(menuLabels()).toEqual(['Create note', 'Edit source', 'Turn into WikiLink', 'Remove']);
-    fireEvent.click(findMenuItem('Create note')!);
+    const card = document.querySelector<HTMLElement>('.cm-note-embed--missing')!;
+    const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > button[aria-label="Create note"]')!;
+    expect(button).not.toBeNull();
+    expect(card.querySelectorAll('button')).toHaveLength(1);
+    expect(card.querySelector('.cm-note-embed__missing-body button')).toBeNull();
+    expect(card.textContent).toContain('Note doesn’t exist yet');
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    expect(menuLabels()).not.toContain('Create note');
+    expect(menuLabels()).not.toContain('Edit source');
+    expect(menuLabels()).not.toContain('Turn into WikiLink');
+    expect(menuLabels()).not.toContain('Remove');
+    fireEvent.click(button);
     expect(create).toHaveBeenCalledTimes(1);
-    openInvalidCard('.cm-note-embed--missing', false);
-    expect(menuLabels()).toEqual(['Edit source', 'Turn into WikiLink', 'Remove']);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain('Creating…');
+    fireEvent.click(button);
+    expect(create).toHaveBeenCalledTimes(1);
     await act(async () => { complete(); await pending; });
-    openInvalidCard('.cm-note-embed--missing', false);
-    expect(menuLabels()).toContain('Create note');
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toContain('Create');
+    expect(card.querySelectorAll('button')).toHaveLength(1);
+    const view = EditorView.findFromDOM(card.closest('.cm-editor') as HTMLElement)!;
+    expect(view.state.doc.toString()).toBe(markdown);
   });
 
   it('converts a circular embed through the existing note occurrence transaction, without Create or Retry', () => {

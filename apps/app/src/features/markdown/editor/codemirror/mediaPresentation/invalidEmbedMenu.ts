@@ -14,8 +14,6 @@ export interface InvalidEmbedActions {
   readonly onEdit: () => void;
   readonly onRemove: () => void;
   readonly onRetry?: () => void;
-  readonly onCreate?: () => void;
-  readonly canCreate?: () => boolean;
   readonly onConvert?: () => void;
 }
 
@@ -39,7 +37,6 @@ export function bindInvalidEmbedMenu(view: EditorView, container: HTMLElement, t
     if (!available() || !opener || !source || source.widget !== container) return;
     const entries: { item: OverflowMenuItemConfig; run: () => void }[] = [];
     if (actions.onRetry) entries.push({ item: { id: 'retry', label: 'Retry', icon: 'refresh' }, run: actions.onRetry });
-    if (actions.onCreate && (actions.canCreate?.() ?? true)) entries.push({ item: { id: 'create-note', label: 'Create note', icon: 'plus' }, run: actions.onCreate });
     entries.push({ item: { id: 'edit-source', label: actions.editLabel, icon: 'edit' }, run: actions.onEdit });
     if (actions.onConvert) entries.push({ item: CONVERT_NOTE_EMBED_ACTION, run: actions.onConvert });
     entries.push({ item: { ...REMOVE_BLOCK_ACTION, separatorBefore: entries.length > 0 }, run: actions.onRemove });

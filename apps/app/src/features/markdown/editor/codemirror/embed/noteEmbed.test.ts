@@ -2000,11 +2000,13 @@ it('renders a creatable missing note as a normal card, creates only on click, an
   expect(card.textContent).toContain('Plan');
   expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
   expect(create).not.toHaveBeenCalled();
-  const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__missing-body button[aria-label="Create note"]')!;
+  const button = card.querySelector<HTMLButtonElement>('.cm-note-embed__header > button[aria-label="Create note"]')!;
   expect(button.classList.contains('button--small')).toBe(true);
   expect(button.classList.contains('button--outline')).toBe(true);
   expect(button.querySelector('.button__content')?.textContent).toBe('Create');
-  expect(card.querySelector('.cm-note-embed__header button[aria-label="Create note"]')).toBeNull();
+  expect(card.querySelector('.cm-note-embed__missing-body button')).toBeNull();
+  expect(card.querySelector('.cm-note-embed__controls')).toBeNull();
+  expect(card.querySelectorAll('button')).toHaveLength(1);
   button.click();
   expect(create).toHaveBeenCalledTimes(1);
   const readonlyView = mountView('![[New/Plan]]', resolve, { extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] });

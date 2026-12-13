@@ -789,8 +789,6 @@ export class NoteEmbedWidget extends WidgetType {
     hint.className = 'cm-note-embed__missing-hint';
     hint.textContent = 'Note doesn’t exist yet';
     body.append(hint);
-    let createAction: (() => void) | undefined;
-    let canCreate: (() => boolean) | undefined;
     if (editable && this.missingNote?.getCreate) {
       const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed__create cm-note-embed-control--mutating' });
       create.tabIndex = -1;
@@ -799,8 +797,7 @@ export class NoteEmbedWidget extends WidgetType {
       create.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
       const resolveCreate = () => view.state.readOnly || !view.state.facet(EditorView.editable) ||
         create.disabled || !container.isConnected ? undefined : this.missingNote?.getCreate?.();
-      canCreate = () => !!resolveCreate();
-      createAction = () => {
+      const createAction = () => {
         const action = resolveCreate();
         if (!action) return;
         create.disabled = true;
@@ -814,11 +811,12 @@ export class NoteEmbedWidget extends WidgetType {
       create.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        createAction?.();
+        createAction();
       });
-      body.append(create);
-    }
-    if (editable) {
+      // The sole action for a creatable missing note is always visible.
+      // Keep it outside the hover-revealed controls group.
+      header.append(create);
+    } else if (editable) {
       const controls = document.createElement('div');
       controls.className = 'cm-note-embed__controls cm-note-embed-control--mutating';
       const onRemove = () => removeEmbedAtWidget(view, container);
@@ -829,7 +827,7 @@ export class NoteEmbedWidget extends WidgetType {
         createBlockControlButton(EDIT_ICON, editLabel, onEdit),
       );
       appendInvalidEmbedMenu(controls, container, view, {
-        editLabel, onEdit, onRemove, onCreate: createAction, canCreate,
+        editLabel, onEdit, onRemove,
         onConvert: () => commitNoteEmbedToWikiLink(view, container),
       });
       header.append(controls);
