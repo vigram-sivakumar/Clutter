@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMenuFromDefinitions, buildResourceActionMenu } from './buildResourceActionMenu';
+import { buildInlineImageFileMenu, buildMenuFromDefinitions, buildResourceActionMenu } from './buildResourceActionMenu';
 import { RESOURCE_ACTIONS } from './resourceActionDefinitions';
 import { RESOURCE_ACTION_SURFACES } from './resourceActionSurfaces';
 import {
@@ -288,6 +288,22 @@ describe('folder menu', () => {
 describe('asset menu', () => {
   const asset = (context: Parameters<typeof buildResourceActionMenu>[1], surface: Parameters<typeof buildResourceActionMenu>[2] = 'sidebar') =>
     buildResourceActionMenu('asset', { status: 'active', ...context }, surface);
+
+  it('shares image file action labels and icons with the viewer, and gates Copy image by capability and kind', () => {
+    const executable = ['save-to-vault', 'copy-link', 'set-as-cover-image', 'copy-image', 'download'];
+    const inline = buildInlineImageFileMenu(executable);
+    const viewer = asset({ assetKind: 'image', isRemote: true, setAsCoverImage: 'enabled', executable }, 'overlay');
+    expect(ids(inline)).toEqual(executable);
+    expect(dividedIds(inline)).toEqual([]);
+    for (const item of inline) {
+      const shared = viewer.find(candidate => candidate.id === item.id);
+      expect(shared).toMatchObject({ id: item.id, label: item.label, icon: item.icon });
+    }
+    expect(ids(buildInlineImageFileMenu(['copy-link']))).toEqual(['copy-link']);
+    expect(ids(asset({ assetKind: 'image' }, 'overlay'))).not.toContain('copy-image');
+    expect(ids(asset({ assetKind: 'image', executable: ['copy-image'] }, 'overlay'))).toContain('copy-image');
+    expect(ids(asset({ assetKind: 'pdf', executable: ['copy-image'] }, 'overlay'))).not.toContain('copy-image');
+  });
 
   it('an image on the sidebar: Rename | Move to… | Reveal, Copy path, Download | Archive', () => {
     const menu = asset({ assetKind: 'image' });

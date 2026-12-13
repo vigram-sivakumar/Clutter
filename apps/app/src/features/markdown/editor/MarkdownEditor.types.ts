@@ -323,6 +323,8 @@ export interface MarkdownEditorProps {
    * in this group.
    */
   readonly onDownloadImage?: (url: string) => void;
+  /** Copy the original raster through the app's shared clipboard owner. The stored reference is not a filesystem path. */
+  readonly onCopyImage?: (reference: string) => void;
   /**
    * Backs the inline `ImageOptionsMenu`'s "Save to vault" item, offered only for an image that is a
    * remote URL (an image already in the vault has nothing to save). Takes that URL; the app layer

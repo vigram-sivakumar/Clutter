@@ -249,6 +249,7 @@ export const MarkdownEditor = forwardRef<
     resolveDate,
     onSetCoverImage,
     onDownloadImage,
+    onCopyImage,
     onSaveImageToVault,
     onDownloadPdfResource,
     resolveImageResource,
@@ -1028,6 +1029,18 @@ export const MarkdownEditor = forwardRef<
   // image always has one, its vault-relative reference). Anything else has nothing to save.
   const imageMenuIsRemote =
     imageMenu !== null && imageMenu.copyUrl === undefined && /^https?:\/\//.test(imageMenu.url);
+  const imageMenuCanCopy = !!onCopyImage && !!imageMenu &&
+    (imageMenuIsRemote || imageMenu.copyUrl !== undefined);
+  const handleCopyImage = () => {
+    const view = viewRef.current;
+    if (!imageMenuCanCopy || !imageMenu || !view || view.state.readOnly || view.composing) return;
+    const source = liveMediaActionSource(view, imageMenu.anchor.current);
+    if (!source || !source.widget.matches('.cm-image-container') ||
+        source.from !== imageMenu.pos || source.to !== imageMenu.to) return;
+    // The app's existing clipboard owner begins its write synchronously
+    // in this user gesture, before awaiting the original image bytes.
+    onCopyImage?.(imageMenu.copyUrl ?? imageMenu.url);
+  };
   const handleSaveImageToVault = () => {
     if (!imageMenu || !imageMenuIsRemote) {
       return;
@@ -1782,6 +1795,7 @@ export const MarkdownEditor = forwardRef<
         onSelectMode={handleSelectImageDisplayMode}
         onSelectAlignment={handleSelectImageAlignment}
         onCopyLink={handleCopyImageLink}
+        onCopyImage={imageMenuCanCopy ? handleCopyImage : undefined}
         onSetCoverImage={onSetCoverImage ? handleSetCoverImage : undefined}
         onSaveToVault={onSaveImageToVault && imageMenuIsRemote ? handleSaveImageToVault : undefined}
         onDownload={handleDownloadImage}

@@ -51,6 +51,7 @@ export interface ImageOverlayProps {
   ) => void;
   /** Same shape/reasoning as onRevealResourceInFinder above — see downloadResource.ts. */
   readonly onDownloadResource?: (resourceId: string) => void;
+  readonly onCopyImage?: () => void;
   readonly onRestoreResource?: (resourceId: string) => void;
   readonly onDeleteResource?: (resourceId: string) => void;
   readonly resourceMoveDestinations?: PickerListItem[];
@@ -115,6 +116,7 @@ export function ImageOverlay({
   onRevealResourceInFinder,
   onCopyResourcePath,
   onDownloadResource,
+  onCopyImage,
   onRestoreResource,
   onDeleteResource,
   resourceMoveDestinations,
@@ -142,6 +144,7 @@ export function ImageOverlay({
               onRevealResourceInFinder={onRevealResourceInFinder}
               onCopyResourcePath={onCopyResourcePath}
               onDownloadResource={onDownloadResource}
+              onCopyImage={onCopyImage}
               archived={image.archived}
               onRestoreResource={onRestoreResource}
               onDeleteResource={onDeleteResource}
@@ -153,6 +156,7 @@ export function ImageOverlay({
           ) : remoteImageActions ? (
             <ImageOverlayMoreActions
               remote={{ url: image.url, actions: remoteImageActions }}
+              onCopyImage={onCopyImage}
               onSetCoverImage={onSetCoverImage}
             />
           ) : null}

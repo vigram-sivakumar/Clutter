@@ -670,6 +670,8 @@ export function AppLayout({
         remoteImageActions={
           openImage?.actionsEnabled ? remoteImageActions : undefined
         }
+        onCopyImage={openImage?.actionsEnabled && (openImage.image.resourceId || isRemoteImageReference(openImage.coverReference))
+          ? () => coverImageActions.copyImage(openImage.coverReference) : undefined}
         onSetCoverImage={
           resourceOverlay?.kind === 'image' && openImage?.actionsEnabled && resourceOverlay.onSetCoverImage
             ? () => resourceOverlay.onSetCoverImage?.(openImage.coverReference)

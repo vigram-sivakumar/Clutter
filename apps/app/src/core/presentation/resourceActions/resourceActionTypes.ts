@@ -64,8 +64,8 @@ export interface ResourceActionContext {
   /** The surface can change folder sorting even when no choice is saved. */
   readonly sortAvailable?: boolean;
   /**
-   * Tasks only: the ids the surface can actually execute — a task row lists an action only when its
-   * caller supplied the operation (never a live control with no handler).
+   * Explicit operation capabilities (tasks, covers and image file actions). A capability-gated
+   * action is offered only when its caller supplies the operation.
    */
   readonly executable?: readonly string[];
   /** Tasks only: the current value shown at the right of the Due date row. */

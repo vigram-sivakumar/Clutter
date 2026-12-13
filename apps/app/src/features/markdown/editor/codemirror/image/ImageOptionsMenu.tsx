@@ -1,12 +1,13 @@
 import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
-import { Menu } from '@components/menu/Menu';
-import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
-import { MenuItem } from '@components/menu/MenuItem';
-import { AppIcon, SystemIcon } from '@shared/icon';
+import { OverflowMenuBody, type OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
+import { useRef } from 'react';
+import type { SystemIcon } from '@shared/icon';
+import { buildInlineImageFileMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
 
 import type { ImageDisplayMode } from './imageUiState';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
-import { MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
+import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 
 
 export type ImageOptionsMenuAnchor = BlockMenuAnchor;
@@ -19,6 +20,8 @@ export interface ImageOptionsMenuProps {
   readonly onSelectMode: (mode: ImageDisplayMode) => void;
   readonly onSelectAlignment: (alignment: MediaAlignment) => void;
   readonly onCopyLink: () => void;
+  /** Original raster data, not its reference. Omitted without a clipboard capability. */
+  readonly onCopyImage?: () => void;
   /** Offered only for a remote image: copies it into the vault ("Save to vault"), the same action the asset menu has. Absent omits the item. */
   readonly onSaveToVault?: () => void;
   /**
@@ -58,146 +61,40 @@ const MODE_ITEMS: ReadonlyArray<{
   { mode: 'fill', label: 'Fill', icon: 'widthFill' },
 ];
 
-/**
- * The image's size/options menu — deliberately built directly on the
- * project's existing `Overlay` + `Menu` + `MenuItem` primitives (the same
- * three `OverflowMenu.tsx` composes for its own "⋯" trigger), not
- * `OverflowMenu` itself and not a new menu component. `OverflowMenu`
- * specifically wasn't reused as-is because it hardcodes its own "⋯"
- * (`moreVertical`) trigger button — this menu's own trigger button lives
- * inside `ImageWidget.ts`'s raw CM6 DOM, not React, so `OverflowMenu`'s
- * own built-in `<Button>` trigger couldn't be reused directly regardless.
- * `Overlay`/`Menu`/`MenuItem` are reused completely unmodified; the
- * divider below (`.menu__divider`) is the shared one
- * `OverflowMenuItemConfig.separatorBefore` also renders (`Menu.css`) —
- * not a second definition of the same rule.
- *
- * `anchor` bridges the CM6-widget-owned trigger button into `Overlay`'s
- * `anchorRef: RefObject<HTMLElement>` contract — a plain `{current:
- * HTMLElement}` object (the actual button element from `ImageWidget`'s
- * `toDOM()`), not a React-created ref, which `Overlay`'s own positioning
- * hooks only ever read via `.current` and never require to be React-owned.
- *
- * Every item closes the menu in the same handler that performs its
- * action (`onSelectMode`/`onCopyLink`/`onRemove` each also
- * call `onClose()`), mirroring `OverflowMenu`'s own `onSelect` +
- * `onOpenChange(false)` pattern — this is what keeps the bridged
- * `anchor` element safe even though `ImageWidget`'s DOM can be recreated
- * by a decoration rebuild the instant a mode changes: the close and the
- * state change happen in the same synchronous handler, before `Overlay`
- * would ever need to re-read a now-stale `anchor.current` for an
- * open menu.
- */
+/** CM6 owns the trigger; the common menu body owns rendering and keyboard
+ * interactions. Presentation actions remain occurrence-only; file actions
+ * use the same definitions as asset/viewer menus. */
 export function ImageOptionsMenu({
-  anchor,
-  currentMode,
-  currentAlignment,
-  onClose,
-  onSelectMode,
-  onSelectAlignment,
-  onCopyLink,
-  onSaveToVault,
-  onSetCoverImage,
-  onDownload,
-  onRemove,
+  anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment,
+  onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove,
 }: ImageOptionsMenuProps) {
+  const suppressReturnFocusRef = useRef(false);
+  const handlers: ResourceActionHandlers = {
+    'copy-link': onCopyLink,
+    'copy-image': onCopyImage,
+    'save-to-vault': onSaveToVault,
+    'set-as-cover-image': onSetCoverImage,
+    download: onDownload,
+    'remove-embed': onRemove,
+  };
+  const fileItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'));
+  const items: OverflowMenuItemConfig[] = [
+    ...MODE_ITEMS.map(({ mode, label, icon }) => ({ id: `mode-${mode}`, label, icon, selected: mode === currentMode })),
+    ...buildMediaAlignmentMenuItems(currentAlignment).map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
+    ...fileItems.map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
+    { id: 'remove-embed', label: 'Remove', icon: 'trash', variant: 'danger', separatorBefore: true },
+  ];
+  function handleSelect(id: string) {
+    const mode = MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode;
+    if (mode) { onSelectMode(mode); return; }
+    const alignment = MEDIA_ALIGNMENT_ITEMS.find(item => `align-${item.alignment}` === id)?.alignment;
+    if (alignment) { onSelectAlignment(alignment); return; }
+    handlers[id]?.();
+  }
   return (
-    <BlockMenuOverlay anchor={anchor} onClose={onClose}>
-      <Menu size="medium">
-        {MODE_ITEMS.map(({ mode, label, icon }) => (
-          <MenuItem
-            key={mode}
-            selected={mode === currentMode}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelectMode(mode);
-              onClose();
-            }}
-            leading={<AppIcon icon={icon} />}
-          >
-            {label}
-          </MenuItem>
-        ))}
-
-        <div className="menu__divider" role="separator" />
-
-        <MenuGroupTitle>Position</MenuGroupTitle>
-        {MEDIA_ALIGNMENT_ITEMS.map(({ alignment, label, icon }) => (
-          <MenuItem
-            key={alignment}
-            selected={alignment === currentAlignment}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelectAlignment(alignment);
-              onClose();
-            }}
-            leading={<AppIcon icon={icon} />}
-          >
-            {label}
-          </MenuItem>
-        ))}
-
-        <div className="menu__divider" role="separator" />
-
-        {onSaveToVault && (
-          <MenuItem
-            leading={<AppIcon icon="arrowDownRight" />}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSaveToVault();
-              onClose();
-            }}
-          >
-            Save to vault
-          </MenuItem>
-        )}
-        <MenuItem
-          leading={<AppIcon icon="link" />}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCopyLink();
-            onClose();
-          }}
-        >
-          Copy link
-        </MenuItem>
-        {onSetCoverImage && (
-          <MenuItem
-            leading={<AppIcon icon="image" />}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSetCoverImage();
-              onClose();
-            }}
-          >
-            Set as cover image
-          </MenuItem>
-        )}
-        <MenuItem
-          leading={<AppIcon icon="download" />}
-          onClick={(event) => {
-            event.stopPropagation();
-            onDownload();
-            onClose();
-          }}
-        >
-          Download
-        </MenuItem>
-
-        <div className="menu__divider" role="separator" />
-
-        <MenuItem
-          variant="danger"
-          leading={<AppIcon icon="trash" />}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemove();
-            onClose();
-          }}
-        >
-          Remove
-        </MenuItem>
-      </Menu>
+    <BlockMenuOverlay anchor={anchor} onClose={onClose} suppressReturnFocusRef={suppressReturnFocusRef}>
+      <OverflowMenuBody items={items} size="medium" onSelect={handleSelect}
+        onOpenChange={open => { if (!open) onClose(); }} suppressReturnFocusRef={suppressReturnFocusRef} />
     </BlockMenuOverlay>
   );
 }

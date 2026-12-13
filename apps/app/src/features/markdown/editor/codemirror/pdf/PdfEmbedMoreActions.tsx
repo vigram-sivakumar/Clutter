@@ -8,7 +8,7 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
-import { MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
+import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
 import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { buildAssetMenuHandlers } from '@features/notes/helpers/buildAssetMenuHandlers';
@@ -108,15 +108,7 @@ export function PdfEmbedMoreActions({
 }: PdfEmbedMoreActionsProps) {
   // Position first (how this embed sits on the page), then — after a divider — the resource's own
   // actions, then Remove. Titled and highlighted like the image embed's menu.
-  const positionItems: OverflowMenuItemConfig[] = onSelectAlignment
-    ? MEDIA_ALIGNMENT_ITEMS.map(({ alignment, label, icon }, index) => ({
-        id: `align-${alignment}`,
-        label,
-        icon,
-        selected: alignment === currentAlignment,
-        ...(index === 0 ? { groupTitle: 'Position' } : {}),
-      }))
-    : [];
+  const positionItems = onSelectAlignment ? buildMediaAlignmentMenuItems(currentAlignment) : [];
   const canMove = resourceMoveDestinations !== undefined && onMoveResource !== undefined;
   const resourceItems: OverflowMenuItemConfig[] = [
     ...(onDownloadResource ? [{ id: 'download', label: 'Download', icon: 'download' as const }] : []),

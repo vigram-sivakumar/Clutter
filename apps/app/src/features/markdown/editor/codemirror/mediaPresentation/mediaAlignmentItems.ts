@@ -1,4 +1,5 @@
 import type { SystemIcon } from '@shared/icon';
+import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 
 import type { MediaAlignment } from './mediaPresentationModel';
 
@@ -17,3 +18,11 @@ export const MEDIA_ALIGNMENT_ITEMS: ReadonlyArray<{
   { alignment: 'left', label: 'Left', icon: 'positionLeft' },
   { alignment: 'center', label: 'Center', icon: 'positionCenter' },
 ];
+
+/** Same title, selection and ids for both live media menus. */
+export function buildMediaAlignmentMenuItems(currentAlignment?: MediaAlignment): OverflowMenuItemConfig[] {
+  return MEDIA_ALIGNMENT_ITEMS.map(({ alignment, label, icon }, index) => ({
+    id: `align-${alignment}`, label, icon, selected: alignment === currentAlignment,
+    ...(index === 0 ? { groupTitle: 'Position' } : {}),
+  }));
+}

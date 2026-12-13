@@ -7,7 +7,7 @@ import {
   type ResourceActionDefinition,
   type ResourceKind,
 } from './resourceActionTypes';
-import { RESOURCE_ACTIONS } from './resourceActionDefinitions';
+import { INLINE_IMAGE_FILE_ACTIONS, RESOURCE_ACTIONS } from './resourceActionDefinitions';
 
 function resolve<T>(value: T | ((context: ResourceActionContext) => T), context: ResourceActionContext): T {
   return typeof value === 'function' ? (value as (context: ResourceActionContext) => T)(context) : value;
@@ -89,4 +89,9 @@ export function buildMenuFromDefinitions(
 
     return item;
   });
+}
+
+/** Shared image file-action definitions projected into the inline occurrence menu. */
+export function buildInlineImageFileMenu(executable: readonly string[]): OverflowMenuItemConfig[] {
+  return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable }, 'overlay');
 }

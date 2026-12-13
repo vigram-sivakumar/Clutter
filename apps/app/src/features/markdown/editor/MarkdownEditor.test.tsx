@@ -1267,6 +1267,25 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     expect(findMenuItem('Download')).not.toBeNull();
   });
 
+  it('omits Copy image without an image clipboard capability', () => {
+    render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} />);
+    openSizeMenu();
+    expect(findMenuItem('Copy image')).toBeNull();
+    expect(findMenuItem('Copy link')).not.toBeNull();
+  });
+
+  it('refuses Copy image from a stale occurrence after the source is replaced', () => {
+    const onCopyImage = vi.fn();
+    render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} onCopyImage={onCopyImage} />);
+    openSizeMenu();
+    const copy = findMenuItem('Copy image')!;
+    expect(copy).not.toBeNull();
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Replacement' } });
+    fireEvent.click(copy);
+    expect(onCopyImage).not.toHaveBeenCalled();
+  });
+
   it('selecting Download forwards the image URL to onDownloadImage and closes the menu', () => {
     const onDownloadImage = vi.fn();
     render(<MarkdownEditor pageId="test-page" markdown={IMAGE_MD} onDownloadImage={onDownloadImage} />);

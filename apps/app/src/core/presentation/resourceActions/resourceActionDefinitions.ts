@@ -234,7 +234,18 @@ const COPY_LINK: ResourceActionDefinition = {
   icon: 'link',
 };
 
-/** Download is image-only (see downloadResource.ts); PDF has none yet. */
+/** Bitmap clipboard transfer is an explicit surface capability. Unlike Copy link,
+ * it publishes the original raster's image data through the existing clipboard owner. */
+const COPY_IMAGE: ResourceActionDefinition = {
+  id: 'copy-image',
+  group: 'location',
+  order: 45,
+  label: 'Copy image',
+  icon: 'copy',
+  availability: whenExecutable('copy-image'),
+};
+
+/** Download is image-only on the existing asset surfaces; PDF embed export is separate for now. */
 const DOWNLOAD: ResourceActionDefinition = {
   id: 'download',
   group: 'location',
@@ -267,6 +278,18 @@ const DELETE_TAG: ResourceActionDefinition = {
 function whenExecutable(id: string) {
   return (context: ResourceActionContext) => (context.executable?.includes(id) ? ('enabled' as const) : ('hidden' as const));
 }
+
+/** Inline media keeps its approved existing flat file-action group until
+ * toolbar migration. Reuse resource wording/icons/ids; local occurrence
+ * Copy link copies its stored reference, not a resource-path submenu.
+ * Only executable actions belong to this surface. */
+export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
+  [SAVE_TO_VAULT, COPY_LINK, SET_AS_COVER_IMAGE, COPY_IMAGE, DOWNLOAD].map((definition, index): ResourceActionDefinition => ({
+    ...definition,
+    group: 'location',
+    order: index,
+    availability: whenExecutable(definition.id),
+  }));
 
 /** Opens the note a line or task lives in (and, where the opener supports it, lands on the exact place). */
 const OPEN_IN_NOTE: ResourceActionDefinition = {
@@ -347,6 +370,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
     forFile(copyPath('resource')),
     forUrl(OPEN_IN_BROWSER),
     forUrl(COPY_LINK),
+    { ...COPY_IMAGE, availability: context => context.assetKind === 'image' ? whenExecutable('copy-image')(context) : 'hidden' },
     DOWNLOAD,
     forFile(ARCHIVE),
     // An archived file is restored to where it was, or deleted for good — the only things done TO it.
@@ -363,14 +387,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
   // Copy (the image itself) and Copy image address (its URL; a vault image has none). Each is listed only when the page
   // supplied its operation (`executable`), so a control is never live without a handler.
   'cover-image': [
-    {
-      id: 'copy-image',
-      group: 'identity',
-      order: 10,
-      label: 'Copy',
-      icon: 'copy',
-      availability: whenExecutable('copy-image'),
-    },
+    { ...COPY_IMAGE, group: 'identity', order: 10, label: 'Copy' },
     {
       id: 'copy-image-address',
       group: 'identity',

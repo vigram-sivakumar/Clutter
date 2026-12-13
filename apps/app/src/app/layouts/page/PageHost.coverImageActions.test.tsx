@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { EditorView } from '@codemirror/view';
+import { undoDepth } from '@codemirror/commands';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -303,6 +305,62 @@ describe('PageHost: cover image — Copy image address and Copy image', () => {
     vi.stubGlobal('ClipboardItem', FakeClipboardItem);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText, write }, configurable: true });
     fetchRemoteAsset.mockReset();
+  });
+
+  it.each([
+    ['remote', 'button'], ['remote', 'pointer'], ['remote', 'viewer'],
+    ['local', 'button'], ['local', 'pointer'], ['local', 'viewer'],
+  ] as const)('Copy image from the %s image via %s uses the same original-byte clipboard pipeline', async (kind, trigger) => {
+    const remoteUrl = 'https://example.com/photos/mountain.png?quality=original';
+    const relative = 'Assets/photos/mountain.png';
+    const markdown = 'Before\n\n' + (kind === 'remote' ? `![Mountain](${remoteUrl})` : `![[${relative}]]`) + '\n\nAfter';
+    const page = buildNoteWithBody(markdown);
+    const application = makeApplication([page], kind === 'local' ? [vaultImage(relative)] : []);
+    fetchRemoteAsset.mockResolvedValue({ bytes: PNG, contentType: 'image/png' });
+    const fetchMock = vi.fn(async () => ({ ok: true, arrayBuffer: async () => PNG.buffer.slice(0) }));
+    const previousFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await application.pageOperations.open(page.id);
+      render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
+      await flush();
+      const card = document.querySelector<HTMLElement>('.cm-image-container')!;
+      expect(card).not.toBeNull();
+      const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+      const source = view.state.doc.toString();
+      if (trigger === 'viewer') {
+        fireEvent.click(card.querySelector('button.cm-image-button')!);
+        await flush();
+        fireEvent.click(document.querySelector('.image-overlay__control-button')!);
+      } else if (trigger === 'pointer') {
+        fireEvent.contextMenu(card, { clientX: 72, clientY: 84 });
+      } else {
+        const button = card.querySelector('[aria-label="Image size options"]')!;
+        fireEvent.mouseDown(button);
+        fireEvent.click(button);
+      }
+      const historyBefore = undoDepth(view.state);
+      const copy = screen.getByRole('menuitem', { name: 'Copy image' });
+      fireEvent.click(copy);
+      // The platform write starts in the click, not after the asynchronous byte read.
+      expect(write).toHaveBeenCalledTimes(1);
+      const [items] = write.mock.calls[0] as [FakeClipboardItem[]];
+      expect(Object.keys(items[0]!.items)).toEqual(['image/png']);
+      const blob = await items[0]!.items['image/png'];
+      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(PNG);
+      expect(writeText).not.toHaveBeenCalled();
+      if (kind === 'remote') {
+        expect(fetchRemoteAsset).toHaveBeenCalledWith(remoteUrl);
+      } else {
+        expect(fetchMock).toHaveBeenCalledWith(`asset://localhost/vault/${relative}`);
+        expect(fetchRemoteAsset).not.toHaveBeenCalled();
+      }
+      expect(await screen.findByText('Image copied')).toBeInTheDocument();
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(historyBefore);
+    } finally {
+      vi.stubGlobal('fetch', previousFetch);
+    }
   });
 
   it('both are offered, after Position and before Download', async () => {

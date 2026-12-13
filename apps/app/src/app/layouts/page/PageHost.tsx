@@ -903,6 +903,22 @@ export function PageHost({
   }
   // "Save to vault" for a remote image embedded in the note: the same flow, and result dialog, as the
   // asset menu's (AppLayout owns it). The editor only offers it for a remote URL.
+  // Copy image shares the cover/viewer clipboard pipeline. Resolve the
+  // stored reference through Vault before reading local bytes: a Markdown
+  // reference may name an archived asset by its former path.
+  const copyImageFromEditor = coverImageActions ? (reference: string): void => {
+    if (isRemoteImageReference(reference)) {
+      coverImageActions.copyImage(reference);
+      return;
+    }
+    const resolved = resolveImageResource(reference);
+    const resource = resolved && vault.getResource(resolved.resourceId);
+    if (!resource || resource.kind !== 'image') {
+      toast.fail('Couldn’t copy the image');
+      return;
+    }
+    coverImageActions.copyImage(resource.path.slice(vault.root.length + 1));
+  } : undefined;
   const saveImageToVaultFromEditor = coverImageActions
     ? (url: string): void => coverImageActions.saveToVault(url)
     : undefined;
@@ -3408,6 +3424,7 @@ export function PageHost({
                 onOpenImageOverlay={onOpenImageOverlay}
                 onSetCoverImage={onSetCoverImage}
                 onDownloadImage={downloadImageFromEditor}
+                onCopyImage={copyImageFromEditor}
                 onSaveImageToVault={saveImageToVaultFromEditor}
                 onDownloadPdfResource={downloadResourceById}
                 resolveImageResource={resolveImageResource}
@@ -3755,6 +3772,7 @@ export function PageHost({
                 onDownloadImage={
                   isPageReadOnly ? undefined : downloadImageFromEditor
                 }
+                onCopyImage={isPageReadOnly ? undefined : copyImageFromEditor}
                 onSaveImageToVault={
                   isPageReadOnly ? undefined : saveImageToVaultFromEditor
                 }

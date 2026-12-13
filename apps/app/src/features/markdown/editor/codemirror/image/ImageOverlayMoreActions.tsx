@@ -43,6 +43,7 @@ export interface ImageOverlayMoreActionsProps {
   onCreateFolder?: (name: string) => Promise<string>;
   /** See ImageOverlayProps's own matching doc comment. */
   onSetCoverImage?: () => void;
+  onCopyImage?: () => void;
   /**
    * The file is archived (opened from the Archive): its menu is the archived one — Download, Restore and
    * Delete — by the canonical asset actions' own rule, with `onRestoreResource`/`onDeleteResource` behind
@@ -66,6 +67,7 @@ export function buildImageAssetMenu({
   archived = false,
   canRestore = false,
   canSetAsCover,
+  canCopyImage = false,
 }: {
   remote: boolean;
   archived?: boolean;
@@ -73,6 +75,7 @@ export function buildImageAssetMenu({
    *  archived because its folder is — no record of its own — can only be deleted. */
   canRestore?: boolean;
   canSetAsCover: boolean;
+  canCopyImage?: boolean;
 }): OverflowMenuItemConfig[] {
   return buildResourceActionMenu(
     'asset',
@@ -83,6 +86,7 @@ export function buildImageAssetMenu({
       isEffectivelyArchived: archived,
       isDeletable: archived,
       setAsCoverImage: canSetAsCover ? 'enabled' : remote ? 'disabled' : undefined,
+      executable: canCopyImage && !archived ? ['copy-image'] : [],
     },
     'overlay'
   );
@@ -147,6 +151,7 @@ export function ImageOverlayMoreActions({
   onMoveResource,
   onCreateFolder,
   onSetCoverImage,
+  onCopyImage,
   archived = false,
   onRestoreResource,
   onDeleteResource,
@@ -156,6 +161,7 @@ export function ImageOverlayMoreActions({
     archived,
     canRestore: Boolean(onRestoreResource),
     canSetAsCover: Boolean(onSetCoverImage),
+    canCopyImage: Boolean(onCopyImage),
   });
   const [open, setOpen] = useState(false);
   const moveTrigger = useMoveDestinationTrigger(resourceMoveDestinations);
@@ -163,7 +169,9 @@ export function ImageOverlayMoreActions({
 
   function handleSelect(id: string) {
     moveTrigger.handleSelect(id, (id) => {
-      if (id === 'set-as-cover-image') {
+      if (id === 'copy-image') {
+        onCopyImage?.();
+      } else if (id === 'set-as-cover-image') {
         onSetCoverImage?.();
       } else if (remote) {
         buildRemoteImageMenuHandlers(remote)[id]?.();
