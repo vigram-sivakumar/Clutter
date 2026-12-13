@@ -1305,8 +1305,6 @@ export function PageHost({
             onRenameResource: (id, name) =>
               application.resourceOperations.renameResource(id, name),
             onRevealResourceInFinder: revealResourceInFinder,
-            onRevealResourceInClutter: asset.source === 'local' && onRequestClutterReveal && canRevealInClutter?.({ kind: 'resource', id: asset.resource.id })
-              ? id => onRequestClutterReveal({ kind: 'resource', id }) : undefined,
             onCopyResourcePath: copyResourcePath,
             onDownloadResource: downloadResourceById,
             remoteImage: coverImageActions?.remoteImage,

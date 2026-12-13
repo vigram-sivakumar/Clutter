@@ -58,7 +58,7 @@ export function buildCollectionItemMenu(
  * Assets-rooted Move picker as the sidebar row); a remote image gets exactly the image overlay's remote
  * menu (`buildImageAssetMenu` + `buildRemoteImageMenuHandlers`), acting on that asset's URL — with Set as
  * cover image enabled, as in the overlay opened from this collection. A vault file's menu also has Rename (the shared
- * name dialog, name only); a remote image has none, as in its overlay. `null` when there is nothing to run it with (a remote asset without its actions, a remote PDF).
+ * name dialog, name only) but omits Reveal in Clutter because the file is already visible here; a remote image has none, as in its overlay. `null` when there is nothing to run it with (a remote asset without its actions, a remote PDF).
  */
 export function buildAssetItemMenu(
   application: Application,
@@ -108,7 +108,7 @@ export function buildAssetItemMenu(
 
   return {
     menu: buildAssetActionMenu(buildLocalMediaAssetActionMenu(actions, {
-      assetKind: asset.kind, canMove, canRename: Boolean(actions.onRenameResource),
+      assetKind: asset.kind, surface: 'assets-collection', canMove, canRename: Boolean(actions.onRenameResource),
       canSetAsCover: asset.kind === 'image' && Boolean(actions.onSetLocalAsCover),
       canCopyImage: asset.kind === 'image' && Boolean(actions.onCopyImage),
     })),

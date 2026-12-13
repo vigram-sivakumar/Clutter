@@ -6,6 +6,7 @@ import {
   buildImageAssetMenu,
   buildRemoteImageMenuHandlers,
   buildLocalMediaAssetActionMenu,
+  buildAssetMenuHandlers,
 } from '@features/notes/helpers/buildAssetMenuHandlers';
 
 import { buildAssetItemMenu } from './buildCollectionItemMenu';
@@ -83,21 +84,25 @@ describe('buildAssetItemMenu — local file parity', () => {
     return { application, resource, asset };
   };
 
-  it.each(['image', 'pdf'] as const)('matches the expanded %s menu except for collection-only Rename', kind => {
+  it.each(['image', 'pdf'] as const)('matches the expanded %s menu except for Rename and Reveal in Clutter', kind => {
     const { application, asset, resource } = fixture(kind);
     const actions = { onRenameResource: vi.fn(), onMoveResource: vi.fn(), onDownloadResource: vi.fn(),
       onArchiveResource: vi.fn(), onRevealResourceInFinder: vi.fn(), onRevealResourceInClutter: vi.fn(),
       onCopyResourcePath: vi.fn(), onCopyImage: vi.fn(), onSetLocalAsCover: vi.fn() };
     const menu = buildAssetItemMenu(application as never, actions, asset)!;
-    const viewer = buildAssetActionMenu(buildLocalMediaAssetActionMenu(actions, {
-      assetKind: kind, canMove: true, canCopyImage: kind === 'image', canSetAsCover: kind === 'image',
-    }));
+    const options = { assetKind: kind, canMove: true, canCopyImage: kind === 'image', canSetAsCover: kind === 'image' };
+    const viewer = buildAssetActionMenu(buildLocalMediaAssetActionMenu(actions, options));
+    const viewerWithoutReveal = buildAssetActionMenu(buildLocalMediaAssetActionMenu({ ...actions, onRevealResourceInClutter: undefined }, options));
     expect(menu.menu[0]?.id).toBe('rename');
-    expect(menu.menu.slice(1).map((item, index) => index === 0 ? { ...item, separatorBefore: false } : item)).toEqual(viewer);
+    expect(menu.menu.slice(1).map((item, index) => index === 0 ? { ...item, separatorBefore: false } : item)).toEqual(viewerWithoutReveal);
+    expect(viewer.map(item => item.id)).toContain('reveal-in-clutter');
+    expect(menu.menu.map(item => item.id)).not.toContain('reveal-in-clutter');
+    expect(menu.menu.map(item => item.id)).toContain('reveal-in-finder');
     expect(menu.menu.map(item => item.id)).toContain('download');
     menu.handlers!['download']!();
     expect(actions.onDownloadResource).toHaveBeenCalledWith(resource.id);
-    menu.handlers!['reveal-in-clutter']!();
+    expect(actions.onRevealResourceInClutter).not.toHaveBeenCalled();
+    buildAssetMenuHandlers(actions, resource.id)['reveal-in-clutter']!();
     expect(actions.onRevealResourceInClutter).toHaveBeenCalledWith(resource.id);
     if (kind === 'image') {
       menu.handlers!['copy-image']!();
@@ -108,6 +113,14 @@ describe('buildAssetItemMenu — local file parity', () => {
       expect(menu.menu.map(item => item.id)).not.toContain('copy-image');
       expect(menu.menu.map(item => item.id)).not.toContain('set-as-cover-image');
     }
+  });
+
+  it.each(['image', 'pdf'] as const)('omits Reveal in Clutter for a collection %s even without Rename', kind => {
+    const { application, asset } = fixture(kind);
+    const menu = buildAssetItemMenu(application as never, {
+      onRevealResourceInClutter: vi.fn(), onRevealResourceInFinder: vi.fn(),
+    }, asset)!;
+    expect(menu.menu.map(item => item.id)).toEqual(['reveal-in-finder']);
   });
 
   it('does not invent actions when the corresponding operation is unavailable', () => {

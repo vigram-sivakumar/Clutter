@@ -50,6 +50,7 @@ export function buildLocalMediaAssetActionMenu(actions: AssetMenuActions, option
   canSetAsCover?: boolean;
   canCopyImage?: boolean;
   canRename?: boolean;
+  surface?: 'assets-collection' | 'overlay';
 }) {
   const ids: (string | false | undefined)[] = options.archived
     ? [options.assetKind === 'image' && actions.onDownloadResource !== undefined && 'download',
@@ -69,7 +70,7 @@ export function buildLocalMediaAssetActionMenu(actions: AssetMenuActions, option
     isEffectivelyArchived: options.archived, isDeletable: options.archived,
     canMove: options.canMove, executable,
     setAsCoverImage: options.canSetAsCover ? 'enabled' : undefined,
-  }, options.canRename ? 'assets-collection' : 'overlay', 'asset');
+  }, options.surface ?? 'overlay', 'asset');
 }
 
 /**

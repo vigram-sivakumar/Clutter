@@ -74,5 +74,6 @@ export const RESOURCE_ACTION_SURFACES: Readonly<
   context: { ...TOPBAR_PROFILE, omit: ['sort-by', 'toggle-pin', 'toggle-references', 'toggle-lock'] },
   // A vault file's right-click menu in an Assets collection: the viewer's actions (the overlay profile) plus Rename,
   // which the viewer leaves out only because it has no place to rename the file in — a collection item does.
-  'assets-collection': { ...OVERLAY_PROFILE, omit: ['toggle-lock'] },
+  // Reveal in Clutter is redundant here: the file is already visible in its collection.
+  'assets-collection': { ...OVERLAY_PROFILE, omit: ['toggle-lock', 'reveal-in-clutter'] },
 };

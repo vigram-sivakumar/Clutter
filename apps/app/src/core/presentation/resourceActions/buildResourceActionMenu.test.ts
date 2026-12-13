@@ -339,6 +339,10 @@ describe('asset menu', () => {
     const menu = asset({ assetKind: 'image', executable }, 'overlay');
     expect(menu.find(item => item.id === 'reveal-in-clutter')).toMatchObject(inline[0]!);
     expect(ids(asset({ assetKind: 'image' }, 'overlay'))).not.toContain('reveal-in-clutter');
+    for (const assetKind of ['image', 'pdf'] as const) {
+      expect(ids(asset({ assetKind, executable }, 'assets-collection'))).not.toContain('reveal-in-clutter');
+      expect(ids(asset({ assetKind, executable }, 'overlay'))).toContain('reveal-in-clutter');
+    }
     expect(ids(asset({ assetKind: 'image', isRemote: true, executable }, 'overlay'))).not.toContain('reveal-in-clutter');
     expect(ids(asset({ assetKind: 'image', status: 'archived', executable }, 'overlay'))).not.toContain('reveal-in-clutter');
   });

@@ -26,7 +26,11 @@ Separate later branches: shared UI (tooltips, shortcuts, submenu Escape and coll
 
 ## Menu parity checkpoint — owner approved separation
 
-Asset collection and expanded viewers use the neutral asset projection in the canonical builder; inline Markdown retains its occurrence projection using the same file groups. Image admission and URL handlers moved from the editor component into the existing asset handler helper; collection grants real image copy/cover, Reveal and PDF export. Preserve collection-only Rename and existing locked/archived/embed-origin grants. Added collection parity and capability tests; no execution or acceptance claimed. No new UI primitive or mutation path. Existing asset picker/batch bindings unchanged.
+Asset collection and expanded viewers use the neutral asset projection in the canonical builder; inline Markdown retains its occurrence projection using the same file groups. Image admission and URL handlers moved from the editor component into the existing asset handler helper; collection grants real image copy/cover, Reveal and PDF export. Preserve collection-only Rename and existing locked/archived/embed-origin grants. Owner subsequently approved omitting Reveal in Clutter from Assets collection menus only (13 December 2026); keep it in expanded viewers and inline embeds when granted. Added collection parity and capability tests; no execution or acceptance claimed. No new UI primitive or mutation path. Existing asset picker/batch bindings unchanged.
+
+## Reveal in Clutter checkpoint (owner approved)
+
+Reviewed source at `88628c3027384ade5874355ce6cc0c723b12741f`; restored baseline collection omission because the asset is already visible there. ADR-048 surface profile owns the omission, independent of Rename availability; PageHost no longer supplies the redundant grant. Existing handler/definition, Reveal in Finder, viewer and inline admission, move/persistence and archive/lock policies remain unchanged. Impact: collection image/PDF menus hide Reveal in Clutter with or without Rename, while viewers retain their executable grant; portable collection and canonical-builder assertions cover both sides, preserving shared action dispatch coverage. Self-reviewed source changes; tests not executed, final batch gate pending.
 
 ## Next action
 
