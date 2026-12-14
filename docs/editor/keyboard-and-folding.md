@@ -6,7 +6,7 @@
 
 The binding [Markdown structure and integrity contract](markdown-structure-and-integrity.md) is the current owner for whitespace, Tab/Shift+Tab, transition admission, gap reconciliation and final transaction validation. The four-space unit, growth ceiling and existing list renumbering are retained; older unrestricted per-line conversion rules are superseded. Its migration/status section distinguishes implemented source from approved target and open decisions.
 
-`markdownIndentContext.ts` owns the canonical unit; `markdownIndentKeymap.ts` owns the physical-line proposals and current Tab admission; `orderedListTabNormalization.ts` owns membership-based renumbering. `listItemDescendantRange.ts` remains the structural descendant range helper, not a folding mechanism. Read the unified contract before changing any of these owners.
+The shared `markdownIndentation.ts` owns four-column tab stops; `markdownIndentContext.ts` computes explicit column-based proposals and `markdownIndentKeymap.ts` admits them through `markdownIndentAdmission.ts`; `orderedListTabNormalization.ts` owns membership-based renumbering. `listItemDescendantRange.ts` remains the structural descendant range helper, not a folding mechanism. Read the unified contract before changing any of these owners.
 
 ## Enter, Shift-Enter and Backspace
 

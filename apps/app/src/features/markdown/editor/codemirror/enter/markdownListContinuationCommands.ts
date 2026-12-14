@@ -2,6 +2,7 @@ import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand, type Transaction } from '@codemirror/state';
+import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { isRiskyRenumberRewrite, nestedContentSurvivesGrowth, nextOrderedMarker, renumberSequentialTail, type RenumberEdit } from '../list/orderedListRenumbering';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
@@ -264,7 +265,7 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
       const digitFrom = marker.from;
       const digitTo = marker.from + digits.length;
       const widthDelta = newDigits.length - digits.length;
-      const oldContentColumn = countColumn(state.sliceDoc(line.from, pos), state.tabSize);
+      const oldContentColumn = countColumn(state.sliceDoc(line.from, pos), MARKDOWN_INDENT_COLUMNS);
       // `nestedContentSurvivesGrowth` proves growth safe for this specific
       // item's own content shape and actual indentation margin, regardless
       // of what `isRiskyRenumberRewrite`'s own coarser, width-only

@@ -119,17 +119,17 @@ describe('leadingIndentDecoration (one widget per leading whitespace character)'
     expect(widths(nthLine(view, 0))).toEqual(['24px', '24px']);
   });
 
-  it('" \\thello" (space then tab) -> 6px then 24px, both replaced -- no "incomplete run" exception any more', () => {
+  it('" \\thello" (space then tab) -> 6px then 18px, both replaced to reach the next stop', () => {
     const view = mountView(' \thello');
     const line = nthLine(view, 0);
-    expect(widths(line)).toEqual(['6px', '24px']);
+    expect(widths(line)).toEqual(['6px', '18px']);
     expect(visibleText(line)).toBe('hello');
     expect(view.state.doc.toString()).toBe(' \thello');
   });
 
-  it('"  \\thello" (2 spaces then a tab) -> 6px, 6px, 24px', () => {
+  it('"  \\thello" (2 spaces then a tab) -> 6px, 6px, 12px', () => {
     const view = mountView('  \thello');
-    expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '24px']);
+    expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '12px']);
   });
 
   it('"\\t  hello" (tab then 2 spaces) -> 24px, 6px, 6px', () => {
@@ -137,9 +137,9 @@ describe('leadingIndentDecoration (one widget per leading whitespace character)'
     expect(widths(nthLine(view, 0))).toEqual(['24px', '6px', '6px']);
   });
 
-  it('"  \\t  hello" (2 spaces, tab, 2 spaces) -> 6px, 6px, 24px, 6px, 6px', () => {
+  it('"  \\t  hello" (2 spaces, tab, 2 spaces) -> 6px, 6px, 12px, 6px, 6px', () => {
     const view = mountView('  \t  hello');
-    expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '24px', '6px', '6px']);
+    expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '12px', '6px', '6px']);
   });
 
   it('Tab-produced whitespace and manually typed/pasted identical whitespace render identically', () => {
@@ -206,9 +206,18 @@ describe('leadingIndentDecoration (one widget per leading whitespace character)'
       expect(view.state.doc.toString()).toBe('hello');
     });
 
+    it('changing a preceding space recomputes the surviving tab width without rewriting its source', () => {
+      const view = mountView('  \thello');
+      expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '12px']);
+      view.dispatch({ changes: { from: 0, to: 1, insert: '' } });
+      expect(widths(nthLine(view, 0))).toEqual(['6px', '18px']);
+      expect(view.state.doc.toString()).toBe(' \thello');
+      view.destroy();
+    });
+
     it('Backspace-equivalent removing a tab leaves the remaining spaces correctly widgeted', () => {
       const view = mountView('  \thello'); // 2 spaces + tab
-      expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '24px']);
+      expect(widths(nthLine(view, 0))).toEqual(['6px', '6px', '12px']);
       view.dispatch({ changes: { from: 2, to: 3, insert: '' } }); // remove the tab
       expect(widths(nthLine(view, 0))).toEqual(['6px', '6px']);
       expect(view.state.doc.toString()).toBe('  hello');

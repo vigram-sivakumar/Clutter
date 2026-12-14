@@ -1,5 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
 import { countColumn, type EditorState } from '@codemirror/state';
+import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
 import type { SyntaxNode } from '@lezer/common';
 
 import { computeListItemDescendantRange } from './listItemDescendantRange';
@@ -182,8 +183,7 @@ export function nestedContentSurvivesGrowth(
       continue;
     }
     const line = state.doc.lineAt(child.from);
-    const leadingWhitespace = /^[ \t]*/.exec(line.text)![0];
-    const column = countColumn(leadingWhitespace, state.tabSize);
+    const column = leadingIndentColumns(line.text);
     if (column < requiredColumn) {
       return false;
     }
@@ -313,7 +313,7 @@ export function nextOrderedMarker(
   const widthDelta = newDigits.length - digits.length;
   const oldContentColumn = countColumn(
     state.sliceDoc(state.doc.lineAt(markerFrom).from, contentStart),
-    state.tabSize
+    MARKDOWN_INDENT_COLUMNS
   );
   const growthSafe =
     nestedContentSurvivesGrowth(state, listItem, oldContentColumn, widthDelta) ||

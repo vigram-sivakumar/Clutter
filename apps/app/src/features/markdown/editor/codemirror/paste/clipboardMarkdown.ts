@@ -1,3 +1,4 @@
+import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recognizeTsvAt } from './clipboardTextTables';
@@ -87,7 +88,7 @@ function blankSeparates(prev: string, next: string, html = false): boolean {
 const SPACED_LIST_LINE = /^( *)([-*+]|\d+[.)])( {1,4}|$)(.*)$/;
 
 /** Clutter's nesting step: one level is 4 spaces, the only width at which a nested marker lines up with its parent's text (see `INDENT_STEP_SPACES`). */
-const LEVEL_SPACES = 4;
+const LEVEL_SPACES = MARKDOWN_INDENT_COLUMNS;
 
 /**
  * Re-expresses one run of consecutive list item lines with Clutter's indentation (4 spaces per level), keeping
