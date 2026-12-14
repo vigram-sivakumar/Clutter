@@ -817,9 +817,9 @@ describe('indentation source integrity through the real editor', () => {
 
   it('dedents a final genuine continuation and releases only the ambiguous lazy tail', () => {
     const original = '- Parent\n    Owned\nLazy prose\n    Last';
-    const expected = '- Parent\n    Owned\nLazy prose\nLast';
+    const expected = '- Parent\n    Owned\n\nLazy prose\nLast';
     const view = mount(original + '|');
-    const units = () => semanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
+    const units = () => semanticBlocks(view.state)?.filter(unit => unit.kind !== 'BlankLine').map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
     view.focus();
     expect(units()).toEqual([['ListItem', original]]);
     const depth = undoDepth(view.state);
@@ -827,7 +827,8 @@ describe('indentation source integrity through the real editor', () => {
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator], .cm-indented-code-line')).toHaveLength(0);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(view.contentDOM.querySelectorAll('.cm-indented-code-line')).toHaveLength(0);
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(original);
@@ -835,27 +836,30 @@ describe('indentation source integrity through the real editor', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
-    // The inverse Tab would also absorb unselected lazy prose, so it
-    // is intentionally not an ordinary permitted nesting operation.
-    const selection = view.state.selection;
+    // The real exit now makes the inverse Tab ordinary root prose
+    // indentation, rather than absorption into the preceding list.
     key(view, 'Tab', 9);
-    expect(view.state.doc.toString()).toBe(expected);
-    expect(view.state.selection.eq(selection)).toBe(true);
-    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(view.state.doc.toString()).toBe(expected.replace('\nLast', '\n    Last'));
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', '    Last']]);
   });
 
   it('allows directly adjacent caret nesting and dedent without leaving stale list ownership', () => {
     const view = mount('- Parent\nLast|');
-    const units = () => semanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
+    const units = () => semanticBlocks(view.state)?.filter(unit => unit.kind !== 'BlankLine').map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
     view.focus();
     expect(units()).toEqual([['ListItem', '- Parent'], ['Paragraph', 'Last']]);
     key(view, 'Tab', 9);
     expect(view.state.doc.toString()).toBe('- Parent\n    Last');
     expect(units()).toEqual([['ListItem', '- Parent\n    Last']]);
     key(view, 'Tab', 9, true);
-    expect(view.state.doc.toString()).toBe('- Parent\nLast');
+    expect(view.state.doc.toString()).toBe('- Parent\n\nLast');
     expect(units()).toEqual([['ListItem', '- Parent'], ['Paragraph', 'Last']]);
     expect(view.contentDOM.querySelectorAll('.cm-list-line')).toHaveLength(1);
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe('- Parent\n    Last');
+    expect(units()).toEqual([['ListItem', '- Parent\n    Last']]);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe('- Parent\n\nLast');
   });
 
   it('does not expand a selected independent paragraph into an unselected list owner', () => {
