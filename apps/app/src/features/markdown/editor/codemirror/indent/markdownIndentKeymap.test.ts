@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { indentService, indentUnit, syntaxTree } from '@codemirror/language';
 import {
@@ -664,6 +664,47 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.selection.eq(selection)).toBe(true);
         expect(pressUndo(view)).toBe(false);
       }
+    });
+
+    it.each(['caret', 'direction', 'history', 'intent'] as const)(
+      'refuses a downstream %s rewrite even when indentation source is exact', kind => {
+        const doc = 'Parent\nChild';
+        const view = mountViewWithSelection(doc, [[doc.length, doc.indexOf('Child')]]);
+        view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr => {
+          if (!tr.isUserEvent('input.indent')) return tr;
+          const range = tr.newSelection.main;
+          return [tr, {
+            ...(kind === 'caret' ? { selection: EditorSelection.single(0) } :
+              kind === 'direction' ? { selection: EditorSelection.single(range.head, range.anchor) } :
+              kind === 'history' ? { annotations: Transaction.addToHistory.of(false) } :
+              { userEvent: 'input.type' }),
+            sequential: true,
+          }];
+        })]) });
+        const selection = view.state.selection;
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(pressUndo(view)).toBe(false);
+      });
+
+    it('preserves reversed native selection and its exact undo/redo across indent and dedent', () => {
+      const doc = 'Parent\nChild';
+      const view = mountViewWithSelection(doc, [[doc.length, doc.indexOf('Child')]]);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const before = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('Parent\n    Child');
+      expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
+      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('    Child');
+      const after = view.state.selection;
+      expect(pressUndo(view)).toBe(true);
+      expect(view.state.selection.eq(before)).toBe(true);
+      expect(pressRedo(view)).toBe(true);
+      expect(view.state.selection.eq(after)).toBe(true);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(before)).toBe(true);
     });
 
     it('refuses a downstream rewrite of unselected content even when the selected indent is valid', () => {

@@ -2,7 +2,7 @@ import {
   EditorState,
   Prec,
   countColumn,
-  type Transaction,
+  Transaction,
   type ChangeDesc,
   type ChangeSet,
   type Extension,
@@ -23,7 +23,9 @@ import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ow
 import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
-import { matchesIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
+import { admittedIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
+import { snapRootSelection } from '../table/tableRootSelectionSnap';
+import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
@@ -489,7 +491,7 @@ const INDENT_SEMANTIC_KINDS = ['Paragraph', 'ListItem'];
 
 /** Every indentation entry point commits through the same final source
  * proof. Automatic reindent keeps its computed whitespace but cannot
- * expose literal code or use the temporary wide-marker exception. */
+ * expose literal code or skip invalid wide-marker levels. */
 function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transaction) => void,
   targets: readonly IndentationTarget[], direction: 1 | -1 | 'automatic') {
   if (!targets.length) return;
@@ -508,8 +510,28 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
       !sourceBoundaryRoles(tr.state) ||
       !targets.every(target => admitsTarget(target, tr.state, tr.changes, directionOf(target), direction === 'automatic')) ||
-      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction) ||
-      !matchesIndentationStructuralRepair(state, changeSet, tr.changes)) return;
+      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
+  const repair = admittedIndentationStructuralRepair(state, changeSet, tr.changes);
+  if (!repair || tr.annotation(Transaction.userEvent) !== (inSemanticBlockMode(state) ? userEvent + '.block' : userEvent) ||
+      tr.annotation(Transaction.addToHistory) === false) return;
+  if (!inSemanticBlockMode(state)) {
+    // An implicit native dedent maps through the complete transaction.
+    // Explicit growth/reindent maps first with its existing forward
+    // affinity, then through the proven sequential gap repair.
+    const explicit = direction !== -1;
+    const mapped = explicit
+      ? state.selection.map(changeSet, 1).map(repair)
+      : state.selection.map(tr.changes);
+    const expected = snapRootSelection(tr.state, mapped, explicit);
+    // Preserve the existing endpoint owner, not an arbitrary later
+    // selection rewrite. An isolated grammar-only editor need not
+    // install root snapping, but may only retain the exact mapped
+    // selection when it is already an admitted endpoint.
+    if (inSemanticBlockMode(tr.state) || !tr.newSelection.eq(expected) ||
+        expected.ranges.length !== state.selection.ranges.length ||
+        expected.mainIndex !== state.selection.mainIndex ||
+        planRootCaretRepair(tr.state) !== undefined) return;
+  }
   dispatch(tr);
 }
 

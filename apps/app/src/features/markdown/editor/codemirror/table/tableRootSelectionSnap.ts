@@ -164,9 +164,21 @@ export function tableRootSelectionSnap(): Extension {
     if (!explicit && !selection.ranges.some(range =>
       /^[ \t]*$/.test(tr.newDoc.lineAt(range.anchor).text) ||
       /^[ \t]*$/.test(tr.newDoc.lineAt(range.head).text))) return tr;
-    const state = tr.state;
     const pointer = explicit && !tr.docChanged && !tr.startState.readOnly &&
       tr.isUserEvent('select.pointer');
+    const snapped = snapRootSelection(tr.state, selection, explicit, pointer);
+    return snapped === selection ? tr : [tr, { selection: snapped, sequential: true }];
+  });
+}
+
+/** Shared synchronous root endpoint projection. Command admission can
+ * prove its intended selection using exactly the final filter's rules,
+ * without running transaction filters again or changing focus/history. */
+export function snapRootSelection(state: import('@codemirror/state').EditorState, selection: EditorSelection,
+  explicit: boolean, pointer = false): EditorSelection {
+    if (!explicit && !selection.ranges.some(range =>
+      /^[ \t]*$/.test(state.doc.lineAt(range.anchor).text) ||
+      /^[ \t]*$/.test(state.doc.lineAt(range.head).text))) return selection;
     const ranges = selection.ranges.map(range => {
       let anchor = range.anchor, head = range.head;
       if (range.empty) {
@@ -203,10 +215,8 @@ export function tableRootSelectionSnap(): Extension {
       if (anchor === range.anchor && head === range.head) return range;
       return EditorSelection.range(anchor, head, range.goalColumn, range.bidiLevel ?? undefined);
     });
-    if (ranges.every((range, index) => range === selection.ranges[index])) return tr;
-    // Compose with the original history, effects and scroll intent.
-    return [tr, { selection: EditorSelection.create(ranges, selection.mainIndex), sequential: true }];
-  });
+    return ranges.every((range, index) => range === selection.ranges[index])
+      ? selection : EditorSelection.create(ranges, selection.mainIndex);
 }
 
 /**
