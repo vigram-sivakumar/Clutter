@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
-import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planListProseExits } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -95,7 +95,7 @@ describe('directional structural separator requirements', () => {
 
   it.each(neighbours)('preserves existing separator requirements for %s', kind => {
     const after = kind === 'Table' || kind === 'Blockquote';
-    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
+    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule' || kind === 'ListItem');
     expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
     expect(structuralSeparatorSide(kind, undefined, true)).toBe(
@@ -511,6 +511,50 @@ describe('symmetric structural separator reconciliation', () => {
   });
 });
 
+
+describe('contextual list exits', () => {
+  it('reserves only the list-exit gap, not a gap between list siblings or an indented continuation', () => {
+    expect(structuralSeparatorSide('ListItem', 'Paragraph', false, 'Outside')).toBe('after');
+    expect(structuralSeparatorSide('ListItem', 'Paragraph', false, '    Inside')).toBeNull();
+    expect(structuralSeparatorSide('ListItem', 'ListItem', false, '- Sibling')).toBeNull();
+    expect(structuralSeparatorSide('ListItem', undefined, true)).toBeNull();
+    expect(structuralLines(parsed('- Parent\n\n\nOutside\n    Child'))).toEqual([2]);
+  });
+
+  it('splits the screenshot-shaped ambiguous prefix into genuine list and root prose units', () => {
+    const source = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
+    const old = parsed(source);
+    expect(semanticBlocks(old)?.map(unit => unit.kind)).toEqual(['ListItem', 'ListItem']);
+    const changes = planListProseExits(old, null);
+    expect(changes.empty).toBe(false);
+    const next = old.update({ changes, filter: false }).state;
+    expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+    expect(next.doc.toString()).toBe('- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C');
+    expect(sourceBoundaryRoles(next)?.editable.map(unit => [unit.kind, next.sliceDoc(unit.from, unit.to)])).toEqual([
+      ['ListItem', '- Smaller'], ['ListItem', '- Larger\n    Keep A'], ['Paragraph', 'Outside'],
+      ['Paragraph', '    Keep B'], ['Paragraph', '    Keep C'],
+    ]);
+    expect(structuralLines(next)).toEqual([4]);
+    expect(planListProseExits(next, null).empty).toBe(true);
+  });
+
+  it.each([
+    '- Parent\n    Child\n    - Nested',
+    '- **Parent\nOutside\n    Child**',
+    '- Parent\nOutside\n    - Nested',
+  ])('leaves genuine nested or protected source untouched: %s', source => {
+    const state = parsed(source);
+    expect(planListProseExits(state, null).empty).toBe(true);
+  });
+
+  it('does not repair an unrelated ambiguous list during a separate prose edit', () => {
+    const source = '- Parent\nOutside\n    Child\n\n# Heading\n\nTail';
+    const state = parsed(source);
+    const change = state.changes({ from: source.length, insert: '!' });
+    const next = state.update({ changes: change, filter: false }).state;
+    expect(planListProseExits(next, change).empty).toBe(true);
+  });
+});
 
 describe('contextual divider separation', () => {
   it('keeps a proven dash divider independent when the preceding quote becomes prose', () => {

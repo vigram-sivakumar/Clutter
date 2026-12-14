@@ -3129,6 +3129,26 @@ describe('clipboard structural table boundaries', () => {
 });
 
 describe('incoming structural normalization with semantic selection', () => {
+  it('repairs ambiguous list prose at the real source boundary and selects five exact units', () => {
+    const source = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
+    const expected = '- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C';
+    const view = mount(source);
+    view.dispatch({ changes: planStructuralNormalization(view.state, null), userEvent: 'input.normalize.structure' });
+    expect(view.state.doc.toString()).toBe(expected);
+    const members = sourceBoundaryRoles(view.state)?.editable;
+    expect(members?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([
+      '- Smaller', '- Larger\n    Keep A', 'Outside', '    Keep B', '    Keep C',
+    ]);
+    for (const unit of members!) {
+      expect(applySemanticSelection(view, semanticBlockSpan(view.state, unit.from, unit.from))).toBe(true);
+      expect(selectedSemanticBlocks(view.state)).toEqual([unit]);
+    }
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
   const source = 'Keep\n\n> Quote\nOutside\n\nTail';
   const normalized = 'Keep\n\n> Quote\n\nOutside\n\nTail';
   const applyRepair = (view: EditorView) => view.dispatch({

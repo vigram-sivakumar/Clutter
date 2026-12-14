@@ -75,6 +75,7 @@ The following is the contract for **independent** content units; source spelling
 | Boundary | Required reserved blank |
 | --- | --- |
 | Ordinary prose → ordinary prose / valid continuation | No |
+| List item → independent flush-left paragraph | One trailing list-exit separator; none inside genuine list membership or between list siblings |
 | Prose → independent standard quote | No requirement from the quote's leading side |
 | Independent quote → independent content (including another independent quote) | One trailing separator |
 | Explicit continuation of the same quote | None inside the owner |
@@ -86,6 +87,8 @@ The following is the contract for **independent** content units; source spelling
 | Standalone media | Preserve existing media-isolation rules; not a universal extra blank before/after every embed |
 | Interior of table, fenced/indented code, or protected join | No independent structural separator |
 | Document start / end | No arbitrary separator; retain existing terminal writing rules. At EOF reserve a quote gap only if a distinct writing line remains. |
+
+**List exit amendment — owner-approved 2026-12-14.** A flush-left independent paragraph ends the preceding list's ownership. Where a compact lazy list prefix would absorb later independent indented prose, prove a real Markdown split before the exit using the mounted grammar and existing structural gap planner; the independent prose remains separate physical units. Do not split genuine nested list/task structures, hard breaks or spanning inline syntax. A single required gap is reserved at the list edge; additional blanks remain editable. Existing ambiguous plain prose may be repaired through the explicit incoming normalization path, not raw sync, read-only projection or history replay. Unsafe or structurally ambiguous cases remain unchanged. Explicit nesting and dedent must reconcile the same gap in both directions, preserving existing editable blanks and exact history. Do not use selection-only reclassification.
 
 Preserve extra editable lines, literal whitespace and originally separate content. Remove a separator only when proven reserved in the old revision and obsolete in the admitted resulting structure. If an explicit compatible join is proved after removing a reserved gap, validate the merged owner, its complete member ranges and bytes, and its outgoing boundary. If the old gap was editable, keep it even if a visually adjacent join could otherwise be obtained. If the gap stays necessary for either neighbour, retain or reposition only its proven reserved member as required by the shared policy.
 

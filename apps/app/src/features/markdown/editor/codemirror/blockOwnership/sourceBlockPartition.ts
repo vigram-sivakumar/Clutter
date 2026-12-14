@@ -214,7 +214,9 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
  * lines. A side-less query identifies boundary-sensitive source owners. */
 export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined, side?: StructuralSeparatorSide): boolean {
   const requirement = blockDefinition(kind)?.separator;
-  return requirement !== undefined && (side === undefined ? requirement.before || requirement.after : requirement[side]);
+  return requirement !== undefined && (side === undefined
+    ? requirement.before || requirement.after || !!requirement.afterTo?.length
+    : requirement[side]);
 }
 
 /** Reserve one separator in an interior gap. The preceding block's after
@@ -228,6 +230,9 @@ export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefin
   if (afterKind === undefined) return trailingWritingLine &&
     blockDefinition(beforeKind)?.separator?.beforeWritingLine ? 'after' : null;
   if (requiresStructuralSeparator(beforeKind, 'after')) return 'after';
+  const preceding = blockDefinition(beforeKind)?.separator;
+  if (preceding?.afterTo?.includes(afterKind) &&
+      (!preceding.afterTargetSource || (afterSource !== undefined && preceding.afterTargetSource(afterSource)))) return 'after';
   const requirement = blockDefinition(afterKind)?.separator;
   return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
     (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))

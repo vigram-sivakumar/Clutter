@@ -7,6 +7,9 @@ type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, b
   beforeFrom?: readonly string[];
   /** Some grammars require separation only for a particular source spelling. */
   beforeSource?: (source: string) => boolean;
+  /** Contextual trailing separator, not an unconditional EOF/exit rule. */
+  afterTo?: readonly string[];
+  afterTargetSource?: (source: string) => boolean;
   /** Retain separation before a visible trailing writing line. */
   beforeWritingLine?: boolean;
 }>;
@@ -37,7 +40,11 @@ function ordinaryRoots<K extends string>(names: readonly K[]): Readonly<Record<K
  * rendered or that a particular transaction is valid. */
 export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['Paragraph', ...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES,
-    'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem'] as const),
+    'EmojiList', 'HTMLBlock', 'LinkReference'] as const),
+  // A flush-left independent paragraph ends a list's lazy text flow.
+  // Do not reserve a gap between list siblings or after the final item.
+  ListItem: { ...root, separator: { before: false, after: false,
+    afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) } },
   Blockquote: { ...root, separator: { before: false, after: true, beforeWritingLine: true },
     boundary: { backspace: 'merge' } },
   FencedCode: { ...root, atomic: true, terminalWritingLine: true },

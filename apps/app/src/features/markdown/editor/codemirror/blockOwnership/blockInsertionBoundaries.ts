@@ -1,7 +1,9 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
-import { sourceLineBoundaries } from './sourceLineBoundaries';
+import { preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
+import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
 import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange } from './sourceBlockPartition';
@@ -129,7 +131,8 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
       roles.structural.has(unit) || (fills ? unit.kind !== 'BlankLine' : unit.kind !== 'Paragraph')) return null;
   const first = blankRunStart(roles.raw, index);
   const owner = roles.raw[first - 1];
-  if (!owner || !requiresStructuralSeparator(owner.kind, 'after')) return null;
+  if (!owner || (!requiresStructuralSeparator(owner.kind, 'after') &&
+      structuralSeparatorSide(owner.kind, 'Paragraph', false, fills ? nextLine.text : line.text) !== 'after')) return null;
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
 
@@ -648,6 +651,105 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   return repair.empty ? undefined : repair;
 }
 
+
+/** Split an ambiguous root list prefix only when its final parsed
+ * paragraph contains a flush-left exit followed by ordinary prose.
+ * The canonical contiguous owner stays authoritative: repair the real
+ * Markdown boundary, not the selection range. Never detach a nested
+ * construct, explicit hard break or spanning inline syntax. On an
+ * editing transaction consider only the affected list item; incoming
+ * normalization uses the existing explicit, undoable source path.
+ */
+export function planListProseExits(state: EditorState, changed: ChangeSet | null): ChangeSet {
+  const empty = state.changes([]);
+  if (changed?.empty) return empty;
+  const tree = ensureSyntaxTree(state, state.doc.length, 100);
+  if (!tree) return empty;
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return empty;
+  const affected: { from: number; to: number }[] = [];
+  changed?.iterChangedRanges((_a, _b, from, to) => affected.push({ from, to }));
+  const exits = new Map<SemanticBlockRange, number>();
+  for (let list = tree.topNode.firstChild; list; list = list.nextSibling) {
+    if (!isListContainerNode(list.name)) continue;
+    for (let item = list.firstChild; item; item = item.nextSibling) {
+      if (item.name !== 'ListItem') continue;
+      const paragraph = item.lastChild;
+      if (paragraph?.name !== 'Paragraph') continue;
+      const start = state.doc.lineAt(item.from).from;
+      const owner = roles.raw[blockIndexAt(roles.raw, start)];
+      if (owner?.kind !== 'ListItem' || owner.from !== start ||
+          (changed && !affected.some(range => range.from <= owner.to && range.to >= owner.from))) continue;
+      const first = state.doc.lineAt(paragraph.from).number;
+      const last = state.doc.lineAt(owner.to - 1).number;
+      if (last <= first) continue;
+      const facts = sourceLineBoundaries(state, item);
+      for (let n = first + 1; n <= last; n++) {
+        const line = state.doc.line(n);
+        if (!/^[^ \t\n]/.test(line.text)) continue;
+        // Only a compact, unmarked prose exit; the remaining text must
+        // be the same final paragraph, with no protected line boundary.
+        const previous = state.doc.line(n - 1);
+        if (!previous.text.trim() || !lineOwnsListIndent(state, item, previous) ||
+            facts.joinedAfter.has(n - 1) || line.from < paragraph.from ||
+            owner.to > state.doc.lineAt(paragraph.to - 1).to) break;
+        let plain = true;
+        for (let m = n; m <= last; m++) {
+          if (!state.doc.line(m).text.trim() || facts.joinedAfter.has(m)) { plain = false; break; }
+        }
+        if (plain && structuralSeparatorSide('ListItem', 'Paragraph', false, line.text) === 'after') {
+          exits.set(owner, line.from);
+        }
+        break;
+      }
+    }
+  }
+  if (!exits.size) return empty;
+  const repair = state.changes([...exits.values()].flatMap(from =>
+    planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'after', from, from).changes));
+  const checked = state.update({ changes: repair, filter: false }).state;
+  const parsed = ensureSyntaxTree(checked, checked.doc.length, 100);
+  const final = parsed && sourceBoundaryRoles(checked);
+  if (!parsed || !final || !preservesProtectedTextJoins(state, checked, repair)) return empty;
+  const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
+  const accounted = new Set<SemanticBlockRange>();
+  const rootParagraphStarts = new Set<number>();
+  for (let node = parsed.topNode.firstChild; node; node = node.nextSibling) {
+    if (node.name === 'Paragraph') rootParagraphStarts.add(checked.doc.lineAt(node.from).from);
+  }
+  for (const original of roles.raw) {
+    const from = repair.mapPos(original.from, 1);
+    const to = repair.mapPos(original.to, original.from === original.to ? 1 : -1);
+    const actual = byStart.get(from);
+    const split = exits.get(original);
+    if (split === undefined) {
+      if (!actual || actual.kind !== original.kind || actual.to !== to ||
+          final.structural.has(actual) !== roles.structural.has(original) ||
+          checked.sliceDoc(from, to) !== state.sliceDoc(original.from, original.to)) return empty;
+      accounted.add(actual);
+      continue;
+    }
+    const blankAt = repair.mapPos(split, -1);
+    const proseAt = repair.mapPos(split, 1);
+    const blank = byStart.get(blankAt);
+    if (actual?.kind !== 'ListItem' || actual.to !== blankAt - 1 ||
+        checked.sliceDoc(from, actual.to) !== state.sliceDoc(original.from, split - 1) ||
+        !blank || !final.structural.has(blank) || !rootParagraphStarts.has(proseAt) ||
+        checked.sliceDoc(proseAt, to) !== state.sliceDoc(split, original.to)) return empty;
+    accounted.add(actual);
+    accounted.add(blank);
+    let pos = proseAt;
+    while (pos <= to) {
+      const unit = byStart.get(pos);
+      if (unit?.kind !== 'Paragraph' || unit.to > to || final.structural.has(unit) ||
+          checked.doc.lineAt(pos).to !== unit.to) return empty;
+      accounted.add(unit);
+      if (unit.to === to) break;
+      pos = unit.to + 1;
+    }
+  }
+  return accounted.size === final.raw.length ? repair : empty;
+}
 
 /** Insert missing gaps between already independent source units. The
  * same directional policy drives sequence planning and measured hiding.

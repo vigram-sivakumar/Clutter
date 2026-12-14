@@ -1,7 +1,7 @@
 import { EditorState, type ChangeSet, type Extension } from '@codemirror/state';
 import { planEmbedBlockBoundaries } from '../embed/embedBlockBoundaries';
 import { externalSync } from '../externalMarkdownSync';
-import { planImportedQuoteExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { planImportedQuoteExits, planListProseExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
 
 /** One source normalization entry point. First resolve the approved
  * incoming-source interpretation of legacy quote exits; then isolate
@@ -11,8 +11,11 @@ import { planImportedQuoteExits, planRequiredStructuralSeparators, planStructura
  */
 export function planStructuralNormalization(state: EditorState, changed: ChangeSet | null, spaceExit?: number): ChangeSet {
   if (state.readOnly) return state.changes([]);
-  const exits = changed === null ? planImportedQuoteExits(state) : state.changes([]);
-  const afterExits = exits.empty ? state : state.update({ changes: exits, filter: false }).state;
+  const quotes = changed === null ? planImportedQuoteExits(state) : state.changes([]);
+  const afterQuotes = quotes.empty ? state : state.update({ changes: quotes, filter: false }).state;
+  const listExits = planListProseExits(afterQuotes, changed === null ? null : changed.compose(quotes));
+  const exits = quotes.compose(listExits);
+  const afterExits = listExits.empty ? afterQuotes : afterQuotes.update({ changes: listExits, filter: false }).state;
   const media = planEmbedBlockBoundaries(afterExits, changed === null ? null : changed.compose(exits),
     spaceExit === undefined ? undefined : exits.mapPos(spaceExit, 1));
   const normalized = exits.compose(media);
