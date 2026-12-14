@@ -33,6 +33,7 @@ import {
 } from './codemirror/buildEditorExtensions';
 import { findVerticalScrollAncestor as findScrollableAncestor } from './codemirror/selectionDragScroll';
 import { caretBottomClearanceExtension } from './codemirror/caretBottomClearance';
+import { rootCaretReveal } from './codemirror/caretReveal';
 import { editorBottomClick, focusEditorAtPoint } from './codemirror/editorBottomClick';
 import { focusEditorIfNeeded } from './codemirror/editorFocus';
 import { editorExitUp } from './codemirror/editorExitUp';
@@ -518,8 +519,10 @@ export const MarkdownEditor = forwardRef<
   };
   const handleEditMediaSource = (request: typeof imageMenu | typeof pdfMenu | typeof noteEmbedMenu) => {
     const view = viewRef.current;
-    if (!view || !request || blockMenuRef.current !== request || !editSourceMenuLabel(request)) return;
-    if (toggleMediaSource(view, request.anchor.current)) focusEditorIfNeeded(view);
+    if (!view || !request || blockMenuRef.current !== request) return;
+    const label = editSourceMenuLabel(request);
+    if (!label) return;
+    if (toggleMediaSource(view, request.anchor.current) && label === 'Edit source') focusEditorIfNeeded(view);
   };
   const closeImageMenu = () => closeBlockMenu('image');
   const closePdfMenu = () => closeBlockMenu('pdf');
@@ -1456,7 +1459,7 @@ export const MarkdownEditor = forwardRef<
         // Main page editor only (embeds, references and table cells never install it).
         caretBottomClearanceExtension(),
         editorBottomClick,
-      ]), invalidEmbedMenuOpener.of(onOpenInvalidMenuRef.current),
+      ]), rootCaretReveal(), invalidEmbedMenuOpener.of(onOpenInvalidMenuRef.current),
         lockedMediaAccess.of(target => lockedMediaAccessRef.current?.(target) ?? false),
         EditorView.updateListener.of(update => {
           const request = blockMenuRef.current;

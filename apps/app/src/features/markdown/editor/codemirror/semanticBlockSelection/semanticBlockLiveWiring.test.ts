@@ -722,6 +722,21 @@ describe('atomic entrypoint interaction parity', () => {
     expect(press(view, 'Delete')).toBe(true);
     expect(view.state.doc.toString()).toBe('After');
   });
+  it('Escape enters and exits block selection without a scroll request', () => {
+    const doc = ['First block', ...Array.from({ length: 60 }, (_, i) => 'Paragraph ' + i)].join('\n\n');
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: 2 } });
+    const requests = observeSemanticScroll(view);
+    expect(press(view, 'Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(requests).toEqual([false]);
+    expect(press(view, 'Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.hasFocus).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
   it.each(['Escape', 'Enter'])('%s exits semantic selection with its own scroll intent', key => {
     const doc = ['First block', ...Array.from({ length: 60 }, (_, i) => 'Paragraph ' + i)].join('\n\n');
     const view = mount(doc);
@@ -2133,7 +2148,12 @@ describe('normal caret navigation across rendered blocks', () => {
     const from = 'Before\n'.length, to = from + atom.length;
     const widget = view.dom.querySelector<HTMLElement>('.cm-content > .cm-line > .cm-media-block')!;
     expect(widget).not.toBeNull();
+    const revealRequests: boolean[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) if (tr.isUserEvent('select.mediaSource.toggle')) revealRequests.push(tr.scrollIntoView);
+    })) });
     expect(toggleMediaSource(view, widget)).toBe(true);
+    expect(revealRequests).toEqual([false]);
     expect(getImageUiState(view.state, from, to).revealed).toBe(true);
     view.dispatch({ selection: { anchor: from + 3 } });
     const transitions: Transaction[] = [];

@@ -1,4 +1,5 @@
-import { StateEffect } from '@codemirror/state';
+import { StateEffect, type SelectionRange } from '@codemirror/state';
+import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
 import { EditorView } from '@codemirror/view';
 import { findVerticalScrollAncestor } from './selectionDragScroll';
 import { scrollViewportBounds, physicalScrollBounds, scrollViewportInsets,
@@ -54,25 +55,29 @@ function clientBounds(el: HTMLElement, axis: 'x' | 'y'): RevealBounds {
   return axis === 'y' ? vertical(rect) : {start:rect.left,end:rect.right};
 }
 
-/**
- * Use the root's existing clearance and vertical scroll owner for a transient
- * child's caret. CM6's public scroll handler consumes its scroll request and
- * measures through requestMeasure: no timer, scroll listener, correction pass,
- * or root-selection mutation. Pointer and isolated editors remain native.
- * The block target is the mounted projection, not replaced Markdown geometry.
- */
-export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElement | null) {
-  let intent: { direction?: RevealDirection } | null = null;
+interface CaretScrollIntent { direction?: RevealDirection }
+
+/** CM6 scrollIntoView is the existing explicit request channel. Consume
+ * incidental requests in a page-owned editor; isolated editors keep CM6's
+ * native behavior. A later selection/edit/interaction invalidates an old
+ * request, rather than restoring scroll after it has already moved. */
+function caretScrollAdmission(
+  rootFor: (view: EditorView) => EditorView,
+  reveal: (view: EditorView, range: SelectionRange, page: HTMLElement, intent: CaretScrollIntent,
+    current: () => boolean) => boolean,
+) {
+  let intent: CaretScrollIntent | null = null;
   let revision = 0;
-  const measureKey = {};
   return [
     EditorView.updateListener.of(update => {
       for (const tr of update.transactions) {
-        if (tr.docChanged || tr.selection || tr.scrollIntoView) {
+        if (tr.docChanged || tr.selection || tr.scrollIntoView ||
+            tr.isUserEvent('select.mediaSource') || tr.isUserEvent('select.semanticBlock')) {
           revision++;
           intent = null;
         }
-        if (tr.scrollIntoView && !tr.isUserEvent('select.pointer')) {
+        if (tr.scrollIntoView && !tr.isUserEvent('select.pointer') &&
+            !((tr.isUserEvent('undo') || tr.isUserEvent('redo')) && inSemanticBlockMode(tr.state))) {
           let direction: RevealDirection | undefined;
           for (const effect of tr.effects) if (effect.is(blockEntryReveal)) direction = effect.value;
           intent = { direction };
@@ -80,17 +85,35 @@ export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElem
       }
     }),
     EditorView.scrollHandler.of((view, range) => {
-      if (!intent) return false;
       const request = intent;
       intent = null;
+      const root = rootFor(view);
       const page = findVerticalScrollAncestor(root.dom);
       if (!page || page.clientHeight <= 0) return false;
-      if (root.root.activeElement !== view.contentDOM || !root.dom.contains(view.dom)) return true;
+      if (!request || root.root.activeElement !== view.contentDOM || !root.dom.contains(view.dom) ||
+          range.head !== view.state.selection.main.head) return true;
       const generation = revision;
       const state = view.state;
       const current = () => generation === revision && view.state.doc === state.doc &&
         view.state.selection.eq(state.selection) && root.root.activeElement === view.contentDOM &&
         root.dom.contains(view.dom) && page.contains(root.dom);
+      return reveal(view, range, page, request, current);
+    }),
+  ];
+}
+
+/** Root caret navigation and editing retain CM6's native geometry and the
+ * installed cursorScrollMargin, but share the same intent admission as cells.
+ * Explicit block/destination reveals retain their existing measured owners. */
+export function rootCaretReveal() {
+  return caretScrollAdmission(view => view, () => false);
+}
+
+/** The nested caret uses the root's clearance and real page/table geometry
+ * instead of a native scroll of the parked root position. */
+export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElement | null) {
+  const measureKey = {};
+  return caretScrollAdmission(() => root, (view, range, page, request, current) => {
       view.requestMeasure({
         key: measureKey,
         read() {
@@ -135,13 +158,12 @@ export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElem
           return { top, port, left };
         },
         write(plan) {
-          if (!plan || !current()) return;
+          if (!plan || !current() || findVerticalScrollAncestor(root.dom) !== page) return;
           if (Math.abs(page.scrollTop - plan.top) > 0.5) page.scrollTop = plan.top;
           if (plan.port && plan.left !== null && plan.port.contains(view.dom) &&
               Math.abs(plan.port.scrollLeft - plan.left) > 0.5) plan.port.scrollLeft = plan.left;
         },
       });
       return true;
-    }),
-  ];
+  });
 }

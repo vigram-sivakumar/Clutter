@@ -1,5 +1,6 @@
 import { useRef, type ReactNode, type RefObject, type MutableRefObject } from 'react';
 import { Overlay } from '@components/overlay/Overlay';
+import { getLastInputModality } from '@shared/interaction/inputModality';
 import { MenuPointAnchor, type MenuPoint } from './MenuAnchor';
 
 export interface BlockMenuAnchor {
@@ -19,14 +20,18 @@ export function BlockMenuOverlay({ anchor, onClose, children, suppressReturnFocu
   const pointRef = useRef<HTMLSpanElement>(null);
   const lastOpening = useRef<BlockMenuAnchor | null>(null);
   const returnRef = useRef<HTMLElement | null>(null);
-  if (anchor) {
+  if (anchor && lastOpening.current !== anchor) {
     lastOpening.current = anchor;
-    returnRef.current = anchor.returnTarget ?? anchor.current;
+    // Pointer dismissal must not regain the editor's old text caret.
+    // The live trigger also proves the editor scope for coordinate menus.
+    // Keyboard activation retains the stable editor return target.
+    returnRef.current = getLastInputModality() === 'pointer'
+      ? anchor.current : anchor.returnTarget ?? anchor.current;
   }
   // Placement and focus ownership are independent for both triggers.
-  // Keep the stable editor return target when the occurrence or its
-  // geometry disappears during the action. Overlay still owns modality,
-  // preventScroll, and successor-focus suppression.
+  // Keep the opening's return policy independent of later geometry.
+  // Overlay still owns modality, preventScroll and successor suppression;
+  // semantic selection retains its existing editor-owned focus recovery.
   const point = lastOpening.current?.point;
   return <>
     {anchor?.point && <MenuPointAnchor point={anchor.point} anchorRef={pointRef} />}

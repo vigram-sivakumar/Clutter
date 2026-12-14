@@ -387,8 +387,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly !== initialReadOnly) return;
         if (hit.clickSelect && hit.block) {
           view.plugin(tableCellEditor)?.close();
-          focusEditorIfNeeded(view);
-          applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from), 'preserve');
+          if (applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from), 'preserve')) {
+            focusEditorIfNeeded(view);
+          }
         } else if (hit.clickFocus) {
           // Resolve against the unchanged viewport. The final caret (or
           // bottom insertion) clears semantic intent in the same transaction.

@@ -1463,7 +1463,9 @@ describe('Overlay — the window drag region', () => {
 });
 
 describe('block menu return focus is independent of placement', () => {
-  it.each(['button', 'pointer'] as const)('uses the live editor target after the %s action retires the trigger', trigger => {
+  it.each([
+    ['button', 'pointer'], ['point', 'pointer'], ['button', 'keyboard'], ['point', 'keyboard'],
+  ] as const)('uses the %s placement and %s opening modality when an action retires the trigger', (trigger, modality) => {
     function Harness() {
       const editor = useRef<HTMLDivElement>(null);
       const [anchor, setAnchor] = useState<BlockMenuAnchor | null>(null);
@@ -1472,7 +1474,7 @@ describe('block menu return focus is independent of placement', () => {
         <div ref={editor} contentEditable suppressContentEditableWarning tabIndex={0} data-testid="editor-target">Selected content</div>
         {showTrigger && <button onClick={event => setAnchor({
           current: event.currentTarget, returnTarget: editor.current!,
-          ...(trigger === 'pointer' ? { point: { x: 72, y: 84 } } : {}),
+          ...(trigger === 'point' ? { point: { x: 72, y: 84 } } : {}),
         })}>Open block menu</button>}
         <BlockMenuOverlay anchor={anchor} onClose={() => setAnchor(null)}>
           <Menu><button onClick={() => { setShowTrigger(false); setAnchor(null); }}>Apply action</button></Menu>
@@ -1484,16 +1486,24 @@ describe('block menu return focus is independent of placement', () => {
     const focus = vi.spyOn(editor, 'focus');
     try {
       const button = screen.getByRole('button', { name: 'Open block menu' });
-      fireEvent.pointerDown(button);
+      if (modality === 'pointer') fireEvent.pointerDown(button);
+      else { button.focus(); fireEvent.keyDown(button, { key: 'Enter' }); }
       fireEvent.click(button);
       expect(screen.getByRole('menu')).toHaveFocus();
-      fireEvent.pointerDown(screen.getByRole('button', { name: 'Apply action' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Apply action' }));
+      const apply = screen.getByRole('button', { name: 'Apply action' });
+      if (modality === 'pointer') fireEvent.pointerDown(apply);
+      else fireEvent.keyDown(apply, { key: 'Enter' });
+      fireEvent.click(apply);
       expect(screen.queryByRole('menu')).toBeNull();
       expect(button.isConnected).toBe(false);
-      expect(editor).toHaveFocus();
-      expect(focus).toHaveBeenCalledTimes(1);
-      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      if (modality === 'keyboard') {
+        expect(editor).toHaveFocus();
+        expect(focus).toHaveBeenCalledTimes(1);
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      } else {
+        expect(editor).not.toHaveFocus();
+        expect(focus).not.toHaveBeenCalled();
+      }
     } finally { focus.mockRestore(); }
   });
 });

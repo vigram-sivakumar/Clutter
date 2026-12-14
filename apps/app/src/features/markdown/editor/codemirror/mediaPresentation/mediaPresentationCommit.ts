@@ -34,7 +34,9 @@ export function toggleMediaSource(view: EditorView, anchor: HTMLElement | null):
       ...(revealing ? [setSemanticBlockMode.of(false)] : []),
     ],
     selection: revealing ? EditorSelection.cursor(source.to) : undefined,
-    scrollIntoView: revealing,
+    // Entering or leaving source is a presentation action, not navigation.
+    scrollIntoView: false,
+    userEvent: 'select.mediaSource.toggle',
   });
   return true;
 }

@@ -2,7 +2,7 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blockEntryReveal, directionalRevealDelta, nearestRevealDelta, nestedCaretReveal, usableRevealBounds, revealSelectedCell, selectedCellRevealDelta } from './caretReveal';
+import { blockEntryReveal, directionalRevealDelta, nearestRevealDelta, nestedCaretReveal, rootCaretReveal, usableRevealBounds, revealSelectedCell, selectedCellRevealDelta } from './caretReveal';
 
 const safe = { start: 100, end: 700 };
 describe('directional block reveal contract', () => {
@@ -56,7 +56,7 @@ function mount() {
   vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 700, 800));
   page.scrollTop = 400;
   const root = new EditorView({ state: EditorState.create({ doc: 'root',
-    extensions: [EditorView.cursorScrollMargin.of({ x: 5, y: 100 })] }), parent: page });
+    extensions: [EditorView.cursorScrollMargin.of({ x: 5, y: 100 }), rootCaretReveal()] }), parent: page });
   views.push(root);
   const port = document.createElement('div');
   port.className = 'cm-table-scroll';
@@ -78,6 +78,34 @@ function mount() {
   return { page, root, port, child, handler, options };
 }
 
+describe('root caret scroll admission', () => {
+  it('consumes unrequested, pointer and superseded reveals while preserving native keyboard and typing requests', () => {
+    const { page, root, options } = mount();
+    root.focus();
+    const handler = root.state.facet(EditorView.scrollHandler)[0]!;
+    const handle = () => handler(root, root.state.selection.main, options);
+    expect(handle()).toBe(true);
+    root.dispatch({ selection: { anchor: 1 }, scrollIntoView: true, userEvent: 'select.pointer' });
+    expect(handle()).toBe(true);
+    root.dispatch({ selection: { anchor: 2 }, scrollIntoView: true, userEvent: 'select.keyboard' });
+    expect(handle()).toBe(false);
+    expect(handle()).toBe(true);
+    root.dispatch({ changes: { from: 2, insert: 'x' }, selection: { anchor: 3 }, scrollIntoView: true, userEvent: 'input.type' });
+    expect(handle()).toBe(false);
+    root.dispatch({ selection: { anchor: 1 }, scrollIntoView: true, userEvent: 'select.keyboard' });
+    root.dispatch({ selection: { anchor: 0 }, scrollIntoView: false, userEvent: 'select.mediaSource.toggle' });
+    expect(handle()).toBe(true);
+    expect(page.scrollTop).toBe(400);
+  });
+
+  it('leaves isolated editor scrolling native', () => {
+    const view = new EditorView({ doc: 'text', extensions: rootCaretReveal(), parent: document.body });
+    views.push(view);
+    const handler = view.state.facet(EditorView.scrollHandler)[0]!;
+    expect(handler(view, view.state.selection.main, {x: 'nearest', y: 'nearest', xMargin: 5, yMargin: 5})).toBe(false);
+  });
+});
+
 describe('nested reveal integration', () => {
   it('consumes one native request and measures a page and horizontal scrollport reveal', () => {
     const { page, root, port, child, handler, options } = mount();
@@ -92,12 +120,12 @@ describe('nested reveal integration', () => {
     expect(port.scrollLeft).toBe(206);
     expect(root.state.selection.eq(parked)).toBe(true);
     expect(root.state.doc.toString()).toBe('root');
-    expect(handler(child, child.state.selection.main, options)).toBe(false);
+    expect(handler(child, child.state.selection.main, options)).toBe(true);
   });
-  it('leaves pointer reveal native', () => {
+  it('consumes incidental pointer reveal in the page-owned editor', () => {
     const { child, handler, options } = mount();
     child.dispatch({ selection: { anchor: 1 }, scrollIntoView: true, userEvent: 'select.pointer' });
-    expect(handler(child, child.state.selection.main, options)).toBe(false);
+    expect(handler(child, child.state.selection.main, options)).toBe(true);
   });
   it('does not apply a pending reveal after focus transfers', () => {
     const { page, root, child, handler, options } = mount();

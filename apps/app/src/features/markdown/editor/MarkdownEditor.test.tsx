@@ -12,6 +12,7 @@ import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocu
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
 import type { ResolveEmbedImage } from './codemirror/embed/embedImageResolution';
 import { getImagePresentation } from './codemirror/mediaPresentation/mediaPresentationUpdate';
+import { getImageUiState } from './codemirror/image/imageUiState';
 import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
 import { FoldStateStore } from '@core/application/editor/FoldStateStore';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
@@ -1173,11 +1174,46 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
       expect(view.state.selection.eq(selection)).toBe(true);
       expect(undoDepth(view.state)).toBe(history);
       expect(document.querySelector('.menu')).toBeNull();
-      expect(document.activeElement).toBe(view.contentDOM);
+      // Right-click already owns a semantic block selection. Preserve its
+      // scoped focus recovery, but a button menu must not restore old text focus.
+      if (trigger === 'pointer') {
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+        expect(document.activeElement).toBe(view.contentDOM);
+      } else expect(document.activeElement).not.toBe(view.contentDOM);
       // The real root's transaction path, not a simulated viewport.
-      // Focus-only restoration must not dispatch a document/selection reveal.
+      // Neither path may dispatch a document/selection reveal.
       expect(dispatch.mock.calls.flat().some(arg =>
         'scrollIntoView' in arg && arg.scrollIntoView === true)).toBe(false);
+    } finally { dispatch.mockRestore(); }
+  });
+
+  it('does not request a reveal on first Edit source after reopening or on subsequent Escape', async () => {
+    const markdown = 'Before\n\n' + IMAGE_MD + '\n\nAfter';
+    const first = render(<MarkdownEditor pageId="source-reopen-scroll" markdown={markdown} />);
+    const original = EditorView.findFromDOM(first.container.querySelector<HTMLElement>('.cm-editor')!)!;
+    original.dispatch({ selection: { anchor: 2 } });
+    first.unmount();
+    const reopened = render(<MarkdownEditor pageId="source-reopen-scroll" markdown={markdown} />);
+    const view = EditorView.findFromDOM(reopened.container.querySelector<HTMLElement>('.cm-editor')!)!;
+    expect(view.state.selection.main.head).toBe(2);
+    expect(view.state.facet(EditorView.scrollHandler)).not.toHaveLength(0);
+    const from = markdown.indexOf(IMAGE_MD), to = from + IMAGE_MD.length;
+    const depth = undoDepth(view.state);
+    const dispatch = vi.spyOn(view, 'dispatch');
+    try {
+      openSizeMenu();
+      fireEvent.click(findMenuItem('Edit source')!);
+      await Promise.resolve();
+      expect(getImageUiState(view.state, from, to).revealed).toBe(true);
+      expect(view.state.selection.main.head).toBe(to);
+      expect(document.activeElement).toBe(view.contentDOM);
+      fireEvent.keyDown(view.contentDOM, { key: 'Escape' });
+      await Promise.resolve();
+      expect(getImageUiState(view.state, from, to).revealed).toBe(false);
+      expect(view.state.doc.toString()).toBe(markdown);
+      expect(undoDepth(view.state)).toBe(depth);
+      expect(document.activeElement).not.toBe(view.contentDOM);
+      expect(dispatch.mock.calls.flat().some(arg => 'scrollIntoView' in arg && arg.scrollIntoView === true)).toBe(false);
     } finally { dispatch.mockRestore(); }
   });
 

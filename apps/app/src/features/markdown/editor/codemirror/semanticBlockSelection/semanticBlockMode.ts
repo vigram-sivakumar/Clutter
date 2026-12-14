@@ -110,7 +110,7 @@ export function dismissMediaSourceEditing(view: EditorView): boolean {
 export function enterSemanticBlockMode(view: EditorView): boolean {
   const { ranges, main } = view.state.selection;
   return ranges.length === 1 && main.empty &&
-    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head), 'reveal');
+    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head), 'preserve');
 }
 
 /** Fixed anchor for Shift navigation; ordinary navigation selects the
@@ -227,10 +227,12 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
     ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)
     : semanticBlockSpan(view.state, block.from, block.from);
   if (!selection) return true; // canonical ownership claimed; never bypass a fold guard
-  focusEditorIfNeeded(view);
-  // A widget pointer gesture selects in place. Calls without a gesture
-  // are keyboard commands (boundary deletion/navigation) and retain reveal.
-  applySemanticSelection(view, selection, gesture ? 'preserve' : 'reveal');
+  // Publish the actual target before acquiring focus. Re-focusing first
+  // synchronizes the previous (potentially offscreen) native selection.
+  // Keyboard boundary/navigation commands still request an explicit reveal.
+  if (applySemanticSelection(view, selection, gesture ? 'preserve' : 'reveal')) {
+    focusEditorIfNeeded(view);
+  }
   // A later filter or host admission may reject the proposal. A canonical
   // occurrence still belongs to this owner; don't resurrect legacy state.
   return true;
