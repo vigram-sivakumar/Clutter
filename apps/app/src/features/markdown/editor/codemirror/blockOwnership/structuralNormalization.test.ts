@@ -10,6 +10,7 @@ import * as languageProof from '../markdownLanguage';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
 import { sourceBoundaryRoles } from './sourceBlockPartition';
+import { externalSync } from '../externalMarkdownSync';
 import * as partition from './sourceBlockPartition';
 import * as admission from '../indent/markdownIndentAdmission';
 import * as structuralRepair from './structuralNormalization';
@@ -68,6 +69,74 @@ describe('shared structural normalization', () => {
   it('does not rewrite an unrelated compact boundary during typing', () => {
     const source = '> Quote\n# Heading\n\nOther';
     expect(parsed(source).update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe(source + '!');
+  });
+});
+
+describe('affected root prefix normalization (UX50)', () => {
+  it.each([
+    ['  # Heading', '# Heading', 'ATXHeading1'],
+    ['  Heading\n  ===', 'Heading\n===', 'SetextHeading1'],
+    ['  ---', '---', 'HorizontalRule'],
+    ['  ![[Folder/My note]]', '![[Folder/My note]]', 'Embed'],
+    ['  ![a b](image.png)', '![a b](image.png)', 'Image'],
+    ['| A | B |\n| --- | --- |\n  |  x  | y |', '| A | B |\n| --- | --- |\n|  x  | y |', 'Table'],
+  ])('normalizes only the redundant prefix of admitted pasted root source: %s', (source, expected, kind) => {
+    const old = parsed('');
+    const tr = old.update({ changes: { from: 0, insert: source }, userEvent: 'input.paste' });
+    expect(tr.newDoc.toString()).toBe(expected);
+    expect(sourceBoundaryRoles(tr.state)?.editable[0]?.kind).toBe(kind);
+  });
+
+  it('does not change legacy prefixes on opening, an unrelated edit, or raw sync', () => {
+    const source = '  # First\n\n  # Second\n\nOther';
+    const state = parsed(source);
+    expect(state.doc.toString()).toBe(source);
+    expect(planStructuralNormalization(state, null).empty).toBe(true);
+    const tr = state.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe(source + '!');
+    const at = source.indexOf('Second') + 'Second'.length;
+    const explicit = state.update({ changes: { from: at, insert: '!' }, userEvent: 'input.type' });
+    expect(explicit.newDoc.toString()).toBe('  # First\n\n# Second!\n\nOther');
+    const sync = state.update({ changes: { from: at, insert: '!' }, userEvent: 'input.type',
+      annotations: externalSync.of(true) });
+    expect(sync.newDoc.toString()).toBe('  # First\n\n  # Second!\n\nOther');
+  });
+
+  it('preserves actual nested, literal-code, inline and ambiguous first-cell source', () => {
+    for (const source of [
+      '- Parent\n\n    # Child',
+      '    # Literal code',
+      '~~~md\n  # Literal\n  ![[Literal]]\n~~~',
+      '  `![[Inline]]`',
+      'A | B\n--- | ---\n  padded | y',
+    ]) {
+      const old = parsed('');
+      const tr = old.update({ changes: { from: 0, insert: source }, userEvent: 'input.paste' });
+      expect(tr.newDoc.toString()).toBe(source);
+    }
+  });
+
+  it('retains exact duplicate and explicit indentation proposals rather than triggering cleanup', () => {
+    const source = '  # Heading';
+    const state = parsed(source);
+    const tr = state.update({ changes: { from: source.length, insert: '\n  # Heading' },
+      userEvent: 'input.semanticBlock.duplicate' });
+    expect(tr.newDoc.toString()).toBe(source + '\n  # Heading');
+    const noCleanup = state.update({ changes: { from: 0, to: 1 }, userEvent: 'delete.dedent.markdown' });
+    expect(noCleanup.newDoc.toString()).toBe(' # Heading');
+  });
+
+  it('normalizes an affected source edit in the same native history event', () => {
+    const state = EditorState.create({ doc: '  # Heading',
+      extensions: [markdownLanguageExtension(), structuralBlockNormalization(), history()] });
+    let current = state.update({ changes: { from: state.doc.length, insert: '!' }, userEvent: 'input.type' }).state;
+    expect(current.doc.toString()).toBe('# Heading!');
+    expect(undoDepth(current)).toBe(1);
+    const target = () => ({ state: current, dispatch: (tr: Transaction) => { current = tr.state; } });
+    expect(undo(target())).toBe(true);
+    expect(current.doc.toString()).toBe('  # Heading');
+    expect(redo(target())).toBe(true);
+    expect(current.doc.toString()).toBe('# Heading!');
   });
 });
 

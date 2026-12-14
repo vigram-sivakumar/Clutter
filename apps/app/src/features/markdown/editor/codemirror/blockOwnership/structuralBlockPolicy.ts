@@ -19,6 +19,9 @@ export interface StructuralBlockDefinition {
   readonly atomic?: boolean;
   readonly replacement?: boolean;
   readonly terminalWritingLine?: boolean;
+  /** Eligibility for affected-source prefix cleanup; actual root ownership
+   * and unchanged grammar must still be proved. Never a Tab permission. */
+  readonly rootPrefix?: 'block' | 'outer-pipe';
   readonly separator?: StructuralSeparatorRequirement;
   /** Independent editing permission; absent means protect. */
   readonly boundary?: Readonly<{ backspace?: 'merge' | 'protect' }>;
@@ -26,11 +29,13 @@ export interface StructuralBlockDefinition {
 
 const root = { source: 'root' } as const;
 const derived = { source: 'derived' } as const;
+const flushRoot = { ...root, rootPrefix: 'block' } as const;
 
 /** Preserve the exact shared grammar names in the type, without copying
  * their lists or accepting arbitrary parser nodes. */
-function ordinaryRoots<K extends string>(names: readonly K[]): Readonly<Record<K, typeof root>> {
-  return Object.fromEntries(names.map(name => [name, root])) as Record<K, typeof root>;
+function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
+  names: readonly K[], definition: D): Readonly<Record<K, D>> {
+  return Object.fromEntries(names.map(name => [name, definition])) as Record<K, D>;
 }
 
 /** One static definition per canonical block kind. Omitted capabilities
@@ -39,8 +44,8 @@ function ordinaryRoots<K extends string>(names: readonly K[]): Readonly<Record<K
  * These are eligibility declarations, not evidence that a widget is
  * rendered or that a particular transaction is valid. */
 export const BLOCK_DEFINITIONS = {
-  ...ordinaryRoots(['Paragraph', ...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES,
-    'EmojiList', 'HTMLBlock', 'LinkReference'] as const),
+  ...ordinaryRoots(['Paragraph', 'EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
+  ...ordinaryRoots([...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES], flushRoot),
   // A flush-left independent paragraph ends a list's lazy text flow.
   // Do not reserve a gap between list siblings or after the final item.
   ListItem: { ...root, separator: { before: false, after: false,
@@ -48,7 +53,7 @@ export const BLOCK_DEFINITIONS = {
   Blockquote: { ...root, separator: { before: false, after: true, beforeWritingLine: true },
     boundary: { backspace: 'merge' } },
   FencedCode: { ...root, atomic: true, terminalWritingLine: true },
-  Table: { ...root, atomic: true, replacement: true, terminalWritingLine: true,
+  Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,
     separator: { before: true, after: true } },
   // Indented code cannot interrupt paragraph grammar, including
   // standalone media that are parsed within that grammar.
@@ -56,11 +61,11 @@ export const BLOCK_DEFINITIONS = {
     beforeFrom: ['Paragraph', 'Embed', 'Image'] } },
   // A parsed contiguous-dash rule needs separation from paragraph
   // grammar to remain a rule, rather than a Setext heading.
-  HorizontalRule: { ...root, separator: { before: true, after: false,
+  HorizontalRule: { ...flushRoot, separator: { before: true, after: false,
     beforeFrom: ['Paragraph', 'Embed', 'Image'],
     beforeSource: (source: string) => /^ {0,3}-{3,}[ \t]*$/.test(source) } },
-  Embed: { ...derived, atomic: true, replacement: true, terminalWritingLine: true },
-  Image: { ...derived, atomic: true, replacement: true, terminalWritingLine: true },
+  Embed: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
+  Image: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
   BlankLine: derived,
 } as const satisfies Readonly<Record<string, StructuralBlockDefinition>>;
 

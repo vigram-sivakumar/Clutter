@@ -240,6 +240,17 @@ describe('document block ownership layering', () => {
     expect(sequence).toContain("provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')");
   });
 
+  it('keeps affected-root prefix eligibility and source repair in the existing structural owner', () => {
+    const policy = code('./structuralBlockPolicy.ts');
+    const normalization = code('./structuralNormalization.ts');
+    expect(policy).toContain("rootPrefix?: 'block' | 'outer-pipe'");
+    expect(normalization).toContain('blockDefinition(unit.kind)?.rootPrefix');
+    expect(normalization).toContain('planAffectedRootPrefixes(afterMedia, changed.compose(isolated))');
+    expect(normalization).toContain('createMarkdownProofState(state, cleanup)');
+    expect(normalization).toContain('changed && options.affectedRootPrefixes');
+    expect(normalization.split('EditorState.transactionFilter.of(')).toHaveLength(2);
+  });
+
   it('has one explicit Markdown indentation keymap and no root auto-reindent adapter', () => {
     expect(code('../indent/markdownIndentKeymap.ts')).not.toMatch(/markdownReindentSelection|indentSelection\b|\.reindent/);
     expect(code('../indent/markdownIndentAdmission.ts')).not.toContain('automatic =');
