@@ -330,7 +330,7 @@ export function planDestinationRenumbering(
 }
 
 /**
- * The single entry point `markdownIndentKeymap.ts` calls after computing
+ * The command-owned entry point `markdownIndentKeymap.ts` calls after computing
  * Phase A's own per-line whitespace edits — returns the additional
  * `RenumberEdit[]` (empty when nothing needs normalizing, the common
  * case for every non-list line and every list line whose membership

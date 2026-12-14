@@ -313,6 +313,57 @@ describe('orderedListStructuralNormalization — production regression suite', (
       expect(followup.toString()).toBe(together.toString());
     });
 
+    it('does not renumber a command-owned indentation plan a second time', () => {
+      // Probe routing with a raw intent: these deliberately unnormalised
+      // bytes would be rewritten by the generic membership planner.
+      const doc = '1. A\n2. B\n3. C';
+      const at = doc.indexOf('3. C');
+      for (const event of ['input.indent.markdown', 'input.indent.markdown.block']) {
+        const state = makeState(doc, at);
+        const tr = state.update({ changes: { from: at, insert: '    ' }, userEvent: event });
+        expect(tr.newDoc.toString()).toBe('1. A\n2. B\n    3. C');
+      }
+      const nested = '1. A\n2. B\n    1. C';
+      const from = nested.indexOf('    1. C');
+      for (const event of ['delete.dedent.markdown', 'delete.dedent.markdown.block']) {
+        const state = makeState(nested, from);
+        const tr = state.update({ changes: { from, to: from + 4 }, userEvent: event });
+        expect(tr.newDoc.toString()).toBe('1. A\n2. B\n1. C');
+      }
+      // Ordinary edits, including CM6's generic indent event, retain
+      // membership-based normalization.
+      for (const event of [undefined, 'input.indent']) {
+        const ordinary = makeState(doc, at).update({ changes: { from: at, insert: '    ' }, userEvent: event });
+        expect(ordinary.newDoc.toString()).toBe('1. A\n2. B\n    1. C');
+      }
+    });
+
+    it('preserves history replay bytes even when they would trigger ordinary membership normalization', () => {
+      const doc = '1. A\n2. B\n3. C';
+      const at = doc.indexOf('3. C');
+      for (const event of ['undo', 'redo']) {
+        const tr = makeState(doc, at).update({ changes: { from: at, insert: '    ' }, userEvent: event });
+        expect(tr.newDoc.toString()).toBe('1. A\n2. B\n    3. C');
+      }
+    });
+
+    it('replays exact source and selection for an indent with numbering and a dedent back', () => {
+      const doc = '1. A\n2. B\n3. C\n4. D';
+      const original = makeState(doc, doc.indexOf('C'));
+      const after = pressTab(original);
+      expect(after.doc.toString()).toBe('1. A\n2. B\n    1. C\n3. D');
+      expect(undoDepth(after)).toBe(1);
+      let replay = after;
+      expect(undo({ state: replay, dispatch: tr => { replay = tr.state; } })).toBe(true);
+      expect(replay.doc.toString()).toBe(doc);
+      expect(replay.selection.eq(original.selection)).toBe(true);
+      expect(redo({ state: replay, dispatch: tr => { replay = tr.state; } })).toBe(true);
+      expect(replay.doc.toString()).toBe(after.doc.toString());
+      expect(replay.selection.eq(after.selection)).toBe(true);
+      const dedented = pressShiftTab(replay);
+      expect(dedented.doc.toString()).toBe(doc);
+    });
+
     it('Tab then Shift-Tab round-trips exactly with the structural filter also present', () => {
       const doc = '1. A\n2. B\n3. C';
       const afterTab = pressTab(makeState(doc, doc.length));

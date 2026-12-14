@@ -10,7 +10,7 @@ import {
 import type { RenumberEdit } from './orderedListRenumbering';
 
 /**
- * The transaction-level counterpart to Tab/Shift-Tab's own
+ * The transaction-level fallback for edits without Tab/Shift-Tab's own
  * `orderedListTabNormalization.ts` and Space's own
  * `orderedListMarkerCreation.ts` — the locked product rule
  * (2026-08-30/31 design rounds) is *"whenever an edit causes an
@@ -263,9 +263,14 @@ export function planStructuralOrderedListNormalization(state: EditorState, chang
  */
 export function orderedListStructuralNormalization(): Extension {
   return EditorState.transactionFilter.of((tr) => {
-    // Authoritative host content is not an editor move command. Its
-    // bytes and native history mapping must remain the actual revision.
-    if (!tr.docChanged || tr.annotation(externalSync) === true) {
+    // Authoritative revisions and history replay already contain their
+    // accepted numbering. Do not reinterpret them as new moves.
+    // Clutter's Markdown indentation command plans and proves its own
+    // exact membership-based numbering (including semantic selections).
+    // Generic CM6 input.indent remains distinct and uses this fallback.
+    if (!tr.docChanged || tr.annotation(externalSync) === true ||
+        tr.isUserEvent('undo') || tr.isUserEvent('redo') ||
+        tr.isUserEvent('input.indent.markdown') || tr.isUserEvent('delete.dedent.markdown')) {
       return tr;
     }
     const edits = planStructuralOrderedListNormalization(tr.startState, tr.changes);

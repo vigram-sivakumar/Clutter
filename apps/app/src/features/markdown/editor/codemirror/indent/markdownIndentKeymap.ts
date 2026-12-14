@@ -372,15 +372,19 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       const normalizeEdits = planOrderedListNormalization(state, edits);
       const allChanges = normalizeEdits.length ? [...edits, ...normalizeEdits] : edits;
       const changeSet = state.changes(allChanges);
+      // Distinguish this preplanned Markdown command from CM6's generic
+      // input.indent. Both still belong to the existing input/delete
+      // families consumed by boundary reconciliation.
+      const userEvent = direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';
       const tr = semantic
         ? createSelectedTextBlockTransaction(state, allChanges,
-            direction === 1 ? 'input.indent.block' : 'delete.dedent.block', allowedKinds)
+            userEvent + '.block', allowedKinds)
         : state.update({
             changes: changeSet,
             // Tab keeps the caret attached to the text after insertion.
             // Dedent retains native mapping through removed whitespace.
             selection: direction === 1 ? state.selection.map(changeSet, 1) : undefined,
-            userEvent: direction === 1 ? 'input.indent' : 'delete.dedent',
+            userEvent,
           });
       if (!tr || !tr.docChanged ||
           !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) || !sourceBoundaryRoles(tr.state) ||
