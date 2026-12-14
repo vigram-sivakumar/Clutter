@@ -22,6 +22,8 @@ describe('document block ownership layering', () => {
     expect(code('./sourceBlockPartition.ts')).toContain('sourceUnitsAdjacent(state, unit, next)');
     expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange(state, child)');
     expect(code('./sourceBlockPartition.ts')).toContain('textSourceUnits(state, first, last, facts)');
+    expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).toContain('planLogicalBlockSequence(state, desired, region)');
+    expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).not.toContain('body + gap + adjacent');
     expect(code('../highlight/separatorScope.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../highlight/separatorScope.ts')).not.toContain('semanticBlockSelection');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).not.toContain('function buildSemanticBlocks');

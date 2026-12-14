@@ -194,18 +194,28 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
     const from = direction < 0 ? neighbor.from : range.from;
     const to = direction < 0 ? range.to : neighbor.to;
     if (intersectsSemanticFold(state, from, to)) return null;
-    const body = state.sliceDoc(range.from, range.to);
-    const adjacent = state.sliceDoc(neighbor.from, neighbor.to);
-    const gap = direction < 0 ? state.sliceDoc(neighbor.to, range.from) : state.sliceDoc(range.to, neighbor.from);
-    const offset = direction < 0 ? 0 : adjacent.length + gap.length;
-    changes.push({ from, to, insert: direction < 0 ? body + gap + adjacent : adjacent + gap + body });
-    // Swapping contiguous spans keeps the same total length. Therefore
-    // disjoint swaps do not shift one another's destination addresses.
-    relocations.push(...captureImageUiRelocations(state, range, from + offset),
-      ...captureImageUiRelocations(state, neighbor, direction < 0 ? from + body.length + gap.length : from));
     const units = blocks.slice(first, last + 1);
+    const region = direction < 0 ? [neighbor, ...units] : [...units, neighbor];
+    const desired = [...region];
+    swapAdjacentRun(desired, direction < 0 ? 1 : 0, units, neighbor, direction);
+    const plan = planLogicalBlockSequence(state, desired, region);
+    // The ordinary route preserves the same local length; boundary
+    // changes belong to the existing structural sequence route. This
+    // keeps disjoint swaps independent without rewriting intervening
+    // unselected source or relocating an unrelated fold.
+    if (!plan || plan.expected.length !== to - from) return null;
+    const firstMoved = plan.placements[direction < 0 ? 0 : 1];
+    const lastMoved = plan.placements[direction < 0 ? units.length - 1 : units.length];
+    const adjacent = plan.placements[direction < 0 ? units.length : 0];
+    if (!firstMoved || !lastMoved || !adjacent ||
+        lastMoved.to - firstMoved.from !== range.to - range.from ||
+        plan.expected.slice(firstMoved.from - from, lastMoved.to - from) !== state.sliceDoc(range.from, range.to)) return null;
+    const offset = firstMoved.from - from;
+    changes.push({ from, to, insert: plan.expected });
+    relocations.push(...captureImageUiRelocations(state, range, firstMoved.from),
+      ...captureImageUiRelocations(state, neighbor, adjacent.from));
     swapAdjacentRun(expected, first, units, neighbor, direction);
-    mapped.push({ anchor: range.anchor, head: range.head, editFrom: from, offset, length: body.length });
+    mapped.push({ anchor: range.anchor, head: range.head, editFrom: from, offset, length: range.to - range.from });
   }
   if (displacesRequiredTerminalLine(state, expected)) return null;
   const changeSet = state.changes(changes);

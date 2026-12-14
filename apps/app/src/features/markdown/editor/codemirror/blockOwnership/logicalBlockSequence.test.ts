@@ -2,7 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { sourceBoundaryRoles } from './sourceBlockPartition';
+import { sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
 import { planLogicalBlockSequence } from './logicalBlockSequence';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
@@ -77,5 +77,89 @@ describe('contextual separator reconstruction', () => {
   });
   it('does not add a gap before a non-ambiguous rule when moving it after prose', () => {
     check('***\nText', [1, 0], 'Text\n***');
+  });
+});
+
+describe('bounded sibling sequence reconstruction', () => {
+  function verifyRegion(state: EditorState, region: readonly SemanticBlockRange[],
+    desired: readonly SemanticBlockRange[], expected: string, regionSource: string) {
+    const plan = planLogicalBlockSequence(state, desired, region);
+    expect(plan).not.toBeNull();
+    expect(plan!.expected).toBe(regionSource);
+    const final = plan!.change ? state.changes(plan!.change).apply(state.doc).toString() : state.doc.toString();
+    expect(final).toBe(expected);
+    expect(plan!.placements.map(place => final.slice(place.from, place.to))).toEqual(
+      desired.map(unit => state.sliceDoc(unit.from, unit.to)));
+    expect(plan!.placements.map(place => place.original)).toEqual(desired);
+    return plan!;
+  }
+
+  function children(state: EditorState, line: number) {
+    const scopes = sourceBlockScopes(state)!;
+    const parent = scopes.find(scope => scope.range.from === state.doc.line(line).from)!;
+    return scopes.filter(scope => scope.parent === parent).map(scope => scope.range);
+  }
+
+  it('uses the same reconstruction for a local root swap without rewriting other source', () => {
+    const state = parsed('Top\nFirst\nSecond\nEnd');
+    const [, first, second] = sourceBoundaryRoles(state)!.editable;
+    const plan = verifyRegion(state, [first!, second!], [second!, first!],
+      'Top\nSecond\nFirst\nEnd', 'Second\nFirst');
+    expect(plan.change).toEqual({ from: first!.from, to: second!.to, insert: 'Second\nFirst' });
+  });
+
+  it('reorders genuine siblings with their descendants and preserves the parent marker', () => {
+    const state = parsed('- A\n    - B\n        - C\n    - D\n- E');
+    const siblings = children(state, 1);
+    const expected = '- A\n    - D\n    - B\n        - C\n- E';
+    const plan = verifyRegion(state, siblings, [siblings[1]!, siblings[0]!], expected,
+      '    - D\n    - B\n        - C');
+    expect(plan.change!.from).toBe(state.doc.line(2).from);
+    const after = parsed(expected);
+    expect(children(after, 1).map(unit => after.sliceDoc(unit.from, unit.to))).toEqual([
+      '    - D', '    - B\n        - C',
+    ]);
+  });
+
+  it('duplicates only the chosen sibling subtree with distinct occurrence placements', () => {
+    const state = parsed('- A\n    - B\n        - C\n    - D\n- E');
+    const [b, d] = children(state, 1);
+    const expected = '- A\n    - B\n        - C\n    - B\n        - C\n    - D\n- E';
+    const plan = verifyRegion(state, [b!, d!], [b!, b!, d!], expected,
+      '    - B\n        - C\n    - B\n        - C\n    - D');
+    expect(plan.placements[0]!.original).toBe(plan.placements[1]!.original);
+    expect(plan.placements[0]!.from).not.toBe(plan.placements[1]!.from);
+    expect(children(parsed(expected), 1)).toHaveLength(3);
+  });
+
+  it.each([
+    ['- A\n    - B\n- C', '- A\n- C'],
+    ['- A\n    - B', '- A'],
+  ])('removes a complete local region with exactly one newline (%s)', (source, expected) => {
+    const state = parsed(source);
+    verifyRegion(state, children(state, 1), [], expected, '');
+  });
+
+  it('does not admit stale scopes, ancestor/child overlap, cross-parent siblings or unresolved gaps', () => {
+    const state = parsed('- A\n    - B\n- C\n    - D');
+    const [b] = children(state, 1), [d] = children(state, 3);
+    const root = sourceBoundaryRoles(state)!.editable[0]!;
+    expect(planLogicalBlockSequence(state, [b!, d!], [b!, d!])).toBeNull();
+    expect(planLogicalBlockSequence(state, [root, b!], [root, b!])).toBeNull();
+    expect(planLogicalBlockSequence(state, [{ ...b! }], [b!])).toBeNull();
+    const gapped = parsed('- A\n    - B\n\n    - C\n- D');
+    const siblings = children(gapped, 1);
+    expect(siblings).toHaveLength(2);
+    expect(planLogicalBlockSequence(gapped, [...siblings].reverse(), siblings)).toBeNull();
+  });
+
+  it('keeps equal-looking reordered occurrences distinct without requiring a source rewrite', () => {
+    const state = parsed('- A\n    - Same\n    - Same');
+    const [first, second] = children(state, 1);
+    const plan = verifyRegion(state, [first!, second!], [second!, first!],
+      state.doc.toString(), '    - Same\n    - Same');
+    expect(plan.change).toBeNull();
+    expect(plan.placements[0]!.original).toBe(second);
+    expect(plan.placements[1]!.original).toBe(first);
   });
 });

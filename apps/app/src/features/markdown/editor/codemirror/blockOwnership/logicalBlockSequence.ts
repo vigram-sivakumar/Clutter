@@ -1,5 +1,5 @@
 import type { EditorState } from '@codemirror/state';
-import { blankRunEnd, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
+import { blockIndexAt, blankRunEnd, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
 
 interface SourcePart {
@@ -16,6 +16,7 @@ export interface LogicalBlockPlacement {
 }
 
 export interface LogicalBlockSequencePlan {
+  /** Reconstructed source of the supplied region (the whole document by default). */
   readonly expected: string;
   /** At most one contiguous source edit, bounded by unchanged physical
    * units. The caller must validate the parsed result and relocate any
@@ -25,19 +26,49 @@ export interface LogicalBlockSequencePlan {
   readonly placements: readonly LogicalBlockPlacement[];
 }
 
+/** Resolve an exact contiguous physical region of independently owned
+ * siblings. Root roles remain authoritative; nested units must have
+ * the same actual source parent. Unknown inner gaps are not yet given
+ * separator/blank roles and cannot silently be swallowed by a plan.
+ * Root structural separators are handled by the whole-root route.
+ */
+function sequenceRegion(state: EditorState, siblings?: readonly SemanticBlockRange[]) {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return null;
+  if (siblings === undefined) return { ...roles, from: 0, to: state.doc.length };
+  const first = siblings[0], last = siblings[siblings.length - 1];
+  if (!first || !last || siblings.some((unit, index) =>
+    index > 0 && siblings[index - 1]!.to + 1 !== unit.from)) return null;
+  const rootIndex = blockIndexAt(roles.raw, first.from);
+  if (rootIndex >= 0 && roles.raw[rootIndex] === first) {
+    if (siblings.some((unit, i) => roles.raw[rootIndex + i] !== unit || roles.structural.has(unit))) return null;
+  } else {
+    const scope = sourceScopeAt(state, first.from);
+    if (!scope?.parent || scope.range !== first || siblings.some(unit => {
+      const actual = sourceScopeAt(state, unit.from);
+      return !actual || actual.range !== unit || actual.parent !== scope.parent;
+    })) return null;
+  }
+  return { raw: siblings, editable: siblings, structural: new Set<SemanticBlockRange>(),
+    from: first.from, to: last.to };
+}
+
 /** Recompose existing logical source units, preserving the precise
  * whitespace of unchanged gaps and reserving one separator in new
  * boundary-sensitive gaps. No editor state mutation or second
- * document model. Intentionally supports only existing canonical units;
- * an insertion command still uses the separate source insertion planner.
+ * document model. The optional region is an exact sibling sequence;
+ * the same reconstruction handles roots and nested source. An insertion
+ * command still uses the separate source insertion planner. The caller
+ * must prove final ownership, including the containing parent.
  *
  * A compact imported boundary remains compact if its entire logical gap
  * is unchanged. Structural whitespace in a changed gap may be removed
  * or replaced; intentional whitespace is always carried as its own unit.
  */
 export function planLogicalBlockSequence(state: EditorState,
-  desired: readonly SemanticBlockRange[]): LogicalBlockSequencePlan | null {
-  const roles = sourceBoundaryRoles(state);
+  desired: readonly SemanticBlockRange[],
+  siblings?: readonly SemanticBlockRange[]): LogicalBlockSequencePlan | null {
+  const roles = sequenceRegion(state, siblings);
   if (!roles) return null;
   const eligible = new Set(roles.editable);
   if (desired.some(unit => !eligible.has(unit))) return null;
@@ -113,7 +144,7 @@ export function planLogicalBlockSequence(state: EditorState,
   }
 
   const placements: LogicalBlockPlacement[] = [];
-  let offset = 0;
+  let offset = roles.from;
   for (const part of parts) {
     if (part.logicalIndex !== null && part.original) {
       placements[part.logicalIndex] = { original: part.original, from: offset, to: offset + part.text.length };
@@ -121,7 +152,15 @@ export function planLogicalBlockSequence(state: EditorState,
     offset += part.text.length + 1;
   }
   const expected = parts.map(part => part.text).join('\n');
-  if (expected === state.doc.toString()) return { expected, change: null, placements };
+  // Removing an entire local sequence also removes one separating
+  // newline, not the neighbouring unit or its literal whitespace.
+  if (siblings !== undefined && !parts.length) {
+    const hasFollowingLine = roles.to < state.doc.length;
+    const from = hasFollowingLine ? roles.from : Math.max(0, roles.from - 1);
+    const to = hasFollowingLine ? roles.to + 1 : roles.to;
+    return { expected, change: from === to ? null : { from, to, insert: '' }, placements };
+  }
+  if (expected === state.sliceDoc(roles.from, roles.to)) return { expected, change: null, placements };
 
   // Match unchanged physical units by identity and role, not by
   // equal-looking text. This keeps the source edit local without a
@@ -135,11 +174,11 @@ export function planLogicalBlockSequence(state: EditorState,
   while (suffix < roles.raw.length - prefix && suffix < parts.length - prefix &&
       same(roles.raw[roles.raw.length - 1 - suffix]!, parts[parts.length - 1 - suffix]!)) suffix++;
 
-  const from = prefix ? roles.raw[prefix - 1]!.to : 0;
-  const to = suffix ? roles.raw[roles.raw.length - suffix]!.from : state.doc.length;
-  const tailLength = suffix ? state.doc.length - to : 0;
-  const insert = expected.slice(from, expected.length - tailLength);
-  // Fail closed if the exact proposed source cannot be reconstructed.
-  if (state.sliceDoc(0, from) + insert + state.sliceDoc(to) !== expected) return null;
+  const from = prefix ? roles.raw[prefix - 1]!.to : roles.from;
+  const to = suffix ? roles.raw[roles.raw.length - suffix]!.from : roles.to;
+  const tailLength = roles.to - to;
+  const insert = expected.slice(from - roles.from, expected.length - tailLength);
+  // Fail closed if the exact proposed region cannot be reconstructed.
+  if (state.sliceDoc(roles.from, from) + insert + state.sliceDoc(to, roles.to) !== expected) return null;
   return { expected, change: { from, to, insert }, placements };
 }
