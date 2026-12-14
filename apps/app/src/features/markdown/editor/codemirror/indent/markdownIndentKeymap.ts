@@ -2,6 +2,7 @@ import {
   Prec,
   type EditorState,
   type ChangeDesc,
+  type ChangeSet,
   type Extension,
   type Line,
   type StateCommand,
@@ -16,7 +17,8 @@ import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentCo
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
-import { isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt } from '../blockOwnership/listMarkerSource';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
@@ -214,23 +216,103 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
   return kept;
 }
 
-/** The final filtered transaction, not the scratch tree, is admission.
- * Keep every previously editable blank as a distinct surviving physical
- * line. The shared gap planner may remove old reserved separators, never
- * editable ones. This is a command proof, not another gap planner. */
-function preservesEditableBlanks(state: EditorState, next: EditorState, mapping: ChangeDesc,
-  targets: readonly IndentationTarget[]): boolean {
-  const roles = sourceBoundaryRoles(state);
-  if (!roles) return false;
-  const edits = new Map(targets.map(target => [target.line.from, target.edit.insert]));
+/** Actual continuation ownership, not merely CommonMark lazy ancestry.
+ * Marker lines can reparent under the source-local list contract; an
+ * unedited genuine continuation must keep its own marker owner. */
+function genuineListParent(state: EditorState, line: Line, owner: SyntaxNode): Line | null {
+  for (let node: SyntaxNode | null = owner; node; node = node.parent) {
+    if (node.name !== 'ListItem' || !lineOwnsListIndent(state, node, line)) continue;
+    const marker = listItemMarker(node);
+    if (marker) return state.doc.lineAt(marker.from);
+  }
+  return null;
+}
+
+function ownerKey(node: SyntaxNode): string {
+  return node.name + ':' + node.from + ':' + node.to;
+}
+
+/** Prove every original physical line against the command's planned
+ * bytes, including the existing renumbering plan. The only additional
+ * physical lines may be canonical reserved separators. Previously
+ * editable or literal whitespace cannot disappear into a hidden gap.
+ * Check unselected block identity as well as bytes: a valid Markdown
+ * parse alone is not proof that surrounding source survived the edit. */
+function preservesAffectedSource(state: EditorState, next: EditorState, mapping: ChangeDesc,
+  planned: ChangeSet, targets: readonly IndentationTarget[], direction: 1 | -1): boolean {
+  const previous = sourceBoundaryRoles(state), final = sourceBoundaryRoles(next);
+  if (!previous || !final) return false;
+  const expected = planned.apply(state.doc);
+  if (expected.lines !== state.doc.lines) return false;
+  const selected = new Set(targets.map(target => target.line.from));
+  const dedentedCode = new Set(targets.flatMap(target =>
+    direction === -1 && target.owner?.kind === 'CodeBlock' ? [ownerKey(target.owner.node)] : []));
   const seen = new Set<number>();
-  for (const unit of roles.editable) {
-    if (unit.kind !== 'BlankLine') continue;
-    const line = state.doc.lineAt(unit.from);
+  const retainedReserved = new Set<number>();
+  const checkedPairs = new Set<string>();
+
+  for (let n = 1; n <= state.doc.lines; n++) {
+    const line = state.doc.line(n);
+    const originalUnit = previous.raw[blockIndexAt(previous.raw, line.from)];
     const mapped = mappedIndentLine(next, mapping, line);
-    if (seen.has(mapped.from) || isStructuralSeparatorAt(next, mapped.from) ||
-        mapped.text !== (edits.get(line.from) ?? line.text)) return false;
+    const actualUnit = final.raw[blockIndexAt(final.raw, mapped.from)];
+    const reserved = actualUnit !== undefined && final.structural.has(actualUnit);
+    if (originalUnit && previous.structural.has(originalUnit)) {
+      // The gap owner may remove/reposition a reserved line. It cannot
+      // turn it into extra editable source or rewrite its literal text.
+      if (reserved && mapped.text === line.text) retainedReserved.add(mapped.from);
+      continue;
+    }
+    if (seen.has(mapped.from) || reserved || mapped.text !== expected.line(n).text) return false;
     seen.add(mapped.from);
+    if (selected.has(line.from) || !line.text.trim()) continue;
+
+    const beforeContext = resolveLineIndentContext(state, line);
+    const afterContext = resolveLineIndentContext(next, mapped);
+    if (beforeContext.kind === 'list') {
+      if (afterContext.kind !== 'list') return false;
+      const before = listIdentity(state, beforeContext.markerFrom);
+      const after = listIdentity(next, afterContext.markerFrom);
+      if (!before || !after || before.kind !== after.kind || before.task !== after.task ||
+          before.source !== after.source) return false;
+      // Existing source-local marker reparenting is intentional; the
+      // unselected marker and its bytes must survive, not its depth.
+      continue;
+    }
+    const before = indentationOwner(state, line), after = indentationOwner(next, mapped);
+    if (!before) return false;
+    // A partially dedented literal code block may split/reveal the
+    // remaining lines of that SAME old owner (standard Markdown).
+    if (before.kind === 'CodeBlock' && dedentedCode.has(ownerKey(before.node))) {
+      if (!after && !(afterContext.kind === 'list' && listIdentity(next, afterContext.markerFrom))) return false;
+      continue;
+    }
+    if (!after || before.kind !== after.kind || originalUnit?.kind !== actualUnit?.kind) return false;
+
+    const parent = genuineListParent(state, line, before.node);
+    const nextParent = genuineListParent(next, mapped, after.node);
+    if (parent && (!nextParent || mappedIndentLine(next, mapping, parent).from !== nextParent.from)) return false;
+
+    // A fence, Setext heading or table may be affected by edits on a
+    // different physical line. Reuse the paired-owner proof, once per
+    // owner, including nested fences. Ordinary prose/list containers
+    // can legitimately change extent under admitted nesting.
+    if (before.kind === 'FencedCode' || before.kind === 'Table' || before.kind.startsWith('SetextHeading')) {
+      const key = ownerKey(before.node);
+      if (!checkedPairs.has(key)) {
+        if (!preservesPairedOwner(before.node, after.node, mapping)) return false;
+        checkedPairs.add(key);
+      }
+    }
+  }
+
+  // Account for all newly present lines: a filter cannot insert an
+  // unrequested paragraph, editable blank, or nonempty reserved source.
+  for (let n = 1; n <= next.doc.lines; n++) {
+    const line = next.doc.line(n);
+    if (seen.has(line.from)) continue;
+    if (!isStructuralSeparatorAt(next, line.from) ||
+        (line.text !== '' && !retainedReserved.has(line.from))) return false;
   }
   return true;
 }
@@ -303,7 +385,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       if (!tr || !tr.docChanged ||
           !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) || !sourceBoundaryRoles(tr.state) ||
           !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
-          !preservesEditableBlanks(state, tr.state, tr.changes, targets)) return true;
+          !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return true;
       dispatch(tr);
     }
 

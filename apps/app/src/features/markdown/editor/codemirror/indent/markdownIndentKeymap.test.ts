@@ -615,6 +615,47 @@ describe('markdownIndentKeymap', () => {
       }
     });
 
+    it('refuses a downstream rewrite of unselected content even when the selected indent is valid', () => {
+      const doc = 'Parent\nChild\n\nUnrelated';
+      const view = mountView(doc, doc.indexOf('Child') + 2);
+      view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr =>
+        tr.isUserEvent('input.indent') ? [tr, { changes: {
+          from: tr.newDoc.line(4).from, to: tr.newDoc.line(4).to, insert: 'Rewritten',
+        }, sequential: true }] : tr)]) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it('refuses a downstream insertion of an unrelated editable line', () => {
+      const doc = 'Parent\nChild';
+      const view = mountView(doc, doc.length);
+      view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr =>
+        tr.isUserEvent('input.indent') ? [tr, { changes: {
+          from: tr.newDoc.length, insert: '\n\nUnrequested',
+        }, sequential: true }] : tr)]) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it('does not detach an unselected genuine prose continuation from its list item', () => {
+      const doc = '- Zero\n- Parent\n  continuation';
+      const view = mountView(doc, doc.indexOf('Parent'));
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const tree = syntaxTree(view.state).toString();
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(syntaxTree(view.state).toString()).toBe(tree);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
     it('refuses a same-kind rewrite of selected content by a subsequent filter', () => {
       const doc = 'Parent\nChild';
       const view = mountView(doc, doc.length);

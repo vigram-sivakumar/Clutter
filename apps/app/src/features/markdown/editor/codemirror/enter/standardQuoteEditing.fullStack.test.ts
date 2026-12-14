@@ -763,6 +763,28 @@ describe('structural type transition through the real editor', () => {
   });
 });
 
+describe('indentation source integrity through the real editor', () => {
+  it('refuses to detach unselected owned continuation text, but permits the whole selected item', () => {
+    const doc = '- Zero\n- Parent\n  continuation';
+    const view = mount('- Zero\n- Par|ent\n  continuation');
+    view.focus();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+    view.dispatch({ selection: EditorSelection.single(doc.indexOf('- Parent'), doc.length) });
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      continuation');
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      continuation');
+  });
+});
+
 describe('dedent into an adjacent explicit quote through the real editor', () => {
   it.each([
     ['> A\n\n    > B|\n> C', '> A\n> B\n> C', 2, 0],
