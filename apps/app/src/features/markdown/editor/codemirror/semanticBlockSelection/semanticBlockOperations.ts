@@ -1,5 +1,5 @@
 import { isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree, foldedRanges, foldEffect, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, foldedRanges, foldEffect } from '@codemirror/language';
 import { EditorSelection, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
@@ -8,44 +8,12 @@ import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
-import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { matchesBlockIdentity, matchesBlockSequence, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
-
-/** Compare exact source except numeric list-marker renumbering, which
- * is the responsibility of the already-installed structural filter.
- * Read actual ListMark nodes; digits in prose/code are never ignored. */
-function blockIdentity(state: EditorState, block: SemanticBlockRange): string {
-  if (block.kind !== 'ListItem') return state.sliceDoc(block.from, block.to);
-  let source = '', cursor = block.from;
-  syntaxTree(state).iterate({
-    from: block.from, to: block.to,
-    enter(node) {
-      if (node.name !== 'ListMark' || node.from < cursor || node.to > block.to) return;
-      const mark = state.sliceDoc(node.from, node.to);
-      if (!/^\d+[.)]$/.test(mark)) return;
-      source += state.sliceDoc(cursor, node.from) + '#' + mark.slice(-1);
-      cursor = node.to;
-    },
-  });
-  return source + state.sliceDoc(cursor, block.to);
-}
-
-function matches(state: EditorState, original: SemanticBlockRange, next: EditorState, candidate: SemanticBlockRange): boolean {
-  return original.kind === candidate.kind && blockIdentity(state, original) === blockIdentity(next, candidate);
-}
-
-/** Validate the same ordered canonical source identities after a filtered
- * operation. The caller chooses the raw or editable projection and still
- * owns all operation-specific selection, history and relocation proof. */
-function matchesBlockSequence(state: EditorState, expected: readonly SemanticBlockRange[],
-  next: EditorState, actual: readonly SemanticBlockRange[]): boolean {
-  return actual.length === expected.length &&
-    actual.every((unit, index) => matches(state, expected[index]!, next, unit));
-}
 
 /** Native clipboard paste must preserve every unselected unit, including
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
@@ -64,7 +32,7 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
     const from = tr.changes.mapPos(block.from, 1);
     const to = tr.changes.mapPos(block.to, block.from === block.to ? 1 : -1);
     const candidate = byStart.get(from);
-    return !!candidate && candidate.to === to && matches(tr.startState, block, tr.state, candidate);
+    return !!candidate && candidate.to === to && matchesBlockIdentity(tr.startState, block, tr.state, candidate);
   });
 }
 

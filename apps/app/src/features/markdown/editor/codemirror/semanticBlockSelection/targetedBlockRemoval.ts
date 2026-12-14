@@ -3,7 +3,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type EditorState, type StateEffect } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { sourceBoundaryRoles, type AtomicSourceBlockKind } from '../blockOwnership/sourceBlockPartition';
-import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { matchesLogicalBlockPlacement, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
@@ -73,9 +73,8 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
   const next = sourceBoundaryRoles(tr.state)?.editable;
   if (!next || next.length !== desired.length + Number(addedTrailingLine) || next.some((unit, i) => {
     if (i === desired.length) return unit.kind !== 'BlankLine' || unit.from !== tr.newDoc.length || unit.to !== unit.from;
-    const old = desired[i]!, place = plan.placements[i]!;
-    return unit.kind !== old.kind || unit.from !== place.from || unit.to !== place.to ||
-      tr.state.sliceDoc(unit.from, unit.to) !== state.sliceDoc(old.from, old.to);
+    const place = plan.placements[i]!;
+    return !matchesLogicalBlockPlacement(state, tr.state, place, unit);
   })) return null;
   const transition = tr.effects.find(effect => effect.is(semanticSelectionTransition));
   if (!transition?.is(semanticSelectionTransition) || !transition.value.before?.eq(state.selection)) return null;

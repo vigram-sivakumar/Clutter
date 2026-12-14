@@ -222,7 +222,12 @@ describe('document block ownership layering', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     expect(operations.split("'delete.semanticBlock.boundary'")).toHaveLength(2);
     expect(operations).toContain("userEvent: atomic ? 'delete.semanticBlock.boundary' : 'delete'");
-    expect(operations.split('matchesBlockSequence(')).toHaveLength(6);
+    expect(operations.split('matchesBlockSequence(')).toHaveLength(5);
+    const sequence = code('./logicalBlockSequence.ts');
+    expect(sequence).toContain('export function matchesBlockSequence(');
+    expect(operations).not.toContain('function blockIdentity(');
+    expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('matchesLogicalBlockPlacement(state, tr.state, place, unit)');
+    expect(sequence).toContain('provesNestedLogicalSequence(state, next, siblings, plan)');
   });
 
   it('shares contiguous membership traversal and adjacent move ordering', () => {

@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
-import { planLogicalBlockSequence } from './logicalBlockSequence';
+import { planLogicalBlockSequence, provesNestedLogicalSequence } from './logicalBlockSequence';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 const other = '| C | D |\n| --- | --- |\n| 3 | 4 |';
@@ -203,4 +203,56 @@ describe('nested structural gap planning', () => {
     expect(state.changes(plan.change!).apply(state.doc).toString())
       .toBe('- Parent\n    > Quote\n\n    > Quote\n\n    Text\n- Last');
   });
+});
+
+describe('bounded sequence hierarchy proof', () => {
+  function children(state: EditorState, line: number) {
+    const scopes = sourceBlockScopes(state)!;
+    const parent = scopes.find(scope => scope.range.from === state.doc.line(line).from)!;
+    return scopes.filter(scope => scope.parent === parent).map(scope => scope.range);
+  }
+  it('validates the actual new subtree occurrences and rejects extra downstream source changes', () => {
+    const state = parsed('- Parent\n    - First\n        - Child\n    - Last\n- Outside');
+    const siblings = children(state, 1);
+    const plan = planLogicalBlockSequence(state, [siblings[1]!, siblings[0]!, siblings[0]!], siblings)!;
+    expect(plan).not.toBeNull();
+    const next = parsed(state.changes(plan.change!).apply(state.doc).toString());
+    expect(provesNestedLogicalSequence(state, next, siblings, plan)).toBe(true);
+    expect(children(next, 1).map(unit => next.sliceDoc(unit.from, unit.to))).toEqual([
+      '    - Last', '    - First\n        - Child', '    - First\n        - Child',
+    ]);
+    const changed = parsed(next.doc.toString().replace('Outside', 'Other'));
+    expect(provesNestedLogicalSequence(state, changed, siblings, plan)).toBe(false);
+    const places = plan.placements;
+    // Even a source-equivalent replacement cannot expand the owned edit
+    // into an unrelated preceding parent marker.
+    const expanded = { from: 0, to: plan.change!.to,
+      insert: state.sliceDoc(0, plan.change!.from) + plan.change!.insert };
+    expect(provesNestedLogicalSequence(state, next, siblings, {
+      ...plan, change: expanded,
+    })).toBe(false);
+    expect(provesNestedLogicalSequence(state, next, siblings, {
+      ...plan, placements: [places[0]!, places[1]!, places[1]!],
+    })).toBe(false);
+  });
+
+  it('rejects a proposed edit that reparses the exact child bytes outside their parent', () => {
+    const state = parsed('- Parent\n    - First\n    - Last\n- Outside');
+    const siblings = children(state, 1);
+    const plan = planLogicalBlockSequence(state, [...siblings].reverse(), siblings)!;
+    expect(plan).not.toBeNull();
+    // Source bytes of both children remain intact but an inserted
+    // root marker steals their ownership. Exact placement identity
+    // alone is not enough; the whole projected hierarchy must agree.
+    const insert = '- Other\n' + plan.expected;
+    const change = { from: siblings[0]!.from, to: siblings[1]!.to, insert };
+    const next = parsed(state.changes(change).apply(state.doc).toString());
+    const places = plan.placements.map(place => ({
+      ...place, from: place.from + 8, to: place.to + 8,
+    }));
+    expect(provesNestedLogicalSequence(state, next, siblings, {
+      expected: insert, change, placements: places,
+    })).toBe(false);
+  });
+
 });

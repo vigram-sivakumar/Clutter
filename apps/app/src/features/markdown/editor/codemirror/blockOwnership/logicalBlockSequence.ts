@@ -1,5 +1,7 @@
+import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
-import { blockIndexAt, blankRunEnd, nestedStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
+import { createMarkdownProofState } from '../markdownLanguage';
+import { blockIndexAt, blankRunEnd, nestedStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
 
 interface SourcePart {
@@ -24,6 +26,127 @@ export interface LogicalBlockSequencePlan {
   readonly change: { from: number; to: number; insert: string } | null;
   /** Indexed by requested logical occurrence, including repeated copies. */
   readonly placements: readonly LogicalBlockPlacement[];
+}
+
+/** Compare exact source except numeric list-marker renumbering, which
+ * is the responsibility of the already-installed structural filter.
+ * Read actual ListMark nodes; digits in prose/code are never ignored. */
+function blockIdentity(state: EditorState, block: SemanticBlockRange): string {
+  if (block.kind !== 'ListItem') return state.sliceDoc(block.from, block.to);
+  let source = '', cursor = block.from;
+  syntaxTree(state).iterate({
+    from: block.from, to: block.to,
+    enter(node) {
+      if (node.name !== 'ListMark' || node.from < cursor || node.to > block.to) return;
+      const mark = state.sliceDoc(node.from, node.to);
+      if (!/^\d+[.)]$/.test(mark)) return;
+      source += state.sliceDoc(cursor, node.from) + '#' + mark.slice(-1);
+      cursor = node.to;
+    },
+  });
+  return source + state.sliceDoc(cursor, block.to);
+}
+
+export function matchesBlockIdentity(state: EditorState, original: SemanticBlockRange, next: EditorState, candidate: SemanticBlockRange): boolean {
+  return original.kind === candidate.kind && blockIdentity(state, original) === blockIdentity(next, candidate);
+}
+
+/** Validate the same ordered canonical source identities after a filtered
+ * operation. The caller chooses the raw or editable projection and still
+ * owns all operation-specific selection, history and relocation proof. */
+export function matchesBlockSequence(state: EditorState, expected: readonly SemanticBlockRange[],
+  next: EditorState, actual: readonly SemanticBlockRange[]): boolean {
+  return actual.length === expected.length &&
+    actual.every((unit, index) => matchesBlockIdentity(state, expected[index]!, next, unit));
+}
+
+/** Exact placement proof for operations that do not admit downstream
+ * renumbering. Distinct copies are compared by destination occurrence,
+ * not searched by equal source text. */
+export function matchesLogicalBlockPlacement(state: EditorState, next: EditorState,
+  placement: LogicalBlockPlacement, unit: SemanticBlockRange): boolean {
+  const original = placement.original;
+  return unit.kind === original.kind && unit.from === placement.from && unit.to === placement.to &&
+    next.sliceDoc(unit.from, unit.to) === state.sliceDoc(original.from, original.to);
+}
+
+/** Prove the entire derived hierarchy after one bounded nested sequence.
+ * The candidate document must match the exact planned edit; this narrow
+ * admission does not yet accept additional numbering or normalization.
+ * No new grammar, persistent identity, selection or transaction owner.
+ * Retained ancestors keep their original own source; the source mapping
+ * adjusts their extent. Every other occurrence must remain at its
+ * mapped position, or at an explicit planned placement for a copy/move.
+ */
+export function provesNestedLogicalSequence(state: EditorState, next: EditorState,
+  siblings: readonly SemanticBlockRange[], plan: LogicalBlockSequencePlan): boolean {
+  const region = sequenceRegion(state, siblings);
+  if (!region?.nested || !plan.change) return false;
+  const { from, to, insert } = plan.change;
+  const completeRemoval = plan.placements.length === 0;
+  if (completeRemoval) {
+    const following = region.to < state.doc.length;
+    if (from !== (following ? region.from : Math.max(0, region.from - 1)) ||
+        to !== (following ? region.to + 1 : region.to) || insert || plan.expected) return false;
+  } else if (from < region.from || to > region.to || from > to) return false;
+  const changes = state.changes(plan.change);
+  if (!changes.apply(state.doc).eq(next.doc)) return false;
+  if (!completeRemoval &&
+      next.sliceDoc(region.from, region.to + changes.newLength - state.doc.length) !== plan.expected) return false;
+  const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
+  if (!before || !after) return false;
+  const parent = sourceScopeAt(state, siblings[0]!.from)?.parent;
+  if (!parent) return false;
+
+  // Partition only the existing projected occurrences by the admitted
+  // sibling roots. An ancestor must not be mistaken for a moved member.
+  const roots = new Set(siblings);
+  const containing = new Map<number, SemanticBlockRange>();
+  const subtrees = new Map<SemanticBlockRange, typeof before[number][]>();
+  const ancestors = new Set<SemanticBlockRange>();
+  for (let scope: typeof parent | null = parent; scope; scope = scope.parent) ancestors.add(scope.range);
+  for (const scope of before) {
+    const root = roots.has(scope.range) ? scope.range
+      : scope.parent ? containing.get(scope.parent.range.from) : undefined;
+    if (!root) continue;
+    containing.set(scope.range.from, root);
+    const group = subtrees.get(root);
+    if (group) group.push(scope);
+    else subtrees.set(root, [scope]);
+  }
+  if (subtrees.size !== roots.size) return false;
+  type ExpectedScope = { range: SemanticBlockRange; parentFrom: number | null };
+  const expected: ExpectedScope[] = [];
+  const startOf = (unit: SemanticBlockRange) => changes.mapPos(unit.from, ancestors.has(unit) ? -1 : 1);
+  for (const scope of before) {
+    if (containing.has(scope.range.from)) continue;
+    const unit = scope.range;
+    const from = startOf(unit);
+    const to = changes.mapPos(unit.to, ancestors.has(unit) || unit.from === unit.to ? 1 : -1);
+    expected.push({ range: { from, to, kind: unit.kind },
+      parentFrom: scope.parent ? startOf(scope.parent.range) : null });
+  }
+  for (const place of plan.placements) {
+    const subtree = subtrees.get(place.original);
+    if (!subtree || !Number.isInteger(place.from) || !Number.isInteger(place.to) ||
+        place.from < region.from || place.to > region.from + plan.expected.length ||
+        place.to - place.from !== place.original.to - place.original.from) return false;
+    const shift = place.from - place.original.from;
+    for (const scope of subtree) {
+      const unit = scope.range;
+      const from = unit.from + shift, to = unit.to + shift;
+      if (state.sliceDoc(unit.from, unit.to) !== next.sliceDoc(from, to)) return false;
+      expected.push({ range: { from, to, kind: unit.kind },
+        parentFrom: unit === place.original ? startOf(parent.range) : scope.parent!.range.from + shift });
+    }
+  }
+  expected.sort((a, b) => a.range.from - b.range.from);
+  return after.length === expected.length && after.every((scope, index) => {
+    const member = expected[index]!;
+    const { from, to, kind } = member.range;
+    return scope.range.from === from && scope.range.to === to && scope.range.kind === kind &&
+      (scope.parent?.range.from ?? null) === member.parentFrom;
+  });
 }
 
 /** Resolve an exact contiguous physical region of independently owned
@@ -168,13 +291,18 @@ export function planLogicalBlockSequence(state: EditorState,
     offset += part.text.length + 1;
   }
   const expected = parts.map(part => part.text).join('\n');
+  const admit = (plan: LogicalBlockSequencePlan): LogicalBlockSequencePlan | null => {
+    if (!roles.nested || !plan.change || !siblings) return plan;
+    const next = createMarkdownProofState(state, state.changes(plan.change));
+    return next && provesNestedLogicalSequence(state, next, siblings, plan) ? plan : null;
+  };
   // Removing an entire local sequence also removes one separating
   // newline, not the neighbouring unit or its literal whitespace.
   if (siblings !== undefined && !parts.length) {
     const hasFollowingLine = roles.to < state.doc.length;
     const from = hasFollowingLine ? roles.from : Math.max(0, roles.from - 1);
     const to = hasFollowingLine ? roles.to + 1 : roles.to;
-    return { expected, change: from === to ? null : { from, to, insert: '' }, placements };
+    return admit({ expected, change: from === to ? null : { from, to, insert: '' }, placements });
   }
   if (expected === state.sliceDoc(roles.from, roles.to)) return { expected, change: null, placements };
 
@@ -196,5 +324,5 @@ export function planLogicalBlockSequence(state: EditorState,
   const insert = expected.slice(from - roles.from, expected.length - tailLength);
   // Fail closed if the exact proposed region cannot be reconstructed.
   if (state.sliceDoc(roles.from, from) + insert + state.sliceDoc(to, roles.to) !== expected) return null;
-  return { expected, change: { from, to, insert }, placements };
+  return admit({ expected, change: { from, to, insert }, placements });
 }
