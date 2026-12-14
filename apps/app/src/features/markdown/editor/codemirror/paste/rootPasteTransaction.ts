@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { syntaxTree, ensureSyntaxTree } from '@codemirror/language';
 import { isAtxHeadingNode, isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { completeSourceMembers, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { matchesBlockIdentity, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
@@ -12,7 +12,7 @@ import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { preservesUnselectedBlocks } from '../semanticBlockSelection/semanticBlockOperations';
-import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { intersectsSemanticFold, selectedSemanticBlocks, selectionForBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { findEnclosingTable } from '../table/tableGeometry';
 import { isBlockMarkdown, normalizeExternalPaste } from './clipboardMarkdown';
 import { pasteContextAt } from './pasteContext';
@@ -85,21 +85,40 @@ function emptyFormattedScope(state: EditorState, at: RootPastePlan['at']): Sourc
   return state.sliceDoc(cursor, unit.to).trim() ? null : scope;
 }
 
-/** Destination indentation is taken from the actual empty child,
+/** Destination indentation is taken from the actual selected child,
  * not guessed from preceding text or the clipboard's provenance.
  * For now admit standalone list subtrees and single-line quote or
  * heading leaves. Other incoming roots can need different container
  * content columns; do not turn a literal code prefix into extra code.
  * Tabs are safe to carry only across a complete Markdown tab stop.
  */
-function planNestedFormattedPaste(state: EditorState, destination: SourceBlockScope,
-  payload: EditorState): Transaction | null {
-  const parent = destination.parent;
-  if (!parent || parent.range.kind !== 'ListItem') return null;
-  const empty = destination.range;
+export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'],
+  selected: readonly SemanticBlockRange[], payload: EditorState,
+  earlier: readonly { from: number; to: number; insert: string }[] = []) {
+  const destination = sourceScopeAt(state, at.from);
+  const parent = destination?.parent;
+  if (!destination || !parent || parent.range.kind !== 'ListItem' ||
+      destination.range.from !== at.from) return null;
   const before = sourceBlockScopes(state), incoming = sourceBlockScopes(payload);
   if (!before || !incoming?.length) return null;
-  const prefix = /^[ \t]*/.exec(state.doc.lineAt(empty.from).text)![0];
+  const members = new Set(selected);
+  const units = before.map(scope => scope.range);
+  const covered = new Set<SemanticBlockRange>();
+  const admitRange = (from: number, to: number) => {
+    const exact = completeSourceMembers(state, units, from, to);
+    if (!exact || exact.some(unit => !members.has(unit) || covered.has(unit))) return false;
+    for (const unit of exact) covered.add(unit);
+    return true;
+  };
+  if (!admitRange(at.from, at.to) || earlier.some(change => change.insert !== '' ||
+      change.to > at.from || state.sliceDoc(change.to - 1, change.to) !== '\n' ||
+      !admitRange(change.from, change.to - 1)) || covered.size !== members.size) return null;
+  const lastRun = before.filter(scope => members.has(scope.range) &&
+    scope.range.from >= at.from && scope.range.to <= at.to);
+  if (!lastRun.length || lastRun[0] !== destination || lastRun[lastRun.length - 1]!.range.to !== at.to ||
+      lastRun.some(scope => scope.parent !== parent) ||
+      selected.some(unit => !before.some(scope => scope.range === unit))) return null;
+  const prefix = /^[ \t]*/.exec(state.doc.lineAt(at.from).text)![0];
   if (!/^ +$/.test(prefix)) return null;
   if (incoming.some(scope => !scope.parent && !(scope.range.kind === 'ListItem' ||
       ((scope.range.kind === 'Blockquote' || isHeadingNode(scope.range.kind)) &&
@@ -114,31 +133,37 @@ function planNestedFormattedPaste(state: EditorState, destination: SourceBlockSc
   }
   const adapted = payload.changes(prefixes);
   const insert = adapted.apply(payload.doc).toString();
-  const raw = state.changes({ from: empty.from, to: empty.to, insert });
+  const raw = state.changes([...earlier, { from: at.from, to: at.to, insert }]);
 
-  // Use the existing filtered root writer, then require exactly the
-  // proposed bytes plus the existing numbering owner's admitted edits.
-  // Nested gap repair beyond that plan is not yet supported here.
-  const tr = planRootPaste(state, { at: empty, insert, block: false });
-  if (!tr || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
-  const digits = state.update({ changes: raw, filter: false }).state.changes(
-    planStructuralOrderedListNormalization(state, raw));
-  if (!digits.apply(raw.apply(state.doc)).eq(tr.newDoc)) return null;
-  const actual = sourceBlockScopes(tr.state);
-  if (!actual) return null;
+  // Source-only proof of the combined edit, including exactly the
+  // existing numbering owner's proposal. No scratch dispatch/history.
+  // Additional nested gap repair must still be explicitly admitted.
+  const provisional = createMarkdownProofState(state, raw);
+  if (!provisional) return null;
+  const digits = provisional.changes(planStructuralOrderedListNormalization(state, raw));
   const mapping = raw.compose(digits);
+  const proof = digits.empty ? provisional : createMarkdownProofState(state, mapping);
+  const actual = proof && sourceBlockScopes(proof);
+  if (!proof || !actual) return null;
+  const removed = new Set<SourceBlockScope>();
   const ancestorStarts = new Set<number>();
-  for (let scope: SourceBlockScope | null = parent; scope; scope = scope.parent) ancestorStarts.add(scope.range.from);
+  for (const scope of before) {
+    if (members.has(scope.range)) {
+      removed.add(scope);
+      for (let ancestor = scope.parent; ancestor; ancestor = ancestor.parent) ancestorStarts.add(ancestor.range.from);
+    } else if (scope.parent && removed.has(scope.parent)) removed.add(scope);
+  }
   const oldStart = (scope: SourceBlockScope) => digits.mapPos(
     raw.mapPos(scope.range.from, ancestorStarts.has(scope.range.from) ? -1 : 1), -1);
-  const expected = before.filter(scope => scope.range !== empty).map(scope => ({
+  const expected = before.filter(scope => !removed.has(scope)).map(scope => ({
     from: oldStart(scope),
     to: mapping.mapPos(scope.range.to, ancestorStarts.has(scope.range.from) || scope.range.from === scope.range.to ? 1 : -1),
     kind: scope.range.kind,
     parentFrom: scope.parent ? oldStart(scope.parent) : null,
   }));
+  const insertionStart = raw.mapPos(at.from, -1);
   const insertedAt = (pos: number, assoc: -1 | 1) =>
-    digits.mapPos(empty.from + adapted.mapPos(pos, assoc), assoc);
+    digits.mapPos(insertionStart + adapted.mapPos(pos, assoc), assoc);
   for (const scope of incoming) expected.push({
     from: insertedAt(scope.range.from, -1), to: insertedAt(scope.range.to, 1),
     kind: scope.range.kind,
@@ -150,11 +175,29 @@ function planNestedFormattedPaste(state: EditorState, destination: SourceBlockSc
     return scope.range.from !== member.from || scope.range.to !== member.to ||
       scope.range.kind !== member.kind || (scope.parent?.range.from ?? null) !== member.parentFrom;
   })) return null;
-  // The actual root-only paste selection cannot claim the containing
-  // parent. Keep the native landing until nested selection is enabled.
-  if (inSemanticBlockMode(tr.state) || !tr.newSelection.main.empty ||
-      tr.newSelection.main.head !== insertedAt(payload.doc.length, 1)) return null;
-  return tr;
+  const insertedRoots = incoming.filter(scope => !scope.parent).map(scope =>
+    actual.find(candidate => candidate.range.from === insertedAt(scope.range.from, -1))?.range);
+  if (!insertedRoots.length || insertedRoots.some(unit => !unit)) return null;
+  const roots = insertedRoots as SemanticBlockRange[];
+  const selection = selectionForBlocks(proof, roots, roots[roots.length - 1]!, 'hierarchical');
+  if (!selection) return null;
+  return { insert, changes: raw, expectedDoc: proof.doc, selection, landing: insertedAt(payload.doc.length, 1) };
+}
+
+/** Empty formatted and semantic replacement share the exact same
+ * nested source planner; the existing root writer owns publication. */
+function planNestedFormattedPaste(state: EditorState, destination: SourceBlockScope,
+  payload: EditorState): Transaction | null {
+  const at = destination.range;
+  const source = planNestedPasteSource(state, at, [at], payload);
+  if (!source) return null;
+  const tr = planRootPaste(state, { at, insert: source.insert, block: false });
+  if (!tr || !tr.newDoc.eq(source.expectedDoc)) return null;
+  // Before activation the existing live gate retains a native caret.
+  // Afterwards the same paste owner may select the exact child run.
+  return inSemanticBlockMode(tr.state)
+    ? tr.newSelection.eq(source.selection) ? tr : null
+    : tr.newSelection.main.empty && tr.newSelection.main.head === source.landing ? tr : null;
 }
 
 /** A narrow extension of the existing root paste transaction. Undefined
@@ -369,8 +412,18 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
     trailing = '';
     body = insert;
   }
+  const rootUnits = semantic ? sourceBoundaryRoles(state)?.selectable : undefined;
+  const nested = semantic && selected?.some(unit => !rootUnits?.includes(unit));
+  // A child selection needs the same destination proof as an empty
+  // child. The root destination with earlier nested removals remains
+  // unsupported until mixed-depth boundary admission is proved.
+  const payload = nested && !plan.insertedMedia?.size
+    ? createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert: body })) : null;
+  const nestedSource = payload && selected ? planNestedPasteSource(state, at, selected, payload, earlier) : null;
+  if (nested && !nestedSource) return null;
+  if (nestedSource) body = nestedSource.insert;
   const text = leading + body + trailing;
-  const original = state.changes([...earlier, { from: at.from, to: at.to, insert: text }]);
+  const original = nestedSource?.changes ?? state.changes([...earlier, { from: at.from, to: at.to, insert: text }]);
   const insertionStart = original.mapPos(at.from, -1);
   const normalized = inTable ? null : normalizeStructuralInsertion(state, original);
   const changes = normalized?.changes ?? original;
@@ -389,7 +442,9 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
       tr.annotation(Transaction.addToHistory) === false ||
       tr.annotation(isolateHistory) !== 'full' ||
       (semantic && !preservesUnselectedBlocks(tr)) ||
-      (multiple && !provesDisjointSemanticPaste(tr, selected!, insert))) return null;
+      (nestedSource && (!tr.newDoc.eq(nestedSource.expectedDoc) ||
+        !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(nestedSource.selection))) ||
+      (!nestedSource && multiple && !provesDisjointSemanticPaste(tr, selected!, insert))) return null;
   return tr;
 }
 

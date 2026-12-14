@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorState, StateEffect, Transaction } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
-import { markdownLanguageExtension } from '../markdownLanguage';
-import { planRootPaste, insertRichMarkdown, planEmptyFormattedPaste, planTextStructuralPaste } from './rootPasteTransaction';
+import { createMarkdownProofState, markdownLanguageExtension } from '../markdownLanguage';
+import { planRootPaste, insertRichMarkdown, planEmptyFormattedPaste, planTextStructuralPaste, planNestedPasteSource } from './rootPasteTransaction';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
 import { pasteRouting } from './pasteRouting';
 import { externalPasteNormalization } from './externalPaste';
 import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
 import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
 import { ensureSyntaxTree } from '@codemirror/language';
+import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 
 const views: EditorView[] = [];
 afterEach(() => { for (const view of views.splice(0)) view.destroy(); });
@@ -205,5 +207,48 @@ describe('structural paste into ordinary root prose', () => {
     view.contentDOM.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(view.state.doc.toString()).toBe('First \n- Apple\n\nSecond');
+  });
+});
+
+describe('nested replacement source plan before live hierarchy activation', () => {
+  function plan(doc: string, insert: string, first: number, last = first) {
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    const selection = semanticBlockSpan(state, state.doc.line(first).from, state.doc.line(last).from, 'hierarchical');
+    expect(selection).not.toBeNull();
+    const members = selectedSemanticBlocks(state, selection!, 'hierarchical');
+    const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert }));
+    expect(payload).not.toBeNull();
+    return planNestedPasteSource(state, selection!.main, members!, payload!);
+  }
+  it('replaces a whole child subtree and keeps its unselected sibling and ancestor', () => {
+    const candidate = plan('- Parent\n    - Old\n        - Old child\n    - Sibling\n- Outside',
+      '- First\n    - Grandchild\n- Second', 2);
+    expect(candidate?.expectedDoc.toString()).toBe('- Parent\n    - First\n        - Grandchild\n    - Second\n    - Sibling\n- Outside');
+    expect(candidate && candidate.expectedDoc.sliceString(candidate.selection.main.from, candidate.selection.main.to))
+      .toBe('    - First\n        - Grandchild\n    - Second');
+  });
+  it('replaces a contiguous run of sibling subtrees without flattening their parent', () => {
+    const candidate = plan('- Parent\n    - Old\n    - Second\n    - Sibling\n- Outside', '- New', 2, 3);
+    expect(candidate?.expectedDoc.toString()).toBe('- Parent\n    - New\n    - Sibling\n- Outside');
+  });
+  it('composes an earlier sibling removal with the one last nested replacement', () => {
+    const doc = '- Parent\n    - First\n    - Keep\n    - Last\n    - Outside';
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), EditorState.allowMultipleSelections.of(true)] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    const first = semanticBlockSpan(state, state.doc.line(2).from, state.doc.line(2).from, 'hierarchical')!;
+    const last = semanticBlockSpan(state, state.doc.line(4).from, state.doc.line(4).from, 'hierarchical')!;
+    const selection = EditorSelection.create([first.main, last.main], 0);
+    const members = selectedSemanticBlocks(state, selection, 'hierarchical')!;
+    const removal = planLogicalBlockSequence(state, [], [members[0]!])?.change;
+    expect(removal).not.toBeNull();
+    const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert: '- New' }))!;
+    const candidate = planNestedPasteSource(state, last.main, members, payload, [removal!]);
+    expect(candidate?.expectedDoc.toString()).toBe('- Parent\n    - Keep\n    - New\n    - Outside');
+    expect(planNestedPasteSource(state, last.main, members, payload)).toBeNull();
+  });
+  it('refuses unsupported incoming root code and an ambiguous mixed parent destination', () => {
+    expect(plan('- Parent\n    - Old\n- Outside', '- New\n\n# Heading\n\n    literal', 2)).toBeNull();
+    expect(plan('- Parent\n    - Old\n- Outside', '- New', 2, 3)).toBeNull();
   });
 });
