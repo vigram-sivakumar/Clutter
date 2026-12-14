@@ -14,7 +14,6 @@ import { createTableTransaction } from './tableTransaction';
 import { readTable, TableGridLimitError } from './tableModel';
 import { externalPasteNormalization } from '../paste/externalPaste';
 import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
-import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
 import type { TableInteraction } from './tableInteraction';
 
 const grammar = parser.configure(markdownGrammarFor(false));
@@ -64,8 +63,7 @@ describe('table engine clipboard', () => {
     writeGrid(data, [['A'], [''], ['B']], text => text);
     const pasted = data.getData('text/plain');
     expect(pasted).toBe('A\n\nB');
-    expect(matchingClipboardTextKind(pasted)).toBe('grid');
-    expect(normalizeExternalPaste(pasted)).toBe(pasted);
+    expect(normalizeExternalPaste(pasted)).toBe('A\nB');
     const state = EditorState.create({ extensions: [externalPasteNormalization()] });
     const input = state.facet(EditorView.clipboardInputFilter).reduce((text, filter) => filter(text, state), pasted);
     expect(input).toBe(pasted);

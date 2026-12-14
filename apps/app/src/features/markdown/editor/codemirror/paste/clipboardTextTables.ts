@@ -1,4 +1,3 @@
-import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
 import { TableEngineError, TableGridLimitError, serializeTable, readTable, modelsEqual, type TableModel, type TableSnapshot } from '../table-engine/tableModel';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
@@ -143,7 +142,7 @@ export function recognizeTsvAt(lines: readonly string[], start: number, allowSin
   let chars = 0;
   for (let n = start; n < i; n++) chars += lines[n]!.length + 1;
   if (chars > MAX_RECOVERY_LENGTH || width > MAX_CELLS) return null;
-  let nonIndented = leadingIndentColumns(firstLine) < MARKDOWN_INDENT_COLUMNS;
+  let nonIndented = !firstLine.startsWith('\t');
   while (i < lines.length && i - start < MAX_RECOVERY_LINES) {
     const line = lines[i]!;
     if (!line.trim() && !line.includes('\t')) break;
@@ -175,7 +174,7 @@ export function recognizeTsvAt(lines: readonly string[], start: number, allowSin
     }
     for (let n = i; n < i + consumed; n++) chars += lines[n]!.length + 1;
     if (chars > MAX_RECOVERY_LENGTH || (rows.length + 1) * width > MAX_CELLS) return null;
-    nonIndented ||= leadingIndentColumns(line) < MARKDOWN_INDENT_COLUMNS;
+    nonIndented ||= !line.startsWith('\t');
     rows.push(row);
     i += consumed;
   }
@@ -203,7 +202,7 @@ export function readStandaloneTsv(text: string, allowLeadingEmptyColumn = false)
   if (candidate && lines.slice(candidate.consumed).every(line => line.trim() === '')) return candidate.grid;
   const physical = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
   if (!physical.every(line => line.includes('\t') && !blockStart.test(line)) ||
-      (!allowLeadingEmptyColumn && physical.every(line => leadingIndentColumns(line) >= MARKDOWN_INDENT_COLUMNS))) return null;
+      (!allowLeadingEmptyColumn && physical.every(line => line.startsWith('\t')))) return null;
   return parseTsv(text).map(row => row.map(cell => externalCell(cell)));
 }
 

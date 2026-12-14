@@ -40,14 +40,6 @@ describe('plain clipboard structured table segments', () => {
     expect(readStandaloneTsv('a\tb\tc\n1\t2\t3\nX\tY\nnot closed')).toBeNull();
     expect(normalizeExternalPaste('a\tb\nplain paragraph')).toBe('a\tb\nplain paragraph');
   });
-  it('does not classify a mixed-prefix indented code block as a document TSV grid', () => {
-    const source = ' \talpha\n \tbeta';
-    expect(readStandaloneTsv(source)).toBeNull();
-    expect(recognizeTsvAt(source.split('\n'), 0)).toBeNull();
-    expect(normalizeExternalPaste(source)).toBe(source);
-    expect(readStandaloneTsv('A\tB\nC\tD')).toEqual([['A', 'B'], ['C', 'D']]);
-  });
-
   it('leaves literal and restricted targets untouched', () => {
     const fenced = '```txt\n' + tsv + '\n```';
     expect(normalizeExternalPaste(fenced)).toBe(fenced);

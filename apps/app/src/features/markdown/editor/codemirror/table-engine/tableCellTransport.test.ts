@@ -4,7 +4,6 @@ import { EditorView } from '@codemirror/view';
 import { logicalCellText, mapCellEditingChanges, projectCellEditingSource, tableCellTransport } from './tableCellTransport';
 import { externalPasteNormalization } from '../paste/externalPaste';
 import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
-import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
 
 const slash = String.fromCharCode(92);
 const stored = (n: number) => slash.repeat(2 * n + 1) + '|';
@@ -106,8 +105,7 @@ describe('table cell transport offsets', () => {
     const copied = cellState.facet(EditorView.clipboardOutputFilter).reduce(
       (text, filter) => filter(text, cellState), raw);
     expect(copied).toBe('- \\[ \\] Task [[Page|Alias]]');
-    expect(matchingClipboardTextKind(copied)).toBe('source');
-    expect(normalizeExternalPaste(copied)).toBe(copied);
+    expect(normalizeExternalPaste(copied)).toBe('- [ ] Task [[Page|Alias]]');
     const pasteState = EditorState.create({ extensions: [externalPasteNormalization()] });
     const input = pasteState.facet(EditorView.clipboardInputFilter).reduce(
       (text, filter) => filter(text, pasteState), copied);

@@ -9,6 +9,8 @@ const normalizeNewlines = (text: string): string => text.replace(/\r\n?/g, '\n')
 
 const FENCE_OPEN = /^( *)(`{3,}|~{3,})/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
+/** A task marker whose brackets an exporter backslash-escaped (`- \\[ \\] Task`), which Markdown reads as literal text, not a task. */
+const TASK_ESCAPED = /^(\s*(?:[-*+]|\d+[.)])[ \t]+)\\\[([ xX])\\\](?=[ \t]|$)/;
 const TASK_GAP = /^(\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\])[ \t]{2,}(?=\S)/;
 
 interface Fence {
@@ -171,75 +173,52 @@ function reindentLists(lines: readonly string[], indentedFences: boolean): strin
 }
 
 export interface NormalizeExternalPasteOptions {
-  /** HTML conversion produces generated Markdown, not original source. */
+  /**
+   * Where the Markdown came from (default `text`). `html` is Markdown Clutter's own HTML conversion produced: every blank
+   * line in it separates two blocks on purpose (two paragraphs, two quotes, two tables stay two), a task marker is never
+   * an escaped export artifact, and a fence may be indented into a list item. `text` is any other pasted text, compacted
+   * as described below. The two flags below default from it and can still be set on their own.
+   */
   readonly origin?: 'text' | 'html';
+  /**
+   * Turn a backslash-escaped task marker right after a list marker back into a task (default `true`). Right for
+   * Markdown text an exporter wrote; wrong for Markdown Clutter's own HTML conversion produced, where the escape
+   * is deliberate (`<li>[ ] x</li>` is the literal text `[ ] x`, not a task).
+   */
+  readonly restoreEscapedTasks?: boolean;
+  /**
+   * Recognise a code fence indented 4+ columns when it follows a list item or other indented line (default `false`).
+   * For Markdown Clutter's own HTML conversion produced, which indents a `<pre>` in a list item to the item's content
+   * column. Plain text keeps Markdown's rule: four spaces of indentation make indented code, not a fence.
+   */
+  readonly indentedFences?: boolean;
   /** Structured text tables are admitted only at document targets. */
   readonly recognizeTextGrids?: boolean;
 }
 
-/** Native source is never compacted or reformatted. The only source
- * conversion here is an established, positively admitted table import.
- * Use the shared grammar to protect literal code, including nested fences
- * and mixed indentation, rather than a second fence recognizer. */
-function preserveSourcePaste(input: string, recognizeTextGrids: boolean): string {
-  const source = normalizeNewlines(input);
-  const lines = source.split('\n');
-  const code: { from: number; to: number }[] = [];
-  sharedMarkdownParser.parse(source).iterate({
-    enter(node) {
-      if (node.name === 'CodeBlock' || node.name === 'FencedCode') {
-        code.push({ from: node.from, to: node.to });
-        return false;
-      }
-    },
-  });
-  // One monotonic pass over physical lines and disjoint parsed ranges.
-  // Prefix counts let a bounded table candidate prove it consumes no code.
-  const protectedCount = [0];
-  let offset = 0, range = 0;
-  for (const line of lines) {
-    const end = offset + line.length + 1;
-    while (range < code.length && code[range]!.to <= offset) range++;
-    const protectedLine = range < code.length && code[range]!.from < end;
-    protectedCount.push(protectedCount[protectedCount.length - 1]! + Number(protectedLine));
-    offset = end;
-  }
-  const safe = (start: number, count: number) =>
-    protectedCount[start] === protectedCount[start + count];
-  const out: string[] = [];
-  for (let index = 0; index < lines.length;) {
-    if (safe(index, 1)) {
-      const repaired = recoverMultilineMarkdownTable(lines, index);
-      if (repaired && safe(index, repaired.consumed)) {
-        out.push(...repaired.lines);
-        index += repaired.consumed;
-        continue;
-      }
-      if (recognizeTextGrids && (index === 0 || lines[index - 1]!.trim() === '')) {
-        try {
-          const grid = recognizeTsvAt(lines, index);
-          if (grid && safe(index, grid.consumed)) {
-            out.push(...grid.markdown.split('\n'));
-            index += grid.consumed;
-            continue;
-          }
-        } catch (error) {
-          if (!(error instanceof ClipboardResourceError)) throw error;
-          return input;
-        }
-      }
-    }
-    out.push(lines[index++]!);
-  }
-  return out.join('\n');
-}
-
-/** Existing generated-HTML canonicalization remains scoped to the HTML
- * decoder. Native text does not enter this legacy formatting path. */
+/**
+ * Compacts external Markdown text:
+ *
+ *  - a single blank line between two blocks is removed (unless that would change the Markdown's meaning, see
+ *    `blankSeparates`); a run of two or more blank lines — an intentional gap — becomes one blank line;
+ *  - leading and trailing blank lines are reduced to one newline;
+ *  - the extra spaces after a task marker are removed (`- [ ]  Task` → `- [ ] Task`), and a task marker an
+ *    exporter backslash-escaped right after the list marker is restored (`- \\[ \\] Task` → `- [ ] Task`; an
+ *    escape anywhere else in a line is literal text and stays);
+ *  - nested list items are re-indented to Clutter's 4 spaces per level, keeping the nesting they already have;
+ *  - the inside of a fenced code block (``` or ~~~) is kept exactly, blank lines and whitespace included.
+ *
+ * Line-based, with no Markdown parsing: the rules only need to know fences, list/quote/table/heading line
+ * starts, and blank lines.
+ */
 export function normalizeExternalPaste(input: string, options: NormalizeExternalPasteOptions = {}): string {
+  // Clipboard event admission rejects oversized payloads. This helper
+  // also serves native drop and other callers: preserve exact text
+  // rather than unexpectedly discard it when structural work is denied.
   if (input.length > clipboardLimits.text) return input;
-  if (options.origin !== 'html') return preserveSourcePaste(input, options.recognizeTextGrids !== false);
-  const indentedFences = true;
+  const html = options.origin === 'html';
+  const restoreEscapedTasks = options.restoreEscapedTasks ?? !html;
+  const indentedFences = options.indentedFences ?? html;
   const lines = normalizeNewlines(input).split('\n');
   // Recognize actual source table edges before text compaction. For
   // already-valid Markdown, preserve every extra blank in a table gap.
@@ -255,12 +234,31 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
   const offsets: number[] = [];
   let offset = 0;
   for (const line of lines) { offsets.push(offset); offset += line.length + 1; }
+  let originalLines = true;
   const out: string[] = [];
   let fence: Fence | null = null;
   let blanks = 0;
   let previous: string | null = null;
 
   for (let index = 0; index < lines.length; index++) {
+    if (!fence && !html) {
+      const recovery = recoverMultilineMarkdownTable(lines, index);
+      if (recovery) {
+        const unchanged = recovery.consumed === recovery.lines.length && recovery.lines.every((line, i) => lines[index + i] === line);
+        if (!unchanged) originalLines = false;
+        lines.splice(index, recovery.consumed, ...recovery.lines);
+      }
+      else if (options.recognizeTextGrids !== false &&
+          (index === 0 || lines[index - 1]!.trim() === '')) {
+        try {
+          const segment = recognizeTsvAt(lines, index);
+          if (segment) { originalLines = false; lines.splice(index, segment.consumed, ...segment.markdown.split('\n')); }
+        } catch (error) {
+          if (!(error instanceof ClipboardResourceError)) throw error;
+          return input;
+        }
+      }
+    }
     const line = lines[index]!;
     if (fence) {
       out.push(line);
@@ -278,15 +276,18 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
       continue;
     }
 
-    const compact = line.replace(TASK_GAP, '$1 ');
+    const compact = (restoreEscapedTasks ? line.replace(TASK_ESCAPED, (_all, head: string, mark: string) => `${head}[${mark}]`) : line).replace(
+      TASK_GAP,
+      '$1 '
+    );
 
     if (
       blanks > 0 &&
-      (previous === null || blanks > 1 || blankSeparates(previous, compact, true))
+      (previous === null || blanks > 1 || blankSeparates(previous, compact, html))
     ) {
-      const beforeTable = tableEdges.has(offsets[index]!);
+      const beforeTable = originalLines && tableEdges.has(offsets[index]!);
       const previousIndex = index - blanks - 1;
-      const afterTable = previousIndex >= 0 &&
+      const afterTable = originalLines && previousIndex >= 0 &&
         tableEdges.has(offsets[previousIndex]! + lines[previousIndex]!.length);
       const count = previous !== null && (beforeTable || afterTable) ? blanks : 1;
       for (let i = 0; i < count; i++) out.push('');

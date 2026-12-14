@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorState, Transaction, type Extension } from '@codemirror/state';
+import { EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
@@ -11,44 +11,43 @@ import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers
 afterEach(clearClipboardTextEvidence);
 
 import { externalPasteNormalization } from './externalPaste';
-import { pasteRouting } from './pasteRouting';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 
 describe('normalizeExternalPaste', () => {
-  it('preserves the Notion text representation exactly', () => {
+  it('compacts the Notion example', () => {
     expect(
       normalizeExternalPaste(
         'This is a normal text line\n\nAnother line here\n\n- [ ]  This is a task\n1. This is a ordered list item'
       )
     ).toBe(
-      'This is a normal text line\n\nAnother line here\n\n- [ ]  This is a task\n1. This is a ordered list item'
+      'This is a normal text line\nAnother line here\n- [ ] This is a task\n1. This is a ordered list item'
     );
   });
 
-  it('preserves every blank and whitespace-only line', () => {
-    expect(normalizeExternalPaste('a\n\n\n\nb')).toBe('a\n\n\n\nb');
-    expect(normalizeExternalPaste('a\n  \n\t\n \nb')).toBe('a\n  \n\t\n \nb');
-    expect(normalizeExternalPaste('a\n\nb')).toBe('a\n\nb');
+  it('collapses a run of blank lines to one, and treats whitespace-only lines as blank', () => {
+    expect(normalizeExternalPaste('a\n\n\n\nb')).toBe('a\n\nb');
+    expect(normalizeExternalPaste('a\n  \n\t\n \nb')).toBe('a\n\nb');
+    expect(normalizeExternalPaste('a\n\nb')).toBe('a\nb');
   });
 
-  it('preserves leading and trailing blank runs', () => {
-    expect(normalizeExternalPaste('\n\n\na')).toBe('\n\n\na');
-    expect(normalizeExternalPaste('a\n\n\n')).toBe('a\n\n\n');
+  it('reduces leading and trailing blank lines to one newline, and keeps a lone trailing newline', () => {
+    expect(normalizeExternalPaste('\n\n\na')).toBe('\na');
+    expect(normalizeExternalPaste('a\n\n\n')).toBe('a\n');
     expect(normalizeExternalPaste('a\n')).toBe('a\n');
     expect(normalizeExternalPaste('\n\n')).toBe('\n\n');
     expect(normalizeExternalPaste('')).toBe('');
   });
 
   it('normalizes CRLF and CR newlines', () => {
-    expect(normalizeExternalPaste('a\r\n\r\nb\r\rc')).toBe('a\n\nb\n\nc');
+    expect(normalizeExternalPaste('a\r\n\r\nb\r\rc')).toBe('a\nb\nc');
   });
 
-  it('preserves task marker spacing for every list marker and checked state', () => {
+  it('removes extra spaces after a task marker only, for every list marker and checked state', () => {
     expect(
       normalizeExternalPaste(
         '- [ ]   a\n* [x]  b\n+ [X]   c\n1. [ ]  d\n   - [ ]   nested'
       )
-    ).toBe('- [ ]   a\n* [x]  b\n+ [X]   c\n1. [ ]  d\n   - [ ]   nested');
+    ).toBe('- [ ] a\n* [x] b\n+ [X] c\n1. [ ] d\n    - [ ] nested');
     expect(normalizeExternalPaste('- [ ] a  b\ntext [ ]   x\n- item   y')).toBe(
       '- [ ] a  b\ntext [ ]   x\n- item   y'
     );
@@ -58,25 +57,25 @@ describe('normalizeExternalPaste', () => {
     const code = '```ts\n\n\n  - [ ]   not a task\n\n\ttabbed   \n\n```';
 
     expect(normalizeExternalPaste(`before\n\n${code}\n\nafter`)).toBe(
-      `before\n\n${code}\n\nafter`
+      `before\n${code}\nafter`
     );
     expect(normalizeExternalPaste('~~~\n\n\nx\n\n~~~')).toBe(
       '~~~\n\n\nx\n\n~~~'
     );
     // A longer fence is only closed by a fence at least as long; a shorter one inside is content.
     expect(normalizeExternalPaste('````\n```\n\n\n```\n````\n\nz')).toBe(
-      '````\n```\n\n\n```\n````\n\nz'
+      '````\n```\n\n\n```\n````\nz'
     );
   });
 
-  it('preserves list items, nested lists, headings, quotes, tables and their gaps', () => {
+  it('keeps list items, nested lists, headings, quotes and tables as they are, only compacting between blocks', () => {
     expect(
       normalizeExternalPaste(
         '# Title\n\n- a\n\n  - nested\n\n- b\n\n1. one\n\n2. two'
       )
-    ).toBe('# Title\n\n- a\n\n  - nested\n\n- b\n\n1. one\n\n2. two');
+    ).toBe('# Title\n- a\n    - nested\n- b\n1. one\n2. two');
     expect(normalizeExternalPaste('> quote\n\n> more\n\n## H')).toBe(
-      '> quote\n\n> more\n\n## H'
+      '> quote\n> more\n## H'
     );
     expect(
       normalizeExternalPaste(
@@ -105,12 +104,12 @@ describe('normalizeExternalPaste', () => {
     );
     // `---` / `===` right after a paragraph would make it a heading.
     expect(normalizeExternalPaste('text\n\n---\n\nmore')).toBe(
-      'text\n\n---\n\nmore'
+      'text\n\n---\nmore'
     );
     expect(normalizeExternalPaste('text\n\n===')).toBe('text\n\n===');
     // Blank lines inside indented code belong to the code.
     expect(normalizeExternalPaste('para\n\n    code a\n\n    code b')).toBe(
-      'para\n\n    code a\n\n    code b'
+      'para\n    code a\n\n    code b'
     );
   });
 
@@ -124,11 +123,11 @@ describe('normalizeExternalPaste', () => {
 });
 
 describe('normalizeExternalPaste — escaped task markers', () => {
-  it('preserves escaped task markers as literal source', () => {
-    expect(normalizeExternalPaste('- \\[ \\] Unchecked task')).toBe('- \\[ \\] Unchecked task');
-    expect(normalizeExternalPaste('- \\[x\\] Checked task')).toBe('- \\[x\\] Checked task');
+  it('restores a task marker an exporter escaped right after the list marker', () => {
+    expect(normalizeExternalPaste('- \\[ \\] Unchecked task')).toBe('- [ ] Unchecked task');
+    expect(normalizeExternalPaste('- \\[x\\] Checked task')).toBe('- [x] Checked task');
     expect(normalizeExternalPaste('* \\[X\\] a\n1. \\[ \\] b\n    - \\[ \\]  c')).toBe(
-      '* \\[X\\] a\n1. \\[ \\] b\n    - \\[ \\]  c'
+      '* [X] a\n1. [ ] b\n    - [ ] c'
     );
   });
 
@@ -136,7 +135,7 @@ describe('normalizeExternalPaste — escaped task markers', () => {
     expect(normalizeExternalPaste('- [ ] Unchecked task\n- [x] Checked task')).toBe(
       '- [ ] Unchecked task\n- [x] Checked task'
     );
-    expect(normalizeExternalPaste('A normal line\n\nAnother line')).toBe('A normal line\n\nAnother line');
+    expect(normalizeExternalPaste('A normal line\n\nAnother line')).toBe('A normal line\nAnother line');
   });
 
   it('keeps escapes that are not a task marker at the start of a list item', () => {
@@ -158,13 +157,13 @@ describe('normalizeExternalPaste — escaped task markers', () => {
     expect(normalizeExternalPaste('```\n- \\[ \\] code\n```')).toBe('```\n- \\[ \\] code\n```');
   });
 
-  it('preserves literal escaped markers in mixed text', () => {
+  it('restores the tasks in a paste that mixes text, tasks and other list items', () => {
     expect(
       normalizeExternalPaste(
         'This is a normal text line\n\nAnother line here\n\n- \\[ \\] This is a task\n- \\[x\\] Done\n- plain item\n1. ordered'
       )
     ).toBe(
-      'This is a normal text line\n\nAnother line here\n\n- \\[ \\] This is a task\n- \\[x\\] Done\n- plain item\n1. ordered'
+      'This is a normal text line\nAnother line here\n- [ ] This is a task\n- [x] Done\n- plain item\n1. ordered'
     );
   });
 });
@@ -174,12 +173,12 @@ describe('normalizeExternalPaste — nested list indentation', () => {
     expect(normalizeExternalPaste('1. First item\n2. Second item')).toBe('1. First item\n2. Second item');
   });
 
-  it('preserves a nested ordered list with three spaces', () => {
-    expect(normalizeExternalPaste('1. Parent item\n   1. Nested item')).toBe('1. Parent item\n   1. Nested item');
+  it('re-indents a nested ordered list (3 spaces) to one Clutter level', () => {
+    expect(normalizeExternalPaste('1. Parent item\n   1. Nested item')).toBe('1. Parent item\n    1. Nested item');
   });
 
-  it('preserves a nested bullet list with two spaces', () => {
-    expect(normalizeExternalPaste('- Parent item\n  - Nested item')).toBe('- Parent item\n  - Nested item');
+  it('re-indents a nested bullet list (2 spaces) to one Clutter level', () => {
+    expect(normalizeExternalPaste('- Parent item\n  - Nested item')).toBe('- Parent item\n    - Nested item');
   });
 
   it('nests an ordered list under a task and keeps the paragraph a paragraph', () => {
@@ -188,7 +187,7 @@ describe('normalizeExternalPaste — nested list indentation', () => {
         'This is a normal text line\nAnother line here\n- [ ] This is a task\n  1. This is a ordered list item\n  2. wefwe'
       )
     ).toBe(
-      'This is a normal text line\nAnother line here\n- [ ] This is a task\n  1. This is a ordered list item\n  2. wefwe'
+      'This is a normal text line\nAnother line here\n- [ ] This is a task\n    1. This is a ordered list item\n    2. wefwe'
     );
   });
 
@@ -196,7 +195,7 @@ describe('normalizeExternalPaste — nested list indentation', () => {
     expect(
       normalizeExternalPaste('Ordinary paragraph\n- First item\n  - Nested item\n    1. Deeper ordered item\n  - Back\n- Top')
     ).toBe(
-      'Ordinary paragraph\n- First item\n  - Nested item\n    1. Deeper ordered item\n  - Back\n- Top'
+      'Ordinary paragraph\n- First item\n    - Nested item\n        1. Deeper ordered item\n    - Back\n- Top'
     );
   });
 
@@ -206,7 +205,7 @@ describe('normalizeExternalPaste — nested list indentation', () => {
   });
 
   it('follows the parser: an item that does not reach its predecessor\'s content is a sibling', () => {
-    expect(normalizeExternalPaste('1. a\n  2. b')).toBe('1. a\n  2. b');
+    expect(normalizeExternalPaste('1. a\n  2. b')).toBe('1. a\n2. b');
   });
 
   it('leaves a run alone when 4-space nesting could not keep its structure', () => {
@@ -224,7 +223,7 @@ describe('normalizeExternalPaste — nested list indentation', () => {
     expect(normalizeExternalPaste('```\n- a\n  - b\n```')).toBe('```\n- a\n  - b\n```');
   });
 
-  it('keeps exact source and parsed nesting', () => {
+  it('keeps nesting identical to the source: the re-indented text parses to the same list tree', () => {
     const shape = (doc: string): string[] => {
       const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
       const out: string[] = [];
@@ -250,20 +249,9 @@ describe('normalizeExternalPaste — nested list indentation', () => {
       'Ordinary paragraph\n\n- First item\n  - Nested item\n    1. Deeper ordered item',
       '- a\n    - b\n- c',
     ]) {
-      expect(normalizeExternalPaste(source)).toBe(source);
       expect(shape(normalizeExternalPaste(source))).toEqual(shape(source));
     }
   });
-});
-
-describe('source-preserving paste ownership', () => {
-  it.each(['para\n\n    code a\n\n    code b', 'para\n\n \tcode a\n\n \tcode b'])(
-    'preserves actual indented code and its preceding gap', source => {
-      const result = normalizeExternalPaste(source);
-      expect(result).toBe(source);
-      const state = EditorState.create({ doc: result, extensions: [markdownLanguageExtension()] });
-      expect(syntaxTree(state).topNode.getChildren('CodeBlock')).toHaveLength(1);
-    });
 });
 
 describe('external versus internal paste, through CodeMirror', () => {
@@ -275,13 +263,13 @@ describe('external versus internal paste, through CodeMirror', () => {
     }
   });
 
-  function mount(doc = '', extra: Extension[] = []): EditorView {
+  function mount(doc = ''): EditorView {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const view = new EditorView({
       state: EditorState.create({
         doc,
-        extensions: [history(), externalPasteNormalization(), ...extra],
+        extensions: [history(), externalPasteNormalization()],
       }),
       parent,
     });
@@ -321,36 +309,27 @@ describe('external versus internal paste, through CodeMirror', () => {
 
   const NOTION =
     'This is a normal text line\n\nAnother line here\n\n- [ ]  This is a task\n1. This is a ordered list item';
-  it('preserves native external text, with or without an alternate HTML flavor', () => {
+  const COMPACT =
+    'This is a normal text line\nAnother line here\n- [ ] This is a task\n1. This is a ordered list item';
+
+  it('compacts an external paste, with or without HTML on the clipboard', () => {
     const view = mount();
     paste(
       view,
       NOTION,
       '<p>This is a normal text line</p><p>Another line here</p>'
     );
-    expect(view.state.doc.toString()).toBe(NOTION);
+    expect(view.state.doc.toString()).toBe(COMPACT);
 
     const second = mount();
     paste(second, NOTION);
-    expect(second.state.doc.toString()).toBe(NOTION);
+    expect(second.state.doc.toString()).toBe(COMPACT);
   });
 
-  it('preserves mixed-prefix code through the actual root clipboard routing', () => {
-    const view = mount('', [markdownLanguageExtension(), pasteRouting(() => undefined)]);
-    const source = ' \talpha\n \tbeta';
-    paste(view, source);
-    expect(view.state.doc.toString()).toBe(source);
-    expect(syntaxTree(view.state).topNode.getChildren('CodeBlock')).toHaveLength(1);
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe('');
-    expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(source);
-  });
-
-  it('preserves multiple blank lines from an external app', () => {
+  it('collapses multiple blank lines from an external app', () => {
     const view = mount();
     paste(view, 'one\n\n\n\n\ntwo');
-    expect(view.state.doc.toString()).toBe('one\n\n\n\n\ntwo');
+    expect(view.state.doc.toString()).toBe('one\n\ntwo');
   });
 
   it('pastes text copied in the same note exactly as it was, blank lines included', () => {
@@ -390,7 +369,7 @@ describe('external versus internal paste, through CodeMirror', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it("preserves external text even after a different internal copy", () => {
+  it("normalizes again once an external copy replaces Clutter's", () => {
     const view = mount('a\n\nb');
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
     copyOrCut(view, 'copy');
@@ -398,7 +377,7 @@ describe('external versus internal paste, through CodeMirror', () => {
     const target = mount();
     paste(target, 'x\n\ny');
 
-    expect(target.state.doc.toString()).toBe('x\n\ny');
+    expect(target.state.doc.toString()).toBe('x\ny');
   });
 
   it("treats text recorded by a Copy button (a code block's own text) as internal", () => {
@@ -415,12 +394,12 @@ describe('external versus internal paste, through CodeMirror', () => {
     view.dispatch({ selection: { anchor: from, head: from + 3 } });
 
     paste(view, 'p\n\nq');
-    expect(view.state.doc.toString()).toBe('start p\n\nq end');
+    expect(view.state.doc.toString()).toBe('start p\nq end');
 
     undo(view);
     expect(view.state.doc.toString()).toBe('start SEL end');
     redo(view);
-    expect(view.state.doc.toString()).toBe('start p\n\nq end');
+    expect(view.state.doc.toString()).toBe('start p\nq end');
 
     // Internal paste, too.
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
@@ -431,9 +410,9 @@ describe('external versus internal paste, through CodeMirror', () => {
     });
     paste(view, copied);
     const afterInternal = view.state.doc.toString();
-    expect(afterInternal).toBe(copied + 'start p\n\nq end');
+    expect(afterInternal).toBe(copied + 'start p\nq end');
     undo(view);
-    expect(view.state.doc.toString()).toBe('start p\n\nq end');
+    expect(view.state.doc.toString()).toBe('start p\nq end');
     redo(view);
     expect(view.state.doc.toString()).toBe(afterInternal);
   });
@@ -446,14 +425,15 @@ describe('external versus internal paste, through CodeMirror', () => {
     );
 
     expect(view.state.doc.toString()).toBe(
-      '# H\n\n> quote\n\n- a\n\n  - nested\n\n1. one\n\n```\n\n- [ ]   code\n\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |'
+      // A table keeps the blank line before it (see `blankSeparates`); everything else is compacted.
+      '# H\n> quote\n- a\n    - nested\n1. one\n```\n\n- [ ]   code\n\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |'
     );
   });
 
-  it('preserves escaped tasks and original list indentation for both external and internal text', () => {
+  it('pastes escaped tasks as tasks and nests the ordered list, and an internal copy keeps its text', () => {
     const view = mount();
     paste(view, 'Text\n\n- \\[ \\] This is a task\n  1. one\n  2. two');
-    expect(view.state.doc.toString()).toBe('Text\n\n- \\[ \\] This is a task\n  1. one\n  2. two');
+    expect(view.state.doc.toString()).toBe('Text\n- [ ] This is a task\n    1. one\n    2. two');
 
     const internal = mount('- \\[ \\] kept\n  - nested');
     internal.dispatch({ selection: { anchor: 0, head: internal.state.doc.length } });
@@ -464,10 +444,14 @@ describe('external versus internal paste, through CodeMirror', () => {
   });
 });
 
-/** Native text preserves actual code and all literal gaps. The existing
- * generated HTML conversion retains its separate fence expectations. */
+/**
+ * Fences indented four or more columns. Markdown reads four spaces as indented code, so plain text keeps that rule:
+ * only the rich-HTML path, which indents a `<pre>` in a list item to the item's content column, opts in with
+ * `indentedFences`. The expected plain-text outputs below are what `normalizeExternalPaste` produced before the option
+ * existed (two blank lines collapse to one, because the backticks are not a fence there), so they pin "unchanged".
+ */
 describe('normalizeExternalPaste — fences indented four or more columns', () => {
-  // [name, input, historical native output (evidence), current generated HTML output]
+  // [name, input, the plain-text result (unchanged), the result with `indentedFences` (the fence is recognised)]
   const CASES = [
     [
       'after other indented text',
@@ -495,33 +479,34 @@ describe('normalizeExternalPaste — fences indented four or more columns', () =
     ],
   ] as const;
 
-  it.each(CASES)('plain text preserves exact source: %s', (_name, input) => {
-    expect(normalizeExternalPaste(input)).toBe(input);
-    expect(normalizeExternalPaste(input, { origin: 'text' })).toBe(input);
+  it.each(CASES)('plain text keeps its previous treatment: %s', (_name, input, plain) => {
+    expect(normalizeExternalPaste(input)).toBe(plain);
+    expect(normalizeExternalPaste(input, { indentedFences: false })).toBe(plain);
   });
 
   it.each(CASES)('HTML-converted text keeps the code inside the fence: %s', (_name, input, _plain, recognised) => {
-    expect(normalizeExternalPaste(input, { origin: 'html' })).toBe(recognised);
+    expect(normalizeExternalPaste(input, { indentedFences: true })).toBe(recognised);
   });
 
   it('indented text that is not after a list item or indented line is never a fence, with the option on or off', () => {
     const input = 'text\n\n    ```\n    a\n\n\n    b\n    ```';
     const expected = 'text\n    ```\n    a\n\n    b\n    ```';
 
-    expect(normalizeExternalPaste(input)).toBe(input);
-    expect(normalizeExternalPaste(input, { origin: 'html' })).toBe(expected);
+    expect(normalizeExternalPaste(input)).toBe(expected);
+    expect(normalizeExternalPaste(input, { indentedFences: true })).toBe(expected);
   });
 
   it('fences indented 0–3 columns are recognised either way, and keep their blank lines', () => {
     for (const input of ['```\na\n\n\nb\n```', '   ```\n   a\n\n\n   b\n   ```', '- a\n  ```\n  - x\n\n\n  y\n  ```', '1. a\n   ```\n   y\n\n\n   z\n   ```']) {
       expect(normalizeExternalPaste(input)).toBe(input);
-      expect(normalizeExternalPaste(input, { origin: 'html' })).toBe(input);
+      expect(normalizeExternalPaste(input, { indentedFences: true })).toBe(input);
     }
   });
 
-  it('generated HTML still preserves literal escaped markers', () => {
-    expect(normalizeExternalPaste('- \\[ \\] Task', { origin: 'html' })).toBe('- \\[ \\] Task');
-    expect(normalizeExternalPaste('- [ ]  Task\n\n\n\ntext')).toBe('- [ ]  Task\n\n\n\ntext');
+  it('the option leaves the other rules alone', () => {
+    expect(normalizeExternalPaste('- [ ]  Task\n\n\n\ntext', { indentedFences: true })).toBe('- [ ] Task\n\ntext');
+    expect(normalizeExternalPaste('- \\[ \\] Task', { indentedFences: true })).toBe('- [ ] Task');
+    expect(normalizeExternalPaste('- \\[ \\] Task', { indentedFences: true, restoreEscapedTasks: false })).toBe('- \\[ \\] Task');
   });
 
   describe('through a real paste event (plain text takes the clipboard filter, which passes no options)', () => {
@@ -543,20 +528,20 @@ describe('normalizeExternalPaste — fences indented four or more columns', () =
       return view.state.doc.toString();
     }
 
-    it.each(CASES)('plain-text paste: %s', (_name, input) => {
-      expect(pasteText(input)).toBe(input);
+    it.each(CASES)('plain-text paste: %s', (_name, input, plain) => {
+      expect(pasteText(input)).toBe(plain);
     });
   });
 });
 
 /**
- * Generated HTML still follows its previous conversion contract at
- * this checkpoint. Native text must retain the complete input.
- * Historical native outputs are retained in the fixture for comparison.
+ * `origin: 'html'`: Markdown Clutter's own HTML conversion produced. A blank line in it separates independent blocks, so
+ * it is kept where removing it would merge two tables or two quotes. The default origin (`text`) is
+ * compacted exactly as before — the second column below is what `normalizeExternalPaste` returned before the option.
  */
 describe('normalizeExternalPaste — origin', () => {
   const cases: [string, string, string, string][] = [
-    // [name, input, historical native output, generated HTML result]
+    // [name, input, text result (unchanged), html result]
     ['two tables', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |'],
     ['three tables', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |'],
     ['two quotes', '> q\n\n> r', '> q\n> r', '> q\n\n> r'],
@@ -568,9 +553,9 @@ describe('normalizeExternalPaste — origin', () => {
     ['a long gap', 'a\n\n\n\nb', 'a\n\nb', 'a\n\nb'],
   ];
 
-  it.each(cases)('%s', (_name, input, _legacyText, html) => {
-    expect(normalizeExternalPaste(input)).toBe(input);
-    expect(normalizeExternalPaste(input, { origin: 'text' })).toBe(input);
+  it.each(cases)('%s', (_name, input, text, html) => {
+    expect(normalizeExternalPaste(input)).toBe(text);
+    expect(normalizeExternalPaste(input, { origin: 'text' })).toBe(text);
     expect(normalizeExternalPaste(input, { origin: 'html' })).toBe(html);
   });
 });

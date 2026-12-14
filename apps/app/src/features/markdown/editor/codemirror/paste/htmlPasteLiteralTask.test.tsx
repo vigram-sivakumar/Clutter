@@ -13,9 +13,11 @@ import { normalizeExternalPaste } from './clipboardMarkdown';
 /**
  * Checkbox-looking text in a pasted list item is text; only a real HTML checkbox makes a task.
  *
- * The HTML converter escapes literal `[ ]` (`\[ \]`) so it stays text.
- * Both generated HTML and native text now preserve intentional escapes.
- * Verify the actual paste handler, resulting Markdown and parsed task identity.
+ * The HTML converter escapes literal `[ ]` (`\[ \]`) so it stays text. `normalizeExternalPaste` used to run over that
+ * output with its rule for exporters that escape their own task markers (`TASK_ESCAPED`), which turned the escape back
+ * into a real task. The HTML paste now compacts without that rule; plain text still gets it. Checked through the real
+ * paste handler (not `htmlToPieces` alone, which never reaches the normalization) as the pasted Markdown and as the
+ * Clutter grammar's parse of it.
  */
 const assets: PasteAssets = { importFile: async () => 'Assets/x.png', onFailed: () => undefined };
 
@@ -166,22 +168,17 @@ describe('genuine HTML checkboxes still become tasks', () => {
   });
 });
 
-describe('external source preserves literal escaped markers', () => {
-  it('plain-text paste keeps both escaped markers as ordinary text', () => {
-    const source = '- \\[ \\] Task\n- \\[x\\] Done';
-    const markdown = pasteText(source);
-    expect(markdown).toBe(source);
-    expect(nodeTexts(markdown, 'TaskMarker')).toEqual([]);
+describe('the exporter rule is unchanged for plain text and the default', () => {
+  it('plain text with an exporter-escaped task marker still becomes a task', () => {
+    expect(pasteText('- \\[ \\] Task\n- \\[x\\] Done')).toBe('- [ ] Task\n- [x] Done');
   });
 
-  it('both native text and generated HTML keep intentional escapes', () => {
-    const source = '- \\[ \\] Task';
-    expect(normalizeExternalPaste(source)).toBe(source);
-    expect(normalizeExternalPaste(source, { origin: 'html' })).toBe(source);
+  it('normalizeExternalPaste restores by default and not when asked not to', () => {
+    expect(normalizeExternalPaste('- \\[ \\] Task')).toBe('- [ ] Task');
+    expect(normalizeExternalPaste('- \\[ \\] Task', { restoreEscapedTasks: false })).toBe('- \\[ \\] Task');
   });
 
-  it('native text preserves task spacing and editable blanks', () => {
-    const source = '- [ ]  Task\n\n\n\ntext';
-    expect(normalizeExternalPaste(source)).toBe(source);
+  it('the option does not turn off the other compaction rules', () => {
+    expect(normalizeExternalPaste('- [ ]  Task\n\n\n\ntext', { restoreEscapedTasks: false })).toBe('- [ ] Task\n\ntext');
   });
 });
