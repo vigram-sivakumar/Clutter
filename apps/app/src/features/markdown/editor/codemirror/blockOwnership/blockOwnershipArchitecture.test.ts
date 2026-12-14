@@ -299,9 +299,15 @@ describe('document block ownership layering', () => {
   });
 
   it('uses shared protected list endpoints and existing clipboard owner', () => {
-    for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownListDeletionCommands.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
+    for (const path of ['../enter/markdownListDeletionCommands.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');
     }
+    expect(code('../list/listItemDescendantRange.ts')).toContain('ownedListSourceRange');
+    expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange');
+    expect(code('./sourceLineBoundaries.ts')).toContain('ownedListEndLine(state, item, facts)');
+    expect(code('../indent/markdownIndentAdmission.ts')).toContain('genuineListParent');
+    expect(code('../indent/markdownIndentAdmission.ts')).not.toMatch(/function (genuineListParent|listItemAtMarker)\(/);
+    expect(code('../list/listItemDescendantRange.ts')).not.toContain('function enclosingListItem(');
     expect(code('../paste/externalPaste.ts')).toContain('selectedTextCut(');
     expect(code('../paste/externalPaste.ts')).toContain('planSemanticBlockOperation');
   });

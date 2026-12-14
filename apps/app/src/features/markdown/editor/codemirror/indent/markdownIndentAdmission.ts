@@ -4,20 +4,14 @@ import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
 import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
-import { lineOwnsListIndent } from '../list/listLineOwnership';
-import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
-import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt } from '../blockOwnership/listMarkerSource';
+import { genuineListParent, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 /** Source-only admission shared by explicit indentation and native
  * whitespace reductions. Producers retain their own arithmetic,
  * selection, numbering and transaction lifecycle. No filters here. */
 export type IndentEdit = { from: number; to: number; insert: string };
-
-export function listItemAtMarker(state: EditorState, markerFrom: number): SyntaxNode | null {
-  const marker = listMarkAt(state, markerFrom);
-  return marker?.from === markerFrom ? marker.parent : null;
-}
 
 /** Whether a list item has an item to nest under: an earlier item in its list, or a list directly before its list. */
 function hasItemToNestUnder(state: EditorState, markerFrom: number): boolean {
@@ -162,18 +156,6 @@ export function admitsTarget(target: IndentationTarget, next: EditorState, mappi
     return preservesPairedOwner(target.owner.node, after.node, mapping);
   }
   return true;
-}
-
-/** Actual continuation ownership, not merely CommonMark lazy ancestry.
- * Marker lines can reparent under the source-local list contract; an
- * unedited genuine continuation must keep its own marker owner. */
-function genuineListParent(state: EditorState, line: Line, owner: SyntaxNode): Line | null {
-  for (let node: SyntaxNode | null = owner; node; node = node.parent) {
-    if (node.name !== 'ListItem' || !lineOwnsListIndent(state, node, line)) continue;
-    const marker = listItemMarker(node);
-    if (marker) return state.doc.lineAt(marker.from);
-  }
-  return null;
 }
 
 function ownerKey(node: SyntaxNode): string {

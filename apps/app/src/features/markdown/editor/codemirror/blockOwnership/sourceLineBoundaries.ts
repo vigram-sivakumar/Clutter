@@ -1,9 +1,10 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { syntaxTree } from '@codemirror/language';
-import type { ChangeDesc, EditorState } from '@codemirror/state';
+import type { ChangeDesc, EditorState, Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from './standaloneMediaSource';
-import { lastOwnedListLine } from '../list/listLineOwnership';
+import { lastOwnedListLine, lineOwnsListIndent } from '../list/listLineOwnership';
+import { listItemMarker } from './listMarkerSource';
 
 /** Stable facts for a parsed text/list unit. Physical lines are CM6
  * document lines, never wrapped visual rows. A boundary number refers
@@ -112,4 +113,29 @@ export function ownedListEndLine(state: EditorState, item: SyntaxNode,
   while (owned < last && boundaries.joinedAfter.has(owned)) owned++;
   cached.endpoints.set(key, owned);
   return owned;
+}
+
+/** Actual continuation owner, not merely CommonMark's lazy ancestry.
+ * An intervening ambiguous line may be in the conservative source
+ * extent without belonging to the list's genuine indentation. */
+export function genuineListParent(state: EditorState, line: Line, owner: SyntaxNode): Line | null {
+  for (let node: SyntaxNode | null = owner; node; node = node.parent) {
+    if (node.name !== 'ListItem' || !lineOwnsListIndent(state, node, line)) continue;
+    const marker = listItemMarker(node);
+    if (marker) return state.doc.lineAt(marker.from);
+  }
+  return null;
+}
+
+/** Source extent of this exact parsed item, including its genuine
+ * descendants and protected joins, but not its detached lazy suffix.
+ * Nested item extents can overlap their ancestors: this is a scope
+ * query, not an alternative physical partition or selection model.
+ * The caller supplies an actual ListItem from the current parse. */
+export function ownedListSourceRange(state: EditorState, item: SyntaxNode,
+  facts?: SourceLineBoundaries): { from: number; to: number } {
+  return {
+    from: state.doc.lineAt(item.from).from,
+    to: state.doc.line(ownedListEndLine(state, item, facts)).to,
+  };
 }

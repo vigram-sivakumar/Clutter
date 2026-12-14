@@ -20,8 +20,8 @@ import { isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/
 import { admittedIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
-import { classifyMarkerNode, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { admitsTarget, indentationTarget, listItemAtMarker, mappedIndentLine, preservesAffectedSource,
+import { classifyMarkerNode, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
+import { admitsTarget, indentationTarget, mappedIndentLine, preservesAffectedSource,
   type IndentEdit, type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses

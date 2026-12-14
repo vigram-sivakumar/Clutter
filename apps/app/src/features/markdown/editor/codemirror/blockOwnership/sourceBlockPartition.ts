@@ -6,7 +6,7 @@ export type { CanonicalBlockKind, StructuralSeparatorSide, AtomicSourceBlockKind
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
+import { ownedListSourceRange, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
 
 /** Unknown syntax remains unsupported. An own-property check is
  * essential: parser names must not resolve inherited object members. */
@@ -118,9 +118,9 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
     // continuation/descendants and any protected cross-line syntax.
     // Its detached trailing prose no longer inherits list ownership
     // simply because CommonMark's lazy continuation admits it.
-    const owned = ownedListEndLine(state, node, facts);
-    if (!push({ from: unit.from, to: state.doc.line(owned).to, kind: 'ListItem' })) return false;
-    return appendText(owned + 1, last, facts);
+    const owned = ownedListSourceRange(state, node, facts);
+    if (!push({ ...owned, kind: 'ListItem' })) return false;
+    return appendText(state.doc.lineAt(owned.to).number + 1, last, facts);
   }
   for (let node = root.firstChild; node; node = node.nextSibling) {
     if (isListContainerNode(node.name)) {

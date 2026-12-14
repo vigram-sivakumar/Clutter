@@ -4,7 +4,9 @@ import { EditorState } from '@codemirror/state';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { computeListItemDescendantRange } from './listItemDescendantRange';
-import { semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { genuineListParent, ownedListSourceRange } from '../blockOwnership/sourceLineBoundaries';
 
 function stateFor(doc: string): EditorState {
   const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
@@ -158,5 +160,42 @@ describe('computeListItemDescendantRange — root-cause regression: lazy continu
     const parentLine = state.doc.line(1);
     const fenceCloseLine = state.doc.line(4);
     expect(computeListItemDescendantRange(state, parentLine)).toEqual({ from: parentLine.to, to: fenceCloseLine.to });
+  });
+});
+
+// Nested source scopes are independent queries over the same parser and
+// endpoint used by the root physical partition. They are not additional
+// selectable root ranges until the semantic consumers migrate.
+describe('shared list source scope', () => {
+  it('resolves a child subtree without including its ancestor or next sibling', () => {
+    const state = stateFor('- A\n    - B\n        - C\n    - D\n- E');
+    const root = listItemAtMarker(state, state.doc.line(1).from)!;
+    const child = listItemAtMarker(state, state.doc.line(2).from + 4)!;
+    const grandchild = listItemAtMarker(state, state.doc.line(3).from + 8)!;
+    expect(root).not.toBeNull();
+    expect(child).not.toBeNull();
+    expect(grandchild).not.toBeNull();
+    const outer = ownedListSourceRange(state, root);
+    const inner = ownedListSourceRange(state, child);
+    expect(outer).toEqual({ from: state.doc.line(1).from, to: state.doc.line(4).to });
+    expect(inner).toEqual({ from: state.doc.line(2).from, to: state.doc.line(3).to });
+    expect(ownedListSourceRange(state, grandchild)).toEqual({ from: state.doc.line(3).from, to: state.doc.line(3).to });
+    expect(semanticBlocks(state)?.[0]).toEqual({ ...outer, kind: 'ListItem' });
+    expect(computeListItemDescendantRange(state, state.doc.line(2))).toEqual({ from: state.doc.line(2).to, to: inner.to });
+    expect(listItemAtMarker(state, state.doc.line(2).from + 6)).toBeNull();
+  });
+
+  it('distinguishes a conservative owned prefix from actual continuation ownership', () => {
+    const state = stateFor('- Parent\nLazy text\n    Owned text\nDetached');
+    const item = listItemAtMarker(state, 0)!;
+    const lazy = state.doc.line(2), owned = state.doc.line(3), detached = state.doc.line(4);
+    const scope = ownedListSourceRange(state, item);
+    expect(scope).toEqual({ from: 0, to: owned.to });
+    expect(genuineListParent(state, lazy, syntaxTree(state).resolveInner(lazy.from, 1))).toBeNull();
+    expect(genuineListParent(state, owned, syntaxTree(state).resolveInner(owned.from + 4, 1))?.from).toBe(0);
+    expect(genuineListParent(state, detached, syntaxTree(state).resolveInner(detached.from, 1))).toBeNull();
+    expect(semanticBlocks(state)?.map(({ from, to }) => state.sliceDoc(from, to))).toEqual([
+      state.sliceDoc(scope.from, scope.to), 'Detached',
+    ]);
   });
 });

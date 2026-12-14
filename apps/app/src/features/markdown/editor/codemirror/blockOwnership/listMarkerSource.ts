@@ -258,6 +258,13 @@ export function listMarkAt(state: EditorState, markerFrom: number): SyntaxNode |
 }
 
 
+/** Exact parsed marker occurrence, never an enclosing item at another offset. */
+export function listItemAtMarker(state: EditorState, markerFrom: number): SyntaxNode | null {
+  const marker = listMarkAt(state, markerFrom);
+  return marker?.from === markerFrom ? marker.parent : null;
+}
+
+
 /**
  * The real content-start of a task item — after the `TaskMarker` *and*
  * its own separator whitespace, not merely `marker.nextSibling.from`
