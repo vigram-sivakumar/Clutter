@@ -148,6 +148,21 @@ function serializeRootClipboardText(text: string, state: EditorState): string | 
   return inSemanticBlockMode(state) ? serializeSemanticClipboardText(state) : text;
 }
 
+/** The same text conversion for native input and a source-admitted
+ * plain-text structural replacement. Clipboard equality is transport
+ * compatibility only; destination admission never depends on it. */
+export function normalizeRootClipboardInput(text: string, state: EditorState): string {
+  const context = pasteContextAt(state, state.selection.main.from);
+  const literal = !inSemanticBlockMode(state) && context === 'code';
+  const matchesLastCopy = preservesClipboardText(text);
+  const output = literal || matchesLastCopy ? text : normalizeExternalPaste(text, {
+    recognizeTextGrids: context === null && !inSemanticBlockMode(state),
+  });
+  traceClipboard('editor.input-filter', () => ({ literal, matchesLastCopy,
+    input: describeClipboardText(text), output: describeClipboardText(output), changed: text !== output }));
+  return output;
+}
+
 export function externalPasteNormalization(): Extension {
   return [
     selectedTextCut(serializeRootClipboardText, state => inSemanticBlockMode(state)
@@ -185,16 +200,6 @@ export function externalPasteNormalization(): Extension {
         semantic: inSemanticBlockMode(state), ranges: state.selection.ranges.length }));
       return output;
     }),
-    EditorView.clipboardInputFilter.of((text, state) => {
-      // Preserve the existing literal and internal-equality paths.
-      const literal = !inSemanticBlockMode(state) && pasteContextAt(state, state.selection.main.from) === 'code';
-      const matchesLastCopy = preservesClipboardText(text);
-      const output = literal || matchesLastCopy ? text : normalizeExternalPaste(text, {
-        recognizeTextGrids: pasteContextAt(state, state.selection.main.from) === null && !inSemanticBlockMode(state),
-      });
-      traceClipboard('editor.input-filter', () => ({ literal, matchesLastCopy,
-        input: describeClipboardText(text), output: describeClipboardText(output), changed: text !== output }));
-      return output;
-    }),
+    EditorView.clipboardInputFilter.of(normalizeRootClipboardInput),
   ];
 }

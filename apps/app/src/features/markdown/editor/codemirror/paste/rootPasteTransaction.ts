@@ -1,6 +1,11 @@
 import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection, Transaction, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { syntaxTree, ensureSyntaxTree } from '@codemirror/language';
+import { isAtxHeadingNode, isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { createMarkdownProofState } from '../markdownLanguage';
+import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { matchesBlockIdentity } from '../blockOwnership/logicalBlockSequence';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
@@ -40,12 +45,96 @@ export interface RootPastePlan {
   readonly insertedMedia?: ReadonlySet<string>;
 }
 
+/** A root empty formatted leaf is eligible only if its actual parsed
+ * marker spans account for every non-whitespace byte. Do not infer
+ * empty source from a visually empty widget or strip a marker-looking
+ * string in literal code. Descendants and multiline owners are excluded.
+ */
+function emptyFormattedRoot(state: EditorState, at: RootPastePlan['at']): SemanticBlockRange | null {
+  if (state.readOnly || state.selection.ranges.length !== 1 || inSemanticBlockMode(state) ||
+      at.from !== at.to || !state.selection.main.empty || state.selection.main.head !== at.from) return null;
+  const line = state.doc.lineAt(at.from);
+  if (!line.text.trim() || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
+  const unit = sourceBoundaryRoles(state)?.selectable.find(block => block.from === line.from && block.to === line.to);
+  if (!unit || intersectsSemanticFold(state, unit.from, unit.to) ||
+      !(unit.kind === 'ListItem' || unit.kind === 'Blockquote' || isAtxHeadingNode(unit.kind))) return null;
+  const marks: { from: number; to: number; name: string }[] = [];
+  syntaxTree(state).iterate({ from: unit.from, to: unit.to, enter(node) {
+    if (node.from >= unit.from && node.to <= unit.to &&
+        ['ListMark', 'EmojiListMark', 'TaskMarker', 'QuoteMark', 'HeaderMark'].includes(node.name)) {
+      marks.push({ from: node.from, to: node.to, name: node.name });
+    }
+  } });
+  const allowed = unit.kind === 'ListItem'
+    ? (marks.length === 1 || (marks.length === 2 && marks[1]!.name === 'TaskMarker')) &&
+      ['ListMark', 'EmojiListMark'].includes(marks[0]?.name ?? '')
+    : marks.length === 1 && marks[0]!.name === (unit.kind === 'Blockquote' ? 'QuoteMark' : 'HeaderMark');
+  if (!allowed || at.from < marks[marks.length - 1]!.to) return null;
+  let cursor = unit.from;
+  for (const mark of marks) {
+    if (mark.from < cursor || state.sliceDoc(cursor, mark.from).trim()) return null;
+    cursor = mark.to;
+  }
+  return state.sliceDoc(cursor, unit.to).trim() ? null : unit;
+}
+
+/** A narrow extension of the existing root paste transaction. Undefined
+ * means ordinary paste still owns the input; null means the structural
+ * replacement was applicable but refused, never fall through to a
+ * second writer. Only complete recognized formatted payloads participate
+ * at this checkpoint; literal code, grids, files and nested destinations
+ * keep their existing routes. The original caret remains native.
+ */
+export function planEmptyFormattedPaste(state: EditorState, at: RootPastePlan['at'],
+  source: string | (() => string)): Transaction | null | undefined {
+  const empty = emptyFormattedRoot(state, at);
+  if (!empty) return undefined;
+  // Native conversion can be deferred until the destination is
+  // eligible, rather than doing it twice for every ordinary paste.
+  const insert = typeof source === 'string' ? source : source();
+  if (!insert.trim()) return undefined;
+  const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert }));
+  const incoming = payload && sourceBoundaryRoles(payload)?.editable;
+  if (!payload || !incoming?.length) return undefined;
+  const first = incoming[0]!;
+  if (!(first.kind === 'ListItem' || first.kind === 'Blockquote' || isHeadingNode(first.kind))) return undefined;
+  // Use the same insertion normalization, filter order and history as
+  // the existing rich/native structural producers. No alternate write.
+  const tr = planRootPaste(state, { at: empty, insert, block: false });
+  if (!tr || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
+  const previous = sourceBoundaryRoles(state)?.editable;
+  const next = sourceBoundaryRoles(tr.state)?.editable;
+  if (!previous || !next) return null;
+  const index = previous.indexOf(empty);
+  if (index < 0 || next.length !== previous.length - 1 + incoming.length) return null;
+  // Verify all independent occurrences in order; existing actual
+  // ordered-list marker normalization is the only identity exception.
+  // Exact mapped neighbouring positions forbid replacement by an
+  // equal-looking occurrence elsewhere in the document.
+  for (let i = 0; i < previous.length; i++) {
+    if (i === index) continue;
+    const old = previous[i]!;
+    const actual = next[i < index ? i : i + incoming.length - 1]!;
+    if (!matchesBlockIdentity(state, old, tr.state, actual) ||
+        tr.changes.mapPos(old.from, 1) !== actual.from ||
+        tr.changes.mapPos(old.to, old.from === old.to ? 1 : -1) !== actual.to) return null;
+  }
+  for (let i = 0; i < incoming.length; i++) {
+    if (!matchesBlockIdentity(payload, incoming[i]!, tr.state, next[index + i]!)) return null;
+  }
+  return tr;
+}
+
 /** Custom clipboard producers use the existing filtered root transaction.
  * Native clipboard text stays with CM6. Never dispatch a scratch state. */
 export function planRootPaste(state: EditorState, plan: RootPastePlan): Transaction | null {
   const { at, insert } = plan;
   if (!insert || state.readOnly || state.selection.ranges.length !== 1 ||
       at.from < 0 || at.to > state.doc.length || at.to < at.from) return null;
+  if (plan.block && !plan.insertedMedia?.size) {
+    const replacement = planEmptyFormattedPaste(state, at, insert);
+    if (replacement !== undefined) return replacement;
+  }
   const semantic = inSemanticBlockMode(state);
   if (semantic && (at.from !== state.selection.main.from || at.to !== state.selection.main.to ||
       intersectsSemanticFold(state, at.from, at.to))) return null;

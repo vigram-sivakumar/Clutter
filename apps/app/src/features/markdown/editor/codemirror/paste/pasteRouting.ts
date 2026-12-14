@@ -4,9 +4,11 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { reportClipboardRejection } from './clipboardFeedback';
 import { classifyPaste } from './pasteClassification';
-import { insertRichMarkdown, insertRootPaste } from './rootPasteTransaction';
+import { insertRichMarkdown, insertRootPaste, planEmptyFormattedPaste } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { assetPasteLifetime } from './assetPasteLifetime';
+import { normalizeRootClipboardInput } from './externalPaste';
+import { dispatchClipboardTransaction } from './clipboardTransaction';
 
 /** The root document owns ordinary paste. Table cell and range events
  * are consumed by the engine's projection before they reach this handler.
@@ -84,8 +86,22 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           }
           handled = true;
           break;
-        case 'default':
+        case 'default': {
+          // The representation policy has already admitted native
+          // text. Only an exact empty formatted destination can claim
+          // it here; ordinary native text, URL and table routes remain.
+          if (result.reason !== 'native-text' || view.composing) break;
+          const { from, to } = view.state.selection.main;
+          if (from !== to || !view.state.doc.lineAt(from).text.trim()) break;
+          const proposal = planEmptyFormattedPaste(view.state, { from, to },
+            () => normalizeRootClipboardInput(data.getData('text/plain'), view.state));
+          if (proposal === undefined) break;
+          const accepted = !!proposal && dispatchClipboardTransaction(view, proposal);
+          if (!accepted) assets?.onSelectionBlocked?.();
+          traceClipboard('root.emptyFormattedPaste', () => ({ accepted }));
+          handled = true;
           break;
+        }
       }
       if (handled) event.preventDefault();
       traceClipboard('root.route', () => ({ strategy: result.strategy, outcome: handled ? 'consumed' : 'native-fallback' }));
