@@ -115,6 +115,40 @@ describe('native reduction final transaction admission', () => {
   });
 });
 
+describe('completed grammar-only proof revision', () => {
+  it('publishes a complete scratch tree and admits local indentation in a long note', () => {
+    const source = 'Parent\nChild\n\n' + Array.from({ length: 250 },
+      (_, i) => 'Unchanged paragraph ' + i + ' with **formatted** text.').join('\n\n');
+    const cursor = 'Parent\nChild'.length;
+    const initial = nativeReductionState(source, cursor);
+    expect(ensureSyntaxTree(initial, initial.doc.length, 5000)).not.toBeNull();
+    const old = initial.update({ filter: false }).state;
+    expect(syntaxTree(old).length).toBe(source.length);
+    const changes = old.changes({ from: 'Parent\n'.length, insert: '    ' });
+    const expected = changes.apply(old.doc).toString();
+    const proof = languageProof.createMarkdownProofState(old, changes);
+    expect(proof).not.toBeNull();
+    expect(proof!.doc.toString()).toBe(expected);
+    expect(syntaxTree(proof!).length).toBe(expected.length);
+    expect(syntaxTreeAvailable(proof!, expected.length)).toBe(true);
+    expect(sourceBoundaryRoles(proof!)).not.toBeNull();
+
+    let after = old;
+    expect(markdownIndentMore({ state: old, dispatch: tr => { after = tr.state; } })).toBe(true);
+    expect(after.doc.toString()).toBe(expected);
+    expect(after.selection.main.head).toBe(cursor + 4);
+    expect(undoDepth(after)).toBe(1);
+    let reversed = after;
+    expect(undo({ state: after, dispatch: tr => { reversed = tr.state; } })).toBe(true);
+    expect(reversed.doc.toString()).toBe(source);
+    expect(reversed.selection.eq(old.selection)).toBe(true);
+    let redone = reversed;
+    expect(redo({ state: reversed, dispatch: tr => { redone = tr.state; } })).toBe(true);
+    expect(redone.doc.toString()).toBe(expected);
+    expect(redone.selection.eq(after.selection)).toBe(true);
+  });
+});
+
 /** Opt-in state/transaction diagnostic, following markerDecorationPerf's
  * report pattern. No wall-clock assertions: local hardware, JIT and CI
  * load differ. Use real command/filter owners, not mock parse results.

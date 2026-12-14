@@ -1,5 +1,5 @@
 import { markdown } from '@codemirror/lang-markdown';
-import { ensureSyntaxTree, language } from '@codemirror/language';
+import { ensureSyntaxTree, language, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState, type ChangeSet, type EditorSelection, type Extension } from '@codemirror/state';
 
 import { fencedCodeLanguageDescriptions } from './fencedCode/fencedCodeLanguages';
@@ -96,5 +96,13 @@ export function createMarkdownProofState(state: EditorState, changes: ChangeSet,
   if (!active) return null;
   const proof = EditorState.create({ doc: changes.apply(state.doc), selection: options.selection,
     extensions: [active.extension, options.extensions ?? []] });
-  return ensureSyntaxTree(proof, proof.doc.length, 5000) ? proof : null;
+  const complete = ensureSyntaxTree(proof, proof.doc.length, 5000);
+  if (!complete || complete.length !== proof.doc.length) return null;
+  // ensureSyntaxTree advances CM6's mutable parse context, not the
+  // immutable language field read by syntaxTree. Publish the completed
+  // tree on this disposable state using the same empty-update mechanism
+  // as CM6 forceParsing. No editor dispatch, filters or history.
+  const published = syntaxTree(proof) === complete ? proof : proof.update({ filter: false }).state;
+  return syntaxTreeAvailable(published, published.doc.length) &&
+    syntaxTree(published).length === published.doc.length ? published : null;
 }
