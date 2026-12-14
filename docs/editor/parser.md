@@ -2,7 +2,7 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
 
-Markdown is the single document source. CodeMirror 6 transactions own document history, including table edits ([ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md)). See [document lifecycle](../architecture/document-lifecycle.md).
+The [Markdown structure and integrity contract](markdown-structure-and-integrity.md) governs whitespace, logical source ownership and structural editing. Markdown is the single document source. CodeMirror 6 transactions own document history, including table edits ([ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md)). See [document lifecycle](../architecture/document-lifecycle.md).
 
 The editor's [markdownLanguage.ts](../../apps/app/src/features/markdown/editor/codemirror/markdownLanguage.ts) consumes [markdownGrammarExtensions.ts](../../apps/app/src/core/vault/ingest/grammar/markdownGrammarExtensions.ts). The shared configuration includes Autolink, Strikethrough, TaskList, Table, WikiLink, Embed, Tag, Date, task completion metadata, highlight, image destination handling, bare domains, custom rules/quotes and list/paragraph boundary handling. Persisted/ingest consumers use the emoji-list-enabled grammar; the editor preference can select the variant without that extension. Do not introduce another persisted grammar or preference-dependent indexing.
 

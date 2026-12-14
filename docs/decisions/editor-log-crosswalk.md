@@ -85,3 +85,7 @@ All top-level sections of the pinned [original editor log](https://github.com/vi
 | 77 | 1292–1297 | Fold UX — headings, fenced code and note embeds only (2026-11-28) | editor/keyboard-and-folding.md; editor/parser.md | Later accepted behavior; embedded clauses and test mapping pending |
 
 All 77 top-level sections mapped; this is section-level routing, not completed clause audit.
+
+### Current structural contract routing (2026-12-14)
+
+The later owner-approved [Markdown structure and integrity contract](../editor/markdown-structure-and-integrity.md) governs the whitespace/indent/dedent, source ownership and gap integrity portions of the earlier editor/list ODRs, including section 73's unrestricted Tab conversion clause. The historical crosswalk above remains a routing register; standard grammar, visual spacing and unrelated approved contracts retain their authority. See the contract's migration and open-decision sections rather than revive an older rule.

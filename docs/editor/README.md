@@ -2,6 +2,7 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
 
+- [Markdown structure and integrity — authoritative contract](markdown-structure-and-integrity.md) — owner-approved current whitespace, indentation, transition and separator rules; implementation migration pending.
 - [Parser and source ownership](parser.md)
 - [Adding a Markdown block — integration guide](adding-markdown-block.md)
 - [Deferred Markdown features and editor UX backlog](deferred-markdown-features.md)
@@ -19,7 +20,7 @@
 - [Media widgets and note embeds](media-widgets.md)
 - [Editor session and history](session-and-history.md)
 
-Binding records retain their applicable authority: [editor decision log](../decisions/editor-decision-log.md), accepted [DOM structure agreement](dom-geometry.md), [list-item contract](list-item-contract.md) and [table selection/clipboard contract](table-selection-and-clipboard.md), subject to later accepted amendments. The [historical feature matrix](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-feature-matrix.md) and [closed table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) are historical evidence, not new implementation authority. Earlier entries may be superseded by later decisions; preserve their evidence.
+For structural editing and whitespace, the [unified contract](markdown-structure-and-integrity.md) governs conflicting older clauses. Binding records otherwise retain their applicable authority: [editor decision log](../decisions/editor-decision-log.md), accepted [DOM structure agreement](dom-geometry.md), [list-item contract](list-item-contract.md) and [table selection/clipboard contract](table-selection-and-clipboard.md), subject to later accepted amendments. The [historical feature matrix](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-feature-matrix.md) and [closed table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) are historical evidence, not new implementation authority. Earlier entries may be superseded by later decisions; preserve their evidence.
 
 First-pass contracts span these editor areas; full clause-level, consumer, native and regression evidence reconciliation remains outstanding.
 

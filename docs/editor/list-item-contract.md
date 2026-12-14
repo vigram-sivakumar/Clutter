@@ -2,7 +2,9 @@
 
 > **Relocated decision record, with later amendments.** [Original context](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/list-item-architecture-odr.md) · [Exact archive](../archive/legacy/list-item-architecture-odr.md). The complete original clauses, examples, rejected alternatives and verification history are retained below. Read [keyboard and folding](keyboard-and-folding.md) first for later four-space indentation, parser-backed admission, standard indented code, list-fold retirement, task-list and hard-break amendments. Read [DOM geometry](dom-geometry.md) and [inline preview](inline-preview.md) for later presentation decisions. The accepted clauses remain binding to the extent not superseded by later approved decisions; old wiring, test counts, open issues, pre-implementation plans and dated status statements are not a current implementation inventory. This relocation does not independently settle unresolved product questions or certify the exact candidate. Update the current owning contract when changing an accepted rule; do not revive a historical experiment.
 
-**Status: living source-of-truth document.** This is not a snapshot of one
+**Scope precedence (2026-12-14):** the [Markdown structure and integrity contract](markdown-structure-and-integrity.md) now governs all whitespace, indentation/dedentation, structural transitions and reserved gaps, including lists. The older uniform/no-construct-awareness and intentional Tab-to-code rules below are historical, not current instructions. List-specific marker, numbering, interaction and other unsuperseded clauses remain binding.
+
+**Historical status: living source-of-truth document.** This is not a snapshot of one
 session — it is the authoritative reference for bullet- and ordered-list-
 item behavior in Clutter's Markdown editor, and the required starting
 point for task-list work. When a future change alters any shared rule
@@ -1905,7 +1907,7 @@ still the wrong direction. §16's ordered-list _numbering_ investigation
 is entirely unaffected by this reversion — it was already, and remains,
 a separate, still-undecided question with no implementation.
 
-### Final decision: uniform per-line indentation, no construct awareness (the active contract — reconfirmed 2026-08-30 after §18.16's reversion, for list and non-list lines alike)
+### Historical decision: uniform per-line indentation, no construct awareness (superseded by the 2026-12-14 unified structural contract; originally reconfirmed 2026-08-30 after §18.16's reversion)
 
 **Current, shipped behavior** (`markdownIndentKeymap.ts`, commit
 `20ff06a5` "simplify Tab/Shift-Tab to uniform per-line indent with a

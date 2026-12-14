@@ -1244,6 +1244,8 @@ Both are app-wide localStorage preferences with a change notification (the Show 
 
 ## Indented code is standard CommonMark again; the `IndentedCode` removal is reverted (2026-11-03)
 
+> **Later amendment (2026-12-14):** clause 2's unrestricted Tab conversion, including first-list-item conversion to code, is superseded by the [Markdown structure and integrity contract](../editor/markdown-structure-and-integrity.md). Standard indented-code grammar and unsuperseded editing/presentation clauses remain binding.
+
 **Supersedes** the 2026-08-28 editor-indentation-ceiling decision to remove `IndentedCode` from the shared grammar (`{ remove: ['IndentedCode'] }`), made so Tab-indented text never became code. Clutter now reads indentation the way other Markdown tools do.
 
 **Decision (Locked).**
@@ -1349,3 +1351,7 @@ Retire the custom parser (including its dependency on private Lezer internals), 
 ## Configurable editable root boundary merge — owner-approved amendment (2026-12-11)
 
 The owner approved the merge alternative demonstrated for Backspace at the beginning of a plain paragraph immediately below an editable root quote. Append its text to the end of the quote's final direct paragraph, placing the caret at the join without inserting a character. Remove the obsolete intervening structural separator and reconcile any new outgoing boundary using the existing gap policy. Preserve every untouched editable blank and other block. This supersedes the 2026-12-10 prohibition on backward merging for this proven compatible text pair. The owner subsequently approved the same merge policy for a sole terminal empty writing line after a compatible editable owner: remove that line and any obsolete hidden separator, returning the caret to the preceding paragraph. Additional trailing editable blanks must be removable one at a time from EOF, leaving the caret on the previous editable blank. Forward Delete remains protected; atomic terminal writing destinations, protect-mode or incompatible destinations, explicit quote-line unformatting, nested/list/code/atomic contexts and read-only guards remain unchanged. An unsupported or unproven pair is refused, not silently merged through native fallback. No new parser, keymap, history, rendering or persistence owner. Policy is declared independently from structural separator requirements; disabling the merge policy restores protection. Implementation and acceptance evidence are tracked on the isolated candidate, not asserted here.
+
+## Unified Markdown structure and integrity — owner-approved 2026-12-14
+
+The [Markdown structure and integrity contract](../editor/markdown-structure-and-integrity.md) is the sole current authority for whitespace, indentation/dedentation admission, canonical ownership, compatible transitions and structural separator integrity. It consolidates the 10–14 December amendments and supersedes contradictory older unrestricted Tab/Shift-Tab and gap rules within its scope. Retain standard Markdown, all unsuperseded specialised contracts, one root history and the existing source/persistence authorities. Open questions in the contract require further evidence and owner disposition, not silent behaviour changes. Implementation migration and final verification are pending; no acceptance is recorded by this documentation decision.

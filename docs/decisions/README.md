@@ -6,6 +6,7 @@
 - [Editor and operational decision inventory](odr-register.md): ODRs, later amendments and historical disposition.
 - [Reference autocomplete decision](reference-autocomplete.md): accepted shared discovery, grouped layout and standard icon slot; corrected candidate regression and owner-reported manual acceptance passed; promotion pending.
 - [Embed block boundaries](embed-block-boundaries.md): owner-approved UX direction; implementation candidate pending regression and native acceptance.
+- [Markdown structure and integrity](../editor/markdown-structure-and-integrity.md): owner-approved current structural editing contract; supersedes conflicting older whitespace/indentation clauses, migration and verification pending.
 - [Binding editor decision log](editor-decision-log.md): full relocated record; accepted clauses govern subject to later amendments.
 - [Editor decision log section crosswalk](editor-log-crosswalk.md): migration routing, not a new decision.
 - [Historical archive](../archive/README.md): original snapshots and provenance.

@@ -2,7 +2,9 @@
 
 Date: 2026-12-10. Baseline: d4b7a2bdd00319f92d2ae3cbbd4d3b80747f6c29 (main). Dedicated branch: testing/structural-block-boundaries. Image embed refinements remain separate.
 
-## Agreed contract
+**Current authority (2026-12-14):** see [Markdown structure and integrity](markdown-structure-and-integrity.md) for the unified binding rules and migration status. This ledger preserves implementation and acceptance history; its older clauses do not override the consolidated contract.
+
+## Agreed contract (historical baseline)
 
 Markdown remains the sole source. An independent table requires valid source boundaries; an editor-managed separator between content blocks is not an additional editable paragraph. Leading/trailing intentional empty lines remain visible, including Enter from the page title above a first table. Extra blanks remain editable. Preserve external Markdown exactly on read; no custom grammar, hidden characters, provenance database or synthetic document. Derive one separator from the current parse and neighbours, never from whether it was inserted by a command. Do not conceal a blank unless the agreed deterministic rule classifies it as structural.
 
