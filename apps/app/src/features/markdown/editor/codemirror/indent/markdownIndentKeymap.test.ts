@@ -673,11 +673,13 @@ describe('markdownIndentKeymap', () => {
         view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr => {
           if (!tr.isUserEvent('input.indent')) return tr;
           const range = tr.newSelection.main;
+          // Replace the event rather than append a second annotation:
+          // CM6's first annotation of a given type wins.
+          if (kind === 'intent') return { changes: tr.changes, selection: tr.newSelection, userEvent: 'input.type' };
           return [tr, {
             ...(kind === 'caret' ? { selection: EditorSelection.single(0) } :
               kind === 'direction' ? { selection: EditorSelection.single(range.head, range.anchor) } :
-              kind === 'history' ? { annotations: Transaction.addToHistory.of(false) } :
-              { userEvent: 'input.type' }),
+              { annotations: Transaction.addToHistory.of(false) }),
             sequential: true,
           }];
         })]) });
@@ -696,7 +698,7 @@ describe('markdownIndentKeymap', () => {
       expect(tab(view)).toBe(true);
       expect(view.state.doc.toString()).toBe('Parent\n    Child');
       expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
-      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('    Child');
+      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Child');
       const after = view.state.selection;
       expect(pressUndo(view)).toBe(true);
       expect(view.state.selection.eq(before)).toBe(true);

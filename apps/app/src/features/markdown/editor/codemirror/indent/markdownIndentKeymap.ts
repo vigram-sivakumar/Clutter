@@ -515,13 +515,13 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (!repair || tr.annotation(Transaction.userEvent) !== (inSemanticBlockMode(state) ? userEvent + '.block' : userEvent) ||
       tr.annotation(Transaction.addToHistory) === false) return;
   if (!inSemanticBlockMode(state)) {
-    // An implicit native dedent maps through the complete transaction.
-    // Explicit growth/reindent maps first with its existing forward
-    // affinity, then through the proven sequential gap repair.
-    const explicit = direction !== -1;
-    const mapped = explicit
-      ? state.selection.map(changeSet, 1).map(repair)
-      : state.selection.map(tr.changes);
+    // Match the existing producer and structural-exit filter's
+    // selection mapping, including its explicit forward-affinity
+    // handoff. Subsequent normalization maps that selection normally.
+    const explicit = direction !== -1 || repair.transition !== undefined;
+    let mapped = direction === -1 ? state.selection.map(changeSet) : state.selection.map(changeSet, 1);
+    if (repair.transition) mapped = mapped.map(repair.transition, 1);
+    mapped = explicit ? mapped.map(repair.normalization) : state.selection.map(tr.changes);
     const expected = snapRootSelection(tr.state, mapped, explicit);
     // Preserve the existing endpoint owner, not an arbitrary later
     // selection rewrite. An isolated grammar-only editor need not

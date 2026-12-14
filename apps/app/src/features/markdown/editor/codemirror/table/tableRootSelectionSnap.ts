@@ -174,49 +174,49 @@ export function tableRootSelectionSnap(): Extension {
 /** Shared synchronous root endpoint projection. Command admission can
  * prove its intended selection using exactly the final filter's rules,
  * without running transaction filters again or changing focus/history. */
-export function snapRootSelection(state: import('@codemirror/state').EditorState, selection: EditorSelection,
+export function snapRootSelection(state: EditorState, selection: EditorSelection,
   explicit: boolean, pointer = false): EditorSelection {
-    if (!explicit && !selection.ranges.some(range =>
-      /^[ \t]*$/.test(state.doc.lineAt(range.anchor).text) ||
-      /^[ \t]*$/.test(state.doc.lineAt(range.head).text))) return selection;
-    const ranges = selection.ranges.map(range => {
-      let anchor = range.anchor, head = range.head;
-      if (range.empty) {
-        if (explicit) {
-          const table = pointer ? tableAtCaret(state, head) : null;
-          if (table) {
-            const before = adjacentNonStructuralLineEdge(state, table.from, -1);
-            const after = adjacentNonStructuralLineEdge(state, table.to, 1);
-            const preferred = head >= table.to ? [after, before] : [before, after];
-            const target = preferred.find(pos => pos !== null && !tableAtCaret(state, pos));
-            head = target ?? snapPosition(state, head, true);
-          } else head = snapPosition(state, head, true);
-        }
-        head = snapStructuralSeparatorPosition(state, head);
-        return head === range.head ? range :
-          EditorSelection.cursor(head, range.assoc, range.bidiLevel ?? undefined, range.goalColumn);
-      }
-      if (pointer) {
-        const lower = tableAtCaret(state, range.from);
-        const upper = tableAtCaret(state, range.to);
-        const from = lower && range.from > lower.from && range.from < lower.to ? lower.from : range.from;
-        const to = upper && range.to > upper.from && range.to < upper.to ? upper.to : range.to;
-        [anchor, head] = range.anchor > range.head ? [to, from] : [from, to];
-      }
+  if (!explicit && !selection.ranges.some(range =>
+    /^[ \t]*$/.test(state.doc.lineAt(range.anchor).text) ||
+    /^[ \t]*$/.test(state.doc.lineAt(range.head).text))) return selection;
+  const ranges = selection.ranges.map(range => {
+    let anchor = range.anchor, head = range.head;
+    if (range.empty) {
       if (explicit) {
-        anchor = snapPosition(state, anchor, false);
-        head = snapPosition(state, head, false);
+        const table = pointer ? tableAtCaret(state, head) : null;
+        if (table) {
+          const before = adjacentNonStructuralLineEdge(state, table.from, -1);
+          const after = adjacentNonStructuralLineEdge(state, table.to, 1);
+          const preferred = head >= table.to ? [after, before] : [before, after];
+          const target = preferred.find(pos => pos !== null && !tableAtCaret(state, pos));
+          head = target ?? snapPosition(state, head, true);
+        } else head = snapPosition(state, head, true);
       }
-      // Keep direction and selected bytes. Nonempty ranges may use
-      // exact table boundaries without drawing a caret there.
-      const forward = range.anchor < range.head;
-      anchor = snapStructuralSeparatorPosition(state, anchor, forward ? -1 : 1);
-      head = snapStructuralSeparatorPosition(state, head, forward ? 1 : -1);
-      if (anchor === range.anchor && head === range.head) return range;
-      return EditorSelection.range(anchor, head, range.goalColumn, range.bidiLevel ?? undefined);
-    });
-    return ranges.every((range, index) => range === selection.ranges[index])
-      ? selection : EditorSelection.create(ranges, selection.mainIndex);
+      head = snapStructuralSeparatorPosition(state, head);
+      return head === range.head ? range :
+        EditorSelection.cursor(head, range.assoc, range.bidiLevel ?? undefined, range.goalColumn);
+    }
+    if (pointer) {
+      const lower = tableAtCaret(state, range.from);
+      const upper = tableAtCaret(state, range.to);
+      const from = lower && range.from > lower.from && range.from < lower.to ? lower.from : range.from;
+      const to = upper && range.to > upper.from && range.to < upper.to ? upper.to : range.to;
+      [anchor, head] = range.anchor > range.head ? [to, from] : [from, to];
+    }
+    if (explicit) {
+      anchor = snapPosition(state, anchor, false);
+      head = snapPosition(state, head, false);
+    }
+    // Keep direction and selected bytes. Nonempty ranges may use
+    // exact table boundaries without drawing a caret there.
+    const forward = range.anchor < range.head;
+    anchor = snapStructuralSeparatorPosition(state, anchor, forward ? -1 : 1);
+    head = snapStructuralSeparatorPosition(state, head, forward ? 1 : -1);
+    if (anchor === range.anchor && head === range.head) return range;
+    return EditorSelection.range(anchor, head, range.goalColumn, range.bidiLevel ?? undefined);
+  });
+  return ranges.every((range, index) => range === selection.ranges[index])
+    ? selection : EditorSelection.create(ranges, selection.mainIndex);
 }
 
 /**

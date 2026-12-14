@@ -33,9 +33,10 @@ export function planStructuralNormalization(state: EditorState, changed: ChangeS
  * The caller still proves all physical content, protected syntax,
  * selection and final canonical roles; this is not mutation admission.
  */
-export function admittedIndentationStructuralRepair(old: EditorState, planned: ChangeSet, actual: ChangeSet): ChangeSet | null {
+export function admittedIndentationStructuralRepair(old: EditorState, planned: ChangeSet, actual: ChangeSet):
+  { transition: ChangeSet | undefined; normalization: ChangeSet } | null {
   const equal = (a: ChangeSet, b: ChangeSet) => JSON.stringify(a.toJSON()) === JSON.stringify(b.toJSON());
-  if (equal(planned, actual)) return ChangeSet.empty(planned.newLength);
+  if (equal(planned, actual)) return { transition: undefined, normalization: ChangeSet.empty(planned.newLength) };
   const provisional = old.update({ changes: planned, filter: false }).state;
   const transition = planStructuralTypeTransition(old, planned, provisional, { inferIndentedCode: false });
   if (transition === null) return null;
@@ -44,7 +45,7 @@ export function admittedIndentationStructuralRepair(old: EditorState, planned: C
     ? provisional.update({ changes: transition, filter: false }).state : provisional;
   const normalized = planStructuralNormalization(repaired, composed);
   return equal(composed.compose(normalized), actual)
-    ? (transition ?? ChangeSet.empty(planned.newLength)).compose(normalized) : null;
+    ? { transition, normalization: normalized } : null;
 }
 
 /** Explicit insertion producers need final positions before constructing
