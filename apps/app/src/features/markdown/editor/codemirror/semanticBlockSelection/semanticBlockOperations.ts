@@ -7,7 +7,7 @@ import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
-import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { matchesBlockIdentity, matchesBlockSequence, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
@@ -136,6 +136,49 @@ export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   return tr;
 }
 
+/** Shared delete/duplicate occurrence planning. Root commands retain their
+ * existing whole-document logical route; an independent nested selection
+ * is bounded by proven adjacent siblings under the same actual parent.
+ * Include surviving neighbours in the region so gap reconstruction sees
+ * both sides of a changed boundary. A cross-parent batch needs composed
+ * admission, not a guessed widened region. No selection or history writes. */
+export function planSelectedBlockSequence(state: EditorState, operation: SemanticBlockOperation,
+  selected: readonly SemanticBlockRange[]) {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles || !selected.length) return null;
+  const members = new Set(selected);
+  const rootMembers = new Set(roles.selectable);
+  let region: readonly SemanticBlockRange[] | undefined;
+  if (!selected.every(unit => rootMembers.has(unit))) {
+    const scopes = sourceBlockScopes(state);
+    const first = sourceScopeAt(state, selected[0]!.from);
+    if (!scopes || !first?.parent || first.range !== selected[0]) return null;
+    const siblings = scopes.filter(scope => scope.parent === first.parent).map(scope => scope.range);
+    const indices = siblings.flatMap((unit, i) => members.has(unit) ? [i] : []);
+    if (indices.length !== members.size) return null;
+    let start = indices[0]!, end = indices[indices.length - 1]! + 1;
+    for (let i = start + 1; i < end; i++) {
+      if (!sourceUnitsAdjacent(state, siblings[i - 1]!, siblings[i]!)) return null;
+    }
+    while (start > 0 && sourceUnitsAdjacent(state, siblings[start - 1]!, siblings[start]!)) start--;
+    while (end < siblings.length && sourceUnitsAdjacent(state, siblings[end - 1]!, siblings[end]!)) end++;
+    region = siblings.slice(start, end);
+  }
+  const records = (region ?? roles.editable).map(unit => ({ unit, selected: members.has(unit), copy: false }));
+  const runs = contiguousMemberRuns(records, record => record.selected);
+  const desired = [...records];
+  if (operation === 'delete') {
+    desired.splice(0, desired.length, ...records.filter(record => !record.selected));
+  } else {
+    for (const { start, end } of [...runs].reverse()) {
+      const copies = records.slice(start, end).map(record => ({ ...record, copy: true }));
+      desired.splice(end, 0, ...copies);
+    }
+  }
+  const plan = planLogicalBlockSequence(state, desired.map(record => record.unit), region);
+  return plan?.change ? { plan, desired, region } : null;
+}
+
 /** Table-boundary mutations use the shared logical sequence planner.
  * Selection members now exclude derived structural separators but
  * their native source ranges retain any interior separator bytes.
@@ -148,23 +191,10 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (!roles || !roles.raw.some(unit => requiresStructuralSeparator(unit.kind))) return undefined;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
-  const members = new Set(selected);
-  if (!members.size) return null;
-  const records = roles.editable.map(unit => ({ unit, selected: members.has(unit), copy: false }));
-  const runs = contiguousMemberRuns(records, record => record.selected);
-  const desired = [...records];
-  if (operation === 'delete') {
-    desired.splice(0, desired.length, ...records.filter(record => !record.selected));
-  } else {
-    for (const { start, end } of [...runs].reverse()) {
-      const copies = records.slice(start, end).map(record => ({ ...record, copy: true }));
-      desired.splice(end, 0, ...copies);
-    }
-  }
-
-  const plan = planLogicalBlockSequence(state, desired.map(record => record.unit));
-  if (!plan?.change) return null;
-  const change = plan.change;
+  const planned = planSelectedBlockSequence(state, operation, selected);
+  if (!planned) return null;
+  const { plan, desired } = planned;
+  const change = plan.change!;
   const touchesBoundary = roles.raw.some(unit =>
     (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
   if (!touchesBoundary) return undefined;
@@ -187,7 +217,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let mainIndex = 0;
   const oldMain = state.selection.main;
-  const isIntended = (record: typeof records[number]) => selecting && record.selected && record.copy;
+  const isIntended = (record: typeof desired[number]) => selecting && record.selected && record.copy;
   for (const { start, end } of contiguousMemberRuns(desired, isIntended)) {
     for (let i = start; i < end; i++) intendedIndices.push(i);
     const from = plan.placements[start]!.from;

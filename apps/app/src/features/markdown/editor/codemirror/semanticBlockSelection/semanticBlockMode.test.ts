@@ -8,8 +8,10 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSemanticBlockOperation } from './semanticBlockOperations';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSemanticBlockOperation } from './semanticBlockOperations';
+import { sourceBlockScopes, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { provesNestedLogicalSequence } from '../blockOwnership/logicalBlockSequence';
+import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 function parsed(doc: string) {
@@ -132,6 +134,59 @@ describe('canonical member runs', () => {
     const first = { text: 'Same' }, second = { text: 'Same' };
     expect(contiguousMemberRuns([first, second, first], value => value === first))
       .toEqual([{ start: 0, end: 1 }, { start: 2, end: 3 }]);
+  });
+});
+
+describe('shared selected sequence planning for actual hierarchy', () => {
+  function selectChild(state: EditorState, line: number) {
+    const from = state.doc.line(line).from;
+    const selection = semanticBlockSpan(state, from, from, 'hierarchical')!;
+    return selectedSemanticBlocks(state, selection, 'hierarchical')!;
+  }
+
+  it.each([
+    ['delete', '- A\n    - D\n- E', []],
+    ['duplicate', '- A\n    - B\n        - C\n    - B\n        - C\n    - D\n- E', ['    - B\n        - C']],
+  ] as const)('plans nested %s through the same selected occurrence owner', (operation, expected, copies) => {
+    const state = parsed('- A\n    - B\n        - C\n    - D\n- E');
+    const selected = selectChild(state, 2);
+    expect(selected).toHaveLength(1);
+    const result = planSelectedBlockSequence(state, operation, selected)!;
+    expect(result).not.toBeNull();
+    expect(result.region?.map(unit => state.sliceDoc(unit.from, unit.to))).toEqual(['    - B\n        - C', '    - D']);
+    const next = parsed(state.changes(result.plan.change!).apply(state.doc).toString());
+    expect(next.doc.toString()).toBe(expected);
+    expect(provesNestedLogicalSequence(state, next, result.region!, result.plan)).toBe(true);
+    expect(result.plan.placements.filter((_, index) => result.desired[index]!.copy)
+      .map(place => next.sliceDoc(place.from, place.to))).toEqual(copies);
+    expect(sourceBlockScopes(next)?.filter(scope => !scope.parent).map(scope => next.doc.lineAt(scope.range.from).text))
+      .toEqual(['- A', '- E']);
+  });
+
+  it('includes both surviving neighbours for the existing sequential list numbering owner', () => {
+    const state = parsed('- Parent\n\n    5. Apple\n    6. Orange\n    7. Banana\n- Outside');
+    const selected = selectChild(state, 4);
+    const result = planSelectedBlockSequence(state, 'duplicate', selected)!;
+    expect(result).not.toBeNull();
+    expect(result.region).toHaveLength(3);
+    const changes = state.changes(result.plan.change!);
+    const provisional = parsed(changes.apply(state.doc).toString());
+    const digits = planSequenceOrderedListNormalization(state, changes, provisional, result.region!, result.plan.placements);
+    expect(digits).not.toBeNull();
+    const next = parsed(provisional.changes(digits!).apply(provisional.doc).toString());
+    expect(next.doc.toString()).toBe('- Parent\n\n    5. Apple\n    6. Orange\n    7. Orange\n    8. Banana\n- Outside');
+    expect(provesNestedLogicalSequence(state, next, result.region!, result.plan, 'numbered')).toBe(true);
+  });
+
+  it('does not widen a cross-parent, overlapping or stale selection into a single sibling edit', () => {
+    const state = parsed('- A\n    - B\n- C\n    - D');
+    const [b] = selectChild(state, 2), [d] = selectChild(state, 4);
+    const a = sourceBoundaryRoles(state)!.selectable[0]!;
+    for (const operation of ['delete', 'duplicate'] as const) {
+      expect(planSelectedBlockSequence(state, operation, [b!, d!])).toBeNull();
+      expect(planSelectedBlockSequence(state, operation, [a, b!])).toBeNull();
+      expect(planSelectedBlockSequence(state, operation, [{ ...b! }])).toBeNull();
+    }
   });
 });
 
