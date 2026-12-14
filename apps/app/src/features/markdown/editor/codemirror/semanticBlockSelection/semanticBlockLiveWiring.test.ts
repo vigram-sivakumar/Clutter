@@ -2388,6 +2388,28 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it.each([1, 2, 3, 4, 5, 6])('enters a table from the start of H%s with a decorated-line boundary hit', level => {
+    const heading = '#'.repeat(level) + ' **Remaining work**';
+    const source = heading + '\n\n' + boundaryTable + '\n\nAfter';
+    const view = mount(source);
+    view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(0, -1)]) });
+    vi.spyOn(view.contentDOM, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 300, 100));
+    // Boundary doubles reproduce a failed horizontal end hit on an
+    // otherwise single visual row. Actual parser, separator admission,
+    // keyboard dispatcher and nested table activation remain live.
+    vi.spyOn(view, 'moveToLineBoundary').mockReturnValue(EditorSelection.cursor(heading.length - 2));
+    vi.spyOn(view, 'coordsAtPos').mockImplementation(() => ({
+      left: 100, right: 100, top: 20, bottom: 44,
+    }));
+    expect(press(view, 'ArrowDown')).toBe(true);
+    const nested = view.plugin(tableCellEditor)?.nested;
+    expect(nested?.state.doc.toString()).toBe('A');
+    expect(view.root.activeElement).toBe(nested?.contentDOM);
+    expect(view.state.selection.main.head).toBe(0);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it.each(['ArrowDown', 'ArrowUp'])('transfers the goal to the correct physical and visual line on table entry (%s)', key => {
     const table = '| Alpha<br>Beta<br>Gamma | B |\n| --- | --- |\n| One<br>Two<br>Three | Y |';
     const source = 'Before\n' + table + '\nAfter';

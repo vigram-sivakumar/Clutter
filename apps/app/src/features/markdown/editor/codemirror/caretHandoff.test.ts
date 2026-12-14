@@ -67,9 +67,39 @@ describe('cross-editor caret handoff', () => {
     expect(landCaretHandoff(view, line, { direction: 'left' }, 0).head).toBe(line.to);
     expect(landCaretHandoff(view, line, { direction: 'right' }, line.to).head).toBe(line.from);
   });
-  it('does not cross a wrapped physical line before its outer visual line', () => {
+  it('uses the actual visual row even when the horizontal boundary hit misses the source end', () => {
+    const view = mount('# **Remaining work**');
+    const line = view.state.doc.line(1);
+    view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(line.from, -1)]) });
+    const coords = vi.spyOn(view, 'coordsAtPos').mockImplementation((pos, side) =>
+      pos === line.from && side === -1
+        ? { left: 100, right: 100, top: 0, bottom: 18 }
+        : { left: 100, right: 100, top: 40, bottom: 64 });
+    const move = vi.spyOn(view, 'moveToLineBoundary').mockReturnValue(EditorSelection.cursor(6));
+    expect(atVisualLineEdge(view, 'down', line)).toBe(true);
+    expect(coords).toHaveBeenCalledWith(line.from, 1);
+    expect(coords).toHaveBeenCalledWith(line.to, -1);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('preserves a wrapped line in both directions using vertical coordinates', () => {
+    const view = mount('first visual row second visual row');
+    const line = view.state.doc.line(1);
+    vi.spyOn(view, 'coordsAtPos').mockImplementation(pos => ({
+      left: 100, right: 100, top: pos < 17 ? 10 : 40, bottom: pos < 17 ? 30 : 60,
+    }));
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(atVisualLineEdge(view, 'up', line)).toBe(true);
+    expect(atVisualLineEdge(view, 'down', line)).toBe(false);
+    view.dispatch({ selection: { anchor: line.to } });
+    expect(atVisualLineEdge(view, 'up', line)).toBe(false);
+    expect(atVisualLineEdge(view, 'down', line)).toBe(true);
+  });
+
+  it('retains the native boundary fallback when caret geometry is unavailable', () => {
     const view = mount('wrapped source');
     const line = view.state.doc.line(1);
+    vi.spyOn(view, 'coordsAtPos').mockReturnValue(null);
     const move = vi.spyOn(view, 'moveToLineBoundary').mockReturnValue(EditorSelection.cursor(6));
     expect(atVisualLineEdge(view, 'down', line)).toBe(false);
     move.mockReturnValue(EditorSelection.cursor(line.to));
