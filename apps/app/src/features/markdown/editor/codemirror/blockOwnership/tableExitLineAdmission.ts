@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { countColumn, EditorState, type ChangeSet, type Text } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
-import { planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { planNewlyReservedCodeWritingLine, planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { blockIndexAt, sourceBoundaryRoles } from './sourceBlockPartition';
 import { preservesProtectedTextJoins } from './sourceLineBoundaries';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
@@ -84,7 +84,11 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     const quoteRepair = tr.isUserEvent('delete') && old.selection.ranges.length === 1 &&
       old.selection.main.empty && tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
       ? planQuoteLineExit(old, tr.changes, tr.state, old.selection.main.head) : undefined;
-    const repair = quoteRepair === undefined
+    const writingLineRepair = tr.isUserEvent('input') && !tr.isUserEvent('input.paste') &&
+      tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
+      ? planNewlyReservedCodeWritingLine(old, tr.changes, tr.state, tr.newSelection.main.head)
+      : undefined;
+    const repair = writingLineRepair !== undefined ? writingLineRepair : quoteRepair === undefined
       ? planStructuralTypeTransition(old, tr.changes, tr.state, {
         inferIndentedCode: !tr.isUserEvent('input.indent') && !reductions,
       }) : quoteRepair;

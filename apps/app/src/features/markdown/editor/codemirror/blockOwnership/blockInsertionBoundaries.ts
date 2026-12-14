@@ -98,6 +98,65 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   return null;
 }
 
+/** Native Enter can change adjacent indented prose into a real code
+ * block. Its newly created writing line must not be appropriated as
+ * the code's reserved leading separator. Preserve the native prefix
+ * and caret; add only the missing structural member using the shared
+ * gap planner. Existing code and existing editable blanks are not
+ * reinterpreted by this adapter. Coordinates are post-native-edit.
+ */
+export function planNewlyReservedCodeWritingLine(old: EditorState, changes: ChangeSet,
+  next: EditorState, position: number): ChangeSet | null | undefined {
+  if (old.selection.ranges.length !== 1 || !old.selection.main.empty) return undefined;
+  const at = old.selection.main.head;
+  const line = old.doc.lineAt(at);
+  if (at !== line.to || !line.text.trim() || line.number === old.doc.lines) return undefined;
+  let count = 0, newline = false;
+  changes.iterChanges((from, to, _fromB, toB, inserted) => {
+    count++;
+    newline = from === at && to === at && toB === position &&
+      /^\n[ \t]*$/.test(inserted.toString());
+  });
+  if (count !== 1 || !newline || !/^[ \t]*\S/.test(old.doc.line(line.number + 1).text)) return undefined;
+  if (!ensureSyntaxTree(old, old.doc.length, 100) || !ensureSyntaxTree(next, next.doc.length, 100)) return undefined;
+  const previous = sourceBoundaryRoles(old), proposed = sourceBoundaryRoles(next);
+  if (!previous || !proposed) return undefined;
+  const owner = previous.raw[blockIndexAt(previous.raw, at)];
+  const following = previous.raw[previous.raw.indexOf(owner!) + 1];
+  if (owner?.kind !== 'Paragraph' || owner.to !== at || following?.kind !== 'Paragraph' ||
+      following.from !== old.doc.line(line.number + 1).from) return undefined;
+  const blank = proposed.raw[blockIndexAt(proposed.raw, position)];
+  if (blank?.kind !== 'BlankLine' || blank.to !== position || !proposed.structural.has(blank)) return undefined;
+  const index = proposed.raw.indexOf(blank);
+  const before = proposed.raw[index - 1], code = proposed.raw[index + 1];
+  if (before?.kind !== 'Paragraph' || before.from !== changes.mapPos(owner.from, 1) ||
+      before.to !== changes.mapPos(owner.to, -1) || code?.kind !== 'CodeBlock' ||
+      code.from !== changes.mapPos(following.from, 1) ||
+      structuralSeparatorSide(before.kind, code.kind, false, next.sliceDoc(code.from, code.to)) !== 'before') return undefined;
+
+  const gap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'before', blank.from, code.from);
+  const repair = next.changes(gap.changes);
+  const checked = next.update({ changes: repair, filter: false }).state;
+  if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
+  const final = sourceBoundaryRoles(checked);
+  if (!final || final.raw.length !== proposed.raw.length + 1 ||
+      !preservesProtectedTextJoins(old, checked, changes.compose(repair))) return null;
+  const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
+  for (const unit of proposed.raw) {
+    const from = repair.mapPos(unit.from, 1);
+    const to = repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+    const actual = byStart.get(from);
+    if (!actual || actual.kind !== unit.kind || actual.to !== to ||
+        checked.sliceDoc(from, to) !== next.sliceDoc(unit.from, unit.to) ||
+        final.structural.has(actual) !== (unit !== blank && proposed.structural.has(unit))) return null;
+  }
+  const inserted = byStart.get(repair.mapPos(code.from, -1));
+  if (!inserted || !final.structural.has(inserted) ||
+      final.structural.has(byStart.get(repair.mapPos(blank.from, 1))!) ||
+      repair.mapPos(position, 1) !== position) return null;
+  return repair;
+}
+
 /** Preserve an already editable root line after a boundary owner (currently
  * a table with GFM lazy row continuation). Derive the repair from the OLD
  * source ownership, never the potentially absorbed new parse. Returned

@@ -15,7 +15,7 @@ import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../bui
 import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
-import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { applySemanticSelection, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
@@ -953,6 +953,56 @@ describe('dedent into an adjacent explicit quote through the real editor', () =>
 });
 
 describe('contextual indented code boundaries through the real editor', () => {
+  it.each(['', '    '])('keeps the native writing line editable when Enter exposes indented code (%j)', prefix => {
+    const source = 'Parent\n' + prefix + 'Before\n    Literal code';
+    const view = mount('Parent\n' + prefix + 'Before|\n    Literal code');
+    view.focus();
+    const depth = undoDepth(view.state);
+    enter(view);
+    expect(blocks(view)).toEqual(['Paragraph', 'CodeBlock']);
+    const roles = sourceBoundaryRoles(view.state)!;
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    expect(line.text.trim()).toBe('');
+    expect(isStructuralSeparatorAt(view.state, line.from)).toBe(false);
+    expect(roles.structural.size).toBe(1);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'Paragraph', 'BlankLine', 'CodeBlock']);
+    const entered = view.state.doc.toString(), selection = view.state.selection;
+    expect(entered).toBe('Parent\n' + prefix + 'Before\n' + line.text + '\n\n    Literal code');
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(entered);
+    expect(view.state.selection.eq(selection)).toBe(true);
+
+    // Empty continuation Enter and Backspace must remain usable. The
+    // reserved separator itself is never the writing destination.
+    const beforeEnter = view.state.doc.toString();
+    enter(view);
+    expect(view.state.doc.toString()).not.toBe(beforeEnter);
+    expect(isStructuralSeparatorAt(view.state, view.state.selection.main.head)).toBe(false);
+    expect(blocks(view)).toEqual(['Paragraph', 'CodeBlock']);
+    const beforeBackspace = view.state.doc.toString();
+    backspace(view);
+    expect(view.state.doc.toString()).not.toBe(beforeBackspace);
+    expect(isStructuralSeparatorAt(view.state, view.state.selection.main.head)).toBe(false);
+    expect(blocks(view)).toEqual(['Paragraph', 'CodeBlock']);
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('preserves an already required code separator and removes only an extra editable line', () => {
+    const view = mount('Before|\n\n    Literal code');
+    view.focus();
+    enter(view);
+    expect(show(view)).toBe('Before\n|\n\n    Literal code');
+    backspace(view);
+    expect(show(view)).toBe('Before|\n\n    Literal code');
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
   it.each(['>'])('protects Tab and retains direct source conversion below media (%s)', marker => {
     const media = '![[Attachments/Pasted image 2.png]]';
     const source = media + '\n' + marker + ' This is here\n\nThis is para line here';

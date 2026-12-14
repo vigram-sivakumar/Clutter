@@ -7,7 +7,7 @@ import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
-import { inSemanticBlockMode, nearestSemanticTextEdge, semanticBlockMode } from './semanticBlockMode';
+import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, semanticBlockMode } from './semanticBlockMode';
 
 /** A native text caret is different from the root position parked while
  * a table/grid, exact-object selection or semantic block selection owns

@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
-import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planListProseExits } from './blockInsertionBoundaries';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planListProseExits, planNewlyReservedCodeWritingLine } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -511,6 +511,35 @@ describe('symmetric structural separator reconciliation', () => {
   });
 });
 
+
+describe('newly reserved code writing line', () => {
+  it.each(['', '    '])('keeps the native blank source editable and adds one distinct reserved separator (%j)', prefix => {
+    const source = 'Parent\n' + prefix + 'Before\n    Code';
+    const old = parsed(source);
+    const at = old.doc.line(2).to;
+    const selected = old.update({ selection: { anchor: at } }).state;
+    const changes = selected.changes({ from: at, insert: '\n' + prefix });
+    const next = selected.update({ changes, selection: { anchor: at + 1 + prefix.length }, filter: false }).state;
+    const repair = planNewlyReservedCodeWritingLine(selected, changes, next, next.selection.main.head);
+    expect(repair).toBeTruthy();
+    const final = next.update({ changes: repair!, filter: false }).state;
+    expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
+    expect(final.doc.toString()).toBe('Parent\n' + prefix + 'Before\n' + prefix + '\n\n    Code');
+    expect(structuralLines(final)).toEqual([4]);
+    expect(isStructuralSeparatorAt(final, final.doc.line(3).to)).toBe(false);
+    expect(final.selection.main.head).toBe(final.doc.line(3).to);
+  });
+
+  it.each(['Before\nAfter', 'Before\n\n    Code', '~~~\n    Before\n    After\n~~~'])(
+    'does not claim ordinary newlines, already separated code or fenced code (%s)', source => {
+      const old = parsed(source);
+      const at = old.doc.line(source.startsWith('~~~') ? 2 : 1).to;
+      const selected = old.update({ selection: { anchor: at } }).state;
+      const changes = selected.changes({ from: at, insert: '\n' });
+      const next = selected.update({ changes, selection: { anchor: at + 1 }, filter: false }).state;
+      expect(planNewlyReservedCodeWritingLine(selected, changes, next, at + 1)).toBeUndefined();
+    });
+});
 
 describe('contextual list exits', () => {
   it('reserves only the list-exit gap, not a gap between list siblings or an indented continuation', () => {
