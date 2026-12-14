@@ -8,7 +8,7 @@ import { blockIndexAt, completeSourceMembers, isAtomicSourceBlockKind, sourceBlo
 // exercises the same range proof over the derived source scopes, not a
 // separate editor, selection field or preference. Remove this migration
 // boundary when the complete hierarchical route is admitted.
-type SelectionProjection = 'root' | 'hierarchical';
+export type SelectionProjection = 'root' | 'hierarchical';
 
 export function logicalSemanticBlocks(state: EditorState,
   projection: SelectionProjection = 'root'): readonly SemanticBlockRange[] | null {

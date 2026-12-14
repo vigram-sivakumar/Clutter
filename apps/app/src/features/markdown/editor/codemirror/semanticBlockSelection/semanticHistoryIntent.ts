@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
-import { selectedSemanticBlocks } from './semanticBlockRanges';
+import { selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
 
 export interface SemanticHistoryMember {
   readonly from: number;
@@ -47,17 +47,18 @@ export function isSemanticHistoryReplay(tr: Transaction): boolean {
 /** The one proof contract for history capture, state admission and fallback
  * re-admission. Compare canonical members against the restored source,
  * not a coincidentally whole-looking native selection. */
-export function semanticHistoryProof(state: EditorState, selection: EditorSelection | null): readonly SemanticHistoryMember[] | undefined {
+export function semanticHistoryProof(state: EditorState, selection: EditorSelection | null,
+  projection: SelectionProjection = 'root'): readonly SemanticHistoryMember[] | undefined {
   if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
-  return selectedSemanticBlocks(state, selection)?.map(unit => ({
+  return selectedSemanticBlocks(state, selection, projection)?.map(unit => ({
     ...unit, source: state.sliceDoc(unit.from, unit.to),
   }));
 }
 
 export function matchesSemanticHistoryProof(state: EditorState, selection: EditorSelection,
-  expected: readonly SemanticHistoryMember[] | undefined): boolean {
+  expected: readonly SemanticHistoryMember[] | undefined, projection: SelectionProjection = 'root'): boolean {
   if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
-  const actual = semanticHistoryProof(state, selection);
+  const actual = semanticHistoryProof(state, selection, projection);
   return !!actual && actual.length === expected.length &&
     actual.every((unit, i) => unit.from === expected[i]!.from && unit.to === expected[i]!.to &&
       unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);

@@ -4,7 +4,8 @@ import { EditorView } from '@codemirror/view';
 import { externalSync, externalSyncAmbiguousRange } from '../externalMarkdownSync';
 import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { sourceScopeAt, sourceUnitsAdjacent } from '../blockOwnership/sourceBlockPartition';
+import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
 /** Only trusted external source sync and effects-only fold commands
  * reconcile surviving identity. Other document edits must still pass
@@ -17,7 +18,7 @@ function isReconciliation(tr: Transaction): boolean {
 }
 
 function mappedUnchangedMember(tr: Transaction, unit: SemanticBlockRange,
-  next: readonly SemanticBlockRange[]): SemanticBlockRange | undefined {
+  next: readonly SemanticBlockRange[], projection: SelectionProjection): SemanticBlockRange | undefined {
   const ambiguous = tr.annotation(externalSyncAmbiguousRange);
   if (ambiguous && unit.from <= ambiguous.to && unit.to >= ambiguous.from) return;
   let touched = false;
@@ -37,6 +38,28 @@ function mappedUnchangedMember(tr: Transaction, unit: SemanticBlockRange,
     candidate.kind === unit.kind);
   if (!member || intersectsSemanticFold(tr.state, from, to) ||
       tr.startState.sliceDoc(unit.from, unit.to) !== tr.state.sliceDoc(from, to)) return;
+  if (projection === 'hierarchical') {
+    // Equal child bytes are insufficient if a changed marker reparents
+    // them. Prove each actual enclosing marker, not the parent's full
+    // subtree (another child may legitimately have changed).
+    const before = sourceScopeAt(tr.startState, unit.from);
+    const after = sourceScopeAt(tr.state, member.from);
+    if (before?.range !== unit || after?.range !== member) return;
+    let oldParent = before.parent, newParent = after.parent;
+    while (oldParent && newParent) {
+      const oldLine = tr.startState.doc.lineAt(oldParent.range.from);
+      const newLine = tr.state.doc.lineAt(newParent.range.from);
+      if (oldParent.range.kind !== newParent.range.kind ||
+          oldLine.from !== oldParent.range.from || newLine.from !== newParent.range.from ||
+          (ambiguous && oldLine.from <= ambiguous.to && oldLine.to >= ambiguous.from) ||
+          tr.changes.mapPos(oldLine.from, 1) !== newLine.from ||
+          tr.changes.mapPos(oldLine.to, -1) !== newLine.to ||
+          oldLine.text !== newLine.text) return;
+      oldParent = oldParent.parent;
+      newParent = newParent.parent;
+    }
+    if (oldParent || newParent) return;
+  }
   return member;
 }
 
@@ -50,13 +73,13 @@ interface Survivor {
  * partition. Inserted or newly visible units are never implicitly added.
  * Preserve range direction; if old ranges become adjacent after sync,
  * the run containing the surviving main head takes precedence. */
-function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
-  next: readonly SemanticBlockRange[]): EditorSelection | null {
+export function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
+  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'root'): EditorSelection | null {
   const previous = tr.startState.selection;
   const survivors: Survivor[] = [];
   const used = new Set<SemanticBlockRange>();
   for (const unit of old) {
-    const member = mappedUnchangedMember(tr, unit, next);
+    const member = mappedUnchangedMember(tr, unit, next, projection);
     if (!member || used.has(member)) continue;
     const rangeIndex = previous.ranges.findIndex(range => unit.from >= range.from && unit.to <= range.to);
     if (rangeIndex < 0) continue;
@@ -69,19 +92,22 @@ function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
   const mainSurvivor = [...survivors].sort((a, b) =>
     Number(b.rangeIndex === previous.mainIndex) - Number(a.rangeIndex === previous.mainIndex) ||
     distance(a.old) - distance(b.old) || a.old.from - b.old.from)[0]!;
-  const byNext = new Map(survivors.map(survivor => [survivor.next, survivor]));
+  // Walk only proven surviving occurrences. A preorder of all scopes
+  // contains descendants between siblings; those are not independent
+  // selected members when their ancestor already owns them. Physical
+  // adjacency (including proven gaps), not projection index adjacency,
+  // decides whether their native ranges may be joined.
+  survivors.sort((a, b) => a.next.from - b.next.from);
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let mainIndex = 0;
-  for (let i = 0; i < next.length;) {
-    const first = next[i]!;
-    if (!byNext.has(first)) { i++; continue; }
+  for (let i = 0; i < survivors.length;) {
+    const first = survivors[i]!.next;
     let last = first;
-    const run = [byNext.get(first)!];
-    i++;
-    while (i < next.length && byNext.has(next[i]!) &&
-        !intersectsSemanticFold(tr.state, first.from, next[i]!.to)) {
-      last = next[i++]!;
-      run.push(byNext.get(last)!);
+    const run = [survivors[i++]!];
+    while (i < survivors.length && sourceUnitsAdjacent(tr.state, last, survivors[i]!.next) &&
+        !intersectsSemanticFold(tr.state, first.from, survivors[i]!.next.to)) {
+      last = survivors[i]!.next;
+      run.push(survivors[i++]!);
     }
     const isMain = run.includes(mainSurvivor);
     const owner = previous.ranges[isMain ? mainSurvivor.rangeIndex : run[0]!.rangeIndex]!;
@@ -90,8 +116,8 @@ function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
       EditorSelection.range(first.from, last.to));
   }
   const selection = EditorSelection.create(ranges, mainIndex);
-  const actual = selectedSemanticBlocks(tr.state, selection);
-  const expected = next.filter(unit => used.has(unit));
+  const actual = selectedSemanticBlocks(tr.state, selection, projection);
+  const expected = survivors.map(survivor => survivor.next);
   return actual?.length === expected.length &&
     actual.every((unit, index) => unit === expected[index]) ? selection : null;
 }

@@ -263,6 +263,10 @@ describe('document block ownership layering', () => {
     expect(operations).toContain('planSelectedRegion(state, operation, units, members, units)');
     expect(operations).toContain('planBoundedLogicalSequences(state, sequences)');
     expect(code('../list/orderedListStructuralNormalization.ts')).toContain('numberingForBoundedSequence(tr.startState, tr.changes, bounded)');
+    expect(code('../semanticBlockSelection/semanticHistoryIntent.ts')).toContain('selectedSemanticBlocks(state, selection, projection)');
+    const reconciliation = code('../semanticBlockSelection/semanticSelectionReconciliation.ts');
+    expect(reconciliation).toContain('sourceUnitsAdjacent(tr.state, last, survivors[i]!.next)');
+    expect(reconciliation).toContain('selectedSemanticBlocks(tr.state, selection, projection)');
     expect(operations).toContain('contiguousMemberRuns(desired,');
     expect(operations).not.toMatch(/swapAdjacentRun|planNativeTableBoundaryMove|moveUp|moveDown/);
     expect(code('../createEditorView.ts')).not.toContain('foldAwareMoveLineKeymap');

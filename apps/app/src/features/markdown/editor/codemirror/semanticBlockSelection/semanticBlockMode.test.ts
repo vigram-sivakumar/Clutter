@@ -8,8 +8,11 @@ import {
   allSemanticSelection, inSemanticBlockMode, nextSemanticSelection,
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { contiguousMemberRuns, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
+import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
 import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSemanticBlockOperation } from './semanticBlockOperations';
+import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
+import { survivingSelection } from './semanticSelectionReconciliation';
+import { externalSync } from '../externalMarkdownSync';
 import { sourceBlockScopes, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { provesNestedLogicalSequence } from '../blockOwnership/logicalBlockSequence';
 import { orderedListStructuralNormalization, planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
@@ -234,6 +237,66 @@ describe('selected hierarchy edit and existing numbering transaction', () => {
     expect(undoDepth(tr.state)).toBe(1);
     const invalid = state.update({ changes: { from: state.doc.length, insert: '\nOther' }, annotations: plan.annotations });
     expect(invalid.docChanged).toBe(false);
+  });
+});
+
+describe('shared hierarchy selection history and reconciliation proof', () => {
+  function nestedSelection(state: EditorState, first: number, last = first) {
+    return semanticBlockSpan(state, state.doc.line(first).from, state.doc.line(last).from, 'hierarchical')!;
+  }
+
+  it('records exact nested membership through the existing history proof without opening live admission', () => {
+    const state = parsed('- Parent\n    - First\n        - Child\n    - Last\n- Outside');
+    const selection = nestedSelection(state, 4, 2);
+    const proof = semanticHistoryProof(state, selection, 'hierarchical');
+    expect(proof?.map(member => member.source)).toEqual(['    - First\n        - Child', '    - Last']);
+    expect(matchesSemanticHistoryProof(state, selection, proof, 'hierarchical')).toBe(true);
+    expect(semanticHistoryProof(state, selection)).toBeUndefined();
+    const changed = parsed(state.doc.toString().replace('Child', 'Other'));
+    expect(matchesSemanticHistoryProof(changed, selection, proof, 'hierarchical')).toBe(false);
+    const replay = state.update({ selection, userEvent: 'undo', filter: false,
+      effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof }) });
+    // The live root-only gate must not interpret a nested proof as an
+    // ordinary root replay before all dependent commands have migrated.
+    expect(semanticReplayIntent(replay).kind).toBe('invalid');
+    expect(inSemanticBlockMode(replay.state)).toBe(false);
+  });
+
+  it('preserves a reverse sibling selection across unrelated source changes and ancestor expansion', () => {
+    const initial = parsed('- Parent\n    - First\n        - Child\n    - Last\n- Outside');
+    const state = initial.update({ selection: nestedSelection(initial, 4, 2) }).state;
+    const old = selectedSemanticBlocks(state, state.selection, 'hierarchical')!;
+    const tr = state.update({ changes: { from: state.doc.line(5).to, insert: ' changed' },
+      annotations: externalSync.of(true), filter: false });
+    const next = logicalSemanticBlocks(tr.state, 'hierarchical')!;
+    const selection = survivingSelection(tr, old, next, 'hierarchical');
+    expect(selection?.eq(state.selection)).toBe(true);
+    expect(selection?.main.anchor).toBe(tr.state.doc.line(4).to);
+    expect(selection?.main.head).toBe(tr.state.doc.line(2).from);
+    expect(selectedSemanticBlocks(tr.state, selection!, 'hierarchical')?.map(unit => tr.state.sliceDoc(unit.from, unit.to)))
+      .toEqual(['    - First\n        - Child', '    - Last']);
+  });
+
+  it('does not widen a surviving child to its parent or select inserted source', () => {
+    const initial = parsed('- Parent\n    - First\n    - Last\n- Outside');
+    const state = initial.update({ selection: nestedSelection(initial, 2, 3) }).state;
+    const old = selectedSemanticBlocks(state, state.selection, 'hierarchical')!;
+    const tr = state.update({ changes: { from: state.doc.line(3).from, insert: '    - New\n' },
+      annotations: externalSync.of(true), filter: false });
+    const selection = survivingSelection(tr, old, logicalSemanticBlocks(tr.state, 'hierarchical')!, 'hierarchical');
+    expect(selection?.ranges).toHaveLength(2);
+    expect(selectedSemanticBlocks(tr.state, selection!, 'hierarchical')?.map(unit => tr.state.sliceDoc(unit.from, unit.to)))
+      .toEqual(['    - First', '    - Last']);
+    expect(selection?.main.from).toBe(tr.state.doc.line(4).from);
+  });
+
+  it('drops unchanged child bytes when their enclosing marker identity cannot be proved', () => {
+    const initial = parsed('- Parent\n    - Child\n- Outside');
+    const state = initial.update({ selection: nestedSelection(initial, 2) }).state;
+    const old = selectedSemanticBlocks(state, state.selection, 'hierarchical')!;
+    const tr = state.update({ changes: { from: 2, to: state.doc.line(1).to, insert: 'Other' },
+      annotations: externalSync.of(true), filter: false });
+    expect(survivingSelection(tr, old, logicalSemanticBlocks(tr.state, 'hierarchical')!, 'hierarchical')).toBeNull();
   });
 });
 
