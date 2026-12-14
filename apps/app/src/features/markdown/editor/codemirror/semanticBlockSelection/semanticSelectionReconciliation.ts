@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { externalSync, externalSyncAmbiguousRange } from '../externalMarkdownSync';
 import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { sourceScopeAt, sourceUnitsAdjacent } from '../blockOwnership/sourceBlockPartition';
+import { sourceAncestorMarkers, sourceUnitsAdjacent } from '../blockOwnership/sourceBlockPartition';
 import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
 /** Only trusted external source sync and effects-only fold commands
@@ -42,23 +42,17 @@ function mappedUnchangedMember(tr: Transaction, unit: SemanticBlockRange,
     // Equal child bytes are insufficient if a changed marker reparents
     // them. Prove each actual enclosing marker, not the parent's full
     // subtree (another child may legitimately have changed).
-    const before = sourceScopeAt(tr.startState, unit.from);
-    const after = sourceScopeAt(tr.state, member.from);
-    if (before?.range !== unit || after?.range !== member) return;
-    let oldParent = before.parent, newParent = after.parent;
-    while (oldParent && newParent) {
-      const oldLine = tr.startState.doc.lineAt(oldParent.range.from);
-      const newLine = tr.state.doc.lineAt(newParent.range.from);
-      if (oldParent.range.kind !== newParent.range.kind ||
-          oldLine.from !== oldParent.range.from || newLine.from !== newParent.range.from ||
-          (ambiguous && oldLine.from <= ambiguous.to && oldLine.to >= ambiguous.from) ||
-          tr.changes.mapPos(oldLine.from, 1) !== newLine.from ||
-          tr.changes.mapPos(oldLine.to, -1) !== newLine.to ||
-          oldLine.text !== newLine.text) return;
-      oldParent = oldParent.parent;
-      newParent = newParent.parent;
-    }
-    if (oldParent || newParent) return;
+    const before = sourceAncestorMarkers(tr.startState, unit);
+    const after = sourceAncestorMarkers(tr.state, member);
+    if (!before || !after || before.length !== after.length ||
+        before.some((marker, i) => {
+          const nextMarker = after[i]!;
+          return marker.kind !== nextMarker.kind ||
+            (ambiguous && marker.from <= ambiguous.to && marker.to >= ambiguous.from) ||
+            tr.changes.mapPos(marker.from, 1) !== nextMarker.from ||
+            tr.changes.mapPos(marker.to, -1) !== nextMarker.to ||
+            marker.source !== nextMarker.source;
+        })) return;
   }
   return member;
 }

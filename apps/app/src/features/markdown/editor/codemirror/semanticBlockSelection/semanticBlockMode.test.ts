@@ -2,7 +2,7 @@ import { history, undoDepth, isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { ownedBlockMutation, selectionAfterOwnedBlockMutation, type OwnedBlockMutationIntent } from './ownedBlockMutation';
-import { selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
+import { resolveSelectionLifecycle, selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import {
@@ -315,6 +315,52 @@ describe('shared hierarchy selection history and reconciliation proof', () => {
     // ordinary root replay before all dependent commands have migrated.
     expect(semanticReplayIntent(replay).kind).toBe('invalid');
     expect(inSemanticBlockMode(replay.state)).toBe(false);
+    // The same replay classifier and reducer are ready for the exact
+    // hierarchical projection; no alternate effect or history owner.
+    expect(semanticReplayIntent(replay, 'hierarchical')).toEqual({ kind: 'semantic', selection });
+    expect(resolveSelectionLifecycle(false, replay, 'hierarchical')).toBe(true);
+    expect(resolveSelectionLifecycle(false, replay)).toBe(false);
+  });
+
+  it('requires the exact enclosing marker chain even when selected child bytes and coordinates match', () => {
+    const state = parsed('- Parent\n    - First\n        - Child\n    - Last\n- Outside');
+    const selection = nestedSelection(state, 3);
+    const proof = semanticHistoryProof(state, selection, 'hierarchical')!;
+    expect(proof).toHaveLength(1);
+    expect(proof[0]?.ancestors?.map(marker => marker.source)).toEqual(['    - First', '- Parent']);
+    for (const [before, after] of [['Parent', 'Former'], ['First', 'Other']] as const) {
+      const changed = parsed(state.doc.toString().replace(before, after));
+      expect(changed.sliceDoc(selection.main.from, selection.main.to))
+        .toBe(state.sliceDoc(selection.main.from, selection.main.to));
+      expect(matchesSemanticHistoryProof(changed, selection, proof, 'hierarchical')).toBe(false);
+      const replay = changed.update({ selection, userEvent: 'undo', filter: false,
+        effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof }) });
+      expect(semanticReplayIntent(replay, 'hierarchical').kind).toBe('invalid');
+      expect(resolveSelectionLifecycle(false, replay, 'hierarchical')).toBe(false);
+    }
+    const elsewhere = parsed(state.doc.toString().replace('Last', 'Next'));
+    expect(matchesSemanticHistoryProof(elsewhere, selection, proof, 'hierarchical')).toBe(true);
+    const withoutAncestors = proof.map(({ ancestors: _ancestors, ...member }) => member);
+    expect(matchesSemanticHistoryProof(state, selection, withoutAncestors, 'hierarchical')).toBe(false);
+  });
+
+  it('keeps explicit entry, passive preservation and replay range admission on the same hierarchy proof', () => {
+    const state = parsed('- Parent\n    - Child\n- Outside');
+    const selection = nestedSelection(state, 2);
+    const entry = state.update({ selection, effects: setSemanticBlockMode.of(true), filter: false });
+    expect(resolveSelectionLifecycle(false, entry, 'hierarchical')).toBe(true);
+    expect(inSemanticBlockMode(entry.state)).toBe(false);
+    expect(resolveSelectionLifecycle(true, entry.state.update({ selection }), 'hierarchical')).toBe(true);
+    const partial = state.update({ selection: { anchor: selection.main.from + 1, head: selection.main.to },
+      effects: setSemanticBlockMode.of(true), filter: false });
+    expect(resolveSelectionLifecycle(false, partial, 'hierarchical')).toBe(false);
+    const proof = semanticHistoryProof(state, selection, 'hierarchical');
+    const mismatched = state.update({ selection: { anchor: 0 }, userEvent: 'redo', filter: false,
+      effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof }) });
+    // The exact recorded selection is recoverable by the existing view
+    // repair path, but a different native range cannot activate intent.
+    expect(semanticReplayIntent(mismatched, 'hierarchical')).toEqual({ kind: 'semantic', selection });
+    expect(resolveSelectionLifecycle(false, mismatched, 'hierarchical')).toBe(false);
   });
 
   it('preserves a reverse sibling selection across unrelated source changes and ancestor expansion', () => {

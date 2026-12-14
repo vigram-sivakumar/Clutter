@@ -529,6 +529,27 @@ export function sourceScopeAt(state: EditorState, pos: number): SourceBlockScope
   return scope;
 }
 
+export interface SourceAncestorMarker extends SemanticBlockRange {
+  readonly source: string;
+}
+
+/** Exact enclosing marker facts, nearest parent first. Reuse the
+ * derived scope relation: no stored tree, durable IDs or second parser.
+ * An unrelated child may change the parent's complete subtree extent
+ * without changing the selected child's actual enclosing marker. */
+export function sourceAncestorMarkers(state: EditorState,
+  unit: SemanticBlockRange): readonly SourceAncestorMarker[] | null {
+  const scope = sourceScopeAt(state, unit.from);
+  if (!scope || scope.range !== unit) return null;
+  const result: SourceAncestorMarker[] = [];
+  for (let parent = scope.parent; parent; parent = parent.parent) {
+    const line = state.doc.lineAt(parent.range.from);
+    if (line.from !== parent.range.from) return null;
+    result.push({ from: line.from, to: line.to, kind: parent.range.kind, source: line.text });
+  }
+  return result;
+}
+
 /** Only a physical newline and already-proven structural separators
  * may connect independently owned units. In particular, nested parent
  * text, unclassified whitespace and intentional editable blanks cannot

@@ -1,12 +1,16 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import { selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
+import { sourceAncestorMarkers, type SourceAncestorMarker } from '../blockOwnership/sourceBlockPartition';
 
 export interface SemanticHistoryMember {
   readonly from: number;
   readonly to: number;
   readonly kind: string;
   readonly source: string;
+  /** Only nested members need the exact enclosing marker evidence.
+   * Root records retain the existing shape and replay semantics. */
+  readonly ancestors?: readonly SourceAncestorMarker[];
 }
 export interface SemanticHistoryTransition {
   readonly before: EditorSelection | null;
@@ -50,9 +54,16 @@ export function isSemanticHistoryReplay(tr: Transaction): boolean {
 export function semanticHistoryProof(state: EditorState, selection: EditorSelection | null,
   projection: SelectionProjection = 'root'): readonly SemanticHistoryMember[] | undefined {
   if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
-  return selectedSemanticBlocks(state, selection, projection)?.map(unit => ({
-    ...unit, source: state.sliceDoc(unit.from, unit.to),
-  }));
+  const members = selectedSemanticBlocks(state, selection, projection);
+  if (!members) return undefined;
+  const proof: SemanticHistoryMember[] = [];
+  for (const unit of members) {
+    const ancestors = projection === 'hierarchical' ? sourceAncestorMarkers(state, unit) : [];
+    if (!ancestors) return undefined;
+    proof.push({ ...unit, source: state.sliceDoc(unit.from, unit.to),
+      ...(ancestors.length ? { ancestors } : {}) });
+  }
+  return proof;
 }
 
 export function matchesSemanticHistoryProof(state: EditorState, selection: EditorSelection,
@@ -60,8 +71,17 @@ export function matchesSemanticHistoryProof(state: EditorState, selection: Edito
   if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
   const actual = semanticHistoryProof(state, selection, projection);
   return !!actual && actual.length === expected.length &&
-    actual.every((unit, i) => unit.from === expected[i]!.from && unit.to === expected[i]!.to &&
-      unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);
+    actual.every((unit, i) => {
+      const member = expected[i]!;
+      const ancestors = unit.ancestors ?? [], recorded = member.ancestors ?? [];
+      return unit.from === member.from && unit.to === member.to &&
+        unit.kind === member.kind && unit.source === member.source &&
+        ancestors.length === recorded.length && ancestors.every((marker, j) => {
+          const parent = recorded[j]!;
+          return marker.from === parent.from && marker.to === parent.to &&
+            marker.kind === parent.kind && marker.source === parent.source;
+        });
+    });
 }
 
 /** One replay classification for state admission and post-update
@@ -73,7 +93,8 @@ export type SemanticReplayIntent =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'semantic'; readonly selection: EditorSelection };
 
-export function semanticReplayIntent(tr: Transaction): SemanticReplayIntent {
+export function semanticReplayIntent(tr: Transaction,
+  projection: SelectionProjection = 'root'): SemanticReplayIntent {
   const records = tr.effects.filter(effect => effect.is(semanticSelectionTransition));
   if (!records.length) return { kind: 'unrecorded' };
   if (records.length !== 1) return { kind: 'invalid' };
@@ -84,14 +105,15 @@ export function semanticReplayIntent(tr: Transaction): SemanticReplayIntent {
   if (!after) return afterProof === undefined
     ? afterRootCaret === undefined ? { kind: 'native' } : { kind: 'native', rootCaret: afterRootCaret }
     : { kind: 'invalid' };
-  return matchesSemanticHistoryProof(tr.state, after, afterProof)
+  return matchesSemanticHistoryProof(tr.state, after, afterProof, projection)
     ? { kind: 'semantic', selection: after } : { kind: 'invalid' };
 }
 
 /** Native replay already carries a selection. If it is exactly the proven
  * semantic destination, admit it in the same state transition. Otherwise
  * the existing view reconciliation owner may restore the exact ranges. */
-export function admitsNativeSemanticReplay(tr: Transaction): boolean {
-  const intent = semanticReplayIntent(tr);
+export function admitsNativeSemanticReplay(tr: Transaction,
+  projection: SelectionProjection = 'root'): boolean {
+  const intent = semanticReplayIntent(tr, projection);
   return intent.kind === 'semantic' && tr.newSelection.eq(intent.selection);
 }
