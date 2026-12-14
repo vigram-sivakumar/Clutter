@@ -4,12 +4,15 @@ import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { structuralExitLineAdmission } from './tableExitLineAdmission';
 import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
-import { ensureSyntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import * as languageProof from '../markdownLanguage';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
 import { sourceBoundaryRoles } from './sourceBlockPartition';
+import * as partition from './sourceBlockPartition';
+import * as admission from '../indent/markdownIndentAdmission';
+import * as structuralRepair from './structuralNormalization';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 const parsed = (doc: string) => EditorState.create({ doc, extensions: [markdownLanguageExtension(), structuralBlockNormalization()] });
@@ -185,6 +188,45 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
           const ms = performance.now() - start;
           const calls = proof.mock.calls.length - callsBefore;
           if (sample) { elapsed.push(ms); scratchCalls.push(calls); }
+          if (after.doc.toString() !== fixture.expected) {
+            // Replay only the failed operation for attribution. Do not
+            // alter the measured result, relax the assertion or dispatch
+            // a replacement transaction into the measured state.
+            const treeFacts = (state: EditorState) => ({
+              chars: state.doc.length, tree: syntaxTree(state).length,
+              available: syntaxTreeAvailable(state, state.doc.length),
+            });
+            const scratch = proof.mock.results.map(result => result.type === 'return' && result.value
+              ? treeFacts(result.value) : null);
+            const roles = vi.spyOn(partition, 'sourceBoundaryRoles');
+            const target = vi.spyOn(admission, 'admitsTarget');
+            const source = vi.spyOn(admission, 'preservesAffectedSource');
+            const repair = vi.spyOn(structuralRepair, 'admittedIndentationStructuralRepair');
+            const transactions: Transaction[] = [];
+            try {
+              if (fixture.native) {
+                transactions.push(old.update({ changes: fixture.native, selection: EditorSelection.cursor(fixture.native.from),
+                  userEvent: 'delete.backward' }));
+              } else {
+                markdownIndentMore({ state: old, dispatch: tr => { transactions.push(tr); } });
+              }
+              console.log(JSON.stringify({
+                diagnostic: 'markdown-indent-refusal-v1', fixture: fixture.name, sample,
+                original: treeFacts(old),
+                ensuredLength: ensureSyntaxTree(old, old.doc.length, 5000)?.length,
+                republished: treeFacts(old.update({ filter: false }).state),
+                initialScratch: scratch,
+                roleChecks: roles.mock.results.map((result, i) => ({
+                  ...treeFacts(roles.mock.calls[i]![0]),
+                  admitted: result.type === 'return' && !!result.value,
+                })).filter(result => !result.admitted).slice(0, 12),
+                targetResults: target.mock.results.map(result => result.value).slice(0, 12),
+                affectedSourceResults: source.mock.results.map(result => result.value),
+                repairResults: repair.mock.results.map(result => !!result.value),
+                dispatches: transactions.map(tr => ({ changed: tr.docChanged, ...treeFacts(tr.state) })),
+              }));
+            } finally { roles.mockRestore(); target.mockRestore(); source.mockRestore(); repair.mockRestore(); }
+          }
           // Avoid the spy retaining each full scratch document.
           proof.mockClear();
           expect(after.doc.toString(), fixture.name + ' sample ' + sample).toBe(fixture.expected);
