@@ -7,13 +7,6 @@ export function requiredTerminalEditableLine(state: EditorState): SemanticBlockR
   return sourceBoundaryRoles(state)?.terminal ?? null;
 }
 
-/** The writing affordance is not an ordinary movable neighbour. Keep
- * it at the end of a content reorder, even when extra blanks exist. */
-export function displacesRequiredTerminalLine(state: EditorState, desired: readonly SemanticBlockRange[]): boolean {
-  const required = requiredTerminalEditableLine(state);
-  return !!required && desired.includes(required) && desired[desired.length - 1] !== required;
-}
-
 /** Source-only planner for explicit user mutations. The caller supplies
  * an unfiltered preview of its candidate edit and still owns final
  * transaction admission, exact member/selection checks and history.

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultKeymap, undoDepth } from '@codemirror/commands';
+import { cursorLineBoundaryBackward, cursorLineBoundaryForward, defaultKeymap, moveLineUp, moveLineDown, undoDepth } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import { indentService } from '@codemirror/language';
 import { StateEffect } from '@codemirror/state';
@@ -48,13 +48,18 @@ const KEYS = {
 } as const;
 
 describe('editorDefaultKeymap', () => {
-  it('is the default keymap without the two bindings the application owns, and nothing else removed', () => {
+  it('removes application keys and replaces only the native line-move commands', () => {
     const keys = (map: readonly { key?: string }[]) => map.map((binding) => binding.key);
     expect(keys(defaultKeymap)).toContain('Mod-[');
     expect(keys(defaultKeymap)).toContain('Mod-]');
     expect(keys(editorDefaultKeymap)).not.toContain('Mod-[');
     expect(keys(editorDefaultKeymap)).not.toContain('Mod-]');
     expect(editorDefaultKeymap).toHaveLength(defaultKeymap.length - 2);
+    expect(defaultKeymap.some(binding => binding.run === moveLineUp)).toBe(true);
+    expect(defaultKeymap.some(binding => binding.run === moveLineDown)).toBe(true);
+    expect(editorDefaultKeymap.some(binding => binding.run === moveLineUp || binding.run === moveLineDown)).toBe(false);
+    expect(editorDefaultKeymap.filter(binding => binding.key === 'Alt-ArrowUp').map(binding => binding.run)).toEqual([cursorLineBoundaryBackward]);
+    expect(editorDefaultKeymap.filter(binding => binding.key === 'Alt-ArrowDown').map(binding => binding.run)).toEqual([cursorLineBoundaryForward]);
     // Everything else is the editor's, including CodeMirror's own ⇧⌘\\ (jump to the matching bracket).
     expect(keys(editorDefaultKeymap)).toContain('Shift-Mod-\\');
     expect(keys(editorDefaultKeymap)).toContain('Mod-Alt-\\');
@@ -97,6 +102,21 @@ describe.each([
     const view = mount('Text');
     const before = undoDepth(view.state);
     press(view, init);
+    expect(undoDepth(view.state)).toBe(before);
+  });
+});
+
+describe('Alt-Up and Alt-Down navigate without reordering', () => {
+  it.each([
+    ['ArrowUp', 38, 6],
+    ['ArrowDown', 40, 12],
+  ] as const)('uses the native line boundary for %s', (key, keyCode, expected) => {
+    const doc = 'First\nSecond\nThird';
+    const view = mount(doc, 8);
+    const before = undoDepth(view.state);
+    expect(press(view, { key, code: key, keyCode, altKey: true }).defaultPrevented).toBe(true);
+    expect(view.state.selection.main.head).toBe(expected);
+    expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(before);
   });
 });

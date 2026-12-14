@@ -147,16 +147,14 @@ describe('new static structural policy through production editor consumers', () 
     expectSource(view, separated, ['Paragraph', 'TestBoundaryBlock', 'Paragraph'], 2);
   });
 
-  it('inherits move, duplicate and delete without feature-specific commands', () => {
+  it('inherits duplicate and delete without feature-specific commands', () => {
     const view = mount(separated);
     selectFixture(view);
-    expect(runSemanticBlockOperation(view, 'moveUp')).toBe(true);
-    expectSource(view, marker + '\n\nBefore\nAfter', ['TestBoundaryBlock', 'Paragraph', 'Paragraph'], 1);
     expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
-    expectSource(view, marker + '\n\n' + marker + '\n\nBefore\nAfter',
-      ['TestBoundaryBlock', 'TestBoundaryBlock', 'Paragraph', 'Paragraph'], 2);
+    expectSource(view, 'Before\n\n' + marker + '\n\n' + marker + '\n\nAfter',
+      ['Paragraph', 'TestBoundaryBlock', 'TestBoundaryBlock', 'Paragraph'], 3);
     expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
-    expectSource(view, marker + '\n\nBefore\nAfter', ['TestBoundaryBlock', 'Paragraph', 'Paragraph'], 1);
+    expectSource(view, separated, ['Paragraph', 'TestBoundaryBlock', 'Paragraph'], 2);
   });
 
   it('does not admit structural blanks as semantic selection members', () => {

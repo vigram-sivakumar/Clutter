@@ -1,5 +1,5 @@
 import { isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree, foldedRanges, foldEffect } from '@codemirror/language';
+import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import { EditorSelection, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
@@ -12,9 +12,9 @@ import { matchesBlockIdentity, matchesBlockSequence, planLogicalBlockSequence } 
 import { rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
-import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
-export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
+export type SemanticBlockOperation = 'delete' | 'duplicate';
 
 /** Native clipboard paste must preserve every unselected unit, including
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
@@ -40,7 +40,7 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
 /** Remove exactly one adjacent editable blank unit in the same root
  * transaction. Atomic neighbours retain selection-on-delete; editable
  * boundary owners retain an ordinary caret. Validate the final filtered
- * source partition, just as move/delete/duplicate do.
+ * source partition, just as delete/duplicate do.
  */
 export function planBoundaryBlankRemoval(
   state: EditorState, blank: SemanticBlockRange, block: SemanticBlockRange, direction: -1 | 1,
@@ -136,96 +136,17 @@ export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   return tr;
 }
 
-/** Swap one proven contiguous run with its adjacent member. The physical
- * planner supplies original units; the logical planner supplies its current
- * destination occurrences. Neither policy is inferred from equal text. */
-function swapAdjacentRun<T>(sequence: T[], start: number, run: readonly T[], neighbor: T,
-  direction: -1 | 1): void {
-  sequence.splice(direction < 0 ? start - 1 : start, run.length + 1,
-    ...(direction < 0 ? [...run, neighbor] : [neighbor, ...run]));
-}
-
-function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
-  const blocks = semanticBlocks(state);
-  if (!blocks) return null;
-  const selected = selectedSemanticBlocks(state);
-  if (!selected?.length) return null;
-  const members = new Set(selected);
-  const expected = [...blocks];
-  const changes: { from: number; to: number; insert: string }[] = [];
-  const relocations: ImageUiRelocation[] = [];
-  const mapped: { anchor: number; head: number; editFrom: number; offset: number; length: number }[] = [];
-  for (const range of state.selection.ranges) {
-    const first = blocks.findIndex(block => block.from === range.from);
-    const last = blocks.findIndex(block => block.to === range.to);
-    const neighbor = blocks[direction < 0 ? first - 1 : last + 1];
-    if (first < 0 || last < first || !neighbor) return null;
-    const from = direction < 0 ? neighbor.from : range.from;
-    const to = direction < 0 ? range.to : neighbor.to;
-    if (intersectsSemanticFold(state, from, to)) return null;
-    const units = blocks.slice(first, last + 1);
-    const region = direction < 0 ? [neighbor, ...units] : [...units, neighbor];
-    const desired = [...region];
-    swapAdjacentRun(desired, direction < 0 ? 1 : 0, units, neighbor, direction);
-    const plan = planLogicalBlockSequence(state, desired, region);
-    // The ordinary route preserves the same local length; boundary
-    // changes belong to the existing structural sequence route. This
-    // keeps disjoint swaps independent without rewriting intervening
-    // unselected source or relocating an unrelated fold.
-    if (!plan || plan.expected.length !== to - from) return null;
-    const firstMoved = plan.placements[direction < 0 ? 0 : 1];
-    const lastMoved = plan.placements[direction < 0 ? units.length - 1 : units.length];
-    const adjacent = plan.placements[direction < 0 ? units.length : 0];
-    if (!firstMoved || !lastMoved || !adjacent ||
-        lastMoved.to - firstMoved.from !== range.to - range.from ||
-        plan.expected.slice(firstMoved.from - from, lastMoved.to - from) !== state.sliceDoc(range.from, range.to)) return null;
-    const offset = firstMoved.from - from;
-    changes.push({ from, to, insert: plan.expected });
-    relocations.push(...captureImageUiRelocations(state, range, firstMoved.from),
-      ...captureImageUiRelocations(state, neighbor, adjacent.from));
-    swapAdjacentRun(expected, first, units, neighbor, direction);
-    mapped.push({ anchor: range.anchor, head: range.head, editFrom: from, offset, length: range.to - range.from });
-  }
-  if (displacesRequiredTerminalLine(state, expected)) return null;
-  const changeSet = state.changes(changes);
-  const terminal = planTerminalEditableLine(state, changeSet);
-  if (!terminal) return null;
-  const selection = EditorSelection.create(mapped.map(range => {
-    const start = changeSet.mapPos(range.editFrom, -1) + range.offset;
-    return range.anchor <= range.head ? EditorSelection.range(start, start + range.length)
-      : EditorSelection.range(start + range.length, start);
-  }), state.selection.mainIndex);
-  if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
-  const tr = state.update({
-    changes: terminal.changes, selection, effects: [setSemanticBlockMode.of(true),
-      ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
-    annotations: [isolateHistory.of('full'), ...rootSequenceNumberingAnnotations(state, blocks, expected, 'raw')],
-    userEvent: 'input.semanticBlock.move', scrollIntoView: true,
-  });
-  if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
-  if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
-  const next = semanticBlocks(tr.state);
-  if (!next || !matchesBlockSequence(state, expected, tr.state, next) ||
-      !inSemanticBlockMode(tr.state)) return null;
-  const actual = selectedSemanticBlocks(tr.state);
-  const intended = next.filter((_unit, index) => members.has(expected[index]!));
-  if (!actual || actual.length !== intended.length ||
-      actual.some((unit, index) => unit !== intended[index])) return null;
-  return tr;
-}
-
 /** Table-boundary mutations use the shared logical sequence planner.
  * Selection members now exclude derived structural separators but
  * their native source ranges retain any interior separator bytes.
  * Return undefined when the command does not touch a table boundary,
  * retaining existing non-table policy.
  * Null means the logical command was refused; never fall through to an
- * unsafe physical-line operation in that case. */
-function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation,
-  nativeMove?: { members: readonly SemanticBlockRange[]; range: SelectionRange }): Transaction | null | undefined {
+ * unsafe alternative mutation in that case. */
+function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation): Transaction | null | undefined {
   const roles = sourceBoundaryRoles(state);
   if (!roles || !roles.raw.some(unit => requiresStructuralSeparator(unit.kind))) return undefined;
-  const selected = nativeMove?.members ?? selectedSemanticBlocks(state);
+  const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
   const members = new Set(selected);
   if (!members.size) return null;
@@ -234,63 +155,24 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const desired = [...records];
   if (operation === 'delete') {
     desired.splice(0, desired.length, ...records.filter(record => !record.selected));
-  } else if (operation === 'duplicate') {
+  } else {
     for (const { start, end } of [...runs].reverse()) {
       const copies = records.slice(start, end).map(record => ({ ...record, copy: true }));
       desired.splice(end, 0, ...copies);
     }
-  } else {
-    const up = operation === 'moveUp';
-    if (runs.some(run => up ? run.start === 0 : run.end === records.length)) return null;
-    for (const { start, end } of up ? runs : [...runs].reverse()) {
-      const neighbor = desired[up ? start - 1 : end]!;
-      swapAdjacentRun(desired, start, desired.slice(start, end), neighbor, up ? -1 : 1);
-    }
   }
 
-  if ((operation === 'moveUp' || operation === 'moveDown') &&
-      displacesRequiredTerminalLine(state, desired.map(record => record.unit))) return null;
   const plan = planLogicalBlockSequence(state, desired.map(record => record.unit));
   if (!plan?.change) return null;
   const change = plan.change;
   const touchesBoundary = roles.raw.some(unit =>
     (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
   if (!touchesBoundary) return undefined;
-  // Semantic operations keep their established protected-fold contract.
-  // Ordinary line movement may relocate an entire existing fold, but only
-  // when every source unit of that fold moves together without alteration.
-  const relocatedFolds: { from: number; to: number }[] = [];
-  if (intersectsSemanticFold(state, change.from, change.to)) {
-    if (!nativeMove) return null;
-    let valid = true;
-    foldedRanges(state).between(change.from, change.to, (from, to) => {
-      if (!valid) return;
-      const owner = roles.editable.find(unit => unit.from <= from && unit.to >= from);
-      const endOwner = roles.editable.find(unit => unit.from <= to && unit.to >= to);
-      if (!owner || !endOwner || owner.from < change.from || endOwner.to > change.to) {
-        valid = false; return;
-      }
-      const first = plan.placements.find(place => place.original === owner);
-      const last = plan.placements.find(place => place.original === endOwner);
-      if (!first || !last) { valid = false; return; }
-      const mappedFrom = first.from + from - owner.from;
-      const mappedTo = last.from + to - endOwner.from;
-      if (mappedFrom >= mappedTo || plan.expected.slice(mappedFrom, mappedTo) !== state.sliceDoc(from, to)) {
-        valid = false; return;
-      }
-      // Equal text alone is not proof of identity when duplicates exist.
-      const originals = roles.editable.filter(unit => unit.from >= owner.from && unit.to <= endOwner.to);
-      const moved = plan.placements.filter(place => place.from >= first.from && place.to <= last.to);
-      if (moved.length !== originals.length || moved.some((place, i) => place.original !== originals[i])) {
-        valid = false; return;
-      }
-      relocatedFolds.push({ from: mappedFrom, to: mappedTo });
-    });
-    if (!valid) return null;
-  }
+  // Keep protected folds out of the rewritten source span.
+  if (intersectsSemanticFold(state, change.from, change.to)) return null;
 
   // Rewritten source spans may contain unchanged occurrences as well as
-  // moved ones. Relocate each surviving original exactly once; a copy
+  // removed or duplicated ones. Relocate each surviving original exactly once; a copy
   // starts with default transient UI, as with existing duplication.
   const relocations: ImageUiRelocation[] = [];
   desired.forEach((record, index) => {
@@ -300,13 +182,12 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     }
   });
 
-  const selecting = !nativeMove && operation !== 'delete';
+  const selecting = operation === 'duplicate';
   const intendedIndices: number[] = [];
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let mainIndex = 0;
   const oldMain = state.selection.main;
-  const isIntended = (record: typeof records[number]) => selecting && record.selected &&
-    (operation !== 'duplicate' || record.copy);
+  const isIntended = (record: typeof records[number]) => selecting && record.selected && record.copy;
   for (const { start, end } of contiguousMemberRuns(desired, isIntended)) {
     for (let i = start; i < end; i++) intendedIndices.push(i);
     const from = plan.placements[start]!.from;
@@ -317,27 +198,15 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     ranges.push(oldRange && oldRange.head < oldRange.anchor ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
   if (selecting && !ranges.length) return null;
-  const deletionLanding = !nativeMove && operation === 'delete'
+  const deletionLanding = operation === 'delete'
     ? planSemanticDeletionLanding(state, state.changes(change), Math.min(change.from, plan.expected.length))
     : undefined;
   if (deletionLanding === null) return null;
-  const terminal = selecting || nativeMove ? planTerminalEditableLine(state, state.changes(change)) : undefined;
+  const terminal = selecting ? planTerminalEditableLine(state, state.changes(change)) : undefined;
   if (terminal === null) return null;
-  let selection = selecting
+  const selection = selecting
     ? EditorSelection.create(ranges, mainIndex)
     : EditorSelection.single(deletionLanding?.caret ?? Math.min(change.from, plan.expected.length));
-  if (nativeMove) {
-    // Preserve the native selection's direction and offset within the
-    // moved source occurrence, not its old absolute position.
-    const mapEndpoint = (position: number) => {
-      const unit = nativeMove.members.find(member => member.from <= position && member.to >= position);
-      const placement = plan.placements.find(place => place.original === unit);
-      return unit && placement ? placement.from + position - unit.from : null;
-    };
-    const anchor = mapEndpoint(nativeMove.range.anchor), head = mapEndpoint(nativeMove.range.head);
-    if (anchor === null || head === null) return null;
-    selection = EditorSelection.single(anchor, head);
-  }
   const expected = desired.map(record => record.unit);
   if (deletionLanding?.addedTrailingLine || terminal?.addedTrailingLine) {
     expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
@@ -347,12 +216,10 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const tr = state.update({
     changes: finalChanges, selection,
     effects: [setSemanticBlockMode.of(selecting),
-      ...relocatedFolds.map(range => foldEffect.of(range)),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
     annotations: [isolateHistory.of('full'),
-      ...(!nativeMove ? rootSequenceNumberingAnnotations(state, roles.editable, expected, 'editable') : [])],
-    userEvent: nativeMove ? 'move.line' : operation === 'delete' ? 'delete.semanticBlock' :
-      operation === 'duplicate' ? 'input.semanticBlock.duplicate' : 'input.semanticBlock.move',
+      ...rootSequenceNumberingAnnotations(state, roles.editable, expected, 'editable')],
+    userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
     scrollIntoView: true,
   });
   if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
@@ -362,62 +229,12 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
       !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
   if (!matchesBlockSequence(state, expected, tr.state, next.editable)) return null;
-  if (nativeMove) {
-    if (!tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state)) return null;
-    // Existing fold state must be present at every relocated address.
-    for (const range of relocatedFolds) {
-      let found = false;
-      foldedRanges(tr.state).between(range.from, range.to, (from, to) => {
-        if (from === range.from && to === range.to) found = true;
-      });
-      if (!found) return null;
-    }
-  }
   if (selecting) {
     const actual = selectedSemanticBlocks(tr.state);
     if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
         actual.some((unit, index) => unit !== next.editable[intendedIndices[index]!])) return null;
   }
   return tr;
-}
-
-/** Entry point for the existing ordinary Alt+Arrow command. Only claim
- * moves that can affect a table or one of its structural separators.
- * Preserve the physical line/fold span provided by the existing owner;
- * never let a partial canonical unit fall through and split a table.
- *
- * undefined = not a table-boundary move, existing command continues.
- * null = claimed but unsafe, consume without mutating.
- */
-export function planNativeTableBoundaryMove(state: EditorState, direction: -1 | 1,
-  span: { from: number; to: number }): Transaction | null | undefined {
-  if (state.readOnly || inSemanticBlockMode(state)) return undefined;
-  if (!ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const roles = sourceBoundaryRoles(state);
-  if (!roles) return null;
-  const firstLine = state.doc.lineAt(span.from);
-  const lastLine = state.doc.lineAt(span.to);
-  const adjacentNumber = direction < 0 ? firstLine.number - 1 : lastLine.number + 1;
-  const adjacent = adjacentNumber >= 1 && adjacentNumber <= state.doc.lines
-    ? state.doc.line(adjacentNumber) : null;
-  const from = Math.min(span.from, adjacent?.from ?? span.from);
-  const to = Math.max(span.to, adjacent?.to ?? span.to);
-  // A physical-line reorder wholly inside one editable boundary owner
-  // cannot move its root boundary. Preserve native quote line editing.
-  if (roles.raw.some(unit => requiresStructuralSeparator(unit.kind) &&
-      !isAtomicSourceBlockKind(unit.kind) && unit.from <= from && unit.to >= to)) return undefined;
-  if (!roles.raw.some(unit => (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) &&
-      unit.from <= to && unit.to >= from)) return undefined;
-
-  const blocks = roles.selectable;
-  const first = blockIndexAt(blocks, span.from);
-  const last = blockIndexAt(blocks, span.to);
-  if (state.selection.ranges.length !== 1 || first < 0 || last < first ||
-      blocks[first]!.from !== span.from || blocks[last]!.to !== span.to ||
-      blocks.slice(first, last + 1).some(unit => unit.kind === 'Table')) return null;
-  const members = blocks.slice(first, last + 1);
-  return planTableBoundaryOperation(state, direction < 0 ? 'moveUp' : 'moveDown',
-    { members, range: state.selection.main }) ?? null;
 }
 
 /**
@@ -438,7 +255,6 @@ export function planSemanticBlockOperation(
   if (!selected?.length) return null;
   const logical = planTableBoundaryOperation(state, operation);
   if (logical !== undefined) return logical;
-  if (operation === 'moveUp' || operation === 'moveDown') return planMove(state, operation === 'moveUp' ? -1 : 1);
   return planDeleteOrDuplicate(state, operation, false) ??
     (operation === 'duplicate' ? planDeleteOrDuplicate(state, operation, true) : null);
 }

@@ -222,7 +222,7 @@ describe('document block ownership layering', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     expect(operations.split("'delete.semanticBlock.boundary'")).toHaveLength(2);
     expect(operations).toContain("userEvent: atomic ? 'delete.semanticBlock.boundary' : 'delete'");
-    expect(operations.split('matchesBlockSequence(')).toHaveLength(5);
+    expect(operations.split('matchesBlockSequence(')).toHaveLength(4);
     const sequence = code('./logicalBlockSequence.ts');
     expect(sequence).toContain('export function matchesBlockSequence(');
     expect(operations).not.toContain('function blockIdentity(');
@@ -233,16 +233,17 @@ describe('document block ownership layering', () => {
     expect(code('../list/orderedListStructuralNormalization.ts')).toContain('planStructuralOrderedListNormalization(state, changes)');
     expect(code('../list/orderedListStructuralNormalization.ts')).toContain('isRiskyRenumberRewrite(provisional, edit.from,');
     expect(code('../list/orderedListStructuralNormalization.ts')).toContain('numberingForRootSequence(tr.startState, tr.changes, intent)');
-    expect(operations.split('rootSequenceNumberingAnnotations(')).toHaveLength(4);
+    expect(operations.split('rootSequenceNumberingAnnotations(')).toHaveLength(3);
     expect(sequence).toContain("provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')");
   });
 
-  it('shares contiguous membership traversal and adjacent move ordering', () => {
+  it('shares contiguous membership traversal without a block-reordering command', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     expect(operations).toContain('contiguousMemberRuns(records,');
     expect(operations).toContain('contiguousMemberRuns(desired,');
-    expect(operations).toContain('swapAdjacentRun(expected,');
-    expect(operations).toContain('swapAdjacentRun(desired,');
+    expect(operations).not.toMatch(/swapAdjacentRun|planNativeTableBoundaryMove|moveUp|moveDown/);
+    expect(code('../createEditorView.ts')).not.toContain('foldAwareMoveLineKeymap');
+    expect(code('../semanticBlockSelection/semanticBlockSelection.ts')).not.toMatch(/moveUp|moveDown/);
     const ranges = code('../semanticBlockSelection/semanticBlockRanges.ts');
     expect(ranges).toContain('sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)');
     expect(ranges).toContain('selectedSemanticBlocks(state, selection, projection)');

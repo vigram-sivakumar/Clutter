@@ -1820,7 +1820,7 @@ describe('read-only top-level semantic selection', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Embed', 'BlankLine', 'Paragraph']);
     const before = view.state.selection;
-    for (const operation of ['delete', 'duplicate', 'moveUp', 'moveDown'] as const) runSemanticBlockOperation(view, operation);
+    for (const operation of ['delete', 'duplicate'] as const) runSemanticBlockOperation(view, operation);
     view.dispatch({ changes: { from: 0, insert: 'forbidden' }, userEvent: 'input.type' });
     expect(view.state.doc.toString()).toBe(doc);
     expect(view.state.selection.eq(before)).toBe(true);
@@ -2459,31 +2459,6 @@ describe('normal caret navigation across rendered blocks', () => {
 });
 
 
-describe('semantic occurrence relocation', () => {
-  it('keeps identical embed occurrences independent through movement and history', () => {
-    const embed = '![[Same Note]]';
-    const doc = embed + '\nCurrent\n' + embed;
-    const view = mount(doc);
-    const first = view.state.doc.line(1);
-    const last = view.state.doc.line(3);
-    view.dispatch({ effects: [
-      setImageUiState.of({ pos: first.from, to: first.to, state: { ...DEFAULT_IMAGE_UI_STATE, collapsed: true } }),
-      setImageUiState.of({ pos: last.from, to: last.to, state: DEFAULT_IMAGE_UI_STATE }),
-    ] });
-    const current = view.state.doc.line(2);
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, current.from, current.to))).toBe(true);
-    expect(runSemanticBlockOperation(view, 'moveUp')).toBe(true);
-    expect(view.state.doc.toString()).toBe('Current\n' + embed + '\n' + embed + '\n');
-    const collapsed = (n: number) => getImageUiState(view.state, view.state.doc.line(n).from).collapsed;
-    expect([collapsed(2), collapsed(3)]).toEqual([true, false]);
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(doc);
-    expect([collapsed(1), collapsed(3)]).toEqual([true, false]);
-    expect(redo(view)).toBe(true);
-    expect([collapsed(2), collapsed(3)]).toEqual([true, false]);
-  });
-});
-
 describe('empty block clipboard', () => {
   it('copies and cuts a selected zero-width line through the existing clipboard adapters', () => {
     const view = mount('One\n\nTwo');
@@ -2516,8 +2491,6 @@ describe('empty block clipboard', () => {
 
 describe('shared semantic edit history', () => {
   it.each([
-    ['moveUp', '5. Orange\n6. Apple\n7. Banana', '5. Orange'],
-    ['moveDown', '5. Apple\n6. Banana\n7. Orange', '7. Orange'],
     ['duplicate', '5. Apple\n6. Orange\n7. Orange\n8. Banana', '7. Orange'],
     ['delete', '5. Apple\n6. Banana', null],
   ] as const)('normalizes exact ordered occurrences on %s in one native history event', (operation, expected, selected) => {
@@ -2607,7 +2580,7 @@ describe('shared semantic edit history', () => {
     expect(view.state.selection.eq(after)).toBe(true);
   });
 
-  it.each(['duplicate', 'moveUp', 'moveDown', 'delete'] as const)(
+  it.each(['duplicate', 'delete'] as const)(
     'restores exact selection after %s even after the selection is dismissed', operation => {
       const view = mount('One\nTwo\nThree');
       const line = view.state.doc.line(2);
@@ -2629,16 +2602,6 @@ describe('shared semantic edit history', () => {
     },
   );
 
-  it('routes Alt movement to canonical units instead of moving an internal line', () => {
-    const doc = 'First\n~~~\ncode\n~~~\nLast';
-    const view = mount(doc);
-    view.focus();
-    const fence = doc.indexOf('~~~');
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, fence, fence))).toBe(true);
-    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }), 'editor')).toBe(true);
-    expect(view.state.doc.toString()).toBe('~~~\ncode\n~~~\nFirst\nLast');
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['FencedCode']);
-  });
 });
 
 describe('unified root paste selection', () => {
@@ -2967,17 +2930,15 @@ describe('table structural boundary command admission', () => {
     expect(view.state.doc.toString()).toBe(expected);
   });
 
-  it.each(['moveUp', 'moveDown', 'duplicate'] as const)('recalculates separators for %s in one history event', operation => {
+  it('recalculates separators for duplication in one history event', () => {
     const doc = 'Before\n\n' + first + '\n\nAfter';
     const view = mount(doc);
     selectTable(view, first);
-    expect(runSemanticBlockOperation(view, operation)).toBe(true);
-    const expected = operation === 'moveUp' ? first + '\n\nBefore\nAfter'
-      : operation === 'moveDown' ? 'Before\nAfter\n\n' + first + '\n'
-      : 'Before\n\n' + first + '\n\n' + first + '\n\nAfter';
+    expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
+    const expected = 'Before\n\n' + first + '\n\n' + first + '\n\nAfter';
     expect(view.state.doc.toString()).toBe(expected);
     expect(sourceBoundaryRoles(view.state)?.editable.filter(unit => unit.kind === 'BlankLine').length)
-      .toBe(operation === 'moveDown' ? 1 : 0);
+      .toBe(0);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
@@ -3041,72 +3002,85 @@ describe('logical table separator selection wiring', () => {
 });
 
 
-describe('ordinary Alt+Arrow across table boundaries', () => {
-  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
-  const mountMovement = (doc: string) => {
+describe('retired block-reordering shortcuts', () => {
+  function mountKeyboard(doc: string) {
     const view = createEditorView({
       doc, parent: document.body, enableFolding: true,
-      extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'boundary-move' }, false),
+      extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'navigation-only' }, false),
     });
     views.push(view);
+    view.focus();
     return view;
-  };
-  const move = (view: EditorView, key: 'ArrowUp' | 'ArrowDown') =>
-    runScopeHandlers(view, new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }), 'editor');
+  }
+  const press = (view: EditorView, key: string, modifiers: KeyboardEventInit = { altKey: true }) =>
+    runScopeHandlers(view, new KeyboardEvent('keydown', { key, ...modifiers, bubbles: true, cancelable: true }), 'editor');
+
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
   it.each([
-    ['Before\n\n' + grid + '\n\nAfter', 'Before', 'ArrowDown', grid + '\n\nBefore\nAfter'],
-    ['Before\n\n' + grid + '\n\nAfter', 'After', 'ArrowUp', 'Before\nAfter\n\n' + grid + '\n'],
-  ] as const)('moves text across the complete table and retains the caret offset: %s', (doc, line, key, expected) => {
-    const view = mountMovement(doc);
-    const pos = doc.indexOf(line) + 2;
-    view.dispatch({ selection: { anchor: pos } });
-    expect(move(view, key)).toBe(true);
-    expect(view.state.doc.toString()).toBe(expected);
-    expect(view.state.selection.main.head).toBe(expected.indexOf(line) + 2);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
-    expect(undoDepth(view.state)).toBe(1);
-    expect(undo(view)).toBe(true);
+    'One\nTwo\nThree',
+    '- Parent\n    - Child A\n    - Child B\nLast',
+    'Before\n\n' + table + '\n\nAfter',
+    'Before\n~~~\ncode\n~~~\nAfter',
+    'Before\n![[Missing]]\nAfter',
+    'Before\n\n> Quote\n\nAfter',
+    'Before\n\n---\n\nAfter',
+    '![[Missing]]\n',
+  ])('does not reorder Markdown or create an undo event for ordinary or semantic selection: %s', doc => {
+    for (const key of ['ArrowUp', 'ArrowDown']) {
+      for (const semantic of [false, true]) {
+        const view = mountKeyboard(doc);
+        // Use an interior address when one exists, so the retired
+        // native move would have been able to change this fixture.
+        const pos = doc.includes('Two') ? doc.indexOf('Two') + 1 :
+          doc.includes('Child A') ? doc.indexOf('Child A') + 1 :
+          doc.includes('After') ? doc.indexOf('After') + 1 : 0;
+        if (semantic) expect(applySemanticSelection(view, semanticBlockSpan(view.state, pos, pos))).toBe(true);
+        else view.dispatch({ selection: { anchor: pos } });
+        const before = view.state.doc.toString(), depth = undoDepth(view.state);
+        press(view, key);
+        expect(view.state.doc.toString()).toBe(before);
+        expect(undoDepth(view.state)).toBe(depth);
+      }
+    }
+  });
+
+  it.each(['ArrowUp', 'ArrowDown'])('retires the alternate Mod-Shift-%s block move', key => {
+    const doc = 'One\nTwo\nThree';
+    const view = mountKeyboard(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 4, 4))).toBe(true);
+    const before = undoDepth(view.state);
+    const mac = /Mac/.test(navigator.platform);
+    press(view, key, { shiftKey: true, metaKey: mac, ctrlKey: !mac });
     expect(view.state.doc.toString()).toBe(doc);
-    expect(view.state.selection.main.head).toBe(pos);
-    expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(expected);
+    expect(undoDepth(view.state)).toBe(before);
   });
-  it('preserves a reverse text selection without entering block selection mode', () => {
-    const doc = grid + '\n\nAfter';
-    const view = mountMovement(doc);
-    const start = doc.indexOf('After');
-    view.dispatch({ selection: { anchor: start + 4, head: start + 1 } });
-    expect(move(view, 'ArrowUp')).toBe(true);
-    expect(view.state.doc.toString()).toBe('After\n\n' + grid + '\n');
-    expect(view.state.selection.main.anchor).toBe(4);
-    expect(view.state.selection.main.head).toBe(1);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
-  });
-  it('moves an extra intentional blank, not the structural separator', () => {
-    const doc = 'Before\n\n\n' + grid;
-    const view = mountMovement(doc);
-    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
-    expect(move(view, 'ArrowDown')).toBe(true);
-    expect(view.state.doc.toString()).toBe('Before\n\n' + grid + '\n');
-    expect(view.state.selection.main.head).toBe(view.state.doc.length);
-  });
-  it('moves a compact imported table as a whole and does not expose its rows', () => {
-    const doc = 'Before\n' + grid;
-    const view = mountMovement(doc);
-    view.dispatch({ selection: { anchor: 2 } });
-    expect(move(view, 'ArrowDown')).toBe(true);
-    expect(view.state.doc.toString()).toBe(grid + '\n\nBefore');
-    expect(view.state.selection.main.head).toBe(view.state.doc.toString().indexOf('Before') + 2);
-    expect(view.dom.querySelectorAll('.cm-table-widget')).toHaveLength(1);
-  });
-  it('keeps existing non-table line moves available in a mixed document', () => {
-    const doc = 'One\nTwo\nThree\n\n' + grid;
-    const view = mountMovement(doc);
-    view.dispatch({ selection: { anchor: 1 } });
-    expect(move(view, 'ArrowDown')).toBe(true);
-    expect(view.state.doc.toString()).toBe('Two\nOne\nThree\n\n' + grid);
+
+  it.each(['ArrowUp', 'ArrowDown'])('keeps folds and distinct embed collapse states unchanged on %s', key => {
+    const embed = '![[Same Note]]';
+    const doc = '# Heading\nHidden\n# Next\n' + embed + '\nCurrent\n' + embed + '\nAfter';
+    const view = mountKeyboard(doc);
+    const first = view.state.doc.line(4), last = view.state.doc.line(6);
+    view.dispatch({ effects: [
+      foldEffect.of({ from: view.state.doc.line(1).to, to: view.state.doc.line(2).to }),
+      setImageUiState.of({ pos: first.from, to: first.to, state: { ...DEFAULT_IMAGE_UI_STATE, collapsed: true } }),
+      setImageUiState.of({ pos: last.from, to: last.to, state: DEFAULT_IMAGE_UI_STATE }),
+    ], selection: { anchor: view.state.doc.line(5).from + 2 } });
+    const foldAddresses = () => {
+      const result: [number, number][] = [];
+      foldedRanges(view.state).between(0, view.state.doc.length, (from, to) => { result.push([from, to]); });
+      return result;
+    };
+    const foldsBefore = foldAddresses();
+    expect(foldsBefore).toHaveLength(1);
+    const before = undoDepth(view.state);
+    press(view, key);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(foldAddresses()).toEqual(foldsBefore);
+    expect([getImageUiState(view.state, first.from).collapsed, getImageUiState(view.state, last.from).collapsed]).toEqual([true, false]);
+    expect(undoDepth(view.state)).toBe(before);
   });
 });
+
 
 
 describe('table boundary Enter and deletion', () => {
@@ -4439,33 +4413,7 @@ describe('native and direct removal terminal line admission', () => {
   });
 });
 
-describe('terminal ownership during native movement and in-place editing', () => {
-  it('adds a trailing line when a native move leaves a terminal atom, preserving the text offset', () => {
-    const atom = '![[Missing]]';
-    const doc = atom + '\nAfter';
-    const view = mount(doc);
-    const from = atom.length + 1;
-    view.dispatch({ selection: { anchor: from + 2 } });
-    view.dispatch({ changes: [{ from: 0, to: from }, { from: doc.length, insert: '\n' + atom }],
-      selection: { anchor: 2 }, userEvent: 'move.line' });
-    expect(view.state.doc.toString()).toBe('After\n' + atom + '\n');
-    expect(view.state.selection.main.head).toBe(2);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
-    expect(undoDepth(view.state)).toBe(1);
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(doc);
-  });
-
-  it('refuses native movement of the only required blank above its terminal embed', () => {
-    const atom = '![[Missing]]', doc = atom + '\n';
-    const view = mount(doc);
-    view.dispatch({ selection: { anchor: doc.length } });
-    view.dispatch({ changes: [{ from: 0, to: doc.length, insert: '\n' + atom }],
-      selection: { anchor: 0 }, userEvent: 'move.line' });
-    expect(view.state.doc.toString()).toBe(doc);
-    expect(undoDepth(view.state)).toBe(0);
-  });
-
+describe('terminal ownership during in-place editing', () => {
   it.each([false, true])('adds the EOF affordance on an actual terminal fence edit (semantic=%s)', semantic => {
     const source = '```js\ncode\n```';
     const view = mount(source);

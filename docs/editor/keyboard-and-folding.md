@@ -2,6 +2,10 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
 
+## Ordinary text navigation
+
+Owner-approved 2026-12-14: document line/block reordering is retired, including Alt/Option+Up/Down and the former semantic Mod+Shift+Up/Down mutation bindings. The shared default keymap uses CM6 line-boundary commands for Alt/Option+Up/Down instead. Preserve native navigation, selection and history, existing folds, embed collapse, table-cell/grid interaction, indentation and clipboard integrity; do not introduce a replacement reorder command. See the [binding contract](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment). Exact native delivery remains subject to final verification.
+
 ## Indentation and list structure
 
 The binding [Markdown structure and integrity contract](markdown-structure-and-integrity.md) is the current owner for whitespace, Tab/Shift+Tab, transition admission, gap reconciliation and final transaction validation. The four-space unit, growth ceiling and existing list renumbering are retained; older unrestricted per-line conversion rules are superseded. Its migration/status section distinguishes implemented source from approved target and open decisions.

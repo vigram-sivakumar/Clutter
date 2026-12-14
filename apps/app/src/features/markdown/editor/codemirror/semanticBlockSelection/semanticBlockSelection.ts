@@ -298,11 +298,6 @@ const mutationBindings: readonly KeyBinding[] = [
   { key: 'Enter', run: whenActive(view => enterText(view)) },
   { key: 'Shift-Enter', run: whenActive(view =>
     selectedSemanticBlocks(view.state)?.every(unit => unit.kind === 'Embed' || unit.kind === 'Image') ?? false) },
-  { key: 'Mod-Shift-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
-  { key: 'Mod-Shift-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
-  // The ordinary line-move keymap must never split an active structural range.
-  { key: 'Alt-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
-  { key: 'Alt-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
   { key: 'Backspace', run: deleteAtBlockBoundary(-1) },
   { key: 'Delete', run: deleteAtBlockBoundary(1) },
   { key: 'Mod-d', run: whenActive(view => runSemanticBlockOperation(view, 'duplicate')) },

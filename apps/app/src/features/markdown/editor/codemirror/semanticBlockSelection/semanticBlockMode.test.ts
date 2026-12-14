@@ -86,10 +86,6 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
     expect(duplicate?.newDoc.toString()).toBe('One\nTwo\nTwo\nThree');
     expect(duplicate && selectedSemanticBlocks(duplicate.state)?.map(b => duplicate.state.sliceDoc(b.from, b.to))).toEqual(['Two']);
     expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('One\nThree');
-    const moved = planSemanticBlockOperation(active, 'moveUp');
-    expect(moved?.newDoc.toString()).toBe('Two\nOne\nThree');
-    expect(moved && selectedSemanticBlocks(moved.state)?.map(b => moved.state.sliceDoc(b.from, b.to))).toEqual(['Two']);
-    expect(planSemanticBlockOperation(active, 'moveDown')?.newDoc.toString()).toBe('One\nThree\nTwo');
   });
 
   it('leaves detached prose intact when deleting its former parser list owner', () => {
@@ -111,7 +107,7 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
 });
 
 describe('first-class empty source lines', () => {
-  it('selects, moves, duplicates and deletes a real empty line with native semantic intent', () => {
+  it('selects, duplicates and deletes a real empty line with native semantic intent', () => {
     const state = parsed('One\n\nTwo');
     const blank = state.doc.line(2).from;
     expect(inSemanticBlockMode(state.update({ selection: { anchor: blank } }).state)).toBe(false);
@@ -120,8 +116,6 @@ describe('first-class empty source lines', () => {
     expect(selectedSemanticBlocks(active)?.map(block => block.kind)).toEqual(['BlankLine']);
     expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('One\nTwo');
     expect(planSemanticBlockOperation(active, 'duplicate')?.newDoc.toString()).toBe('One\n\n\nTwo');
-    expect(planSemanticBlockOperation(active, 'moveUp')?.newDoc.toString()).toBe('\nOne\nTwo');
-    expect(planSemanticBlockOperation(active, 'moveDown')?.newDoc.toString()).toBe('One\nTwo\n');
   });
 });
 
@@ -142,27 +136,6 @@ describe('canonical member runs', () => {
 });
 
 describe('disjoint and structural commands', () => {
-  it.each([
-    ['moveUp', 'B\nA\nC\nE\nD\nF'],
-    ['moveDown', 'A\nC\nB\nD\nF\nE'],
-  ] as const)('preserves ordinary disjoint movement order for %s', (operation, expected) => {
-    let state = select(parsed('A\nB\nC\nD\nE\nF'), 2);
-    state = state.update({ selection: toggleSemanticBlock(state, 8)!, effects: setSemanticBlockMode.of(true) }).state;
-    const tr = planSemanticBlockOperation(state, operation);
-    expect(tr?.newDoc.toString()).toBe(expected);
-    expect(tr && selectedSemanticBlocks(tr.state)?.map(unit => tr.state.sliceDoc(unit.from, unit.to))).toEqual(['B', 'E']);
-  });
-
-  it('preserves disjoint movement across a structural table boundary', () => {
-    const grid = '| A | B |\n| --- | --- |\n| x | y |';
-    const source = 'A\n\n' + grid + '\n\nB\nC\nD';
-    let state = select(parsed(source), source.lastIndexOf('\nB') + 1);
-    state = state.update({ selection: toggleSemanticBlock(state, source.length - 1)!, effects: setSemanticBlockMode.of(true) }).state;
-    const tr = planSemanticBlockOperation(state, 'moveUp');
-    expect(tr?.newDoc.toString()).toBe('A\nB\n\n' + grid + '\n\nD\nC');
-    expect(tr && selectedSemanticBlocks(tr.state)?.map(unit => tr.state.sliceDoc(unit.from, unit.to))).toEqual(['B', 'D']);
-  });
-
   it('toggles disjoint members and merges adjacent selected units into one canonical run', () => {
     let state = select(parsed('A\n\nB\n\nC'), 0);
     const toggle = (pos: number) => {
@@ -191,14 +164,6 @@ describe('disjoint and structural commands', () => {
     expect(duplicate?.state.selection.ranges.map(range => [range.from, range.to])).toEqual([[2, 3], [10, 11]]);
   });
 
-  it('moves a selected run by one adjacent unit without reordering its members', () => {
-    const state = select(parsed('A\n\nB\n\nC'), 3, 6);
-    const moved = planSemanticBlockOperation(state, 'moveUp');
-    expect(moved?.newDoc.toString()).toBe('A\nB\n\nC\n');
-    expect(moved && inSemanticBlockMode(moved.state)).toBe(true);
-    expect(moved && selectedSemanticBlocks(moved.state)?.map(unit => moved.state.sliceDoc(unit.from, unit.to))).toEqual(['B', '', 'C']);
-    expect(planSemanticBlockOperation(state, 'moveDown')).toBeNull();
-  });
 });
 
 describe('central semantic selection lifecycle', () => {
@@ -333,15 +298,6 @@ describe('terminal editable line ownership', () => {
     expect(tr!.newDoc.toString().endsWith(atom + '\n')).toBe(true);
     expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
     expect(requiredTerminalEditableLine(tr!.state)?.from).toBe(tr!.newDoc.length);
-    expect(planSemanticBlockOperation(tr!.state, 'moveDown')).toBeNull();
-  });
-
-  it.each(atoms)('moves an atom to EOF but cannot swap across the sole trailing blank: %s', atom => {
-    const gap = atom.startsWith('|') ? '\n\n' : '\n';
-    const state = select(parsed(atom + gap + 'After'), 0);
-    const tr = planSemanticBlockOperation(state, 'moveDown');
-    expect(tr?.newDoc.toString()).toBe('After' + gap + atom + '\n');
-    expect(planSemanticBlockOperation(tr!.state, 'moveDown')).toBeNull();
     expect(semanticBlockSpan(tr!.state, tr!.newDoc.length, tr!.newDoc.length)).toBeNull();
     expect(allSemanticSelection(tr!.state)?.main.to).toBe(tr!.newDoc.length - 1);
   });

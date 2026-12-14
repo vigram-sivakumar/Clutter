@@ -1,5 +1,7 @@
 # Selection UX refinements
 
+**Supersession (owner-approved 2026-12-14):** the [binding structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires document line/block reordering. Any movement-specific work, examples or obligations below are historical evidence only. Preserve unrelated caret navigation, source/gap normalisation, fold protection, occurrence identity, deletion/duplication, clipboard and table-axis reordering.
+
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 

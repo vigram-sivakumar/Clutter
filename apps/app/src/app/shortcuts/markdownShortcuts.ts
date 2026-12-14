@@ -76,8 +76,6 @@ export const MARKDOWN_SHORTCUT_GROUPS: readonly ShortcutRowGroup[] = [
   {
     title: 'Editing',
     rows: [
-      { id: 'move-line-up', label: 'Move line up', keys: [option, 'arrowUp'] },
-      { id: 'move-line-down', label: 'Move line down', keys: [option, 'arrowDown'] },
       { id: 'duplicate-line-above', label: 'Duplicate line above', keys: [option, shift, 'arrowUp'] },
       { id: 'duplicate-line-below', label: 'Duplicate line below', keys: [option, shift, 'arrowDown'] },
       { id: 'delete-line', label: 'Delete line', keys: [shift, command, key('K')] },

@@ -1,19 +1,18 @@
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { syntaxTree } from '@codemirror/language';
 import { EditorState, Transaction } from '@codemirror/state';
 import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
-import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
+import { affectsTerminalOwner, planTerminalEditableLine } from './terminalEditableLine';
 import { isParsedRootBlockKind, requiresTerminalEditableLine } from './sourceBlockPartition';
 
-/** Native text edits, external text drop and ordinary line movement. Explicit paste, semantic, widget and table
+/** Native text edits and external text drop. Explicit paste, semantic, widget and table
  * producers own their validated source plans. Never change authoritative
  * sync, history replay, nested transport or a live IME composition.
  * Run after ordinary source normalizers, before semantic admission. */
 export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr => {
   const old = tr.startState;
   const event = tr.annotation(Transaction.userEvent);
-  const moving = event === 'move.line';
   // The custom Markdown Enter/Delete and quote handlers use the exact
   // generic labels. Admit only their effect-free text transactions, not
   // arbitrary descendants of input/delete or explicit widget intents.
@@ -22,7 +21,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
       tr.annotation(externalSync) === true ||
       tr.isUserEvent('input.type.compose') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition)) ||
-      (!genericText && !['input.type', 'input.type.lineBreak', 'delete.backward', 'delete.forward', 'delete.cut', 'delete.selection', 'move.line'].includes(event ?? ''))) return tr;
+      (!genericText && !['input.type', 'input.type.lineBreak', 'delete.backward', 'delete.forward', 'delete.cut', 'delete.selection'].includes(event ?? ''))) return tr;
   const lastLine = tr.newDoc.line(tr.newDoc.lines);
   if (!lastLine.text.trim()) return tr;
   // Ordinary typing away from EOF must not synchronously parse an entire
@@ -46,9 +45,6 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
       !/^ {0,3}(?:`{3,}|~{3,})/.test(lastLine.text) &&
       !terminalRootTail(oldTail) && !terminalRootTail(nextTail)) return tr;
   if (!affectsTerminalOwner(old, tr.state, tr.changes)) return tr;
-  // A move that displaces the sole required blank cannot be repaired
-  // by generating another: that would accumulate interior whitespace.
-  if (moving && ensureSyntaxTree(old, old.doc.length, 100) && requiredTerminalEditableLine(old)) return [];
   // Do not create an identical source transaction when a native delete
   // tried to remove the sole required EOF newline.
   const terminal = planTerminalEditableLine(old, tr.changes);

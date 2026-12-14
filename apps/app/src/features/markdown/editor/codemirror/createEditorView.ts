@@ -31,7 +31,6 @@ import { editorTheme } from './editorTheme';
 import { fencedCodeHoverMouseHandlers } from './fencedCode/fencedCodeHoverMouseHandlers';
 import { editorDefaultKeymap } from './editorDefaultKeymap';
 import { foldAwareArrowKeymap } from './fold/foldAwareArrowKeymap';
-import { foldAwareMoveLineKeymap } from './fold/foldAwareMoveLineKeymap';
 import { foldSemanticsKeymap } from './fold/foldSemanticsKeymap';
 import { foldToggleDecoration } from './fold/foldToggleDecoration';
 import { isRestorableFold } from './fold/foldSemantics';
@@ -374,22 +373,12 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       // it completely unmodified. Same `enableFolding` gate as the other
       // fold extensions — nothing to skip over when there's no fold state.
       //
-      // foldAwareMoveLineKeymap (codemirror/fold/foldAwareMoveLineKeymap.ts)
-      // — same "override ahead of defaultKeymap, decline for every
-      // non-fold-adjacent case" shape as foldAwareArrowKeymap, for
-      // Alt-ArrowUp/Alt-ArrowDown (Option-Arrow on macOS) instead:
-      // `@codemirror/commands`' own `moveLineUp`/`moveLineDown` swap the
-      // current line with whichever physical line is adjacent, blind to
-      // fold state, which corrupts (rather than relocates) a fold whose
-      // hidden content sits on that adjacent line — see that file's own
-      // doc comment for the confirmed transaction trace.
       keymap.of([
         indentWithTab,
         ...closeBracketsKeymap,
         ...(enableHistory ? historyKeymap : []),
         ...(enableFolding ? foldSemanticsKeymap : []),
         ...(enableFolding ? foldAwareArrowKeymap : []),
-        ...(enableFolding ? foldAwareMoveLineKeymap : []),
         ...editorDefaultKeymap,
       ]),
   ];

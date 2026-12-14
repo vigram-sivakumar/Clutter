@@ -89,8 +89,6 @@ const PRESSES: Record<string, Press> = {
   continue: { key: 'Enter', code: 'Enter', keyCode: 13 },
   exit: { key: 'Enter', code: 'Enter', keyCode: 13 },
   'remove-marker': { key: 'Backspace', code: 'Backspace', keyCode: 8 },
-  'move-line-up': { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38, alt: true },
-  'move-line-down': { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, alt: true },
   'duplicate-line-above': { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38, alt: true, shift: true },
   'duplicate-line-below': { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, alt: true, shift: true },
   'delete-line': { key: 'k', code: 'KeyK', keyCode: 75, meta: true, shift: true },
@@ -180,16 +178,6 @@ const BEHAVIOR: Record<string, () => void> = {
     const task = mount('- [ ] t', 6);
     press(task, PRESSES['remove-marker']!);
     expect(task.state.doc.toString()).toBe('- [ ]t');
-  },
-  'move-line-up': () => {
-    const view = mount('a\nb');
-    press(view, PRESSES['move-line-up']!);
-    expect(view.state.doc.toString()).toBe('b\na');
-  },
-  'move-line-down': () => {
-    const view = mount('a\nb', 0);
-    press(view, PRESSES['move-line-down']!);
-    expect(view.state.doc.toString()).toBe('b\na');
   },
   'duplicate-line-above': () => {
     const view = mount('a\nb');

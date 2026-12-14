@@ -1,5 +1,7 @@
 # Structural block boundaries — implementation ledger
 
+**Supersession (owner-approved 2026-12-14):** the [binding structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires document line/block reordering. Any movement-specific work, examples or obligations below are historical evidence only. Preserve unrelated caret navigation, source/gap normalisation, fold protection, occurrence identity, deletion/duplication, clipboard and table-axis reordering.
+
 Date: 2026-12-10. Baseline: d4b7a2bdd00319f92d2ae3cbbd4d3b80747f6c29 (main). Dedicated branch: testing/structural-block-boundaries. Image embed refinements remain separate.
 
 **Current authority (2026-12-14):** see [Markdown structure and integrity](markdown-structure-and-integrity.md) for the unified binding rules and migration status. This ledger preserves implementation and acceptance history; its older clauses do not override the consolidated contract.
