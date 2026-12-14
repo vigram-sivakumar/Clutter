@@ -251,16 +251,14 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       // every CM6-internal indentation-aware command (Backspace's
       // whitespace-only-prefix deletion via `deleteCharBackward`, Enter's
       // `insertNewlineAndIndent` fallback, `markdownEnterKeymap.ts`'s own
-      // `exitEmptyIndentContinuation`, and `indentSelection`, reachable
-      // directly via Cmd-Alt-\, unshadowed by `markdownIndentKeymap()`'s
-      // own Tab/Shift-Tab bindings; Cmd+]/Cmd+[ are no longer bound here,
+      // `exitEmptyIndentContinuation`, and `indentSelection`, whose
+      // native proposal is admitted by the Markdown Cmd-Alt-backslash command;
+      // Cmd+]/Cmd+[ are no longer bound here,
       // they are Go forward / Go back: see `editorDefaultKeymap.ts`) agrees with Clutter's own Tab/
       // Shift-Tab step, confirmed by a full repository-wide audit that
       // every one of those call sites reads this facet and none hardcodes
-      // a space count of its own. `markdownIndentKeymap()` itself never
-      // reads this facet — it reads `INDENT_STEP_SPACES` directly — so
-      // this line's only job is keeping CM6's *own* internal commands in
-      // sync with that same constant, not supplying Clutter's own value.
+      // a space count of its own. Explicit Tab/Shift-Tab reads the
+      // constant directly; automatic reindent uses the mounted facet.
       indentUnit.of(INDENT_UNIT_STRING),
       // Keep baseline selection theming. No invisible active-line
       // decoration: moving a range head must not invalidate media lines.

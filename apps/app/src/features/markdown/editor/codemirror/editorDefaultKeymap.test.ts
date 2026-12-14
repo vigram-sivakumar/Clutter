@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultKeymap, undoDepth } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
+import { indentService } from '@codemirror/language';
+import { StateEffect } from '@codemirror/state';
 
 import { createEditorView } from './createEditorView';
 import { editorDefaultKeymap } from './editorDefaultKeymap';
@@ -111,6 +113,21 @@ describe('typing [ and ] is still typing', () => {
     expect(view.state.doc.toString()).toBe('Text');
     // Not claimed by the keymap: the browser still types it.
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe('automatic reindent uses Markdown admission', () => {
+  it('consumes Mod-Alt-backslash without converting an independent paragraph to code', () => {
+    const view = mount('Text', 2);
+    view.dispatch({ effects: StateEffect.appendConfig.of(indentService.of(() => 4)) });
+    const before = undoDepth(view.state);
+    const mac = /Mac/.test(navigator.platform);
+    const event = press(view, { key: '\\', code: 'Backslash', keyCode: 220,
+      altKey: true, metaKey: mac, ctrlKey: !mac });
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe('Text');
+    expect(view.state.selection.main.head).toBe(2);
+    expect(undoDepth(view.state)).toBe(before);
   });
 });
 

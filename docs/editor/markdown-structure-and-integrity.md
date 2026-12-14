@@ -31,6 +31,8 @@ Blank roles are derived from the current parse and neighbour policy; they do not
 
 ## 3. Indentation / dedentation
 
+Automatic reindent (Mod-Alt-backslash) retains the native language-driven calculation, not a second four-space command. Its proposed whitespace must pass the same structural admission and final-source proof; it does not carry the explicit code-exposure or wide-marker permissions of Tab/Shift+Tab. The existing mixed-tab decision remains open; automatic rewrites involving a changed tab prefix are conservatively refused pending that decision.
+
 The canonical unit remains `INDENT_STEP_SPACES = 4` in `markdownIndentContext.ts`; CM6's derived indent unit uses the same authority. The Tab growth ceiling remains five levels (20 spaces); already deeper imported content does not shrink on Tab. Shift+Tab removes up to one step, with a zero floor and no growth ceiling. Operate on deduplicated physical source lines, not wrapped rows; preserve selection direction and main range. The current handling of imported literal tabs/mixed whitespace needs the explicit review in §10; do not claim column-correctness from character counting.
 
 | Permission | Tab | Shift+Tab |

@@ -28,8 +28,8 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
  * 2. **Every CM6-internal indentation-aware command** — `deleteCharBackward`
  *    (Backspace's whitespace-only-prefix deletion), `insertNewlineAndIndent`
  *    (Enter's fallback), `indentMore`/`indentLess`/`indentSelection` (the last
- *    reachable directly via Cmd-Alt-\\, unshadowed by Clutter's own Tab
- *    keymap; Cmd+]/Cmd+[ are Go forward / Go back, not bound here), and `markdownEnterKeymap.ts`'s own
+ *    used as the native proposal for Cmd-Alt-backslash by the shared
+ *    Markdown admission; Cmd+]/Cmd+[ remain Go forward / Go back), and `markdownEnterKeymap.ts`'s own
  *    `exitEmptyIndentContinuation` — all read CM6's `indentUnit`/`tabSize`
  *    facets, never this constant directly. `createEditorView.ts`
  *    configures `indentUnit.of(INDENT_UNIT_STRING)` from this exact

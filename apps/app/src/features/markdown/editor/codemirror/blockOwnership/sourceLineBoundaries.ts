@@ -1,6 +1,6 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { syntaxTree } from '@codemirror/language';
-import type { EditorState } from '@codemirror/state';
+import type { ChangeDesc, EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from './standaloneMediaSource';
 import { lastOwnedListLine } from '../list/listLineOwnership';
@@ -13,6 +13,7 @@ import { parsedHardBreakLine } from './parsedHardBreak';
  */
 export interface SourceLineBoundaries {
   readonly joinedAfter: ReadonlySet<number>;
+  readonly protectedSpans: readonly { name: string; from: number; to: number }[];
   readonly standaloneMedia: ReadonlyMap<number, 'Embed' | 'Image'>;
 }
 
@@ -24,6 +25,7 @@ export interface SourceLineBoundaries {
  */
 export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): SourceLineBoundaries {
   const joinedAfter = new Set<number>();
+  const protectedSpans: { name: string; from: number; to: number }[] = [];
   const standaloneMedia = new Map<number, 'Embed' | 'Image'>();
   const last = state.doc.lineAt(owner.to - 1).number;
 
@@ -42,13 +44,48 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
     const hardBreak = parsedHardBreakLine(state, node);
     if (hardBreak !== null && hardBreak < last) joinedAfter.add(hardBreak);
     for (let n = first; n < end; n++) joinedAfter.add(n);
+    if (end > first || (hardBreak !== null && hardBreak < last)) {
+      protectedSpans.push({ name: node.name, from: node.from, to: node.to });
+    }
     if ((node.name === 'Embed' || node.name === 'Image') && isStandaloneEmbed(state, node)) {
       standaloneMedia.set(first, node.name);
     }
   }
 
   for (let child = owner.firstChild; child; child = child.nextSibling) visit(child);
-  return { joinedAfter, standaloneMedia };
+  return { joinedAfter, protectedSpans, standaloneMedia };
+}
+
+/** Compare existing text joins using the same facts as the canonical
+ * partition. A surviving paragraph name is insufficient if a multiline
+ * token or explicit break disappeared. Literal-code dedent can still
+ * expose new inline syntax. */
+export function preservesProtectedTextJoins(before: EditorState, after: EditorState, mapping: ChangeDesc): boolean {
+  const collect = (state: EditorState) => {
+    const spans: SourceLineBoundaries['protectedSpans'][number][] = [];
+    const boundaries = new Set<number>();
+    syntaxTree(state).iterate({ enter(node) {
+      if (node.name === 'FencedCode' || node.name === 'CodeBlock' || node.name === 'Table') return false;
+      if (node.name !== 'Paragraph' && node.name !== 'Task') return;
+      const facts = sourceLineBoundaries(state, node.node);
+      spans.push(...facts.protectedSpans);
+      for (const line of facts.joinedAfter) boundaries.add(line);
+      return false;
+    } });
+    return { spans, boundaries };
+  };
+  const original = collect(before), actual = collect(after);
+  const keys = new Set(actual.spans.map(span => span.name + ':' + span.from + ':' + span.to));
+  for (const span of original.spans) {
+    const key = span.name + ':' + mapping.mapPos(span.from, 1) + ':' + mapping.mapPos(span.to, -1);
+    if (!keys.has(key)) return false;
+  }
+  for (const n of original.boundaries) {
+    const first = after.doc.lineAt(mapping.mapPos(before.doc.line(n).to, -1));
+    const second = after.doc.lineAt(mapping.mapPos(before.doc.line(n + 1).to, -1));
+    if (second.number !== first.number + 1 || !actual.boundaries.has(first.number)) return false;
+  }
+  return true;
 }
 
 // Spacing queries this endpoint for multiple physical lines of the

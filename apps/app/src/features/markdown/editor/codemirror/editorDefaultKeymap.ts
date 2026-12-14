@@ -11,7 +11,8 @@ import { defaultKeymap } from '@codemirror/commands';
  * on a key press it handles, and the application's shortcut dispatcher stands down for a press that is already
  * prevented (app/shortcuts/ShortcutsProvider.tsx), so a handler here, even a no-op one, would stop Go back working
  * with a note focused. With the bindings gone the press passes through the editor untouched and the application
- * layer handles it. Everything else in the default keymap, including `Mod-Alt-\` (`indentSelection`), is kept.
+ * layer handles it. Other default bindings are retained. Editable Markdown roots override
+ * Mod-Alt-backslash with shared structural admission around native auto-reindent.
  */
 const APPLICATION_OWNED_KEYS: ReadonlySet<string> = new Set(['Mod-[', 'Mod-]']);
 
