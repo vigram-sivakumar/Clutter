@@ -4080,6 +4080,35 @@ describe('ordinary root caret admission across final editor transitions', () => 
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it.each(['', '    '])('repairs a single native caret parked on an indented-code separator (%j)', async whitespace => {
+    const source = 'Before\n' + whitespace + '\n    literal code';
+    const view = mount(source);
+    const gap = view.state.doc.line(2);
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    expect(obstructedRootTextCaret(view.state, gap.to)).toBe(true);
+    view.focus();
+    // Simulate a caret restored through history or a role published
+    // after the synchronous selection filter. No source edit.
+    view.dispatch({ selection: { anchor: gap.to }, filter: false });
+    expect(planRootCaretRepair(view.state)).toBeTruthy();
+    await vi.waitFor(() => expect(planRootCaretRepair(view.state)).toBeUndefined());
+    expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('keeps an actually editable blank before indented code available for native editing', () => {
+    const source = 'Before\n    \n\n    literal code';
+    const view = mount(source);
+    const gap = view.state.doc.line(2);
+    view.dispatch({ selection: { anchor: gap.to }, filter: false });
+    expect(obstructedRootTextCaret(view.state, gap.to)).toBe(false);
+    expect(planRootCaretRepair(view.state)).toBeUndefined();
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
   it('preserves explicit source editing and repairs an effects-only concealment', async () => {
     const view = mount(doc);
     const from = doc.indexOf(block), to = from + block.length, inside = from + 3;

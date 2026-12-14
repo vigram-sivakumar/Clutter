@@ -23,12 +23,14 @@ function ordinaryRootSelection(state: EditorState): boolean {
  * Explicitly revealed and pending-first-leave source remains editable.
  * Fold boundaries are valid native caret positions; only their strictly
  * hidden interiors are obstructed (same contract as foldAwareArrowKeymap).
- * Tables and structural separators retain their existing focus owner. */
+ * Tables retain their existing parked-position focus owner. A reserved
+ * separator is never a native text destination, even if it acquired
+ * that role after the transaction's synchronous endpoint snap. */
 export function obstructedRootTextCaret(state: EditorState, position: number): boolean {
+  if (isStructuralSeparatorAt(state, position)) return true;
   const concealed = concealedMediaSources(state, position, position).length > 0;
   const insideFold = enclosingFold(state, position) !== null;
-  return (concealed || insideFold) && !tableAtCaret(state, position) &&
-    !isStructuralSeparatorAt(state, position);
+  return (concealed || insideFold) && !tableAtCaret(state, position);
 }
 
 /** Plan every obstructed collapsed or partial native range. Preserve
@@ -36,8 +38,7 @@ export function obstructedRootTextCaret(state: EditorState, position: number): b
  * Table focus owns single-caret parking; multi-caret root editing cannot
  * use a parked table/structural position as one of its text targets. */
 function obstructedRange(state: EditorState, position: number, multiple: boolean): boolean {
-  return obstructedRootTextCaret(state, position) ||
-    (multiple && (!!tableAtCaret(state, position) || isStructuralSeparatorAt(state, position)));
+  return obstructedRootTextCaret(state, position) || (multiple && !!tableAtCaret(state, position));
 }
 
 /** Nonempty native selections may cover a whole concealed occurrence,
@@ -98,7 +99,13 @@ export function planRootCaretRepair(state: EditorState, allowTableParking = true
     }
     if (!obstructedRange(state, range.head, multiple)) return range;
     changed = true;
-    const position = nearestSemanticTextEdge(state, range.head);
+    // Reuse the same directional separator snap as synchronous root
+    // admission. If that edge is obstructed too, use the established
+    // safe-text resolver rather than parking a caret on another widget.
+    const snapped = isStructuralSeparatorAt(state, range.head)
+      ? snapStructuralSeparatorPosition(state, range.head) : null;
+    const position = snapped !== null && safeTextPosition(state, snapped)
+      ? snapped : nearestSemanticTextEdge(state, range.head);
     return position === null ? null : EditorSelection.cursor(position, range.assoc,
       range.bidiLevel ?? undefined, range.goalColumn);
   });
