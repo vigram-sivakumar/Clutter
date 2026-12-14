@@ -284,32 +284,23 @@ type RootSequenceNumberingIntent = {
 };
 const rootSequenceNumberingIntent = Annotation.define<RootSequenceNumberingIntent>();
 
-/** Bounded source proposals carry exact occurrence provenance.
- * The command's hierarchy proof supplies it; this existing filter
- * still owns the actual digit edits. Refuse altered provisional
- * source or a stale starting revision. The command must independently
- * validate the final filtered transaction. */
+/** An explicit bounded command has already used this module's
+ * source-only sequence numbering owner and proved the resulting tree.
+ * Admit that exact final edit, like explicit Markdown indentation,
+ * without running a second normalization pass or remapping occurrence
+ * effects through a sequential digit edit. This is transaction-local
+ * provenance, not permission to bypass other transaction filters.
+ * The producer must still prove final source and selection after update.
+ */
 type BoundedSequenceNumberingIntent = {
   readonly state: EditorState;
   readonly changes: ChangeSet;
-  readonly originals: readonly SemanticBlockRange[];
-  readonly placements: readonly { original: SemanticBlockRange; from: number }[];
 };
 const boundedSequenceNumberingIntent = Annotation.define<BoundedSequenceNumberingIntent>();
 
-export function boundedSequenceNumberingAnnotations(state: EditorState, changes: ChangeSet,
-  originals: BoundedSequenceNumberingIntent['originals'], placements: BoundedSequenceNumberingIntent['placements']):
+export function boundedSequenceNumberingAnnotations(state: EditorState, changes: ChangeSet):
   readonly Annotation<unknown>[] {
-  return [boundedSequenceNumberingIntent.of({ state, changes, originals, placements })];
-}
-
-function numberingForBoundedSequence(state: EditorState, changes: ChangeSet,
-  intent: BoundedSequenceNumberingIntent): RenumberEdit[] | null {
-  if (state !== intent.state || !changes.apply(state.doc).eq(intent.changes.apply(state.doc)) ||
-      JSON.stringify(changes.toJSON()) !== JSON.stringify(intent.changes.toJSON())) return null;
-  const provisional = createMarkdownProofState(state, changes);
-  return provisional ? planSequenceOrderedListNormalization(state, changes, provisional,
-    intent.originals, intent.placements) : null;
+  return [boundedSequenceNumberingIntent.of({ state, changes })];
 }
 
 export function rootSequenceNumberingAnnotations(state: EditorState,
@@ -467,9 +458,12 @@ export function orderedListStructuralNormalization(): Extension {
     const intent = tr.annotation(rootSequenceNumberingIntent);
     const bounded = tr.annotation(boundedSequenceNumberingIntent);
     if (intent && bounded) return [];
-    const edits = bounded ? numberingForBoundedSequence(tr.startState, tr.changes, bounded)
-      : intent ? numberingForRootSequence(tr.startState, tr.changes, intent)
-        : planStructuralOrderedListNormalization(tr.startState, tr.changes);
+    if (bounded) {
+      return tr.startState === bounded.state &&
+        JSON.stringify(tr.changes.toJSON()) === JSON.stringify(bounded.changes.toJSON()) ? tr : [];
+    }
+    const edits = intent ? numberingForRootSequence(tr.startState, tr.changes, intent)
+      : planStructuralOrderedListNormalization(tr.startState, tr.changes);
     if (!edits) return []; // explicit occurrence proof failed
     if (edits.length === 0) {
       return tr;

@@ -262,7 +262,9 @@ describe('document block ownership layering', () => {
     expect(operations).toContain('planLogicalBlockSequence(state, desired.map(record => record.unit), region)');
     expect(operations).toContain('planSelectedRegion(state, operation, units, members, units)');
     expect(operations).toContain('planBoundedLogicalSequences(state, sequences)');
-    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('numberingForBoundedSequence(tr.startState, tr.changes, bounded)');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('JSON.stringify(bounded.changes.toJSON())');
+    expect(operations).toContain('boundedSequenceNumberingAnnotations(state, changes)');
+    expect(operations).toContain('planSelectedHierarchyTransaction(state, operation)');
     expect(code('../semanticBlockSelection/semanticHistoryIntent.ts')).toContain('selectedSemanticBlocks(state, selection, projection)');
     const reconciliation = code('../semanticBlockSelection/semanticSelectionReconciliation.ts');
     expect(reconciliation).toContain('sourceUnitsAdjacent(tr.state, last, survivors[i]!.next)');

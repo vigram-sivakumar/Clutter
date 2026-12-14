@@ -247,7 +247,7 @@ export function planBoundedLogicalSequences(state: EditorState, sequences: reado
   const finalChanges = changes.compose(numbering);
   const next = edits.length ? createMarkdownProofState(state, finalChanges) : provisional;
   if (!next || (edits.length && !provesComposedHierarchy(state, next, composed, numbering))) return null;
-  return { changes: finalChanges, rawChanges: changes, originals, rawPlacements: placements,
+  return { changes: finalChanges, rawChanges: changes, originals, rawPlacements: placements, numbering,
     placements: placements.map(place => ({
     ...place, from: numbering.mapPos(place.from, -1), to: numbering.mapPos(place.to, 1),
   })) };

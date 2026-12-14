@@ -9,7 +9,7 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
@@ -198,7 +198,7 @@ describe('selected hierarchy edit and existing numbering transaction', () => {
   function mounted(source: string) {
     const state = EditorState.create({ doc: source,
       extensions: [markdownLanguageExtension({ emojiLists: true }), EditorState.allowMultipleSelections.of(true),
-        orderedListStructuralNormalization(), history()] });
+        orderedListStructuralNormalization(), history(), semanticBlockMode] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
     return state;
   }
@@ -213,22 +213,33 @@ describe('selected hierarchy edit and existing numbering transaction', () => {
       .toEqual(['    - C', '- D']);
     const plan = planSelectedHierarchyEdit(state, operation, selection)!;
     expect(plan).not.toBeNull();
-    const tr = state.update({ changes: plan.rawChanges, annotations: [isolateHistory.of('full'), ...plan.annotations],
+    const tr = state.update({ changes: plan.changes, selection: plan.selection, annotations: [isolateHistory.of('full'), ...plan.annotations],
       userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate' });
     expect(tr.newDoc.toString()).toBe(expected);
     expect(tr.newDoc.eq(plan.changes.apply(state.doc))).toBe(true);
     expect(undoDepth(tr.state)).toBe(1);
+    expect(tr.newSelection.eq(plan.selection)).toBe(true);
+    if (operation === 'delete') expect(tr.newSelection.main.empty).toBe(true);
+    else {
+      expect(tr.newSelection.ranges).toHaveLength(2);
+      expect(tr.newDoc.sliceString(tr.newSelection.main.from, tr.newSelection.main.to)).toBe('- D');
+      const reverse = semanticBlockSpan(state, state.doc.line(4).from, state.doc.line(3).from, 'hierarchical')!;
+      const reversePlan = planSelectedHierarchyEdit(state, 'duplicate', reverse)!;
+      expect(reversePlan).not.toBeNull();
+      expect(reversePlan.selection.main.anchor).toBeGreaterThan(reversePlan.selection.main.head);
+      expect(reversePlan.changes.apply(state.doc).sliceString(reversePlan.selection.main.from, reversePlan.selection.main.to))
+        .toBe('    - C');
+    }
     expect(plan.copies.map(place => tr.newDoc.sliceString(place.from, place.to)))
       .toEqual(operation === 'delete' ? [] : ['    - C', '- D']);
   });
 
-  it('admits existing ordered-list normalization exactly once in the ordinary filter', () => {
+  it('admits the exact pre-numbered edit without a second numbering pass or effect mapping', () => {
     const state = mounted('- Parent\n\n    8. First\n    9. Last\n- Outside');
     const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'hierarchical')!;
     const plan = planSelectedHierarchyEdit(state, 'duplicate', selection)!;
     expect(plan).not.toBeNull();
-    const copy = plan.rawCopies[0]!;
-    const tr = state.update({ changes: plan.rawChanges, selection: EditorSelection.single(copy.from, copy.to),
+    const tr = state.update({ changes: plan.changes, selection: plan.selection,
       annotations: [isolateHistory.of('full'), ...plan.annotations], userEvent: 'input.semanticBlock.duplicate' });
     expect(tr.newDoc.toString()).toBe('- Parent\n\n    8. First\n    9. First\n    10. Last\n- Outside');
     expect(tr.newDoc.eq(plan.changes.apply(state.doc))).toBe(true);
@@ -237,6 +248,24 @@ describe('selected hierarchy edit and existing numbering transaction', () => {
     expect(undoDepth(tr.state)).toBe(1);
     const invalid = state.update({ changes: { from: state.doc.length, insert: '\nOther' }, annotations: plan.annotations });
     expect(invalid.docChanged).toBe(false);
+  });
+});
+
+describe('final bounded semantic transaction', () => {
+  it.each(['delete', 'duplicate'] as const)('uses the existing semantic mode and a single native history event for %s', operation => {
+    const initial = EditorState.create({ doc: '- Parent\n    - Child\n- Outside',
+      extensions: [markdownLanguageExtension(), EditorState.allowMultipleSelections.of(true),
+        orderedListStructuralNormalization(), history(), semanticBlockMode] });
+    expect(ensureSyntaxTree(initial, initial.doc.length, 1000)).not.toBeNull();
+    const state = select(initial, 0);
+    const tr = planSelectedHierarchyTransaction(state, operation);
+    expect(tr).not.toBeNull();
+    expect(tr!.newDoc.toString()).toBe(operation === 'delete' ? '- Outside' :
+      '- Parent\n    - Child\n- Parent\n    - Child\n- Outside');
+    expect(inSemanticBlockMode(tr!.state)).toBe(operation === 'duplicate');
+    expect(undoDepth(tr!.state)).toBe(1);
+    if (operation === 'duplicate') expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.newDoc.sliceString(unit.from, unit.to)))
+      .toEqual(['- Parent\n    - Child']);
   });
 });
 

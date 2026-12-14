@@ -241,7 +241,6 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
   if (!batch) return null;
   const desired = regions.flatMap(region => region.desired);
   if (desired.length !== batch.placements.length) return null;
-  const rawCopies = batch.rawPlacements.filter((_, i) => desired[i]!.copy);
   const copies = batch.placements.filter((_, i) => desired[i]!.copy);
   // All edits, including digit-width growth, must remain outside
   // protected folds. Do not introduce a separate fold history owner.
@@ -250,8 +249,105 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
     if (intersectsSemanticFold(state, from, to)) folded = true;
   });
   if (folded) return null;
-  return { ...batch, rawCopies, copies,
-    annotations: boundedSequenceNumberingAnnotations(state, batch.rawChanges, batch.originals, batch.rawPlacements) };
+  // Reuse the root landing/terminal owner against the already-numbered
+  // source. Its only additional source change may be the reserved
+  // writing line, never an independently selected occurrence.
+  const landing = operation === 'delete' ?
+    planSemanticDeletionLanding(state, batch.changes, batch.changes.mapPos(selection.main.from, -1)) : null;
+  const terminal = operation === 'duplicate' ? planTerminalEditableLine(state, batch.changes) : null;
+  if (operation === 'delete' ? !landing : !terminal) return null;
+  const changes = landing?.changes ?? terminal!.changes;
+  const preview = terminal?.preview ?? state.update({ changes, filter: false }).state;
+  if (!ensureSyntaxTree(preview, preview.doc.length, 100)) return null;
+  const nextRoles = sourceBoundaryRoles(preview);
+  if (!nextRoles) return null;
+  const ranges: SelectionRange[] = [];
+  let mainIndex = 0;
+  if (operation === 'duplicate') {
+    // Recover copy groups by the original native range, then join only
+    // exact proven physical adjacency in the final source. Preserve
+    // the old direction and main range; never add a surviving original.
+    const scopes = sourceBlockScopes(preview);
+    if (!scopes || !copies.length) return null;
+    const copyUnits = copies.map(place => scopes.find(scope =>
+      scope.range.from === place.from && scope.range.to === place.to &&
+      scope.range.kind === place.original.kind)?.range);
+    if (copyUnits.some(unit => !unit)) return null;
+    const ownerOf = (i: number) => selection.ranges.findIndex(range =>
+      copies[i]!.original.from >= range.from && copies[i]!.original.to <= range.to);
+    let mainFound = false;
+    for (let i = 0; i < copies.length;) {
+      const start = i++, owner = ownerOf(start);
+      if (owner < 0) return null;
+      while (i < copies.length && ownerOf(i) === owner &&
+          sourceUnitsAdjacent(preview, copyUnits[i - 1]!, copyUnits[i]!)) i++;
+      const from = copies[start]!.from, to = copies[i - 1]!.to;
+      const old = selection.ranges[owner]!;
+      // When copies of a single original range become disjoint, the
+      // run nearest its moving head retains main ownership.
+      if (owner === selection.mainIndex && (!mainFound || old.anchor <= old.head)) {
+        mainIndex = ranges.length;
+        mainFound = true;
+      }
+      ranges.push(old.anchor > old.head ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
+    }
+    if (!mainFound) return null;
+  }
+  const nextSelection = operation === 'delete' ? EditorSelection.single(landing!.caret)
+    : EditorSelection.create(ranges, mainIndex);
+  if (operation === 'duplicate') {
+    const actual = selectedSemanticBlocks(preview, nextSelection, 'hierarchical');
+    if (!actual || actual.length !== copies.length || actual.some((unit, i) =>
+      unit.from !== copies[i]!.from || unit.to !== copies[i]!.to || unit.kind !== copies[i]!.original.kind)) return null;
+  } else if (!isSafeDeletionCaret(preview, nextSelection.main.head)) return null;
+
+  // Preserve occurrence-local media UI for surviving rewritten spans.
+  // A copy deliberately gets default state. Map through the exact
+  // admitted numbering before publishing effects, not after dispatch.
+  const relocations: ImageUiRelocation[] = [];
+  batch.rawPlacements.forEach((place, i) => {
+    if (desired[i]!.copy) return;
+    let replaced = false;
+    batch.rawChanges.iterChangedRanges((from, to) => {
+      if (from < place.original.to && to > place.original.from) replaced = true;
+    });
+    if (!replaced) return;
+    for (const entry of captureImageUiRelocations(state, place.original, place.from)) {
+      relocations.push({ ...entry, after: {
+        from: batch.numbering.mapPos(entry.after.from, 1),
+        to: batch.numbering.mapPos(entry.after.to, -1),
+      } });
+    }
+  });
+  return { ...batch, changes, copies, selection: nextSelection, relocations,
+    annotations: boundedSequenceNumberingAnnotations(state, changes) };
+}
+
+/** The existing command lane is the only eventual dispatcher. Until
+ * hierarchical selection admission migrates, the root-only gate
+ * prevents nested input reaching this final transaction builder. */
+export function planSelectedHierarchyTransaction(state: EditorState, operation: SemanticBlockOperation): Transaction | null {
+  if (!inSemanticBlockMode(state) || state.readOnly) return null;
+  const plan = planSelectedHierarchyEdit(state, operation);
+  if (!plan) return null;
+  const selecting = operation === 'duplicate';
+  const tr = state.update({
+    changes: plan.changes, selection: plan.selection,
+    effects: [setSemanticBlockMode.of(selecting),
+      ...(plan.relocations.length ? [relocateImageUiState.of(plan.relocations)] : [])],
+    annotations: [isolateHistory.of('full'), ...plan.annotations],
+    userEvent: selecting ? 'input.semanticBlock.duplicate' : 'delete.semanticBlock',
+    scrollIntoView: true,
+  });
+  if (!tr.docChanged || !tr.newDoc.eq(plan.changes.apply(state.doc)) ||
+      !tr.newSelection.eq(plan.selection) || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
+      inSemanticBlockMode(tr.state) !== selecting ||
+      validImageUiRelocations(tr).length !== plan.relocations.length) return null;
+  if (!selecting) return isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr : null;
+  const actual = selectedSemanticBlocks(tr.state, tr.newSelection, 'hierarchical');
+  return actual?.length === plan.copies.length && actual.every((unit, i) =>
+    unit.from === plan.copies[i]!.from && unit.to === plan.copies[i]!.to &&
+    unit.kind === plan.copies[i]!.original.kind) ? tr : null;
 }
 
 /** Table-boundary mutations use the shared logical sequence planner.
@@ -358,6 +454,11 @@ export function planSemanticBlockOperation(
   if (state.readOnly || !inSemanticBlockMode(state)) return null;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
+  const roots = sourceBoundaryRoles(state)?.selectable;
+  if (!roots) return null;
+  // The admitted nested route must never fall through to a root-only
+  // planner. The current selection gate still admits root units only.
+  if (selected.some(unit => !roots.includes(unit))) return planSelectedHierarchyTransaction(state, operation);
   const logical = planTableBoundaryOperation(state, operation);
   if (logical !== undefined) return logical;
   return planDeleteOrDuplicate(state, operation, false) ??
