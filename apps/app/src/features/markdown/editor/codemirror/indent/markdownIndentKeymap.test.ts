@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { indentService, indentUnit, syntaxTree } from '@codemirror/language';
+import { indentUnit, syntaxTree } from '@codemirror/language';
 import {
   deleteCharBackward,
   history,
@@ -17,7 +17,7 @@ import { createMarkdownProofState, markdownLanguageExtension } from '../markdown
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { INDENT_UNIT_STRING } from './markdownIndentContext';
-import { markdownIndentLess, markdownIndentMore, markdownReindentSelection } from './markdownIndentKeymap';
+import { markdownIndentLess, markdownIndentMore } from './markdownIndentKeymap';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 
 const mountedViews: EditorView[] = [];
@@ -612,29 +612,6 @@ describe('markdownIndentKeymap', () => {
         expect(syntaxTree(next).topNode.firstChild?.name).toBe('Paragraph');
         expect(preservesProtectedTextJoins(view.state, next, changes)).toBe(false);
       }
-    });
-
-    it('auto-reindent keeps the mounted language proposal but refuses accidental block conversion', () => {
-      const doc = 'Text';
-      const view = mountView(doc, 2);
-      view.dispatch({ effects: StateEffect.appendConfig.of([history(), indentService.of(() => 4)]) });
-      const selection = view.state.selection;
-      expect(markdownReindentSelection({ state: view.state, dispatch: tr => view.update([tr]) })).toBe(true);
-      expect(view.state.doc.toString()).toBe(doc);
-      expect(view.state.selection.eq(selection)).toBe(true);
-      expect(pressUndo(view)).toBe(false);
-    });
-
-    it('auto-reindent admits a valid language proposal using the same final proof and history', () => {
-      const doc = 'Parent\nChild';
-      const view = mountView(doc, doc.length);
-      view.dispatch({ effects: StateEffect.appendConfig.of([history(), indentService.of(() => 4)]) });
-      expect(markdownReindentSelection({ state: view.state, dispatch: tr => view.update([tr]) })).toBe(true);
-      expect(view.state.doc.toString()).toBe('Parent\n    Child');
-      expect(pressUndo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(doc);
-      expect(pressRedo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('Parent\n    Child');
     });
 
     it('does not indent or dedent an existing reserved whitespace line', () => {
@@ -1372,9 +1349,9 @@ describe('markdownIndentKeymap', () => {
  * product caught this audit missing on its first pass), and the three
  * CM6-native indentation commands (`indentMore`/`indentLess`, once on `Cmd+]`/`Cmd+[`,
  * and `indentSelection`) kept under test for the native facet contract.
- * `Cmd+]`/`Cmd+[` remain application navigation; editable Markdown's
- * automatic reindent shortcut uses the native calculation through the
- * shared structural admission tested above.
+ * `Cmd+]`/`Cmd+[` remain application navigation; root automatic reindent
+ * is retired. The native primitives remain available for the facet contract,
+ * not as alternate Markdown root commands.
  *
  * These tests build their own `EditorState` with `indentUnit.of(INDENT_UNIT_STRING)`
  * explicitly, rather than using `mountView()` above — `markdownLanguageExtension()`
@@ -1475,7 +1452,7 @@ describe('CM6 indentUnit synchronization (Option C migration)', () => {
       expect(view.state.doc.toString()).toBe('Text');
     });
 
-    it('Cmd-Alt-\\ (indentSelection): behaves consistently with the same 4-space unit', () => {
+    it('native indentSelection primitive behaves consistently with the same 4-space unit', () => {
       const doc = 'Text';
       const view = mountViewWithIndentUnitSelection(doc, [[0, doc.length]]);
       const target = { state: view.state, dispatch: (tr: any) => view.update([tr]) };

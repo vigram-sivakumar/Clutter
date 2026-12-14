@@ -8,6 +8,8 @@ Owner-approved 2026-12-14: document line/block reordering is retired, including 
 
 ## Indentation and list structure
 
+Owner-approved UX 49 (2026-12-14): root Mod-Alt-backslash automatic reindent is retired. Tab/Shift+Tab retain explicit structural admission; native Enter/Backspace, paste normalization, actual grammar-derived whitespace and numbering repair, and the bounded table-cell transport remain independent. See the binding structure contract §3.
+
 The binding [Markdown structure and integrity contract](markdown-structure-and-integrity.md) is the current owner for whitespace, Tab/Shift+Tab, transition admission, gap reconciliation and final transaction validation. The four-space unit, growth ceiling and existing list renumbering are retained; older unrestricted per-line conversion rules are superseded. Its migration/status section distinguishes implemented source from approved target and open decisions.
 
 The shared `markdownIndentation.ts` owns four-column tab stops; `markdownIndentContext.ts` computes explicit column-based proposals and `markdownIndentKeymap.ts` admits them through `markdownIndentAdmission.ts`; `orderedListTabNormalization.ts` owns membership-based renumbering. `listItemDescendantRange.ts` remains the structural descendant range helper, not a folding mechanism. Read the unified contract before changing any of these owners.

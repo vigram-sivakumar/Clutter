@@ -1,6 +1,6 @@
 import { markdown } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree, language, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
-import { EditorState, type ChangeSet, type EditorSelection, type Extension } from '@codemirror/state';
+import { EditorState, type ChangeSet } from '@codemirror/state';
 
 import { fencedCodeLanguageDescriptions } from './fencedCode/fencedCodeLanguages';
 import { markdownGrammarFor, tableCellMarkdownGrammar } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
@@ -88,14 +88,11 @@ export function tableCellMarkdownLanguageExtension() {
 
 /** Grammar-only proof of a proposed root edit, using the mounted language
  * (not a fresh preference read). No filters, history or rendering are
- * installed. Native auto-reindent may supply its original selection
- * and indentation facets for a disposable command proposal. */
-export function createMarkdownProofState(state: EditorState, changes: ChangeSet,
-  options: { readonly selection?: EditorSelection; readonly extensions?: Extension } = {}): EditorState | null {
+ * installed. */
+export function createMarkdownProofState(state: EditorState, changes: ChangeSet): EditorState | null {
   const active = state.facet(language);
   if (!active) return null;
-  const proof = EditorState.create({ doc: changes.apply(state.doc), selection: options.selection,
-    extensions: [active.extension, options.extensions ?? []] });
+  const proof = EditorState.create({ doc: changes.apply(state.doc), extensions: active.extension });
   const complete = ensureSyntaxTree(proof, proof.doc.length, 5000);
   if (!complete || complete.length !== proof.doc.length) return null;
   // ensureSyntaxTree advances CM6's mutable parse context, not the

@@ -29,7 +29,7 @@ import { cspNonceExtension } from './cspNonce';
 import { inSemanticBlockMode, semanticExitPosition } from './semanticBlockSelection/semanticBlockMode';
 import { editorTheme } from './editorTheme';
 import { fencedCodeHoverMouseHandlers } from './fencedCode/fencedCodeHoverMouseHandlers';
-import { editorDefaultKeymap } from './editorDefaultKeymap';
+import { editorRootDefaultKeymap } from './editorDefaultKeymap';
 import { foldAwareArrowKeymap } from './fold/foldAwareArrowKeymap';
 import { foldSemanticsKeymap } from './fold/foldSemanticsKeymap';
 import { foldToggleDecoration } from './fold/foldToggleDecoration';
@@ -250,14 +250,13 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       // every CM6-internal indentation-aware command (Backspace's
       // whitespace-only-prefix deletion via `deleteCharBackward`, Enter's
       // `insertNewlineAndIndent` fallback, `markdownEnterKeymap.ts`'s own
-      // `exitEmptyIndentContinuation`, and `indentSelection`, whose
-      // native proposal is admitted by the Markdown Cmd-Alt-backslash command;
+      // `exitEmptyIndentContinuation`;
       // Cmd+]/Cmd+[ are no longer bound here,
       // they are Go forward / Go back: see `editorDefaultKeymap.ts`) agrees with Clutter's own Tab/
       // Shift-Tab step, confirmed by a full repository-wide audit that
       // every one of those call sites reads this facet and none hardcodes
       // a space count of its own. Explicit Tab/Shift-Tab reads the
-      // constant directly; automatic reindent uses the mounted facet.
+      // constant directly; native indentation primitives use the mounted facet.
       indentUnit.of(INDENT_UNIT_STRING),
       EditorState.tabSize.of(INDENT_STEP_SPACES),
       // Keep baseline selection theming. No invisible active-line
@@ -379,7 +378,7 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
         ...(enableHistory ? historyKeymap : []),
         ...(enableFolding ? foldSemanticsKeymap : []),
         ...(enableFolding ? foldAwareArrowKeymap : []),
-        ...editorDefaultKeymap,
+        ...editorRootDefaultKeymap,
       ]),
   ];
 

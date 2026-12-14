@@ -1,13 +1,12 @@
 import {
-  EditorState,
+  type EditorState,
   Prec,
   countColumn,
   Transaction,
   type Extension,
   type StateCommand,
 } from '@codemirror/state';
-import { ensureSyntaxTree, indentService, indentUnit } from '@codemirror/language';
-import { indentSelection } from '@codemirror/commands';
+import { ensureSyntaxTree } from '@codemirror/language';
 import { keymap } from '@codemirror/view';
 
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
@@ -171,27 +170,23 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
 
 const INDENT_SEMANTIC_KINDS = ['Paragraph', 'ListItem'];
 
-/** Every indentation entry point commits through the same final source
- * proof. Automatic reindent keeps its computed whitespace but cannot
- * expose literal code or skip invalid wide-marker levels. */
+/** Both explicit directions commit through the same final source proof.
+ * Native Enter/Backspace and paste keep their existing admission owners. */
 function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transaction) => void,
-  targets: readonly IndentationTarget[], direction: 1 | -1 | 'automatic') {
+  targets: readonly IndentationTarget[], direction: 1 | -1) {
   if (!targets.length) return;
   const edits = targets.map(target => target.edit);
   const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
   const changeSet = state.changes(allChanges);
-  const userEvent = direction === 'automatic' ? 'input.indent.markdown.reindent' :
-    direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';
+  const userEvent = direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';
   const tr = inSemanticBlockMode(state)
     ? createSelectedTextBlockTransaction(state, allChanges, userEvent + '.block', INDENT_SEMANTIC_KINDS)
     : state.update({ changes: changeSet,
       selection: direction === -1 ? undefined : state.selection.map(changeSet, 1),
       userEvent });
-  const directionOf = (target: IndentationTarget) => direction === 'automatic' ?
-    (target.edit.insert.length > target.edit.to - target.edit.from ? 1 : -1) : direction;
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
       !sourceBoundaryRoles(tr.state) ||
-      !targets.every(target => admitsTarget(target, tr.state, tr.changes, directionOf(target), direction === 'automatic')) ||
+      !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
       !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
   const repair = admittedIndentationStructuralRepair(state, changeSet, tr.changes);
   if (!repair || tr.annotation(Transaction.userEvent) !== (inSemanticBlockMode(state) ? userEvent + '.block' : userEvent) ||
@@ -217,46 +212,6 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   dispatch(tr);
 }
 
-/** Retain CM6's language-driven auto-reindent for Mod-Alt-backslash.
- * Run its real command on a disposable mounted-grammar state, then
- * admit the exact whitespace proposal as one batch. */
-export const markdownReindentSelection: StateCommand = ({ state, dispatch }) => {
-  if (state.readOnly || !ensureSyntaxTree(state, state.doc.length, 5000) || !sourceBoundaryRoles(state)) return true;
-  const scratch = createMarkdownProofState(state, state.changes([]), {
-    selection: state.selection,
-    extensions: [
-      EditorState.allowMultipleSelections.of(state.facet(EditorState.allowMultipleSelections)),
-      EditorState.tabSize.of(state.tabSize),
-      indentUnit.of(state.facet(indentUnit)),
-      ...state.facet(indentService).map(service => indentService.of(service)),
-    ],
-  });
-  if (!scratch) return true;
-  let proposal = scratch.doc;
-  indentSelection({ state: scratch, dispatch: tr => { proposal = tr.newDoc; } });
-  if (proposal.eq(state.doc) || proposal.lines !== state.doc.lines) return true;
-  const targets: IndentationTarget[] = [];
-  for (let n = 1; n <= state.doc.lines; n++) {
-    const line = state.doc.line(n), next = proposal.line(n);
-    if (line.text === next.text) continue;
-    const oldPrefix = /^[ \t]*/.exec(line.text)![0], newPrefix = /^[ \t]*/.exec(next.text)![0];
-    // Mixed-tab arithmetic remains an open decision. Do not choose new
-    // automatic rewrite semantics while that decision is outstanding.
-    if (oldPrefix.includes('\t') || newPrefix.includes('\t') ||
-        line.text.slice(oldPrefix.length) !== next.text.slice(newPrefix.length) ||
-        isStructuralSeparatorAt(state, line.from) || intersectsSemanticFold(state, line.from, line.to)) return true;
-    targets.push(indentationTarget(state, { from: line.from, to: line.from + oldPrefix.length, insert: newPrefix }));
-  }
-  const changes = state.changes(targets.map(target => target.edit));
-  if (!changes.apply(state.doc).eq(proposal)) return true;
-  const provisional = createMarkdownProofState(state, changes);
-  if (!provisional || !sourceBoundaryRoles(provisional) ||
-      !targets.every(target => admitsTarget(target, provisional, changes,
-        target.edit.insert.length > target.edit.to - target.edit.from ? 1 : -1, true))) return true;
-  dispatchAdmittedIndentation(state, dispatch, targets, 'automatic');
-  return true;
-};
-
 export const markdownIndentMore: StateCommand = markdownIndentDirection(1);
 export const markdownIndentLess: StateCommand = markdownIndentDirection(-1);
 
@@ -274,7 +229,6 @@ export function markdownIndentKeymap(): Extension {
     keymap.of([
       { key: 'Tab', run: markdownIndentMore },
       { key: 'Shift-Tab', run: markdownIndentLess },
-      { key: 'Mod-Alt-\\', run: markdownReindentSelection },
     ])
   );
 }

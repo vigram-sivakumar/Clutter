@@ -237,6 +237,13 @@ describe('document block ownership layering', () => {
     expect(sequence).toContain("provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')");
   });
 
+  it('has one explicit Markdown indentation keymap and no root auto-reindent adapter', () => {
+    expect(code('../indent/markdownIndentKeymap.ts')).not.toMatch(/markdownReindentSelection|indentSelection\b|\.reindent/);
+    expect(code('../indent/markdownIndentAdmission.ts')).not.toContain('automatic =');
+    expect(code('../createEditorView.ts')).toContain('...editorRootDefaultKeymap');
+    expect(code('../editorDefaultKeymap.ts')).toContain('binding.run !== indentSelection');
+  });
+
   it('shares contiguous membership traversal without a block-reordering command', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     expect(operations).toContain('contiguousMemberRuns(records,');

@@ -121,7 +121,7 @@ function preservesPairedOwner(before: SyntaxNode, after: SyntaxNode, mapping: Ch
  * The root filters may adjust gaps/numbering, but must not undo the
  * command's approved block identity or leading-whitespace intent. */
 export function admitsTarget(target: IndentationTarget, next: EditorState, mapping: ChangeDesc,
-  direction: 1 | -1, automatic = false): boolean {
+  direction: 1 | -1): boolean {
   const line = mappedIndentLine(next, mapping, target.line);
   if (/^[ \t]*/.exec(line.text)![0] !== target.edit.insert ||
       isStructuralSeparatorAt(next, line.from)) return false;
@@ -145,7 +145,7 @@ export function admitsTarget(target: IndentationTarget, next: EditorState, mappi
   if (line.text.slice(target.edit.insert.length) !== target.line.text.slice(target.edit.to - target.line.from)) return false;
   const after = indentationOwner(next, line);
   if (!target.owner) return false;
-  if (!automatic && direction === -1 && target.owner.kind === 'CodeBlock') {
+  if (direction === -1 && target.owner.kind === 'CodeBlock') {
     // Dedent of existing literal code is the approved type-transition
     // exception. The final proof still requires recognised source.
     return !!after || (context.kind === 'list' && !!listIdentity(next, context.markerFrom));
@@ -169,7 +169,7 @@ function ownerKey(node: SyntaxNode): string {
  * Check unselected block identity as well as bytes: a valid Markdown
  * parse alone is not proof that surrounding source survived the edit. */
 export function preservesAffectedSource(state: EditorState, next: EditorState, mapping: ChangeDesc,
-  planned: ChangeSet, targets: readonly IndentationTarget[], direction: 1 | -1 | 'automatic'): boolean {
+  planned: ChangeSet, targets: readonly IndentationTarget[], direction: 1 | -1): boolean {
   const previous = sourceBoundaryRoles(state), final = sourceBoundaryRoles(next);
   if (!previous || !final || !preservesProtectedTextJoins(state, next, mapping)) return false;
   const expected = planned.apply(state.doc);

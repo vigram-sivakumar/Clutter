@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cursorLineBoundaryBackward, cursorLineBoundaryForward, defaultKeymap, moveLineUp, moveLineDown, undoDepth } from '@codemirror/commands';
+import { cursorLineBoundaryBackward, cursorLineBoundaryForward, defaultKeymap, indentSelection, moveLineUp, moveLineDown, undoDepth } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import { indentService } from '@codemirror/language';
 import { StateEffect } from '@codemirror/state';
 
 import { createEditorView } from './createEditorView';
-import { editorDefaultKeymap } from './editorDefaultKeymap';
+import { editorDefaultKeymap, editorRootDefaultKeymap } from './editorDefaultKeymap';
 import { markdownIndentKeymap } from './indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from './markdownLanguage';
 
@@ -63,6 +63,9 @@ describe('editorDefaultKeymap', () => {
     // Everything else is the editor's, including CodeMirror's own ⇧⌘\\ (jump to the matching bracket).
     expect(keys(editorDefaultKeymap)).toContain('Shift-Mod-\\');
     expect(keys(editorDefaultKeymap)).toContain('Mod-Alt-\\');
+    expect(editorDefaultKeymap.some(binding => binding.run === indentSelection)).toBe(true);
+    expect(editorRootDefaultKeymap).toEqual(editorDefaultKeymap.filter(binding => binding.run !== indentSelection));
+    expect(editorRootDefaultKeymap.some(binding => binding.run === indentSelection)).toBe(false);
   });
 });
 
@@ -136,17 +139,18 @@ describe('typing [ and ] is still typing', () => {
   });
 });
 
-describe('automatic reindent uses Markdown admission', () => {
-  it('consumes Mod-Alt-backslash without converting an independent paragraph to code', () => {
-    const view = mount('Text', 2);
+describe('retired root automatic reindent', () => {
+  it.each(['Text', 'Parent\nChild'])('leaves Mod-Alt-backslash unbound even for a native language proposal: %s', doc => {
+    const view = mount(doc, doc.length);
     view.dispatch({ effects: StateEffect.appendConfig.of(indentService.of(() => 4)) });
+    const selection = view.state.selection;
     const before = undoDepth(view.state);
     const mac = /Mac/.test(navigator.platform);
     const event = press(view, { key: '\\', code: 'Backslash', keyCode: 220,
       altKey: true, metaKey: mac, ctrlKey: !mac });
-    expect(event.defaultPrevented).toBe(true);
-    expect(view.state.doc.toString()).toBe('Text');
-    expect(view.state.selection.main.head).toBe(2);
+    expect(event.defaultPrevented).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
     expect(undoDepth(view.state)).toBe(before);
   });
 });
