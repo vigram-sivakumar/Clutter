@@ -13,11 +13,9 @@ import { normalizeExternalPaste } from './clipboardMarkdown';
 /**
  * Checkbox-looking text in a pasted list item is text; only a real HTML checkbox makes a task.
  *
- * The HTML converter escapes literal `[ ]` (`\[ \]`) so it stays text. `normalizeExternalPaste` used to run over that
- * output with its rule for exporters that escape their own task markers (`TASK_ESCAPED`), which turned the escape back
- * into a real task. The HTML paste now compacts without that rule; plain text still gets it. Checked through the real
- * paste handler (not `htmlToPieces` alone, which never reaches the normalization) as the pasted Markdown and as the
- * Clutter grammar's parse of it.
+ * The HTML converter escapes literal `[ ]` (`\[ \]`) so it stays text.
+ * Both generated HTML and native text now preserve intentional escapes.
+ * Verify the actual paste handler, resulting Markdown and parsed task identity.
  */
 const assets: PasteAssets = { importFile: async () => 'Assets/x.png', onFailed: () => undefined };
 

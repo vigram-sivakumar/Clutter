@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorState, Transaction } from '@codemirror/state';
+import { EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
@@ -11,6 +11,7 @@ import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers
 afterEach(clearClipboardTextEvidence);
 
 import { externalPasteNormalization } from './externalPaste';
+import { pasteRouting } from './pasteRouting';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 
 describe('normalizeExternalPaste', () => {
@@ -274,13 +275,13 @@ describe('external versus internal paste, through CodeMirror', () => {
     }
   });
 
-  function mount(doc = ''): EditorView {
+  function mount(doc = '', extra: Extension[] = []): EditorView {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const view = new EditorView({
       state: EditorState.create({
         doc,
-        extensions: [history(), externalPasteNormalization()],
+        extensions: [history(), externalPasteNormalization(), ...extra],
       }),
       parent,
     });
@@ -332,6 +333,18 @@ describe('external versus internal paste, through CodeMirror', () => {
     const second = mount();
     paste(second, NOTION);
     expect(second.state.doc.toString()).toBe(NOTION);
+  });
+
+  it('preserves mixed-prefix code through the actual root clipboard routing', () => {
+    const view = mount('', [markdownLanguageExtension(), pasteRouting(() => undefined)]);
+    const source = ' \talpha\n \tbeta';
+    paste(view, source);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(syntaxTree(view.state).topNode.getChildren('CodeBlock')).toHaveLength(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
   });
 
   it('preserves multiple blank lines from an external app', () => {
@@ -454,7 +467,7 @@ describe('external versus internal paste, through CodeMirror', () => {
 /** Native text preserves actual code and all literal gaps. The existing
  * generated HTML conversion retains its separate fence expectations. */
 describe('normalizeExternalPaste — fences indented four or more columns', () => {
-  // [name, input, the plain-text result (unchanged), the result with `indentedFences` (the fence is recognised)]
+  // [name, input, historical native output (evidence), current generated HTML output]
   const CASES = [
     [
       'after other indented text',
@@ -537,13 +550,13 @@ describe('normalizeExternalPaste — fences indented four or more columns', () =
 });
 
 /**
- * `origin: 'html'`: Markdown Clutter's own HTML conversion produced. A blank line in it separates independent blocks, so
- * it is kept where removing it would merge two tables or two quotes. The default origin (`text`) is
- * compacted exactly as before — the second column below is what `normalizeExternalPaste` returned before the option.
+ * Generated HTML still follows its previous conversion contract at
+ * this checkpoint. Native text must retain the complete input.
+ * Historical native outputs are retained in the fixture for comparison.
  */
 describe('normalizeExternalPaste — origin', () => {
   const cases: [string, string, string, string][] = [
-    // [name, input, text result (unchanged), html result]
+    // [name, input, historical native output, generated HTML result]
     ['two tables', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |'],
     ['three tables', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |'],
     ['two quotes', '> q\n\n> r', '> q\n> r', '> q\n\n> r'],
