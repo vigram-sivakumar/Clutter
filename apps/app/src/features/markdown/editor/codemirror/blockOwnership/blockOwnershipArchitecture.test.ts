@@ -228,7 +228,12 @@ describe('document block ownership layering', () => {
     expect(operations).not.toContain('function blockIdentity(');
     expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('matchesLogicalBlockPlacement(state, tr.state, place, unit)');
     expect(sequence).toContain('provesNestedLogicalSequence(state, next, siblings, plan)');
-    expect(sequence).toContain('planStructuralOrderedListNormalization(state, changes)');
+    expect(sequence).toContain('planSequenceOrderedListNormalization(state, changes, provisional,');
+    expect(sequence).not.toContain('function planLogicalSequenceNumbering(');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('planStructuralOrderedListNormalization(state, changes)');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('isRiskyRenumberRewrite(provisional, edit.from,');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('numberingForRootSequence(tr.startState, tr.changes, intent)');
+    expect(operations.split('rootSequenceNumberingAnnotations(')).toHaveLength(4);
     expect(sequence).toContain("provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')");
   });
 

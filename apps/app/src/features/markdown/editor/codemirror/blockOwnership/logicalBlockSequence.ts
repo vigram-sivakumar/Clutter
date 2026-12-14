@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, type EditorState } from '@codemirror/state';
-import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { blockIndexAt, blankRunEnd, nestedStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
@@ -99,9 +99,11 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
   // Replay only the existing source-only numbering owner. The proof
   // never invokes filters, invents numbering, or accepts arbitrary
   // numeric ListMark changes because their non-numeric bytes match.
-  const numbering = stage === 'numbered'
-    ? ChangeSet.of(planStructuralOrderedListNormalization(state, changes), plannedDoc.length)
-    : ChangeSet.empty(plannedDoc.length);
+  const provisional = stage === 'numbered' ? createMarkdownProofState(state, changes) : null;
+  if (stage === 'numbered' && !provisional) return false;
+  const edits = provisional ? planSequenceOrderedListNormalization(state, changes, provisional, siblings, plan.placements) : [];
+  if (!edits) return false;
+  const numbering = ChangeSet.of(edits, plannedDoc.length);
   if (!numbering.apply(plannedDoc).eq(next.doc)) return false;
   const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
   if (!before || !after) return false;
@@ -320,7 +322,8 @@ export function planLogicalBlockSequence(state: EditorState,
     const next = createMarkdownProofState(state, state.changes(plan.change));
     if (!next || !provesNestedLogicalSequence(state, next, siblings, plan)) return null;
     const changes = state.changes(plan.change);
-    const digits = planStructuralOrderedListNormalization(state, changes);
+    const digits = planSequenceOrderedListNormalization(state, changes, next, siblings, plan.placements);
+    if (!digits) return null;
     if (!digits.length) return plan;
     const numbering = next.changes(digits);
     const numbered = createMarkdownProofState(state, changes.compose(numbering));

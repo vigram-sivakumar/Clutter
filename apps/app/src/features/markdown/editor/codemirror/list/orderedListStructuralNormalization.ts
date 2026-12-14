@@ -1,13 +1,16 @@
 import { externalSync } from '../externalMarkdownSync';
 import { syntaxTree } from '@codemirror/language';
-import { EditorState, type ChangeSet, type Extension } from '@codemirror/state';
+import { Annotation, EditorState, type ChangeSet, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
 import {
-  planMovedOrderedListNormalization,
+  orderedListParent, planMovedOrderedListNormalization,
   type OrderedListCandidate,
 } from './orderedListTabNormalization';
-import type { RenumberEdit } from './orderedListRenumbering';
+import { isRiskyRenumberRewrite, listItemLiteralNumber, type RenumberEdit } from './orderedListRenumbering';
+import { classifyMarkerText, listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { createMarkdownProofState } from '../markdownLanguage';
 
 /**
  * The transaction-level fallback for edits without Tab/Shift-Tab's own
@@ -236,6 +239,166 @@ export function planStructuralOrderedListNormalization(state: EditorState, chang
   return planMovedOrderedListNormalization(state, changes, collectStructuralCandidates(state, changes), 'provisional');
 }
 
+/** Explicit source occurrence provenance supplied by a structural
+ * sequence, rather than guessed by mapping a replaced marker through a
+ * ChangeSet. A deletion has no destinations; a copy can have several.
+ * All positions are marker starts, not physical line or visual offsets. */
+interface OrderedListSequenceOccurrence {
+  readonly original: number;
+  readonly destinations: readonly number[];
+}
+
+function orderedMarkerForUnit(state: EditorState, unit: SemanticBlockRange): number | null {
+  if (unit.kind !== 'ListItem') return null;
+  const line = state.doc.lineAt(unit.from);
+  const markerFrom = line.from + line.text.length - line.text.trimStart().length;
+  const item = listItemAtMarker(state, markerFrom);
+  return item && orderedListParent(item) && listItemLiteralNumber(state, item) ? markerFrom : null;
+}
+
+/** Translate exact sequence placements into marker positions. The
+ * structural source owner proves the original unit/placement identities.
+ * Descendants carried in a subtree are not independently renumbered. */
+function orderedListSequenceOccurrences(state: EditorState,
+  originals: readonly SemanticBlockRange[],
+  placements: readonly { original: SemanticBlockRange; from: number }[]): OrderedListSequenceOccurrence[] {
+  const byOriginal = new Map<SemanticBlockRange, number[]>();
+  for (const place of placements) {
+    const group = byOriginal.get(place.original);
+    if (group) group.push(place.from);
+    else byOriginal.set(place.original, [place.from]);
+  }
+  return originals.flatMap(unit => {
+    const marker = orderedMarkerForUnit(state, unit);
+    return marker === null ? [] : [{ original: marker,
+      destinations: (byOriginal.get(unit) ?? []).map(from => from + marker - unit.from) }];
+  });
+}
+
+// Transaction-local provenance, not another source or selection store.
+// Root commands already own this expected occurrence sequence. The
+// existing numbering filter resolves it after structural gap repair.
+type RootSequenceNumberingIntent = {
+  readonly expected: readonly SemanticBlockRange[];
+  readonly projection: 'raw' | 'editable';
+};
+const rootSequenceNumberingIntent = Annotation.define<RootSequenceNumberingIntent>();
+
+export function rootSequenceNumberingAnnotations(state: EditorState,
+  original: readonly SemanticBlockRange[], expected: readonly SemanticBlockRange[],
+  projection: RootSequenceNumberingIntent['projection']): readonly Annotation<unknown>[] {
+  const before = original.filter(unit => orderedMarkerForUnit(state, unit) !== null);
+  if (!before.length) return [];
+  const ordered = new Set(before);
+  const after = expected.filter(unit => ordered.has(unit));
+  // Relative ordered occurrences are unchanged. Existing membership
+  // normalization still sees genuine list joins and splits.
+  if (after.length === before.length && after.every((unit, i) => unit === before[i])) return [];
+  return [rootSequenceNumberingIntent.of({ expected, projection })];
+}
+
+function numberingForRootSequence(state: EditorState, changes: ChangeSet,
+  intent: RootSequenceNumberingIntent): RenumberEdit[] | null {
+  const original = sourceBoundaryRoles(state)?.[intent.projection];
+  const provisional = createMarkdownProofState(state, changes);
+  const actual = provisional && sourceBoundaryRoles(provisional)?.[intent.projection];
+  if (!original || !provisional || !actual || actual.length !== intent.expected.length) return null;
+  const existing = new Set(original);
+  const placements: { original: SemanticBlockRange; from: number }[] = [];
+  for (let i = 0; i < actual.length; i++) {
+    const old = intent.expected[i]!, next = actual[i]!;
+    if (old.kind !== next.kind || state.sliceDoc(old.from, old.to) !== provisional.sliceDoc(next.from, next.to)) return null;
+    if (existing.has(old)) placements.push({ original: old, from: next.from });
+    else if (old.kind !== 'BlankLine' || old.from !== old.to) return null;
+  }
+  return planSequenceOrderedListNormalization(state, changes, provisional, original, placements);
+}
+
+/** Keep an original ordered list's sequential numbering across a
+ * proven reorder, copy or removal. A genuinely split/joined list still
+ * uses the existing membership-change normalizer. Irregular numbering
+ * is not converted into a sequential list merely by moving source.
+ * This is disposable source analysis, not an alternative write path. */
+export function planSequenceOrderedListNormalization(state: EditorState, changes: ChangeSet,
+  provisional: EditorState, originals: readonly SemanticBlockRange[],
+  placements: readonly { original: SemanticBlockRange; from: number }[]): RenumberEdit[] | null {
+  if (!changes.apply(state.doc).eq(provisional.doc)) return null;
+  const occurrences = orderedListSequenceOccurrences(state, originals, placements);
+  const destinations = new Map<number, readonly number[]>();
+  const affected = new Map<number, SyntaxNode>();
+  for (const occurrence of occurrences) {
+    const item = listItemAtMarker(state, occurrence.original);
+    const list = item && orderedListParent(item);
+    if (!item || !list || !listItemLiteralNumber(state, item) ||
+        destinations.has(occurrence.original)) return null;
+    destinations.set(occurrence.original, occurrence.destinations);
+    affected.set(list.from, list);
+  }
+  const edits: RenumberEdit[] = [];
+  const handled = new Set<number>();
+  for (const originalList of affected.values()) {
+    const originalNumbers: number[] = [];
+    const members: { original: number; destination: number }[] = [];
+    for (let item = originalList.firstChild; item; item = item.nextSibling) {
+      const info = listItemLiteralNumber(state, item);
+      if (!info) return null;
+      originalNumbers.push(info.literal);
+      const positions = destinations.get(info.marker.from) ?? [changes.mapPos(info.marker.from, 1)];
+      for (const destination of positions) members.push({ original: info.literal, destination });
+    }
+    if (!members.length) continue; // the complete list was removed
+    const byDestination = new Map(members.map(member => [member.destination, member.original]));
+    if (byDestination.size !== members.length) return null;
+    const first = listItemAtMarker(provisional, members[0]!.destination);
+    const nextList = first && orderedListParent(first);
+    if (!nextList) continue; // membership changed; existing fallback owns it
+    const actual: NonNullable<ReturnType<typeof listItemLiteralNumber>>[] = [];
+    let complete = true;
+    for (let item = nextList.firstChild; item; item = item.nextSibling) {
+      const info = listItemLiteralNumber(provisional, item);
+      if (!info || byDestination.get(info.marker.from) !== info.literal) {
+        complete = false;
+        break;
+      }
+      actual.push(info);
+    }
+    // Prove every destination and every actual member of this same
+    // original list; never claim a split, join or unrelated list.
+    if (!complete || actual.length !== members.length) continue;
+    const sequential = originalNumbers.every((number, i) => i === 0 || number === originalNumbers[i - 1]! + 1);
+    for (let i = 0; i < actual.length; i++) {
+      const { marker, digits, literal } = actual[i]!;
+      if (handled.has(marker.from)) return null;
+      handled.add(marker.from);
+      if (!sequential) continue;
+      const number = originalNumbers[0]! + i;
+      if (number === literal) continue;
+      const insert = String(number);
+      edits.push({ from: marker.from, to: marker.from + digits.length, insert });
+    }
+  }
+  // Generic membership discovery remains authoritative for other
+  // lists (including a genuine split/merge in the same edit), but
+  // cannot reinterpret occurrences whose complete membership is known.
+  const fallback = planStructuralOrderedListNormalization(state, changes)
+    .filter(edit => !handled.has(edit.from));
+  const combined = [...edits, ...fallback].sort((a, b) => a.from - b.from);
+  // The membership fallback also has to address actual digit runs in
+  // this explicit sequence. A replacement can collapse old positions;
+  // do not accept a mapped edit that now targets a different token.
+  for (let i = 0; i < combined.length; i++) {
+    const edit = combined[i]!;
+    if ((i > 0 && combined[i - 1]!.to > edit.from) ||
+        classifyMarkerText(edit.insert + '.') !== 'ordered') return null;
+    const item = listItemAtMarker(provisional, edit.from);
+    const info = item && listItemLiteralNumber(provisional, item);
+    if (!info || info.marker.from + info.digits.length !== edit.to ||
+        !orderedListParent(item!) ||
+        isRiskyRenumberRewrite(provisional, edit.from, edit.to, edit.insert.length)) return null;
+  }
+  return combined;
+}
+
 /**
  * The single production entry point — one `EditorState.transactionFilter`
  * registration, wired alongside `markdownLanguageExtension()`,
@@ -273,7 +436,10 @@ export function orderedListStructuralNormalization(): Extension {
         tr.isUserEvent('input.indent.markdown') || tr.isUserEvent('delete.dedent.markdown')) {
       return tr;
     }
-    const edits = planStructuralOrderedListNormalization(tr.startState, tr.changes);
+    const intent = tr.annotation(rootSequenceNumberingIntent);
+    const edits = intent ? numberingForRootSequence(tr.startState, tr.changes, intent)
+      : planStructuralOrderedListNormalization(tr.startState, tr.changes);
+    if (!edits) return []; // explicit occurrence proof failed
     if (edits.length === 0) {
       return tr;
     }

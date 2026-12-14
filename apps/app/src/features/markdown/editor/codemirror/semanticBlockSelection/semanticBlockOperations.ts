@@ -9,6 +9,7 @@ import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation }
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { matchesBlockIdentity, matchesBlockSequence, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -194,14 +195,15 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
     return range.anchor <= range.head ? EditorSelection.range(start, start + range.length)
       : EditorSelection.range(start + range.length, start);
   }), state.selection.mainIndex);
+  if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   const tr = state.update({
     changes: terminal.changes, selection, effects: [setSemanticBlockMode.of(true),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
-    annotations: isolateHistory.of('full'), userEvent: 'input.semanticBlock.move', scrollIntoView: true,
+    annotations: [isolateHistory.of('full'), ...rootSequenceNumberingAnnotations(state, blocks, expected, 'raw')],
+    userEvent: 'input.semanticBlock.move', scrollIntoView: true,
   });
   if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
   if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
-  if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   const next = semanticBlocks(tr.state);
   if (!next || !matchesBlockSequence(state, expected, tr.state, next) ||
       !inSemanticBlockMode(tr.state)) return null;
@@ -336,12 +338,19 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     if (anchor === null || head === null) return null;
     selection = EditorSelection.single(anchor, head);
   }
+  const expected = desired.map(record => record.unit);
+  if (deletionLanding?.addedTrailingLine || terminal?.addedTrailingLine) {
+    expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
+  }
+  const finalChanges = deletionLanding?.changes ?? terminal?.changes ?? state.changes(change);
+  if (!finalChanges.newLength && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
   const tr = state.update({
-    changes: deletionLanding?.changes ?? terminal?.changes ?? change, selection,
+    changes: finalChanges, selection,
     effects: [setSemanticBlockMode.of(selecting),
       ...relocatedFolds.map(range => foldEffect.of(range)),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
-    annotations: isolateHistory.of('full'),
+    annotations: [isolateHistory.of('full'),
+      ...(!nativeMove ? rootSequenceNumberingAnnotations(state, roles.editable, expected, 'editable') : [])],
     userEvent: nativeMove ? 'move.line' : operation === 'delete' ? 'delete.semanticBlock' :
       operation === 'duplicate' ? 'input.semanticBlock.duplicate' : 'input.semanticBlock.move',
     scrollIntoView: true,
@@ -350,14 +359,8 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
   const next = sourceBoundaryRoles(tr.state);
   if (!next) return null;
-  const expected = desired.map(record => record.unit);
-  if (deletionLanding?.addedTrailingLine || terminal?.addedTrailingLine) {
-    expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
-  }
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
       !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
-  // An entirely empty document has no source-backed unit.
-  if (!tr.newDoc.length && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
   if (!matchesBlockSequence(state, expected, tr.state, next.editable)) return null;
   if (nativeMove) {
     if (!tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state)) return null;
@@ -499,18 +502,6 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
         const end = changes.mapPos(range.to, 1);
         return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
       }), state.selection.mainIndex);
-  const tr = state.update({
-    changes: deletionLanding?.changes ?? terminal?.changes ?? changes, selection,
-    // Keep the newly created copies selected, including disjoint runs.
-    effects: setSemanticBlockMode.of(operation === 'duplicate'),
-    annotations: isolateHistory.of('full'),
-    userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
-    scrollIntoView: true,
-  });
-  if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
-  const next = semanticBlocks(tr.state);
-  if (!next) return null;
-
   // Validate the whole sequence, including the two neighboring units.
   // In particular an unclosed fence or a lazy continuation must not
   // absorb a duplicated block or change a neighbor's ownership.
@@ -535,11 +526,24 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
   if (deletionLanding?.addedTrailingLine || terminal?.addedTrailingLine) {
     expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   }
+  const finalChanges = deletionLanding?.changes ?? terminal?.changes ?? changes;
+  // The entirely empty document's implicit line is not source.
+  if (!finalChanges.newLength && operation === 'delete' && expected.length === 1 &&
+      expected[0]!.kind === 'BlankLine' && expected[0]!.from === expected[0]!.to) expected.pop();
+  const tr = state.update({
+    changes: finalChanges, selection,
+    // Keep the newly created copies selected, including disjoint runs.
+    effects: setSemanticBlockMode.of(operation === 'duplicate'),
+    annotations: [isolateHistory.of('full'), ...rootSequenceNumberingAnnotations(state, original, expected, 'raw')],
+    userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
+    scrollIntoView: true,
+  });
+  if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
+  const next = semanticBlocks(tr.state);
+  if (!next) return null;
+
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
       !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
-  // An empty document's implicit caret line has no source unit.
-  if (!tr.newDoc.length && operation === 'delete' && expected.length === 1 &&
-      expected[0]!.kind === 'BlankLine' && expected[0]!.from === expected[0]!.to) expected.pop();
   if (!matchesBlockSequence(state, expected, tr.state, next)) return null;
   if (operation === 'duplicate') {
     const copies = selectedSemanticBlocks(tr.state);

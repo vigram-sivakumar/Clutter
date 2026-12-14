@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
-import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { planLogicalBlockSequence, provesNestedLogicalSequence } from './logicalBlockSequence';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
@@ -288,7 +288,7 @@ describe('exact ordered-list normalization of bounded nested sequences', () => {
     const provisional = parsed(changes.apply(state.doc).toString());
     expect(provesNestedLogicalSequence(state, provisional, siblings, plan)).toBe(true);
     expect(provisional.doc.toString()).toBe('- Parent\n    1. One\n    2. Two\n    1. Four\n- Outside');
-    const digits = planStructuralOrderedListNormalization(state, changes);
+    const digits = planSequenceOrderedListNormalization(state, changes, provisional, siblings, plan.placements)!;
     expect(digits).toHaveLength(1);
     const numbered = parsed(provisional.changes(digits).apply(provisional.doc).toString());
     expect(numbered.doc.toString()).toBe('- Parent\n    1. One\n    2. Two\n    3. Four\n- Outside');
@@ -310,5 +310,41 @@ describe('exact ordered-list normalization of bounded nested sequences', () => {
     for (const changed of [source.replace('1. Parent', '9. Parent'), source.replace('2026', '2027')]) {
       expect(provesNestedLogicalSequence(state, parsed(changed), siblings, plan, 'numbered')).toBe(false);
     }
+  });
+});
+
+describe('same-list structural occurrence numbering', () => {
+  const source = '- Parent\n\n    5. Apple\n    6. Orange\n    7. Banana\n- Outside';
+  function check(source: string, desiredIndices: readonly number[], expected: string) {
+    const state = parsed(source);
+    const scopes = sourceBlockScopes(state)!;
+    const siblings = scopes.filter(scope => scope.parent === scopes[0]).map(scope => scope.range);
+    const desired = desiredIndices.map(index => siblings[index]!);
+    const plan = planLogicalBlockSequence(state, desired, siblings)!;
+    expect(plan).not.toBeNull();
+    const changes = state.changes(plan.change!);
+    const provisional = parsed(changes.apply(state.doc).toString());
+    const digits = planSequenceOrderedListNormalization(state, changes, provisional, siblings, plan.placements);
+    expect(digits).not.toBeNull();
+    const numbered = parsed(provisional.changes(digits!).apply(provisional.doc).toString());
+    expect(numbered.doc.toString()).toBe(expected);
+    expect(provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')).toBe(true);
+  }
+
+  it('reorders by occurrence while retaining the list start', () => {
+    check(source, [1, 0, 2], '- Parent\n\n    5. Orange\n    6. Apple\n    7. Banana\n- Outside');
+  });
+
+  it('duplicates an exact occurrence and shifts its subsequent sequential siblings', () => {
+    check(source, [0, 1, 1, 2], '- Parent\n\n    5. Apple\n    6. Orange\n    7. Orange\n    8. Banana\n- Outside');
+  });
+
+  it('closes a deleted occurrence without renumbering unrelated lists', () => {
+    check(source, [0, 2], '- Parent\n\n    5. Apple\n    6. Banana\n- Outside');
+  });
+
+  it('does not convert deliberately irregular numbers into a sequential list', () => {
+    check(source.replace('6. Orange', '12. Orange'), [1, 0, 2],
+      '- Parent\n\n    12. Orange\n    5. Apple\n    7. Banana\n- Outside');
   });
 });
