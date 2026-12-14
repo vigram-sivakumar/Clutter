@@ -251,6 +251,35 @@ function preservesAffectedSource(state: EditorState, next: EditorState, mapping:
   const selected = new Set(targets.map(target => target.line.from));
   const dedentedCode = new Set(targets.flatMap(target =>
     direction === -1 && target.owner?.kind === 'CodeBlock' ? [ownerKey(target.owner.node)] : []));
+  // A list's canonical contiguous prefix can include ambiguous lazy
+  // prose before its last genuine descendant. Explicitly dedenting that
+  // final paragraph can shorten the prefix and release those lazy lines.
+  // This is not permission to detach any unedited genuine descendant or
+  // absorb an unrelated paragraph on Tab. Prove the same marker owner
+  // survives and the selected final paragraph really leaves that owner.
+  const releasedLazyTailOwners = new Set<number>();
+  if (direction === -1) for (const target of targets) {
+    const unit = previous.raw[blockIndexAt(previous.raw, target.line.from)];
+    if (unit?.kind !== 'ListItem' || target.line.to !== unit.to ||
+        target.owner?.kind !== 'Paragraph' || target.context.kind !== 'paragraph' ||
+        !genuineListParent(state, target.line, target.owner.node)) continue;
+    const mapped = mappedIndentLine(next, mapping, target.line);
+    const result = final.raw[blockIndexAt(final.raw, mapped.from)];
+    const after = indentationOwner(next, mapped);
+    if (result?.kind !== 'Paragraph' || after?.kind !== 'Paragraph' ||
+        genuineListParent(next, mapped, after.node)) continue;
+    const rootLine = state.doc.lineAt(unit.from);
+    const mappedRoot = mappedIndentLine(next, mapping, rootLine);
+    const remaining = final.raw[blockIndexAt(final.raw, mappedRoot.from)];
+    const markerBefore = resolveLineIndentContext(state, rootLine);
+    const markerAfter = resolveLineIndentContext(next, mappedRoot);
+    if (remaining?.kind === 'ListItem' && remaining.from === mappedRoot.from &&
+        remaining.to < mapped.from &&
+        markerBefore.kind === 'list' && markerAfter.kind === 'list' &&
+        mapping.mapPos(markerBefore.markerFrom, 1) === markerAfter.markerFrom) {
+      releasedLazyTailOwners.add(unit.from);
+    }
+  }
   const seen = new Set<number>();
   const retainedReserved = new Set<number>();
   const checkedPairs = new Set<string>();
@@ -291,10 +320,19 @@ function preservesAffectedSource(state: EditorState, next: EditorState, mapping:
       if (!after && !(afterContext.kind === 'list' && listIdentity(next, afterContext.markerFrom))) return false;
       continue;
     }
-    if (!after || before.kind !== after.kind || originalUnit?.kind !== actualUnit?.kind) return false;
+    if (!after || before.kind !== after.kind) return false;
 
     const parent = genuineListParent(state, line, before.node);
     const nextParent = genuineListParent(next, mapped, after.node);
+    if (originalUnit?.kind !== actualUnit?.kind) {
+      // The old conservative prefix is derived, not a genuine parent
+      // relationship for this lazy line. Exact bytes and protected joins
+      // were checked above; do not allow the inverse absorption or a
+      // release of any actually nested line.
+      if (originalUnit?.kind !== 'ListItem' || actualUnit?.kind !== 'Paragraph' ||
+          before.kind !== 'Paragraph' || parent || nextParent ||
+          !releasedLazyTailOwners.has(originalUnit.from)) return false;
+    }
     if (parent && (!nextParent || mappedIndentLine(next, mapping, parent).from !== nextParent.from)) return false;
 
     // A fence, Setext heading or table may be affected by edits on a

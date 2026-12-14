@@ -16,6 +16,8 @@ import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
 import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { applySemanticSelection, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 
 /**
@@ -811,6 +813,64 @@ describe('indentation source integrity through the real editor', () => {
     expect(show(view)).toBe('> Quote\n\n|\nAfter');
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+  });
+
+  it('dedents a final genuine continuation and releases only the ambiguous lazy tail', () => {
+    const original = '- Parent\n    Owned\nLazy prose\n    Last';
+    const expected = '- Parent\n    Owned\nLazy prose\nLast';
+    const view = mount(original + '|');
+    const units = () => semanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
+    view.focus();
+    expect(units()).toEqual([['ListItem', original]]);
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator], .cm-indented-code-line')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(units()).toEqual([['ListItem', original]]);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
+    // The inverse Tab would also absorb unselected lazy prose, so it
+    // is intentionally not an ordinary permitted nesting operation.
+    const selection = view.state.selection;
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+  });
+
+  it('allows directly adjacent caret nesting and dedent without leaving stale list ownership', () => {
+    const view = mount('- Parent\nLast|');
+    const units = () => semanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
+    view.focus();
+    expect(units()).toEqual([['ListItem', '- Parent'], ['Paragraph', 'Last']]);
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe('- Parent\n    Last');
+    expect(units()).toEqual([['ListItem', '- Parent\n    Last']]);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe('- Parent\nLast');
+    expect(units()).toEqual([['ListItem', '- Parent'], ['Paragraph', 'Last']]);
+    expect(view.contentDOM.querySelectorAll('.cm-list-line')).toHaveLength(1);
+  });
+
+  it('does not expand a selected independent paragraph into an unselected list owner', () => {
+    const view = mount('- Parent\nLast|');
+    view.focus();
+    const line = view.state.doc.line(2);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe('- Parent\nLast');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
   });
 
   it('refuses to detach unselected owned continuation text, but permits the whole selected item', () => {
