@@ -168,17 +168,22 @@ describe('genuine HTML checkboxes still become tasks', () => {
   });
 });
 
-describe('the exporter rule is unchanged for plain text and the default', () => {
-  it('plain text with an exporter-escaped task marker still becomes a task', () => {
-    expect(pasteText('- \\[ \\] Task\n- \\[x\\] Done')).toBe('- [ ] Task\n- [x] Done');
+describe('external source preserves literal escaped markers', () => {
+  it('plain-text paste keeps both escaped markers as ordinary text', () => {
+    const source = '- \\[ \\] Task\n- \\[x\\] Done';
+    const markdown = pasteText(source);
+    expect(markdown).toBe(source);
+    expect(nodeTexts(markdown, 'TaskMarker')).toEqual([]);
   });
 
-  it('normalizeExternalPaste restores by default and not when asked not to', () => {
-    expect(normalizeExternalPaste('- \\[ \\] Task')).toBe('- [ ] Task');
-    expect(normalizeExternalPaste('- \\[ \\] Task', { restoreEscapedTasks: false })).toBe('- \\[ \\] Task');
+  it('both native text and generated HTML keep intentional escapes', () => {
+    const source = '- \\[ \\] Task';
+    expect(normalizeExternalPaste(source)).toBe(source);
+    expect(normalizeExternalPaste(source, { origin: 'html' })).toBe(source);
   });
 
-  it('the option does not turn off the other compaction rules', () => {
-    expect(normalizeExternalPaste('- [ ]  Task\n\n\n\ntext', { restoreEscapedTasks: false })).toBe('- [ ] Task\n\ntext');
+  it('native text preserves task spacing and editable blanks', () => {
+    const source = '- [ ]  Task\n\n\n\ntext';
+    expect(normalizeExternalPaste(source)).toBe(source);
   });
 });

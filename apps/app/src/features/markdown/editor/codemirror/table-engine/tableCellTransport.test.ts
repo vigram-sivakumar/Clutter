@@ -105,7 +105,7 @@ describe('table cell transport offsets', () => {
     const copied = cellState.facet(EditorView.clipboardOutputFilter).reduce(
       (text, filter) => filter(text, cellState), raw);
     expect(copied).toBe('- \\[ \\] Task [[Page|Alias]]');
-    expect(normalizeExternalPaste(copied)).toBe('- [ ] Task [[Page|Alias]]');
+    expect(normalizeExternalPaste(copied)).toBe(copied);
     const pasteState = EditorState.create({ extensions: [externalPasteNormalization()] });
     const input = pasteState.facet(EditorView.clipboardInputFilter).reduce(
       (text, filter) => filter(text, pasteState), copied);
