@@ -1177,37 +1177,56 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.doc.toString()).toBe('1. A\n    1. B\n    9. Eight\n    10. Nine\n2. C');
       });
 
-      it('shrink safety: a complete-group Shift-Tab departure shrinking a wide destination-adjacent number stays within the safe magnitude', () => {
+      it('refuses shrink when an unselected lazy line would acquire a different genuine list owner', () => {
+        // At seven spaces this is NOT a nested marker under 101.:
+        // that item starts at column four and its content at nine.
+        // The original mounted parser puts "1. Nested" in a Paragraph.
         const doc = '1. A\n    100. B\n    101. NestedOwner\n       1. Nested\n2. C';
         const from = doc.indexOf('100. B');
         const to = doc.indexOf('101. NestedOwner') + '101. NestedOwner'.length;
         const view = mountViewWithSelection(doc, [[from, to]]);
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const before = view.state;
+        expect(listNestingDepths(view)).toEqual([0, 1, 1, 0]);
         const whitespace = [2, 3].map(n => ({ from: before.doc.line(n).from,
           to: before.doc.line(n).from + INDENT_UNIT_STRING.length, insert: '' }));
         const numbers = planOrderedListNormalization(before, whitespace);
-        const describeTree = (state: EditorState | null) => {
-          if (!state) return 'unavailable';
-          const lines: string[] = [];
-          syntaxTree(state).iterate({ enter(node) {
-            if (['ListItem', 'ListMark', 'Paragraph', 'CodeBlock'].includes(node.name)) {
-              lines.push(node.name + ' [' + node.from + ',' + node.to + ']: ' +
-                JSON.stringify(state.sliceDoc(node.from, node.to)));
-            }
-          } });
-          return lines.join('\n');
-        };
-        const expected = '1. A\n2. B\n3. NestedOwner\n       1. Nested\n4. C';
-        const diagnostic = [
-          'Original mounted grammar:\n' + describeTree(before),
-          'Whitespace-only proposal:\n' + describeTree(createMarkdownProofState(before, before.changes(whitespace))),
-          'Existing numbering plan: ' + JSON.stringify(numbers),
-          'Composed proposal:\n' + describeTree(createMarkdownProofState(before, before.changes([...whitespace, ...numbers]))),
-          'Historic expected source:\n' + describeTree(createMarkdownProofState(before,
-            before.changes({ from: 0, to: before.doc.length, insert: expected }))),
-        ].join('\n\n');
+        const proposal = createMarkdownProofState(before, before.changes([...whitespace, ...numbers]));
+        // The old expected bytes are achievable by the numbering planner
+        // alone, but not admissible: the unselected prose would become
+        // genuine continuation of a different item's marker.
+        expect(proposal?.doc.toString()).toBe('1. A\n2. B\n3. NestedOwner\n       1. Nested\n4. C');
         expect(shiftTab(view)).toBe(true);
-        expect(view.state.doc.toString(), diagnostic).toBe(expected);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(before.selection)).toBe(true);
+        expect(listNestingDepths(view)).toEqual([0, 1, 1, 0]);
+        expect(pressUndo(view)).toBe(false);
+      });
+
+      it('shrinks wide markers on a complete selected group while preserving a genuinely nested child', () => {
+        // Nine columns reach 101.'s actual content column; selecting
+        // the child too carries it to column five. The two-digit shrink
+        // then leaves it inside the destination marker's nesting window.
+        const doc = '1. A\n    100. B\n    101. NestedOwner\n         1. Nested\n2. C';
+        const from = doc.indexOf('100. B');
+        const to = doc.indexOf('1. Nested') + '1. Nested'.length;
+        const view = mountViewWithSelection(doc, [[from, to]]);
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(listNestingDepths(view)).toEqual([0, 1, 1, 2, 0]);
+        expect(shiftTab(view)).toBe(true);
+        const expected = '1. A\n2. B\n3. NestedOwner\n     1. Nested\n4. C';
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(listNestingDepths(view)).toEqual([0, 0, 0, 1, 0]);
+        const after = view.state.selection;
+        expect(pressUndo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(listNestingDepths(view)).toEqual([0, 1, 1, 2, 0]);
+        expect(pressRedo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(view.state.selection.eq(after)).toBe(true);
+        expect(listNestingDepths(view)).toEqual([0, 0, 0, 1, 0]);
       });
     });
 
