@@ -294,7 +294,7 @@ describe('derived source scopes and native range admission', () => {
     expect(selectedSemanticBlocks(state, EditorSelection.single(a!.from, a!.to))).toEqual([a]);
   });
 
-  it('keeps same-line marker chains as one hit and rejects unselected own source', () => {
+  it('keeps same-line marker chains as one hit and rejects unselected intervening source', () => {
     const chain = parsed('- - A\n    - B\n- C');
     const scopes = sourceBlockScopes(chain)!;
     expect(scopes.map(scope => chain.doc.lineAt(scope.range.from).number)).toEqual([1, 2, 3]);
@@ -303,7 +303,11 @@ describe('derived source scopes and native range admission', () => {
     const units = sourceBlockScopes(state)!.map(scope => scope.range);
     const b = sourceScopeAt(state, state.doc.line(2).from)!;
     const c = sourceScopeAt(state, state.doc.line(6).from)!;
-    expect(sourceScopeAt(state, state.doc.line(4).from)?.range).toBe(units[0]);
+    const prose = sourceScopeAt(state, state.doc.line(4).from)!;
+    expect(prose.range.kind).toBe('Paragraph');
+    expect(prose.parent?.range).toBe(units[0]);
+    // The intervening intentional blank lines have no independent
+    // nested blank role yet; they must not disappear into the range.
     expect(completeSourceMembers(state, units, b.range.from, c.range.to)).toBeNull();
   });
 
@@ -315,5 +319,52 @@ describe('derived source scopes and native range admission', () => {
     expect(sourceScopeAt(state, state.doc.line(4).from)).toBeNull();
     expect(sourceScopeAt(state, state.doc.line(8).from)).toBeNull();
     expect(sourceBlockScopes(EditorState.create({ doc: 'No grammar' }))).toBeNull();
+  });
+});
+
+describe('shared source admission for nested non-list blocks', () => {
+  it('recognises genuine prose lines without making lazy lines independent children', () => {
+    const state = parsed('- Parent\n    First child\n    Second child\nDetached\n- Next');
+    const scopes = sourceBlockScopes(state)!;
+    const parent = scopes[0]!;
+    const first = sourceScopeAt(state, state.doc.line(2).from)!;
+    const second = sourceScopeAt(state, state.doc.line(3).from)!;
+    const detached = sourceScopeAt(state, state.doc.line(4).from)!;
+    expect(first.range.kind).toBe('Paragraph');
+    expect(second.range.kind).toBe('Paragraph');
+    expect(first.parent).toBe(parent);
+    expect(second.parent).toBe(parent);
+    expect(first.range.to).toBe(state.doc.line(2).to);
+    expect(detached.parent).toBeNull();
+    expect(parent.range.to).toBe(state.doc.line(3).to);
+    expect(parent.range).toBe(semanticBlocks(state)![0]);
+  });
+
+  it('does not split a protected multiline inline token across the parent marker', () => {
+    const state = parsed('- **Parent\n    child**\n    Next');
+    const scopes = sourceBlockScopes(state)!;
+    expect(sourceScopeAt(state, state.doc.line(2).from)).toBe(scopes[0]);
+    const next = sourceScopeAt(state, state.doc.line(3).from)!;
+    expect(next.parent).toBe(scopes[0]);
+    expect(next.range.kind).toBe('Paragraph');
+    expect(next.range.from).toBe(state.doc.line(3).from);
+  });
+
+  it.each([
+    ['heading', '    ## Nested', 'ATXHeading2'],
+    ['quote', '    > First\n    > Second', 'Blockquote'],
+    ['fence', '    ~~~\n    literal\n    ~~~', 'FencedCode'],
+    ['standalone embed', '    ![[Note]]', 'Embed'],
+  ])('reuses the complete source identity of a nested %s', (_label, body, kind) => {
+    const state = parsed('- Parent\n\n' + body + '\n\n- Next');
+    const scopes = sourceBlockScopes(state)!;
+    const child = sourceScopeAt(state, state.doc.line(3).from)!;
+    expect(child.parent).toBe(scopes[0]);
+    expect(child.range.kind).toBe(kind);
+    expect(state.sliceDoc(child.range.from, child.range.to)).toBe(body);
+    expect(completeSourceMembers(state, scopes.map(scope => scope.range),
+      child.range.from, child.range.to)).toEqual([child.range]);
+    // Source capability does not grant live nested mutation or widget admission.
+    expect(selectedSemanticBlocks(state, EditorSelection.single(child.range.from, child.range.to))).toBeNull();
   });
 });

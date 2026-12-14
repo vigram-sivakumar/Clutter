@@ -19,6 +19,7 @@ describe('document block ownership layering', () => {
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('completeSourceMembers(state, blocks, range.from, range.to)');
     expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange(state, child)');
+    expect(code('./sourceBlockPartition.ts')).toContain('textSourceUnits(state, first, last, facts)');
     expect(code('../highlight/separatorScope.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../highlight/separatorScope.ts')).not.toContain('semanticBlockSelection');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).not.toContain('function buildSemanticBlocks');

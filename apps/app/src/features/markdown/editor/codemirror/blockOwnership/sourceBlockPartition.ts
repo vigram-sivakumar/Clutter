@@ -63,6 +63,27 @@ function wholeLines(state: EditorState, node: SyntaxNode, kind: ParsedRootBlockK
   return { from: first.from, to: last.to, kind };
 }
 
+/** Shared physical prose units, independent of container depth.
+ * Actual multiline syntax joins lines; a standalone media occurrence
+ * is independent only when no protected join owns its line. Empty
+ * lines are accounted for by the caller's source coverage policy. */
+function* textSourceUnits(state: EditorState, first: number, last: number,
+  facts: SourceLineBoundaries): IterableIterator<SemanticBlockRange> {
+  for (let n = first; n <= last;) {
+    const line = state.doc.line(n);
+    let end = n;
+    while (end < last && facts.joinedAfter.has(end)) end++;
+    if (line.text.trim() || end > n) {
+      yield {
+        from: line.from,
+        to: state.doc.line(end).to,
+        kind: end === n ? facts.standaloneMedia.get(n) ?? 'Paragraph' : 'Paragraph',
+      };
+    }
+    n = end + 1;
+  }
+}
+
 /** Null is an unavailable/ambiguous parse, not an empty document. */
 const blockCache = new WeakMap<ReturnType<typeof syntaxTree>, { doc: EditorState['doc']; blocks: readonly SemanticBlockRange[] | null }>();
 
@@ -87,22 +108,8 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
     result.push(unit);
     return true;
   }
-  /** Emit the ordinary physical-line units of a parsed text span.
-   * Syntax actually spanning a physical boundary joins lines.
-   * Empty physical lines are added by the final source coverage pass.
-   * Standalone media are atomic only when no protected join owns them.
-   */
   function appendText(first: number, last: number, facts: SourceLineBoundaries): boolean {
-    for (let n = first; n <= last;) {
-      const line = state.doc.line(n);
-      let end = n;
-      while (end < last && facts.joinedAfter.has(end)) end++;
-      if (line.text.trim() || end > n) {
-        const kind = end === n ? facts.standaloneMedia.get(n) ?? 'Paragraph' : 'Paragraph';
-        if (!push({ from: line.from, to: state.doc.line(end).to, kind })) return false;
-      }
-      n = end + 1;
-    }
+    for (const unit of textSourceUnits(state, first, last, facts)) if (!push(unit)) return false;
     return true;
   }
   function append(node: SyntaxNode): boolean {
@@ -324,38 +331,74 @@ export interface SourceBlockScope {
 
 const scopeCache = new WeakMap<readonly SemanticBlockRange[], readonly SourceBlockScope[] | null>();
 
-/** Preorder of selectable roots and independently addressable list
- * marker lines. Same-line marker chains remain one logical target.
- * Other nested constructs keep their current containing scope until
- * their own source/operation admission is established. */
+/** Preorder of selectable roots and independently addressable source
+ * inside actual list items. Marker-line content and same-line marker
+ * chains remain one target. Structural atoms and quotes retain whole
+ * source identity; inline syntax never becomes a separate block. */
 export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope[] | null {
   const roles = sourceBoundaryRoles(state);
   if (!roles) return null;
   if (scopeCache.has(roles.selectable)) return scopeCache.get(roles.selectable) ?? null;
   const scopes: SourceBlockScope[] = [];
   function appendChildren(item: SyntaxNode, parent: SourceBlockScope): boolean {
-    let previousEnd = state.doc.lineAt(item.from).to;
-    for (let container = item.firstChild; container; container = container.nextSibling) {
-      if (!isListContainerNode(container.name)) continue;
-      for (let child = container.firstChild; child; child = child.nextSibling) {
-        if (child.name !== 'ListItem') return false;
-        const line = state.doc.lineAt(child.from);
-        if (line.from === state.doc.lineAt(item.from).from) {
-          // The parsed same-line chain has no independent physical hit.
-          if (!appendChildren(child, parent)) return false;
-          continue;
+    const markerLine = state.doc.lineAt(item.from);
+    const parentEnd = state.doc.lineAt(parent.range.to).number;
+    // A child may not split a protected join in the actual containing
+    // item. The same source facts bound both the root and nested view.
+    const facts = sourceLineBoundaries(state, item);
+    function add(range: SemanticBlockRange): SourceBlockScope | null {
+      const first = state.doc.lineAt(range.from);
+      const last = state.doc.lineAt(range.to);
+      if (range.from <= markerLine.to || range.from <= parent.range.from ||
+          range.to > parent.range.to || range.from >= range.to ||
+          !lineOwnsListIndent(state, item, first) ||
+          facts.joinedAfter.has(first.number - 1) || facts.joinedAfter.has(last.number)) return null;
+      const scope: SourceBlockScope = { range, parent };
+      scopes.push(scope);
+      return scope;
+    }
+    for (let node = item.firstChild; node; node = node.nextSibling) {
+      if (isListContainerNode(node.name)) {
+        for (let child = node.firstChild; child; child = child.nextSibling) {
+          if (child.name !== 'ListItem') return false;
+          const line = state.doc.lineAt(child.from);
+          if (line.from === markerLine.from) {
+            if (!appendChildren(child, parent)) return false;
+            continue;
+          }
+          if (line.from > parent.range.to) continue;
+          const physical = wholeLines(state, child, 'ListItem');
+          if (!physical) return false;
+          const range: SemanticBlockRange = { ...ownedListSourceRange(state, child), kind: 'ListItem' };
+          if (range.to > physical.to) return false;
+          const scope = add(range);
+          if (!scope || !appendChildren(child, scope)) return false;
         }
-        if (line.from > parent.range.to) continue;
-        const physical = wholeLines(state, child, 'ListItem');
-        if (!physical || !lineOwnsListIndent(state, item, line)) return false;
-        const range: SemanticBlockRange = { ...ownedListSourceRange(state, child), kind: 'ListItem' };
-        if (range.from <= previousEnd || range.from <= parent.range.from ||
-            range.to > parent.range.to || range.to > physical.to || range.from >= range.to) return false;
-        const scope: SourceBlockScope = { range, parent };
-        scopes.push(scope);
-        if (!appendChildren(child, scope)) return false;
-        previousEnd = range.to;
+        continue;
       }
+      if (node.from >= node.to) continue;
+      if (node.name === 'Paragraph' || node.name === 'Task') {
+        // Paragraph/Task parser ancestry alone is not list ownership.
+        // Leave the marker line, detached lazy prose and any ambiguous
+        // join with the parent; split only genuine complete text units.
+        const first = state.doc.lineAt(node.from).number;
+        const last = state.doc.lineAt(node.to - 1).number;
+        for (const range of textSourceUnits(state, first, last, facts)) {
+          if (state.doc.lineAt(range.from).number <= markerLine.number ||
+              state.doc.lineAt(range.to).number > parentEnd) continue;
+          if (!lineOwnsListIndent(state, item, state.doc.lineAt(range.from))) continue;
+          if (!add(range)) return false;
+        }
+        continue;
+      }
+      // Recognised non-list blocks share the existing whole-source
+      // admission, not a second family allowlist. A construct sharing
+      // the marker line cannot be an independent physical target.
+      if (!isParsedRootBlockKind(node.name)) continue;
+      if (state.doc.lineAt(node.from).number <= markerLine.number ||
+          node.from > parent.range.to) continue;
+      const range = wholeLines(state, node, node.name);
+      if (!range || !add(range)) return false;
     }
     return true;
   }
