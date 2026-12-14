@@ -1,6 +1,7 @@
 import type { SystemIcon } from '@shared/icon';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
-import { NotePreviewBody } from '@features/collection/components/note/preview/NotePreviewBody';
+import { CollectionCard } from '@features/collection/components/card/CollectionCard';
+import { NOTE_CARD_ASPECT_RATIO, noteCardContent } from '../toNoteCardProps';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from '../notePreviewResolvers';
 import '../../collectionTokens.css';
 import './NotePreviewCard.css';
@@ -18,7 +19,7 @@ export interface NotePreviewCardProps {
   cover?: string | null;
   coverHidden?: boolean;
   coverPositionAbove?: number;
-  /** Show the title section above the canvas. Off by default: the preview is the page canvas alone. */
+  /** Show the shared title section above the cover and body. Off by default. */
   showHeader?: boolean;
   resolvers?: NotePreviewResolvers;
 }
@@ -42,25 +43,14 @@ export function NotePreviewCard({
   showHeader = false,
   resolvers,
 }: NotePreviewCardProps) {
-  const isEmpty = pageId === null || markdown.trim().length === 0;
-
   return (
-    <div className="note-preview-card">
-      {showHeader && <CardTitleSection title={title} icon={icon} emoji={emoji} iconImage={iconImage} />}
-
-      {isEmpty || pageId === null ? (
-        <div className="note-preview-card__empty">Empty note</div>
-      ) : (
-        <NotePreviewBody
-          pageId={pageId}
-          inset="var(--space-4)"
-          className={showHeader ? undefined : 'note-page-canvas--headless'}
-          markdown={markdown}
-          coverUrl={resolveNoteCoverUrl(cover ?? undefined, coverHidden, resolvers)}
-          coverPositionAbove={coverPositionAbove}
-          resolvers={resolvers}
-        />
-      )}
-    </div>
+    <CollectionCard className="note-preview-card" aspectRatio={NOTE_CARD_ASPECT_RATIO}
+      header={showHeader ? <CardTitleSection title={title} icon={icon} emoji={emoji} iconImage={iconImage} /> : undefined}>
+      {noteCardContent({
+        pageId, markdown, coverPositionAbove, resolvers,
+        coverUrl: resolveNoteCoverUrl(cover ?? undefined, coverHidden, resolvers),
+        emptyBody: <div className="note-preview-card__empty">Empty note</div>,
+      })}
+    </CollectionCard>
   );
 }

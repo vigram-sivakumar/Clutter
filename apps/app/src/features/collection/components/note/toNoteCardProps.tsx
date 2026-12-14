@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { showsDescriptionSnippet } from './toNoteTagContent';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
 import type { CollectionCardProps } from '@features/collection/components/card/CollectionCard';
@@ -14,6 +15,27 @@ export const NOTE_GRID: CollectionGridColumns = { min: 200, max: 5 };
 
 /** A note card's fixed shape (width / height) — the page canvas fills what the cover and header leave. */
 export const NOTE_CARD_ASPECT_RATIO = '4 / 5';
+
+/** Shared card content composition: one unscaled cover banner, then the
+ * body-only preview. Callers decide cover admission and empty-state copy. */
+export function noteCardContent({ pageId, markdown, coverUrl, coverPositionAbove, resolvers, emptyBody }: {
+  pageId: string | null;
+  markdown?: string;
+  coverUrl?: string | null;
+  coverPositionAbove?: number;
+  resolvers?: NotePreviewResolvers;
+  emptyBody?: ReactNode;
+}): ReactNode {
+  return (
+    <>
+      {pageId !== null && coverUrl && (
+        <CollectionImage className="collection-image--banner" src={coverUrl} positionY={coverPositionAbove} />
+      )}
+      {pageId === null || (emptyBody !== undefined && !markdown?.trim()) ? emptyBody :
+        <NotePreviewBody pageId={pageId} markdown={markdown} resolvers={resolvers} />}
+    </>
+  );
+}
 
 export interface NoteCardOptions {
   /**
@@ -53,14 +75,10 @@ export function toNoteCardProps(
       />
     ),
     divider,
-    children: (
-      <>
-        {coverUrl && (
-          <CollectionImage className="collection-image--banner" src={coverUrl} positionY={entry.coverPositionAbove} />
-        )}
-        <NotePreviewBody pageId={entry.noteId ?? entry.id} markdown={entry.markdown} resolvers={resolvers} />
-      </>
-    ),
+    children: noteCardContent({
+      pageId: entry.noteId ?? entry.id, markdown: entry.markdown, coverUrl,
+      coverPositionAbove: entry.coverPositionAbove, resolvers,
+    }),
     aspectRatio: NOTE_CARD_ASPECT_RATIO,
     isSelected: entry.selected,
     onClick: entry.onClick,

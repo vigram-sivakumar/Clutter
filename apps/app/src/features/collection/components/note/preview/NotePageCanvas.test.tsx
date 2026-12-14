@@ -20,6 +20,7 @@ vi.mock('@codemirror/view', async (importOriginal) => {
 });
 
 import { NOTE_CANVAS_WIDTH, NotePageCanvas } from './NotePageCanvas';
+import { NotePreviewCard } from './NotePreviewCard';
 
 beforeEach(() => {
   editorViewConstructions.count = 0;
@@ -50,7 +51,7 @@ describe('NotePageCanvas — safety', () => {
     const resolvers = Object.freeze({});
     const markdown = '# T\n\nbody';
 
-    expect(() => render(<NotePageCanvas markdown={markdown} coverUrl="app://c.png" resolvers={resolvers} />)).not.toThrow();
+    expect(() => render(<NotePageCanvas markdown={markdown} resolvers={resolvers} />)).not.toThrow();
     expect(markdown).toBe('# T\n\nbody');
   });
 
@@ -61,7 +62,7 @@ describe('NotePageCanvas — safety', () => {
   });
 });
 
-describe('NotePageCanvas — the page: cover, then body, one canvas', () => {
+describe('NotePageCanvas — scaled body and shared card cover', () => {
   it('lays the page out at the fixed canvas width — the width is ScaledCanvas’s, the scale only is measured', () => {
     const { container } = render(<NotePageCanvas markdown="x" />);
 
@@ -70,29 +71,40 @@ describe('NotePageCanvas — the page: cover, then body, one canvas', () => {
     expect(canvas.style.width).toBe('600px');
   });
 
-  it('puts the cover INSIDE the canvas, before the body, so it scales with the document', () => {
-    const { container } = render(<NotePageCanvas markdown="body" coverUrl="app://vault/Assets/hero.png" />);
-
-    const page = container.querySelector('.scaled-canvas__canvas .note-page-canvas__page')!;
-    const cover = page.querySelector('.note-page-canvas__cover')!;
-    expect(cover.querySelector('img')).toHaveAttribute('src', 'app://vault/Assets/hero.png');
-    expect(cover.nextElementSibling).toHaveClass('note-page-canvas__body');
+  it('puts the cover outside the scaled body, using the shared card banner', () => {
+    const { container } = render(<NotePreviewCard pageId="a" title="A" markdown="body"
+      cover="app://vault/Assets/hero.png" resolvers={{ resolveCoverImage: cover => cover }} />);
+    const content = container.querySelector('.collection-card__content')!;
+    const cover = content.querySelector('img.collection-image--banner')!;
+    expect(cover).toHaveAttribute('src', 'app://vault/Assets/hero.png');
+    expect(cover.nextElementSibling).toHaveClass('note-page-canvas');
+    expect(content.querySelector('.scaled-canvas .collection-image--banner')).toBeNull();
   });
 
-  it('applies the saved above focal position to the crop (centred by default)', () => {
-    const { container, rerender } = render(<NotePageCanvas markdown="" coverUrl="app://c.png" coverPositionAbove={20} />);
-    expect(container.querySelector<HTMLImageElement>('.note-page-canvas__cover img')!.style.objectPosition).toBe('50% 20%');
+  it('applies the saved above focal position to the shared crop (centred by default), including empty notes', () => {
+    const resolvers = { resolveCoverImage: (cover: string) => cover };
+    const { container, rerender } = render(<NotePreviewCard pageId="a" title="A" markdown=""
+      cover="app://c.png" coverPositionAbove={20} resolvers={resolvers} />);
+    expect(container.querySelector<HTMLImageElement>('.collection-image--banner')!.style.objectPosition).toBe('50% 20%');
+    expect(container).toHaveTextContent('Empty note');
 
-    rerender(<NotePageCanvas markdown="" coverUrl="app://c.png" />);
-    expect(container.querySelector<HTMLImageElement>('.note-page-canvas__cover img')!.style.objectPosition).toBe('50% 50%');
+    rerender(<NotePreviewCard pageId="a" title="A" markdown="" cover="app://c.png" resolvers={resolvers} />);
+    expect(container.querySelector<HTMLImageElement>('.collection-image--banner')!.style.objectPosition).toBe('50% 50%');
   });
 
-  it('has no cover section when there is no cover URL', () => {
-    for (const coverUrl of [undefined, null, '']) {
-      const { container } = render(<NotePageCanvas markdown="x" coverUrl={coverUrl} />);
-      expect(container.querySelector('.note-page-canvas__cover')).toBeNull();
+  it('has no cover banner when absent, hidden or unresolvable', () => {
+    for (const cover of [undefined, null, '']) {
+      const { container } = render(<NotePreviewCard pageId="a" title="A" markdown="x" cover={cover}
+        resolvers={{ resolveCoverImage: value => value }} />);
+      expect(container.querySelector('.collection-image--banner')).toBeNull();
       cleanup();
     }
+    const { container, rerender } = render(<NotePreviewCard pageId="a" title="A" markdown="x" cover="app://c.png"
+      coverHidden resolvers={{ resolveCoverImage: value => value }} />);
+    expect(container.querySelector('.collection-image--banner')).toBeNull();
+    rerender(<NotePreviewCard pageId="a" title="A" markdown="x" cover="app://c.png"
+      resolvers={{ resolveCoverImage: () => null }} />);
+    expect(container.querySelector('.collection-image--banner')).toBeNull();
   });
 
   it('sets the viewport inset only when given one', () => {
@@ -104,9 +116,9 @@ describe('NotePageCanvas — the page: cover, then body, one canvas', () => {
   });
 
   it('adds a className to the viewport', () => {
-    const { container } = render(<NotePageCanvas markdown="x" className="note-page-canvas--headless" />);
+    const { container } = render(<NotePageCanvas markdown="x" className="custom-preview" />);
 
-    expect(container.firstElementChild).toHaveClass('note-page-canvas', 'note-page-canvas--headless');
+    expect(container.firstElementChild).toHaveClass('note-page-canvas', 'custom-preview');
   });
 });
 

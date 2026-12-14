@@ -75,6 +75,11 @@ describe('WikiLink hover — shared passive preview', () => {
     advance(1);
     expect(popup()).toHaveTextContent('Real title');
     expect(popup()).toHaveAttribute('aria-hidden', 'true');
+    const card = popup()?.querySelector('.collection-card.note-preview-card');
+    expect(card).not.toBeNull();
+    expect(card).not.toHaveAttribute('role');
+    expect(card).not.toHaveAttribute('tabindex');
+    expect(card?.querySelector('.collection-card__header')).toHaveTextContent('Real title');
     expect(resolvePreview).toHaveBeenCalledWith({ pageId: 'note-id', path: 'Target', alias: 'Alias' });
     expect(service.request).toHaveBeenCalledWith('note-id', 'visible');
     expect(document.activeElement).toBe(input);

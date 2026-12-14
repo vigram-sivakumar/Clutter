@@ -365,9 +365,16 @@ describe('floating note preview snapshot consumer', () => {
     f.visible(true);
     expect(f.request).toHaveBeenCalledWith('source-note', 'visible');
     expect(f.retainVisible).toHaveBeenCalledWith('source-note');
-    expect(container.querySelector('.note-preview-card')).toHaveTextContent('Alias');
-    expect(container.querySelector('.snapshot-note-body__cover img')).toHaveAttribute('src', 'asset://localhost/cover.png');
-    expect(container.querySelector<HTMLElement>('.snapshot-note-body__cover img')?.style.objectPosition).toBe('50% 25%');
+    const card = container.querySelector<HTMLElement>('.note-preview-card.collection-card')!;
+    expect(card).toHaveTextContent('Alias');
+    expect(card.style.aspectRatio).toBe('4 / 5');
+    const banner = card.querySelector<HTMLImageElement>('.collection-card__content > img.collection-image--banner')!;
+    expect(banner).toHaveAttribute('src', 'asset://localhost/cover.png');
+    expect(banner.style.objectPosition).toBe('50% 25%');
+    expect(banner.nextElementSibling).toHaveClass('snapshot-note-body');
+    expect(card.querySelector('.snapshot-note-body__cover, .note-page-canvas__cover')).toBeNull();
+    expect(card).not.toHaveAttribute('role');
+    expect(card).not.toHaveAttribute('tabindex');
     expect(Array.from(container.querySelectorAll('.snapshot-note-body__skeleton-group'), group => group.children.length)).toEqual([4, 2]);
     f.publish({ status: 'failed' });
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
@@ -398,10 +405,11 @@ describe('floating note preview snapshot consumer', () => {
     expect(f.retainVisible).not.toHaveBeenCalled();
   });
 
-  it('retains the non-native browser path, headless inset and cover visibility', () => {
+  it('retains the non-native browser path and cover visibility without a second layout', () => {
     const { container } = render(<NotePreviewCard pageId="a" title="A" markdown="Body"
       cover="cover.png" coverHidden resolvers={{ resolveCoverImage: () => 'asset://localhost/cover.png' }} />);
-    expect(container.querySelector('.note-page-canvas--headless')).not.toBeNull();
+    expect(container.querySelector('.collection-card__content > .note-page-canvas')).not.toBeNull();
+    expect(container.querySelector('.collection-card__header')).toBeNull();
     expect(container.querySelector('.note-page-canvas__body')).toHaveTextContent('Body');
     expect(container.querySelector('img, .snapshot-note-body')).toBeNull();
   });

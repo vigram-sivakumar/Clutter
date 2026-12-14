@@ -1,25 +1,11 @@
-/*
- * The read-only note preview (WikiLink hover): a floating surface with 6px
- * padding at a fixed size. The body uses the shared snapshot consumer (or
- * the scaled canvas in the non-native browser harness).
- */
-.note-preview-card {
-  display: flex;
-  flex-direction: column;
-  /* A collection card's shape: 4:5 at the middle of its 200–280px column range, and its section gap. */
-  gap: var(--space-8);
+/* Floating context only: CollectionCard owns shape, radius, ring, padding,
+ * header and content layout. The overlay keeps its fixed width and elevation. */
+.collection-card.note-preview-card {
   width: 240px;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-
-  padding: var(--space-6);
-  /* Same resting surface as the collection card and its cached body. */
-  background: var(--surface-raised);
-  border-radius: var(--radius-xxl);
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
+  box-shadow: var(--ring-outer), var(--shadow-md);
 }
+
 .note-preview-card__empty {
-  padding-inline: var(--space-4);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   color: var(--foreground-tertiary);

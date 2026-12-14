@@ -32,7 +32,3 @@
 }
 
 
-/* No header above: the viewport's 4px side inset needs the matching 4px at the top. */
-.note-page-canvas--headless {
-  padding-top: var(--space-4);
-}

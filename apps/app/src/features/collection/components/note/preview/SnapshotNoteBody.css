@@ -97,12 +97,3 @@
   background: var(--snapshot-skeleton-base);
 }
 
-/* The floating preview keeps its own cover outside the cached body pixels.
- * Preserve the legacy cover's 154:600 proportion and approximately 6px radius. */
-.snapshot-note-body__cover {
-  width: 100%;
-  aspect-ratio: 600 / 154;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  margin-block-end: 3.333333%;
-}

@@ -5,7 +5,6 @@ import type { SnapshotDisplay } from '../../../snapshots/SnapshotDisplay';
 import type { SnapshotState } from '../../../snapshots/SnapshotService';
 import type { NotePreviewPresentation } from './notePreviewPresentation';
 import './NotePreviewViewport.css';
-import { CollectionImage } from '../../media/CollectionImage';
 import './SnapshotNoteBody.css';
 
 interface Props extends NotePreviewPresentation {
@@ -24,7 +23,7 @@ export function SnapshotNoteBody({ pageId, markdown, inset = '0px', ...presentat
 const unsubscribeNoop = () => {};
 const noVersion = () => 0;
 
-function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, className, inset }: {
+function SnapshotBody({ pageId, hasBody, service, className, inset }: {
   pageId: string; hasBody: boolean; service: SnapshotConsumer | null;
 } & NotePreviewPresentation) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -71,9 +70,6 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
     <div ref={viewport} className={['note-page-canvas', 'snapshot-note-body', className].filter(Boolean).join(' ')}
       style={{ paddingInline: inset }} aria-hidden="true" data-snapshot-state={state.status}
       data-snapshot-visible={visible === true} data-snapshot-revalidating={revalidating}>
-      {coverUrl && <div className="snapshot-note-body__cover">
-        <CollectionImage src={coverUrl} positionY={coverPositionAbove ?? 50} />
-      </div>}
       {hasBody && <SnapshotRaster image={state.status === 'ready' ? state.image : undefined}
         display={state.status === 'ready' ? state.display : undefined}
         visible={visible === true} revalidating={revalidating} onFailure={reportFailure} />}

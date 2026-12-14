@@ -1,5 +1,4 @@
 import { useMemo, type CSSProperties } from 'react';
-import { CollectionImage } from '@features/collection/components/media/CollectionImage';
 import { ScaledCanvas } from '@features/collection/components/scale/ScaledCanvas';
 import type { RichMarkdownResolvers } from '@features/markdown/render/renderRichMarkdownSpans';
 import { renderMarkdownBlocks } from '@features/markdown/render/renderMarkdownBlocks';
@@ -28,18 +27,12 @@ function NotePageBody({ markdown, resolvers }: { markdown: string; resolvers?: R
 }
 
 /**
- * A note's page — cover and body — as ONE canonical page, laid out at
- * NOTE_CANVAS_WIDTH and scaled as a unit to the width it is given, so the cover
- * and the text keep the same proportions at every size. The card's header sits
- * outside it, at real size. Read-only and inert (ScaledCanvas: no pointer
- * events, hidden from assistive tech); it never mounts an editor. It renders
- * Markdown, which the generic primitives cannot — that is why it is a
- * component and not a mapper.
+ * Browser-harness Markdown body, laid out at NOTE_CANVAS_WIDTH and scaled
+ * to the card's available width. Header and unscaled cover belong to the
+ * shared card content composition. Read-only and inert; never mounts an editor.
  */
 export function NotePageCanvas({
   markdown = '',
-  coverUrl,
-  coverPositionAbove,
   resolvers,
   className,
   inset,
@@ -51,11 +44,6 @@ export function NotePageCanvas({
     >
       <ScaledCanvas designWidth={NOTE_CANVAS_WIDTH}>
         <div className="note-page-canvas__page">
-          {coverUrl && (
-            <div className="note-page-canvas__cover">
-              <CollectionImage src={coverUrl} positionY={coverPositionAbove ?? 50} />
-            </div>
-          )}
           <NotePageBody markdown={markdown} resolvers={resolvers} />
         </div>
       </ScaledCanvas>
