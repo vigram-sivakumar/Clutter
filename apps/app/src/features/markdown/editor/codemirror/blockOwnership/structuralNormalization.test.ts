@@ -129,12 +129,12 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       const suffix = count ? '\n\n' + tail(count) : '';
       const local = 'Parent\nChild';
       fixtures.push({ name: 'local-tab-' + count, doc: local + suffix,
-        expected: 'Parent\n    Child' + suffix, selection: EditorSelection.cursor(local.length) });
+        expected: 'Parent\n    Child' + suffix, selection: EditorSelection.single(local.length) });
       const native = '1. Parent\n    1. Child\n2. After';
       const from = native.indexOf('    1. Child');
       fixtures.push({ name: 'native-numbered-dedent-' + count, doc: native + suffix,
         expected: '1. Parent\n2. Child\n3. After' + suffix,
-        selection: EditorSelection.cursor(from + 4), native: { from, to: from + 4 } });
+        selection: EditorSelection.single(from + 4), native: { from, to: from + 4 } });
     }
     for (const count of [16, 64]) {
       const list = Array.from({ length: count }, (_, i) => '- Item ' + i);
@@ -157,7 +157,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
         selection: EditorSelection.create(ranges) });
     }
     fixtures.push({ name: 'wide-ordered-retry', doc: '99999. A\n2. B',
-      expected: '99999. A\n        1. B', selection: EditorSelection.cursor(9) });
+      expected: '99999. A\n        1. B', selection: EditorSelection.single(9) });
     const stats = (values: number[]) => {
       const sorted = [...values].sort((a, b) => a - b);
       return { median: sorted[Math.floor(sorted.length / 2)], max: sorted.at(-1) };
@@ -187,7 +187,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
           if (sample) { elapsed.push(ms); scratchCalls.push(calls); }
           // Avoid the spy retaining each full scratch document.
           proof.mockClear();
-          expect(after.doc.toString()).toBe(fixture.expected);
+          expect(after.doc.toString(), fixture.name + ' sample ' + sample).toBe(fixture.expected);
           if (fixture.doc === fixture.expected) {
             expect(after.selection.eq(old.selection)).toBe(true);
             expect(undoDepth(after)).toBe(0);
