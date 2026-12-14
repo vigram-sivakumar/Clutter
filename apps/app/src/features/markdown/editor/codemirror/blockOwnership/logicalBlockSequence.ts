@@ -1,5 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
-import type { EditorState } from '@codemirror/state';
+import { ChangeSet, type EditorState } from '@codemirror/state';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { blockIndexAt, blankRunEnd, nestedStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
@@ -71,15 +72,17 @@ export function matchesLogicalBlockPlacement(state: EditorState, next: EditorSta
 }
 
 /** Prove the entire derived hierarchy after one bounded nested sequence.
- * The candidate document must match the exact planned edit; this narrow
- * admission does not yet accept additional numbering or normalization.
+ * The candidate document must match the exact planned edit, or its
+ * explicitly requested existing ordered-list normalization. No arbitrary
+ * digit edits, separator repair or guessed occurrence mapping is admitted.
  * No new grammar, persistent identity, selection or transaction owner.
  * Retained ancestors keep their original own source; the source mapping
  * adjusts their extent. Every other occurrence must remain at its
  * mapped position, or at an explicit planned placement for a copy/move.
  */
 export function provesNestedLogicalSequence(state: EditorState, next: EditorState,
-  siblings: readonly SemanticBlockRange[], plan: LogicalBlockSequencePlan): boolean {
+  siblings: readonly SemanticBlockRange[], plan: LogicalBlockSequencePlan,
+  stage: 'planned' | 'numbered' = 'planned'): boolean {
   const region = sequenceRegion(state, siblings);
   if (!region?.nested || !plan.change) return false;
   const { from, to, insert } = plan.change;
@@ -90,9 +93,16 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
         to !== (following ? region.to + 1 : region.to) || insert || plan.expected) return false;
   } else if (from < region.from || to > region.to || from > to) return false;
   const changes = state.changes(plan.change);
-  if (!changes.apply(state.doc).eq(next.doc)) return false;
+  const plannedDoc = changes.apply(state.doc);
   if (!completeRemoval &&
-      next.sliceDoc(region.from, region.to + changes.newLength - state.doc.length) !== plan.expected) return false;
+      plannedDoc.sliceString(region.from, region.to + changes.newLength - state.doc.length) !== plan.expected) return false;
+  // Replay only the existing source-only numbering owner. The proof
+  // never invokes filters, invents numbering, or accepts arbitrary
+  // numeric ListMark changes because their non-numeric bytes match.
+  const numbering = stage === 'numbered'
+    ? ChangeSet.of(planStructuralOrderedListNormalization(state, changes), plannedDoc.length)
+    : ChangeSet.empty(plannedDoc.length);
+  if (!numbering.apply(plannedDoc).eq(next.doc)) return false;
   const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
   if (!before || !after) return false;
   const parent = sourceScopeAt(state, siblings[0]!.from)?.parent;
@@ -117,12 +127,21 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
   if (subtrees.size !== roots.size) return false;
   type ExpectedScope = { range: SemanticBlockRange; parentFrom: number | null };
   const expected: ExpectedScope[] = [];
-  const startOf = (unit: SemanticBlockRange) => changes.mapPos(unit.from, ancestors.has(unit) ? -1 : 1);
+  const startOf = (unit: SemanticBlockRange) =>
+    numbering.mapPos(changes.mapPos(unit.from, ancestors.has(unit) ? -1 : 1), -1);
   for (const scope of before) {
     if (containing.has(scope.range.from)) continue;
     const unit = scope.range;
     const from = startOf(unit);
-    const to = changes.mapPos(unit.to, ancestors.has(unit) || unit.from === unit.to ? 1 : -1);
+    let plannedEnd = changes.mapPos(unit.to, ancestors.has(unit) || unit.from === unit.to ? 1 : -1);
+    // Complete local deletion before a following line removes the
+    // newline after the selected children. For an ancestor ending at
+    // that deleted region, its surviving source ends at the preceding
+    // newline, not the beginning of the following independent line.
+    // At EOF the plan already removes the preceding newline.
+    if (completeRemoval && region.to < state.doc.length &&
+        ancestors.has(unit) && unit.to === region.to) plannedEnd--;
+    const to = numbering.mapPos(plannedEnd, 1);
     expected.push({ range: { from, to, kind: unit.kind },
       parentFrom: scope.parent ? startOf(scope.parent.range) : null });
   }
@@ -135,9 +154,14 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
     for (const scope of subtree) {
       const unit = scope.range;
       const from = unit.from + shift, to = unit.to + shift;
-      if (state.sliceDoc(unit.from, unit.to) !== next.sliceDoc(from, to)) return false;
-      expected.push({ range: { from, to, kind: unit.kind },
-        parentFrom: unit === place.original ? startOf(parent.range) : scope.parent!.range.from + shift });
+      // Compare actual copied source to the *pre-numbering* plan.
+      // Then map the entire subtree through the exact admitted digit
+      // edits, including changes of width. Final tree identity below
+      // still rejects a width change that detaches any descendant.
+      if (state.sliceDoc(unit.from, unit.to) !== plannedDoc.sliceString(from, to)) return false;
+      expected.push({ range: { from: numbering.mapPos(from, -1), to: numbering.mapPos(to, 1), kind: unit.kind },
+        parentFrom: unit === place.original ? startOf(parent.range)
+          : numbering.mapPos(scope.parent!.range.from + shift, -1) });
     }
   }
   expected.sort((a, b) => a.range.from - b.range.from);
@@ -294,7 +318,13 @@ export function planLogicalBlockSequence(state: EditorState,
   const admit = (plan: LogicalBlockSequencePlan): LogicalBlockSequencePlan | null => {
     if (!roles.nested || !plan.change || !siblings) return plan;
     const next = createMarkdownProofState(state, state.changes(plan.change));
-    return next && provesNestedLogicalSequence(state, next, siblings, plan) ? plan : null;
+    if (!next || !provesNestedLogicalSequence(state, next, siblings, plan)) return null;
+    const changes = state.changes(plan.change);
+    const digits = planStructuralOrderedListNormalization(state, changes);
+    if (!digits.length) return plan;
+    const numbering = next.changes(digits);
+    const numbered = createMarkdownProofState(state, changes.compose(numbering));
+    return numbered && provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered') ? plan : null;
   };
   // Removing an entire local sequence also removes one separating
   // newline, not the neighbouring unit or its literal whitespace.

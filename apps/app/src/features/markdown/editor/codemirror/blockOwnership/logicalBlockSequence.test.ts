@@ -3,6 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { planLogicalBlockSequence, provesNestedLogicalSequence } from './logicalBlockSequence';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
@@ -255,4 +256,59 @@ describe('bounded sequence hierarchy proof', () => {
     })).toBe(false);
   });
 
+});
+
+describe('exact ancestor endpoint after removing the final child', () => {
+  it('retains the complete parent chain before an unrelated following root', () => {
+    const state = parsed('- Parent\n    - Mid\n        - Last\n- Outside');
+    const scopes = sourceBlockScopes(state)!;
+    const last = scopes.find(scope => scope.range.from === state.doc.line(3).from)!.range;
+    const plan = planLogicalBlockSequence(state, [], [last])!;
+    expect(plan).not.toBeNull();
+    const next = parsed(state.changes(plan.change!).apply(state.doc).toString());
+    expect(next.doc.toString()).toBe('- Parent\n    - Mid\n- Outside');
+    expect(provesNestedLogicalSequence(state, next, [last], plan)).toBe(true);
+    const after = sourceBlockScopes(next)!;
+    expect(after[0]!.range.to).toBe(next.doc.line(2).to);
+    expect(after[1]!.range.to).toBe(next.doc.line(2).to);
+    expect(after[2]!.parent).toBeNull();
+  });
+});
+
+describe('exact ordered-list normalization of bounded nested sequences', () => {
+  it('admits only the existing normalization plan when adjacent ordered lists join', () => {
+    const state = parsed('- Parent\n    1. One\n    2. Two\n\n    Break\n\n    1. Four\n- Outside');
+    const scopes = sourceBlockScopes(state)!;
+    const siblings = scopes.filter(scope => scope.parent === scopes[0]).map(scope => scope.range);
+    const desired = siblings.filter(unit => unit.kind === 'ListItem');
+    expect(desired).toHaveLength(3);
+    const plan = planLogicalBlockSequence(state, desired, siblings)!;
+    expect(plan).not.toBeNull();
+    const changes = state.changes(plan.change!);
+    const provisional = parsed(changes.apply(state.doc).toString());
+    expect(provesNestedLogicalSequence(state, provisional, siblings, plan)).toBe(true);
+    expect(provisional.doc.toString()).toBe('- Parent\n    1. One\n    2. Two\n    1. Four\n- Outside');
+    const digits = planStructuralOrderedListNormalization(state, changes);
+    expect(digits).toHaveLength(1);
+    const numbered = parsed(provisional.changes(digits).apply(provisional.doc).toString());
+    expect(numbered.doc.toString()).toBe('- Parent\n    1. One\n    2. Two\n    3. Four\n- Outside');
+    expect(provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')).toBe(true);
+    expect(provesNestedLogicalSequence(state, provisional, siblings, plan, 'numbered')).toBe(false);
+    expect(provesNestedLogicalSequence(state, numbered, siblings, plan)).toBe(false);
+    expect(provesNestedLogicalSequence(state,
+      parsed(numbered.doc.toString().replace('3. Four', '7. Four')), siblings, plan, 'numbered')).toBe(false);
+  });
+
+  it('does not allow arbitrary numeric edits to unrelated ancestors or literal prose', () => {
+    const state = parsed('1. Parent\n    - A 2026\n    - B\n2. Outside');
+    const scopes = sourceBlockScopes(state)!;
+    const siblings = scopes.filter(scope => scope.parent === scopes[0]).map(scope => scope.range);
+    const plan = planLogicalBlockSequence(state, [...siblings].reverse(), siblings)!;
+    expect(plan).not.toBeNull();
+    const source = state.changes(plan.change!).apply(state.doc).toString();
+    expect(provesNestedLogicalSequence(state, parsed(source), siblings, plan, 'numbered')).toBe(true);
+    for (const changed of [source.replace('1. Parent', '9. Parent'), source.replace('2026', '2027')]) {
+      expect(provesNestedLogicalSequence(state, parsed(changed), siblings, plan, 'numbered')).toBe(false);
+    }
+  });
 });
