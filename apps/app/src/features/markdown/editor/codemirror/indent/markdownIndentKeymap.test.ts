@@ -771,6 +771,18 @@ describe('markdownIndentKeymap', () => {
       expect(pressUndo(view)).toBe(false);
     });
 
+    it('leaves a selected table delimiter/body row to the table owner', () => {
+      const doc = '| A | B |\n| --- | --- |\n| C | D |';
+      const view = mountViewWithSelection(doc, [[doc.indexOf('| ---'), doc.length]]);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
     it('admits a quote and heading when their identity survives nesting under a list', () => {
       for (const [source, kind] of [['> Quote', 'Blockquote'], ['# Heading', 'ATXHeading1']] as const) {
         const view = mountBelowSibling(source, 0);

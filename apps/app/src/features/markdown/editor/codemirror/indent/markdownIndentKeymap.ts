@@ -78,7 +78,22 @@ function hasItemToNestUnder(state: EditorState, markerFrom: number): boolean {
  * partition alone would hide a heading or quote inside a list item. */
 function indentationOwner(state: EditorState, line: Line): { kind: string; node: SyntaxNode } | null {
   const probe = line.from + /^[ \t]*/.exec(line.text)![0].length;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolve(probe, 1); node; node = node.parent) {
+  const leaf = syntaxTree(state).resolve(probe, 1);
+  // Later explicit quote marks can be children of the preceding
+  // Paragraph in the grammar. Their owner is still the enclosing quote,
+  // not that paragraph. Use the actual marker (not a raw > spelling)
+  // so a literal code line or lazy unmarked prose is not reclassified.
+  if (leaf.name === 'QuoteMark' && leaf.from === probe) {
+    for (let node: SyntaxNode | null = leaf.parent; node; node = node.parent) {
+      if (node.name === 'Blockquote') return { kind: node.name, node };
+    }
+  }
+  // Table rows, including delimiter and body rows, belong to the
+  // table's source owner rather than the root text indentation command.
+  for (let node: SyntaxNode | null = leaf; node; node = node.parent) {
+    if (node.name === 'Table') return { kind: node.name, node };
+  }
+  for (let node: SyntaxNode | null = leaf; node; node = node.parent) {
     if ((node.name === 'Embed' || node.name === 'Image') && isStandaloneEmbed(state, node)) {
       return { kind: node.name, node };
     }
@@ -161,6 +176,10 @@ function admitsTarget(target: IndentationTarget, next: EditorState, mapping: Cha
   const line = mappedIndentLine(next, mapping, target.line);
   if (/^[ \t]*/.exec(line.text)![0] !== target.edit.insert ||
       isStructuralSeparatorAt(next, line.from)) return false;
+  // A table may remain a valid parsed Table after arbitrary row
+  // whitespace changes. Same-kind survival is not admission: its
+  // cell transport/structural commands own such edits.
+  if (target.owner?.kind === 'Table') return false;
   if (!target.line.text.trim()) return !line.text.trim();
   const context = resolveLineIndentContext(next, line);
   if (target.context.kind === 'list') {
