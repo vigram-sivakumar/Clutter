@@ -6,7 +6,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +15,7 @@ import {
 } from '@core/integrations/unsplash/UnsplashRequestError';
 import { ImagePickerLink } from './ImagePicker.Link';
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
+import { settleUnsplashThumbnails } from './testing/settleUnsplashThumbnails';
 import { unsplashFailureMessage } from './unsplashFailureMessage';
 
 const { searchMock, getPhotoMock } = vi.hoisted(() => ({
@@ -154,7 +154,7 @@ describe('the search picker when a request fails', () => {
     }
   );
 
-  it('keeps showing "Loading images…" while the request is in flight, and recovers when the next search works', async () => {
+  it('recovers from a failed request and settles the next search result', async () => {
     searchMock.mockRejectedValueOnce(failure('unreachable'));
     const photo = {
       id: 'p1',
@@ -175,7 +175,7 @@ describe('the search picker when a request fails', () => {
       target: { value: 'sea' },
     });
 
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
     expect(screen.queryByText(SEARCH_COPY.unreachable)).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { AppIcon } from '@shared/icon';
 
 import { Dialog } from '../dialog/Dialog';
-import { OverflowMenu } from './OverflowMenu';
+import { OverflowMenu, OverflowMenuBody } from './OverflowMenu';
 import type { OverflowMenuItemConfig } from './OverflowMenu';
 
 // Overlay's positioning logic observes anchor/surface size via
@@ -595,8 +595,7 @@ describe('OverflowMenu', () => {
       expect(screen.getByText('From vault')).toBeInTheDocument();
 
       // An outside click closes everything in one shot (the parent's own
-      // backdrop covers this submenu too) — unlike Escape, see below, which
-      // is scoped to the innermost open overlay.
+      // backdrop covers this submenu too), just as Escape dismisses a hover preview.
       const backdrop = document.querySelector('.overlay__backdrop');
       if (!backdrop) {
         throw new Error('expected a backdrop element for outside-click handling');
@@ -610,20 +609,75 @@ describe('OverflowMenu', () => {
       expect(screen.queryByText('From vault')).not.toBeInTheDocument();
     });
 
-    it('Escape closes only the open submenu first, then the parent menu on a second press — standard nested-menu behavior', () => {
-      render(<Harness onSelect={vi.fn()} itemsOverride={itemsWithSubmenu} />);
-
+    it('Escape closes a hover-only submenu and its parent together', () => {
+      const onSelect = vi.fn();
+      render(<Harness onSelect={onSelect} itemsOverride={itemsWithSubmenu} />);
       const trigger = screen.getByRole('button');
+      fireEvent.pointerDown(trigger);
       fireEvent.click(trigger);
       fireEvent.mouseEnter(screen.getByText('Copy path'));
       expect(screen.getByText('From vault')).toBeInTheDocument();
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
 
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.queryByText('From vault')).not.toBeInTheDocument();
-      expect(screen.getByText('Rename')).toBeInTheDocument();
+    it.each(['click', 'hover then click', 'keyboard'] as const)('Escape returns to the opener of an explicit %s submenu, then closes', entry => {
+      const onSelect = vi.fn();
+      render(<Harness onSelect={onSelect} itemsOverride={itemsWithSubmenu} />);
+      const trigger = screen.getByRole('button');
+      trigger.focus();
+      if (entry === 'keyboard') fireEvent.keyDown(trigger, { key: 'Enter' });
+      else fireEvent.pointerDown(trigger);
+      fireEvent.click(trigger);
+      const parent = screen.getByRole('menu');
+      const opener = screen.getByRole('menuitem', { name: 'Copy path' });
+      if (entry === 'keyboard') {
+        fireEvent.keyDown(parent, { key: 'ArrowDown' });
+        fireEvent.keyDown(parent, { key: 'ArrowRight' });
+      } else {
+        if (entry === 'hover then click') fireEvent.mouseEnter(opener);
+        fireEvent.pointerDown(opener);
+        fireEvent.click(opener);
+      }
+      const child = screen.getAllByRole('menu').find(menu => menu !== parent)!;
+      expect(child).toHaveFocus();
+      fireEvent.keyDown(child, { key: 'Escape' });
+      expect(screen.queryByText('From vault')).toBeNull();
+      expect(parent).toHaveFocus();
+      expect(parent).toHaveAttribute('aria-activedescendant', opener.id);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.keyDown(parent, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      if (entry === 'keyboard') expect(trigger).toHaveFocus();
+      expect(onSelect).not.toHaveBeenCalled();
+    });
 
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.queryByText('Rename')).not.toBeInTheDocument();
+    it('hover dismissal uses the owning menu Escape cleanup without closing its modal ancestor', () => {
+      const cleanupRoot = vi.fn();
+      const select = vi.fn();
+      function Example() {
+        const [open, setOpen] = useState(false);
+        const anchor = useRef<HTMLButtonElement>(null);
+        const suppress = useRef(false);
+        return <Dialog open onClose={() => {}} aria-label="Viewer">
+          <button ref={anchor} onClick={() => setOpen(true)}>Actions</button>
+          <Overlay open={open} anchorRef={anchor} onClose={() => setOpen(false)}
+            onEscape={() => { cleanupRoot(); setOpen(false); }}>
+            <OverflowMenuBody items={itemsWithSubmenu} onSelect={select}
+              onOpenChange={setOpen} suppressReturnFocusRef={suppress} />
+          </Overlay>
+        </Dialog>;
+      }
+      render(<Example />);
+      fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+      fireEvent.mouseEnter(screen.getByRole('menuitem', { name: 'Copy path' }));
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(cleanupRoot).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Viewer' })).toBeInTheDocument();
+      expect(select).not.toHaveBeenCalled();
     });
 
     it('Tab exits the entire menu chain and advances from the trigger', () => {
@@ -908,7 +962,87 @@ describe('OverflowMenu — a row with a panel replaces the menu', () => {
     fireEvent.keyDown(panel, { key: 'ArrowLeft' });
     const returned = screen.getByRole('menu');
     expect(returned).toHaveFocus();
-    expect(returned).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Rename' }).id);
+    expect(returned).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Sort by' }).id);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it.each(['menu', 'back button'] as const)('Escape from the replacement panel %s goes back before closing', target => {
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} itemsOverride={withPanel} />);
+    const trigger = screen.getByRole('button');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort by' }));
+    const panel = screen.getByRole('menu');
+    const layer = panel.closest('.overlay');
+    const focused = target === 'back button' ? screen.getByRole('button', { name: 'Back' }) : panel;
+    focused.focus();
+    fireEvent.keyDown(focused, { key: 'Escape' });
+    const root = screen.getByRole('menu');
+    expect(root.closest('.overlay')).toBe(layer);
+    expect(root).toHaveFocus();
+    expect(root).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'Sort by' }).id);
+    expect(screen.queryByText('Kind')).toBeNull();
+    fireEvent.keyDown(root, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('a hover preview inside a replacement panel dismisses the entire menu, not just the panel', () => {
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} itemsOverride={[{
+      id: 'file', label: 'File', panel: { title: 'File', items: [
+        { id: 'path', label: 'Copy path', submenu: [{ id: 'full', label: 'Full path' }] },
+      ] },
+    }]} />);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+    fireEvent.mouseEnter(screen.getByRole('menuitem', { name: 'Copy path' }));
+    expect(screen.getAllByRole('menu')).toHaveLength(2);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('explicit floating navigation inside a replacement panel returns one level at a time', () => {
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} itemsOverride={[{
+      id: 'file', label: 'File', panel: { title: 'File', items: [
+        { id: 'path', label: 'Copy path', submenu: [{ id: 'full', label: 'Full path' }] },
+      ] },
+    }]} />);
+    const trigger = screen.getByRole('button');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    const panel = screen.getByRole('menu');
+    const opener = screen.getByRole('menuitem', { name: 'Copy path' });
+    fireEvent.keyDown(panel, { key: 'ArrowRight' });
+    const child = screen.getAllByRole('menu').find(menu => menu !== panel)!;
+    fireEvent.keyDown(child, { key: 'Escape' });
+    expect(panel).toHaveFocus();
+    expect(panel).toHaveAttribute('aria-activedescendant', opener.id);
+    expect(screen.queryByText('Full path')).toBeNull();
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    const root = screen.getByRole('menu');
+    expect(root).toHaveAttribute('aria-activedescendant', screen.getByRole('menuitem', { name: 'File' }).id);
+    expect(root).toHaveFocus();
+    fireEvent.keyDown(root, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('outside click still closes the whole replacement menu without selecting', () => {
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} itemsOverride={withPanel} />);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort by' }));
+    fireEvent.click(document.querySelector('.overlay__backdrop')!);
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
   });
 

@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { listEditorialPhotos, searchPhotos, trackPhotoDownload } from '@core/integrations/unsplash/UnsplashApi';
 import { PageCover } from './Page.Cover';
+import { settleUnsplashThumbnails } from './image-picker/testing/settleUnsplashThumbnails';
 
 vi.mock('@core/integrations/unsplash/UnsplashApi', () => ({
   UNSPLASH_SHUFFLE_MAX_PAGE: 11,
@@ -59,7 +60,7 @@ describe('PageCover — choosing an Unsplash photo end to end (picker → cover 
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByText('Change cover image'));
-    await waitFor(() => expect(container.ownerDocument.querySelectorAll('.image-picker-unsplash__image')).toHaveLength(2));
+    await settleUnsplashThumbnails(container.ownerDocument, 2);
 
     // Opening the picker and looking at photos tracks nothing.
     expect(trackPhotoDownload).not.toHaveBeenCalled();
@@ -109,7 +110,7 @@ describe('PageCover — the Unsplash search follows the cover’s layout', () =>
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByText('Change cover image'));
-    await waitFor(() => expect(container.ownerDocument.querySelectorAll('.image-picker-unsplash__image')).toHaveLength(2));
+    await settleUnsplashThumbnails(container.ownerDocument, 2);
     // Opening shows the Editorial feed, which has no shape; a search follows the layout.
     expect(searchPhotos).not.toHaveBeenCalled();
 

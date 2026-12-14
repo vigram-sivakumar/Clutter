@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_UNSPLASH_PROXY_URL } from '@core/integrations/unsplash/UnsplashApi';
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
+import { settleUnsplashThumbnails } from './testing/settleUnsplashThumbnails';
 
 vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
 
@@ -55,7 +56,7 @@ describe.each([
     const fetchMock = stubNetwork(trackingResponse);
     const onSelect = vi.fn();
     const { container } = render(<ImagePickerUnsplash onSelect={onSelect} />);
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    await settleUnsplashThumbnails(container);
 
     fireEvent.click(container.querySelector('img')!.closest('button')!);
 

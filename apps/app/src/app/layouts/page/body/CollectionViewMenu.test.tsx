@@ -127,7 +127,7 @@ describe('CollectionViewMenu — keyboard entry', () => {
     fireEvent.keyDown(panel, { key: 'ArrowLeft' });
     const returned = getByRole('menu');
     expect(returned).toHaveFocus();
-    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'List' }).id);
+    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Sort by' }).id);
     expect(onLayoutChange).not.toHaveBeenCalled();
   });
 
@@ -146,10 +146,32 @@ describe('CollectionViewMenu — keyboard entry', () => {
     expect(panel).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Description' }).id);
     expect(onPropertyChange).not.toHaveBeenCalled();
     fireEvent.keyDown(panel, { key: 'Escape' });
+    const returned = getByRole('menu');
+    expect(returned).toHaveFocus();
+    expect(returned).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Properties' }).id);
+    expect(onPropertyChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(returned, { key: 'Escape' });
     const trigger = getByRole('button', { name: 'View options' });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.pointerDown(trigger);
     fireEvent.click(trigger);
     expect(getByRole('menu')).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('Escape from Sort by restores that opener and does not alter preferences', () => {
+    const { getByRole, onSortChange, onLayoutChange, onPropertyChange } = renderMenu({ keyboard: true });
+    fireEvent.click(getByRole('menuitem', { name: 'Sort by' }));
+    const panel = getByRole('menu');
+    const layer = panel.closest('.overlay');
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    const root = getByRole('menu');
+    expect(root.closest('.overlay')).toBe(layer);
+    expect(root).toHaveFocus();
+    expect(root).toHaveAttribute('aria-activedescendant', getByRole('menuitem', { name: 'Sort by' }).id);
+    expect(onSortChange).not.toHaveBeenCalled();
+    expect(onLayoutChange).not.toHaveBeenCalled();
+    expect(onPropertyChange).not.toHaveBeenCalled();
   });
 
   it('falls back to the first sort option when no explicit sort exists', () => {
@@ -229,7 +251,7 @@ describe('CollectionViewMenu — root view', () => {
   });
 
   it('shows Layout, a Properties trigger row (not its options), and Sort by', () => {
-    const { getByText, queryAllByText, queryByText } = renderMenu();
+    const { getByText, getByRole, queryByRole, queryAllByText } = renderMenu();
 
     expect(getByText('Layout')).toBeInTheDocument();
     expect(getByText('List')).toBeInTheDocument();
@@ -237,7 +259,10 @@ describe('CollectionViewMenu — root view', () => {
     expect(getByText('Card')).toBeInTheDocument();
     expect(getByText('Properties')).toBeInTheDocument();
     expect(getByText('Sort by')).toBeInTheDocument();
-    expect(queryByText('Name')).not.toBeInTheDocument();
+    expect(queryByRole('menuitem', { name: 'Name' })).not.toBeInTheDocument();
+    const sortRow = getByRole('menuitem', { name: 'Sort by' });
+    expect(sortRow.querySelector('.entry__meta .secondary')).toHaveTextContent('Name');
+    expect(sortRow).toHaveAccessibleDescription('Current sort: Name');
     expect(queryAllByText('Description')).toHaveLength(0);
     expect(getByText('Sort by').closest('.entry')!.querySelector('.entry__trailing svg')).toBeInTheDocument();
   });
@@ -761,6 +786,47 @@ describe('CollectionViewMenu — Reset view', () => {
   });
 });
 
+
+describe('CollectionViewMenu — effective sort summary', () => {
+  it.each([
+    [ASSETS_COLLECTION, undefined, 'Name'],
+    [ASSETS_COLLECTION, { property: 'created', direction: 'up' }, 'Created'],
+    [FOLDER_COLLECTION, { property: 'updated', direction: 'down' }, 'Last edited'],
+    [ASSETS_COLLECTION, { property: 'size', direction: 'down' }, 'File size'],
+    [ASSETS_COLLECTION, { property: 'description', direction: 'up' }, 'Name'],
+    [ASSETS_COLLECTION, { property: 'updated', direction: 'down' }, 'Name'],
+  ] as const)('summarises the effective order without a direction label (%#)', (definition, sort, expected) => {
+    const { getByRole, onSortChange } = renderMenu({ definition, sort });
+    const row = getByRole('menuitem', { name: 'Sort by' });
+    expect(row.querySelector('.entry__meta')).toHaveTextContent(expected);
+    expect(row.querySelector('.entry__meta')?.textContent).toBe(expected);
+    expect(row.querySelector('.entry__meta [data-icon="chevronRight"]')).toBeInTheDocument();
+    expect(row).toHaveAccessibleDescription('Current sort: ' + expected);
+    expect(row.querySelector('[data-icon="tick"]')).toBeNull();
+    expect(onSortChange).not.toHaveBeenCalled();
+  });
+
+  it('updates the summary after a real selection and returning to the root, including reset', () => {
+    const onSortChange = vi.fn();
+    const props = { onLayoutChange: vi.fn(), onPropertyChange: vi.fn(), onSortChange };
+    const { container, getByRole, getByText, rerender } = render(
+      <CollectionViewMenu {...props} view={resolveCollectionView(ASSETS_COLLECTION)} />
+    );
+    fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
+    const summary = () => getByRole('menuitem', { name: 'Sort by' }).querySelector('.entry__meta')?.textContent;
+    expect(summary()).toBe('Name');
+    fireEvent.click(getByText('Sort by'));
+    fireEvent.click(getByText('File size'));
+    expect(onSortChange).toHaveBeenCalledExactlyOnceWith({ property: 'size', direction: 'down' });
+    rerender(<CollectionViewMenu {...props} view={resolveCollectionView(ASSETS_COLLECTION, { sort: { property: 'size', direction: 'down' } })} />);
+    expect(getByText('File size').closest('.entry')?.querySelector('.entry__meta')).toHaveTextContent('Largest first');
+    fireEvent.click(getByRole('button', { name: 'Back to configure' }));
+    expect(summary()).toBe('File size');
+    rerender(<CollectionViewMenu {...props} view={resolveCollectionView(ASSETS_COLLECTION)} />);
+    expect(summary()).toBe('Name');
+    expect(onSortChange).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('CollectionViewMenu — Sort by submenu navigation', () => {
   it('replaces the root, returns with the same back control, and reopens at root', () => {

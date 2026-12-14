@@ -63,11 +63,8 @@ type ConfigureMenuView = 'root' | 'properties' | 'sort';
  *    and paint one stale frame (the Properties view flashing) before
  *    correcting itself a moment later; this way React corrects the state
  *    before anything is ever painted.
- *  - Exactly one back-navigation control, the submenu's own header
- *    button — clicking it returns to the root view, it does NOT close
- *    the menu. Escape and the backdrop are unaffected: both still go
- *    straight to `Overlay`'s own `onClose` and close the whole menu from
- *    any view.
+ *  - The header Back button, ArrowLeft and Escape return to the root
+ *    view. Escape on the root or a backdrop click closes the menu.
  *  - `MenuGroupTitle`'s `trailing` slot holds that back control, the
  *    same slot and the same dismiss icon FencedCodeActionsMenu's own
  *    "Back to actions" button already uses — not a new affordance.
@@ -90,13 +87,24 @@ type ConfigureMenuView = 'root' | 'properties' | 'sort';
 export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onSortChange, onGroupByChange, levelSort, resetView }: CollectionViewMenuProps) {
   const { sort } = view;
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<ConfigureMenuView>('root');
+  const [navigation, setNavigation] = useState<{ panel: Exclude<ConfigureMenuView, 'root'>; open: boolean }>();
+  const panel: ConfigureMenuView = navigation?.open ? navigation.panel : 'root';
+  const openPanel = (next: Exclude<ConfigureMenuView, 'root'>) => setNavigation({ panel: next, open: true });
+  const back = () => setNavigation(previous => previous ? { ...previous, open: false } : undefined);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const idScope = useId();
   const sortId = (key: string) => `${idScope}-sort-${key}`;
-  const currentSortKey = levelSort ? effectiveSidebarSort(levelSort.sort).key : view.explicitSort?.property;
+  const panelId = (key: Exclude<ConfigureMenuView, 'root'>) => `${idScope}-panel-${key}`;
+  const effectiveLevelSort = levelSort ? effectiveSidebarSort(levelSort.sort) : undefined;
+  const currentSortKey = effectiveLevelSort ? effectiveLevelSort.key : view.explicitSort?.property;
+  // Summarise the actual order, without turning an implicit default into
+  // an explicit selection or changing the submenu's activation policy.
+  const currentSortLabel = effectiveLevelSort
+    ? SIDEBAR_SORT_OPTIONS.find(option => option.key === effectiveLevelSort.key)?.label
+    : view.sortable.includes(sort.property) ? propertyLabel(sort.property) : undefined;
   const preferredActiveId = panel === 'sort' && currentSortKey !== undefined
-    ? sortId(currentSortKey) : undefined;
+    ? sortId(currentSortKey)
+    : panel === 'root' && navigation && !navigation.open ? panelId(navigation.panel) : undefined;
 
   // Every fresh open must start on the root view — CollectionViewMenu
   // itself never unmounts between opens (only its Overlay does), so
@@ -106,9 +114,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open && panel !== 'root') {
-      setPanel('root');
-    }
+    if (open) setNavigation(undefined);
   }
 
   return (
@@ -135,7 +141,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
         alignment="end"
       >
         <Menu key={panel} size="medium" preferredActiveId={preferredActiveId}
-          onArrowLeft={panel === 'root' ? undefined : () => setPanel('root')}>
+          onBack={panel === 'root' ? undefined : back}>
           {panel === 'root' ? (
             <>
               {view.layouts.length > 1 && (
@@ -162,10 +168,11 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 <>
                   <div className="menu__divider" role="separator" />
                   <MenuItem
+                    id={panelId('properties')}
                     trailing={<AppIcon icon="chevronRight" />}
                     onClick={(event) => {
                       event.stopPropagation();
-                      setPanel('properties');
+                      openPanel('properties');
                     }}
                   >
                     Properties
@@ -193,10 +200,13 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 <>
                   <div className="menu__divider" role="separator" />
                   <MenuItem
-                    trailing={<AppIcon icon="chevronRight" />}
+                    id={panelId('sort')}
+                    aria-label="Sort by"
+                    aria-description={currentSortLabel ? `Current sort: ${currentSortLabel}` : undefined}
+                    trailing={<>{currentSortLabel && <span className="secondary">{currentSortLabel}</span>}<AppIcon icon="chevronRight" /></>}
                     onClick={(event) => {
                       event.stopPropagation();
-                      setPanel('sort');
+                      openPanel('sort');
                     }}
                   >
                     Sort by
@@ -227,7 +237,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 trailing={
                   <Button
                     aria-label="Back to configure"
-                    onClick={() => setPanel('root')}
+                    onClick={back}
                     isIconOnly
                     variant="ghost"
                     interaction="subtle"

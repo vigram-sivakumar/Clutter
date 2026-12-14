@@ -5,6 +5,7 @@ import { RowNavigationBoundary } from '@shared/interaction/rowNavigation';
 
 import { TauriDragStrip } from '../tauri-drag-strip/TauriDragStrip';
 import type { OverlayProps } from './Overlay.types';
+import { OverlayBackContext } from './OverlayBackContext';
 import { useEscape, captureOverlayOrigin, mayRestoreOverlayFocus, ownsOverlayBackdrop, repairRemainingModalFocus } from './hooks/useEscape';
 import { useOverlayPosition } from './hooks/useOverlayPosition';
 import { useOverlayCenteredPosition } from './hooks/useOverlayCenteredPosition';
@@ -39,6 +40,7 @@ export function Overlay(props: OverlayProps) {
     open,
     onClose,
     onEscape,
+    escapeToMenuRoot,
     children,
     backdrop = 'transparent',
     scrim = 'default',
@@ -59,6 +61,7 @@ export function Overlay(props: OverlayProps) {
   const isAnchored = props.position !== 'centered' && props.position !== 'viewport';
   const surfaceRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
+  const backActionRef = useRef<(() => void) | undefined>(undefined);
   const inheritedOutlet = useContext(ModalOutletContext);
   const [opening, setOpening] = useState<PortalOpening | 'retry' | null>(null);
   const anchorRef = isAnchored ? props.anchorRef : undefined;
@@ -141,6 +144,8 @@ export function Overlay(props: OverlayProps) {
     open: mountedOpen,
     onClose,
     onEscape,
+    escapeToMenuRoot,
+    backActionRef,
     dismissible,
     dismissOnContextMenu,
     hasBackdrop: backdrop !== false,
@@ -256,7 +261,9 @@ export function Overlay(props: OverlayProps) {
               transformOrigin: overlayLayout.transformOrigin,
             }}
           >
-            {children}
+            <OverlayBackContext.Provider value={backActionRef}>
+              {children}
+            </OverlayBackContext.Provider>
           </div>
           {viewportControls}
         </ModalOutletContext.Provider>

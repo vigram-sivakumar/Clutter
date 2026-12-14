@@ -235,7 +235,9 @@ describe('the collection page menu offers the sidebar sort for a folder', () => 
     );
     fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
 
-    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Sort by')!);
+    const sortRow = [...document.querySelectorAll('[role="menuitem"]')].find(item => item.querySelector('.menu__item-label')?.textContent === 'Sort by')!;
+    expect(sortRow.querySelector('.entry__meta')?.textContent).toBe('Name');
+    fireEvent.click(sortRow);
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
     expect(labels).toEqual(expect.arrayContaining(['Name', 'Created', 'Last edited', 'Manual']));
     expect(labels).not.toContain('Description');
@@ -249,6 +251,26 @@ describe('the collection page menu offers the sidebar sort for a folder', () => 
   });
 });
 
+
+describe('folder collection summary uses the shared sidebar order', () => {
+  it.each([
+    [{ key: 'manual', direction: 'down' }, 'Manual'],
+    [{ key: 'kind', direction: 'up' }, 'Name'],
+    [{ key: 'updated', direction: 'up' }, 'Last edited'],
+  ] as const)('summarises %j instead of the independent collection preference', (sort, label) => {
+    const onChange = vi.fn();
+    const onSortChange = vi.fn();
+    const { container } = render(<CollectionViewMenu
+      view={resolveCollectionView(FOLDER_COLLECTION, { sort: { property: 'created', direction: 'down' } })}
+      onLayoutChange={vi.fn()} onPropertyChange={vi.fn()} onSortChange={onSortChange}
+      levelSort={{ sort, onChange }} />);
+    fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
+    const row = [...document.querySelectorAll('[role="menuitem"]')].find(item => item.querySelector('.menu__item-label')?.textContent === 'Sort by')!;
+    expect(row.querySelector('.entry__meta')?.textContent).toBe(label);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onSortChange).not.toHaveBeenCalled();
+  });
+});
 
 describe('shared folder sort without a saved preference', () => {
   it('shows default Name A–Z as active and reverses it on the first click', () => {
@@ -266,6 +288,7 @@ describe('shared folder sort without a saved preference', () => {
     fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
     const row = (label: string) => [...document.querySelectorAll('[role="menuitem"]')]
       .find(item => item.querySelector('.menu__item-label')?.textContent?.trim() === label)!;
+    expect(row('Sort by').querySelector('.entry__meta')?.textContent).toBe('Name');
     fireEvent.click(row('Sort by'));
     expect(row('Name').querySelector('.entry__meta')?.textContent).toBe('A–Z');
     for (const label of ['Created', 'Last edited', 'Manual']) {

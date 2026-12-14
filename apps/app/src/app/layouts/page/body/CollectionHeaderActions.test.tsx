@@ -87,7 +87,7 @@ describe('CollectionHeaderActions', () => {
   it("passes the collection's resolved view to the menu: each collection's own Sort by rows", () => {
     const notes = renderActions({ menu: { view: resolveCollectionView(FOLDER_COLLECTION) } as never });
     fireEvent.click(notes.container.querySelector('button[aria-haspopup="menu"]')!);
-    const noteLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
+    const noteLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.querySelector('.menu__item-label')?.textContent);
     expect(noteLabels).toEqual(expect.arrayContaining(['List', 'Table', 'Card', 'Properties', 'Sort by']));
     fireEvent.click(notes.getByText('Sort by'));
     expect([...document.querySelectorAll('[role="menuitem"]')].map((i) => i.querySelector('.menu__item-label')?.textContent)).toEqual(['Name', 'Description', 'Cover image', 'Created', 'Last edited']);

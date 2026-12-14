@@ -533,7 +533,7 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
     ).toBe('true');
   });
 
-  it('Escape from the language view closes the whole menu directly — no intermediate back state', () => {
+  it('Escape from the language view returns to Actions first, then closes with editor cleanup', () => {
     render(
       <MarkdownEditor
         pageId="test-page"
@@ -542,7 +542,16 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
     );
     openChangeLanguageSubmenu();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const search = screen.getByPlaceholderText('Search languages');
+    const overlay = search.closest('.overlay');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByPlaceholderText('Search languages')).toBeNull();
+    const returned = screen.getByRole('menu');
+    expect(returned.closest('.overlay')).toBe(overlay);
+    expect(document.activeElement).toBe(returned);
+    expect(returned.getAttribute('aria-activedescendant')).toBe(menuItemFor('Change language').id);
+    expect(document.querySelector('.cm-code-block-actions')?.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(returned, { key: 'Escape' });
 
     expect(screen.queryByText('Change language')).toBeNull();
     expect(screen.queryByPlaceholderText('Search languages')).toBeNull();
@@ -568,7 +577,8 @@ describe('Fenced code "More actions" — Change language is a view swap, not a n
     fireEvent.change(screen.getByPlaceholderText('Search languages'), {
       target: { value: 'py' },
     });
-    fireEvent.keyDown(document, { key: 'Escape' }); // full close, no back step
+    fireEvent.keyDown(screen.getByPlaceholderText('Search languages'), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); // close Actions
 
     openFencedCodeMenu();
 
