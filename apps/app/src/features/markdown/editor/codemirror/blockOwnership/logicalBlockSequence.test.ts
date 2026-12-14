@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
 import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
-import { planLogicalBlockSequence, provesNestedLogicalSequence } from './logicalBlockSequence';
+import { planBoundedLogicalSequences, planLogicalBlockSequence, provesBoundedLogicalSequences, provesNestedLogicalSequence } from './logicalBlockSequence';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 const other = '| C | D |\n| --- | --- |\n| 3 | 4 |';
@@ -346,5 +346,71 @@ describe('same-list structural occurrence numbering', () => {
   it('does not convert deliberately irregular numbers into a sequential list', () => {
     check(source.replace('6. Orange', '12. Orange'), [1, 0, 2],
       '- Parent\n\n    12. Orange\n    5. Apple\n    7. Banana\n- Outside');
+  });
+});
+
+describe('composed bounded hierarchy admission', () => {
+  function siblings(state: EditorState, line: number) {
+    const scopes = sourceBlockScopes(state)!;
+    const parent = scopes.find(scope => scope.range.from === state.doc.line(line).from)!;
+    return scopes.filter(scope => scope.parent === parent).map(scope => scope.range);
+  }
+
+  it('deletes independent children of distinct parents in one source proposal', () => {
+    const state = parsed('- A\n    - B\n    - C\n- D\n    - E\n    - F\n- G');
+    const a = siblings(state, 1), d = siblings(state, 4);
+    const sequences = [
+      { siblings: a, plan: planLogicalBlockSequence(state, [a[0]!], a)! },
+      { siblings: d, plan: planLogicalBlockSequence(state, [d[1]!], d)! },
+    ];
+    const result = planBoundedLogicalSequences(state, sequences)!;
+    expect(result).not.toBeNull();
+    const next = parsed(result.changes.apply(state.doc).toString());
+    expect(next.doc.toString()).toBe('- A\n    - B\n- D\n    - F\n- G');
+    expect(provesBoundedLogicalSequences(state, next, sequences, 'numbered')).toBe(true);
+    expect(result.placements.map(place => next.sliceDoc(place.from, place.to))).toEqual(['    - B', '    - F']);
+    expect(provesBoundedLogicalSequences(state, parsed(next.doc.toString().replace('- G', '- Other')), sequences)).toBe(false);
+  });
+
+  it('composes a root and an independent nested duplication without copying unrelated parent text', () => {
+    const state = parsed('Intro\n- Parent\n    - Child\n- Last');
+    const intro = sourceBoundaryRoles(state)!.selectable[0]!;
+    const children = siblings(state, 2);
+    const sequences = [
+      { siblings: [intro], plan: planLogicalBlockSequence(state, [intro, intro], [intro])! },
+      { siblings: children, plan: planLogicalBlockSequence(state, [...children, ...children], children)! },
+    ];
+    const result = planBoundedLogicalSequences(state, [...sequences].reverse())!;
+    expect(result).not.toBeNull();
+    const next = parsed(result.changes.apply(state.doc).toString());
+    expect(next.doc.toString()).toBe('Intro\nIntro\n- Parent\n    - Child\n    - Child\n- Last');
+    expect(result.placements.map(place => next.sliceDoc(place.from, place.to))).toEqual(['Intro', 'Intro', '    - Child', '    - Child']);
+    expect(provesBoundedLogicalSequences(state, next, sequences, 'numbered')).toBe(true);
+  });
+
+  it('normalizes both actual ordered sibling lists using final mapped occurrences', () => {
+    const state = parsed('- A\n\n    5. First\n    6. Last\n- B\n\n    8. First\n    9. Last\n- Outside');
+    const a = siblings(state, 1), b = siblings(state, 5);
+    const sequences = [a, b].map(units => ({
+      siblings: units, plan: planLogicalBlockSequence(state, [units[0]!, units[0]!, units[1]!], units)!,
+    }));
+    const result = planBoundedLogicalSequences(state, sequences)!;
+    expect(result).not.toBeNull();
+    const next = parsed(result.changes.apply(state.doc).toString());
+    expect(next.doc.toString()).toBe('- A\n\n    5. First\n    6. First\n    7. Last\n- B\n\n    8. First\n    9. First\n    10. Last\n- Outside');
+    expect(result.placements.map(place => next.sliceDoc(place.from, place.to))).toEqual([
+      '    5. First', '    6. First', '    7. Last', '    8. First', '    9. First', '    10. Last',
+    ]);
+    expect(provesBoundedLogicalSequences(state, next, sequences, 'numbered')).toBe(true);
+  });
+
+  it('refuses ancestor/descendant overlap even if the narrow insertion edits do not overlap', () => {
+    const state = parsed('- Parent\n    - Child\n- Outside');
+    const parent = sourceBoundaryRoles(state)!.selectable[0]!;
+    const children = siblings(state, 1);
+    const root = { siblings: [parent], plan: planLogicalBlockSequence(state, [parent, parent], [parent])! };
+    const nested = { siblings: children, plan: planLogicalBlockSequence(state, [], children)! };
+    expect(planBoundedLogicalSequences(state, [root, nested])).toBeNull();
+    expect(planBoundedLogicalSequences(state, [nested, nested])).toBeNull();
   });
 });

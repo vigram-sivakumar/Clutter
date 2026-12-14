@@ -71,52 +71,101 @@ export function matchesLogicalBlockPlacement(state: EditorState, next: EditorSta
     next.sliceDoc(unit.from, unit.to) === state.sliceDoc(original.from, original.to);
 }
 
-/** Prove the entire derived hierarchy after one bounded nested sequence.
- * The candidate document must match the exact planned edit, or its
- * explicitly requested existing ordered-list normalization. No arbitrary
- * digit edits, separator repair or guessed occurrence mapping is admitted.
- * No new grammar, persistent identity, selection or transaction owner.
- * Retained ancestors keep their original own source; the source mapping
- * adjusts their extent. Every other occurrence must remain at its
- * mapped position, or at an explicit planned placement for a copy/move.
+export interface BoundedLogicalSequence {
+  readonly siblings: readonly SemanticBlockRange[];
+  readonly plan: LogicalBlockSequencePlan;
+}
+
+/** Compose only disjoint bounded sibling regions of the original source.
+ * Map each local placement into one provisional coordinate space. The
+ * same exact scope proof below admits a single nested region or a batch.
+ * No mutation, persistent identity or independent normalization owner. */
+function composeBoundedRegions(state: EditorState, sequences: readonly BoundedLogicalSequence[]) {
+  if (!sequences.length) return null;
+  const regions = [];
+  for (const { siblings, plan } of sequences) {
+    const region = sequenceRegion(state, siblings);
+    if (!region || !plan.change) return null;
+    const { from, to, insert } = plan.change;
+    const completeRemoval = plan.placements.length === 0;
+    if (completeRemoval) {
+      const following = region.to < state.doc.length;
+      if (from !== (following ? region.from : Math.max(0, region.from - 1)) ||
+          to !== (following ? region.to + 1 : region.to) || insert || plan.expected) return null;
+    } else if (from < region.from || to > region.to || from > to) return null;
+    if (!completeRemoval && state.sliceDoc(region.from, from) + insert +
+        state.sliceDoc(to, region.to) !== plan.expected) return null;
+    const scope = sourceScopeAt(state, siblings[0]!.from);
+    if (!scope || scope.range !== siblings[0]) return null;
+    regions.push({ ...region, siblings, plan, change: plan.change, completeRemoval, parent: scope.parent });
+  }
+  regions.sort((a, b) => a.from - b.from);
+  const placements: LogicalBlockPlacement[] = [];
+  const originals: SemanticBlockRange[] = [];
+  let shift = 0;
+  for (let i = 0; i < regions.length; i++) {
+    const region = regions[i]!, previous = regions[i - 1];
+    // Reject overlapping ownership even if the narrow text edits do not
+    // overlap (for example copying an ancestor and editing its child).
+    if (previous && (previous.to >= region.from || previous.change.to > region.change.from)) return null;
+    const members = new Set(region.siblings);
+    originals.push(...region.siblings);
+    for (const place of region.plan.placements) {
+      if (!members.has(place.original) || !Number.isInteger(place.from) || !Number.isInteger(place.to) ||
+          place.from < region.from || place.to > region.from + region.plan.expected.length ||
+          place.to - place.from !== place.original.to - place.original.from) return null;
+      placements.push({ original: place.original, from: place.from + shift, to: place.to + shift });
+    }
+    shift += region.change.insert.length - (region.change.to - region.change.from);
+  }
+  const changes = state.changes(regions.map(region => region.change));
+  return { changes, regions, originals, placements };
+}
+
+/** Prove the entire derived hierarchy after bounded sibling edits.
+ * Replay only the existing numbering owner once against the combined
+ * provisional document. No unrelated byte, scope or parent change is
+ * admitted. Retained ancestors keep their own source; their endpoints
+ * follow the exact edit. Every copied occurrence has a known placement.
  */
-export function provesNestedLogicalSequence(state: EditorState, next: EditorState,
-  siblings: readonly SemanticBlockRange[], plan: LogicalBlockSequencePlan,
-  stage: 'planned' | 'numbered' = 'planned'): boolean {
-  const region = sequenceRegion(state, siblings);
-  if (!region?.nested || !plan.change) return false;
-  const { from, to, insert } = plan.change;
-  const completeRemoval = plan.placements.length === 0;
-  if (completeRemoval) {
-    const following = region.to < state.doc.length;
-    if (from !== (following ? region.from : Math.max(0, region.from - 1)) ||
-        to !== (following ? region.to + 1 : region.to) || insert || plan.expected) return false;
-  } else if (from < region.from || to > region.to || from > to) return false;
-  const changes = state.changes(plan.change);
-  const plannedDoc = changes.apply(state.doc);
-  if (!completeRemoval &&
-      plannedDoc.sliceString(region.from, region.to + changes.newLength - state.doc.length) !== plan.expected) return false;
-  // Replay only the existing source-only numbering owner. The proof
-  // never invokes filters, invents numbering, or accepts arbitrary
-  // numeric ListMark changes because their non-numeric bytes match.
+export function provesBoundedLogicalSequences(state: EditorState, next: EditorState,
+  sequences: readonly BoundedLogicalSequence[], stage: 'planned' | 'numbered' = 'planned'): boolean {
+  const composed = composeBoundedRegions(state, sequences);
+  if (!composed) return false;
+  const { changes, originals, placements } = composed;
   const provisional = stage === 'numbered' ? createMarkdownProofState(state, changes) : null;
   if (stage === 'numbered' && !provisional) return false;
-  const edits = provisional ? planSequenceOrderedListNormalization(state, changes, provisional, siblings, plan.placements) : [];
-  if (!edits) return false;
-  const numbering = ChangeSet.of(edits, plannedDoc.length);
+  const edits = provisional ? planSequenceOrderedListNormalization(state, changes, provisional, originals, placements) : [];
+  return edits !== null && provesComposedHierarchy(state, next, composed, ChangeSet.of(edits, changes.newLength));
+}
+
+/** Internal exact proof shared by explicit replay and a newly calculated
+ * plan, without re-parsing or recomputing the same numbering proposal. */
+function provesComposedHierarchy(state: EditorState, next: EditorState,
+  composed: NonNullable<ReturnType<typeof composeBoundedRegions>>, numbering: ChangeSet): boolean {
+  const { changes, regions, originals, placements } = composed;
+  const plannedDoc = changes.apply(state.doc);
   if (!numbering.apply(plannedDoc).eq(next.doc)) return false;
   const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
   if (!before || !after) return false;
-  const parent = sourceScopeAt(state, siblings[0]!.from)?.parent;
-  if (!parent) return false;
 
   // Partition only the existing projected occurrences by the admitted
   // sibling roots. An ancestor must not be mistaken for a moved member.
-  const roots = new Set(siblings);
+  const roots = new Set(originals);
   const containing = new Map<number, SemanticBlockRange>();
   const subtrees = new Map<SemanticBlockRange, typeof before[number][]>();
   const ancestors = new Set<SemanticBlockRange>();
-  for (let scope: typeof parent | null = parent; scope; scope = scope.parent) ancestors.add(scope.range);
+  const shortenedAncestors = new Set<SemanticBlockRange>();
+  const parentByRoot = new Map<SemanticBlockRange, SemanticBlockRange | null>();
+  for (const region of regions) {
+    for (const root of region.siblings) parentByRoot.set(root, region.parent?.range ?? null);
+    for (let scope = region.parent; scope; scope = scope.parent) {
+      ancestors.add(scope.range);
+      if (region.completeRemoval && region.to < state.doc.length && scope.range.to === region.to) {
+        shortenedAncestors.add(scope.range);
+      }
+    }
+  }
   for (const scope of before) {
     const root = roots.has(scope.range) ? scope.range
       : scope.parent ? containing.get(scope.parent.range.from) : undefined;
@@ -141,17 +190,15 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
     // that deleted region, its surviving source ends at the preceding
     // newline, not the beginning of the following independent line.
     // At EOF the plan already removes the preceding newline.
-    if (completeRemoval && region.to < state.doc.length &&
-        ancestors.has(unit) && unit.to === region.to) plannedEnd--;
+    if (shortenedAncestors.has(unit)) plannedEnd--;
     const to = numbering.mapPos(plannedEnd, 1);
     expected.push({ range: { from, to, kind: unit.kind },
       parentFrom: scope.parent ? startOf(scope.parent.range) : null });
   }
-  for (const place of plan.placements) {
+  for (const place of placements) {
     const subtree = subtrees.get(place.original);
-    if (!subtree || !Number.isInteger(place.from) || !Number.isInteger(place.to) ||
-        place.from < region.from || place.to > region.from + plan.expected.length ||
-        place.to - place.from !== place.original.to - place.original.from) return false;
+    if (!subtree || !parentByRoot.has(place.original)) return false;
+    const parent = parentByRoot.get(place.original);
     const shift = place.from - place.original.from;
     for (const scope of subtree) {
       const unit = scope.range;
@@ -162,7 +209,7 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
       // still rejects a width change that detaches any descendant.
       if (state.sliceDoc(unit.from, unit.to) !== plannedDoc.sliceString(from, to)) return false;
       expected.push({ range: { from: numbering.mapPos(from, -1), to: numbering.mapPos(to, 1), kind: unit.kind },
-        parentFrom: unit === place.original ? startOf(parent.range)
+        parentFrom: unit === place.original ? (parent ? startOf(parent) : null)
           : numbering.mapPos(scope.parent!.range.from + shift, -1) });
     }
   }
@@ -173,6 +220,36 @@ export function provesNestedLogicalSequence(state: EditorState, next: EditorStat
     return scope.range.from === from && scope.range.to === to && scope.range.kind === kind &&
       (scope.parent?.range.from ?? null) === member.parentFrom;
   });
+}
+
+/** Single-region compatibility entry point delegates to the same proof.
+ * Root-only callers still retain their existing root admission route. */
+export function provesNestedLogicalSequence(state: EditorState, next: EditorState,
+  siblings: readonly SemanticBlockRange[], plan: LogicalBlockSequencePlan,
+  stage: 'planned' | 'numbered' = 'planned'): boolean {
+  return sequenceRegion(state, siblings)?.nested === true &&
+    provesBoundedLogicalSequences(state, next, [{ siblings, plan }], stage);
+}
+
+/** Compose and admit multiple bounded plans as one source proposal.
+ * Selection/history remain with the eventual root command. Returned
+ * placements are in final numbered coordinates, in source-region order.
+ * A failed combined proof must never dispatch a partial batch. */
+export function planBoundedLogicalSequences(state: EditorState, sequences: readonly BoundedLogicalSequence[]) {
+  const composed = composeBoundedRegions(state, sequences);
+  if (!composed) return null;
+  const { changes, originals, placements } = composed;
+  const provisional = createMarkdownProofState(state, changes);
+  if (!provisional || !provesComposedHierarchy(state, provisional, composed, ChangeSet.empty(changes.newLength))) return null;
+  const edits = planSequenceOrderedListNormalization(state, changes, provisional, originals, placements);
+  if (!edits) return null;
+  const numbering = provisional.changes(edits);
+  const finalChanges = changes.compose(numbering);
+  const next = edits.length ? createMarkdownProofState(state, finalChanges) : provisional;
+  if (!next || (edits.length && !provesComposedHierarchy(state, next, composed, numbering))) return null;
+  return { changes: finalChanges, placements: placements.map(place => ({
+    ...place, from: numbering.mapPos(place.from, -1), to: numbering.mapPos(place.to, 1),
+  })) };
 }
 
 /** Resolve an exact contiguous physical region of independently owned
