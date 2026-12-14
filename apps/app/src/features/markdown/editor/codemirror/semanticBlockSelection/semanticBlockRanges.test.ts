@@ -306,9 +306,9 @@ describe('derived source scopes and native range admission', () => {
     const prose = sourceScopeAt(state, state.doc.line(4).from)!;
     expect(prose.range.kind).toBe('Paragraph');
     expect(prose.parent?.range).toBe(units[0]);
-    // The intervening intentional blank lines have no independent
-    // nested blank role yet; they must not disappear into the range.
-    expect(completeSourceMembers(state, units, b.range.from, c.range.to)).toBeNull();
+    // List exit is reserved; the other intentional blank is a member.
+    expect(completeSourceMembers(state, units, b.range.from, c.range.to)?.map(unit => unit.kind))
+      .toEqual(['ListItem', 'Paragraph', 'BlankLine', 'ListItem']);
   });
 
   it('does not admit reserved root separators or promote a lazy suffix into a child', () => {
@@ -412,7 +412,7 @@ describe('one native range builder for root and hierarchical source membership',
     expect(selectedText(state, removed)).toEqual(['- E']);
   });
 
-  it('does not bridge intentional or unresolved nested blanks and parent own text', () => {
+  it('does not bridge unselected nested blanks or intervening prose', () => {
     const state = parsed('- A\n    - B\n\n    Parent text\n\n    - C\n- D');
     const b = sourceScopeAt(state, state.doc.line(2).from)!.range;
     const c = sourceScopeAt(state, state.doc.line(6).from)!.range;
@@ -432,5 +432,41 @@ describe('one native range builder for root and hierarchical source membership',
     const blank = selectionForBlocks(state, [last], last)!;
     expect(blank.main.empty).toBe(true);
     expect(selectedSemanticBlocks(state, blank)).toEqual([last]);
+  });
+});
+
+describe('nested whitespace roles reuse the directional source policy', () => {
+  it('makes an intentional blank between list siblings independently selectable', () => {
+    const state = parsed('- Parent\n    - First\n \t\n    - Last\n- Outside');
+    const parent = sourceScopeAt(state, 0)!;
+    const blank = sourceScopeAt(state, state.doc.line(3).from)!;
+    expect(blank.parent).toBe(parent);
+    expect(blank.range.kind).toBe('BlankLine');
+    expect(state.sliceDoc(blank.range.from, blank.range.to)).toBe(' \t');
+    const first = sourceScopeAt(state, state.doc.line(2).from)!.range;
+    const last = sourceScopeAt(state, state.doc.line(4).from)!.range;
+    const selection = selectionForBlocks(state, [first, last], last, 'hierarchical')!;
+    expect(selection.ranges).toHaveLength(2);
+    const all = semanticBlockSpan(state, first.from, last.from, 'hierarchical')!;
+    expect(selectedSemanticBlocks(state, all, 'hierarchical')).toEqual([first, blank.range, last]);
+  });
+
+  it('reserves one proven nested quote exit and retains extra editable whitespace', () => {
+    const state = parsed('- Parent\n    > Quote\n\n \t\n    Text\n- Outside');
+    expect(sourceScopeAt(state, state.doc.line(3).from)).toBeNull();
+    const blank = sourceScopeAt(state, state.doc.line(4).from)!;
+    expect(blank.range.kind).toBe('BlankLine');
+    const quote = sourceScopeAt(state, state.doc.line(2).from)!.range;
+    const text = sourceScopeAt(state, state.doc.line(5).from)!.range;
+    const selection = semanticBlockSpan(state, quote.from, text.from, 'hierarchical')!;
+    expect(selectedSemanticBlocks(state, selection, 'hierarchical')).toEqual([quote, blank.range, text]);
+  });
+
+  it('does not classify literal fenced blanks or a leading parent gap as sibling separators', () => {
+    const state = parsed('- Parent\n\n    ~~~\n\n    code\n    ~~~\n- Outside');
+    expect(sourceScopeAt(state, state.doc.line(2).from)).toBe(sourceScopeAt(state, 0));
+    const fence = sourceScopeAt(state, state.doc.line(3).from)!;
+    expect(fence.range.kind).toBe('FencedCode');
+    expect(sourceScopeAt(state, state.doc.line(4).from)).toBe(fence);
   });
 });

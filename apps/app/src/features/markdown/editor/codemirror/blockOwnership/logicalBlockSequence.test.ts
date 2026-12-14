@@ -140,7 +140,7 @@ describe('bounded sibling sequence reconstruction', () => {
     verifyRegion(state, children(state, 1), [], expected, '');
   });
 
-  it('does not admit stale scopes, ancestor/child overlap, cross-parent siblings or unresolved gaps', () => {
+  it('does not admit stale scopes, ancestor/child overlap, cross-parent siblings or skipped editable gaps', () => {
     const state = parsed('- A\n    - B\n- C\n    - D');
     const [b] = children(state, 1), [d] = children(state, 3);
     const root = sourceBoundaryRoles(state)!.editable[0]!;
@@ -149,8 +149,11 @@ describe('bounded sibling sequence reconstruction', () => {
     expect(planLogicalBlockSequence(state, [{ ...b! }], [b!])).toBeNull();
     const gapped = parsed('- A\n    - B\n\n    - C\n- D');
     const siblings = children(gapped, 1);
-    expect(siblings).toHaveLength(2);
-    expect(planLogicalBlockSequence(gapped, [...siblings].reverse(), siblings)).toBeNull();
+    expect(siblings.map(unit => unit.kind)).toEqual(['ListItem', 'BlankLine', 'ListItem']);
+    const [first, , last] = siblings;
+    expect(planLogicalBlockSequence(gapped, [last!, first!], [first!, last!])).toBeNull();
+    verifyRegion(gapped, siblings, [...siblings].reverse(), '- A\n    - C\n\n    - B\n- D',
+      '    - C\n\n    - B');
   });
 
   it('keeps equal-looking reordered occurrences distinct without requiring a source rewrite', () => {
@@ -185,5 +188,19 @@ describe('bounded root deletion and duplication', () => {
     expect(plan.change).toEqual({ from: second!.to, to: second!.to, insert: '\nFirst\nSecond' });
     expect(plan.placements.slice(2).map(place => place.original)).toEqual(run);
     expect(state.changes(plan.change!).apply(state.doc).toString()).toBe('Top\nFirst\nSecond\nFirst\nSecond\nEnd');
+  });
+});
+
+describe('nested structural gap planning', () => {
+  it('reuses a proven separator between nested quote and prose without copying it as content', () => {
+    const state = parsed('- Parent\n    > Quote\n\n    Text\n- Last');
+    const scopes = sourceBlockScopes(state)!;
+    const children = scopes.filter(scope => scope.parent === scopes[0]).map(scope => scope.range);
+    expect(children.map(unit => unit.kind)).toEqual(['Blockquote', 'Paragraph']);
+    const plan = planLogicalBlockSequence(state, [children[0]!, ...children], children)!;
+    expect(plan.expected).toBe('    > Quote\n\n    > Quote\n\n    Text');
+    expect(plan.placements.map(place => place.original)).toEqual([children[0], ...children]);
+    expect(state.changes(plan.change!).apply(state.doc).toString())
+      .toBe('- Parent\n    > Quote\n\n    > Quote\n\n    Text\n- Last');
   });
 });

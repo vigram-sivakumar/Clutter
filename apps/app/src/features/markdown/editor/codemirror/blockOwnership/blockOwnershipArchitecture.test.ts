@@ -20,6 +20,8 @@ describe('document block ownership layering', () => {
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('completeSourceMembers(state, blocks, range.from, range.to)');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)');
     expect(code('./sourceBlockPartition.ts')).toContain('sourceUnitsAdjacent(state, unit, next)');
+    expect(code('./sourceBlockPartition.ts')).toContain('classifyStructuralGaps(state, raw, true)');
+    expect(code('./logicalBlockSequence.ts')).toContain('nestedStructuralSeparatorAt(state,');
     expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange(state, child)');
     expect(code('./sourceBlockPartition.ts')).toContain('textSourceUnits(state, first, last, facts)');
     expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).toContain('planLogicalBlockSequence(state, desired, region)');

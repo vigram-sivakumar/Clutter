@@ -1,5 +1,5 @@
 import type { EditorState } from '@codemirror/state';
-import { blockIndexAt, blankRunEnd, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
+import { blockIndexAt, blankRunEnd, nestedStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
 
 interface SourcePart {
@@ -35,22 +35,37 @@ export interface LogicalBlockSequencePlan {
 function sequenceRegion(state: EditorState, siblings?: readonly SemanticBlockRange[]) {
   const roles = sourceBoundaryRoles(state);
   if (!roles) return null;
-  if (siblings === undefined) return { ...roles, from: 0, to: state.doc.length };
+  if (siblings === undefined) return { ...roles, from: 0, to: state.doc.length, nested: false };
   const first = siblings[0], last = siblings[siblings.length - 1];
   if (!first || !last || siblings.some((unit, index) =>
-    index > 0 && siblings[index - 1]!.to + 1 !== unit.from)) return null;
+    index > 0 && siblings[index - 1]!.to >= unit.from)) return null;
   const rootIndex = blockIndexAt(roles.raw, first.from);
-  if (rootIndex >= 0 && roles.raw[rootIndex] === first) {
+  const nested = roles.raw[rootIndex] !== first;
+  const raw: SemanticBlockRange[] = [];
+  const structural = new Set<SemanticBlockRange>();
+  if (!nested) {
+    // Root bounded route preserves the established ordinary-run guard.
     if (siblings.some((unit, i) => roles.raw[rootIndex + i] !== unit || roles.structural.has(unit))) return null;
+    raw.push(...siblings);
   } else {
     const scope = sourceScopeAt(state, first.from);
-    if (!scope?.parent || scope.range !== first || siblings.some(unit => {
+    if (!scope?.parent || scope.range !== first) return null;
+    for (const unit of siblings) {
       const actual = sourceScopeAt(state, unit.from);
-      return !actual || actual.range !== unit || actual.parent !== scope.parent;
-    })) return null;
+      if (!actual || actual.range !== unit || actual.parent !== scope.parent) return null;
+      const previous = raw[raw.length - 1];
+      if (previous) {
+        for (let n = state.doc.lineAt(previous.to).number + 1; n < state.doc.lineAt(unit.from).number; n++) {
+          const separator = nestedStructuralSeparatorAt(state, state.doc.line(n).from);
+          if (!separator) return null;
+          raw.push(separator);
+          structural.add(separator);
+        }
+      }
+      raw.push(unit);
+    }
   }
-  return { raw: siblings, editable: siblings, structural: new Set<SemanticBlockRange>(),
-    from: first.from, to: last.to };
+  return { raw, editable: siblings, structural, from: first.from, to: last.to, nested };
 }
 
 /** Recompose existing logical source units, preserving the precise
@@ -122,7 +137,8 @@ export function planLogicalBlockSequence(state: EditorState,
     i = blankRunEnd(desired, i);
     const right = desired[i];
     const editable = desired.slice(start, i);
-    const side = structuralSeparatorSide(left?.kind, right?.kind, editable.length > 0, right && text(right));
+    const side = structuralSeparatorSide(left?.kind, right?.kind, !roles.nested && editable.length > 0,
+      right && text(right), roles.nested);
     const old = left ? gaps.get(left) : undefined;
     const samePair = old !== undefined && old.after === right;
     const unchanged = samePair && old!.blanks.length === editable.length &&

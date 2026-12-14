@@ -234,7 +234,10 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
  * the caller supplies that fact, never reserve the sole EOF line. */
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
   afterKind: CanonicalBlockKind | undefined, trailingWritingLine = false,
-  afterSource?: string): StructuralSeparatorSide | null {
+  afterSource?: string, nestedSiblings = false): StructuralSeparatorSide | null {
+  // Actual same-parent sibling identity has already been established.
+  // Its inherited container prefix is not part of a local marker.
+  if (nestedSiblings) afterSource = afterSource?.replace(/^[ \t]+/, '');
   if (beforeKind === undefined) return null;
   if (afterKind === undefined) return trailingWritingLine &&
     blockDefinition(beforeKind)?.separator?.beforeWritingLine ? 'after' : null;
@@ -246,6 +249,28 @@ export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefin
   return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
     (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))
     ? 'before' : null;
+}
+
+/** The same directional reservation rule for physically proven sibling
+ * sequences. A nested region has no independent terminal writing role. */
+function classifyStructuralGaps(state: EditorState, raw: readonly SemanticBlockRange[],
+  nestedSiblings = false): ReadonlySet<SemanticBlockRange> {
+  const structural = new Set<SemanticBlockRange>();
+  for (let i = 0; i < raw.length;) {
+    if (raw[i]!.kind !== 'BlankLine') {
+      i++;
+      continue;
+    }
+    const start = i;
+    i = blankRunEnd(raw, i);
+    const before = raw[start - 1];
+    const after = raw[i];
+    const side = structuralSeparatorSide(before?.kind, after?.kind, !nestedSiblings && i - start > 1,
+      after && state.sliceDoc(after.from, after.to), nestedSiblings);
+    if (side === 'after') structural.add(raw[start]!);
+    else if (side === 'before') structural.add(raw[i - 1]!);
+  }
+  return structural;
 }
 
 /** One deterministic separator per qualifying blank run. Use the blank
@@ -262,21 +287,7 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
   if (!raw) return null;
   const cached = boundaryRolesCache.get(raw);
   if (cached) return cached;
-  const structural = new Set<SemanticBlockRange>();
-  for (let i = 0; i < raw.length;) {
-    if (raw[i]!.kind !== 'BlankLine') {
-      i++;
-      continue;
-    }
-    const start = i;
-    i = blankRunEnd(raw, i);
-    const before = raw[start - 1];
-    const after = raw[i];
-    const side = structuralSeparatorSide(before?.kind, after?.kind, i - start > 1,
-      after && state.sliceDoc(after.from, after.to));
-    if (side === 'after') structural.add(raw[start]!);
-    else if (side === 'before') structural.add(raw[i - 1]!);
-  }
+  const structural = classifyStructuralGaps(state, raw);
   // Reserve exactly the final blank of a trailing blank run after a
   // completed atomic block. Earlier blanks remain ordinary content.
   // Derive from source every time the canonical partition changes:
@@ -329,13 +340,18 @@ export interface SourceBlockScope {
   readonly parent: SourceBlockScope | null;
 }
 
-const scopeCache = new WeakMap<readonly SemanticBlockRange[], readonly SourceBlockScope[] | null>();
+interface SourceScopeProjection {
+  readonly selectable: readonly SourceBlockScope[];
+  readonly structural: ReadonlyMap<number, SemanticBlockRange>;
+}
+
+const scopeCache = new WeakMap<readonly SemanticBlockRange[], SourceScopeProjection | null>();
 
 /** Preorder of selectable roots and independently addressable source
  * inside actual list items. Marker-line content and same-line marker
  * chains remain one target. Structural atoms and quotes retain whole
  * source identity; inline syntax never becomes a separate block. */
-export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope[] | null {
+function sourceScopeProjection(state: EditorState): SourceScopeProjection | null {
   const roles = sourceBoundaryRoles(state);
   if (!roles) return null;
   if (scopeCache.has(roles.selectable)) return scopeCache.get(roles.selectable) ?? null;
@@ -413,6 +429,48 @@ export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope
       return null;
     }
   }
+  // Classify interior whitespace only between actual siblings. Blank
+  // lines before the first child, after the last child, or mixed with
+  // unresolved parent-owned source are not inferred to be child blocks.
+  const children = new Map<SourceBlockScope, SourceBlockScope[]>();
+  for (const scope of scopes) {
+    if (!scope.parent) continue;
+    const siblings = children.get(scope.parent);
+    if (siblings) siblings.push(scope);
+    else children.set(scope.parent, [scope]);
+  }
+  const structural = new Map<number, SemanticBlockRange>();
+  for (const [parent, siblings] of children) {
+    const raw: SemanticBlockRange[] = [];
+    const addGaps = () => {
+      const reserved = classifyStructuralGaps(state, raw, true);
+      for (const range of raw) {
+        if (range.kind !== 'BlankLine') continue;
+        if (reserved.has(range)) structural.set(range.from, range);
+        else scopes.push({ range, parent });
+      }
+      raw.length = 0;
+    };
+    for (const sibling of siblings) {
+      const previous = raw[raw.length - 1];
+      if (previous) {
+        const first = state.doc.lineAt(previous.to).number + 1;
+        const last = state.doc.lineAt(sibling.range.from).number - 1;
+        const blanks: SemanticBlockRange[] = [];
+        let complete = true;
+        for (let n = first; n <= last; n++) {
+          const line = state.doc.line(n);
+          if (!/^[ \t]*$/.test(line.text)) { complete = false; break; }
+          blanks.push({ from: line.from, to: line.to, kind: 'BlankLine' });
+        }
+        if (complete) raw.push(...blanks);
+        else addGaps();
+      }
+      raw.push(sibling.range);
+    }
+    addGaps();
+  }
+  scopes.sort((a, b) => a.range.from - b.range.from);
   // Prove laminar coverage, including siblings reached through collapsed
   // same-line chains. Increasing hit starts alone cannot rule out overlap.
   const active: SourceBlockScope[] = [];
@@ -427,16 +485,33 @@ export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope
     }
     active.push(scope);
   }
-  scopeCache.set(roles.selectable, scopes);
-  return scopes;
+  const projection = { selectable: scopes, structural };
+  scopeCache.set(roles.selectable, projection);
+  return projection;
+}
+
+export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope[] | null {
+  return sourceScopeProjection(state)?.selectable ?? null;
+}
+
+/** Exact nested structural gap only; root gap consumers continue to
+ * use sourceBoundaryRoles. No new blank role inside literal constructs. */
+export function nestedStructuralSeparatorAt(state: EditorState, from: number): SemanticBlockRange | undefined {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles || roles.raw[blockIndexAt(roles.raw, from)]?.kind !== 'ListItem') return undefined;
+  return sourceScopeProjection(state)?.structural.get(from);
 }
 
 /** Deepest independently addressable source scope at the actual hit.
  * A parent hit returns its complete owned range; a child hit never
  * expands upward. Reserved root gaps have no target. */
 export function sourceScopeAt(state: EditorState, pos: number): SourceBlockScope | null {
-  const scopes = sourceBlockScopes(state);
-  if (!scopes || !Number.isInteger(pos) || pos < 0 || pos > state.doc.length) return null;
+  if (!Number.isInteger(pos) || pos < 0 || pos > state.doc.length) return null;
+  const projection = sourceScopeProjection(state);
+  if (!projection) return null;
+  const scopes = projection.selectable;
+  const line = state.doc.lineAt(pos);
+  if (projection.structural.has(line.from)) return null;
   let lo = 0, hi = scopes.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
@@ -459,7 +534,8 @@ export function sourceUnitsAdjacent(state: EditorState, left: SemanticBlockRange
   const first = state.doc.lineAt(right.from);
   if (last.to !== left.to || first.from !== right.from || first.number <= last.number) return false;
   for (let n = last.number + 1; n < first.number; n++) {
-    if (!isStructuralSeparatorAt(state, state.doc.line(n).from)) return false;
+    const from = state.doc.line(n).from;
+    if (!isStructuralSeparatorAt(state, from) && !nestedStructuralSeparatorAt(state, from)) return false;
   }
   return true;
 }
