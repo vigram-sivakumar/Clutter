@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { structuralExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { markdownEnterCommand } from './markdownEnterKeymap';
 
 /**
@@ -200,6 +201,37 @@ describe('markdownEnterCommand', () => {
         '>> - Text\n>\n>|',
         '>> - Text\n>\n\n|',
       ]);
+    });
+  });
+
+  describe('root admission for native whitespace reduction', () => {
+    it('refuses direct reduction of a reserved whitespace line for either deletion intent', () => {
+      for (const userEvent of ['delete', 'delete.backward', 'delete.forward']) {
+        const old = parse('> Quote\n    |\nAfter', true);
+        const line = old.doc.line(2);
+        expect(sourceBoundaryRoles(old)!.structural.size).toBe(1);
+        const tr = old.update({ changes: { from: line.from, to: line.to }, userEvent });
+        expect(tr.newDoc.eq(old.doc)).toBe(true);
+        expect(tr.newSelection.eq(old.selection)).toBe(true);
+      }
+    });
+
+    it('retains an editable blank during empty continuation exit with root admission', () => {
+      const old = parse('> Quote\n\n    |\nAfter', true);
+      const next = pressEnter(old).state;
+      expect(next.doc.toString()).toBe('> Quote\n\n  \nAfter');
+      expect(sourceBoundaryRoles(next)!.structural.size).toBe(1);
+      expect(sourceBoundaryRoles(next)!.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'BlankLine', 'Paragraph']);
+    });
+
+    it('keeps direct source indentation growth distinct from native whitespace reduction', () => {
+      const old = parse('Parent\n|Child', true);
+      const grown = old.update({ changes: { from: old.selection.main.head, insert: '    ' }, userEvent: 'input.type' });
+      expect(grown.newDoc.toString()).toBe('Parent\n\n    Child');
+      const prose = parse('Parent\n        |Child', true);
+      const line = prose.doc.line(2);
+      const reduced = prose.update({ changes: { from: line.from, to: line.from + 4 }, userEvent: 'delete.backward' });
+      expect(reduced.newDoc.toString()).toBe('Parent\n    Child');
     });
   });
 

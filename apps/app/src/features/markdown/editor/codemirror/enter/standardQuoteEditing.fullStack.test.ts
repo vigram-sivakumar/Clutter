@@ -764,6 +764,34 @@ describe('structural type transition through the real editor', () => {
 });
 
 describe('indentation source integrity through the real editor', () => {
+  it('native Backspace reduces adjacent prose without inferring a code block or separator', () => {
+    const view = mount('Parent\n        |Child');
+    view.focus();
+    expect(blocks(view)).toEqual(['Paragraph']);
+    const depth = undoDepth(view.state);
+    backspace(view);
+    expect(show(view)).toBe('Parent\n    |Child');
+    expect(blocks(view)).toEqual(['Paragraph']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator], .cm-indented-code-line')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('Parent\n        |Child');
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('Parent\n    |Child');
+    backspace(view);
+    expect(show(view)).toBe('Parent\n|Child');
+  });
+
+  it('keeps explicit quote exit and blank-line editing separate from native prefix reduction', () => {
+    const view = mount('> Quote\n\n    |\nAfter');
+    view.focus();
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    enter(view);
+    expect(show(view)).toBe('> Quote\n\n|\nAfter');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+  });
+
   it('refuses to detach unselected owned continuation text, but permits the whole selected item', () => {
     const doc = '- Zero\n- Parent\n  continuation';
     const view = mount('- Zero\n- Par|ent\n  continuation');

@@ -474,8 +474,8 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     }
 
     // A direct source edit may express an independent code block or
-    // divider masked by paragraph grammar. Tab has already admitted an
-    // identity-preserving indent; it must not infer code from whitespace.
+    // divider masked by paragraph grammar. Admitted indentation and
+    // pure leading-whitespace reduction must not infer code from whitespace.
     // Actual parsed transitions still reconcile their required gaps.
     const source = next.sliceDoc(range.from, range.to);
     const codeCandidate = options.inferIndentedCode !== false && indentationChanged && unit.kind !== 'CodeBlock' &&
