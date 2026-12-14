@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EditorSelection, EditorState, Transaction, type Extension } from '@codemirror/state';
-import { history, undoDepth } from '@codemirror/commands';
+import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { structuralExitLineAdmission } from './tableExitLineAdmission';
 import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import * as languageProof from '../markdownLanguage';
+import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
 import { sourceBoundaryRoles } from './sourceBlockPartition';
 
@@ -109,3 +111,97 @@ describe('native reduction final transaction admission', () => {
     expect(undoDepth(tr.state)).toBe(0);
   });
 });
+
+/** Opt-in state/transaction diagnostic, following markerDecorationPerf's
+ * report pattern. No wall-clock assertions: local hardware, JIT and CI
+ * load differ. Use real command/filter owners, not mock parse results.
+ * The spy counts explicit scratch-state calls only, NOT every parse. */
+if (process.env.CLUTTER_INDENT_REPORT === '1') {
+  it('reports Markdown indentation admission cost with integrity checks', { timeout: 120_000 }, () => {
+    type Fixture = {
+      name: string; doc: string; expected: string; selection: EditorSelection;
+      native?: { from: number; to: number };
+    };
+    const fixtures: Fixture[] = [];
+    const tail = (count: number) => Array.from({ length: count },
+      (_, i) => 'Unchanged paragraph ' + i + ' with **formatted** text.').join('\n\n');
+    for (const count of [0, 250, 2500]) {
+      const suffix = count ? '\n\n' + tail(count) : '';
+      const local = 'Parent\nChild';
+      fixtures.push({ name: 'local-tab-' + count, doc: local + suffix,
+        expected: 'Parent\n    Child' + suffix, selection: EditorSelection.cursor(local.length) });
+      const native = '1. Parent\n    1. Child\n2. After';
+      const from = native.indexOf('    1. Child');
+      fixtures.push({ name: 'native-numbered-dedent-' + count, doc: native + suffix,
+        expected: '1. Parent\n2. Child\n3. After' + suffix,
+        selection: EditorSelection.cursor(from + 4), native: { from, to: from + 4 } });
+    }
+    for (const count of [16, 64]) {
+      const list = Array.from({ length: count }, (_, i) => '- Item ' + i);
+      const doc = list.join('\n');
+      fixtures.push({ name: 'valid-batch-' + count, doc,
+        expected: list.map((line, i) => i ? '    ' + line : line).join('\n'),
+        selection: EditorSelection.single(0, doc.length) });
+      // Isolated root headings cannot become indented code on Tab.
+      // Many refused targets exercise the retry loop without relying on
+      // an unapproved change to its refusal ordering.
+      const headings = Array.from({ length: count }, (_, i) => '# Heading ' + i).join('\n\n');
+      fixtures.push({ name: 'refused-batch-' + count, doc: headings, expected: headings,
+        selection: EditorSelection.single(0, headings.length) });
+    }
+    fixtures.push({ name: 'wide-ordered-retry', doc: '99999. A\n2. B',
+      expected: '99999. A\n        1. B', selection: EditorSelection.cursor(9) });
+    const stats = (values: number[]) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return { median: sorted[Math.floor(sorted.length / 2)], max: sorted.at(-1) };
+    };
+    const proof = vi.spyOn(languageProof, 'createMarkdownProofState');
+    try {
+      for (const fixture of fixtures) {
+        const elapsed: number[] = [], scratchCalls: number[] = [];
+        // One warmup plus three measured fresh states; parsing the
+        // initial revision is outside the measured command interval.
+        for (let sample = 0; sample < 4; sample++) {
+          const old = nativeReductionState(fixture.doc, fixture.selection.main.head)
+            .update({ selection: fixture.selection, filter: false }).state;
+          expect(ensureSyntaxTree(old, old.doc.length, 5000)).not.toBeNull();
+          let after = old;
+          const callsBefore = proof.mock.calls.length;
+          const start = performance.now();
+          if (fixture.native) {
+            after = old.update({ changes: fixture.native, selection: EditorSelection.cursor(fixture.native.from),
+              userEvent: 'delete.backward' }).state;
+          } else {
+            expect(markdownIndentMore({ state: old, dispatch: tr => { after = tr.state; } })).toBe(true);
+          }
+          const ms = performance.now() - start;
+          const calls = proof.mock.calls.length - callsBefore;
+          if (sample) { elapsed.push(ms); scratchCalls.push(calls); }
+          // Avoid the spy retaining each full scratch document.
+          proof.mockClear();
+          expect(after.doc.toString()).toBe(fixture.expected);
+          if (fixture.doc === fixture.expected) {
+            expect(after.selection.eq(old.selection)).toBe(true);
+            expect(undoDepth(after)).toBe(0);
+          } else {
+            expect(undoDepth(after)).toBe(1);
+            const selection = after.selection;
+            let reversed = after;
+            expect(undo({ state: after, dispatch: tr => { reversed = tr.state; } })).toBe(true);
+            expect(reversed.doc.toString()).toBe(fixture.doc);
+            expect(reversed.selection.eq(old.selection)).toBe(true);
+            let redone = reversed;
+            expect(redo({ state: reversed, dispatch: tr => { redone = tr.state; } })).toBe(true);
+            expect(redone.doc.toString()).toBe(fixture.expected);
+            expect(redone.selection.eq(selection)).toBe(true);
+          }
+        }
+        if (!fixture.native) expect(Math.min(...scratchCalls)).toBeGreaterThan(0);
+        console.log(JSON.stringify({ diagnostic: 'markdown-indent-admission-v1',
+          fixture: fixture.name, lines: fixture.doc.split('\n').length, chars: fixture.doc.length,
+          elapsedMs: stats(elapsed), explicitScratchCalls: stats(scratchCalls),
+          note: 'State/transaction only; warm initial parse; no DOM layout or paint; scratch calls are not total parses' }));
+      }
+    } finally { proof.mockRestore(); }
+  });
+}
