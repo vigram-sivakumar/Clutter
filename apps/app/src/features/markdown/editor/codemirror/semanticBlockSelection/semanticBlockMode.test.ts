@@ -1,3 +1,4 @@
+import { history, undoDepth, isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
@@ -8,10 +9,10 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSemanticBlockOperation } from './semanticBlockOperations';
 import { sourceBlockScopes, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { provesNestedLogicalSequence } from '../blockOwnership/logicalBlockSequence';
-import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { orderedListStructuralNormalization, planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 function parsed(doc: string) {
@@ -187,6 +188,52 @@ describe('shared selected sequence planning for actual hierarchy', () => {
       expect(planSelectedBlockSequence(state, operation, [a, b!])).toBeNull();
       expect(planSelectedBlockSequence(state, operation, [{ ...b! }])).toBeNull();
     }
+  });
+});
+
+describe('selected hierarchy edit and existing numbering transaction', () => {
+  function mounted(source: string) {
+    const state = EditorState.create({ doc: source,
+      extensions: [markdownLanguageExtension({ emojiLists: true }), EditorState.allowMultipleSelections.of(true),
+        orderedListStructuralNormalization(), history()] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    return state;
+  }
+
+  it.each([
+    ['delete', '- A\n    - B\n- E'],
+    ['duplicate', '- A\n    - B\n    - C\n    - C\n- D\n- D\n- E'],
+  ] as const)('prepares one native selection-spanning %s proposal without selecting its unselected parent', (operation, expected) => {
+    const state = mounted('- A\n    - B\n    - C\n- D\n- E');
+    const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(4).from, 'hierarchical')!;
+    expect(selectedSemanticBlocks(state, selection, 'hierarchical')?.map(unit => state.sliceDoc(unit.from, unit.to)))
+      .toEqual(['    - C', '- D']);
+    const plan = planSelectedHierarchyEdit(state, operation, selection)!;
+    expect(plan).not.toBeNull();
+    const tr = state.update({ changes: plan.rawChanges, annotations: [isolateHistory.of('full'), ...plan.annotations],
+      userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate' });
+    expect(tr.newDoc.toString()).toBe(expected);
+    expect(tr.newDoc.eq(plan.changes.apply(state.doc))).toBe(true);
+    expect(undoDepth(tr.state)).toBe(1);
+    expect(plan.copies.map(place => tr.newDoc.sliceString(place.from, place.to)))
+      .toEqual(operation === 'delete' ? [] : ['    - C', '- D']);
+  });
+
+  it('admits existing ordered-list normalization exactly once in the ordinary filter', () => {
+    const state = mounted('- Parent\n\n    8. First\n    9. Last\n- Outside');
+    const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'hierarchical')!;
+    const plan = planSelectedHierarchyEdit(state, 'duplicate', selection)!;
+    expect(plan).not.toBeNull();
+    const copy = plan.rawCopies[0]!;
+    const tr = state.update({ changes: plan.rawChanges, selection: EditorSelection.single(copy.from, copy.to),
+      annotations: [isolateHistory.of('full'), ...plan.annotations], userEvent: 'input.semanticBlock.duplicate' });
+    expect(tr.newDoc.toString()).toBe('- Parent\n\n    8. First\n    9. First\n    10. Last\n- Outside');
+    expect(tr.newDoc.eq(plan.changes.apply(state.doc))).toBe(true);
+    expect(tr.newSelection.main.from).toBe(plan.copies[0]!.from);
+    expect(tr.newSelection.main.to).toBe(plan.copies[0]!.to);
+    expect(undoDepth(tr.state)).toBe(1);
+    const invalid = state.update({ changes: { from: state.doc.length, insert: '\nOther' }, annotations: plan.annotations });
+    expect(invalid.docChanged).toBe(false);
   });
 });
 

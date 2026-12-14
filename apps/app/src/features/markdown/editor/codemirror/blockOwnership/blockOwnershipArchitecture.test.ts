@@ -260,6 +260,9 @@ describe('document block ownership layering', () => {
     expect(operations).toContain('contiguousMemberRuns(records,');
     expect(operations).toContain('planSelectedBlockSequence(state, operation, selected)');
     expect(operations).toContain('planLogicalBlockSequence(state, desired.map(record => record.unit), region)');
+    expect(operations).toContain('planSelectedRegion(state, operation, units, members, units)');
+    expect(operations).toContain('planBoundedLogicalSequences(state, sequences)');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('numberingForBoundedSequence(tr.startState, tr.changes, bounded)');
     expect(operations).toContain('contiguousMemberRuns(desired,');
     expect(operations).not.toMatch(/swapAdjacentRun|planNativeTableBoundaryMove|moveUp|moveDown/);
     expect(code('../createEditorView.ts')).not.toContain('foldAwareMoveLineKeymap');

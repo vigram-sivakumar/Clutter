@@ -284,6 +284,34 @@ type RootSequenceNumberingIntent = {
 };
 const rootSequenceNumberingIntent = Annotation.define<RootSequenceNumberingIntent>();
 
+/** Bounded source proposals carry exact occurrence provenance.
+ * The command's hierarchy proof supplies it; this existing filter
+ * still owns the actual digit edits. Refuse altered provisional
+ * source or a stale starting revision. The command must independently
+ * validate the final filtered transaction. */
+type BoundedSequenceNumberingIntent = {
+  readonly state: EditorState;
+  readonly changes: ChangeSet;
+  readonly originals: readonly SemanticBlockRange[];
+  readonly placements: readonly { original: SemanticBlockRange; from: number }[];
+};
+const boundedSequenceNumberingIntent = Annotation.define<BoundedSequenceNumberingIntent>();
+
+export function boundedSequenceNumberingAnnotations(state: EditorState, changes: ChangeSet,
+  originals: BoundedSequenceNumberingIntent['originals'], placements: BoundedSequenceNumberingIntent['placements']):
+  readonly Annotation<unknown>[] {
+  return [boundedSequenceNumberingIntent.of({ state, changes, originals, placements })];
+}
+
+function numberingForBoundedSequence(state: EditorState, changes: ChangeSet,
+  intent: BoundedSequenceNumberingIntent): RenumberEdit[] | null {
+  if (state !== intent.state || !changes.apply(state.doc).eq(intent.changes.apply(state.doc)) ||
+      JSON.stringify(changes.toJSON()) !== JSON.stringify(intent.changes.toJSON())) return null;
+  const provisional = createMarkdownProofState(state, changes);
+  return provisional ? planSequenceOrderedListNormalization(state, changes, provisional,
+    intent.originals, intent.placements) : null;
+}
+
 export function rootSequenceNumberingAnnotations(state: EditorState,
   original: readonly SemanticBlockRange[], expected: readonly SemanticBlockRange[],
   projection: RootSequenceNumberingIntent['projection']): readonly Annotation<unknown>[] {
@@ -437,8 +465,11 @@ export function orderedListStructuralNormalization(): Extension {
       return tr;
     }
     const intent = tr.annotation(rootSequenceNumberingIntent);
-    const edits = intent ? numberingForRootSequence(tr.startState, tr.changes, intent)
-      : planStructuralOrderedListNormalization(tr.startState, tr.changes);
+    const bounded = tr.annotation(boundedSequenceNumberingIntent);
+    if (intent && bounded) return [];
+    const edits = bounded ? numberingForBoundedSequence(tr.startState, tr.changes, bounded)
+      : intent ? numberingForRootSequence(tr.startState, tr.changes, intent)
+        : planStructuralOrderedListNormalization(tr.startState, tr.changes);
     if (!edits) return []; // explicit occurrence proof failed
     if (edits.length === 0) {
       return tr;

@@ -8,8 +8,8 @@ import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
-import { matchesBlockIdentity, matchesBlockSequence, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
-import { rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
+import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -164,7 +164,15 @@ export function planSelectedBlockSequence(state: EditorState, operation: Semanti
     while (end < siblings.length && sourceUnitsAdjacent(state, siblings[end - 1]!, siblings[end]!)) end++;
     region = siblings.slice(start, end);
   }
-  const records = (region ?? roles.editable).map(unit => ({ unit, selected: members.has(unit), copy: false }));
+  return planSelectedRegion(state, operation, region ?? roles.editable, members, region);
+}
+
+/** The same desired-occurrence construction serves root and bounded
+ * regions. Neither grouping nor numbering is a new mutation owner. */
+function planSelectedRegion(state: EditorState, operation: SemanticBlockOperation,
+  units: readonly SemanticBlockRange[], members: ReadonlySet<SemanticBlockRange>,
+  region?: readonly SemanticBlockRange[]) {
+  const records = units.map(unit => ({ unit, selected: members.has(unit), copy: false }));
   const runs = contiguousMemberRuns(records, record => record.selected);
   const desired = [...records];
   if (operation === 'delete') {
@@ -177,6 +185,73 @@ export function planSelectedBlockSequence(state: EditorState, operation: Semanti
   }
   const plan = planLogicalBlockSequence(state, desired.map(record => record.unit), region);
   return plan?.change ? { plan, desired, region } : null;
+}
+
+/** Resolve an actual native hierarchical selection into bounded sibling
+ * regions. An unselected ancestor containing another selected child
+ * is not eligible as a surviving neighbour of a different region.
+ * Root groups are bounded to selected runs; table/root structural-gap
+ * cases still need their existing specialized boundary admission.
+ * This is preparation for the live semantic command, not a second
+ * selection mode or a dispatch route. */
+export function planSelectedHierarchyEdit(state: EditorState, operation: SemanticBlockOperation,
+  selection = state.selection) {
+  if (state.readOnly) return null;
+  const selected = selectedSemanticBlocks(state, selection, 'hierarchical');
+  const scopes = sourceBlockScopes(state);
+  const roles = sourceBoundaryRoles(state);
+  if (!selected?.length || !scopes || !roles) return null;
+  const members = new Set(selected);
+  const groups = new Map<typeof scopes[number]['parent'], typeof scopes[number][]>();
+  for (const scope of scopes) {
+    const siblings = groups.get(scope.parent);
+    if (siblings) siblings.push(scope);
+    else groups.set(scope.parent, [scope]);
+  }
+  const regions: NonNullable<ReturnType<typeof planSelectedRegion>>[] = [];
+  let covered = 0;
+  for (const [parent, siblings] of groups) {
+    if (!siblings.some(scope => members.has(scope.range))) continue;
+    const eligible = (unit: SemanticBlockRange) => members.has(unit) ||
+      (parent !== null && !selected.some(member => unit.from <= member.from && unit.to >= member.to));
+    for (let i = 0; i < siblings.length;) {
+      if (!eligible(siblings[i]!.range)) { i++; continue; }
+      const start = i++;
+      while (i < siblings.length && eligible(siblings[i]!.range) &&
+          sourceUnitsAdjacent(state, siblings[i - 1]!.range, siblings[i]!.range)) i++;
+      const units = siblings.slice(start, i).map(scope => scope.range);
+      const count = units.filter(unit => members.has(unit)).length;
+      if (!count) continue;
+      if (!parent && units.some(unit => {
+        const index = roles.raw.indexOf(unit);
+        return index < 0 || requiresStructuralSeparator(unit.kind) ||
+          [roles.raw[index - 1], roles.raw[index + 1]].some(neighbour =>
+            !!neighbour && (roles.structural.has(neighbour) || requiresStructuralSeparator(neighbour.kind)));
+      })) return null;
+      const planned = planSelectedRegion(state, operation, units, members, units);
+      if (!planned) return null;
+      regions.push(planned);
+      covered += count;
+    }
+  }
+  if (covered !== members.size) return null;
+  regions.sort((a, b) => a.region![0]!.from - b.region![0]!.from);
+  const sequences = regions.map(region => ({ siblings: region.region!, plan: region.plan }));
+  const batch = planBoundedLogicalSequences(state, sequences);
+  if (!batch) return null;
+  const desired = regions.flatMap(region => region.desired);
+  if (desired.length !== batch.placements.length) return null;
+  const rawCopies = batch.rawPlacements.filter((_, i) => desired[i]!.copy);
+  const copies = batch.placements.filter((_, i) => desired[i]!.copy);
+  // All edits, including digit-width growth, must remain outside
+  // protected folds. Do not introduce a separate fold history owner.
+  let folded = false;
+  batch.changes.iterChangedRanges((from, to) => {
+    if (intersectsSemanticFold(state, from, to)) folded = true;
+  });
+  if (folded) return null;
+  return { ...batch, rawCopies, copies,
+    annotations: boundedSequenceNumberingAnnotations(state, batch.rawChanges, batch.originals, batch.rawPlacements) };
 }
 
 /** Table-boundary mutations use the shared logical sequence planner.
