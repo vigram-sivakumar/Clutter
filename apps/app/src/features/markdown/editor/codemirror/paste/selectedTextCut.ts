@@ -4,7 +4,7 @@ import { writeClipboardEventText } from '@shared/helpers/clipboardEventWrite';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
 
-type Serialize = (text: string, state: EditorState) => string;
+type Serialize = (text: string, state: EditorState) => string | null;
 
 /** CM6's default cut currently dispatches deletion before setData.
  * Own only explicit text selections where a synchronous event write

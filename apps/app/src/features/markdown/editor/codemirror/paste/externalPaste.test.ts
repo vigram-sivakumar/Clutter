@@ -3,15 +3,61 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo } from '@codemirror/commands';
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers/clipboardProvenance';
 
 afterEach(clearClipboardTextEvidence);
 
-import { externalPasteNormalization } from './externalPaste';
+import { externalPasteNormalization, serializeSemanticClipboardText } from './externalPaste';
+import { semanticBlockSpan } from '../semanticBlockSelection/semanticBlockRanges';
 import { normalizeExternalPaste } from './clipboardMarkdown';
+
+describe('semantic clipboard source ownership', () => {
+  function selected(doc: string, line: number, last = line) {
+    const state = EditorState.create({ doc,
+      extensions: [markdownLanguageExtension({ emojiLists: true }), EditorState.allowMultipleSelections.of(true)] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    const selection = semanticBlockSpan(state, state.doc.line(line).from, state.doc.line(last).from, 'hierarchical');
+    expect(selection).not.toBeNull();
+    return { state, selection: selection! };
+  }
+
+  it('copies an independent child and its descendants as standalone Markdown without changing source', () => {
+    const doc = '- Parent\n    - Child\n        - Grandchild\n    - Second';
+    const { state, selection } = selected(doc, 2);
+    expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBe('- Child\n    - Grandchild');
+    expect(state.doc.toString()).toBe(doc);
+    const parent = selected(doc, 1);
+    expect(serializeSemanticClipboardText(parent.state, parent.selection, 'hierarchical')).toBe(doc);
+  });
+
+  it('keeps ordered starts, task metadata and relative descendants', () => {
+    const doc = '- Parent\n    5. [x] Task @2026-12-14\n        - Child\n    6. Second';
+    const { state, selection } = selected(doc, 2);
+    expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBe('5. [x] Task @2026-12-14\n    - Child');
+  });
+
+  it('retains selected sibling boundaries without copying the parent', () => {
+    const doc = '- Parent\n    - First\n        - Child\n    - Second\n- Outside';
+    const { state, selection } = selected(doc, 2, 4);
+    expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBe('- First\n    - Child\n- Second');
+  });
+
+  it('keeps the literal indentation inside an independently selected indented-code child', () => {
+    const doc = '- Parent\n\n      literal\n      second\n- Outside';
+    const { state, selection } = selected(doc, 3);
+    expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBe('    literal\n    second');
+  });
+
+  it('refuses a source run whose literal tab prefix cannot be removed by the exact space-only plan', () => {
+    const doc = '- Parent\n\t- Child\n\t\t- Grandchild\n- Outside';
+    const { state, selection } = selected(doc, 2);
+    expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBeNull();
+    expect(state.doc.toString()).toBe(doc);
+  });
+});
 
 describe('normalizeExternalPaste', () => {
   it('compacts the Notion example', () => {

@@ -384,5 +384,10 @@ describe('document block ownership layering', () => {
     expect(code('../list/listItemDescendantRange.ts')).not.toContain('function enclosingListItem(');
     expect(code('../paste/externalPaste.ts')).toContain('selectedTextCut(');
     expect(code('../paste/externalPaste.ts')).toContain('planSemanticBlockOperation');
+    const clipboard = code('../paste/externalPaste.ts');
+    expect(clipboard).toContain('serializeSemanticClipboardText(state)');
+    expect(clipboard).toContain('createMarkdownProofState(state, state.changes(');
+    expect(clipboard).toContain('lineOwnsListIndent(state, item, line)');
+    expect(code('../paste/selectedTextCut.ts')).toContain('if (!tr?.docChanged || !text)');
   });
 });
