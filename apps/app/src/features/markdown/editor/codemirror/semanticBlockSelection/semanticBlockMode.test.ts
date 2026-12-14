@@ -1,6 +1,7 @@
 import { history, undoDepth, isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
+import { ownedBlockMutation, selectionAfterOwnedBlockMutation, type OwnedBlockMutationIntent } from './ownedBlockMutation';
 import { selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -351,6 +352,77 @@ describe('shared hierarchy selection history and reconciliation proof', () => {
     const tr = state.update({ changes: { from: 2, to: state.doc.line(1).to, insert: 'Other' },
       annotations: externalSync.of(true), filter: false });
     expect(survivingSelection(tr, old, logicalSemanticBlocks(tr.state, 'hierarchical')!, 'hierarchical')).toBeNull();
+  });
+});
+
+describe('shared in-place mutation proof across actual source ownership', () => {
+  function selectedChild(doc: string, line = 2) {
+    const state = parsed(doc);
+    const from = state.doc.line(line).from;
+    const selection = semanticBlockSpan(state, from, from, 'hierarchical')!;
+    return state.update({ selection }).state;
+  }
+
+  function proposal(state: EditorState, targetLine: number,
+    edit: { from: number; to?: number; insert: string },
+    policy: OwnedBlockMutationIntent['targetPolicy'] = 'selected-only',
+    additionalTargetLine?: number) {
+    const changes = state.changes(edit);
+    const doc = changes.apply(state.doc);
+    const scopes = sourceBlockScopes(state)!;
+    const intent = (line: number): OwnedBlockMutationIntent => {
+      const target = scopes.find(scope => scope.range.from === state.doc.line(line).from)!.range;
+      const from = changes.mapPos(target.from, -1), to = changes.mapPos(target.to, 1);
+      return { kind: target.kind, scope: 'canonical', targetPolicy: policy,
+        before: { from: target.from, to: target.to, source: state.sliceDoc(target.from, target.to) },
+        after: { from, to, source: doc.sliceString(from, to) } };
+    };
+    return state.update({ changes, filter: false, annotations: ownedBlockMutation.of(
+      [intent(targetLine), ...(additionalTargetLine === undefined ? [] : [intent(additionalTargetLine)])]) });
+  }
+
+  it('admits an exact selected child edit, remaps its subtree and never selects its containing parent', () => {
+    const state = selectedChild('- Parent\n    - Child\n        - Grandchild\n    - Sibling\n- Outside');
+    const tr = proposal(state, 2, { from: state.doc.line(2).to, insert: ' edited' });
+    const selection = selectionAfterOwnedBlockMutation(tr, 'hierarchical');
+    expect(selection).not.toBeNull();
+    expect(selectedSemanticBlocks(tr.state, selection!, 'hierarchical')?.map(unit =>
+      tr.state.sliceDoc(unit.from, unit.to))).toEqual(['    - Child edited\n        - Grandchild']);
+    expect(tr.newDoc.toString()).toBe('- Parent\n    - Child edited\n        - Grandchild\n    - Sibling\n- Outside');
+    expect(selectionAfterOwnedBlockMutation(tr)).toBeNull(); // root live gate unchanged
+  });
+
+  it('retains a child selection when a separately admitted parent or sibling changes', () => {
+    const doc = '- [ ] Parent\n    - Child\n    - Sibling\n- Outside';
+    const state = selectedChild(doc);
+    const parent = proposal(state, 1, { from: doc.indexOf('[ ]') + 1,
+      to: doc.indexOf('[ ]') + 2, insert: 'x' }, 'preserve-other-selection');
+    const selection = selectionAfterOwnedBlockMutation(parent, 'hierarchical');
+    expect(selection?.eq(state.selection)).toBe(true);
+    const sibling = proposal(state, 3, { from: state.doc.line(3).to, insert: ' edited' }, 'preserve-other-selection');
+    expect(selectionAfterOwnedBlockMutation(sibling, 'hierarchical')?.eq(state.selection)).toBe(true);
+    expect(selectionAfterOwnedBlockMutation(proposal(state, 3,
+      { from: state.doc.line(3).to, insert: ' edited' }), 'hierarchical')).toBeNull();
+  });
+
+  it('refuses new descendants, reparenting, out-of-target bytes and overlapping target intents', () => {
+    const state = selectedChild('- Parent\n    - Child\n    - Sibling\n- Outside');
+    const line = state.doc.line(2);
+    for (const tr of [
+      proposal(state, 2, { from: line.to, insert: '\n        - New' }),
+      proposal(state, 2, { from: line.from, to: line.from + 4, insert: '' }),
+      proposal(state, 2, { from: state.doc.line(3).to, insert: ' edited' }),
+      proposal(state, 1, { from: line.to, insert: ' edited' }, 'preserve-other-selection', 2),
+    ]) {
+      expect(selectionAfterOwnedBlockMutation(tr, 'hierarchical')).toBeNull();
+    }
+  });
+
+  it('does not let a parent-targeted in-place edit rewrite a nested reserved gap', () => {
+    const state = selectedChild('- Parent\n    > Quote\n\n \\t\n    Text\n- Outside'.replace('\\t', '\t'));
+    const gap = state.doc.line(3);
+    const tr = proposal(state, 1, { from: gap.from, insert: ' ' }, 'preserve-other-selection');
+    expect(selectionAfterOwnedBlockMutation(tr, 'hierarchical')).toBeNull();
   });
 });
 

@@ -494,12 +494,18 @@ export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope
   return sourceScopeProjection(state)?.selectable ?? null;
 }
 
+/** Read the existing nested gap roles for exact before/after proofs.
+ * No additional partition, cache or whitespace classification. */
+export function nestedStructuralSeparators(state: EditorState): ReadonlyMap<number, SemanticBlockRange> | null {
+  return sourceScopeProjection(state)?.structural ?? null;
+}
+
 /** Exact nested structural gap only; root gap consumers continue to
  * use sourceBoundaryRoles. No new blank role inside literal constructs. */
 export function nestedStructuralSeparatorAt(state: EditorState, from: number): SemanticBlockRange | undefined {
   const roles = sourceBoundaryRoles(state);
   if (!roles || roles.raw[blockIndexAt(roles.raw, from)]?.kind !== 'ListItem') return undefined;
-  return sourceScopeProjection(state)?.structural.get(from);
+  return nestedStructuralSeparators(state)?.get(from);
 }
 
 /** Deepest independently addressable source scope at the actual hit.

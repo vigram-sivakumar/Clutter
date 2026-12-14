@@ -1,8 +1,8 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { Annotation, EditorSelection, type ChangeSet, type EditorState, type Transaction } from '@codemirror/state';
-import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { nestedStructuralSeparators, sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
-import { atomicBlockOwnsSource, intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
+import { atomicBlockOwnsSource, intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
 
 export interface OwnedBlockSource {
   readonly from: number;
@@ -35,7 +35,8 @@ export function blockOwnsMutationSource(state: EditorState, block: SemanticBlock
 }
 
 /** Undefined: unrelated transaction. Null: refuse unsafe proposal. */
-export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelection | null | undefined {
+export function selectionAfterOwnedBlockMutation(tr: Transaction,
+  projection: SelectionProjection = 'root'): EditorSelection | null | undefined {
   const intents = tr.annotation(ownedBlockMutation);
   if (!intents) return undefined;
   if (!intents.length) return null;
@@ -43,8 +44,9 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
   if (!tr.docChanged || !ensureSyntaxTree(old, old.doc.length, 100) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
   const previous = sourceBoundaryRoles(old), next = sourceBoundaryRoles(tr.state);
-  const selected = selectedSemanticBlocks(old);
-  if (!previous || !next || !selected) return null;
+  const selected = selectedSemanticBlocks(old, old.selection, projection);
+  const targetUnits = logicalSemanticBlocks(old, projection);
+  if (!previous || !next || !selected || !targetUnits) return null;
   const base = tr.annotation(ownedMutationTerminalBase);
   const changes = base ?? tr.changes;
   if (base) {
@@ -59,9 +61,10 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
   if (previous.raw.length + Number(!!base) !== next.raw.length) return null;
   const targets = new Map<SemanticBlockRange, { intent: OwnedBlockMutationIntent; resultKind: string }>();
   for (const intent of intents) {
-    const target = previous.editable.find(unit => unit.kind === intent.kind &&
+    const target = targetUnits.find(unit => unit.kind === intent.kind &&
       blockOwnsMutationSource(old, unit, intent.before, intent.scope));
     if (!target || targets.has(target) ||
+        [...targets.keys()].some(unit => unit.from <= target.to && target.from <= unit.to) ||
         (intent.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
         intersectsSemanticFold(old, target.from, target.to) ||
         intent.after.from !== changes.mapPos(intent.before.from, -1) ||
@@ -92,20 +95,58 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
   });
   if (outside) return null;
   const mapped = new Map<SemanticBlockRange, SemanticBlockRange>();
-  for (let i = 0; i < previous.raw.length; i++) {
-    const before = previous.raw[i]!, after = next.raw[i]!;
+  // An edited child changes its ancestor's bytes without replacing
+  // that ancestor. A parent-targeted model edit (e.g. a task marker)
+  // can likewise change a descendant. The exact edit is already
+  // bounded by its validated intent above. Prove the mapped extent
+  // and kind of every related scope; preserve every untouched byte.
+  // This does not authorize a new child, reparenting or gap change.
+  const proveMember = (before: SemanticBlockRange, after: SemanticBlockRange): boolean => {
     const mutation = targets.get(before);
-    if ((mutation?.resultKind ?? before.kind) !== after.kind ||
-        previous.structural.has(before) !== next.structural.has(after)) return null;
+    if ((mutation?.resultKind ?? before.kind) !== after.kind) return false;
     if (mutation) {
       const { intent } = mutation;
-      if (!blockOwnsMutationSource(tr.state, after, intent.after, intent.scope) ||
-          after.from !== changes.mapPos(before.from, -1) ||
-          after.to !== changes.mapPos(before.to, 1)) return null;
-    } else if (after.from !== changes.mapPos(before.from, 1) ||
-        after.to !== changes.mapPos(before.to, before.from === before.to ? 1 : -1) ||
-        old.sliceDoc(before.from, before.to) !== tr.state.sliceDoc(after.from, after.to)) return null;
+      return blockOwnsMutationSource(tr.state, after, intent.after, intent.scope) &&
+        after.from === changes.mapPos(before.from, -1) &&
+        after.to === changes.mapPos(before.to, 1);
+    }
+    const affected = projection === 'hierarchical' && changes.touchesRange(before.from, before.to) &&
+      [...targets.keys()].some(unit =>
+        (before.from <= unit.from && before.to >= unit.to) ||
+        (unit.from <= before.from && unit.to >= before.to));
+    return affected
+      ? after.from === changes.mapPos(before.from, -1) && after.to === changes.mapPos(before.to, 1)
+      : after.from === changes.mapPos(before.from, 1) &&
+        after.to === changes.mapPos(before.to, before.from === before.to ? 1 : -1) &&
+        old.sliceDoc(before.from, before.to) === tr.state.sliceDoc(after.from, after.to);
+  };
+  for (let i = 0; i < previous.raw.length; i++) {
+    const before = previous.raw[i]!, after = next.raw[i]!;
+    if (previous.structural.has(before) !== next.structural.has(after) ||
+        !proveMember(before, after)) return null;
     mapped.set(before, after);
+  }
+  if (projection === 'hierarchical') {
+    const beforeScopes = sourceBlockScopes(old), afterScopes = sourceBlockScopes(tr.state);
+    const beforeGaps = nestedStructuralSeparators(old), afterGaps = nestedStructuralSeparators(tr.state);
+    if (!beforeScopes || !afterScopes || beforeScopes.length !== afterScopes.length ||
+        !beforeGaps || !afterGaps || beforeGaps.size !== afterGaps.size) return null;
+    // Canonical preorder puts the actual parent before its children.
+    // Equal source bytes/offsets alone cannot prove a surviving parent.
+    for (let i = 0; i < beforeScopes.length; i++) {
+      const before = beforeScopes[i]!, after = afterScopes[i]!;
+      if (!proveMember(before.range, after.range) ||
+          (before.parent ? mapped.get(before.parent.range) : null) !== (after.parent?.range ?? null)) return null;
+      mapped.set(before.range, after.range);
+    }
+    // In-place edits are not structural-gap repair. Retain the exact
+    // existing nested separator, even inside a targeted parent.
+    for (const gap of beforeGaps.values()) {
+      const from = changes.mapPos(gap.from, 1);
+      const after = afterGaps.get(from);
+      if (!after || after.to !== changes.mapPos(gap.to, gap.from === gap.to ? 1 : -1) ||
+          old.sliceDoc(gap.from, gap.to) !== tr.state.sliceDoc(after.from, after.to)) return null;
+    }
   }
   // Canonical endpoints survive replacement of the entire selected
   // source. Keep direction, disjoint members and the original main range.
@@ -119,7 +160,7 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
   });
   if (ranges.some(range => range === null)) return null;
   const selection = EditorSelection.create(ranges.map(range => range!), old.selection.mainIndex);
-  const actual = selectedSemanticBlocks(tr.state, selection);
+  const actual = selectedSemanticBlocks(tr.state, selection, projection);
   return actual?.length === selected.length &&
     actual.every((unit, i) => unit === mapped.get(selected[i]!)) ? selection : null;
 }

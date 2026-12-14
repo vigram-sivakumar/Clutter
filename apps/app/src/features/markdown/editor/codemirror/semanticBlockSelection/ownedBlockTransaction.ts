@@ -1,11 +1,10 @@
 import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { Transaction, type ChangeSpec, type EditorState, type StateEffect } from '@codemirror/state';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planTerminalOwnerEdit } from '../blockOwnership/terminalEditableLine';
 import { inSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
-import { intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
+import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
 import {
   blockOwnsMutationSource, ownedBlockMutation, ownedMutationTerminalBase, selectionAfterOwnedBlockMutation,
   type OwnedBlockSource, type OwnedBlockScope, type OwnedBlockTargetPolicy,
@@ -48,9 +47,9 @@ export interface OwnedBlockBatchRequest {
 export function createOwnedBlockBatchTransaction(state: EditorState, request: OwnedBlockBatchRequest): Transaction | null {
   if (!request.targets.length || state.readOnly || !inSemanticBlockMode(state) ||
       !ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const roles = sourceBoundaryRoles(state);
+  const units = logicalSemanticBlocks(state);
   const selected = selectedSemanticBlocks(state);
-  if (!roles || !selected) return null;
+  if (!units || !selected) return null;
   const changes = state.changes(request.changes);
   if (changes.empty) return null;
   let outside = false;
@@ -62,14 +61,14 @@ export function createOwnedBlockBatchTransaction(state: EditorState, request: Ow
   if (expected.eq(state.doc) ||
       (request.expectedDocument !== undefined && expected.toString() !== request.expectedDocument)) return null;
   const intents: import('./ownedBlockMutation').OwnedBlockMutationIntent[] = [];
-  const seen = new Set<number>();
+  const seen: { from: number; to: number }[] = [];
   for (const candidate of request.targets) {
-    const target = roles.editable.find(unit => (candidate.kind === undefined || unit.kind === candidate.kind) &&
+    const target = units.find(unit => (candidate.kind === undefined || unit.kind === candidate.kind) &&
       blockOwnsMutationSource(state, unit, candidate.before, candidate.scope));
-    if (!target || seen.has(target.from) ||
+    if (!target || seen.some(unit => unit.from <= target.to && target.from <= unit.to) ||
         (candidate.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
         intersectsSemanticFold(state, target.from, target.to)) return null;
-    seen.add(target.from);
+    seen.push(target);
     const from = changes.mapPos(candidate.before.from, -1);
     const to = changes.mapPos(candidate.before.to, 1);
     intents.push({

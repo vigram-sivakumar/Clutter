@@ -64,10 +64,11 @@ export function getTaskCheckboxActivation(
     const changes = { from: stateCharFrom, to: stateCharTo, insert: nextChar };
     let accepted: boolean;
     if (inSemanticBlockMode(state)) {
-      // A nested task belongs to its canonical root ListItem. The task
-      // command changes exactly one marker, never the whole owner.
-      const owner = logicalSemanticBlocks(state)?.find(unit => unit.kind === 'ListItem' &&
-        live.from >= unit.from && live.to <= unit.to);
+      // Use the innermost admitted item containing the actual marker.
+      // The current root projection still returns its root owner;
+      // independently admitted children must not widen to that parent.
+      const owner = logicalSemanticBlocks(state)?.filter(unit => unit.kind === 'ListItem' &&
+        live.from >= unit.from && live.to <= unit.to).at(-1);
       if (!owner) return;
       accepted = commitInPlaceBlockEdit(view, {
         kind: owner.kind, scope: 'canonical', targetPolicy: 'preserve-other-selection',
