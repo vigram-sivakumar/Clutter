@@ -3,16 +3,13 @@ import {
   Prec,
   countColumn,
   Transaction,
-  type ChangeDesc,
-  type ChangeSet,
   type Extension,
   type Line,
   type StateCommand,
 } from '@codemirror/state';
-import { ensureSyntaxTree, indentService, indentUnit, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, indentService, indentUnit } from '@codemirror/language';
 import { indentSelection } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
-import type { SyntaxNode } from '@lezer/common';
 
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
@@ -20,15 +17,13 @@ import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentCo
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
-import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
-import { lineOwnsListIndent } from '../list/listLineOwnership';
-import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { admittedIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
-import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+import { classifyMarkerNode, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
+import { admitsTarget, indentationTarget, listItemAtMarker, mappedIndentLine, preservesAffectedSource,
+  type IndentEdit, type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
  * the canonical four-space unit and five-level ceiling. Both directions
@@ -41,8 +36,6 @@ import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 const MAX_INDENT_LEVELS = 5;
 const MAX_INDENT_SPACES = MAX_INDENT_LEVELS * INDENT_STEP_SPACES;
-
-type IndentEdit = { from: number; to: number; insert: string };
 
 function lineIndentChange(line: Line, direction: 1 | -1): IndentEdit | null {
   const leadingEnd = line.from + /^[ \t]*/.exec(line.text)![0].length;
@@ -60,156 +53,6 @@ function lineIndentChange(line: Line, direction: 1 | -1): IndentEdit | null {
   }
 
   return { from: line.from, to: leadingEnd, insert: ' '.repeat(target) };
-}
-
-function listItemAtMarker(state: EditorState, markerFrom: number): SyntaxNode | null {
-  const marker = listMarkAt(state, markerFrom);
-  return marker?.from === markerFrom ? marker.parent : null;
-}
-
-/** Whether a list item has an item to nest under: an earlier item in its list, or a list directly before its list. */
-function hasItemToNestUnder(state: EditorState, markerFrom: number): boolean {
-  const item = listItemAtMarker(state, markerFrom);
-  if (!item) return false;
-  if (item.prevSibling) {
-    return true;
-  }
-  const before = item.parent?.prevSibling;
-  return !!before && isListContainerNode(before.name);
-}
-
-/** Canonical grammar names also identify nested constructs; the root
- * partition alone would hide a heading or quote inside a list item. */
-function indentationOwner(state: EditorState, line: Line): { kind: string; node: SyntaxNode } | null {
-  const probe = line.from + /^[ \t]*/.exec(line.text)![0].length;
-  const leaf = syntaxTree(state).resolve(probe, 1);
-  // Later explicit quote marks can be children of the preceding
-  // Paragraph in the grammar. Their owner is still the enclosing quote,
-  // not that paragraph. Use the actual marker (not a raw > spelling)
-  // so a literal code line or lazy unmarked prose is not reclassified.
-  if (leaf.name === 'QuoteMark' && leaf.from === probe) {
-    for (let node: SyntaxNode | null = leaf.parent; node; node = node.parent) {
-      if (node.name === 'Blockquote') return { kind: node.name, node };
-    }
-  }
-  // Table rows, including delimiter and body rows, belong to the
-  // table's source owner rather than the root text indentation command.
-  for (let node: SyntaxNode | null = leaf; node; node = node.parent) {
-    if (node.name === 'Table') return { kind: node.name, node };
-  }
-  for (let node: SyntaxNode | null = leaf; node; node = node.parent) {
-    if ((node.name === 'Embed' || node.name === 'Image') && isStandaloneEmbed(state, node)) {
-      return { kind: node.name, node };
-    }
-    if (node.name === 'Task') return { kind: 'Paragraph', node };
-    if (isParsedRootBlockKind(node.name) && node.name !== 'ListItem' && node.name !== 'EmojiList') {
-      return { kind: node.name, node };
-    }
-  }
-  return null;
-}
-
-/** Prose can indent into an earlier text flow or an already-open
- * container, but cannot manufacture a parent from its own first line. */
-function hasParagraphDestination(owner: SyntaxNode, line: Line): boolean {
-  for (let node: SyntaxNode | null = owner; node; node = node.parent) {
-    if (node.from < line.from &&
-        ['Paragraph', 'Task', 'ListItem', 'Blockquote'].includes(node.name)) return true;
-  }
-  return false;
-}
-
-/** Compare a real list marker through the existing source classifier,
- * including task identity. Every committed indentation retains it. */
-function listIdentity(state: EditorState, markerFrom: number) {
-  const item = listItemAtMarker(state, markerFrom);
-  const marker = item && listItemMarker(item);
-  const kind = marker && classifyMarkerNode(marker, state);
-  if (!item || !marker || !kind) return null;
-  // Ordered-list normalization may rewrite digits, but not the
-  // delimiter, checkbox, metadata or any other selected source bytes.
-  return { kind, task: hasTaskChild(item), source: state.sliceDoc(
-    kind === 'ordered' ? marker.to - 1 : marker.from, state.doc.lineAt(marker.from).to) };
-}
-
-type IndentationTarget = {
-  readonly edit: IndentEdit;
-  readonly line: Line;
-  readonly context: ReturnType<typeof resolveLineIndentContext>;
-  readonly owner: ReturnType<typeof indentationOwner>;
-  readonly list: ReturnType<typeof listIdentity>;
-  readonly nestable: boolean;
-};
-
-function indentationTarget(state: EditorState, edit: IndentEdit): IndentationTarget {
-  const line = state.doc.lineAt(edit.from);
-  const context = resolveLineIndentContext(state, line);
-  return {
-    edit, line, context,
-    owner: line.text.trim() ? indentationOwner(state, line) : null,
-    list: context.kind === 'list' ? listIdentity(state, context.markerFrom) : null,
-    nestable: context.kind === 'list' && hasItemToNestUnder(state, context.markerFrom),
-  };
-}
-
-/** Map the content end, not the line start: structural reconciliation
- * may insert a reserved newline immediately before the edited line. */
-function mappedIndentLine(next: EditorState, mapping: ChangeDesc, line: Line): Line {
-  return next.doc.lineAt(mapping.mapPos(line.to, line.from === line.to ? 1 : -1));
-}
-
-/** Protect the entire delimiter pair, not just the selected line's
- * boolean role. A dedented opener must not swallow following content;
- * a dedented closer must not orphan its original fence. Setext headings
- * likewise keep the full paired source span. */
-function preservesPairedOwner(before: SyntaxNode, after: SyntaxNode, mapping: ChangeDesc): boolean {
-  if (after.from !== mapping.mapPos(before.from, 1) || after.to !== mapping.mapPos(before.to, -1)) return false;
-  if (before.name !== 'FencedCode') return true;
-  const marks = before.getChildren('CodeMark'), nextMarks = after.getChildren('CodeMark');
-  return marks.length === nextMarks.length && marks.every((mark, i) =>
-    nextMarks[i]!.from === mapping.mapPos(mark.from, 1) &&
-    nextMarks[i]!.to === mapping.mapPos(mark.to, -1));
-}
-
-/** One admission predicate for both directions and both revisions.
- * The root filters may adjust gaps/numbering, but must not undo the
- * command's approved block identity or leading-whitespace intent. */
-function admitsTarget(target: IndentationTarget, next: EditorState, mapping: ChangeDesc,
-  direction: 1 | -1, automatic = false): boolean {
-  const line = mappedIndentLine(next, mapping, target.line);
-  if (/^[ \t]*/.exec(line.text)![0] !== target.edit.insert ||
-      isStructuralSeparatorAt(next, line.from)) return false;
-  // A table may remain a valid parsed Table after arbitrary row
-  // whitespace changes. Same-kind survival is not admission: its
-  // cell transport/structural commands own such edits.
-  if (target.owner?.kind === 'Table') return false;
-  if (!target.line.text.trim()) return !line.text.trim();
-  const context = resolveLineIndentContext(next, line);
-  if (target.context.kind === 'list') {
-    if (context.kind === 'list') {
-      const identity = listIdentity(next, context.markerFrom);
-      return !!target.list && !!identity &&
-        target.list.kind === identity.kind && target.list.task === identity.task &&
-        target.list.source === identity.source;
-    }
-    // Never commit a transient paragraph or literal code in place
-    // of a list marker. The proposal owner may try the next valid level.
-    return false;
-  }
-  if (line.text.slice(target.edit.insert.length) !== target.line.text.slice(target.edit.to - target.line.from)) return false;
-  const after = indentationOwner(next, line);
-  if (!target.owner) return false;
-  if (!automatic && direction === -1 && target.owner.kind === 'CodeBlock') {
-    // Dedent of existing literal code is the approved type-transition
-    // exception. The final proof still requires recognised source.
-    return !!after || (context.kind === 'list' && !!listIdentity(next, context.markerFrom));
-  }
-  if (!after || target.owner.kind !== after.kind) return false;
-  if (direction === 1 && after.kind === 'Paragraph' && !hasParagraphDestination(after.node, line)) return false;
-  if (after.kind === 'FencedCode' || after.kind.startsWith('SetextHeading')) {
-    return preservesPairedOwner(target.owner.node, after.node, mapping);
-  }
-  return true;
 }
 
 /** Actual enclosing ordered item, not an inferred marker-like line.
@@ -303,145 +146,6 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
     kept = kept.filter(target => !refused.has(target));
   }
   return kept;
-}
-
-/** Actual continuation ownership, not merely CommonMark lazy ancestry.
- * Marker lines can reparent under the source-local list contract; an
- * unedited genuine continuation must keep its own marker owner. */
-function genuineListParent(state: EditorState, line: Line, owner: SyntaxNode): Line | null {
-  for (let node: SyntaxNode | null = owner; node; node = node.parent) {
-    if (node.name !== 'ListItem' || !lineOwnsListIndent(state, node, line)) continue;
-    const marker = listItemMarker(node);
-    if (marker) return state.doc.lineAt(marker.from);
-  }
-  return null;
-}
-
-function ownerKey(node: SyntaxNode): string {
-  return node.name + ':' + node.from + ':' + node.to;
-}
-
-/** Prove every original physical line against the command's planned
- * bytes, including the existing renumbering plan. The only additional
- * physical lines may be canonical reserved separators. Previously
- * editable or literal whitespace cannot disappear into a hidden gap.
- * Check unselected block identity as well as bytes: a valid Markdown
- * parse alone is not proof that surrounding source survived the edit. */
-function preservesAffectedSource(state: EditorState, next: EditorState, mapping: ChangeDesc,
-  planned: ChangeSet, targets: readonly IndentationTarget[], direction: 1 | -1 | 'automatic'): boolean {
-  const previous = sourceBoundaryRoles(state), final = sourceBoundaryRoles(next);
-  if (!previous || !final || !preservesProtectedTextJoins(state, next, mapping)) return false;
-  const expected = planned.apply(state.doc);
-  if (expected.lines !== state.doc.lines) return false;
-  const selected = new Set(targets.map(target => target.line.from));
-  const dedentedCode = new Set(targets.flatMap(target =>
-    direction === -1 && target.owner?.kind === 'CodeBlock' ? [ownerKey(target.owner.node)] : []));
-  // A list's canonical contiguous prefix can include ambiguous lazy
-  // prose before its last genuine descendant. Explicitly dedenting that
-  // final paragraph can shorten the prefix and release those lazy lines.
-  // This is not permission to detach any unedited genuine descendant or
-  // absorb an unrelated paragraph on Tab. Prove the same marker owner
-  // survives and the selected final paragraph really leaves that owner.
-  const releasedLazyTailOwners = new Set<number>();
-  if (direction === -1) for (const target of targets) {
-    const unit = previous.raw[blockIndexAt(previous.raw, target.line.from)];
-    if (unit?.kind !== 'ListItem' || target.line.to !== unit.to ||
-        target.owner?.kind !== 'Paragraph' || target.context.kind !== 'paragraph' ||
-        !genuineListParent(state, target.line, target.owner.node)) continue;
-    const mapped = mappedIndentLine(next, mapping, target.line);
-    const result = final.raw[blockIndexAt(final.raw, mapped.from)];
-    const after = indentationOwner(next, mapped);
-    if (result?.kind !== 'Paragraph' || after?.kind !== 'Paragraph' ||
-        genuineListParent(next, mapped, after.node)) continue;
-    const rootLine = state.doc.lineAt(unit.from);
-    const mappedRoot = mappedIndentLine(next, mapping, rootLine);
-    const remaining = final.raw[blockIndexAt(final.raw, mappedRoot.from)];
-    const markerBefore = resolveLineIndentContext(state, rootLine);
-    const markerAfter = resolveLineIndentContext(next, mappedRoot);
-    if (remaining?.kind === 'ListItem' && remaining.from === mappedRoot.from &&
-        remaining.to < mapped.from &&
-        markerBefore.kind === 'list' && markerAfter.kind === 'list' &&
-        mapping.mapPos(markerBefore.markerFrom, 1) === markerAfter.markerFrom) {
-      releasedLazyTailOwners.add(unit.from);
-    }
-  }
-  const seen = new Set<number>();
-  const retainedReserved = new Set<number>();
-  const checkedPairs = new Set<string>();
-
-  for (let n = 1; n <= state.doc.lines; n++) {
-    const line = state.doc.line(n);
-    const originalUnit = previous.raw[blockIndexAt(previous.raw, line.from)];
-    const mapped = mappedIndentLine(next, mapping, line);
-    const actualUnit = final.raw[blockIndexAt(final.raw, mapped.from)];
-    const reserved = actualUnit !== undefined && final.structural.has(actualUnit);
-    if (originalUnit && previous.structural.has(originalUnit)) {
-      // The gap owner may remove/reposition a reserved line. It cannot
-      // turn it into extra editable source or rewrite its literal text.
-      if (reserved && mapped.text === line.text) retainedReserved.add(mapped.from);
-      continue;
-    }
-    if (seen.has(mapped.from) || reserved || mapped.text !== expected.line(n).text) return false;
-    seen.add(mapped.from);
-    if (selected.has(line.from) || !line.text.trim()) continue;
-
-    const beforeContext = resolveLineIndentContext(state, line);
-    const afterContext = resolveLineIndentContext(next, mapped);
-    if (beforeContext.kind === 'list') {
-      if (afterContext.kind !== 'list') return false;
-      const before = listIdentity(state, beforeContext.markerFrom);
-      const after = listIdentity(next, afterContext.markerFrom);
-      if (!before || !after || before.kind !== after.kind || before.task !== after.task ||
-          before.source !== after.source) return false;
-      // Existing source-local marker reparenting is intentional; the
-      // unselected marker and its bytes must survive, not its depth.
-      continue;
-    }
-    const before = indentationOwner(state, line), after = indentationOwner(next, mapped);
-    if (!before) return false;
-    // A partially dedented literal code block may split/reveal the
-    // remaining lines of that SAME old owner (standard Markdown).
-    if (before.kind === 'CodeBlock' && dedentedCode.has(ownerKey(before.node))) {
-      if (!after && !(afterContext.kind === 'list' && listIdentity(next, afterContext.markerFrom))) return false;
-      continue;
-    }
-    if (!after || before.kind !== after.kind) return false;
-
-    const parent = genuineListParent(state, line, before.node);
-    const nextParent = genuineListParent(next, mapped, after.node);
-    if (originalUnit?.kind !== actualUnit?.kind) {
-      // The old conservative prefix is derived, not a genuine parent
-      // relationship for this lazy line. Exact bytes and protected joins
-      // were checked above; do not allow the inverse absorption or a
-      // release of any actually nested line.
-      if (originalUnit?.kind !== 'ListItem' || actualUnit?.kind !== 'Paragraph' ||
-          before.kind !== 'Paragraph' || parent || nextParent ||
-          !releasedLazyTailOwners.has(originalUnit.from)) return false;
-    }
-    if (parent && (!nextParent || mappedIndentLine(next, mapping, parent).from !== nextParent.from)) return false;
-
-    // A fence, Setext heading or table may be affected by edits on a
-    // different physical line. Reuse the paired-owner proof, once per
-    // owner, including nested fences. Ordinary prose/list containers
-    // can legitimately change extent under admitted nesting.
-    if (before.kind === 'FencedCode' || before.kind === 'Table' || before.kind.startsWith('SetextHeading')) {
-      const key = ownerKey(before.node);
-      if (!checkedPairs.has(key)) {
-        if (!preservesPairedOwner(before.node, after.node, mapping)) return false;
-        checkedPairs.add(key);
-      }
-    }
-  }
-
-  // Account for all newly present lines: a filter cannot insert an
-  // unrequested paragraph, editable blank, or nonempty reserved source.
-  for (let n = 1; n <= next.doc.lines; n++) {
-    const line = next.doc.line(n);
-    if (seen.has(line.from)) continue;
-    if (!isStructuralSeparatorAt(next, line.from) ||
-        (line.text !== '' && !retainedReserved.has(line.from))) return false;
-  }
-  return true;
 }
 
 /**

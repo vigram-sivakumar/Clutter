@@ -8,6 +8,7 @@ import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { externalSync } from '../externalMarkdownSync';
+import { admitsNativeWhitespaceReduction } from '../indent/markdownIndentAdmission';
 
 /** Recognise a pure leading horizontal-whitespace reduction. Keep
  * native Backspace's column alignment and empty-continuation Enter's
@@ -64,7 +65,13 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     const checked = repair ? tr.state.update({ changes: repair, filter: false }).state : tr.state;
     if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return false;
     const final = sourceBoundaryRoles(checked);
-    if (!final || !preservesProtectedTextJoins(old, checked, composed)) return false;
+    if (!final) return false;
+    // Explicit Shift-Tab proves its entire final transaction at the
+    // command boundary. Native reductions reuse the same source proof
+    // here, without adopting its arithmetic or numbering policy.
+    if (tr.isUserEvent('delete.dedent.markdown')) {
+      if (!preservesProtectedTextJoins(old, checked, composed)) return false;
+    } else if (!admitsNativeWhitespaceReduction(old, tr.state, checked, tr.changes, composed, reductions)) return false;
     return reductions.every(n => {
       const line = old.doc.line(n);
       const original = previous.raw[blockIndexAt(previous.raw, line.from)];

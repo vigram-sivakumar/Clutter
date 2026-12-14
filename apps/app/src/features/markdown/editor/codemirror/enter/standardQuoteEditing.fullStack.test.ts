@@ -805,6 +805,34 @@ describe('indentation source integrity through the real editor', () => {
     expect(show(view)).toBe('Parent\n|Child');
   });
 
+  it('native Backspace refuses a wide-parent gap that would erase a genuine marker', () => {
+    const view = mount('99999. Parent\n        |1. Child');
+    view.focus();
+    const before = show(view);
+    const depth = undoDepth(view.state);
+    backspace(view);
+    expect(show(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(depth);
+    expect(blocks(view)).toEqual(['OrderedList']);
+    // Only the explicit indentation command may skip the invalid level.
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.line(2).text).toMatch(/^\d+\. Child$/);
+  });
+
+  it('native prefix deletion refuses an orphaned nested fence opener', () => {
+    const view = mount('- Parent\n    |\x60\x60\x60\n    body\n    \x60\x60\x60\n- After');
+    const before = view.state.doc.toString(), selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    const line = view.state.doc.line(2);
+    // Exercise the native transaction admission rather than another
+    // keymap's possible fence-specific keyboard routing.
+    view.dispatch({ changes: { from: line.from, to: line.from + 4 },
+      selection: EditorSelection.cursor(line.from), userEvent: 'delete.backward' });
+    expect(view.state.doc.toString()).toBe(before);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
   it('keeps explicit quote exit and blank-line editing separate from native prefix reduction', () => {
     const view = mount('> Quote\n\n    |\nAfter');
     view.focus();
