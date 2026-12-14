@@ -12,7 +12,6 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
-import { isPendingBreak, pendingBreakLineNumber } from '../enter/hardBreakEditingContext';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import { firstNonWhitespaceOffset, lineOwnsListIndent } from './listLineOwnership';
 import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
@@ -249,15 +248,7 @@ function buildListLineDecorations(view: EditorView): DecorationSet {
         seenLines.add(line.from);
 
         const probePos = line.from + firstNonWhitespaceOffset(line.text);
-        let item = nearestListItem(view.state, probePos);
-        if (!item && line.number > 1) {
-          // Right after Shift+Enter the new line is empty, so the parser has already ended the item at the
-          // backslash; it still belongs to the item above (the break is hidden, the caret is on this line).
-          const prev = view.state.doc.line(line.number - 1);
-          if (isPendingBreak(view.state, prev.from, prev.to)) {
-            item = nearestListItem(view.state, prev.from + firstNonWhitespaceOffset(prev.text));
-          }
-        }
+        const item = nearestListItem(view.state, probePos);
         if (item && lineOwnsListIndent(view.state, item, line)) {
           const indentPx = ownListItemIndentPx(view, item, view.state);
           if (indentPx > 0) {
@@ -302,12 +293,9 @@ export function listLineDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        // The line after a pending hard break is decorated only while the caret is on it.
-        const pendingChanged =
-          update.selectionSet && pendingBreakLineNumber(update.startState) !== pendingBreakLineNumber(update.state);
         // The parser can publish a newer tree without a document edit (for example,
         // after background parsing). The gutter is derived from that tree too.
-        if (structuralMarkerPresentationChanged(update) || pendingChanged) {
+        if (structuralMarkerPresentationChanged(update)) {
           this.decorations = buildListLineDecorations(update.view);
         }
       }

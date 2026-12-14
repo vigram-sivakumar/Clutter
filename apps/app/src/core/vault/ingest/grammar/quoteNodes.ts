@@ -19,9 +19,3 @@ export function quotePrefixOf(text: string): { readonly count: number; readonly 
     end += match[0].length;
   }
 }
-
-/** Leading quote markers and following indentation, shared by hard-break insertion and joining. */
-export function quoteIndentPrefixEnd(text: string): number {
-  const { end } = quotePrefixOf(text);
-  return end + /^[ \t]*/.exec(text.slice(end))![0].length;
-}

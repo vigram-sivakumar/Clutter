@@ -12,8 +12,6 @@ import {
   isIndentedPastColumn,
   resolveLineIndentContext,
 } from '../indent/markdownIndentContext';
-import { isPendingBreak } from '../enter/hardBreakEditingContext';
-import { parsedHardBreakEndingLine } from '../blockOwnership/parsedHardBreak';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
 import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
 import { isPresentedQuoteNode } from './quotePresentation';
@@ -30,7 +28,7 @@ export const SEPARATOR = {
   tight: 6,
   /** After smaller document-level headings. */
   compact: 8,
-  /** Inside an atomic block or across an explicit hard break. */
+  /** Inside an atomic block or protected multiline source. */
   none: 0,
   /** Above and below a document-level horizontal rule (every rule variant, labeled or not). */
   horizontalRule: 24,
@@ -203,54 +201,6 @@ function isGenuinelyGrouped(
   return isIndentedPastColumn(line, ancestorColumn);
 }
 
-/** Parsed paragraph/task containing the end of a line, or null. */
-function paragraphEndingLine(
-  state: EditorState,
-  line: { from: number; to: number }
-): SyntaxNode | null {
-  for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1);
-    node;
-    node = node.parent
-  ) {
-    if (node.name === 'Paragraph' || node.name === 'Task') {
-      return node;
-    }
-  }
-  return null;
-}
-
-/**
- * Whether the line holding `prevPos` ends in a Markdown hard break (a `HardBreak` node — the
- * backslash form Shift+Enter writes, or two trailing spaces) and the line holding `pos` is the next
- * line of that same `Paragraph`. The tree decides, so a literal backslash the parser does not treat as
- * a break (end of block, inside inline code, escaped) never qualifies, and neither does a different
- * paragraph or a blank line. A same-line boundary (an inline image) is not a line break at all.
- */
-function continuesAcrossHardBreak(
-  state: EditorState,
-  prevPos: number,
-  pos: number
-): boolean {
-  const prevLine = state.doc.lineAt(prevPos);
-  const line = state.doc.lineAt(pos);
-  if (line.number !== prevLine.number + 1) {
-    return false;
-  }
-  // Right after Shift+Enter the new line is still empty, so the parser ends the paragraph at the backslash
-  // and finds no `HardBreak` yet; the break is already the user's intent (the marker is hidden the same way),
-  // so the line must not start with a paragraph gap that the first typed character would then remove.
-  if (isPendingBreak(state, prevLine.from, prevLine.to)) {
-    return true;
-  }
-  const paragraph = paragraphEndingLine(state, prevLine);
-  const next = paragraphEndingLine(state, line);
-  if (!paragraph || !next || !sameNode(paragraph, next)) {
-    return false;
-  }
-  return parsedHardBreakEndingLine(state, prevLine) !== null;
-}
-
 /**
  * Shared visual family for bullet, task, ordered and emoji lists. Only real
  * marker lines or blank lines participate across distinct list instances.
@@ -398,7 +348,7 @@ function continuesCanonicalProse(state: EditorState, prevPos: number, pos: numbe
 
 /**
  * Shared resolver for physical-line and inline media boundaries.
- * Precedence: hard break or protected prose interior; shared atomic scope; genuine shared grouping
+ * Precedence: protected prose interior; shared atomic scope; genuine shared grouping
  * (including marker-to-marker dedent); document-level rule; adjacent
  * list family where no shared scope has declined; heading entry; compact
  * heading exit; normal. Keep the physical-line and blank-line model,
@@ -409,11 +359,9 @@ export function resolveBoundaryHeight(
   prevPos: number,
   pos: number
 ): SeparatorHeight {
-  // Explicit/pending hard breaks and protected multiline prose continue
-  // the same text block. They take precedence over list/quote grouping.
-  // Independent physical prose lines still get ordinary spacing.
-  if (continuesAcrossHardBreak(state, prevPos, pos) ||
-      continuesCanonicalProse(state, prevPos, pos)) {
+  // Protected multiline prose takes precedence over list/quote grouping.
+  // Independent physical prose lines get ordinary spacing.
+  if (continuesCanonicalProse(state, prevPos, pos)) {
     return SEPARATOR.none;
   }
 

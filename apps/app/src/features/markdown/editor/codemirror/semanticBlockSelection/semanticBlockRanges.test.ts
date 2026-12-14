@@ -96,9 +96,9 @@ describe('semantic block source ranges (portable candidate)', () => {
     expect(sourceUnits(parsed(text + '\nAfter'))).toEqual([text, 'After']);
   });
 
-  it.each([String.fromCharCode(92), '  '])('joins parsed explicit hard breaks (%s) but not ordinary newlines', marker => {
+  it.each([String.fromCharCode(92), '  '])('keeps physical prose units independent of trailing literal syntax (%s)', marker => {
     const joined = 'First' + marker + '\nSecond';
-    expect(sourceUnits(parsed(joined + '\nThird'))).toEqual([joined, 'Third']);
+    expect(sourceUnits(parsed(joined + '\nThird'))).toEqual(['First' + marker, 'Second', 'Third']);
   });
 
   it.each(['**First\nSecond**', '*First\nSecond*', '`First\nSecond`'])(

@@ -399,7 +399,7 @@ describe('copy and paste', () => {
 
 });
 
-describe('quote line spacing — ordinary Enter and explicit hard breaks', () => {
+describe('quote line spacing — ordinary Enter and literal source', () => {
   const separators = (view: EditorView) =>
     Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-block-separator'))
       .map(el => parseInt(el.style.height, 10));
@@ -434,24 +434,17 @@ describe('quote line spacing — ordinary Enter and explicit hard breaks', () =>
       expect(quoteLineCount(view)).toBe(3);
     });
 
-    it('keeps existing explicit hard breaks gapless before and after typing for ' + marker, () => {
+    it('keeps literal backslash visible with ordinary quote spacing for ' + marker, () => {
       const view = mount(marker + ' first|');
       view.dispatch(view.state.replaceSelection('\\\n' + marker + ' '));
       const prefix = marker + ' first\\\n' + marker + ' ';
       expect(show(view)).toBe(prefix + '|');
-      expect(separators(view)).toEqual([]);
-      expect(view.contentDOM.textContent).not.toContain('\\');
+      expect(separators(view)).toEqual([6]);
+      expect(view.contentDOM.textContent).toContain('\\');
       type(view, 't');
       expect(show(view)).toBe(prefix + 't|');
-      expect(separators(view)).toEqual([]);
-      type(view, 'e');
-      expect(show(view)).toBe(prefix + 'te|');
-      expect(separators(view)).toEqual([]);
-      expect(view.contentDOM.textContent).not.toContain('\\');
-      enter(view);
       expect(separators(view)).toEqual([6]);
-      type(view, 'next');
-      expect(separators(view)).toEqual([6]);
+      expect(view.contentDOM.textContent).toContain('\\');
     });
   }
 });

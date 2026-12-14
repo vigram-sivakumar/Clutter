@@ -27,7 +27,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   if (!lastLine.text.trim()) return tr;
   // Ordinary typing away from EOF must not synchronously parse an entire
   // note merely because a legacy terminal atom exists. Include the
-  // preceding line, whose hard break may change standalone ownership.
+  // preceding line, whose syntax may change standalone ownership.
   const nearEnd = tr.newDoc.line(Math.max(1, lastLine.number - 1)).from;
   const oldTail = syntaxTree(old).topNode.lastChild;
   const nextTail = syntaxTree(tr.state).topNode.lastChild;

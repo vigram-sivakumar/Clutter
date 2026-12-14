@@ -1,5 +1,7 @@
 # Document block ownership — architecture ledger
 
+**Later decision (2026-12-14):** This record preserves historical source and acceptance evidence. The [current Markdown structure and integrity contract](markdown-structure-and-integrity.md) supersedes its document hard-break compatibility, concealment, pending state, special spacing and editing rules; native parsing, literal source and independent table-cell transport remain. Do not revive the retired files or historical regression expectations.
+
 2026-12-09. Baseline 42cd89f5f1a63e43c8c75b9c82a9e564b4147136, branch testing/clipboard-architecture.
 Step 1: source audit complete. Step 2: proposed contract documented. No implementation yet.
 

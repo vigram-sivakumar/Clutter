@@ -86,7 +86,7 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
     return true;
   }
   /** Emit the ordinary physical-line units of a parsed text span.
-   * Explicit hard breaks and syntax spanning the boundary join lines.
+   * Syntax actually spanning a physical boundary joins lines.
    * Empty physical lines are added by the final source coverage pass.
    * Standalone media are atomic only when no protected join owns them.
    */

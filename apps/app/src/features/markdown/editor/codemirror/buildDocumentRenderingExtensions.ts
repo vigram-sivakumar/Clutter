@@ -17,7 +17,6 @@ import { listLineDecoration } from './list/listLineDecoration';
 import { taskCheckboxDecoration } from './task/taskCheckboxDecoration';
 import { taskCompletedContentDecoration } from './task/taskCompletedContentDecoration';
 import { taskCompletionMetadataDecoration } from './task/taskCompletionMetadataDecoration';
-import { hardBreakMarkerDecoration } from './highlight/hardBreakMarkerDecoration';
 import { horizontalRuleDecoration } from './hr/horizontalRuleDecoration';
 import { imageLivePreview } from './image/imageLivePreview';
 import type { EmbedLivePreviewOptions } from './embed/embedLivePreview';
@@ -85,7 +84,6 @@ export function buildRenderingExtensions(
     taskCompletedContentDecoration(),
     taskCompletionMetadataDecoration(),
     blockquoteMarkerDecoration(),
-    hardBreakMarkerDecoration(),
     blockquoteLineDecoration(),
     headingMarkerDecoration(),
     fencedCodeBackgroundLayer(),

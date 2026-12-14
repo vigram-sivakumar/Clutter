@@ -815,7 +815,7 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
  * paragraph contains a flush-left exit followed by ordinary prose.
  * The canonical contiguous owner stays authoritative: repair the real
  * Markdown boundary, not the selection range. Never detach a nested
- * construct, explicit hard break or spanning inline syntax. On an
+ * construct or spanning inline syntax. On an
  * editing transaction consider only the affected list item; incoming
  * normalization uses the existing explicit, undoable source path.
  */

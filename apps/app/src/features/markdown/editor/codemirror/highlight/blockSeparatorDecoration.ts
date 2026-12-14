@@ -4,7 +4,6 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemir
 import type { SyntaxNode } from '@lezer/common';
 
 import { isBlockSpacingParticipant } from './blockSpacingParticipants';
-import { pendingBreakLineNumber } from '../enter/hardBreakEditingContext';
 import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
@@ -215,8 +214,7 @@ const blockSeparatorField = StateField.define<DecorationSet>({
     return Decoration.set(buildSeparators(state), true);
   },
   update(value, tr) {
-    // The spacing after a pending hard break (right after Shift+Enter) follows the caret, not just the text.
-    if (tr.docChanged || publishedSyntaxTreeChanged(tr.startState, tr.state) || tr.startState.readOnly !== tr.state.readOnly || (tr.selection && pendingBreakLineNumber(tr.startState) !== pendingBreakLineNumber(tr.state))) {
+    if (tr.docChanged || publishedSyntaxTreeChanged(tr.startState, tr.state) || tr.startState.readOnly !== tr.state.readOnly) {
       return Decoration.set(buildSeparators(tr.state), true);
     }
     return value;

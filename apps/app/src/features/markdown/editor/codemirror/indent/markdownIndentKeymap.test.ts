@@ -602,9 +602,8 @@ describe('markdownIndentKeymap', () => {
         expect(syntaxTree(view.state).toString()).toBe(before);
       });
 
-    it('rejects a removed hard-break or multiline token even if prose remains a paragraph', () => {
+    it('rejects a removed multiline token even if prose remains a paragraph', () => {
       for (const [doc, from, to] of [
-        ['Parent  \nChild', 6, 8],
         ['Parent **one\ntwo**', 7, 9],
       ] as const) {
         const view = mountView(doc, doc.length);

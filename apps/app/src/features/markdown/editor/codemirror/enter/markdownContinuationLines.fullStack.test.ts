@@ -60,11 +60,11 @@ function mount(source: string): EditorView {
   return view;
 }
 
-function press(view: EditorView, key: 'Enter' | 'Backspace', shiftKey = false): boolean {
+function press(view: EditorView, key: 'Enter' | 'Backspace' | 'Delete', shiftKey = false): boolean {
   const event = new KeyboardEvent('keydown', {
     key,
     code: key,
-    keyCode: key === 'Enter' ? 13 : 8,
+    keyCode: key === 'Enter' ? 13 : key === 'Backspace' ? 8 : 46,
     shiftKey,
     bubbles: true,
     cancelable: true,
@@ -328,84 +328,69 @@ describe('A task line holding inline tokens: Enter and Backspace at the text sta
 });
 
 
-// Existing explicit hard-break continuations are not ordinary indented paragraphs.
-// Simulate explicit Markdown source edits for legacy compatibility; the keyboard no longer inserts these.
-const insertExplicitBreak = (view: EditorView, prefix: string) => {
+// Direct source insertion, not a special keyboard or presentation feature.
+const insertLiteralContinuation = (view: EditorView, prefix: string) => {
   view.dispatch(view.state.replaceSelection('\\\n' + prefix));
   ensureSyntaxTree(view.state, view.state.doc.length, 5000);
 };
-describe('List hard-break keyboard contract (diagnostic regression cases)', () => {
-  it('splits CSS-like text on the first line of an already multiline ordered item', () => {
-    const view = mount('2. .cm-editor .cm-task-completed,| .cm-editor span{color: var(--foreground-tertiary);\\\n   text-decoration-color: var(--foreground-tertiary);\\\n   } Change this decoration color to lighter shade');
-    insertExplicitBreak(view, '   ');
-    expect(shown(view)).toBe('2. .cm-editor .cm-task-completed,\\\n   | .cm-editor span{color: var(--foreground-tertiary);\\\n   text-decoration-color: var(--foreground-tertiary);\\\n   } Change this decoration color to lighter shade');
+
+describe('literal Markdown source uses ordinary editing and visible markers', () => {
+  const slash = String.fromCharCode(92);
+  it.each([
+    ['paragraph', 'one' + slash + '|\ntwo'],
+    ['list', '- one' + slash + '|\n  two'],
+    ['quote', '> one' + slash + '|\n> two'],
+    ['fenced code', '~~~\none' + slash + '|\ntwo\n~~~'],
+  ])('%s retains literal source on mounting', (_label, source) => {
+    const view = mount(source);
+    expect(view.state.doc.toString()).toBe(source.replace('|', ''));
+    expect(view.contentDOM.textContent).toContain(slash);
   });
 
   it.each([
-    ['before existing break', '- first|\\\n  second'],
-    ['after existing break', '- first\\|\n  second'],
-  ])('preserves ordinary Enter semantics at an existing visual end (%s)', (_name, source) => {
+    ['Backspace', 'one' + slash + '|\ntwo', 'one|\ntwo'],
+    ['Delete', 'one|' + slash + '\ntwo', 'one|\ntwo'],
+    ['Backspace', 'one' + slash + '\n|two', 'one' + slash + '|two'],
+  ] as const)('%s uses ordinary character or newline deletion (%s)', (key, before, after) => {
+    const view = mount(before);
+    expect(press(view, key)).toBe(true);
+    expect(shown(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
+  });
+
+  it.each([
+    ['paragraph', 'first' + slash + '\n|second'],
+    ['bullet', '- first' + slash + '\n  sec|ond'],
+    ['task', '- [x] first' + slash + '\n  sec|ond'],
+    ['ordered', '2. first' + slash + '\n   sec|ond\n3. next'],
+    ['quote', '> first' + slash + '\n> |second'],
+    ['nested', '- parent\n  - first' + slash + '\n    second|'],
+    ['fenced code', '~~~\nfirst' + slash + '\n|second\n~~~'],
+  ])('%s Enter and Shift+Enter share ordinary source editing', (_label, source) => {
     const view = mount(source);
     const plain = mount(source);
     press(view, 'Enter', true);
     press(plain, 'Enter');
     expect(shown(view)).toBe(shown(plain));
+    expect(view.state.doc.toString()).toContain(slash);
   });
 
-  it.each([
-    ['bullet', '- first\\\n  second|', '- first\\\n  second\n- |'],
-    ['star', '* first\\\n  second|', '* first\\\n  second\n* |'],
-    ['plus', '+ first\\\n  second|', '+ first\\\n  second\n+ |'],
-    ['ordered', '2. first\\\n   second|', '2. first\\\n   second\n3. |'],
-    ['task', '- [ ] first\\\n  second|', '- [ ] first\\\n  second\n- [ ] |'],
-    ['completed task', '- [x] first\\\n  second|', '- [x] first\\\n  second\n- [ ] |'],
-    ['nested', '- parent\n  - first\\\n    second|', '- parent\n  - first\\\n    second\n  - |'],
-    ['multiple breaks', '- first\\\n  second\\\n  third|', '- first\\\n  second\\\n  third\n- |'],
-    ['mid-line', '- first\\\n  sec|ond', '- first\\\n  sec\n- |ond'],
-  ])('Enter creates a sibling from a %s hard-break continuation', (_name, source, expected) => {
-    expect(enter(source)).toBe(expected);
-  });
-
-  it('Enter on an existing pending break replaces it with a sibling', () => {
-    const view = mount('- first|');
-    insertExplicitBreak(view, '  ');
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(shown(view)).toBe('- first\\\n  |');
-    press(view, 'Enter');
-    expect(shown(view)).toBe('- first\n- |');
+  it('preserves explicit literal input and its ordinary history', () => {
+    const view = mount('- first|second');
+    insertLiteralContinuation(view, '  ');
+    expect(shown(view)).toBe('- first' + slash + '\n  |second');
+    expect(view.contentDOM.textContent).toContain(slash);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe('- first|second');
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe('- first' + slash + '\n  |second');
   });
 });
 
-
-describe('List hard-break candidate edge cases', () => {
-  it.each([
-    ['unchecked task', '- [ ] first|', '- [ ] first\\\n  |', '- [ ] first\n- [ ] |'],
-    ['checked task', '- [x] first|', '- [x] first\\\n  |', '- [x] first\n- [ ] |'],
-    ['ordered task', '1. [ ] first|', '1. [ ] first\\\n   |', '1. [ ] first\n2. [ ] |'],
-  ])('Enter on a pending %s hard break starts an unchecked sibling', (_name, source, soft, next) => {
-    const view = mount(source);
-    insertExplicitBreak(view, soft.slice(soft.lastIndexOf('\n') + 1, -1));
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(shown(view)).toBe(soft);
-    press(view, 'Enter');
-    expect(shown(view)).toBe(next);
-  });
-
-  it('continues an ordered list and shifts the sequential tail', () => {
-    expect(enter('1. first\\\n   second|\n2. third')).toBe('1. first\\\n   second\n2. |\n3. third');
-  });
-
-  it('continues a list inside a standard quote', () => {
-    expect(enter('> - first\\\n>   second|')).toBe('> - first\\\n>   second\n> - |');
-  });
-
-  it('keeps an ordinary indented paragraph containing an escaped backslash on the generic path', () => {
-    expect(enter('- first\\\\\n  second|')).toBe('- first\\\\\n  second\n  |');
-  });
-});
-
-
-describe('Repeated hard breaks preserve marker-line geometry', () => {
+describe('Repeated literal source edits preserve marker-line geometry', () => {
   function assertMarkerGutter(view: EditorView, index: number) {
     const rows = Array.from(view.dom.querySelectorAll<HTMLElement>('.cm-line'));
     const marker = rows[index]!;
@@ -433,82 +418,22 @@ describe('Repeated hard breaks preserve marker-line geometry', () => {
 
   it('keeps marker geometry after repeated splits in the first and continuation lines without remounting', () => {
     const view = mount('1. First item\n2. .cm|-editor .cm-task-completed\n3. Next item');
-    insertExplicitBreak(view, '   ');
+    insertLiteralContinuation(view, '   ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('1. First item\n2. .cm\\\n   |-editor .cm-task-completed\n3. Next item');
     assertMarkerGutter(view, 1);
     view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head + '-edito'.length) });
-    insertExplicitBreak(view, '   ');
+    insertLiteralContinuation(view, '   ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('1. First item\n2. .cm\\\n   -edito\\\n   |r .cm-task-completed\n3. Next item');
     assertMarkerGutter(view, 1);
     view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head + 'r .cm-ta'.length) });
-    insertExplicitBreak(view, '   ');
+    insertLiteralContinuation(view, '   ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('1. First item\n2. .cm\\\n   -edito\\\n   r .cm-ta\\\n   |sk-completed\n3. Next item');
     assertMarkerGutter(view, 1);
     assertMarkerGutter(view, 5);
     view.dispatch({ selection: EditorSelection.cursor(0) });
     assertMarkerGutter(view, 1);
-  });
-});
-
-
-describe('Enter at the text start of a populated hard-break continuation', () => {
-  it.each([
-    ['paragraph', 'first\\\n|second', 'first\n|second'],
-    ['bullet', '- first\\\n  |second', '- first\n- |second'],
-    ['star', '* first\\\n  |second', '* first\n* |second'],
-    ['plus', '+ first\\\n  |second', '+ first\n+ |second'],
-    ['emoji', '🍒 first\\\n   |second', '🍒 first\n🍒 |second'],
-    ['ordered with tail', '1. first\\\n   |second\n2. third', '1. first\n2. |second\n3. third'],
-    ['unchecked task', '- [ ] first\\\n  |second', '- [ ] first\n- [ ] |second'],
-    ['completed task', '- [x] first\\\n  |second', '- [x] first\n- [ ] |second'],
-    ['ordered task', '2. [x] first\\\n   |second', '2. [x] first\n3. [ ] |second'],
-    ['nested list', '- parent\n  - first\\\n    |second', '- parent\n  - first\n  - |second'],
-    ['quoted list', '> - first\\\n>   |second', '> - first\n> - |second'],
-    ['standard quote', '> first\\\n> |second', '> first\n> |second'],
-    ['nested quote', '>> first\\\n>> |second', '>> first\n>> |second'],
-    ['multiple breaks', '- [ ] first\\\n  second\\\n  |third', '- [ ] first\\\n  second\n- [ ] |third'],
-    ['suffix whitespace', '- first\\\n  | second', '- first\n- | second'],
-  ])('%s consumes only the obsolete boundary', (_name, before, after) => {
-    const view = mount(before);
-    press(view, 'Enter');
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(shown(view)).toBe(after);
-    expect(view.contentDOM.textContent).not.toContain('\\');
-    expect(undo(view)).toBe(true);
-    expect(shown(view)).toBe(before);
-    expect(redo(view)).toBe(true);
-    expect(shown(view)).toBe(after);
-  });
-
-  it('converts a freshly split task into two siblings, with no orphan marker or empty line', () => {
-    const view = mount('- [x] first|second');
-    insertExplicitBreak(view, '  ');
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(shown(view)).toBe('- [x] first\\\n  |second');
-    press(view, 'Enter');
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(shown(view)).toBe('- [x] first\n- [ ] |second');
-    expect(view.contentDOM.textContent).not.toContain('\\');
-    expect(view.contentDOM.querySelectorAll('.cm-line')).toHaveLength(2);
-  });
-
-  it('does not consume an escaped backslash or a backslash in code', () => {
-    const escaped = mount('first\\\\\n|second');
-    press(escaped, 'Enter');
-    expect(escaped.state.doc.toString()).toContain('first\\\\');
-    const code = mount('~~~\nfirst\\\n|second\n~~~');
-    press(code, 'Enter');
-    expect(code.state.doc.toString()).toContain('first\\');
-  });
-
-  it('keeps a preceding valid hard break when splitting after some continuation text', () => {
-    const view = mount('- [ ] first\\\n  sec|ond');
-    press(view, 'Enter');
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(shown(view)).toBe('- [ ] first\\\n  sec\n- [ ] |ond');
-    expect(view.contentDOM.textContent).not.toContain('\\');
   });
 });

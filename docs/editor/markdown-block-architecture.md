@@ -1,5 +1,7 @@
 # Markdown block architecture — consolidation ledger
 
+**Later decision (2026-12-14):** This record preserves historical source and acceptance evidence. The [current Markdown structure and integrity contract](markdown-structure-and-integrity.md) supersedes its document hard-break compatibility, concealment, pending state, special spacing and editing rules; native parsing, literal source and independent table-cell transport remain. Do not revive the retired files or historical regression expectations.
+
 **Date:** 2026-12-10  
 **Branch:** testing/markdown-block-architecture  
 **Pinned main baseline:** e87ed639a11fe9b897df3e6311dfd8db14cc6286  

@@ -4,7 +4,6 @@ import type { ChangeDesc, EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from './standaloneMediaSource';
 import { lastOwnedListLine } from '../list/listLineOwnership';
-import { parsedHardBreakLine } from './parsedHardBreak';
 
 /** Stable facts for a parsed text/list unit. Physical lines are CM6
  * document lines, never wrapped visual rows. A boundary number refers
@@ -18,16 +17,15 @@ export interface SourceLineBoundaries {
 }
 
 /** Paragraph and Task containers describe Markdown grammar, not editor
- * ownership. Their children can carry stronger constraints: explicit
- * hard breaks, multiline inline syntax, or nested structural nodes.
- * Preserve any other spanning child conservatively, including unknown
+ * ownership. Their children can carry stronger constraints: multiline
+ * inline syntax or nested structural nodes. Preserve spanning children
+ * conservatively, including unknown
  * extension nodes, so a block operation cannot cut that construct.
  */
 export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): SourceLineBoundaries {
   const joinedAfter = new Set<number>();
   const protectedSpans: { name: string; from: number; to: number }[] = [];
   const standaloneMedia = new Map<number, 'Embed' | 'Image'>();
-  const last = state.doc.lineAt(owner.to - 1).number;
 
   function visit(node: SyntaxNode): void {
     if (node.from >= node.to) return;
@@ -41,10 +39,8 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
     }
     const first = state.doc.lineAt(node.from).number;
     const end = state.doc.lineAt(node.to - 1).number;
-    const hardBreak = parsedHardBreakLine(state, node);
-    if (hardBreak !== null && hardBreak < last) joinedAfter.add(hardBreak);
     for (let n = first; n < end; n++) joinedAfter.add(n);
-    if (end > first || (hardBreak !== null && hardBreak < last)) {
+    if (end > first) {
       protectedSpans.push({ name: node.name, from: node.from, to: node.to });
     }
     if ((node.name === 'Embed' || node.name === 'Image') && isStandaloneEmbed(state, node)) {
@@ -58,7 +54,7 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
 
 /** Compare existing text joins using the same facts as the canonical
  * partition. A surviving paragraph name is insufficient if a multiline
- * token or explicit break disappeared. Literal-code dedent can still
+ * token disappeared. Literal-code dedent can still
  * expose new inline syntax. */
 export function preservesProtectedTextJoins(before: EditorState, after: EditorState, mapping: ChangeDesc): boolean {
   const collect = (state: EditorState) => {

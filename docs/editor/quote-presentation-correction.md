@@ -1,5 +1,7 @@
 # Quote presentation correction — unverified candidate
 
+**Later decision (2026-12-14):** This record preserves historical source and acceptance evidence. The [current Markdown structure and integrity contract](markdown-structure-and-integrity.md) supersedes its document hard-break compatibility, concealment, pending state, special spacing and editing rules; native parsing, literal source and independent table-cell transport remain. Do not revive the retired files or historical regression expectations.
+
 Base: `ac9f9d2444c80d2b519c3f2ab6b75b15087a7b0d`. Scope: editor presentation only, no release or main promotion.
 
 Owner report: a quote must not visually activate on a lone `>` or `"` before the separator space; the empty/first-character caret and text origins jump before subsequent characters settle. The 20px visual marker slot and 8px gap stay fixed. Earlier attempted quote changes are not separately identifiable in the published base; no speculative revert of accepted typography, code, embed or other work.

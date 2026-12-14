@@ -303,11 +303,11 @@ describe('renderMarkdownBlocks — images and resolvers', () => {
   });
 });
 
-describe('renderMarkdownBlocks — backslash hard break (the editor\'s Shift+Enter)', () => {
-  it('splits the paragraph at the break and drops the backslash marker', () => {
+describe('renderMarkdownBlocks — literal backslash source', () => {
+  it('preserves the backslash on the first physical line', () => {
     const lines = [...renderBlocks('one\\\ntwo').querySelectorAll('.markdown-blocks__line')];
 
-    expect(lines.map((line) => line.textContent)).toEqual(['one', 'two']);
+    expect(lines.map((line) => line.textContent)).toEqual(['one' + String.fromCharCode(92), 'two']);
   });
 
   it('does the same inside a list item and a quote', () => {
@@ -315,7 +315,7 @@ describe('renderMarkdownBlocks — backslash hard break (the editor\'s Shift+Ent
     const quote = renderBlocks('> one\\\n> two');
 
     for (const root of [list, quote]) {
-      expect([...root.querySelectorAll('.markdown-blocks__line')].map((line) => line.textContent)).toEqual(['one', 'two']);
+      expect([...root.querySelectorAll('.markdown-blocks__line')].map((line) => line.textContent)).toEqual(['one' + String.fromCharCode(92), 'two']);
     }
   });
 

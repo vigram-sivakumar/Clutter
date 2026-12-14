@@ -2,7 +2,6 @@ import { insertNewlineAndIndent } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Prec, type Extension, type StateCommand } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
-import { continueHardBreak, deleteAroundHardBreakBackward, deleteAroundHardBreakForward } from './hardBreakEditingCommands';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
@@ -36,7 +35,6 @@ const insertEditableStructuralBoundaryLine: StateCommand = ({ state, dispatch })
 };
 
 export const markdownEnterCommand: StateCommand = (target) =>
-  continueHardBreak(target) ||
   insertEditableStructuralBoundaryLine(target) ||
   exitEmptyBlockquoteContinuation(target) ||
   continueEmojiListItem(target) ||
@@ -59,7 +57,7 @@ export function markdownEnterKeymap(): Extension {
     keymap.of([
       { key: 'Enter', run: markdownEnterCommand },
       // Shift+Enter is ordinary Enter, including the default newline fallback.
-      // Existing imported hard breaks remain editable; this key never creates one.
+      // Backslashes and trailing spaces are ordinary editable source.
       {
         key: 'Shift-Enter',
         // CM6 normally filters composition keydowns before running keymaps.
@@ -70,7 +68,6 @@ export function markdownEnterKeymap(): Extension {
       {
         key: 'Backspace',
         run: (target) =>
-          deleteAroundHardBreakBackward(target) ||
           deleteCharInSameLineChain(target) ||
           deleteBulletMarkerSeparator(target) ||
           deleteCompleteListItemSelection(target) ||
@@ -78,9 +75,7 @@ export function markdownEnterKeymap(): Extension {
       },
       {
         key: 'Delete',
-        run: (target) =>
-          deleteAroundHardBreakForward(target) ||
-          deleteCompleteListItemSelection(target),
+        run: deleteCompleteListItemSelection,
       },
       {
         key: 'Space',

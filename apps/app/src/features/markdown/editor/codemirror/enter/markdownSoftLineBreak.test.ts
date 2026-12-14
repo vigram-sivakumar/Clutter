@@ -87,7 +87,7 @@ describe('Shift+Enter uses ordinary Enter, never inserts a hard-break marker', (
   });
 });
 
-describe('Shift+Enter where a hard break cannot live behaves exactly like Enter', () => {
+describe('Shift+Enter shares Enter in other editable contexts', () => {
   it.each([
     ['a heading', '# Title|'],
     ['fenced code', '```\ncode|\n```'],
@@ -108,7 +108,7 @@ describe('Shift+Enter where a hard break cannot live behaves exactly like Enter'
   });
 });
 
-describe('Enter itself is unchanged, and spacing differs only across the hard break', () => {
+describe('Enter and ordinary spacing retain literal source', () => {
   it('Enter still starts a new block with normal spacing', () => {
     const view = mount('Hello|');
     enter(view);
@@ -120,12 +120,16 @@ describe('Enter itself is unchanged, and spacing differs only across the hard br
     expect(heights(mount('one\ntwo|'))).toEqual([SEPARATOR.normal]);
   });
 
-  it('two-space hard breaks also join with no gap', () => {
-    expect(heights(mount('one  \ntwo|'))).toEqual([]);
+  it('two trailing spaces remain source with ordinary paragraph spacing', () => {
+    const view = mount('one  \ntwo|');
+    expect(view.state.doc.toString()).toBe('one  \ntwo');
+    expect(heights(view)).toEqual([SEPARATOR.normal]);
   });
 
-  it('a break inside a quote has no gap', () => {
-    expect(heights(mount('> one\\\n> two|'))).toEqual([]);
+  it('literal backslash inside a quote uses ordinary quote spacing', () => {
+    const view = mount('> one\\\n> two|');
+    expect(view.state.doc.toString()).toBe('> one\\\n> two');
+    expect(heights(view)).toEqual([SEPARATOR.tight]);
   });
 
   it('a trailing backslash at the end of a block is just text: normal gaps stay', () => {

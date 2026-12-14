@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 function code(path: string): string {
@@ -8,7 +8,7 @@ function code(path: string): string {
 
 describe('document block ownership layering', () => {
   it('keeps source partition and boundary facts independent of selection, rendering and mutation', () => {
-    for (const name of ['structuralBlockPolicy', 'structuralGapReconciliation', 'sourceBlockPartition', 'sourceLineBoundaries', 'parsedHardBreak', 'listMarkerSource', 'standaloneMediaSource', 'logicalBlockSequence', 'blockInsertionBoundaries']) {
+    for (const name of ['structuralBlockPolicy', 'structuralGapReconciliation', 'sourceBlockPartition', 'sourceLineBoundaries', 'listMarkerSource', 'standaloneMediaSource', 'logicalBlockSequence', 'blockInsertionBoundaries']) {
       expect(code('./' + name + '.ts')).not.toMatch(/@codemirror\/view|EditorSelection|StateField|StateEffect|semanticBlockSelection|listMarkerDecoration|embedBlockBoundaries|\.dispatch\(/);
     }
     expect(code('../list/listLineOwnership.ts')).toContain('blockOwnership/listMarkerSource');
@@ -78,13 +78,10 @@ describe('document block ownership layering', () => {
 
   it('keeps extracted keyboard and source responsibilities at their actual owners', () => {
     const keymap = code('../enter/markdownEnterKeymap.ts');
-    const hardBreak = code('../highlight/hardBreakMarkerDecoration.ts');
     const listMarker = code('../list/listMarkerDecoration.ts');
     expect(keymap).not.toMatch(/^export \{[^\n]+\} from /m);
-    expect(hardBreak).not.toMatch(/^export \{[^\n]+\} from /m);
     expect(listMarker).not.toMatch(/^export \{[^\n]+\} from /m);
     expect(keymap).toContain("from './markdownListDeletionCommands'");
-    expect(hardBreak).toContain('hardBreakEditingCommands');
     expect(listMarker).toContain('blockOwnership/listMarkerSource');
   });
 
@@ -236,14 +233,14 @@ describe('document block ownership layering', () => {
       expect(keymap).not.toContain('const ' + command + ':');
     }
     const enter = keymap.slice(keymap.indexOf('export const markdownEnterCommand:'), keymap.indexOf('export function markdownEnterKeymap('));
-    const chain = ['continueHardBreak', 'insertEditableStructuralBoundaryLine', 'exitEmptyBlockquoteContinuation',
+    const chain = ['insertEditableStructuralBoundaryLine', 'exitEmptyBlockquoteContinuation',
       'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel',
       'continueMarkupPreservingStructure', 'exitEmptyIndentContinuation'];
     expect(chain.map(name => enter.indexOf(name + '(target)'))).toEqual(
       chain.map(name => enter.indexOf(name + '(target)')).filter(index => index >= 0).sort((a, b) => a - b));
     const backspace = keymap.slice(keymap.indexOf("key: 'Backspace'"), keymap.indexOf("key: 'Delete'"));
-    const deletion = ['deleteAroundHardBreakBackward', 'deleteCharInSameLineChain', 'deleteBulletMarkerSeparator',
+    const deletion = ['deleteCharInSameLineChain', 'deleteBulletMarkerSeparator',
       'deleteCompleteListItemSelection', 'deleteMarkupBackwardOnMarkerLines'];
     expect(deletion.map(name => backspace.indexOf(name + '(target)'))).toEqual(
       deletion.map(name => backspace.indexOf(name + '(target)')).filter(index => index >= 0).sort((a, b) => a - b));
@@ -287,24 +284,16 @@ describe('document block ownership layering', () => {
     expect(code('../list/listMarkerDecoration.ts')).toContain('getListMarkRange(');
   });
 
-  it('separates hard-break context and editing from decoration without changing filter ownership', () => {
-    const context = code('../enter/hardBreakEditingContext.ts');
-    const commands = code('../enter/hardBreakEditingCommands.ts');
-    const decoration = code('../highlight/hardBreakMarkerDecoration.ts');
-    expect(context).toContain('parsedHardBreakEndingLine');
-    expect(context).not.toMatch(/@codemirror\/view|\.dispatch\(|transactionFilter/);
-    expect(code('./sourceBlockPartition.ts') + code('./parsedHardBreak.ts')).not.toMatch(/hardBreakEditingContext|isPendingBreak/);
-    expect(commands).toContain("from './hardBreakEditingContext'");
-    expect(commands).toContain('export const continueHardBreak');
-    expect(commands).toContain('export const keepBackslashLast');
-    expect(decoration).toContain('return [plugin, keepBackslashLast]');
-    expect(decoration).toContain('EditorView.atomicRanges');
-    expect(decoration).not.toContain('transactionFilter.of');
-    for (const path of ['../enter/markdownEnterKeymap.ts', '../enter/markdownListContinuationCommands.ts', '../enter/hardBreakEditingCommands.ts',
-      '../highlight/separatorScope.ts', '../highlight/blockSeparatorDecoration.ts', '../list/listLineDecoration.ts']) {
-      expect(code(path)).not.toContain('hardBreakMarkerDecoration');
+  it('does not retain retired document line-break implementations or registrations', () => {
+    for (const path of ['../enter/hardBreakEditingContext.ts', '../enter/hardBreakEditingCommands.ts',
+      '../highlight/hardBreakMarkerDecoration.ts', './parsedHardBreak.ts']) {
+      expect(existsSync(new URL(path, import.meta.url))).toBe(false);
     }
-    expect(code('../enter/markdownEnterKeymap.ts')).toContain("from './hardBreakEditingCommands'");
+    for (const path of ['../enter/markdownEnterKeymap.ts', '../buildDocumentRenderingExtensions.ts',
+      '../highlight/separatorScope.ts', '../highlight/blockSeparatorDecoration.ts',
+      '../list/listLineDecoration.ts', './sourceLineBoundaries.ts', '../../../render/inlineSpan.ts']) {
+      expect(code(path)).not.toMatch(/hardBreakEditingContext|hardBreakEditingCommands|hardBreakMarkerDecoration|parsedHardBreak|isPendingBreak|pendingBreakLineNumber|continueHardBreak|deleteAroundHardBreak|keepBackslashLast/);
+    }
     expect(code('../list/orderedListRenumbering.ts')).toContain('export function nextOrderedMarker(');
     expect(code('../enter/markdownListContinuationCommands.ts')).not.toContain('function nextOrderedMarker(');
   });
