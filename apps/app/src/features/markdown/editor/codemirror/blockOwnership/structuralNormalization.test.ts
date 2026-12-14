@@ -145,9 +145,16 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       // Isolated root headings cannot become indented code on Tab.
       // Many refused targets exercise the retry loop without relying on
       // an unapproved change to its refusal ordering.
-      const headings = Array.from({ length: count }, (_, i) => '# Heading ' + i).join('\n\n');
-      fixtures.push({ name: 'refused-batch-' + count, doc: headings, expected: headings,
-        selection: EditorSelection.single(0, headings.length) });
+      const headings = Array.from({ length: count }, (_, i) => '# Heading ' + i);
+      const ranges = [];
+      let offset = 0;
+      for (const heading of headings) {
+        ranges.push(EditorSelection.range(offset, offset + heading.length));
+        offset += heading.length + 2;
+      }
+      const headingDoc = headings.join('\n\n');
+      fixtures.push({ name: 'refused-batch-' + count, doc: headingDoc, expected: headingDoc,
+        selection: EditorSelection.create(ranges) });
     }
     fixtures.push({ name: 'wide-ordered-retry', doc: '99999. A\n2. B',
       expected: '99999. A\n        1. B', selection: EditorSelection.cursor(9) });
@@ -162,7 +169,8 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
         // One warmup plus three measured fresh states; parsing the
         // initial revision is outside the measured command interval.
         for (let sample = 0; sample < 4; sample++) {
-          const old = nativeReductionState(fixture.doc, fixture.selection.main.head)
+          const old = nativeReductionState(fixture.doc, fixture.selection.main.head,
+            EditorState.allowMultipleSelections.of(true))
             .update({ selection: fixture.selection, filter: false }).state;
           expect(ensureSyntaxTree(old, old.doc.length, 5000)).not.toBeNull();
           let after = old;
