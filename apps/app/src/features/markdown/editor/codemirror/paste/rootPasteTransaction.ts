@@ -4,7 +4,9 @@ import { EditorView } from '@codemirror/view';
 import { syntaxTree, ensureSyntaxTree } from '@codemirror/language';
 import { isAtxHeadingNode, isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
+import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { matchesBlockIdentity } from '../blockOwnership/logicalBlockSequence';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
@@ -45,18 +47,23 @@ export interface RootPastePlan {
   readonly insertedMedia?: ReadonlySet<string>;
 }
 
-/** A root empty formatted leaf is eligible only if its actual parsed
+/** An independently owned empty formatted leaf is eligible only if its actual parsed
  * marker spans account for every non-whitespace byte. Do not infer
  * empty source from a visually empty widget or strip a marker-looking
  * string in literal code. Descendants and multiline owners are excluded.
  */
-function emptyFormattedRoot(state: EditorState, at: RootPastePlan['at']): SemanticBlockRange | null {
+function emptyFormattedScope(state: EditorState, at: RootPastePlan['at']): SourceBlockScope | null {
   if (state.readOnly || state.selection.ranges.length !== 1 || inSemanticBlockMode(state) ||
       at.from !== at.to || !state.selection.main.empty || state.selection.main.head !== at.from) return null;
   const line = state.doc.lineAt(at.from);
   if (!line.text.trim() || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const unit = sourceBoundaryRoles(state)?.selectable.find(block => block.from === line.from && block.to === line.to);
-  if (!unit || intersectsSemanticFold(state, unit.from, unit.to) ||
+  // Keep the established root path available when unrelated nested
+  // ownership is ambiguous. A nested address requires exact scope.
+  const root = sourceBoundaryRoles(state)?.selectable.find(block => block.from === line.from && block.to === line.to);
+  const scope = root ? { range: root, parent: null } : sourceScopeAt(state, line.from);
+  const unit = scope?.range;
+  if (!unit || unit.from !== line.from || unit.to !== line.to ||
+      intersectsSemanticFold(state, unit.from, unit.to) ||
       !(unit.kind === 'ListItem' || unit.kind === 'Blockquote' || isAtxHeadingNode(unit.kind))) return null;
   const marks: { from: number; to: number; name: string }[] = [];
   syntaxTree(state).iterate({ from: unit.from, to: unit.to, enter(node) {
@@ -75,20 +82,93 @@ function emptyFormattedRoot(state: EditorState, at: RootPastePlan['at']): Semant
     if (mark.from < cursor || state.sliceDoc(cursor, mark.from).trim()) return null;
     cursor = mark.to;
   }
-  return state.sliceDoc(cursor, unit.to).trim() ? null : unit;
+  return state.sliceDoc(cursor, unit.to).trim() ? null : scope;
+}
+
+/** Destination indentation is taken from the actual empty child,
+ * not guessed from preceding text or the clipboard's provenance.
+ * For now admit standalone list subtrees and single-line quote or
+ * heading leaves. Other incoming roots can need different container
+ * content columns; do not turn a literal code prefix into extra code.
+ * Tabs are safe to carry only across a complete Markdown tab stop.
+ */
+function planNestedFormattedPaste(state: EditorState, destination: SourceBlockScope,
+  payload: EditorState): Transaction | null {
+  const parent = destination.parent;
+  if (!parent || parent.range.kind !== 'ListItem') return null;
+  const empty = destination.range;
+  const before = sourceBlockScopes(state), incoming = sourceBlockScopes(payload);
+  if (!before || !incoming?.length) return null;
+  const prefix = /^[ \t]*/.exec(state.doc.lineAt(empty.from).text)![0];
+  if (!/^ +$/.test(prefix)) return null;
+  if (incoming.some(scope => !scope.parent && !(scope.range.kind === 'ListItem' ||
+      ((scope.range.kind === 'Blockquote' || isHeadingNode(scope.range.kind)) &&
+       payload.doc.lineAt(scope.range.from).number === payload.doc.lineAt(scope.range.to).number)))) return null;
+
+  const prefixes = [];
+  for (let n = 1; n <= payload.doc.lines; n++) {
+    const line = payload.doc.line(n);
+    if (!line.length) continue;
+    if (prefix.length % MARKDOWN_INDENT_COLUMNS !== 0 && /^[ \t]*\t/.test(line.text)) return null;
+    prefixes.push({ from: line.from, insert: prefix });
+  }
+  const adapted = payload.changes(prefixes);
+  const insert = adapted.apply(payload.doc).toString();
+  const raw = state.changes({ from: empty.from, to: empty.to, insert });
+
+  // Use the existing filtered root writer, then require exactly the
+  // proposed bytes plus the existing numbering owner's admitted edits.
+  // Nested gap repair beyond that plan is not yet supported here.
+  const tr = planRootPaste(state, { at: empty, insert, block: false });
+  if (!tr || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
+  const digits = state.update({ changes: raw, filter: false }).state.changes(
+    planStructuralOrderedListNormalization(state, raw));
+  if (!digits.apply(raw.apply(state.doc)).eq(tr.newDoc)) return null;
+  const actual = sourceBlockScopes(tr.state);
+  if (!actual) return null;
+  const mapping = raw.compose(digits);
+  const ancestorStarts = new Set<number>();
+  for (let scope: SourceBlockScope | null = parent; scope; scope = scope.parent) ancestorStarts.add(scope.range.from);
+  const oldStart = (scope: SourceBlockScope) => digits.mapPos(
+    raw.mapPos(scope.range.from, ancestorStarts.has(scope.range.from) ? -1 : 1), -1);
+  const expected = before.filter(scope => scope.range !== empty).map(scope => ({
+    from: oldStart(scope),
+    to: mapping.mapPos(scope.range.to, ancestorStarts.has(scope.range.from) || scope.range.from === scope.range.to ? 1 : -1),
+    kind: scope.range.kind,
+    parentFrom: scope.parent ? oldStart(scope.parent) : null,
+  }));
+  const insertedAt = (pos: number, assoc: -1 | 1) =>
+    digits.mapPos(empty.from + adapted.mapPos(pos, assoc), assoc);
+  for (const scope of incoming) expected.push({
+    from: insertedAt(scope.range.from, -1), to: insertedAt(scope.range.to, 1),
+    kind: scope.range.kind,
+    parentFrom: scope.parent ? insertedAt(scope.parent.range.from, -1) : oldStart(parent),
+  });
+  expected.sort((a, b) => a.from - b.from);
+  if (expected.length !== actual.length || actual.some((scope, i) => {
+    const member = expected[i]!;
+    return scope.range.from !== member.from || scope.range.to !== member.to ||
+      scope.range.kind !== member.kind || (scope.parent?.range.from ?? null) !== member.parentFrom;
+  })) return null;
+  // The actual root-only paste selection cannot claim the containing
+  // parent. Keep the native landing until nested selection is enabled.
+  if (inSemanticBlockMode(tr.state) || !tr.newSelection.main.empty ||
+      tr.newSelection.main.head !== insertedAt(payload.doc.length, 1)) return null;
+  return tr;
 }
 
 /** A narrow extension of the existing root paste transaction. Undefined
  * means ordinary paste still owns the input; null means the structural
  * replacement was applicable but refused, never fall through to a
  * second writer. Only complete recognized formatted payloads participate
- * at this checkpoint; literal code, grids, files and nested destinations
- * keep their existing routes. The original caret remains native.
+ * at this checkpoint; literal code, grids and files keep their
+ * existing routes. Actual nested list children share this entrypoint.
  */
 export function planEmptyFormattedPaste(state: EditorState, at: RootPastePlan['at'],
   source: string | (() => string)): Transaction | null | undefined {
-  const empty = emptyFormattedRoot(state, at);
-  if (!empty) return undefined;
+  const destination = emptyFormattedScope(state, at);
+  if (!destination) return undefined;
+  const empty = destination.range;
   // Native conversion can be deferred until the destination is
   // eligible, rather than doing it twice for every ordinary paste.
   const insert = typeof source === 'string' ? source : source();
@@ -98,6 +178,7 @@ export function planEmptyFormattedPaste(state: EditorState, at: RootPastePlan['a
   if (!payload || !incoming?.length) return undefined;
   const first = incoming[0]!;
   if (!(first.kind === 'ListItem' || first.kind === 'Blockquote' || isHeadingNode(first.kind))) return undefined;
+  if (destination.parent) return planNestedFormattedPaste(state, destination, payload);
   // Use the same insertion normalization, filter order and history as
   // the existing rich/native structural producers. No alternate write.
   const tr = planRootPaste(state, { at: empty, insert, block: false });

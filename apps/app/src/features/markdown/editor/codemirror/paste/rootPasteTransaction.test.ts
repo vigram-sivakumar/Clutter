@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { history, undo, undoDepth } from '@codemirror/commands';
+import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { planRootPaste, insertRichMarkdown, planEmptyFormattedPaste } from './rootPasteTransaction';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
@@ -86,6 +86,44 @@ describe('empty formatted root paste', () => {
       const old = state(doc, doc.indexOf('\n') >= 0 ? doc.indexOf('\n') : doc.length);
       expect(planEmptyFormattedPaste(old, old.selection.main, '- Apple')).toBeUndefined();
     });
+  it.each([
+    ['- Parent\n    - \n    - Second\n- Outside', '- Apple',
+      '- Parent\n    - Apple\n    - Second\n- Outside'],
+    ['- Parent\n    - ', '- Apple\n    - Child\n- Orange',
+      '- Parent\n    - Apple\n        - Child\n    - Orange'],
+    ['- Parent\n  - ', '- Apple\n  - Child',
+      '- Parent\n  - Apple\n    - Child'],
+  ])('adapts incoming list source to the actual empty nested destination: %s', (doc, payload, expected) => {
+    const at = doc.indexOf('- ', doc.indexOf('\n')) + 2;
+    const old = state(doc, at);
+    const tr = planEmptyFormattedPaste(old, old.selection.main, payload);
+    expect(tr?.newDoc.toString()).toBe(expected);
+    expect(undoDepth(tr!.state)).toBe(1);
+    expect(tr!.newSelection.main.empty).toBe(true);
+    const view = new EditorView({ parent: document.body, state: old });
+    views.push(view);
+    view.dispatch(tr!);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(old.selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+  it('refuses a nested replacement if a filtered edit changes an unrelated sibling', () => {
+    const doc = '- Parent\n    - \n    - Second';
+    const old = state(doc, doc.indexOf('- ', doc.indexOf('\n')) + 2).update({
+      effects: StateEffect.appendConfig.of(EditorState.transactionFilter.of(tr =>
+        tr.isUserEvent('input.paste') ? [tr, { changes: { from: tr.newDoc.length, insert: '!' }, sequential: true }] : tr)),
+    }).state;
+    expect(planEmptyFormattedPaste(old, old.selection.main, '- Apple')).toBeNull();
+    expect(old.doc.toString()).toBe(doc);
+    expect(undoDepth(old)).toBe(0);
+  });
+  it('refuses ambiguous literal-code roots and misaligned literal tabs in nested transport', () => {
+    const old = state('- Parent\n  - ');
+    expect(planEmptyFormattedPaste(old, old.selection.main, '- Apple\n\n# Heading\n\n    literal')).toBeNull();
+    expect(planEmptyFormattedPaste(old, old.selection.main, '- Apple\n\t- Child')).toBeNull();
+  });
   it('keeps inline text with the native paste owner', () => {
     const old = state('- ');
     expect(planEmptyFormattedPaste(old, old.selection.main, 'Apple')).toBeUndefined();
