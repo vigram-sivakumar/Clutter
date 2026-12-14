@@ -3732,6 +3732,41 @@ describe('semantic inline command ownership', () => {
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(undoDepth(view.state)).toBe(depth);
     });
+  it('dedents a selected quote through the shared source proof and restores the exact selection through native history', () => {
+    const original = '  > Quote';
+    const view = mount(original);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const before = view.state.selection;
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> Quote');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Blockquote']);
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.selection.main.to).toBe(view.state.doc.length);
+    const after = view.state.selection;
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> Quote');
+    expect(view.state.selection.eq(after)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('does not publish a semantic indent when an additional filter rewrites selected source', () => {
+    const view = mount('  First');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorState.transactionFilter.of(tr =>
+      tr.isUserEvent('delete.dedent.markdown.block')
+        ? [tr, { changes: { from: 0, to: tr.newDoc.length, insert: 'Other' }, sequential: true }]
+        : tr)) });
+    const selection = view.state.selection, depth = undoDepth(view.state);
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('  First');
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
   it('admits same-kind dedent and refuses indentation that changes the root block kind', () => {
     const view = mount('  First\n\nSecond');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);

@@ -243,6 +243,11 @@ describe('document block ownership layering', () => {
   it('has one explicit Markdown indentation keymap and no root auto-reindent adapter', () => {
     expect(code('../indent/markdownIndentKeymap.ts')).not.toMatch(/markdownReindentSelection|indentSelection\b|\.reindent/);
     expect(code('../indent/markdownIndentAdmission.ts')).not.toContain('automatic =');
+    const indent = code('../indent/markdownIndentKeymap.ts');
+    expect(indent).not.toContain('createSelectedTextBlockTransaction');
+    expect(indent).toContain('selectionAfterIndentation(state, tr.state, tr.changes)');
+    expect(indent).toContain('planIndentationStructuralRepair(state, changeSet)');
+    expect(code('./structuralNormalization.ts')).toContain('planIndentationStructuralRepair(old, planned)');
     expect(code('../createEditorView.ts')).toContain('...editorRootDefaultKeymap');
     expect(code('../editorDefaultKeymap.ts')).toContain('binding.run !== indentSelection');
   });

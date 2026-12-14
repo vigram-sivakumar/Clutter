@@ -401,8 +401,15 @@ export function semanticBlockSelection(editable = true): Extension {
       // Semantic operations already run through the normalizers above.
       // Capture exact final intent in the same isolated native history
       // event; the operation planner still validates the resulting source.
+      // Explicit indentation differs from in-place block formatting:
+      // its producer proves the final reparented source and exact
+      // selection, then verifies this same isolated history handoff.
+      const blockIndent = (tr.isUserEvent('input.indent.markdown.block') ||
+        tr.isUserEvent('delete.dedent.markdown.block')) && tr.selection !== undefined &&
+        tr.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value === true) &&
+        inSemanticBlockMode(tr.state);
       if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
-          (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock') || bottomAppend)) {
+          (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock') || bottomAppend || blockIndent)) {
         const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
         return [tr, { effects: semanticSelectionTransition.of({
           before: tr.startState.selection, after,

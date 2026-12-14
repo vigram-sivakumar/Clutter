@@ -13,6 +13,7 @@ import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierar
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
+import { selectionAfterIndentation } from '../indent/markdownIndentAdmission';
 import { sourceBlockScopes, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { provesNestedLogicalSequence } from '../blockOwnership/logicalBlockSequence';
 import { orderedListStructuralNormalization, planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
@@ -266,6 +267,30 @@ describe('final bounded semantic transaction', () => {
     expect(undoDepth(tr!.state)).toBe(1);
     if (operation === 'duplicate') expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.newDoc.sliceString(unit.from, unit.to)))
       .toEqual(['- Parent\n    - Child']);
+  });
+});
+
+describe('indentation source-scope selection handoff', () => {
+  it('maps the exact independently selected item under its new parent and back without adding the parent', () => {
+    const old = parsed('- Parent\n- Child\n- Outside');
+    const selection = semanticBlockSpan(old, old.doc.line(2).from, old.doc.line(2).from, 'hierarchical')!;
+    const changes = old.changes({ from: old.doc.line(2).from, insert: '    ' });
+    const next = parsed(changes.apply(old.doc).toString());
+    const mapped = selectionAfterIndentation(old, next, changes, selection, 'hierarchical')!;
+    expect(mapped).not.toBeNull();
+    expect(selectedSemanticBlocks(next, mapped, 'hierarchical')?.map(unit => next.sliceDoc(unit.from, unit.to)))
+      .toEqual(['    - Child']);
+    expect(selectionAfterIndentation(old, next, changes, selection)).toBeNull();
+    const reverse = next.changes({ from: next.doc.line(2).from, to: next.doc.line(2).from + 4 });
+    expect(selectionAfterIndentation(next, old, reverse, mapped, 'hierarchical')?.eq(selection)).toBe(true);
+  });
+
+  it('refuses a mapped child if an unselected sibling has become part of its owned extent', () => {
+    const old = parsed('- Parent\n- Child\n- Outside');
+    const selection = semanticBlockSpan(old, old.doc.line(2).from, old.doc.line(2).from, 'hierarchical')!;
+    const changes = old.changes({ from: old.doc.line(3).from, insert: '    ' });
+    const next = parsed(changes.apply(old.doc).toString());
+    expect(selectionAfterIndentation(old, next, changes, selection, 'hierarchical')).toBeNull();
   });
 });
 

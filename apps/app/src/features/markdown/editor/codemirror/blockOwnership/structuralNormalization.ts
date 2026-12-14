@@ -37,6 +37,14 @@ export function admittedIndentationStructuralRepair(old: EditorState, planned: C
   { transition: ChangeSet | undefined; normalization: ChangeSet } | null {
   const equal = (a: ChangeSet, b: ChangeSet) => JSON.stringify(a.toJSON()) === JSON.stringify(b.toJSON());
   if (equal(planned, actual)) return { transition: undefined, normalization: ChangeSet.empty(planned.newLength) };
+  const repair = planIndentationStructuralRepair(old, planned);
+  return repair && equal(repair.changes, actual) ? repair : null;
+}
+
+/** Explicit semantic indentation needs final coordinates before
+ * publishing selection intent. Reuse exactly the same transition/gap
+ * composition as the ordinary indentation readback proof. */
+export function planIndentationStructuralRepair(old: EditorState, planned: ChangeSet) {
   const provisional = old.update({ changes: planned, filter: false }).state;
   const transition = planStructuralTypeTransition(old, planned, provisional, { inferIndentedCode: false });
   if (transition === null) return null;
@@ -44,8 +52,7 @@ export function admittedIndentationStructuralRepair(old: EditorState, planned: C
   const repaired = transition && !transition.empty
     ? provisional.update({ changes: transition, filter: false }).state : provisional;
   const normalized = planStructuralNormalization(repaired, composed);
-  return equal(composed.compose(normalized), actual)
-    ? { transition, normalization: normalized } : null;
+  return { transition, normalization: normalized, changes: composed.compose(normalized) };
 }
 
 /** Explicit insertion producers need final positions before constructing

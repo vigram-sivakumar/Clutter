@@ -7,21 +7,21 @@ import {
   type StateCommand,
 } from '@codemirror/state';
 import { ensureSyntaxTree } from '@codemirror/language';
+import { isolateHistory } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
 
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
 import { isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
-import { admittedIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
+import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { admitsTarget, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees,
+import { admitsTarget, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
   type IndentEdit, type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
@@ -237,7 +237,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
   };
 }
 
-const INDENT_SEMANTIC_KINDS = ['Paragraph', 'ListItem'];
+const INDENT_SEMANTIC_KINDS = ['Paragraph', 'ListItem', 'Blockquote'];
 
 /** Both explicit directions commit through the same final source proof.
  * Native Enter/Backspace and paste keep their existing admission owners. */
@@ -248,8 +248,23 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
   const changeSet = state.changes(allChanges);
   const userEvent = direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';
-  const tr = inSemanticBlockMode(state)
-    ? createSelectedTextBlockTransaction(state, allChanges, userEvent + '.block', INDENT_SEMANTIC_KINDS)
+  const semantic = inSemanticBlockMode(state);
+  // Unlike in-place formatting, indentation may change the selected
+  // units' enclosing owner. Plan exact structural repairs first and
+  // retain selection only when the shared source projection proves it.
+  const repairPlan = semantic ? planIndentationStructuralRepair(state, changeSet) : null;
+  if (semantic && !repairPlan) return;
+  const finalChanges = repairPlan?.changes ?? changeSet;
+  const preview = semantic ? createMarkdownProofState(state, finalChanges) : null;
+  const selection = preview ? selectionAfterIndentation(state, preview, finalChanges) : null;
+  if (semantic && (!selection || !preview ||
+      !targets.every(target => admitsTarget(target, preview, finalChanges, direction)) ||
+      !preservesAffectedSource(state, preview, finalChanges, changeSet, targets, direction) ||
+      !preservesIndentedSubtrees(state, preview, finalChanges, subtrees))) return;
+  const tr = semantic
+    ? state.update({ changes: finalChanges, selection: selection!,
+      effects: setSemanticBlockMode.of(true), annotations: isolateHistory.of('full'),
+      userEvent: userEvent + '.block', scrollIntoView: false })
     : state.update({ changes: changeSet,
       selection: direction === -1 ? undefined : state.selection.map(changeSet, 1),
       userEvent });
@@ -258,10 +273,15 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
       !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
       !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction) ||
       !preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees)) return;
-  const repair = admittedIndentationStructuralRepair(state, changeSet, tr.changes);
-  if (!repair || tr.annotation(Transaction.userEvent) !== (inSemanticBlockMode(state) ? userEvent + '.block' : userEvent) ||
+  const repair = semantic ? repairPlan : admittedIndentationStructuralRepair(state, changeSet, tr.changes);
+  if (!repair || tr.annotation(Transaction.userEvent) !== (semantic ? userEvent + '.block' : userEvent) ||
       tr.annotation(Transaction.addToHistory) === false) return;
-  if (!inSemanticBlockMode(state)) {
+  if (semantic) {
+    const mapped = selectionAfterIndentation(state, tr.state, tr.changes);
+    if (!mapped || !mapped.eq(selection!) || !tr.newSelection.eq(mapped) ||
+        !tr.newDoc.eq(preview!.doc) || !inSemanticBlockMode(tr.state) ||
+        tr.annotation(isolateHistory) !== 'full' || tr.scrollIntoView) return;
+  } else {
     // Match the existing producer and structural-exit filter's
     // selection mapping, including its explicit forward-affinity
     // handoff. Subsequent normalization maps that selection normally.

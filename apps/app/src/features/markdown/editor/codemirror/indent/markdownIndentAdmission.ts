@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
-import type { ChangeDesc, ChangeSet, EditorState, Line } from '@codemirror/state';
+import { EditorSelection, type ChangeDesc, type ChangeSet, type EditorState, type Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
@@ -7,6 +7,7 @@ import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlo
 import { genuineListParent, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+import { logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from '../semanticBlockSelection/semanticBlockRanges';
 
 /** Source-only admission shared by explicit indentation and native
  * whitespace reductions. Producers retain their own arithmetic,
@@ -313,6 +314,40 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
     }
   }
   return true;
+}
+
+/** Map independently selected whole source roots through an already
+ * admitted indentation proposal. Reparenting is permitted, widening
+ * to a new ancestor or swallowing an unselected sibling is not.
+ * The original direction and main native range remain authoritative.
+ * The explicit hierarchical projection is preparatory until the live
+ * selection lifecycle and its remaining consumers migrate together.
+ */
+export function selectionAfterIndentation(old: EditorState, next: EditorState, mapping: ChangeDesc,
+  selection = old.selection, projection: SelectionProjection = 'root'): EditorSelection | null {
+  const selected = selectedSemanticBlocks(old, selection, projection);
+  const candidates = logicalSemanticBlocks(next, projection);
+  if (!selected || !candidates) return null;
+  const byStart = new Map(candidates.map(unit => [unit.from, unit]));
+  const mapped = selected.map(unit => {
+    const from = mappedIndentLine(next, mapping, old.doc.lineAt(unit.from)).from;
+    const to = mappedIndentLine(next, mapping, old.doc.lineAt(unit.to)).to;
+    const member = byStart.get(from);
+    return member?.to === to && member.kind === unit.kind ? member : null;
+  });
+  if (mapped.some(unit => !unit) || new Set(mapped).size !== selected.length) return null;
+  const ranges = selection.ranges.map(range => {
+    const first = selected.findIndex(unit => unit.from === range.from);
+    const last = selected.findIndex(unit => unit.to === range.to);
+    if (first < 0 || last < first) return null;
+    const from = mapped[first]!.from, to = mapped[last]!.to;
+    return range.anchor > range.head ? EditorSelection.range(to, from) : EditorSelection.range(from, to);
+  });
+  if (ranges.some(range => !range)) return null;
+  const result = EditorSelection.create(ranges.map(range => range!), selection.mainIndex);
+  if (result.ranges.length !== selection.ranges.length || result.mainIndex !== selection.mainIndex) return null;
+  const actual = selectedSemanticBlocks(next, result, projection);
+  return actual?.length === mapped.length && actual.every((unit, i) => unit === mapped[i]) ? result : null;
 }
 
 /** Native deletion can remove only part of the prefix. Reconstruct
