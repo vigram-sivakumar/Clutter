@@ -70,6 +70,28 @@ describe('listLineDecoration', () => {
     expect(hasListLine(line)).toBe(false);
   });
 
+  it('reserves the exact leading whitespace for independent prose without list ownership', () => {
+    const view = mountView('Parent\n    Child\n        Another');
+    expect(nthLine(view, 0).className).toBe('cm-line');
+    for (const [index, text] of [[1, '    Child'], [2, '        Another']] as const) {
+      const line = nthLine(view, index);
+      expect(line.classList.contains('cm-paragraph-indent-line')).toBe(true);
+      expect(hasListLine(line)).toBe(false);
+      expect(parseFloat(line.style.getPropertyValue('--paragraph-indent-px'))).toBe(getLeadingWhitespaceWidthPx(text));
+    }
+    expect(view.state.doc.toString()).toBe('Parent\n    Child\n        Another');
+  });
+
+  it('keeps list continuation and literal code out of the independent paragraph gutter', () => {
+    const list = mountView('- Parent\n    continuation');
+    expect(hasListLine(nthLine(list, 1))).toBe(true);
+    expect(list.dom.querySelector('.cm-paragraph-indent-line')).toBeNull();
+    const code = mountView('Parent\n\n    literal code');
+    expect(code.dom.querySelector('.cm-paragraph-indent-line')).toBeNull();
+    const quote = mountView('   > Quote');
+    expect(quote.dom.querySelector('.cm-paragraph-indent-line')).toBeNull();
+  });
+
   it.each([
     ['- ', 'dash'],
     ['* ', 'star'],

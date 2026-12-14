@@ -182,12 +182,13 @@
   );
 }
 
-/* List indentation uses the measured source marker footprint from listLineDecoration.ts. */
-/* Continuation lines pull back only the source indentation they already consume. */
+/* Shared wrapped-text gutter from listLineDecoration.ts. List content uses its
+   owning marker footprint; independent prose uses its own source whitespace. */
+.cm-editor .cm-paragraph-indent-line,
 .cm-editor .cm-list-line {
-  padding-left: var(--list-indent-px, 0px);
+  padding-left: var(--list-indent-px, var(--paragraph-indent-px, 0px));
   text-indent: calc(
-    -1 * var(--list-line-consumed-px, var(--list-indent-px, 0px))
+    -1 * var(--list-line-consumed-px, var(--list-indent-px, var(--paragraph-indent-px, 0px)))
   );
 }
 

@@ -15,6 +15,7 @@ import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdo
 import { isPendingBreak, pendingBreakLineNumber } from '../enter/hardBreakEditingContext';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import { firstNonWhitespaceOffset, lineOwnsListIndent } from './listLineOwnership';
+import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
 import {
   classifyMarkerNode,
   isListItemNode,
@@ -232,9 +233,13 @@ function continuationConsumedPx(state: EditorState, item: SyntaxNode, line: Line
   return getLeadingWhitespaceWidthPx(line.text);
 }
 
+/** Ordinary prose uses the same line-level gutter as list text, but
+ * reserves only its own leading source whitespace. List-owned text,
+ * protected constructs and unknown partitions keep their existing layout. */
 function buildListLineDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
   const seenLines = new Set<number>();
+  let units: ReturnType<typeof semanticBlocks> | undefined;
 
   for (const { from, to } of view.visibleRanges) {
     let pos = from;
@@ -257,6 +262,21 @@ function buildListLineDecorations(view: EditorView): DecorationSet {
           const indentPx = ownListItemIndentPx(view, item, view.state);
           if (indentPx > 0) {
             builder.add(line.from, line.from, listLineMark(indentPx, continuationConsumedPx(view.state, item, line)));
+          }
+        } else if (line.text.trim() && probePos > line.from) {
+          // Use the canonical physical prose unit, not raw lazy list
+          // ancestry. The existing whitespace widgets still represent
+          // each source character; pull their width back on the first
+          // row and reserve it for all wrapped rows.
+          if (units === undefined) units = semanticBlocks(view.state);
+          if (units?.[blockIndexAt(units, line.from)]?.kind === 'Paragraph') {
+            const indentPx = getLeadingWhitespaceWidthPx(line.text);
+            builder.add(line.from, line.from, Decoration.line({
+              attributes: {
+                class: 'cm-paragraph-indent-line',
+                style: `--paragraph-indent-px: ${indentPx}px`,
+              },
+            }));
           }
         }
       }

@@ -15,6 +15,8 @@ import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../bui
 import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
+import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 
 /**
  * Standard Markdown quotes through the real editor stack: real keymap, real `closeBrackets()` setup,
@@ -764,6 +766,25 @@ describe('structural type transition through the real editor', () => {
 });
 
 describe('indentation source integrity through the real editor', () => {
+  it('preserves ordinary prose units and wrapped-row gutter across repeated Tab and Shift-Tab', () => {
+    const text = 'Child with enough words to wrap at a narrow editor width';
+    const view = mount('Parent\n' + text + '|');
+    view.focus();
+    for (const spaces of [4, 8, 12, 8, 4, 0]) {
+      key(view, 'Tab', 9, spaces < (view.state.doc.line(2).text.length - text.length));
+      const prefix = ' '.repeat(spaces);
+      expect(view.state.doc.toString()).toBe('Parent\n' + prefix + text);
+      expect(blocks(view)).toEqual(['Paragraph']);
+      expect(semanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Paragraph']);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator], .cm-indented-code-line')).toHaveLength(0);
+      const gutter = view.contentDOM.querySelector<HTMLElement>('.cm-paragraph-indent-line');
+      if (spaces) {
+        expect(gutter).not.toBeNull();
+        expect(parseFloat(gutter!.style.getPropertyValue('--paragraph-indent-px'))).toBe(getLeadingWhitespaceWidthPx(prefix));
+      } else expect(gutter).toBeNull();
+    }
+  });
+
   it('native Backspace reduces adjacent prose without inferring a code block or separator', () => {
     const view = mount('Parent\n        |Child');
     view.focus();
