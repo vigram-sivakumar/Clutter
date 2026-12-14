@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { syntaxTree, ensureSyntaxTree } from '@codemirror/language';
 import { isAtxHeadingNode, isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
+import { sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { matchesBlockIdentity } from '../blockOwnership/logicalBlockSequence';
@@ -183,27 +183,102 @@ export function planEmptyFormattedPaste(state: EditorState, at: RootPastePlan['a
   // the existing rich/native structural producers. No alternate write.
   const tr = planRootPaste(state, { at: empty, insert, block: false });
   if (!tr || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
+  return provesRootPasteReplacement(state, tr, empty, payload, incoming) ? tr : null;
+}
+
+/** One occurrence proof for empty replacement and splitting an ordinary
+ * prose owner. Retained source maps to its actual position; incoming
+ * source and any surviving fragments must be independent physical units.
+ * Only the existing parsed ordered-marker identity exception applies.
+ */
+function provesRootPasteReplacement(state: EditorState, tr: Transaction, replaced: SemanticBlockRange,
+  payload: EditorState, incoming: readonly SemanticBlockRange[], left = '', right = ''): boolean {
   const previous = sourceBoundaryRoles(state)?.editable;
   const next = sourceBoundaryRoles(tr.state)?.editable;
-  if (!previous || !next) return null;
-  const index = previous.indexOf(empty);
-  if (index < 0 || next.length !== previous.length - 1 + incoming.length) return null;
-  // Verify all independent occurrences in order; existing actual
-  // ordered-list marker normalization is the only identity exception.
-  // Exact mapped neighbouring positions forbid replacement by an
-  // equal-looking occurrence elsewhere in the document.
+  if (!previous || !next) return false;
+  const index = previous.indexOf(replaced);
+  const count = incoming.length + Number(!!left) + Number(!!right);
+  if (index < 0 || next.length !== previous.length - 1 + count) return false;
   for (let i = 0; i < previous.length; i++) {
     if (i === index) continue;
     const old = previous[i]!;
-    const actual = next[i < index ? i : i + incoming.length - 1]!;
+    const actual = next[i < index ? i : i + count - 1]!;
     if (!matchesBlockIdentity(state, old, tr.state, actual) ||
         tr.changes.mapPos(old.from, 1) !== actual.from ||
-        tr.changes.mapPos(old.to, old.from === old.to ? 1 : -1) !== actual.to) return null;
+        tr.changes.mapPos(old.to, old.from === old.to ? 1 : -1) !== actual.to) return false;
   }
+  const matchesFragment = (unit: SemanticBlockRange, text: string) =>
+    unit.kind === 'Paragraph' && tr.state.sliceDoc(unit.from, unit.to) === text;
+  if (left && !matchesFragment(next[index]!, left)) return false;
+  const first = index + Number(!!left);
   for (let i = 0; i < incoming.length; i++) {
-    if (!matchesBlockIdentity(payload, incoming[i]!, tr.state, next[index + i]!)) return null;
+    if (!matchesBlockIdentity(payload, incoming[i]!, tr.state, next[first + i]!)) return false;
   }
-  return tr;
+  return !right || matchesFragment(next[first + incoming.length]!, right);
+}
+
+/** Structural paste into ordinary nonempty root prose. Only a complete
+ * single-line physical owner participates; existing literal, formatted
+ * container, protected multiline, table and asset lanes stay distinct.
+ * Try the fewest physical line breaks, using the shared structural
+ * normalizer and final source proof rather than blanket double newlines.
+ * Undefined means ordinary native/legacy paste remains the owner.
+ */
+function planOrdinaryStructuralPaste(state: EditorState, at: RootPastePlan['at'],
+  source: () => string): Transaction | null | undefined {
+  if (state.readOnly || state.selection.ranges.length !== 1 || inSemanticBlockMode(state) ||
+      at.from !== state.selection.main.from || at.to !== state.selection.main.to ||
+      pasteContextAt(state, at.from) !== null) return undefined;
+  const line = state.doc.lineAt(at.from);
+  if (!line.text.trim() || at.to > line.to || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
+  const unit = sourceBoundaryRoles(state)?.selectable.find(block =>
+    block.kind === 'Paragraph' && block.from === line.from && block.to === line.to);
+  if (!unit) return undefined;
+  const insert = source();
+  if (!insert.trim()) return undefined;
+  const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert }));
+  const incoming = payload && sourceBoundaryRoles(payload)?.editable;
+  if (!payload || !incoming?.some(block => block.kind !== 'Paragraph' && block.kind !== 'BlankLine')) return undefined;
+  if (intersectsSemanticFold(state, unit.from, unit.to)) return null;
+  // A split through existing inline syntax is not ordinary prose
+  // fragmentation. Leave that source intact rather than discard marks.
+  let split = false;
+  syntaxTree(state).iterate({ from: unit.from, to: unit.to, enter(node) {
+    if (node.name === 'Document' || node.name === 'Paragraph') return;
+    if ((node.from < at.from && at.from < node.to) || (node.from < at.to && at.to < node.to)) split = true;
+  } });
+  if (split) return null;
+  const left = state.sliceDoc(unit.from, at.from), right = state.sliceDoc(at.to, unit.to);
+  if ((left && !left.trim()) || (right && !right.trim())) return null;
+  // Do not trim clipboard margins. Existing payload whitespace is
+  // part of the proof; add only line boundaries that are not present.
+  const leading = left && !insert.startsWith('\n') ? '\n' : '';
+  const trailing = right && !insert.endsWith('\n') ? '\n' : '';
+  const canLead = !!left || unit.from > 0;
+  const canTrail = !!right || unit.to < state.doc.length;
+  // Native grammar can require a blank to distinguish a list/quote,
+  // Setext or literal block from its neighbour. Four bounded candidates
+  // in increasing added-gap count, all through the same root writer.
+  for (const [before, after] of [[false, false], [false, true], [true, false], [true, true]]) {
+    if ((before && !canLead) || (after && !canTrail)) continue;
+    const text = (before ? '\n' : '') + leading + insert + trailing + (after ? '\n' : '');
+    const tr = planRootPaste(state, { at, insert: text, block: false });
+    if (tr && ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
+        provesRootPasteReplacement(state, tr, unit, payload, incoming, left, right)) return tr;
+  }
+  return null;
+}
+
+/** Shared admitted text destination. Evaluate conversion once for
+ * eligible targets. Empty formatted source and ordinary prose splitting
+ * are mutually exclusive; neither is a separate clipboard writer.
+ */
+export function planTextStructuralPaste(state: EditorState, at: RootPastePlan['at'],
+  source: string | (() => string)): Transaction | null | undefined {
+  let input: string | undefined;
+  const text = () => input ??= typeof source === 'string' ? source : source();
+  const empty = planEmptyFormattedPaste(state, at, text);
+  return empty === undefined ? planOrdinaryStructuralPaste(state, at, text) : empty;
 }
 
 /** Custom clipboard producers use the existing filtered root transaction.
@@ -213,7 +288,7 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
   if (!insert || state.readOnly || state.selection.ranges.length !== 1 ||
       at.from < 0 || at.to > state.doc.length || at.to < at.from) return null;
   if (plan.block && !plan.insertedMedia?.size) {
-    const replacement = planEmptyFormattedPaste(state, at, insert);
+    const replacement = planTextStructuralPaste(state, at, insert);
     if (replacement !== undefined) return replacement;
   }
   const semantic = inSemanticBlockMode(state);

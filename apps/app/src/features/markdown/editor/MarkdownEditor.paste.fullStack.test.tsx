@@ -1645,7 +1645,7 @@ describe('L. rich HTML keeps its blocks apart and lands in a block of its own', 
   it('[intentional] a heading and a paragraph pasted after text: their own block, the heading is still a heading', async () => {
     const o = await paste(PLAIN, { html: '<h1>Heading</h1><p>Paragraph</p>', text: 'Heading\nParagraph' });
 
-    expect(o.doc).toBe('Start\n\n# Heading\nParagraph\n\nEnd');
+    expect(o.doc).toBe('Start\n# Heading\nParagraph\n\nEnd');
     expect(nodeNames(o.doc)).toContain('ATXHeading1');
   });
 
@@ -1654,8 +1654,8 @@ describe('L. rich HTML keeps its blocks apart and lands in a block of its own', 
     const doc = 'Start middle end';
 
     expect((await paste({ markdown: doc, caret: 0 }, { html, text: 'H a' })).doc).toBe('# H\n- a\n\nStart middle end');
-    expect((await paste({ markdown: doc, caret: 6 }, { html, text: 'H a' })).doc).toBe('Start \n\n# H\n- a\n\nmiddle end');
-    expect((await paste({ markdown: doc, caret: 16 }, { html, text: 'H a' })).doc).toBe('Start middle end\n\n# H\n- a');
+    expect((await paste({ markdown: doc, caret: 6 }, { html, text: 'H a' })).doc).toBe('Start \n# H\n- a\n\nmiddle end');
+    expect((await paste({ markdown: doc, caret: 16 }, { html, text: 'H a' })).doc).toBe('Start middle end\n# H\n- a');
     for (const caret of [0, 6, 16]) {
       const names = nodeNames((await paste({ markdown: doc, caret }, { html, text: 'H a' })).doc);
       expect(names).toContain('ATXHeading1');
@@ -1666,7 +1666,7 @@ describe('L. rich HTML keeps its blocks apart and lands in a block of its own', 
   it('[intentional] a line below is not pulled into the pasted block', async () => {
     const o = await paste({ markdown: 'one\ntwo', caret: 3 }, { html: '<ul><li>a</li><li>b</li></ul>', text: 'a b' });
 
-    expect(o.doc).toBe('one\n\n- a\n- b\n\ntwo');
+    expect(o.doc).toBe('one\n- a\n- b\n\ntwo');
   });
 
   it('[behaviour] several headings and paragraphs: adjacent paragraphs are compacted into one paragraph (a line break), like any pasted text', async () => {
@@ -1686,7 +1686,7 @@ describe('L. rich HTML keeps its blocks apart and lands in a block of its own', 
     expect(count(quotes.doc, 'Blockquote')).toBe(2);
 
     const code = await paste(PLAIN, { html: '<pre>x</pre><p>y</p>', text: 'x y' });
-    expect(code.doc).toBe('Start\n\n```\nx\n```\ny\n\nEnd');
+    expect(code.doc).toBe('Start\n```\nx\n```\ny\n\nEnd');
     expect(count(code.doc, 'FencedCode')).toBe(1);
   });
 

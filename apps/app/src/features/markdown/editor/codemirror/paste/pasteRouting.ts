@@ -4,7 +4,7 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { reportClipboardRejection } from './clipboardFeedback';
 import { classifyPaste } from './pasteClassification';
-import { insertRichMarkdown, insertRootPaste, planEmptyFormattedPaste } from './rootPasteTransaction';
+import { insertRichMarkdown, insertRootPaste, planTextStructuralPaste } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { assetPasteLifetime } from './assetPasteLifetime';
 import { normalizeRootClipboardInput } from './externalPaste';
@@ -88,17 +88,17 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           break;
         case 'default': {
           // The representation policy has already admitted native
-          // text. Only an exact empty formatted destination can claim
-          // it here; ordinary native text, URL and table routes remain.
+          // text. Exact empty formatted or ordinary structural prose
+          // destinations may claim it; inline, URL and table routes remain.
           if (result.reason !== 'native-text' || view.composing) break;
           const { from, to } = view.state.selection.main;
-          if (from !== to || !view.state.doc.lineAt(from).text.trim()) break;
-          const proposal = planEmptyFormattedPaste(view.state, { from, to },
+          if (!view.state.doc.lineAt(from).text.trim()) break;
+          const proposal = planTextStructuralPaste(view.state, { from, to },
             () => normalizeRootClipboardInput(data.getData('text/plain'), view.state));
           if (proposal === undefined) break;
           const accepted = !!proposal && dispatchClipboardTransaction(view, proposal);
           if (!accepted) assets?.onSelectionBlocked?.();
-          traceClipboard('root.emptyFormattedPaste', () => ({ accepted }));
+          traceClipboard('root.structuralTextPaste', () => ({ accepted }));
           handled = true;
           break;
         }

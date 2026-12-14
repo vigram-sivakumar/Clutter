@@ -4,7 +4,7 @@ import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { planRootPaste, insertRichMarkdown, planEmptyFormattedPaste } from './rootPasteTransaction';
+import { planRootPaste, insertRichMarkdown, planEmptyFormattedPaste, planTextStructuralPaste } from './rootPasteTransaction';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
 import { pasteRouting } from './pasteRouting';
 import { externalPasteNormalization } from './externalPaste';
@@ -145,5 +145,65 @@ describe('empty formatted root paste', () => {
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('- ');
+  });
+});
+
+describe('structural paste into ordinary root prose', () => {
+  function state(doc: string, from: number, to = from) {
+    return EditorState.create({ doc, selection: { anchor: from, head: to },
+      extensions: [markdownLanguageExtension(), history(), orderedListStructuralNormalization(),
+        structuralBlockNormalization()] });
+  }
+  it.each([
+    ['First Second', 6, 6, '- Apple\n- Orange', 'First \n- Apple\n- Orange\n\nSecond'],
+    ['First Second', 6, 6, '# Heading', 'First \n# Heading\nSecond'],
+    ['First Second', 0, 0, '# Heading', '# Heading\nFirst Second'],
+    ['First Second', 12, 12, '# Heading', 'First Second\n# Heading'],
+    ['First OLD Second', 6, 10, '- Apple', 'First \n- Apple\n\nSecond'],
+    ['one\ntwo', 3, 3, '- Apple', 'one\n- Apple\n\ntwo'],
+    ['one\n\ntwo', 3, 3, '# Heading', 'one\n# Heading\n\ntwo'],
+  ] as const)('preserves both fragments and surrounding source with minimal gaps: %s', (doc, from, to, payload, expected) => {
+    const old = state(doc, from, to);
+    const tr = planTextStructuralPaste(old, old.selection.main, payload);
+    expect(tr?.newDoc.toString()).toBe(expected);
+    expect(undoDepth(tr!.state)).toBe(1);
+    const view = new EditorView({ parent: document.body, state: old });
+    views.push(view);
+    view.dispatch(tr!);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(old.selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+  it('does not claim inline text or literal code and refuses a split inside existing inline markup', () => {
+    const ordinary = state('First Second', 6);
+    expect(planTextStructuralPaste(ordinary, ordinary.selection.main, '**Inline**')).toBeUndefined();
+    const literal = state('```\ncode\n```', 6);
+    expect(planTextStructuralPaste(literal, literal.selection.main, '# Heading')).toBeUndefined();
+    const protectedText = state('First **Second**', 10);
+    expect(planTextStructuralPaste(protectedText, protectedText.selection.main, '- Apple')).toBeNull();
+  });
+  it('uses the same root planner for rich Markdown', () => {
+    const old = state('First Second', 6);
+    const view = new EditorView({ parent: document.body, state: old });
+    views.push(view);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: '- Apple' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe('First \n- Apple\n\nSecond');
+  });
+  it('uses the admitted native text route for structural source', () => {
+    const old = state('First Second', 6);
+    const view = new EditorView({ parent: document.body, state: old });
+    views.push(view);
+    view.dispatch({ effects: StateEffect.appendConfig.of([pasteRouting(() => undefined), externalPasteNormalization()]) });
+    view.focus();
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: {
+      types: ['text/plain'], files: [], items: [],
+      getData: (type: string) => type === 'text/plain' ? '- Apple' : '',
+    } });
+    view.contentDOM.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe('First \n- Apple\n\nSecond');
   });
 });
