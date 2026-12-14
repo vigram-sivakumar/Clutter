@@ -698,10 +698,18 @@ describe('Backspace unformats one root quote line without lazy absorption', () =
 });
 
 describe('structural type transition through the real editor', () => {
-  it.each(['>'])('removes and restores the quote separator in the same indent/dedent transactions (%s)', marker => {
+  it.each(['>'])('protects Tab and removes/restores the quote separator for direct source conversion and dedent (%s)', marker => {
     const view = mount(marker + ' Quote|\n\nParagraph');
     view.focus();
+    const initial = view.state.doc.toString();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+    view.dispatch({ changes: { from: 0, insert: '    ' },
+      selection: { anchor: selection.main.head + 4 }, userEvent: 'input.type' });
     expect(view.state.doc.toString()).toBe('    ' + marker + ' Quote\nParagraph');
     expect(blocks(view)).toEqual(['CodeBlock', 'Paragraph']);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
@@ -728,20 +736,53 @@ describe('structural type transition through the real editor', () => {
   it.each(['>'])('preserves intentional blank lines through indentation and dedentation (%s)', marker => {
     const view = mount(marker + ' Quote|\n\n\nParagraph');
     view.focus();
+    const initial = view.state.doc.toString();
     key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(initial);
+    view.dispatch({ changes: { from: 0, insert: '    ' }, userEvent: 'input.type' });
     expect(view.state.doc.toString()).toBe('    ' + marker + ' Quote\n\nParagraph');
     key(view, 'Tab', 9, true);
     expect(view.state.doc.toString()).toBe(marker + ' Quote\n\n\nParagraph');
   });
 });
 
+describe('dedent into an adjacent explicit quote through the real editor', () => {
+  it.each([
+    ['    > This is a quote block|\n> This is also here', 1],
+    ['> This is a quote block\n\n    > This is also here|', 2],
+  ] as const)('joins the explicit quote without a structural gap: %s', (fixture, line) => {
+    const view = mount(fixture);
+    const original = view.state.doc.toString();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    const expected = '> This is a quote block\n> This is also here';
+    view.focus();
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(blocks(view)).toEqual(['Blockquote']);
+    expect(quoteLineCount(view)).toBe(2);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(line).to);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(blocks(view)).toEqual(['Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+  });
+});
+
 describe('contextual indented code boundaries through the real editor', () => {
-  it.each(['>'])('keeps Tab and Shift-Tab consistent immediately below media (%s)', marker => {
+  it.each(['>'])('protects Tab and retains direct source conversion below media (%s)', marker => {
     const media = '![[Attachments/Pasted image 2.png]]';
     const source = media + '\n' + marker + ' This is here\n\nThis is para line here';
     const view = mount(media + '\n' + marker + ' This is here|\n\nThis is para line here');
     view.focus();
     key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(source);
+    view.dispatch({ changes: { from: media.length + 1, insert: '    ' }, userEvent: 'input.type' });
     expect(view.state.doc.toString()).toBe(media + '\n\n    ' + marker + ' This is here\nThis is para line here');
     expect(blocks(view)).toEqual(['Paragraph', 'CodeBlock', 'Paragraph']);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);

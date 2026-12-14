@@ -312,6 +312,45 @@ describe('structural type transitions', () => {
     expect(structuralLines(final)).toEqual([2]);
   });
 
+  it('does not split an explicit quote that dedent already joins to the quote below', () => {
+    const old = parsed('    > This is a quote block\n> This is also here');
+    const changes = old.changes({ from: 0, to: 4 });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    expect(next.doc.toString()).toBe('> This is a quote block\n> This is also here');
+    expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+    expect(sourceBoundaryRoles(next)!.editable.map(unit => unit.kind)).toEqual(['Blockquote']);
+    expect(structuralLines(next)).toEqual([]);
+  });
+
+  it('releases a previously structural quote gap when dedent joins the quote above', () => {
+    const old = parsed('> First\n\n    > Second');
+    expect(structuralLines(old)).toEqual([2]);
+    const from = old.doc.line(3).from;
+    const changes = old.changes({ from, to: from + 4 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next)!;
+    expect(repair).toBeTruthy();
+    const final = next.update({ changes: repair, filter: false }).state;
+    expect(final.doc.toString()).toBe('> First\n> Second');
+    expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
+    expect(sourceBoundaryRoles(final)!.editable.map(unit => unit.kind)).toEqual(['Blockquote']);
+    expect(structuralLines(final)).toEqual([]);
+  });
+
+  it('does not consume an editable blank in a dedent to adjacent quote syntax', () => {
+    const old = parsed('    > First\n\n> Second');
+    expect(structuralLines(old)).toEqual([]);
+    const changes = old.changes({ from: 0, to: 4 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next)!;
+    expect(repair).toBeTruthy();
+    const final = next.update({ changes: repair, filter: false }).state;
+    expect(final.doc.toString()).toBe('> First\n\n\n> Second');
+    expect(structuralLines(final)).toEqual([2]);
+    expect(sourceBoundaryRoles(final)!.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'BlankLine', 'Blockquote']);
+  });
+
   it('preserves an intentional blank when typing a quote marker', () => {
     const old = parsed('Quote\n\nParagraph');
     const changes = old.changes({ from: 0, insert: '> ' });

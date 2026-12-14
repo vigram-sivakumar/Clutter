@@ -443,6 +443,18 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   const resultingKinds = new Map<SemanticBlockRange, SemanticBlockRange['kind']>();
   const handledGaps = new Set<number>();
   const mapped = (unit: SemanticBlockRange) => ({ from: changes.mapPos(unit.from, -1), to: changes.mapPos(unit.to, 1) });
+  const joinedPairs: { left: SemanticBlockRange; right: SemanticBlockRange; kind: SemanticBlockRange['kind'] }[] = [];
+  // A dedented literal quote can become an explicit continuation of a
+  // neighbouring quote. Lazy unmarked prose is NOT a continuation intent.
+  const explicitQuoteDedent = (unit: SemanticBlockRange, kind: SemanticBlockRange['kind']) => {
+    const range = mapped(unit);
+    return indentationChanged && unit.kind === 'CodeBlock' && isQuoteNodeName(kind) &&
+      quotePrefixOf(next.doc.lineAt(range.from).text).count > 0 &&
+      /^[ \t]*/.exec(old.doc.lineAt(unit.from).text)![0].length >
+        /^[ \t]*/.exec(next.doc.lineAt(range.from).text)![0].length;
+  };
+  const exactOwner = (revision: EditorState, kind: SemanticBlockRange['kind'], from: number, to: number) =>
+    sourceBoundaryRoles(revision)?.raw.some(unit => unit.kind === kind && unit.from === from && unit.to === to) === true;
 
   for (const unit of touched) {
     if (unit.kind === 'BlankLine') continue; // existing exit-line admission
@@ -453,6 +465,13 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     const left = previous.raw[first - 1];
     const owner = proposed.raw[blockIndexAt(proposed.raw, range.from)];
     let kind = owner?.from === range.from && owner.to >= range.to ? owner.kind : undefined;
+    // If dedent has already joined the preceding explicit quote, the
+    // proposed owner starts before this edited range. Admit that actual
+    // same-kind join only when the old adjacent source spans prove it.
+    if (!kind && owner && first === index && left && left.kind === owner.kind &&
+        explicitQuoteDedent(unit, owner.kind) && owner.from === mapped(left).from && owner.to === range.to) {
+      kind = owner.kind;
+    }
 
     // A direct source edit may express an independent code block or
     // divider masked by paragraph grammar. Tab has already admitted an
@@ -508,6 +527,29 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
       const newSide = side === 'before'
         ? structuralSeparatorSide(neighbourKind, kind, false, rightSource)
         : structuralSeparatorSide(kind, neighbourKind, blanks.some(blank => !previous.structural.has(blank)), rightSource);
+      // An independent-block gap is not required inside a proven merged
+      // quote. Check the actual proposed owner before creating a gap;
+      // when the old gap consists only of reserved source, probe its
+      // removal with the SAME parser and shared gap planner. Never
+      // consume an editable blank or infer a join from matching names.
+      const leftUnit = side === 'before' ? neighbour : unit;
+      const rightUnit = side === 'before' ? unit : neighbour;
+      if (leftUnit && rightUnit && neighbourKind === kind &&
+          (explicitQuoteDedent(unit, kind) || explicitQuoteDedent(neighbour!, kind)) &&
+          blanks.every(blank => previous.structural.has(blank))) {
+        const leftRange = mapped(leftUnit), rightRange = mapped(rightUnit);
+        const candidates = blanks.map(original => mapped(original));
+        const join = planStructuralGapEdit(candidates, new Set(candidates), null, leftRange.to + 1, rightRange.from);
+        const removal = next.changes(join.changes);
+        const scratch = removal.empty ? next : next.update({ changes: removal, filter: false }).state;
+        if (ensureSyntaxTree(scratch, scratch.doc.length, 100) && exactOwner(scratch, kind,
+            removal.mapPos(leftRange.from, 1), removal.mapPos(rightRange.to, -1))) {
+          joinedPairs.push({ left: leftUnit, right: rightUnit, kind });
+          specs.push(...join.changes);
+          repaired ||= join.changes.length > 0;
+          continue;
+        }
+      }
       // A kind can remain unchanged while its source-sensitive requirement
       // changes (e.g. *** versus ---). Conversely do not rewrite a compact
       // gap for an ordinary edit whose two requirements are unchanged.
@@ -549,13 +591,42 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     return actual?.kind === kind && actual.to === end &&
       checked.sliceDoc(start, end) === next.sliceDoc(from, to) && !final.structural.has(actual);
   };
+  // Validate admitted joins as complete canonical owners, including
+  // consecutive pairs, rather than demanding their old members remain
+  // independent. All member bytes and other protected units still survive.
+  const joinedMembers = new Set<SemanticBlockRange>();
+  const joins = new Map(joinedPairs.map(pair => [pair.left, pair]));
+  const joinedRight = new Set(joinedPairs.map(pair => pair.right));
+  for (const pair of joinedPairs) {
+    if (joinedRight.has(pair.left)) continue;
+    let end = pair.right;
+    joinedMembers.add(pair.left);
+    joinedMembers.add(end);
+    while (joins.has(end)) {
+      const nextPair = joins.get(end)!;
+      if (nextPair.kind !== pair.kind) return null;
+      end = nextPair.right;
+      joinedMembers.add(end);
+    }
+    // A removed gap changes the whole span's bytes; validate its exact
+    // new owner here and each surviving member's source below.
+    if (!exactOwner(checked, pair.kind, repair.mapPos(mapped(pair.left).from, 1),
+        repair.mapPos(mapped(end).to, -1))) return null;
+  }
+  for (const unit of joinedMembers) {
+    const range = mapped(unit);
+    const from = repair.mapPos(range.from, 1), to = repair.mapPos(range.to, -1);
+    if (checked.sliceDoc(from, to) !== next.sliceDoc(range.from, range.to) ||
+        (!touched.has(unit) && old.sliceDoc(unit.from, unit.to) !== next.sliceDoc(range.from, range.to))) return null;
+  }
   for (const unit of protectedUnits) {
     const range = mapped(unit);
-    if (!survives(unit.kind, range.from, range.to) || old.sliceDoc(unit.from, unit.to) !== next.sliceDoc(range.from, range.to)) return null;
+    if ((!joinedMembers.has(unit) && !survives(unit.kind, range.from, range.to)) ||
+        old.sliceDoc(unit.from, unit.to) !== next.sliceDoc(range.from, range.to)) return null;
   }
   for (const [unit, kind] of transformed) {
     const range = mapped(unit);
-    if (!survives(kind, range.from, range.to)) return null;
+    if (!joinedMembers.has(unit) && !survives(kind, range.from, range.to)) return null;
   }
   for (const at of insertions) {
     const unit = byStart.get(repair.mapPos(at, -1));

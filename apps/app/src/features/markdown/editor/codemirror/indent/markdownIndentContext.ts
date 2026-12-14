@@ -41,13 +41,12 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
  *    of them.
  *
  * There is no maximum on Tab/Shift-Tab's own growth beyond the two
- * derived ceiling constants in `markdownIndentKeymap.ts`. Tab/Shift-Tab
- * are source-local operations: they write only the touched line's own
- * leading-whitespace run and never discover, inspect, or require a
- * parent/ancestor list item. Deep or parent-less indentation must remain
- * possible (Markdown list nesting is a property the parser derives from
- * the resulting source on every reparse, not something this module
- * tracks or protects).
+ * derived ceiling constants in `markdownIndentKeymap.ts`. The arithmetic
+ * remains source-local: it proposes changes to each touched line's own
+ * leading whitespace. The command then admits Tab edits against the
+ * active grammar, preserving structural identity and requiring a valid
+ * prose destination. This module does not track or persist hierarchy;
+ * Shift-Tab and intentional source edits retain their existing contracts.
  */
 export const INDENT_STEP_SPACES = 4;
 
