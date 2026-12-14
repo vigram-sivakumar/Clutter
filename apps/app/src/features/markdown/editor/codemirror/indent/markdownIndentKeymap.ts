@@ -22,6 +22,7 @@ import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ow
 import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { matchesIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt } from '../blockOwnership/listMarkerSource';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
@@ -425,7 +426,8 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
       !sourceBoundaryRoles(tr.state) ||
       !targets.every(target => admitsTarget(target, tr.state, tr.changes, directionOf(target), direction === 'automatic')) ||
-      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
+      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction) ||
+      !matchesIndentationStructuralRepair(state, changeSet, tr.changes)) return;
   dispatch(tr);
 }
 

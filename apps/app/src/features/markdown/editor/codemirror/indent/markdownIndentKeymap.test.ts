@@ -694,6 +694,28 @@ describe('markdownIndentKeymap', () => {
       expect(pressUndo(view)).toBe(false);
     });
 
+    it.each(['remove', 'insert'] as const)('refuses an unrelated reserved separator %s even when every prose line survives', operation => {
+      // Quote followed by an ATX heading is independent with or without
+      // the blank. The earlier line-accounting proof alone can accept
+      // its addition/removal because both nonblank owners survive.
+      const doc = operation === 'remove'
+        ? '> Quote\n\n# Heading\n\nParent\nChild'
+        : '> Quote\n# Heading\n\nParent\nChild';
+      const view = mountView(doc, doc.length);
+      view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr => {
+        if (!tr.isUserEvent('input.indent')) return tr;
+        const at = tr.newDoc.line(2).from;
+        return [tr, { changes: operation === 'remove'
+          ? { from: at, to: at + 1, insert: '' }
+          : { from: at, insert: '\n' }, sequential: true }];
+      })]) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
     it('does not detach an unselected genuine prose continuation from its list item', () => {
       const doc = '- Zero\n- Parent\n  continuation';
       const view = mountView(doc, doc.indexOf('Parent'));

@@ -1,7 +1,7 @@
 import { EditorState, type ChangeSet, type Extension } from '@codemirror/state';
 import { planEmbedBlockBoundaries } from '../embed/embedBlockBoundaries';
 import { externalSync } from '../externalMarkdownSync';
-import { planImportedQuoteExits, planRequiredStructuralSeparators } from './blockInsertionBoundaries';
+import { planImportedQuoteExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
 
 /** One source normalization entry point. First resolve the approved
  * incoming-source interpretation of legacy quote exits; then isolate
@@ -19,6 +19,28 @@ export function planStructuralNormalization(state: EditorState, changed: ChangeS
   const afterMedia = media.empty ? afterExits : afterExits.update({ changes: media, filter: false }).state;
   const gaps = planRequiredStructuralSeparators(afterMedia, changed === null ? null : changed.compose(normalized));
   return normalized.compose(gaps);
+}
+
+/** Final proof for explicit indentation: any downstream source delta
+ * beyond the admitted whitespace/numbering plan must be exactly the
+ * composition of the existing transition and normalization owners.
+ * Use the same source-only plans in root filter order. No dispatch,
+ * filter replay, new gap decision or provenance state. Ordinary edits
+ * with no downstream changes need no additional scratch revision.
+ * The caller still proves all physical content, protected syntax,
+ * selection and final canonical roles; this is not mutation admission.
+ */
+export function matchesIndentationStructuralRepair(old: EditorState, planned: ChangeSet, actual: ChangeSet): boolean {
+  const equal = (a: ChangeSet, b: ChangeSet) => JSON.stringify(a.toJSON()) === JSON.stringify(b.toJSON());
+  if (equal(planned, actual)) return true;
+  const provisional = old.update({ changes: planned, filter: false }).state;
+  const transition = planStructuralTypeTransition(old, planned, provisional, { inferIndentedCode: false });
+  if (transition === null) return false;
+  const composed = transition ? planned.compose(transition) : planned;
+  const repaired = transition && !transition.empty
+    ? provisional.update({ changes: transition, filter: false }).state : provisional;
+  const normalized = planStructuralNormalization(repaired, composed);
+  return equal(composed.compose(normalized), actual);
 }
 
 /** Explicit insertion producers need final positions before constructing
