@@ -62,7 +62,8 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
       (decision.strategy === 'richHtml' && (!!decision.files?.length || decision.pieces.some(piece => piece.kind !== 'markdown')));
     const blocked = needsAssets
       ? multiple || policy.semanticSelection === true
-      : (decision.strategy === 'richHtml' || decision.strategy === 'tableCreate' || decision.strategy === 'uriText') && multiple;
+      : (decision.strategy === 'tableCreate' || decision.strategy === 'uriText' ||
+        (decision.strategy === 'richHtml' && policy.semanticSelection !== true)) && multiple;
     return blocked
       ? { strategy: 'empty', reason: 'selection-blocked', table, skipped: null }
       : { ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null };

@@ -9,6 +9,7 @@ import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { assetPasteLifetime } from './assetPasteLifetime';
 import { normalizeRootClipboardInput } from './externalPaste';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /** The root document owns ordinary paste. Table cell and range events
  * are consumed by the engine's projection before they reach this handler.
@@ -88,11 +89,11 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           break;
         case 'default': {
           // The representation policy has already admitted native
-          // text. Exact empty formatted or ordinary structural prose
-          // destinations may claim it; inline, URL and table routes remain.
+          // text. Semantic replacement and exact structural text
+          // destinations use the root plan; ordinary text stays native.
           if (result.reason !== 'native-text' || view.composing) break;
           const { from, to } = view.state.selection.main;
-          if (!view.state.doc.lineAt(from).text.trim()) break;
+          if (!inSemanticBlockMode(view.state) && !view.state.doc.lineAt(from).text.trim()) break;
           const proposal = planTextStructuralPaste(view.state, { from, to },
             () => normalizeRootClipboardInput(data.getData('text/plain'), view.state));
           if (proposal === undefined) break;

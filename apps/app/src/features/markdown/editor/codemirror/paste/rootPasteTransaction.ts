@@ -7,12 +7,12 @@ import { createMarkdownProofState } from '../markdownLanguage';
 import { sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
-import { matchesBlockIdentity } from '../blockOwnership/logicalBlockSequence';
+import { matchesBlockIdentity, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { preservesUnselectedBlocks } from '../semanticBlockSelection/semanticBlockOperations';
-import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { findEnclosingTable } from '../table/tableGeometry';
 import { isBlockMarkdown, normalizeExternalPaste } from './clipboardMarkdown';
 import { pasteContextAt } from './pasteContext';
@@ -277,23 +277,85 @@ export function planTextStructuralPaste(state: EditorState, at: RootPastePlan['a
   source: string | (() => string)): Transaction | null | undefined {
   let input: string | undefined;
   const text = () => input ??= typeof source === 'string' ? source : source();
+  if (inSemanticBlockMode(state)) return planRootPaste(state, { at, insert: text(), block: false });
   const empty = planEmptyFormattedPaste(state, at, text);
   return empty === undefined ? planOrdinaryStructuralPaste(state, at, text) : empty;
+}
+
+/** The existing local sequence deletion planner removes earlier runs.
+ * Keep those edits disjoint from the last replacement; the root paste
+ * writer composes them before normalization/history. A structurally
+ * sensitive earlier run not admitted by the local planner is refused.
+ * Root projection only until the live hierarchical consumers migrate.
+ */
+function earlierSemanticPasteRemovals(state: EditorState, selected: readonly SemanticBlockRange[]) {
+  const edits: { from: number; to: number; insert: string }[] = [];
+  const last = state.selection.ranges[state.selection.ranges.length - 1]!;
+  for (const range of state.selection.ranges.slice(0, -1)) {
+    const units = selected.filter(unit => unit.from >= range.from && unit.to <= range.to);
+    const removal = planLogicalBlockSequence(state, [], units);
+    const change = removal?.change;
+    if (!change || change.from !== range.from || change.to !== range.to + 1 ||
+        change.to > last.from || change.insert !== '' ||
+        intersectsSemanticFold(state, change.from, change.to)) return null;
+    edits.push(change);
+  }
+  return edits;
+}
+
+/** Verify the final disjoint replacement against the complete expected
+ * root occurrence sequence. Earlier selected runs contribute nothing;
+ * the last contributes exactly one parsed payload, in document order.
+ * Retained source/coordinates are independently checked by the existing
+ * preservesUnselectedBlocks guard. A required terminal writing line
+ * may be added by its normal owner, but is never part of selection.
+ */
+function provesDisjointSemanticPaste(tr: Transaction, selected: readonly SemanticBlockRange[],
+  insert: string): boolean {
+  const state = tr.startState;
+  const before = sourceBoundaryRoles(state)?.editable;
+  const after = sourceBoundaryRoles(tr.state);
+  const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert }));
+  const incoming = payload && sourceBoundaryRoles(payload)?.editable;
+  if (!before || !after || !payload || !incoming?.length) return false;
+  const removed = new Set(selected);
+  const last = selected[selected.length - 1]!;
+  const expected: { source: EditorState; unit: SemanticBlockRange; inserted: boolean }[] = [];
+  for (const unit of before) {
+    if (unit === last) expected.push(...incoming.map(unit => ({ source: payload, unit, inserted: true })));
+    else if (!removed.has(unit)) expected.push({ source: state, unit, inserted: false });
+  }
+  const actual = after.editable;
+  const extraTerminal = actual.length === expected.length + 1 && after.terminal === actual[actual.length - 1];
+  if (actual.length !== expected.length && !extraTerminal) return false;
+  if (!expected.every((entry, index) => matchesBlockIdentity(entry.source, entry.unit, tr.state, actual[index]!))) return false;
+  const inserted = expected.flatMap((entry, index) =>
+    entry.inserted && actual[index] !== after.terminal ? [actual[index]!] : []);
+  const selection = selectedSemanticBlocks(tr.state);
+  return !!inserted.length && inSemanticBlockMode(tr.state) && selection?.length === inserted.length &&
+    selection.every((unit, index) => unit === inserted[index]);
 }
 
 /** Custom clipboard producers use the existing filtered root transaction.
  * Native clipboard text stays with CM6. Never dispatch a scratch state. */
 export function planRootPaste(state: EditorState, plan: RootPastePlan): Transaction | null {
-  const { at, insert } = plan;
-  if (!insert || state.readOnly || state.selection.ranges.length !== 1 ||
+  const { insert } = plan;
+  let { at } = plan;
+  const semantic = inSemanticBlockMode(state);
+  const multiple = state.selection.ranges.length > 1;
+  if (!insert || state.readOnly || (multiple && (!semantic || plan.insertedMedia?.size)) ||
       at.from < 0 || at.to > state.doc.length || at.to < at.from) return null;
-  if (plan.block && !plan.insertedMedia?.size) {
+  if (!semantic && plan.block && !plan.insertedMedia?.size) {
     const replacement = planTextStructuralPaste(state, at, insert);
     if (replacement !== undefined) return replacement;
   }
-  const semantic = inSemanticBlockMode(state);
-  if (semantic && (at.from !== state.selection.main.from || at.to !== state.selection.main.to ||
-      intersectsSemanticFold(state, at.from, at.to))) return null;
+  const selected = semantic ? selectedSemanticBlocks(state) : null;
+  if (semantic && (!selected?.length || at.from !== state.selection.main.from ||
+      at.to !== state.selection.main.to)) return null;
+  const earlier = multiple ? earlierSemanticPasteRemovals(state, selected!) : [];
+  if (!earlier) return null;
+  if (multiple) at = state.selection.ranges[state.selection.ranges.length - 1]!;
+  if (semantic && intersectsSemanticFold(state, at.from, at.to)) return null;
   // A whole table block is a document replacement, not a cell target.
   // Preserve the legacy root-table fallback only for non-semantic input.
   const inTable = !semantic && findEnclosingTable(state, at.from) !== null;
@@ -308,24 +370,26 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
     body = insert;
   }
   const text = leading + body + trailing;
-  const original = state.changes({ ...at, insert: text });
+  const original = state.changes([...earlier, { from: at.from, to: at.to, insert: text }]);
+  const insertionStart = original.mapPos(at.from, -1);
   const normalized = inTable ? null : normalizeStructuralInsertion(state, original);
   const changes = normalized?.changes ?? original;
   const map = (pos: number, assoc: -1 | 1) => normalized?.boundaries.mapPos(pos, assoc) ?? pos;
-  const selection = EditorSelection.cursor(map(at.from + leading.length + body.length, -1));
+  const selection = EditorSelection.cursor(map(insertionStart + leading.length + body.length, -1));
   const inserted = plan.insertedMedia;
   // Only used to resolve post-change occurrence ranges. The real
   // transaction below always runs the host's structural filters.
   const effects = !inTable && inserted?.size
     ? insertedEmbedEffects(state.update({ changes, selection, filter: false }).state,
-        map(at.from, -1), map(at.from + text.length, 1), raw => inserted.has(raw), true)
+        map(insertionStart, -1), map(insertionStart + text.length, 1), raw => inserted.has(raw), true)
     : [];
   const tr = state.update({ changes, selection, effects, scrollIntoView: true,
     annotations: isolateHistory.of('full'), userEvent: 'input.paste' });
   if (!tr.docChanged || !tr.isUserEvent('input.paste') ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.annotation(isolateHistory) !== 'full' ||
-      (semantic && !preservesUnselectedBlocks(tr))) return null;
+      (semantic && !preservesUnselectedBlocks(tr)) ||
+      (multiple && !provesDisjointSemanticPaste(tr, selected!, insert))) return null;
   return tr;
 }
 

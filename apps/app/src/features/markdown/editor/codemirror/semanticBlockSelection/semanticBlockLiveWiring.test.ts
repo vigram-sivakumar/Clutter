@@ -286,6 +286,68 @@ describe('semantic block selection production wiring', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 
+  it.each([0, 1])('replaces all disjoint semantic runs once at the last document-order run (main %i)', mainIndex => {
+    const doc = 'A\nB\nC\nD\nE';
+    const view = mount(doc);
+    view.focus();
+    const selection = EditorSelection.create([EditorSelection.range(3, 2), EditorSelection.range(7, 6)], mainIndex);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: {
+      files: [], getData: (type: string) => type === 'text/plain' ? 'First\nSecond' : '',
+    } });
+    view.contentDOM.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe('A\nC\nFirst\nSecond\nE');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('First\nSecond');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('A\nC\nFirst\nSecond\nE');
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('First\nSecond');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it('uses the same last-run destination for text-only rich HTML', () => {
+    const view = mount('A\nB\nC\nD\nE');
+    view.focus();
+    const selection = EditorSelection.create([EditorSelection.range(3, 2), EditorSelection.range(7, 6)], 0);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: {
+      files: [], getData: (type: string) => type === 'text/html' ? '<p><strong>First</strong></p><p>Second</p>'
+        : type === 'text/plain' ? 'First\nSecond' : '',
+    } });
+    view.contentDOM.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe('A\nC\n**First**\nSecond\nE');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('**First**\nSecond');
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it('consumes an unsafe disjoint semantic paste without partial deletion or native replication', () => {
+    const doc = 'A\nB\nC\nD\nE';
+    const view = mount(doc);
+    view.focus();
+    const selection = EditorSelection.create([EditorSelection.range(3, 2), EditorSelection.range(7, 6)], 0);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: {
+      files: [], getData: (type: string) => type === 'text/plain' ? '```js' : '',
+    } });
+    view.contentDOM.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('reports a blocked image-bearing rich paste once without starting an asset import', () => {
     const onSelectionBlocked = vi.fn(), importFile = vi.fn(), onFailed = vi.fn();
     const view = mount('Before\n\nAfter', false, true, document.body, {
