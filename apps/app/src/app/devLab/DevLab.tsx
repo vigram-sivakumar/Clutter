@@ -41,6 +41,7 @@ import {
   labWikiLinkSuggestions,
 } from './labVault';
 import './DevLab.css';
+import { InlineBreakProbe } from './InlineBreakProbePanel';
 
 /** Flip to true to show the folder picker again. */
 const SHOW_FOLDER_PICKER = false;
@@ -100,6 +101,7 @@ function CompletionSample({ title, doc, caret }: SampleProps) {
 
 export function DevLab() {
   const [open, setOpen] = useState(false);
+  const [showBreakProbe, setShowBreakProbe] = useState(false);
   const [realPickerOpen, setRealPickerOpen] = useState(false);
   const [movePickerOpen, setMovePickerOpen] = useState(false);
   const moveAnchorRef = useRef<HTMLButtonElement>(null);
@@ -142,6 +144,9 @@ export function DevLab() {
       <header className="dev-lab__header">
         <strong>Design lab</strong>
         <span className="dev-lab__hint">Cmd/Ctrl+Shift+L or Esc to close · dev only</span>
+        <button type="button" onClick={() => setShowBreakProbe(value => !value)}>
+          {showBreakProbe ? 'Picker lab' : 'Inline break probe'}
+        </button>
         <button type="button" ref={moveAnchorRef} onClick={() => setMovePickerOpen(true)}>
           Open the real Move picker
         </button>
@@ -169,6 +174,7 @@ export function DevLab() {
         onClose={() => setRealPickerOpen(false)}
       />
 
+      {showBreakProbe ? <InlineBreakProbe /> : <>
       <h2 className="dev-lab__group">Pickers</h2>
       <div className="dev-lab__grid">
         {SHOW_FOLDER_PICKER && (
@@ -199,6 +205,7 @@ export function DevLab() {
         <CompletionSample title="# tag" doc="Tagged #" caret={8} />
         <CompletionSample title="@ date" doc="Due @" caret={5} />
       </div>
+      </>}
     </div>
   );
 }
