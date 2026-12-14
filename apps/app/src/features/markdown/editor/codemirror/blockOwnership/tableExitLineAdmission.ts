@@ -9,6 +9,7 @@ import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockR
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { externalSync } from '../externalMarkdownSync';
 import { admitsNativeWhitespaceReduction } from '../indent/markdownIndentAdmission';
+import { recordNativeReduction } from '../indent/nativeReductionCommit';
 
 /** Recognise a pure leading horizontal-whitespace reduction. Keep
  * native Backspace's column alignment and empty-continuation Enter's
@@ -49,6 +50,7 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return tr;
 
   const reductions = tr.isUserEvent('delete') ? leadingWhitespaceReductions(old, tr.changes, tr.newDoc) : null;
+  const nativeReduction = reductions && !tr.isUserEvent('delete.dedent.markdown') ? reductions : null;
   const previous = reductions && ensureSyntaxTree(old, old.doc.length, 100) ? sourceBoundaryRoles(old) : null;
   if (reductions && (!previous || reductions.some(n => {
     const line = old.doc.line(n);
@@ -99,7 +101,10 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       ? planStructuralTypeTransition(old, tr.changes, tr.state, {
         inferIndentedCode: !tr.isUserEvent('input.indent') && !reductions,
       }) : quoteRepair;
-    if (repair === undefined) return preservesReduction() ? tr : [];
+    if (repair === undefined) {
+      if (!preservesReduction()) return [];
+      return nativeReduction ? [tr, { annotations: recordNativeReduction(tr, nativeReduction) }] : tr;
+    }
     if (repair === null || !preservesReduction(repair)) return [];
     const inverse = tr.changes.invertedDesc;
     let folded = false;
@@ -107,7 +112,10 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       if (intersectsSemanticFold(old, inverse.mapPos(from, -1), inverse.mapPos(to, 1))) folded = true;
     });
     return folded ? [] : [tr, { changes: repair, selection: tr.newSelection.map(repair, 1),
-      ...(quoteRepair === undefined ? {} : { annotations: isolateHistory.of('full') }), sequential: true }];
+      annotations: [
+        ...(quoteRepair === undefined ? [] : [isolateHistory.of('full')]),
+        ...(nativeReduction ? [recordNativeReduction(tr, nativeReduction, repair)] : []),
+      ], sequential: true }];
   }
   const repair = tr.state.changes(plan.change);
   const composed = tr.changes.compose(repair);

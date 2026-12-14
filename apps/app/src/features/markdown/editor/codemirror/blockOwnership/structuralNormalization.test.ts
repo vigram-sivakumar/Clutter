@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState, Transaction, type Extension } from '@codemirror/state';
+import { history, undoDepth } from '@codemirror/commands';
+import { structuralExitLineAdmission } from './tableExitLineAdmission';
+import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
+import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
@@ -59,5 +63,49 @@ describe('shared structural normalization', () => {
   it('does not rewrite an unrelated compact boundary during typing', () => {
     const source = '> Quote\n# Heading\n\nOther';
     expect(parsed(source).update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe(source + '!');
+  });
+});
+
+/** Isolated production filter order. Extra filter runs after both
+ * normalizers but before the final root endpoint admission. */
+function nativeReductionState(doc: string, pos: number, extra: Extension = []) {
+  const state = EditorState.create({ doc, selection: EditorSelection.cursor(pos), extensions: [
+    markdownLanguageExtension(), tableRootSelectionSnap(), extra,
+    orderedListStructuralNormalization(), structuralBlockNormalization(), structuralExitLineAdmission, history(),
+  ] });
+  ensureSyntaxTree(state, doc.length, 1000);
+  return state;
+}
+
+describe('native reduction final transaction admission', () => {
+  it('preserves the existing numbering plan on a genuine list departure', () => {
+    const doc = '1. Parent\n    1. Child\n2. After';
+    const at = doc.indexOf('    1. Child');
+    const old = nativeReductionState(doc, at + 4);
+    const tr = old.update({ changes: { from: at, to: at + 4 },
+      selection: EditorSelection.cursor(at), userEvent: 'delete.backward' });
+    expect(tr.newDoc.toString()).toBe('1. Parent\n2. Child\n3. After');
+    expect(tr.newSelection.main.head).toBe(at);
+    expect(undoDepth(tr.state)).toBe(1);
+  });
+
+  it.each(['source', 'selection', 'history'] as const)('refuses a late %s rewrite of admitted native whitespace', kind => {
+    const doc = 'Parent\n    Child';
+    const at = doc.indexOf('    Child');
+    const old = nativeReductionState(doc, at + 4, EditorState.transactionFilter.of(tr => {
+      if (!tr.isUserEvent('delete.backward')) return tr;
+      return [tr, {
+        ...(kind === 'source' ? { changes: { from: 0, to: 6, insert: 'Other' } } :
+          kind === 'selection' ? { selection: EditorSelection.cursor(0) } :
+          { annotations: Transaction.addToHistory.of(false) }),
+        sequential: true,
+      }];
+    }));
+    const tr = old.update({ changes: { from: at, to: at + 4 },
+      selection: EditorSelection.cursor(at), userEvent: 'delete.backward' });
+    expect(tr.docChanged).toBe(false);
+    expect(tr.newDoc.toString()).toBe(doc);
+    expect(tr.newSelection.eq(old.selection)).toBe(true);
+    expect(undoDepth(tr.state)).toBe(0);
   });
 });

@@ -13,7 +13,9 @@ import { EditorView } from '@codemirror/view';
 
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
-import { markdownLanguageExtension } from '../markdownLanguage';
+import { createMarkdownProofState, markdownLanguageExtension } from '../markdownLanguage';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
 import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { applySemanticSelection, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
@@ -830,6 +832,28 @@ describe('indentation source integrity through the real editor', () => {
       selection: EditorSelection.cursor(line.from), userEvent: 'delete.backward' });
     expect(view.state.doc.toString()).toBe(before);
     expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
+  it('refuses a native prefix batch when later digit shrink would erase a nested marker', () => {
+    // The child is two columns past 101.'s content start. Reducing
+    // all three prefixes preserves it; shrinking 101. to 3. does not.
+    const source = '1. A\n    100. B\n    101. NestedOwner\n           1. Nested\n2. C';
+    const view = mount(source);
+    const old = view.state;
+    const changes = old.changes([2, 3, 4].map(n => ({ from: old.doc.line(n).from,
+      to: old.doc.line(n).from + 4 })));
+    const proposed = createMarkdownProofState(old, changes)!;
+    expect(resolveLineIndentContext(old, old.doc.line(4)).kind).toBe('list');
+    expect(resolveLineIndentContext(proposed, proposed.doc.line(4)).kind).toBe('list');
+    const numbers = proposed.changes(planStructuralOrderedListNormalization(old, changes));
+    const numbered = createMarkdownProofState(old, changes.compose(numbers))!;
+    expect(numbered.doc.line(3).text).toBe('3. NestedOwner');
+    expect(resolveLineIndentContext(numbered, numbered.doc.line(4)).kind).not.toBe('list');
+    const depth = undoDepth(old);
+    view.dispatch({ changes, selection: EditorSelection.cursor(old.doc.line(2).from), userEvent: 'delete.backward' });
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.eq(old.selection)).toBe(true);
     expect(undoDepth(view.state)).toBe(depth);
   });
 

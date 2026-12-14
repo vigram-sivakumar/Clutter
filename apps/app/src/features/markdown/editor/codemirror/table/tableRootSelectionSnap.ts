@@ -5,6 +5,7 @@ import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../block
 
 import { findEnclosingTable } from './tableGeometry';
 import { projectableTableSnapshot } from '../table-engine/tableModel';
+import { validatesNativeReductionCommit } from '../indent/nativeReductionCommit';
 
 /**
  * Centralized invariant enforcement for "root selection is never inside a
@@ -157,6 +158,10 @@ import { projectableTableSnapshot } from '../table-engine/tableModel';
  */
 export function tableRootSelectionSnap(): Extension {
   return EditorState.transactionFilter.of(tr => {
+    // Native prefix reductions have no command-level final dispatch
+    // guard. Inspect their admitted transaction after the existing
+    // source/numbering owners, before publishing the normal endpoint snap.
+    if (!validatesNativeReductionCommit(tr)) return [];
     const selection = tr.newSelection;
     const explicit = tr.selection !== undefined;
     // A mapped caret may acquire a structural role after a source edit
