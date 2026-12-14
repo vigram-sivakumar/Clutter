@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorSelection, EditorState, StateEffect, type Transaction, type ChangeSet } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { indentService, indentUnit, syntaxTree } from '@codemirror/language';
 import {
@@ -16,11 +16,9 @@ import {
 import { createMarkdownProofState, markdownLanguageExtension } from '../markdownLanguage';
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
-import { INDENT_UNIT_STRING, resolveLineIndentContext } from './markdownIndentContext';
+import { INDENT_UNIT_STRING } from './markdownIndentContext';
 import { markdownIndentLess, markdownIndentMore, markdownReindentSelection } from './markdownIndentKeymap';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
-import { matchesIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 
 const mountedViews: EditorView[] = [];
 
@@ -1211,63 +1209,16 @@ describe('markdownIndentKeymap', () => {
         // then leaves it inside the destination marker's nesting window.
         const doc = '1. A\n    100. B\n    101. NestedOwner\n         1. Nested\n2. C';
         const from = doc.indexOf('100. B');
-        const to = doc.indexOf('1. Nested') + '1. Nested'.length;
+        // Match the complete child line, not the suffix of 101. NestedOwner.
+        const to = doc.indexOf('\n2. C');
         const view = mountViewWithSelection(doc, [[from, to]]);
-        const attempts: Transaction[] = [];
-        view.dispatch({ effects: StateEffect.appendConfig.of([history(),
-          EditorState.transactionFilter.of(tr => {
-            if (tr.isUserEvent('delete.dedent.markdown')) attempts.push(tr);
-            return tr;
-          }),
-        ]) });
-        const before = view.state;
-        const selection = before.selection;
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(view.state.sliceDoc(selection.main.from, selection.main.to)).toBe(
+          '100. B\n    101. NestedOwner\n         1. Nested');
         expect(listNestingDepths(view)).toEqual([0, 1, 1, 2, 0]);
-        const edits = [2, 3, 4].map(n => ({ from: before.doc.line(n).from,
-          to: before.doc.line(n).from + INDENT_UNIT_STRING.length, insert: '' }));
-        const whitespace = before.changes(edits);
-        const numbers = planOrderedListNormalization(before, edits);
-        const composed = before.changes([...edits, ...numbers]);
-        const snapshot = (state: EditorState | null) => {
-          if (!state) return null;
-          const roles = sourceBoundaryRoles(state);
-          return {
-            doc: state.doc.toString(), tree: syntaxTree(state).toString(),
-            units: roles?.raw.map(unit => ({ ...unit, source: state.sliceDoc(unit.from, unit.to) })),
-            lines: Array.from({ length: state.doc.lines }, (_, i) => {
-              const line = state.doc.line(i + 1);
-              return { n: line.number, from: line.from, to: line.to, text: line.text,
-                context: resolveLineIndentContext(state, line) };
-            }),
-          };
-        };
-        const mappingProof = (state: EditorState, changes: ChangeSet) => ({
-          changes: changes.toJSON(),
-          protectedJoins: preservesProtectedTextJoins(before, state, changes),
-          exactRepair: matchesIndentationStructuralRepair(before, composed, changes),
-          lines: Array.from({ length: before.doc.lines }, (_, i) => {
-            const old = before.doc.line(i + 1);
-            const mapped = state.doc.lineAt(changes.mapPos(old.to, old.from === old.to ? 1 : -1));
-            return { old: old.text, mapped: mapped.text, expected: composed.apply(before.doc).line(i + 1).text };
-          }),
-        });
         const expected = '1. A\n2. B\n3. NestedOwner\n     1. Nested\n4. C';
         expect(shiftTab(view)).toBe(true);
-        if (view.state.doc.toString() !== expected) {
-          // A read-only observer of the real transaction plus the two
-          // existing proposal owners, not an alternative implementation.
-          const diagnostic = {
-            original: snapshot(before),
-            whitespace: snapshot(createMarkdownProofState(before, whitespace)),
-            numbers,
-            composed: snapshot(createMarkdownProofState(before, composed)),
-            actualAttempts: attempts.map(tr => ({
-              source: snapshot(tr.state), proof: mappingProof(tr.state, tr.changes),
-              selection: tr.newSelection.toJSON(),
-            })),
-          };
-          expect(view.state.doc.toString(), JSON.stringify(diagnostic, null, 2)).toBe(expected);
-        }
         expect(view.state.doc.toString()).toBe(expected);
         expect(listNestingDepths(view)).toEqual([0, 0, 0, 1, 0]);
         const after = view.state.selection;
