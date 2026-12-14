@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { EditorState, StateEffect } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -355,5 +355,44 @@ describe('terminal editable line ownership', () => {
     }
     expect(requiredTerminalEditableLine(parsed('![[Missing]]\n\n'))?.from).toBe('![[Missing]]\n\n'.length);
     expect(requiredTerminalEditableLine(parsed('![[Missing]]\n  '))).not.toBeNull();
+  });
+});
+
+describe('local sequence deletion and duplication admission', () => {
+  it('keeps unrelated literal whitespace and a disjoint reverse selection when duplicating', () => {
+    let state = select(parsed('Top  \nFirst\n \t\nSame\nSame\nEnd  '), 6);
+    const second = state.doc.line(5);
+    // Real source membership, not text matching: select the second Same.
+    const selection = toggleSemanticBlock(state, second.from)!;
+    // Keep a backwards native main range through duplication.
+    const reverse = EditorSelection.create(selection.ranges.map(range =>
+      EditorSelection.range(range.to, range.from)), selection.mainIndex);
+    state = state.update({ selection: reverse, effects: setSemanticBlockMode.of(true) }).state;
+    const tr = planSemanticBlockOperation(state, 'duplicate');
+    expect(tr?.newDoc.toString()).toBe('Top  \nFirst\nFirst\n \t\nSame\nSame\nSame\nEnd  ');
+    expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.state.sliceDoc(unit.from, unit.to)))
+      .toEqual(['First', 'Same']);
+    expect(tr!.newSelection.mainIndex).toBe(reverse.mainIndex);
+    expect(tr!.newSelection.ranges.every(range => range.head < range.anchor)).toBe(true);
+  });
+
+  it('keeps surviving whitespace bytes when deleting separate runs including EOF', () => {
+    let state = select(parsed('First\n \t\nMiddle\nLast'), 0);
+    state = state.update({ selection: toggleSemanticBlock(state, state.doc.line(4).from)!,
+      effects: setSemanticBlockMode.of(true) }).state;
+    const tr = planSemanticBlockOperation(state, 'delete');
+    expect(tr?.newDoc.toString()).toBe(' \t\nMiddle');
+    expect(inSemanticBlockMode(tr!.state)).toBe(false);
+    expect(tr!.newSelection.main.empty).toBe(true);
+  });
+
+  it('copies and deletes a complete parent including its descendants', () => {
+    const body = '- Parent\n    - Child';
+    const state = select(parsed(body + '\n- Next'), 0);
+    const duplicate = planSemanticBlockOperation(state, 'duplicate');
+    expect(duplicate?.newDoc.toString()).toBe(body + '\n' + body + '\n- Next');
+    expect(selectedSemanticBlocks(duplicate!.state)?.map(unit =>
+      duplicate!.state.sliceDoc(unit.from, unit.to))).toEqual([body]);
+    expect(planSemanticBlockOperation(state, 'delete')?.newDoc.toString()).toBe('- Next');
   });
 });

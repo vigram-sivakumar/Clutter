@@ -24,6 +24,8 @@ describe('document block ownership layering', () => {
     expect(code('./sourceBlockPartition.ts')).toContain('textSourceUnits(state, first, last, facts)');
     expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).toContain('planLogicalBlockSequence(state, desired, region)');
     expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).not.toContain('body + gap + adjacent');
+    expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).toContain('planLogicalBlockSequence(state, desired, units)');
+    expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).not.toContain('separator(range) + state.sliceDoc');
     expect(code('../highlight/separatorScope.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../highlight/separatorScope.ts')).not.toContain('semanticBlockSelection');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).not.toContain('function buildSemanticBlocks');
@@ -227,7 +229,9 @@ describe('document block ownership layering', () => {
     expect(operations).toContain('contiguousMemberRuns(desired,');
     expect(operations).toContain('swapAdjacentRun(expected,');
     expect(operations).toContain('swapAdjacentRun(desired,');
-    expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('contiguousMemberRuns(blocks,');
+    const ranges = code('../semanticBlockSelection/semanticBlockRanges.ts');
+    expect(ranges).toContain('sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)');
+    expect(ranges).toContain('selectedSemanticBlocks(state, selection, projection)');
     expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('contiguousMemberRuns(desired,');
   });
 

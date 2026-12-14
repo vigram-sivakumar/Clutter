@@ -2515,6 +2515,32 @@ describe('empty block clipboard', () => {
 });
 
 describe('shared semantic edit history', () => {
+  it('duplicates disjoint reverse ranges locally and restores their exact occurrence selection', () => {
+    const doc = 'First\nSame\nSame\nLast';
+    const view = mount(doc);
+    const first = view.state.doc.line(1), secondSame = view.state.doc.line(3);
+    const before = EditorSelection.create([
+      EditorSelection.range(first.to, first.from),
+      EditorSelection.range(secondSame.to, secondSame.from),
+    ], 1);
+    expect(applySemanticSelection(view, before)).toBe(true);
+    expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\nFirst\nSame\nSame\nSame\nLast');
+    const after = view.state.selection;
+    expect(after.mainIndex).toBe(1);
+    expect(after.ranges.map(range => view.state.doc.lineAt(range.from).number)).toEqual([2, 5]);
+    expect(after.ranges.every(range => range.head < range.anchor)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\nFirst\nSame\nSame\nSame\nLast');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(after)).toBe(true);
+  });
+
   it.each(['duplicate', 'moveUp', 'moveDown', 'delete'] as const)(
     'restores exact selection after %s even after the selection is dismissed', operation => {
       const view = mount('One\nTwo\nThree');

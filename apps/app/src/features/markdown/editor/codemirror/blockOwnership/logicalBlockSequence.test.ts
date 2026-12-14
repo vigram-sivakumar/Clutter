@@ -163,3 +163,27 @@ describe('bounded sibling sequence reconstruction', () => {
     expect(plan.placements[1]!.original).toBe(first);
   });
 });
+
+describe('bounded root deletion and duplication', () => {
+  it.each([
+    ['First\n \t\nLast', 0, ' \t\nLast'],
+    ['First\n \t\nLast', 2, 'First\n \t'],
+    ['First', 0, ''],
+  ] as const)('removes only the selected unit and one adjacent newline (%s)', (source, index, expected) => {
+    const state = parsed(source);
+    const unit = sourceBoundaryRoles(state)!.editable[index]!;
+    const plan = planLogicalBlockSequence(state, [], [unit])!;
+    expect(plan.expected).toBe('');
+    expect(state.changes(plan.change!).apply(state.doc).toString()).toBe(expected);
+  });
+
+  it('copies a complete local run in one insertion with occurrence coordinates', () => {
+    const state = parsed('Top\nFirst\nSecond\nEnd');
+    const [, first, second] = sourceBoundaryRoles(state)!.editable;
+    const run = [first!, second!];
+    const plan = planLogicalBlockSequence(state, [...run, ...run], run)!;
+    expect(plan.change).toEqual({ from: second!.to, to: second!.to, insert: '\nFirst\nSecond' });
+    expect(plan.placements.slice(2).map(place => place.original)).toEqual(run);
+    expect(state.changes(plan.change!).apply(state.doc).toString()).toBe('Top\nFirst\nSecond\nFirst\nSecond\nEnd');
+  });
+});

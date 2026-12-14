@@ -479,20 +479,45 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
   const { from } = main;
   const original = semanticBlocks(state);
   if (!original) return null;
-  // Delete whole physical units, including exactly one adjacent
-  // newline. At EOF use the preceding newline instead. Disjoint
-  // canonical runs always have at least one unselected intervening unit.
-  const separator = (range: { from: number; to: number }) => {
-    if (!structuralGap) return '\n';
-    const members = selected.filter(unit => unit.from >= range.from && unit.to <= range.to);
-    return members.some(unit => unit.kind !== 'Paragraph' && unit.kind !== 'BlankLine') &&
-      members[0]?.kind !== 'BlankLine' && members[members.length - 1]?.kind !== 'BlankLine'
-      ? '\n\n' : '\n';
-  };
-  const changes = state.changes(ranges.map(range => operation === 'delete'
-    ? range.to < state.doc.length ? { from: range.from, to: range.to + 1 }
-      : { from: Math.max(0, range.from - 1), to: range.to }
-    : { from: range.to, insert: separator(range) + state.sliceDoc(range.from, range.to) }));
+  const members = new Set(selected);
+  const planned: {
+    range: SelectionRange;
+    units: readonly SemanticBlockRange[];
+    change: { from: number; to: number; insert: string };
+    copyOffset: number;
+    extraGap: boolean;
+  }[] = [];
+  for (const range of ranges) {
+    const first = blockIndexAt(original, range.from), last = blockIndexAt(original, range.to);
+    if (first < 0 || last < first || original[first]!.from !== range.from ||
+        original[last]!.to !== range.to) return null;
+    const units = original.slice(first, last + 1);
+    if (units.some(unit => !members.has(unit))) return null;
+    const desired = operation === 'delete' ? [] : [...units, ...units];
+    const plan = planLogicalBlockSequence(state, desired, units);
+    if (!plan?.change) return null;
+    if (operation === 'delete') {
+      planned.push({ range, units, change: plan.change, copyOffset: 0, extraGap: false });
+      continue;
+    }
+    const firstCopy = plan.placements[units.length];
+    const lastCopy = plan.placements[plan.placements.length - 1];
+    // This route is a local insertion only. Changes to a surrounding
+    // structural boundary are owned by the existing structural route.
+    if (!firstCopy || !lastCopy || plan.change.from !== range.to || plan.change.to !== range.to ||
+        firstCopy.from !== range.to + 1 || lastCopy.to !== range.to + plan.change.insert.length ||
+        lastCopy.to - firstCopy.from !== range.to - range.from) return null;
+    // Retain the existing proof-gated alternate boundary for an
+    // imported construct whose copy cannot parse independently with
+    // one newline. It adjusts only the planner's new insertion.
+    const extraGap = structuralGap && units[0]?.kind !== 'BlankLine' &&
+      units[units.length - 1]?.kind !== 'BlankLine' &&
+      units.some(unit => unit.kind !== 'Paragraph' && unit.kind !== 'BlankLine');
+    planned.push({ range, units, change: { ...plan.change,
+      insert: extraGap ? '\n' + plan.change.insert : plan.change.insert },
+      copyOffset: firstCopy.from - range.to + Number(extraGap), extraGap });
+  }
+  const changes = state.changes(planned.map(plan => plan.change));
   const deletionLanding = operation === 'delete'
     ? planSemanticDeletionLanding(state, changes, changes.mapPos(from, -1))
     : undefined;
@@ -501,8 +526,8 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
   if (terminal === null) return null;
   const selection = operation === 'delete'
     ? EditorSelection.single(deletionLanding!.caret)
-    : EditorSelection.create(ranges.map(range => {
-        const start = changes.mapPos(range.to, -1) + separator(range).length;
+    : EditorSelection.create(planned.map(({ range, copyOffset }) => {
+        const start = changes.mapPos(range.to, -1) + copyOffset;
         const end = changes.mapPos(range.to, 1);
         return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
       }), state.selection.mainIndex);
@@ -521,19 +546,18 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
   // Validate the whole sequence, including the two neighboring units.
   // In particular an unclosed fence or a lazy continuation must not
   // absorb a duplicated block or change a neighbor's ownership.
-  const selectedStarts = new Set(selected.map(block => block.from));
+  const copiesAtEnd = new Map(planned.map(plan => [plan.units[plan.units.length - 1]!, plan]));
   const expected: typeof original[number][] = [];
   const copiedIndices: number[] = [];
   for (const block of original) {
-    const member = selectedStarts.has(block.from);
+    const member = members.has(block);
     if (operation !== 'delete' || !member) expected.push(block);
     if (operation === 'duplicate') {
-      const range = ranges.find(range => range.to === block.to);
-      if (range) {
-        // The necessary Markdown delimiter is a new blank block, not
-        // part of the copied run or its selected members.
-        if (separator(range).length === 2) expected.push({ from: block.to, to: block.to, kind: 'BlankLine' });
-        for (const unit of selected.filter(unit => unit.from >= range.from && unit.to <= range.to)) {
+      const plan = copiesAtEnd.get(block);
+      if (plan) {
+        // The proof-gated extra delimiter is not a copied member.
+        if (plan.extraGap) expected.push({ from: block.to, to: block.to, kind: 'BlankLine' });
+        for (const unit of plan.units) {
           copiedIndices.push(expected.length);
           expected.push(unit);
         }
