@@ -376,7 +376,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
  * a disappearing boundary owner matters just as much as a new one.
  * Undefined delegates; null refuses an unproven repair. Coordinates
  * address the proposed source. */
-export function planStructuralTypeTransition(old: EditorState, changes: ChangeSet, next: EditorState): ChangeSet | null | undefined {
+export function planStructuralTypeTransition(old: EditorState, changes: ChangeSet, next: EditorState,
+  options: { readonly inferIndentedCode?: boolean } = {}): ChangeSet | null | undefined {
   const edits: { from: number; to: number; fromB: number; toB: number }[] = [];
   changes.iterChanges((from, to, fromB, toB) => {
     edits.push({ from, to, fromB, toB });
@@ -453,12 +454,12 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     const owner = proposed.raw[blockIndexAt(proposed.raw, range.from)];
     let kind = owner?.from === range.from && owner.to >= range.to ? owner.kind : undefined;
 
-    // A newly indented text line or a changed spelling of an already
-    // independent divider can be masked by paragraph grammar. Old unit
-    // ownership establishes the intent; the same active parser proves
-    // the candidate after inserting its policy-required leading gap.
+    // A direct source edit may express an independent code block or
+    // divider masked by paragraph grammar. Tab has already admitted an
+    // identity-preserving indent; it must not infer code from whitespace.
+    // Actual parsed transitions still reconcile their required gaps.
     const source = next.sliceDoc(range.from, range.to);
-    const codeCandidate = indentationChanged && unit.kind !== 'CodeBlock' &&
+    const codeCandidate = options.inferIndentedCode !== false && indentationChanged && unit.kind !== 'CodeBlock' &&
       ['Paragraph', 'Blockquote'].includes(unit.kind) &&
       /^(?: {4}| {0,3}\t)[ \t]*\S/.test(source);
     const candidate = codeCandidate ? 'CodeBlock' : isDividerNode(unit.kind) ? 'HorizontalRule' : undefined;

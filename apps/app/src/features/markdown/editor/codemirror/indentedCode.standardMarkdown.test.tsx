@@ -9,6 +9,8 @@ import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
+import { undo, redo, undoDepth } from '@codemirror/commands';
+import { sourceBoundaryRoles } from './blockOwnership/sourceBlockPartition';
 import type { EditorView } from '@codemirror/view';
 import { parser as commonMarkParser, Table } from '@lezer/markdown';
 import { TreeFragment } from '@lezer/common';
@@ -367,6 +369,54 @@ describe('Backspace', () => {
 });
 
 describe('Tab and Shift+Tab keep their four-space, source-local contract', () => {
+  it.each([
+    ['Parent', 'Child'],
+    ["You'll just need to update the relevant test expectations and verify the rendering.",
+      'Keep `rasterWidth` and `rasterMaxHeight` unchanged for now, as changing those also requires updating the native capture and validation limits.'],
+  ])('indents adjacent prose without inventing a source separator: %s', (parent, child) => {
+    const source = parent + '\n' + child;
+    const start = parent.length + 1;
+    const view = mount(source, start + 2);
+    const expected = parent + '\n    ' + child;
+    const check = (text: string, caret: number) => {
+      expect(view.state.doc.toString()).toBe(text);
+      expect(view.state.doc.lines).toBe(2);
+      expect(view.state.selection.main.head).toBe(caret);
+      expect(CLUTTER_SHAPE(text)).toBe('p()');
+      expect(syntaxTree(view.state).toString()).toBe(sharedMarkdownParser.parse(text).toString());
+      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+      expect(view.contentDOM.querySelector('.cm-indented-code-line, [data-structural-separator]')).toBeNull();
+    };
+    const depth = undoDepth(view.state);
+    press(view, 'Tab');
+    check(expected, start + 6);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    check(source, start + 2);
+    expect(redo(view)).toBe(true);
+    check(expected, start + 6);
+    press(view, 'Tab');
+    check(parent + '\n        ' + child, start + 10);
+    press(view, 'Tab', true);
+    check(expected, start + 6);
+    press(view, 'Tab', true);
+    check(source, start + 2);
+  });
+
+  it('retains inferred code conversion and reverse gap reconciliation for a direct source edit', () => {
+    const view = mount('Parent\n|Child');
+    view.dispatch({ changes: { from: 7, insert: '    ' },
+      selection: { anchor: 11 }, userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe('Parent\n\n    Child');
+    expect(CLUTTER_SHAPE(view.state.doc.toString())).toBe('p() code()');
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    expect(view.contentDOM.querySelector('.cm-indented-code-line')).not.toBeNull();
+    press(view, 'Tab', true);
+    expect(view.state.doc.toString()).toBe('Parent\nChild');
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+    expect(view.contentDOM.querySelector('.cm-indented-code-line')).toBeNull();
+  });
+
   it('Tab adds four spaces to a code line and Shift+Tab removes them', () => {
     expect(after('para\n\n    code|', 'Tab')).toBe('para\n\n        code|');
     expect(after('para\n\n        code|', 'Tab', true)).toBe('para\n\n    code|');

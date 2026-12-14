@@ -28,7 +28,9 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       old.selection.main.empty && tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
       ? planQuoteLineExit(old, tr.changes, tr.state, old.selection.main.head) : undefined;
     const repair = quoteRepair === undefined
-      ? planStructuralTypeTransition(old, tr.changes, tr.state) : quoteRepair;
+      ? planStructuralTypeTransition(old, tr.changes, tr.state, {
+        inferIndentedCode: !tr.isUserEvent('input.indent'),
+      }) : quoteRepair;
     if (repair === undefined) return tr;
     if (repair === null) return [];
     const inverse = tr.changes.invertedDesc;

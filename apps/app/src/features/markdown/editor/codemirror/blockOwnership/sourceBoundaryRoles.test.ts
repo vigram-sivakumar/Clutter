@@ -332,6 +332,18 @@ describe('structural type transitions', () => {
 
 
 describe('contextual leading separation for indented code', () => {
+  it('respects admitted indentation rather than inferring a code block from the same whitespace', () => {
+    const old = parsed('Parent\nChild');
+    const changes = old.changes({ from: old.doc.line(2).from, insert: '    ' });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next, { inferIndentedCode: false })).toBeUndefined();
+    expect(next.doc.toString()).toBe('Parent\n    Child');
+    expect(sourceBoundaryRoles(next)!.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'Paragraph']);
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    expect(repair!.apply(next.doc).toString()).toBe('Parent\n\n    Child');
+  });
+
   const transition = (source: string, from: number, to: number, insert: string) => {
     const old = parsed(source);
     const changes = old.changes({ from, to, insert });
