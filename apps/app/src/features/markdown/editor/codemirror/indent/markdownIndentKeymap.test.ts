@@ -13,7 +13,8 @@ import {
   undo,
 } from '@codemirror/commands';
 
-import { markdownLanguageExtension } from '../markdownLanguage';
+import { createMarkdownProofState, markdownLanguageExtension } from '../markdownLanguage';
+import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { INDENT_UNIT_STRING } from './markdownIndentContext';
 import { markdownIndentLess, markdownIndentMore, markdownReindentSelection } from './markdownIndentKeymap';
@@ -1181,10 +1182,32 @@ describe('markdownIndentKeymap', () => {
         const from = doc.indexOf('100. B');
         const to = doc.indexOf('101. NestedOwner') + '101. NestedOwner'.length;
         const view = mountViewWithSelection(doc, [[from, to]]);
+        const before = view.state;
+        const whitespace = [2, 3].map(n => ({ from: before.doc.line(n).from,
+          to: before.doc.line(n).from + INDENT_UNIT_STRING.length, insert: '' }));
+        const numbers = planOrderedListNormalization(before, whitespace);
+        const describeTree = (state: EditorState | null) => {
+          if (!state) return 'unavailable';
+          const lines: string[] = [];
+          syntaxTree(state).iterate({ enter(node) {
+            if (['ListItem', 'ListMark', 'Paragraph', 'CodeBlock'].includes(node.name)) {
+              lines.push(node.name + ' [' + node.from + ',' + node.to + ']: ' +
+                JSON.stringify(state.sliceDoc(node.from, node.to)));
+            }
+          } });
+          return lines.join('\n');
+        };
+        const expected = '1. A\n2. B\n3. NestedOwner\n       1. Nested\n4. C';
+        const diagnostic = [
+          'Original mounted grammar:\n' + describeTree(before),
+          'Whitespace-only proposal:\n' + describeTree(createMarkdownProofState(before, before.changes(whitespace))),
+          'Existing numbering plan: ' + JSON.stringify(numbers),
+          'Composed proposal:\n' + describeTree(createMarkdownProofState(before, before.changes([...whitespace, ...numbers]))),
+          'Historic expected source:\n' + describeTree(createMarkdownProofState(before,
+            before.changes({ from: 0, to: before.doc.length, insert: expected }))),
+        ].join('\n\n');
         expect(shiftTab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe(
-          '1. A\n2. B\n3. NestedOwner\n       1. Nested\n4. C'
-        );
+        expect(view.state.doc.toString(), diagnostic).toBe(expected);
       });
     });
 

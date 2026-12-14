@@ -237,6 +237,7 @@ function nextValidWideListStep(state: EditorState, targets: readonly Indentation
   target: IndentationTarget, direction: 1 | -1): IndentationTarget | null {
   if (target.context.kind !== 'list' || !target.list ||
       !/^ *$/.test(state.sliceDoc(target.edit.from, target.edit.to)) ||
+      (target.edit.to - target.edit.from) % INDENT_STEP_SPACES !== 0 ||
       (direction === 1 && !target.nestable)) return null;
   const skipped = target.edit.insert.length;
   if (direction === -1 && !wideOrderedParentGap(state, target.context.markerFrom, skipped)) return null;
@@ -272,26 +273,32 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
       resolveLineIndentContext(provisional, mappedIndentLine(provisional, changes, target.line)).kind;
     const stuck = direction === 1 ? refusedTargets.filter(target =>
       target.context.kind === 'list' && !target.nestable && contextOf(target) !== 'list') : [];
-    const invalid = stuck.length ? stuck : refusedTargets;
-    const refused = invalid.reduce((first, target) => target.edit.from < first.edit.from ? target : first);
-    // Retry only the original single-step proposal. A previously
-    // advanced candidate is never advanced again after another line's
-    // change invalidates it; the normal refusal path handles that case.
-    const initial = targets.find(target => target.line.from === refused.line.from);
-    const advanced = initial === refused ? nextValidWideListStep(state, kept, refused, direction) : null;
-    if (advanced) {
-      kept = kept.map(target => target === refused ? advanced : target);
+    // Preserve the established refusal ordering for non-nestable
+    // first items and mixed batches. Try a wide-parent alternative
+    // only after any blocking first-item target has been removed.
+    let advanced = false;
+    if (!stuck.length) {
+      for (const target of refusedTargets) {
+        // A candidate advanced once is never advanced again after a
+        // different line's change invalidates it.
+        if (!targets.includes(target)) continue;
+        const replacement = nextValidWideListStep(state, kept, target, direction);
+        if (!replacement) continue;
+        kept = kept.map(other => other === target ? replacement : other);
+        advanced = true;
+        break;
+      }
+    }
+    if (advanced) continue;
+    const invalid = stuck.length ? stuck : refusedTargets.filter(target =>
+      !(direction === 1 && target.context.kind === 'list' && target.nestable && contextOf(target) === 'code'));
+    if (invalid.length) {
+      const refused = Math.min(...invalid.map(target => target.edit.from));
+      kept = kept.filter(target => target.edit.from !== refused);
       continue;
     }
-    // Keep the existing group refusal for code conversions where
-    // removing an earlier valid list target could not rescue the batch.
-    if (!stuck.length && invalid.every(target => direction === 1 && target.context.kind === 'list' &&
-        target.nestable && contextOf(target) === 'code')) {
-      const rejected = new Set(invalid);
-      kept = kept.filter(target => !rejected.has(target));
-    } else {
-      kept = kept.filter(target => target !== refused);
-    }
+    const refused = new Set(refusedTargets);
+    kept = kept.filter(target => !refused.has(target));
   }
   return kept;
 }
