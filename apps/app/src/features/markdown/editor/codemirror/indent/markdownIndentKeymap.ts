@@ -21,8 +21,8 @@ import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } 
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { admitsTarget, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
-  type IndentEdit, type IndentationTarget } from './markdownIndentAdmission';
+import { admitsTarget, allowsDirectIndentation, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
+  type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
  * the canonical four-space unit and five-level ceiling. Both directions
@@ -132,8 +132,8 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
  * range and a range spanning several lines are both handled by the same
  * loop), collecting one `ChangeSpec` per line that actually changes.
  *
- * Always returns `true` — this keymap never defers to CM6's generic
- * `indentWithTab` beneath it, since every line is always "supported" now.
+ * Always returns `true` — refused and ineligible targets are consumed
+ * rather than falling through to CM6's generic indentation command.
  * A line already at its direction's limit (Shift-Tab's 0-space floor;
  * Tab's `MAX_INDENT_COLUMNS` ceiling) simply contributes no change, exactly
  * like a no-op keypress elsewhere in the editor — not a decline.
@@ -142,7 +142,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly || !ensureSyntaxTree(state, state.doc.length, 5000) || !sourceBoundaryRoles(state)) return true;
     const seenLines = new Set<number>();
-    const changes: IndentEdit[] = [];
+    const proposed: IndentationTarget[] = [];
     const semantic = inSemanticBlockMode(state);
     const selected = semantic ? selectedSemanticBlocks(state) : null;
     if (semantic) {
@@ -177,6 +177,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     // list tree. Touching an item's marker addresses its complete owned
     // subtree. A continuation/child hit does not expand upward.
     const subtrees: SourceBlockScope[] = [];
+    const carriedLines = new Set<number>();
     for (const from of [...seenLines].sort((a, b) => a - b)) {
       const line = state.doc.lineAt(from);
       const context = resolveLineIndentContext(state, line);
@@ -198,6 +199,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
           // before genuine descendants. Never infer that it may move.
           if (!lineOwnsListIndent(state, item, child)) return true;
           seenLines.add(child.from);
+          carriedLines.add(child.from);
         }
         pos = child.to + 1;
       }
@@ -207,9 +209,11 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       if (isStructuralSeparatorAt(state, from) || nestedStructuralSeparatorAt(state, from) ||
           intersectsSemanticFold(state, from, line.to)) continue;
       const change = computeIndentChange(line, direction);
-      if (change) changes.push(change);
+      if (!change) continue;
+      const target = indentationTarget(state, change);
+      if (carriedLines.has(from) || allowsDirectIndentation(state, target)) proposed.push(target);
     }
-    const targets = admitStructuralIndentation(state, changes.map(edit => indentationTarget(state, edit)), direction);
+    const targets = admitStructuralIndentation(state, proposed, direction);
     // The existing line-level admission may retain a safe subset.
     // A selected subtree is indivisible: no partial delta, clamp or
     // wide-marker step may detach its children. Final ownership is

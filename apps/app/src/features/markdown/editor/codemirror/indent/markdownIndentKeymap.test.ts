@@ -816,15 +816,61 @@ describe('markdownIndentKeymap', () => {
       expect(pressUndo(view)).toBe(false);
     });
 
-    it('admits a quote and heading when their identity survives nesting under a list', () => {
-      for (const [source, kind] of [['> Quote', 'Blockquote'], ['# Heading', 'ATXHeading1']] as const) {
-        const view = mountBelowSibling(source, 0);
-        expect(tab(view)).toBe(true);
-        expect(lastLine(view)).toBe('    ' + source);
-        expect(syntaxTree(view.state).toString()).toContain(kind);
-        expect(shiftTab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe(SIBLING + source);
-      }
+    it('admits a quote when its identity survives nesting under a list', () => {
+      const source = '> Quote';
+      const view = mountBelowSibling(source, 0);
+      expect(tab(view)).toBe(true);
+      expect(lastLine(view)).toBe('    ' + source);
+      expect(syntaxTree(view.state).toString()).toContain('Blockquote');
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(SIBLING + source);
+    });
+
+    // The binding structure contract supersedes the old direct
+    // heading-nesting permission, even when its parse would survive.
+    it('does not directly indent a heading under a list', () => {
+      const doc = SIBLING + '# Heading';
+      const view = mountBelowSibling('# Heading', 0);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it.each([
+      ['  # Heading', 'ATXHeading1', '#'],
+      ['  Setext\n  ===', 'SetextHeading1', '==='],
+      ['  ---', 'HorizontalRule', '---'],
+      ['  ![[Note]]', 'Embed', '![[' ],
+      ['  ![alt](image.png)', 'Image', '![' ],
+      ['- Parent\n\n    # Child\n- After', 'ATXHeading1', '#'],
+      ['- Parent\n\n    ---\n- After', 'HorizontalRule', '---'],
+      ['- Parent\n\n    ![[Note]]\n- After', 'Embed', '![[' ],
+    ] as const)('does not directly indent or dedent a recognized protected block: %s', (doc, kind, marker) => {
+      const view = mountView(doc, doc.indexOf(marker));
+      expect(syntaxTree(view.state).toString()).toContain(kind);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const before = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(before)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it('carries a protected heading only as part of an actual selected parent subtree', () => {
+      const doc = '- Previous\n- Parent\n\n    # Heading\n- Outside';
+      const view = mountView(doc, doc.indexOf('Parent'));
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      expect(tab(view)).toBe(true);
+      const expected = '- Previous\n    - Parent\n\n        # Heading\n- Outside';
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(syntaxTree(view.state).toString()).toContain('ATXHeading1');
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
     });
 
     it('refuses a blank-separated standalone paragraph but admits a populated continuation', () => {
@@ -855,6 +901,21 @@ describe('markdownIndentKeymap', () => {
         const view = mountView(doc, caret);
         expect(tab(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(doc);
+      }
+    });
+
+    it('protects both already-indented fence delimiter lines and a completely selected native fence', () => {
+      const doc = '  ```md\n    literal\n  ```';
+      for (const [from, to] of [[doc.indexOf('```'), doc.indexOf('```')], [doc.lastIndexOf('```'), doc.lastIndexOf('```')], [0, doc.length]]) {
+        const view = mountViewWithSelection(doc, [[from!, to!]]);
+        expect(syntaxTree(view.state).toString()).toContain('FencedCode');
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(tab(view)).toBe(true);
+        expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(pressUndo(view)).toBe(false);
       }
     });
 

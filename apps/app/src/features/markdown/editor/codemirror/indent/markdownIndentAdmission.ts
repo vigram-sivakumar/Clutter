@@ -3,7 +3,7 @@ import { EditorSelection, type ChangeDesc, type ChangeSet, type EditorState, typ
 import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
-import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
+import { blockDefinition, blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
 import { genuineListParent, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
@@ -97,6 +97,33 @@ export function indentationTarget(state: EditorState, edit: IndentEdit): Indenta
     list: context.kind === 'list' ? listIdentity(state, context.markerFrom) : null,
     nestable: context.kind === 'list' && hasItemToNestUnder(state, context.markerFrom),
   };
+}
+
+/** Direct Tab/Shift-Tab eligibility belongs to the canonical grammar
+ * owner, not to a successful provisional reparse. A complete parent
+ * subtree may carry protected children through the existing common
+ * delta and final ownership proof; this guard is only for independent
+ * physical targets. Native Backspace and literal code exposure keep
+ * their existing separate admission.
+ */
+export function allowsDirectIndentation(state: EditorState, target: IndentationTarget): boolean {
+  if (target.context.kind === 'list') return !!target.list && blockDefinition('ListItem')?.directIndent === 'line';
+  const blank = !target.line.text.trim();
+  // A whitespace-only physical line can still be literal fence body.
+  const owner = target.owner ?? (blank ? indentationOwner(state, target.line) : null);
+  if (owner?.kind === 'FencedCode') {
+    if (blockDefinition(owner.kind)?.directIndent !== 'fence-body') return false;
+    const fence = owner.node;
+    if (state.selection.ranges.some(range => range.from <= fence.from && range.to >= fence.to)) return false;
+    // The opening line (including info string) and actual parsed
+    // closing marker are protected, even if a proposed shift would
+    // preserve the fence's kind. Marker-looking literal body is not.
+    if (fence.from >= target.line.from && fence.from <= target.line.to) return false;
+    return !fence.getChildren('CodeMark').some(mark =>
+      mark.from >= target.line.from && mark.from <= target.line.to);
+  }
+  if (blank) return blockDefinition('BlankLine')?.directIndent === 'line';
+  return blockDefinition(owner?.kind)?.directIndent === 'line';
 }
 
 /** Map the content end, not the line start: structural reconciliation

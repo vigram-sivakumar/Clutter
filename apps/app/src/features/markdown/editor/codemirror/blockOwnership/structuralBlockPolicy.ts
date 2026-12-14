@@ -22,12 +22,16 @@ export interface StructuralBlockDefinition {
   /** Eligibility for affected-source prefix cleanup; actual root ownership
    * and unchanged grammar must still be proved. Never a Tab permission. */
   readonly rootPrefix?: 'block' | 'outer-pipe';
+  /** Direct physical-line Tab/Shift-Tab eligibility, independent of
+   * carrying a complete owned subtree or normalizing incoming source. */
+  readonly directIndent?: 'line' | 'fence-body';
   readonly separator?: StructuralSeparatorRequirement;
   /** Independent editing permission; absent means protect. */
   readonly boundary?: Readonly<{ backspace?: 'merge' | 'protect' }>;
 }
 
 const root = { source: 'root' } as const;
+const lineRoot = { ...root, directIndent: 'line' } as const;
 const derived = { source: 'derived' } as const;
 const flushRoot = { ...root, rootPrefix: 'block' } as const;
 
@@ -44,20 +48,21 @@ function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
  * These are eligibility declarations, not evidence that a widget is
  * rendered or that a particular transaction is valid. */
 export const BLOCK_DEFINITIONS = {
-  ...ordinaryRoots(['Paragraph', 'EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
+  ...ordinaryRoots(['EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
+  Paragraph: lineRoot,
   ...ordinaryRoots([...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES], flushRoot),
   // A flush-left independent paragraph ends a list's lazy text flow.
   // Do not reserve a gap between list siblings or after the final item.
-  ListItem: { ...root, separator: { before: false, after: false,
+  ListItem: { ...lineRoot, separator: { before: false, after: false,
     afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) } },
-  Blockquote: { ...root, separator: { before: false, after: true, beforeWritingLine: true },
+  Blockquote: { ...lineRoot, separator: { before: false, after: true, beforeWritingLine: true },
     boundary: { backspace: 'merge' } },
-  FencedCode: { ...root, atomic: true, terminalWritingLine: true },
+  FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,
     separator: { before: true, after: true } },
   // Indented code cannot interrupt paragraph grammar, including
   // standalone media that are parsed within that grammar.
-  CodeBlock: { ...root, separator: { before: true, after: false,
+  CodeBlock: { ...lineRoot, separator: { before: true, after: false,
     beforeFrom: ['Paragraph', 'Embed', 'Image'] } },
   // A parsed contiguous-dash rule needs separation from paragraph
   // grammar to remain a rule, rather than a Setext heading.
@@ -66,7 +71,7 @@ export const BLOCK_DEFINITIONS = {
     beforeSource: (source: string) => /^ {0,3}-{3,}[ \t]*$/.test(source) } },
   Embed: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
   Image: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
-  BlankLine: derived,
+  BlankLine: { ...derived, directIndent: 'line' },
 } as const satisfies Readonly<Record<string, StructuralBlockDefinition>>;
 
 export type CanonicalBlockKind = keyof typeof BLOCK_DEFINITIONS;

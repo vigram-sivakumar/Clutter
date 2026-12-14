@@ -256,6 +256,9 @@ describe('document block ownership layering', () => {
     expect(code('../indent/markdownIndentAdmission.ts')).not.toContain('automatic =');
     const indent = code('../indent/markdownIndentKeymap.ts');
     expect(indent).not.toContain('createSelectedTextBlockTransaction');
+    expect(code('./structuralBlockPolicy.ts')).toContain("directIndent?: 'line' | 'fence-body'");
+    expect(code('../indent/markdownIndentAdmission.ts')).toContain('blockDefinition(owner?.kind)?.directIndent');
+    expect(indent).toContain('carriedLines.has(from) || allowsDirectIndentation(state, target)');
     expect(indent).toContain('selectionAfterIndentation(state, tr.state, tr.changes)');
     expect(indent).toContain('planIndentationStructuralRepair(state, changeSet)');
     expect(code('./structuralNormalization.ts')).toContain('planIndentationStructuralRepair(old, planned)');
