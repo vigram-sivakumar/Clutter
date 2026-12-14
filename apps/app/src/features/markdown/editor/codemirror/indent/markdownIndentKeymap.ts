@@ -16,59 +16,15 @@ import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentCo
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
+import { isParsedRootBlockKind } from '../blockOwnership/sourceBlockPartition';
+import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
-/**
- * Markdown-aware Tab/Shift-Tab.
- *
- * Deliberately minimal (simplified 2026-08-29, after investigation showed
- * the previous construct-aware version — paragraph/list handled, heading/
- * blockquote/code/blank excluded — produced byte-identical results to
- * plain CM6 `indentMore`/`indentLess` in every tested case *except* two
- * narrow, cosmetic ones (skipping non-list/paragraph lines in a mixed
- * selection, and skipping blank lines), and that a genuinely stronger
- * guarantee — indenting list lines without ever letting the parser
- * reclassify/reparent them — is not achievable at all while staying valid
- * CommonMark; see the investigation this change reports for the full
- * reasoning. What's left is exactly the one behavior actually wanted:
- *
- * Every physical document line touched by the selection gets the same
- * `INDENT_STEP_SPACES` added to (Tab) or removed from (Shift-Tab) its own
- * leading whitespace, independently of every other line and regardless of
- * what construct it is — no paragraph/list/heading/blockquote/code
- * distinction, no syntax-tree lookup, no parser-hierarchy preservation.
- * List hierarchy is left entirely to the parser, to interpret however
- * CommonMark says to on the next reparse. **This computation itself is
- * unchanged and untouched by the numbering step below** — nothing here
- * ever consults the tree, a marker's width, or any parent/child/sibling
- * relationship to decide how much a line indents.
- *
- * A separate, later step (`planOrderedListNormalization`,
- * `../list/orderedListTabNormalization.ts`, product decision 2026-08-30 —
- * docs/editor/list-item-contract.md §16/§20) *does* reparse, strictly
- * after this computation is complete: it inspects the resulting
- * provisional tree purely to detect whether a touched line's own
- * `OrderedList` membership genuinely changed, and if so, renumbers the
- * lists it left and joined. That step never feeds back into, overrides,
- * or is consulted by the whitespace arithmetic above — it only ever
- * consumes this function's own output as opaque `{from,to,insert}` data,
- * strictly one-directional, so this file's own indentation contract
- * (below) is not amended, only composed with a second, independent
- * concern dispatched in the same transaction.
- *
- * Reasons this still exists rather than a plain generic-indent extension:
- * (1) it operates on real **document** lines, never visual/wrapped rows —
- * a soft-wrapped paragraph gets exactly one change, at its real start,
- * regardless of which wrapped row the caret is on; (2) whitespace is
- * always written back as literal space characters, per Clutter's own
- * space-driven indentation model (`INDENT_STEP_SPACES`), not derived from
- * CM6's generic `indentUnit`/`tabSize` facets.
- *
- * Growth via Tab is capped at `MAX_INDENT_LEVELS` (5) — a flat, per-line
- * ceiling, not a parser/hierarchy concept: a line already at or past
- * `MAX_INDENT_SPACES` simply produces no further change on Tab, exactly
- * like Shift-Tab's existing 0-space floor. Shift-Tab is never capped by
- * this — a line manually indented deeper than the ceiling (e.g. pasted
- * content) can still be dedented all the way back down.
+/** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
+ * the canonical four-space unit and five-level ceiling. Tab admits only
+ * edits preserving parsed block identity and a real indentation
+ * destination. Existing code and blank lines remain indentable; the
+ * wide-marker list exception is retained. Ordered renumbering follows
+ * admitted edits in the same root transaction. Shift-Tab is unchanged.
  */
 
 const MAX_INDENT_LEVELS = 5;
@@ -110,66 +66,100 @@ function hasItemToNestUnder(state: EditorState, markerFrom: number): boolean {
   return !!before && NESTABLE_LIST_NAMES.has(before.name);
 }
 
-/**
- * Drops the Tab edit of a list line that would leave it no longer a list item *and* has nothing to nest under:
- * the first item of a list, or one already a level below the item above it. Four more spaces do not nest such an
- * item; by CommonMark the result is an indented code block (a list's first item at four columns) or lazy text of the
- * item above, so the line is left alone and a bullet never turns into code. Judged on a provisional copy with *all*
- * the selected lines' edits applied and reparsed (the way `planOrderedListNormalization` checks), so a block that
- * moves together stays together: a first item is skipped while the items below it still nest, and an item under a
- * selected parent that does move is kept. Repeats until nothing more is dropped.
- *
- * A line that does have an item to nest under is never dropped unless it becomes code: a very wide ordered marker
- * (`99999.`) can need several presses to reach its parent's content column, and the presses in between must still
- * go through (see the wide-marker tests). Only marker lines of real list items (bullet, ordered, task, emoji) are
- * ever considered; every other line is indented as before.
- */
-function dropEditsThatEndAListItem(state: EditorState, edits: ChangeSpec[]): ChangeSpec[] {
-  let kept = edits as { from: number; to: number; insert: string }[];
-  const nestable = new Map<number, boolean>();
-  for (const edit of kept) {
-    const context = resolveLineIndentContext(state, state.doc.lineAt(edit.from));
-    if (context.kind === 'list') {
-      nestable.set(edit.from, hasItemToNestUnder(state, context.markerFrom));
+/** Canonical grammar names also identify nested constructs; the root
+ * partition alone would hide a heading or quote inside a list item. */
+function indentationOwner(state: EditorState, line: Line): { kind: string; node: SyntaxNode } | null {
+  const probe = line.from + /^[ \t]*/.exec(line.text)![0].length;
+  for (let node: SyntaxNode | null = syntaxTree(state).resolve(probe, 1); node; node = node.parent) {
+    if ((node.name === 'Embed' || node.name === 'Image') && isStandaloneEmbed(state, node)) {
+      return { kind: node.name, node };
+    }
+    if (node.name === 'Task') return { kind: 'Paragraph', node };
+    if (isParsedRootBlockKind(node.name) && node.name !== 'ListItem' && node.name !== 'EmojiList') {
+      return { kind: node.name, node };
     }
   }
-  if (nestable.size === 0) {
-    return edits;
-  }
+  return null;
+}
 
-  for (;;) {
+/** Prose can indent into an earlier text flow or an already-open
+ * container, but cannot manufacture a parent from its own first line. */
+function hasParagraphDestination(owner: SyntaxNode, line: Line): boolean {
+  for (let node: SyntaxNode | null = owner; node; node = node.parent) {
+    if (node.from < line.from &&
+        ['Paragraph', 'Task', 'ListItem', 'Blockquote'].includes(node.name)) return true;
+  }
+  return false;
+}
+
+function isFenceMarkerLine(state: EditorState, owner: SyntaxNode, line: Line): boolean {
+  return owner.getChildren('CodeMark').some(mark => state.doc.lineAt(mark.from).from === line.from);
+}
+
+/** Extend the existing provisional-parse list admission pass. Reparse
+ * after refusing the earliest unsafe edit so the selected lines below
+ * it can still nest. Retain wide ordered-marker intermediate presses.
+ */
+function admitStructuralIndentation(state: EditorState, edits: ChangeSpec[]): ChangeSpec[] {
+  if (!edits.length || !ensureSyntaxTree(state, state.doc.length, 5000)) return [];
+  let kept = edits as { from: number; to: number; insert: string }[];
+  const nestable = new Map<number, boolean>();
+  const owners = new Map<number, ReturnType<typeof indentationOwner>>();
+  for (const edit of kept) {
+    const line = state.doc.lineAt(edit.from);
+    if (!line.text.trim()) continue;
+    const context = resolveLineIndentContext(state, line);
+    if (context.kind === 'list') {
+      nestable.set(edit.from, hasItemToNestUnder(state, context.markerFrom));
+    } else {
+      owners.set(edit.from, indentationOwner(state, line));
+    }
+  }
+  if (!nestable.size && !owners.size) return edits;
+
+  while (kept.length) {
     const changeSet = state.changes(kept);
-    // Grammar only, like `planOrderedListNormalization`'s own provisional state: the real state's transaction
-    // filters must not run on a document that is only ever read.
     const provisional = EditorState.create({
       doc: changeSet.apply(state.doc),
       extensions: [markdownLanguageExtension()],
     });
-    ensureSyntaxTree(provisional, provisional.doc.length, 5000);
+    if (!ensureSyntaxTree(provisional, provisional.doc.length, 5000)) return [];
+    const mappedLine = (edit: { from: number }) =>
+      provisional.doc.lineAt(changeSet.mapPos(edit.from, -1));
+    const nextContext = (edit: { from: number }) =>
+      resolveLineIndentContext(provisional, mappedLine(edit));
     const stopsBeingAListItem = (edit: { from: number }) =>
-      nestable.has(edit.from) &&
-      resolveLineIndentContext(provisional, provisional.doc.lineAt(changeSet.mapPos(edit.from, -1))).kind !== 'list';
-    // The first item (in document order) with nothing to nest under goes first, and everything is judged again
-    // without it: with `- A` and `- B` selected, both read as code together, but once A is left alone B nests under
-    // it and stays a list item. One at a time, so a parent is settled before the children that moved with it.
-    const stuck = kept.filter((edit) => stopsBeingAListItem(edit) && !nestable.get(edit.from));
-    const first = stuck.length ? Math.min(...stuck.map((edit) => edit.from)) : -1;
-    let next = kept.filter((edit) => edit.from !== first);
-    if (next.length === kept.length) {
-      // Only items that do have something above them remain: they are dropped only if the edit makes them code.
-      next = kept.filter(
-        (edit) =>
-          !(
-            stopsBeingAListItem(edit) &&
-            resolveLineIndentContext(provisional, provisional.doc.lineAt(changeSet.mapPos(edit.from, -1))).kind === 'code'
-          )
-      );
+      nestable.has(edit.from) && nextContext(edit).kind !== 'list';
+
+    const stuck = kept.filter(edit => stopsBeingAListItem(edit) && !nestable.get(edit.from));
+    let refused = stuck.length ? Math.min(...stuck.map(edit => edit.from)) : undefined;
+    if (refused === undefined) {
+      const invalid = kept.filter(edit => {
+        if (!owners.has(edit.from)) return false;
+        const before = owners.get(edit.from);
+        const line = mappedLine(edit);
+        const after = indentationOwner(provisional, line);
+        if (!before || !after || before.kind !== after.kind) return true;
+        if (before.kind === 'Paragraph') return !hasParagraphDestination(after.node, line);
+        if (before.kind === 'FencedCode') {
+          // Closing fence can become literal text while the outer
+          // FencedCode node survives. Preserve delimiter roles.
+          return isFenceMarkerLine(state, before.node, state.doc.lineAt(edit.from)) !==
+            isFenceMarkerLine(provisional, after.node, line);
+        }
+        return false;
+      });
+      if (invalid.length) refused = Math.min(...invalid.map(edit => edit.from));
     }
-    if (next.length === kept.length) {
-      return kept;
+    if (refused !== undefined) {
+      kept = kept.filter(edit => edit.from !== refused);
+      continue;
     }
+    const next = kept.filter(edit => !(stopsBeingAListItem(edit) && nextContext(edit).kind === 'code'));
+    if (next.length === kept.length) return kept;
     kept = next;
   }
+  return kept;
 }
 
 /**
@@ -208,7 +198,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       }
     }
 
-    const edits = direction === 1 ? dropEditsThatEndAListItem(state, changes) : changes;
+    const edits = direction === 1 ? admitStructuralIndentation(state, changes) : changes;
 
     if (edits.length) {
       // Phase C/D (docs/editor/list-item-contract.md §16.8, §20):

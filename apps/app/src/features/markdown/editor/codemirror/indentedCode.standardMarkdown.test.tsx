@@ -195,8 +195,8 @@ describe('editor: indented code lines', () => {
     expect(view.contentDOM.querySelector('.tok-code .tok-code')).toBeNull();
   });
 
-  it.each([[2, 1], [1, 2]])('reclassifies two adjacent lines when outdented in order %i, %i', (first, second) => {
-    const view = mount('This is line one|\nthis is line two');
+  it.each([[2, 1], [1, 2]])('reclassifies two existing code lines when outdented in order %i, %i', (first, second) => {
+    const view = mount('    This is line one|\n    this is line two');
     const check = (source: string, styled: (string | null)[]) => {
       expect(view.state.doc.toString()).toBe(source);
       const fresh = CLUTTER_SHAPE(source);
@@ -208,9 +208,6 @@ describe('editor: indented code lines', () => {
       view.dispatch({ selection: EditorSelection.cursor(view.state.doc.line(line).to) });
       press(view, 'Tab', shift);
     };
-    moveAndPress(1);
-    check('    This is line one\nthis is line two', ['This is line one', null]);
-    moveAndPress(2);
     check('    This is line one\n    this is line two', ['This is line one', 'this is line two']);
     moveAndPress(first, true);
     if (first === 2) {
@@ -304,6 +301,12 @@ describe('incremental block reclassification with a table present', () => {
     if (source.includes(table)) expect(view.contentDOM.querySelector('table')).not.toBeNull();
     view.dispatch({ selection: EditorSelection.cursor(at + 'This is line one'.length) });
     press(view, 'Tab');
+    expect(view.state.doc.toString()).toBe(source);
+    check();
+    expect(view.contentDOM.querySelector('.cm-line .tok-code')).toBeNull();
+    // Direct source editing retains the original grammar/presentation
+    // reclassification regression; only keyboard admission changed.
+    view.dispatch({ changes: { from: at, insert: '    ' }, userEvent: 'input.type' });
     expect(view.state.doc.toString()).toBe(source.slice(0, at) + '    ' + source.slice(at));
     check();
     expect(view.contentDOM.querySelector('.cm-line .tok-code')?.textContent).toBe('This is line one');

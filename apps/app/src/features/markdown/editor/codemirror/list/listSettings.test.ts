@@ -152,9 +152,11 @@ describe('Enable emoji lists off — the editor behaves as for a paragraph', () 
     expect(press(deleteBulletMarkerSeparator, '🍒 Text', 3).handled).toBe(false);
   });
 
-  it('Tab and Shift+Tab keep their source-local four-space unit', () => {
-    const result = press(markdownIndentMore, '🍒 Item', 4);
-    expect(result.doc).toBe('    🍒 Item');
+  it('Tab treats disabled emoji syntax as prose, including the destination guard', () => {
+    const root = press(markdownIndentMore, '🍒 Item', 4);
+    expect(root.doc).toBe('🍒 Item');
+    const result = press(markdownIndentMore, 'Parent\n🍒 Item', 11);
+    expect(result.doc).toBe('Parent\n    🍒 Item');
   });
 });
 

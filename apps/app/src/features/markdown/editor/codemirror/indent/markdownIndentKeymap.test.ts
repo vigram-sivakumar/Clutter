@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorSelection, EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { indentUnit, syntaxTree } from '@codemirror/language';
 import {
@@ -103,13 +103,13 @@ function listNestingDepths(view: EditorView): number[] {
 }
 
 describe('markdownIndentKeymap', () => {
-  describe('paragraph: Tab caps at 5 levels (20 spaces), Shift-Tab floors at 0', () => {
+  describe('paragraph admission, indentation ceiling and Shift-Tab floor', () => {
     it('Tab progression 0,4,8,12,16,20, then plateaus at the 5-level ceiling', () => {
-      const view = mountView('paragraph', 0);
-      const seen: string[] = [view.state.doc.toString()];
+      const view = mountView('Parent\nparagraph', 'Parent\n'.length);
+      const seen: string[] = [lastLine(view)];
       for (let i = 0; i < 7; i++) {
         expect(tab(view)).toBe(true);
-        seen.push(view.state.doc.toString());
+        seen.push(lastLine(view));
       }
       expect(seen).toEqual([
         'paragraph',
@@ -586,21 +586,65 @@ describe('markdownIndentKeymap', () => {
     });
   });
 
-  describe('no construct distinction: every line is touched uniformly, matching plain CM6 indentMore/indentLess', () => {
-    // Simplified 2026-08-29: this keymap no longer inspects the syntax tree
-    // at all, so it no longer "declines" for any construct — every
-    // touched line gets the same treatment, exactly like native CM6.
-
-    it('heading: indented like any other line', () => {
-      const view = mountView('# Heading', 0);
+  describe('shared structural indentation admission', () => {
+    it.each([
+      'First paragraph', '# H1', '## H2', '### H3', '#### H4', '##### H5', '###### H6',
+      'Setext\n======', 'Setext\n------', '> Quote', '>> Nested quote', '---', '***',
+      '![[Note]]', '![[Assets/image.png]]', '![[Assets/file.pdf]]',
+      '![alt](https://example.test/image.png)', '| A | B |\n| --- | --- |\n| C | D |',
+    ])('refuses root block conversion: %s', doc => {
+      const view = mountViewWithSelection(doc, [[0, doc.length]]);
+      const selection = view.state.selection;
+      const tree = syntaxTree(view.state).toString();
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('    # Heading');
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(syntaxTree(view.state).toString()).toBe(tree);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
     });
 
-    it('blockquote: indented like any other line', () => {
-      const view = mountView('> Quote', 0);
+    it('admits a quote and heading when their identity survives nesting under a list', () => {
+      for (const [source, kind] of [['> Quote', 'Blockquote'], ['# Heading', 'ATXHeading1']] as const) {
+        const view = mountBelowSibling(source, 0);
+        expect(tab(view)).toBe(true);
+        expect(lastLine(view)).toBe('    ' + source);
+        expect(syntaxTree(view.state).toString()).toContain(kind);
+        expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(SIBLING + source);
+      }
+    });
+
+    it('refuses a blank-separated standalone paragraph but admits a populated continuation', () => {
+      const isolated = mountView('Parent\n\nText', 8);
+      expect(tab(isolated)).toBe(true);
+      expect(isolated.state.doc.toString()).toBe('Parent\n\nText');
+      const continuation = mountView('Parent\nText', 7);
+      expect(tab(continuation)).toBe(true);
+      expect(continuation.state.doc.toString()).toBe('Parent\n    Text');
+      expect(syntaxTree(continuation.state).topNode.firstChild?.name).toBe('Paragraph');
+    });
+
+    it('keeps the first paragraph and indents the selected continuation in one history step', () => {
+      const doc = 'Parent\nText';
+      const view = mountViewWithSelection(doc, [[0, doc.length]]);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('    > Quote');
+      expect(view.state.doc.toString()).toBe('Parent\n    Text');
+      expect(pressUndo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(pressRedo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('Parent\n    Text');
+    });
+
+    it('does not indent opening or closing fence delimiters into literal code', () => {
+      const doc = '```\ncode\n```';
+      for (const caret of [0, doc.length]) {
+        const view = mountView(doc, caret);
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+      }
     });
 
     it('fenced code content: indented like any other line', () => {
@@ -624,8 +668,8 @@ describe('markdownIndentKeymap', () => {
   });
 
   describe('5-level indent ceiling (added 2026-08-29)', () => {
-    it('applies uniformly across constructs — heading also plateaus at 20 spaces', () => {
-      const view = mountView('# Heading', 0);
+    it('existing indented code also plateaus at 20 spaces', () => {
+      const view = mountView('    # Heading', 0);
       for (let i = 0; i < 5; i++) {
         expect(tab(view)).toBe(true);
       }
@@ -652,11 +696,12 @@ describe('markdownIndentKeymap', () => {
   });
 
   describe('caret tracking on Tab (regression: caret must move forward with inserted indentation)', () => {
-    it('plain text, caret at content-start (position 0): caret ends up after the inserted indentation', () => {
-      const view = mountView('Text', 0);
+    it('plain continuation, caret at content-start: caret ends up after the inserted indentation', () => {
+      const prefix = 'Parent\n';
+      const view = mountView(prefix + 'Text', prefix.length);
       expect(tab(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('    Text');
-      expect(view.state.selection.main.head).toBe(4);
+      expect(view.state.doc.toString()).toBe(prefix + '    Text');
+      expect(view.state.selection.main.head).toBe(prefix.length + 4);
     });
 
     it('empty line, caret at 0: caret ends up after the inserted indentation', () => {
@@ -681,28 +726,31 @@ describe('markdownIndentKeymap', () => {
     });
 
     it('repeated Tab at content-start: caret advances by INDENT_STEP_SPACES every press, never sticks', () => {
-      const view = mountView('Text', 0);
-      const seenHeads: number[] = [view.state.selection.main.head];
+      const prefix = 'Parent\n';
+      const view = mountView(prefix + 'Text', prefix.length);
+      const seenHeads: number[] = [view.state.selection.main.head - prefix.length];
       for (let i = 0; i < 3; i++) {
         expect(tab(view)).toBe(true);
-        seenHeads.push(view.state.selection.main.head);
+        seenHeads.push(view.state.selection.main.head - prefix.length);
       }
       expect(seenHeads).toEqual([0, 4, 8, 12]);
-      expect(view.state.doc.toString()).toBe('            Text');
+      expect(view.state.doc.toString()).toBe(prefix + '            Text');
     });
 
     it('caret already past the insertion point (position 1) is unaffected by the fix — still lands correctly', () => {
-      const view = mountView('Text', 1);
+      const prefix = 'Parent\n';
+      const view = mountView(prefix + 'Text', prefix.length + 1);
       expect(tab(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('    Text');
-      expect(view.state.selection.main.head).toBe(5);
+      expect(view.state.doc.toString()).toBe(prefix + '    Text');
+      expect(view.state.selection.main.head).toBe(prefix.length + 5);
     });
 
     it('caret at end of content is unaffected by the fix — still lands correctly', () => {
-      const view = mountView('Text', 4);
+      const prefix = 'Parent\n';
+      const view = mountView(prefix + 'Text', prefix.length + 4);
       expect(tab(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('    Text');
-      expect(view.state.selection.main.head).toBe(8);
+      expect(view.state.doc.toString()).toBe(prefix + '    Text');
+      expect(view.state.selection.main.head).toBe(prefix.length + 8);
     });
 
     it('Shift-Tab remains correct at content-start — caret already collapses to 0 via default mapping', () => {
@@ -1177,15 +1225,15 @@ describe('CM6 indentUnit synchronization (Option C migration)', () => {
     });
 
     it('touching that same odd-indentation line with Tab normalizes its ENTIRE leading run to the canonical unit, in one press', () => {
-      const doc = '   Pasted';
-      const view = mountViewWithIndentUnit(doc, 1); // caret inside the odd 3-space run
+      const doc = 'Parent\n   Pasted';
+      const view = mountViewWithIndentUnit(doc, 'Parent\n'.length + 1); // caret inside the odd 3-space run
       const target = { state: view.state, dispatch: (tr: any) => view.update([tr]) };
       markdownIndentMore(target as any);
       // Existing policy (pre-dates this migration, confirmed unchanged):
       // the touched line's whole leading run is replaced by `current +
       // INDENT_STEP_SPACES` literal spaces, regardless of what character
       // mix was there before — 3 (odd, non-canonical) + 4 = 7.
-      expect(view.state.doc.toString()).toBe('       Pasted');
+      expect(view.state.doc.toString()).toBe('Parent\n       Pasted');
     });
 
     it('a leading tab character on an untouched line survives a Tab press on a different line', () => {
@@ -1195,7 +1243,7 @@ describe('CM6 indentUnit synchronization (Option C migration)', () => {
       markdownIndentMore(target as any);
       const lines = view.state.doc.toString().split('\n');
       expect(lines[0]).toBe('\tTabbed'); // untouched
-      expect(lines[1]).toBe('    Other line');
+      expect(lines[1]).toBe('Other line'); // cannot join preceding code as prose
     });
   });
 });
@@ -1280,13 +1328,12 @@ describe('source-local Tab/Shift-Tab contract', () => {
       expect(docOf(view)).toBe(doc);
     });
 
-    it('a second paragraph after a blank line is indented on its own, never its item', () => {
+    it('refuses indentation of a second list paragraph when it would become code', () => {
       const doc = '- [ ] one\n\n    second';
       const view = mountWithUnit(doc, [at(doc, 'second')]);
       tab(view);
-      expect(docOf(view)).toBe('- [ ] one\n\n        second');
-      shiftTab(view);
       expect(docOf(view)).toBe(doc);
+      expect(syntaxTree(view.state).toString()).not.toContain('CodeBlock');
     });
   });
 

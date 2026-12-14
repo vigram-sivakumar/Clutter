@@ -99,7 +99,8 @@ function observeSemanticScroll(view: EditorView): boolean[] {
 
 describe('production editor Tab-focus mode', () => {
   it('lets forward and reverse Tab leave editing ownership without changing Markdown or history, then resumes indentation', () => {
-    const doc = 'First paragraph';
+    const prefix = 'Parent\n';
+    const doc = prefix + 'First paragraph';
     const view = createEditorView({
       doc, parent: document.body,
       extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'tab-focus-mode' }, false),
@@ -116,6 +117,7 @@ describe('production editor Tab-focus mode', () => {
       view.contentDOM.dispatchEvent(event);
       return event.defaultPrevented;
     };
+    view.dispatch({ selection: { anchor: prefix.length } });
     const selection = view.state.selection;
     const historyDepth = undoDepth(view.state);
     expect(toggleTabFocusMode(view)).toBe(true);
@@ -128,7 +130,7 @@ describe('production editor Tab-focus mode', () => {
 
     expect(toggleTabFocusMode(view)).toBe(true);
     expect(pressTab()).toBe(true);
-    expect(view.state.doc.toString()).toBe('    ' + doc);
+    expect(view.state.doc.toString()).toBe(prefix + '    First paragraph');
     expect(pressTab(true)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
     // jsdom proves event admission, not actual browser focus movement.
