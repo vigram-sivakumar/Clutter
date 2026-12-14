@@ -158,7 +158,7 @@ export interface FoldStatePersistence {
  * possibly on an equal instance that never rendered it. A per-instance field would then point at the newest
  * render's view, so `destroy` would close the editor still on screen and leak the one it dropped.
  */
-const nestedViews = new WeakMap<HTMLElement, EditorView>();
+const nestedViews = new WeakMap<HTMLElement, { view: EditorView; previewResize?: ResizeObserver }>();
 
 /**
  * A note embed (`![[Page]]`, `![[Page#Heading]]`) — renders the resolved
@@ -531,6 +531,15 @@ export class NoteEmbedWidget extends WidgetType {
     content.hidden = collapsed;
     container.classList.toggle('cm-note-embed--collapsed', collapsed);
 
+    // Only the outer card needs a preview boundary. The nested editor remains
+    // intrinsically sized so its real layout (including late media) drives the
+    // overflow decision. The attribute paints a fade; it never changes layout.
+    const updatePreviewOverflow = () => {
+      if (this.isNested) return;
+      content.toggleAttribute('data-preview-clipped', !content.hidden &&
+        content.clientHeight > 0 && content.scrollHeight > content.clientHeight);
+    };
+
     // The DOM owns one nested view, mounted only when its body is first
     // visible. A later collapse keeps that view for immediate re-expansion.
     // Read-only hosts are always expanded and still mount immediately.
@@ -543,7 +552,12 @@ export class NoteEmbedWidget extends WidgetType {
         enableFolding: true,
         extensions: typeof this.extensions === 'function' ? this.extensions() : this.extensions,
       });
-      nestedViews.set(container, nestedView);
+      const previewResize = !this.isNested && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updatePreviewOverflow) : undefined;
+      nestedViews.set(container, { view: nestedView, previewResize });
+      previewResize?.observe(content);
+      previewResize?.observe(nestedView.dom);
+      updatePreviewOverflow();
     };
 
     // The rendered note body is a single, inert object: links, tags, dates,
@@ -647,12 +661,13 @@ export class NoteEmbedWidget extends WidgetType {
       setCollapseButtonLabel(collapsing);
       if (!collapsing) {
         ensureNestedView();
-        const nestedView = nestedViews.get(container);
+        const nestedView = nestedViews.get(container)?.view;
         if (nestedView) {
           resumeNestedPresentation(nestedView);
           nestedView.requestMeasure();
         }
       }
+      updatePreviewOverflow();
       view.dispatch({
         effects: setImageUiState.of({
           pos: this.pos,
@@ -777,12 +792,13 @@ export class NoteEmbedWidget extends WidgetType {
   override destroy(dom: HTMLElement): void {
     // The view rendered into `dom` — see `nestedViews`. No-op for a broken or never-expanded embed. The
     // embedded document's fold state is deliberately not captured: see `toDOM()`.
-    const view = nestedViews.get(dom);
-    if (!view) {
+    const nested = nestedViews.get(dom);
+    if (!nested) {
       return;
     }
     nestedViews.delete(dom);
-    view.destroy();
+    nested.previewResize?.disconnect();
+    nested.view.destroy();
   }
 
   override ignoreEvent(): boolean {

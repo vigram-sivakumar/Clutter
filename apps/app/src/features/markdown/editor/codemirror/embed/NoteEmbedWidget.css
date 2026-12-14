@@ -167,6 +167,22 @@
   padding-block: 0 var(--space-12);
 }
 
+/* One adjustable preview boundary per outer note card, excluding the header.
+ * Preserve intrinsic nested-editor geometry and do not create a scrollport.
+ * The existing content inset is included in the preview's maximum height. */
+.cm-note-embed:not(.cm-note-embed--nested) > .cm-note-embed__content {
+  --note-embed-preview-max-height: 320px;
+  --note-embed-preview-fade-height: 32px;
+  box-sizing: border-box;
+  max-height: var(--note-embed-preview-max-height);
+  overflow-x: visible;
+  overflow-y: clip;
+}
+
+.cm-note-embed:not(.cm-note-embed--nested) > .cm-note-embed__content[data-preview-clipped] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--note-embed-preview-fade-height)), transparent);
+}
+
 /* Nested embeds get no extra inset. */
 .cm-note-embed--nested > .cm-note-embed__content {
   padding: 0;

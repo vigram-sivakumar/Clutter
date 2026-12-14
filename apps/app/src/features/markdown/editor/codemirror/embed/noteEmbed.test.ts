@@ -1667,6 +1667,60 @@ describe('note embed lifecycle: each nested view belongs to the DOM it was rende
   const nestedOf = (dom: HTMLElement) =>
     EditorView.findFromDOM(dom.querySelector<HTMLElement>('.cm-note-embed__content > .cm-editor')!)!;
 
+  it('derives the outer preview fade from live overflow and disposes its own observer', () => {
+    const observers: PreviewResizeObserver[] = [];
+    class PreviewResizeObserver {
+      readonly targets: Element[] = [];
+      readonly disconnect = vi.fn();
+      constructor(readonly callback: ResizeObserverCallback) { observers.push(this); }
+      observe(target: Element) { this.targets.push(target); }
+      unobserve() {}
+    }
+    vi.stubGlobal('ResizeObserver', PreviewResizeObserver);
+    const widget = widgetWith(createInMemoryFoldStatePersistence());
+    const dom = renderWidget(widget, hostView());
+    const content = dom.querySelector<HTMLElement>('.cm-note-embed__content')!;
+    const nested = nestedOf(dom);
+    const observer = observers.find(item => item.targets.includes(content))!;
+    expect(observer.targets).toEqual([content, nested.dom]);
+    let visibleHeight = 200;
+    let renderedHeight = 200;
+    Object.defineProperties(content, {
+      clientHeight: { get: () => visibleHeight },
+      scrollHeight: { get: () => renderedHeight },
+    });
+    const refresh = () => observer.callback([], observer as unknown as ResizeObserver);
+    refresh();
+    expect(content.hasAttribute('data-preview-clipped')).toBe(false);
+    visibleHeight = 320;
+    renderedHeight = 320;
+    refresh();
+    expect(content.hasAttribute('data-preview-clipped')).toBe(false);
+    renderedHeight = 780;
+    refresh();
+    expect(content.hasAttribute('data-preview-clipped')).toBe(true);
+    expect(nested.state.doc.toString()).toBe('# Heading\n\nBody text.');
+    content.hidden = true;
+    refresh();
+    expect(content.hasAttribute('data-preview-clipped')).toBe(false);
+    content.hidden = false;
+    refresh();
+    expect(content.hasAttribute('data-preview-clipped')).toBe(true);
+    renderedHeight = 240;
+    visibleHeight = 240;
+    refresh();
+    expect(content.hasAttribute('data-preview-clipped')).toBe(false);
+    widget.destroy(dom);
+    widget.destroy(dom);
+    expect(observer.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps preview clipping at the outer content boundary without a scroll container', () => {
+    const css = readFileSync(join(__dirname, 'NoteEmbedWidget.css'), 'utf8');
+    expect(css).toMatch(/\.cm-note-embed:not\(\.cm-note-embed--nested\) > \.cm-note-embed__content\s*\{[^}]*max-height:\s*var\(--note-embed-preview-max-height\)[^}]*overflow-y:\s*clip/);
+    expect(css).toMatch(/\.cm-note-embed__content\[data-preview-clipped\]\s*\{[^}]*mask-image:\s*linear-gradient/);
+  });
+
   it('does not construct extensions for an initially collapsed DOM that is destroyed before expansion', () => {
     const extensions = vi.fn(() => [markdownLanguageExtension()]);
     const widget = new NoteEmbedWidget(
