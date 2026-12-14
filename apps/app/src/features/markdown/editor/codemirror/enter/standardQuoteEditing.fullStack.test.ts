@@ -765,6 +765,32 @@ describe('structural type transition through the real editor', () => {
 
 describe('dedent into an adjacent explicit quote through the real editor', () => {
   it.each([
+    ['> A\n\n    > B|\n> C', '> A\n> B\n> C', 2, 0],
+    ['> A\n\n    > B|\n> C\n\nAfter', '> A\n> B\n> C\n\nAfter', 2, 1],
+    ['> A\n\n\n    > B|\n> C', '> A\n\n\n> B\n> C', 4, 1],
+  ] as const)('reconciles a complete compatible quote run and its external boundaries: %s', (fixture, expected, line, reserved) => {
+    const view = mount(fixture);
+    const original = view.state.doc.toString();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    view.focus();
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(blocks(view)).toEqual(expected.includes('After') ? ['Blockquote', 'Paragraph'] :
+      expected.includes('\n\n\n') ? ['Blockquote', 'Blockquote'] : ['Blockquote']);
+    expect(quoteLineCount(view)).toBe(3);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(reserved);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(line).to);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(reserved);
+  });
+
+  it.each([
     ['    > This is a quote block|\n> This is also here', 1],
     ['> This is a quote block\n\n    > This is also here|', 2],
   ] as const)('joins the explicit quote without a structural gap: %s', (fixture, line) => {

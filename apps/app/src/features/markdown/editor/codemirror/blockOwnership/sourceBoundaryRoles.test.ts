@@ -338,6 +338,27 @@ describe('structural type transitions', () => {
     expect(structuralLines(final)).toEqual([]);
   });
 
+  it.each([
+    ['> A\n\n    > B\n> C', '> A\n> B\n> C', [2], []],
+    ['> A\n\n    > B\n> C\n\nAfter', '> A\n> B\n> C\n\nAfter', [2, 5], [4]],
+    ['> A\n\n\n    > B\n> C', '> A\n\n\n> B\n> C', [2], [2]],
+  ] as const)('proves the complete joined owner while preserving external gaps: %s', (source, expected, before, after) => {
+    const old = parsed(source);
+    expect(structuralLines(old)).toEqual(before);
+    const at = source.indexOf('    > B');
+    const changes = old.changes({ from: at, to: at + 4 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).not.toBeNull();
+    const final = repair ? next.update({ changes: repair, filter: false }).state : next;
+    expect(final.doc.toString()).toBe(expected);
+    expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
+    expect(structuralLines(final)).toEqual(after);
+    expect(sourceBoundaryRoles(final)!.editable.map(unit => unit.kind)).toEqual(
+      before.length === 2 ? ['Blockquote', 'Paragraph'] :
+        source.includes('\n\n\n') ? ['Blockquote', 'BlankLine', 'Blockquote'] : ['Blockquote']);
+  });
+
   it('does not consume an editable blank in a dedent to adjacent quote syntax', () => {
     const old = parsed('    > First\n\n> Second');
     expect(structuralLines(old)).toEqual([]);

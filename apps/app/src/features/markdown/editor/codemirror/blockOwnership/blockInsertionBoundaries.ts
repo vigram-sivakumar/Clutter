@@ -443,7 +443,7 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   const resultingKinds = new Map<SemanticBlockRange, SemanticBlockRange['kind']>();
   const handledGaps = new Set<number>();
   const mapped = (unit: SemanticBlockRange) => ({ from: changes.mapPos(unit.from, -1), to: changes.mapPos(unit.to, 1) });
-  const joinedPairs: { left: SemanticBlockRange; right: SemanticBlockRange; kind: SemanticBlockRange['kind'] }[] = [];
+  const joinedRuns: { members: SemanticBlockRange[]; kind: SemanticBlockRange['kind'] }[] = [];
   // A dedented literal quote can become an explicit continuation of a
   // neighbouring quote. Lazy unmarked prose is NOT a continuation intent.
   const explicitQuoteDedent = (unit: SemanticBlockRange, kind: SemanticBlockRange['kind']) => {
@@ -465,11 +465,11 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     const left = previous.raw[first - 1];
     const owner = proposed.raw[blockIndexAt(proposed.raw, range.from)];
     let kind = owner?.from === range.from && owner.to >= range.to ? owner.kind : undefined;
-    // If dedent has already joined the preceding explicit quote, the
-    // proposed owner starts before this edited range. Admit that actual
-    // same-kind join only when the old adjacent source spans prove it.
-    if (!kind && owner && first === index && left && left.kind === owner.kind &&
-        explicitQuoteDedent(unit, owner.kind) && owner.from === mapped(left).from && owner.to === range.to) {
+    // A compact explicit dedent can already sit inside an owner that
+    // spans both neighbours. The complete run proof below decides
+    // whether this is a compatible join, not a two-member range test.
+    if (!kind && owner && owner.from <= range.from && owner.to >= range.to &&
+        explicitQuoteDedent(unit, owner.kind)) {
       kind = owner.kind;
     }
 
@@ -497,6 +497,53 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
       }
     }
     if (kind) resultingKinds.set(unit, kind);
+  }
+
+  // Establish complete compatible runs before reconciling independent
+  // boundaries. A reserved gap is only a *candidate* for removal; an
+  // editable blank stops the run. For now explicit code-to-quote dedent
+  // is the approved join intent. Matching node names alone is not one.
+  // The same gap projection and active grammar prove the whole owner.
+  const effectiveKind = (unit: SemanticBlockRange) => resultingKinds.get(unit) ?? unit.kind;
+  const content = previous.raw.filter(unit => unit.kind !== 'BlankLine');
+  const rawIndex = new Map(previous.raw.map((unit, index) => [unit, index]));
+  const internalGaps = new Set<number>();
+  const compatibleGap = (left: SemanticBlockRange, right: SemanticBlockRange) => {
+    const kind = effectiveKind(left);
+    if (kind !== effectiveKind(right) || !isQuoteNodeName(kind) ||
+        (touched.has(left) && !resultingKinds.has(left)) ||
+        (touched.has(right) && !resultingKinds.has(right)) ||
+        !(explicitQuoteDedent(left, kind) || explicitQuoteDedent(right, kind))) return null;
+    const start = rawIndex.get(left)! + 1;
+    const blanks = previous.raw.slice(start, rawIndex.get(right)!);
+    if (!blanks.every(blank => previous.structural.has(blank) && !touched.has(blank))) return null;
+    return { start, blanks, left, right };
+  };
+  for (let i = 0; i + 1 < content.length;) {
+    const members = [content[i]!];
+    const gaps: NonNullable<ReturnType<typeof compatibleGap>>[] = [];
+    while (i + 1 < content.length) {
+      const gap = compatibleGap(content[i]!, content[i + 1]!);
+      if (!gap) break;
+      gaps.push(gap);
+      members.push(content[++i]!);
+    }
+    i++;
+    if (!gaps.length) continue;
+    const kind = effectiveKind(members[0]!);
+    const removalSpecs = gaps.flatMap(({ blanks, left, right }) => {
+      const candidates = blanks.map(mapped);
+      return planStructuralGapEdit(candidates, new Set(candidates), null,
+        mapped(left).to + 1, mapped(right).from).changes;
+    });
+    const removal = next.changes(removalSpecs);
+    const scratch = removal.empty ? next : next.update({ changes: removal, filter: false }).state;
+    const from = mapped(members[0]!).from, to = mapped(members[members.length - 1]!).to;
+    if (!ensureSyntaxTree(scratch, scratch.doc.length, 100) ||
+        !exactOwner(scratch, kind, removal.mapPos(from, 1), removal.mapPos(to, -1))) continue;
+    joinedRuns.push({ members, kind });
+    gaps.forEach(gap => internalGaps.add(gap.start));
+    specs.push(...removalSpecs);
   }
 
   for (const [unit, kind] of resultingKinds) {
@@ -527,29 +574,9 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
       const newSide = side === 'before'
         ? structuralSeparatorSide(neighbourKind, kind, false, rightSource)
         : structuralSeparatorSide(kind, neighbourKind, blanks.some(blank => !previous.structural.has(blank)), rightSource);
-      // An independent-block gap is not required inside a proven merged
-      // quote. Check the actual proposed owner before creating a gap;
-      // when the old gap consists only of reserved source, probe its
-      // removal with the SAME parser and shared gap planner. Never
-      // consume an editable blank or infer a join from matching names.
-      const leftUnit = side === 'before' ? neighbour : unit;
-      const rightUnit = side === 'before' ? unit : neighbour;
-      if (leftUnit && rightUnit && neighbourKind === kind &&
-          (explicitQuoteDedent(unit, kind) || explicitQuoteDedent(neighbour!, kind)) &&
-          blanks.every(blank => previous.structural.has(blank))) {
-        const leftRange = mapped(leftUnit), rightRange = mapped(rightUnit);
-        const candidates = blanks.map(original => mapped(original));
-        const join = planStructuralGapEdit(candidates, new Set(candidates), null, leftRange.to + 1, rightRange.from);
-        const removal = next.changes(join.changes);
-        const scratch = removal.empty ? next : next.update({ changes: removal, filter: false }).state;
-        if (ensureSyntaxTree(scratch, scratch.doc.length, 100) && exactOwner(scratch, kind,
-            removal.mapPos(leftRange.from, 1), removal.mapPos(rightRange.to, -1))) {
-          joinedPairs.push({ left: leftUnit, right: rightUnit, kind });
-          specs.push(...join.changes);
-          repaired ||= join.changes.length > 0;
-          continue;
-        }
-      }
+      // Proven internal boundaries have already been reconciled as a
+      // complete run. Only independent external boundaries remain here.
+      if (internalGaps.has(start)) continue;
       // A kind can remain unchanged while its source-sensitive requirement
       // changes (e.g. *** versus ---). Conversely do not rewrite a compact
       // gap for an ordinary edit whose two requirements are unchanged.
@@ -575,7 +602,7 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     }
     if (repaired) transformed.set(unit, kind);
   }
-  if (!specs.length) return undefined;
+  if (!specs.length && !joinedRuns.length) return undefined;
   specs.sort((a, b) => a.from - b.from || a.to - b.to);
   if (specs.some((spec, i) => i > 0 && specs[i - 1]!.to > spec.from)) return null;
   const repair = next.changes(specs);
@@ -591,27 +618,13 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     return actual?.kind === kind && actual.to === end &&
       checked.sliceDoc(start, end) === next.sliceDoc(from, to) && !final.structural.has(actual);
   };
-  // Validate admitted joins as complete canonical owners, including
-  // consecutive pairs, rather than demanding their old members remain
-  // independent. All member bytes and other protected units still survive.
+  // Reprove the complete run after every outgoing/incoming independent
+  // gap repair is composed, even when the join itself removed no bytes.
   const joinedMembers = new Set<SemanticBlockRange>();
-  const joins = new Map(joinedPairs.map(pair => [pair.left, pair]));
-  const joinedRight = new Set(joinedPairs.map(pair => pair.right));
-  for (const pair of joinedPairs) {
-    if (joinedRight.has(pair.left)) continue;
-    let end = pair.right;
-    joinedMembers.add(pair.left);
-    joinedMembers.add(end);
-    while (joins.has(end)) {
-      const nextPair = joins.get(end)!;
-      if (nextPair.kind !== pair.kind) return null;
-      end = nextPair.right;
-      joinedMembers.add(end);
-    }
-    // A removed gap changes the whole span's bytes; validate its exact
-    // new owner here and each surviving member's source below.
-    if (!exactOwner(checked, pair.kind, repair.mapPos(mapped(pair.left).from, 1),
-        repair.mapPos(mapped(end).to, -1))) return null;
+  for (const { members, kind } of joinedRuns) {
+    members.forEach(unit => joinedMembers.add(unit));
+    if (!exactOwner(checked, kind, repair.mapPos(mapped(members[0]!).from, 1),
+        repair.mapPos(mapped(members[members.length - 1]!).to, -1))) return null;
   }
   for (const unit of joinedMembers) {
     const range = mapped(unit);
@@ -632,7 +645,7 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     const unit = byStart.get(repair.mapPos(at, -1));
     if (!unit || !final.structural.has(unit)) return null;
   }
-  return repair;
+  return repair.empty ? undefined : repair;
 }
 
 
