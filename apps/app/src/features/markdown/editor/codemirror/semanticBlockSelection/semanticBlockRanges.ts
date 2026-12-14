@@ -129,23 +129,6 @@ export function selectionForBlocks(
     ? selection : null;
 }
 
-export function toggleSemanticBlock(state: EditorState, position: number,
-  projection: SelectionProjection = 'root'): EditorSelection | null {
-  const blocks = logicalSemanticBlocks(state, projection);
-  const selected = selectedSemanticBlocks(state, state.selection, projection);
-  if (!blocks || !selected) return null;
-  const target = blockAt(state, blocks, position, projection);
-  if (!target) return null;
-  // An inherited child is not an independently selected root.
-  if (!selected.includes(target) && selected.some(block =>
-    block.from <= target.from && block.to >= target.to)) return state.selection;
-  const next = selected.includes(target) ? selected.filter(block => block !== target) : [...selected, target];
-  // The view-level toggle owner handles final-member dismissal; this
-  // resolver never manufactures a selection with no members.
-  if (!next.length) return null;
-  return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]!, projection);
-}
-
 /** The canonical source-ownership check, shared by pointer, keyboard
  * and widget admission. No widening into a containing paragraph/list.
  * Whitespace may belong to the same physical line, not a separator. */

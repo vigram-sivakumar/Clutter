@@ -3,7 +3,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { completeSourceMembers, isAtomicSourceBlockKind, isParsedRootBlockKind, sourceBlockScopes, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
-import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
@@ -228,7 +228,6 @@ describe('logical selection across structural separators', () => {
     expect(semanticBlockSpan(state, separator.from, separator.to)).toBeNull();
     expect(selectedSemanticBlocks(state, EditorSelection.single(separator.from))).toBeNull();
     expect(selectionForBlocks(state, [separator], separator)).toBeNull();
-    expect(toggleSemanticBlock(state, separator.from)).toBeNull();
     const all = semanticBlockSpan(state, 0, doc.length)!;
     expect(state.sliceDoc(all.main.from, all.main.to)).toBe(doc);
     expect(selectedSemanticBlocks(state, all)).toEqual(logical);
@@ -397,19 +396,14 @@ describe('one native range builder for root and hierarchical source membership',
     expect(semanticBlockSpan(state, a!.from, c!.from, 'hierarchical')?.main.to).toBe(a!.to);
   });
 
-  it('keeps disjoint roots, and makes an inherited child toggle a no-op', () => {
-    let state = parsed(source);
+  it('preserves native disjoint projection when a logical source union requires it', () => {
+    const state = parsed(source);
     const [a, b, c, , e] = logicalSemanticBlocks(state, 'hierarchical')!;
     const independent = selectionForBlocks(state, [c!, e!], c!, 'hierarchical')!;
     expect(independent.ranges).toHaveLength(2);
     expect(independent.main.from).toBe(c!.from);
-    state = state.update({ selection: independent }).state;
-    const parent = toggleSemanticBlock(state, a!.from, 'hierarchical')!;
+    const parent = selectionForBlocks(state, [a!, b!, c!, e!], c!, 'hierarchical')!;
     expect(selectedText(state, parent)).toEqual([state.sliceDoc(a!.from, a!.to), '- E']);
-    state = state.update({ selection: parent }).state;
-    expect(toggleSemanticBlock(state, b!.from, 'hierarchical')).toBe(state.selection);
-    const removed = toggleSemanticBlock(state, a!.from, 'hierarchical')!;
-    expect(selectedText(state, removed)).toEqual(['- E']);
   });
 
   it('does not bridge unselected nested blanks or intervening prose', () => {

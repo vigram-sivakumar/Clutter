@@ -6,12 +6,12 @@ import { codeFolding, foldEffect, unfoldEffect, foldedRanges } from '@codemirror
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
-import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection, nearestSemanticTextEdge, safeTextPosition } from './semanticBlockMode';
+import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, nearestSemanticTextEdge, safeTextPosition } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
-import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
+import { semanticBlockSpan, selectionForBlocks, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { createTableTransaction } from '../table-engine/tableTransaction';
@@ -377,26 +377,27 @@ describe('atomic widget migration on the editable root', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('keeps modifier-based atomic selection in place while keyboard entry reveals', () => {
-    const embed = '![[Missing]]';
-    const doc = embed + '\n\nText\n\n' + embed;
-    const view = mount(doc);
-    const requests = observeSemanticScroll(view);
-    const last = doc.lastIndexOf(embed);
-    expect(selectAtomicBlock(view, 0, embed.length)).toBe(true);
-    expect(requests).toEqual([true]);
-    expect(selectAtomicBlock(view, last, doc.length, { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.length).toBe(2);
-    expect(requests).toEqual([true, false]);
-    expect(selectAtomicBlock(view, last, doc.length, { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.length).toBe(1);
-    expect(requests).toEqual([true, false, false]);
-    expect(selectAtomicBlock(view, last, doc.length, { metaKey: false, ctrlKey: false, shiftKey: true })).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.length).toBe(5);
-    expect(requests).toEqual([true, false, false, false]);
-    expect(view.state.doc.toString()).toBe(doc);
-    expect(undoDepth(view.state)).toBe(0);
-  });
+  it.each([{metaKey: true, ctrlKey: false}, {metaKey: false, ctrlKey: true}])(
+    'replaces rather than toggles atomic selection with modifiers and keeps Shift extension', modifier => {
+      const embed = '![[Missing]]';
+      const doc = embed + '\n\nText\n\n' + embed;
+      const view = mount(doc);
+      const requests = observeSemanticScroll(view);
+      const last = doc.lastIndexOf(embed);
+      expect(selectAtomicBlock(view, 0, embed.length)).toBe(true);
+      expect(requests).toEqual([true]);
+      expect(selectAtomicBlock(view, last, doc.length, { ...modifier, shiftKey: false })).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.from)).toEqual([last]);
+      expect(requests).toEqual([true, false]);
+      expect(selectAtomicBlock(view, last, doc.length, { ...modifier, shiftKey: false })).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.from)).toEqual([last]);
+      expect(requests).toEqual([true, false, false]);
+      expect(selectAtomicBlock(view, 0, embed.length, { metaKey: false, ctrlKey: false, shiftKey: true })).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.length).toBe(5);
+      expect(requests).toEqual([true, false, false, false]);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(undoDepth(view.state)).toBe(0);
+    });
 
   it('extends root block selection to a table via Shift-click on its frame', () => {
     const table = '| A | B |\n| --- | --- |\n| x | y |';
@@ -460,13 +461,13 @@ describe('atomic widget migration on the editable root', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.state.selection.main.empty).toBe(true);
   });
-  it('allows disjoint standalone embeds and a fenced code block to share native selection', () => {
+  it('retains internal disjoint source projection for standalone embeds and fences', () => {
     const embed = '![[missing-note]]', fence = '```js\nconst x = 1\n```';
     const source = embed + '\n\nBetween\n\n' + fence;
     const view = mount(source);
-    expect(selectAtomicBlock(view, 0, embed.length)).toBe(true);
-    expect(selectAtomicBlock(view, source.indexOf(fence), source.length,
-      { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
+    const units = sourceBoundaryRoles(view.state)!.selectable;
+    const first = units.find(unit => unit.kind === 'Embed')!, last = units.find(unit => unit.kind === 'FencedCode')!;
+    expect(applySemanticSelection(view, selectionForBlocks(view.state, [first, last], last))).toBe(true);
     expect(view.state.selection.ranges.length).toBe(2);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'FencedCode']);
   });
@@ -580,21 +581,22 @@ describe('atomic entrypoint interaction parity', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('deselects the final block through the same modifier owner without editing', () => {
-    const view = mount('Before\n\nAfter');
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
-    expect(toggleSemanticSelection(view, 0)).toBe(true);
+  it.each([{metaKey: true}, {ctrlKey: true}])('does not create native secondary cursors on modifier-click', modifier => {
+    const doc = 'Before\n\nAfter';
+    const view = mount(doc);
+    const event = new MouseEvent('mousedown', { button: 0, ...modifier });
+    const policies = view.state.facet(EditorView.clickAddsSelectionRange);
+    expect(policies).toHaveLength(1);
+    expect(policies[0]!(event)).toBe(false);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    // Exercise the existing native pointer transaction boundary. Native
+    // layout/caret hit testing is checked in the real app, not jsdom.
+    view.dispatch({ selection: { anchor: 2 }, userEvent: 'select.pointer' });
     expect(inSemanticBlockMode(view.state)).toBe(false);
-    expect(view.state.selection.main.empty).toBe(true);
-    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    expect(view.state.selection.ranges).toHaveLength(1);
+    expect(view.state.selection.main.head).toBe(2);
+    expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
-    const embed = '![[Missing]]';
-    const media = mount(embed + '\n\nAfter');
-    expect(selectAtomicBlock(media, 0, embed.length)).toBe(true);
-    expect(selectAtomicBlock(media, 0, embed.length, { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
-    expect(inSemanticBlockMode(media.state)).toBe(false);
-    expect(media.state.field(embedObjectSelectionField, false)).toBeNull();
-    expect(media.state.doc.toString()).toBe(embed + '\n\nAfter');
   });
 
   it('selects canonical Markdown images on click and opens them on double-click', () => {
@@ -1103,6 +1105,24 @@ describe('empty page drag ownership', () => {
       }
     }
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([{metaKey: true}, {ctrlKey: true}])('modifier-click on a blank line exits block selection at the clicked caret', modifier => {
+    const { view } = pageFixture();
+    const line = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-line'))
+      .find(element => view.posAtDOM(element, 0) === 4)!;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, view.state.doc.length))).toBe(true);
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(4);
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0,
+      buttons: 1, clientX: 500, clientY: 125, detail: 1, ...modifier });
+    expect(line.dispatchEvent(event)).toBe(false);
+    mouse(document, 'mouseup', 500, 125, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.ranges).toHaveLength(1);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(4);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
   });
 
@@ -4050,9 +4070,9 @@ describe('editable root landing after semantic deletion', () => {
     const table = block.startsWith('|');
     const doc = 'Before' + (table ? '\n\n' : '\n') + block + (table ? '\n\n' : '\n') + 'After';
     const view = mount(doc);
-    const from = doc.indexOf(block);
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
-    expect(toggleSemanticSelection(view, from)).toBe(true);
+    const units = sourceBoundaryRoles(view.state)!.selectable;
+    const members = units.filter(unit => unit.from !== doc.indexOf(block));
+    expect(applySemanticSelection(view, selectionForBlocks(view.state, members, members[members.length - 1]!))).toBe(true);
     const selection = view.state.selection;
     expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
     expect(view.state.doc.toString()).toBe(block + '\n');
@@ -4091,8 +4111,9 @@ describe('editable root landing after semantic deletion', () => {
     const doc = 'Before\n' + block + '\nAfter';
     const view = mount(doc);
     view.focus();
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
-    expect(toggleSemanticSelection(view, doc.indexOf(block))).toBe(true);
+    const units = sourceBoundaryRoles(view.state)!.selectable;
+    const members = units.filter(unit => unit.from !== doc.indexOf(block));
+    expect(applySemanticSelection(view, selectionForBlocks(view.state, members, members[members.length - 1]!))).toBe(true);
     if (action === 'cut') {
       const event = new Event('cut', { bubbles: true, cancelable: true });
       const setData = vi.fn();
@@ -4112,9 +4133,9 @@ describe('editable root landing after semantic deletion', () => {
     const blocks = '![[Missing]]\n![alt](https://example.test/a.png)';
     const doc = 'Before\n' + blocks + '\nAfter';
     const view = mount(doc);
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
-    expect(toggleSemanticSelection(view, doc.indexOf('![['))).toBe(true);
-    expect(toggleSemanticSelection(view, doc.indexOf('![alt]'))).toBe(true);
+    const units = sourceBoundaryRoles(view.state)!.selectable;
+    const members = units.filter(unit => unit.kind !== 'Embed' && unit.kind !== 'Image');
+    expect(applySemanticSelection(view, selectionForBlocks(view.state, members, members[members.length - 1]!))).toBe(true);
     expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
     expect(view.state.doc.toString()).toBe(blocks + '\n');
     expect(view.state.selection.main.head).toBe(view.state.doc.length);

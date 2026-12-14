@@ -1,5 +1,7 @@
 # Document block ownership — architecture ledger
 
+**Owner-approved amendment (2026-12-14):** [structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires Cmd/Ctrl-click independent block toggles and native pointer-added cursor gestures. Historical descriptions of that input route are superseded; preserve internal source-proven range projection and replay, not an alternative multi-selection UI.
+
 **Supersession (owner-approved 2026-12-14):** the [binding structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires document line/block reordering. Any movement-specific work, examples or obligations below are historical evidence only. Preserve unrelated caret navigation, source/gap normalisation, fold protection, occurrence identity, deletion/duplication, clipboard and table-axis reordering.
 
 **Later decision (2026-12-14):** This record preserves historical source and acceptance evidence. The [current Markdown structure and integrity contract](markdown-structure-and-integrity.md) supersedes its document hard-break compatibility, concealment, pending state, special spacing and editing rules; native parsing, literal source and independent table-cell transport remain. Do not revive the retired files or historical regression expectations.

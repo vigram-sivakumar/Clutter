@@ -11,7 +11,7 @@ import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { concealedMediaSource, MEDIA_BLOCK_RANGE_SELECTOR, ownsBlockRangeElement } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
-import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
+import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
 import { focusEditorIfNeeded } from '../editorFocus';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
@@ -120,8 +120,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
       return { block: null, clickSelect: false, clickFocus: false, inertClick: true };
     }
-    const modifyingBlocks = inSemanticBlockMode(view.state) &&
-      (event.metaKey || event.ctrlKey || event.shiftKey);
+    const modifyingBlocks = inSemanticBlockMode(view.state) && event.shiftKey;
     let ownedLine: HTMLElement | null = null;
     let mediaBlock: SemanticBlockRange | null = null;
     if (!inRoot) {
@@ -192,18 +191,18 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const view = this.view;
     if (!(target instanceof Element) || target.closest(CONTROLS) ||
         target.closest('.cm-editor') !== view.dom ||
-        event.shiftKey || event.metaKey || event.ctrlKey) return false;
+        event.shiftKey) return false;
     const line = target.closest('.cm-line');
     return !!line && view.contentDOM.contains(line);
   }
 
   /** Observe a widget press before its own click/selection owner. Do not
    * consume a press unless it turns into a drag; this preserves controls,
-   * modifier selection, table-cell editing and double-click navigation. */
+   * Shift extension, table-cell editing and double-click navigation. */
   private beginWidget = (event: PointerEvent): void => {
     this.suppressWidgetClick = false;
     if (event.button !== 0 || event.defaultPrevented || event.altKey ||
-        event.shiftKey || event.metaKey || event.ctrlKey ||
+        event.shiftKey ||
         (event.pointerType && event.pointerType !== 'mouse') || event.detail > 1) return;
     const target = event.target;
     const view = this.view;
@@ -256,12 +255,10 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const native = !hit && this.observesNativeText(event);
     if (!hit && !native) return;
     const active = inSemanticBlockMode(view.state);
-    const toggle = event.metaKey || event.ctrlKey;
-    if (toggle || event.shiftKey) {
-      if (!active || !hit?.block || (toggle && event.shiftKey)) return;
+    if (event.shiftKey) {
+      if (!active || !hit?.block) return;
       event.preventDefault(); event.stopPropagation();
-      if (toggle) toggleSemanticSelection(view, hit.block.from);
-      else applySemanticSelection(view, semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from), 'preserve');
+      applySemanticSelection(view, semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from), 'preserve');
       return;
     }
     this.cancel();

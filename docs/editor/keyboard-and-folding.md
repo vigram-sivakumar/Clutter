@@ -4,6 +4,8 @@
 
 ## Ordinary text navigation
 
+Owner-approved UX 64 supersession (2026-12-14): Cmd/Ctrl-click replaces document selection just like a plain click; no independent block toggle or added native cursor. Ordinary editable text uses the native caret, rendered objects keep their ordinary atomic click, and Shift-click/drag/keyboard extension remain. Internal native ranges, reference editing, and table/collection interactions keep their separate contracts.
+
 Owner-approved 2026-12-14: document line/block reordering is retired, including Alt/Option+Up/Down and the former semantic Mod+Shift+Up/Down mutation bindings. The shared default keymap uses CM6 line-boundary commands for Alt/Option+Up/Down instead. Preserve native navigation, selection and history, existing folds, embed collapse, table-cell/grid interaction, indentation and clipboard integrity; do not introduce a replacement reorder command. See the [binding contract](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment). Exact native delivery remains subject to final verification.
 
 ## Indentation and list structure

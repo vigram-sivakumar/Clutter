@@ -153,7 +153,7 @@ export function renderedTokenRects(
  */
 export type TokenEditCaret = (view: EditorView, node: TokenNodeRange) => number;
 
-/** The press that edits instead of activating: ⌘ on macOS, Ctrl elsewhere — CM6's own "add a cursor" modifier. */
+/** The explicit reference-source edit gesture: ⌘ on macOS, Ctrl elsewhere. It never adds a cursor. */
 export function isTokenEditPress(event: MouseEvent): boolean {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '');
   return mac ? event.metaKey : event.ctrlKey;

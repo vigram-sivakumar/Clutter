@@ -7,7 +7,7 @@ import {
   allSemanticSelection, inSemanticBlockMode, nextSemanticSelection,
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { contiguousMemberRuns, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { contiguousMemberRuns, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
 import { planBoundaryBlankRemoval, planSemanticBlockOperation } from './semanticBlockOperations';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -136,27 +136,14 @@ describe('canonical member runs', () => {
 });
 
 describe('disjoint and structural commands', () => {
-  it('toggles disjoint members and merges adjacent selected units into one canonical run', () => {
-    let state = select(parsed('A\n\nB\n\nC'), 0);
-    const toggle = (pos: number) => {
-      const selection = toggleSemanticBlock(state, pos);
-      expect(selection).not.toBeNull();
-      state = state.update({ selection: selection!, effects: setSemanticBlockMode.of(true) }).state;
-    };
-    toggle(6);
+  it('preserves an internally supplied disjoint source projection and its mutation integrity', () => {
+    const initial = parsed('A\n\nB\n\nC');
+    const units = sourceBoundaryRoles(initial)!.selectable;
+    const members = [units[0]!, units[units.length - 1]!];
+    const selection = selectionForBlocks(initial, members, members[1]!)!;
+    const state = initial.update({ selection, effects: setSemanticBlockMode.of(true) }).state;
     expect(state.selection.ranges.length).toBe(2);
     expect(selectedSemanticBlocks(state)?.map(unit => state.sliceDoc(unit.from, unit.to))).toEqual(['A', 'C']);
-    toggle(3);
-    expect(state.selection.ranges.length).toBe(3);
-    toggle(2);
-    toggle(5);
-    expect(state.selection.ranges.length).toBe(1);
-    expect(state.selection.main.from).toBe(0);
-    expect(state.selection.main.to).toBe(7);
-    toggle(3);
-    toggle(2);
-    toggle(5);
-    expect(state.selection.ranges.length).toBe(2);
     expect(planSemanticBlockOperation(state, 'delete')?.newDoc.toString()).toBe('\nB\n');
     const duplicate = planSemanticBlockOperation(state, 'duplicate');
     expect(duplicate?.newDoc.toString()).toBe('A\nA\n\nB\n\nC\nC');
@@ -319,7 +306,9 @@ describe('local sequence deletion and duplication admission', () => {
     let state = select(parsed('Top  \nFirst\n \t\nSame\nSame\nEnd  '), 6);
     const second = state.doc.line(5);
     // Real source membership, not text matching: select the second Same.
-    const selection = toggleSemanticBlock(state, second.from)!;
+    const units = sourceBoundaryRoles(state)!.selectable;
+    const selection = selectionForBlocks(state, [selectedSemanticBlocks(state)![0]!, units.find(unit => unit.from === second.from)!],
+      units.find(unit => unit.from === second.from)!)!;
     // Keep a backwards native main range through duplication.
     const reverse = EditorSelection.create(selection.ranges.map(range =>
       EditorSelection.range(range.to, range.from)), selection.mainIndex);
@@ -334,7 +323,9 @@ describe('local sequence deletion and duplication admission', () => {
 
   it('keeps surviving whitespace bytes when deleting separate runs including EOF', () => {
     let state = select(parsed('First\n \t\nMiddle\nLast'), 0);
-    state = state.update({ selection: toggleSemanticBlock(state, state.doc.line(4).from)!,
+    const units = sourceBoundaryRoles(state)!.selectable;
+    const last = units[units.length - 1]!;
+    state = state.update({ selection: selectionForBlocks(state, [units[0]!, last], last)!,
       effects: setSemanticBlockMode.of(true) }).state;
     const tr = planSemanticBlockOperation(state, 'delete');
     expect(tr?.newDoc.toString()).toBe(' \t\nMiddle');

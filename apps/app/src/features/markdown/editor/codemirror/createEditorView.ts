@@ -278,7 +278,10 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       tripleClickLineSelection(),
       EditorView.lineWrapping,
       ...(enableHistory ? [history(), metadataHistoryStep((change) => onMetadataHistoryStep?.(change))] : []),
+      // Internal source projections may require multiple native ranges,
+      // but pointer clicks always replace selection, never add a cursor.
       EditorState.allowMultipleSelections.of(true),
+      EditorView.clickAddsSelectionRange.of(() => false),
       // Purely visual/pointer standard CM6 extensions — no keymap, no
       // change to Backspace/Enter/Delete/Tab/Arrow handling. highlightSpecialChars()
       // renders otherwise-invisible characters (stray non-breaking spaces,

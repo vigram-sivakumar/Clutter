@@ -24,7 +24,8 @@ describe('document block ownership layering', () => {
     expect(code('./logicalBlockSequence.ts')).toContain('nestedStructuralSeparatorAt(state,');
     expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange(state, child)');
     expect(code('./sourceBlockPartition.ts')).toContain('textSourceUnits(state, first, last, facts)');
-    expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).toContain('planLogicalBlockSequence(state, desired, region)');
+    // The bounded ordinary delete/duplicate path remains below; the
+    // former local movement-only region call was retired at 4G.
     expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).not.toContain('body + gap + adjacent');
     expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).toContain('planLogicalBlockSequence(state, desired, units)');
     expect(code('../semanticBlockSelection/semanticBlockOperations.ts')).not.toContain('separator(range) + state.sliceDoc');
@@ -242,6 +243,14 @@ describe('document block ownership layering', () => {
     expect(code('../indent/markdownIndentAdmission.ts')).not.toContain('automatic =');
     expect(code('../createEditorView.ts')).toContain('...editorRootDefaultKeymap');
     expect(code('../editorDefaultKeymap.ts')).toContain('binding.run !== indentSelection');
+  });
+
+  it('replaces modifier-click selection through native pointer admission, without block toggles', () => {
+    expect(code('../createEditorView.ts')).toContain('EditorView.clickAddsSelectionRange.of(() => false)');
+    for (const name of ['semanticBlockMouseSelection', 'semanticBlockMode', 'semanticBlockRanges']) {
+      expect(code('../semanticBlockSelection/' + name + '.ts')).not.toMatch(/toggleSemantic(?:Block|Selection)/);
+    }
+    expect(code('../semanticBlockSelection/semanticBlockMouseSelection.ts')).not.toMatch(/event\.(metaKey|ctrlKey)/);
   });
 
   it('shares contiguous membership traversal without a block-reordering command', () => {

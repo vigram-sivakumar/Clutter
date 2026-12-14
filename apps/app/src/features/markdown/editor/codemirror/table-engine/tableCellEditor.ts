@@ -228,8 +228,7 @@ export class TableCellEditor {
     const widget = target instanceof Element
       ? target.closest<HTMLElement>('[data-table-engine-cells="true"]') : null;
     const semantic = this.root.state.field(semanticBlockMode, false) !== undefined;
-    const modifier = event.metaKey || event.ctrlKey;
-    const extend = event.shiftKey && !modifier && inSemanticBlockMode(this.root.state);
+    const extend = event.shiftKey && inSemanticBlockMode(this.root.state);
     if (event.button === 0 && !event.altKey && (!event.shiftKey || extend) && widget && widget.closest('.cm-editor') === this.root.dom &&
         target instanceof Element && !target.closest(`th, td, ${TABLE_CONTROL_SELECTOR}`)) {
       // Leave native scrollbar gestures alone; the scrollport's padding

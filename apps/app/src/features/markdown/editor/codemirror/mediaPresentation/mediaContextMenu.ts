@@ -55,7 +55,7 @@ export function attachMediaContextMenu(container: HTMLElement, view: EditorView,
     if (!live || live.widget !== container || live.from !== expected.from || live.to !== expected.to) return;
     event.preventDefault();
     event.stopPropagation();
-    // A right click is not modifier-toggle selection or a scroll request.
+    // A right click selects only this target and does not request scrolling.
     selectAtomicBlock(view, live.from, live.to, { shiftKey: false, ctrlKey: false, metaKey: false });
     if (!inSemanticBlockMode(view.state) ||
         !selectedSemanticBlocks(view.state)?.some(block => atomicBlockOwnsSource(view.state, block, live)) ||

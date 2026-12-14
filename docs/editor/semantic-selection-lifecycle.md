@@ -1,5 +1,7 @@
 # Semantic selection lifecycle — editor-wide programme
 
+**Owner-approved amendment (2026-12-14):** [structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires Cmd/Ctrl-click independent block toggles and native pointer-added cursor gestures. Historical descriptions of that input route are superseded; preserve internal source-proven range projection and replay, not an alternative multi-selection UI.
+
 ## Objective and invariant
 
 A block selection is an interaction intent attached to CodeMirror's native selection, not a parallel range store. Whole-block selections must survive non-editing controls and validated in-place mutations. Canonical logical source ownership, structural separators and fold safety remain the authority. Do not retain intent by guessing from a mapped range, suppress all blur indiscriminately, bypass filters, or create a second undo system.

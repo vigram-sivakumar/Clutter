@@ -638,7 +638,7 @@ export class ImageWidget extends WidgetType {
       // Wiki images retain double-click opening in Read Mode. For
       // ordinary Markdown, only the canonical concealed editable block
       // defers opening. Checking ownership must not dispatch selection a
-      // second time, or undo a modifier selection on double-click.
+      // second time, or disturb the current selection on double-click.
       if (this.isEmbed || (!this.ui.revealed &&
           view.state.field(semanticBlockMode, false) !== undefined &&
           atomicBlockForSource(view.state, { from: this.pos, to: getCurrentTo() }))) {
