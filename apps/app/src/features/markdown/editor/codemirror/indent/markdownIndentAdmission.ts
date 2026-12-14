@@ -3,7 +3,7 @@ import type { ChangeDesc, ChangeSet, EditorState, Line } from '@codemirror/state
 import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
-import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
 import { genuineListParent, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
@@ -281,6 +281,36 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
     if (seen.has(line.from)) continue;
     if (!isStructuralSeparatorAt(next, line.from) ||
         (line.text !== '' && !retainedReserved.has(line.from))) return false;
+  }
+  return true;
+}
+
+/** Whole-subtree indentation may change only the root's enclosing
+ * parent. Re-resolve every actual descendant from the final grammar;
+ * compare complete extents and each internal parent relation. The
+ * existing affected-source proof already checks the exact line bytes
+ * and numbering/structural-gap changes. No separate tree is stored. */
+export function preservesIndentedSubtrees(state: EditorState, next: EditorState, mapping: ChangeDesc,
+  subtrees: readonly SourceBlockScope[]): boolean {
+  if (!subtrees.length) return true;
+  const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
+  if (!before || !after) return false;
+  for (const root of subtrees) {
+    const from = mappedIndentLine(next, mapping, state.doc.lineAt(root.range.from)).from;
+    const to = mappedIndentLine(next, mapping, state.doc.lineAt(root.range.to)).to;
+    const actual = sourceScopeAt(next, from);
+    if (!actual || actual.range.from !== from || actual.range.to !== to || actual.range.kind !== root.range.kind) return false;
+    const owned = before.filter(scope => scope.range.from >= root.range.from && scope.range.to <= root.range.to);
+    const mapped = after.filter(scope => scope.range.from >= from && scope.range.to <= to);
+    if (owned.length !== mapped.length) return false;
+    for (let i = 0; i < owned.length; i++) {
+      const old = owned[i]!, member = mapped[i]!;
+      const start = mappedIndentLine(next, mapping, state.doc.lineAt(old.range.from)).from;
+      const end = mappedIndentLine(next, mapping, state.doc.lineAt(old.range.to)).to;
+      if (member.range.from !== start || member.range.to !== end || member.range.kind !== old.range.kind) return false;
+      if (old !== root && (!old.parent || !member.parent ||
+          member.parent.range.from !== mappedIndentLine(next, mapping, state.doc.lineAt(old.parent.range.from)).from)) return false;
+    }
   }
   return true;
 }

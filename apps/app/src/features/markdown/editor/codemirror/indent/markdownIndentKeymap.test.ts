@@ -354,20 +354,10 @@ describe('markdownIndentKeymap', () => {
     });
   });
 
-  /**
-   * Locked architectural invariant (do not reintroduce a subtree/hierarchy
-   * algorithm under any name): Tab/Shift-Tab modify only the physical
-   * line(s) explicitly covered by the user's cursor or selection. They
-   * never discover a parent to establish a logical level, never discover
-   * or move descendants, and never require or repair a parent/child
-   * relationship. Whatever list hierarchy results is whatever Lezer
-   * derives from the edited source on its next reparse — not something
-   * this command tracks or protects. These tests are the permanent
-   * regression guard for the `subtreeShiftChanges()` behavior that was
-   * built, found to silently rewrite sibling/descendant source lines, and
-   * reverted.
-   */
-  describe('source-local invariant: Tab/Shift-Tab never touch a line the user did not select', () => {
+  // Owner-approved structure contract §3 (UX 43/48/51) supersedes
+  // the old line-only rule for actual parent items. Literal code and
+  // independent siblings retain their source-local behavior.
+  describe('actual owned subtree moves together or is refused', () => {
     it('Case A — Tab on Parent, the first item: nothing to nest under, so nothing changes, and Child is untouched', () => {
       const doc = '- Parent\n  - Child';
       const view = mountView(doc, doc.indexOf('Parent'));
@@ -376,14 +366,20 @@ describe('markdownIndentKeymap', () => {
       expect(listNestingDepths(view)).toEqual([0, 1]);
     });
 
-    it('Case A2 — Tab on a later Parent: only Parent changes, Child line is byte-for-byte unchanged', () => {
+    it('Case A2 — Tab on a later Parent moves its actual child by the same delta and reverses', () => {
       const doc = '- Zero\n- Parent\n  - Child';
       const view = mountView(doc, doc.indexOf('Parent'));
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n  - Child');
-      // The Child line is untouched source: with Parent at four columns, Child (two) is a sibling of Parent under
-      // Zero, not nested under Parent. That is the accepted consequence of source-local indentation.
-      expect(listNestingDepths(view)).toEqual([0, 1, 1]);
+      expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      - Child');
+      expect(listNestingDepths(view)).toEqual([0, 1, 2]);
+      expect(pressUndo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(pressRedo(view)).toBe(true);
+      expect(listNestingDepths(view)).toEqual([0, 1, 2]);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(listNestingDepths(view)).toEqual([0, 0, 1]);
     });
 
     it('Case B — Tab on Parent repeatedly (first item, with Child + Grandchild): nothing ever changes', () => {
@@ -396,18 +392,39 @@ describe('markdownIndentKeymap', () => {
       }
     });
 
-    it('Case B2 — Tab on a later Parent repeatedly: only Parent ever changes, Child and Grandchild never do', () => {
+    it('Case B2 — Tab on a later Parent retains all actual descendant depths', () => {
       const doc = '- Zero\n- Parent\n  - Child\n    - Grandchild';
       const view = mountView(doc, doc.indexOf('Parent'));
+      expect(tab(view)).toBe(true);
+      const nested = '- Zero\n    - Parent\n      - Child\n        - Grandchild';
+      expect(view.state.doc.toString()).toBe(nested);
+      expect(listNestingDepths(view)).toEqual([0, 1, 2, 3]);
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(nested);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+    });
 
-      for (let i = 0; i < 4; i++) {
-        expect(tab(view)).toBe(true);
-        const lines = view.state.doc.toString().split('\n');
-        expect(lines[2]).toBe('  - Child'); // unchanged every single press
-        expect(lines[3]).toBe('    - Grandchild'); // unchanged every single press
-      }
-      // One press nests it under Zero; after that it is first in its own list with nothing deeper to nest under.
-      expect(view.state.doc.toString().split('\n')[1]).toBe('    - Parent');
+    it('refuses to shift ambiguous lazy prose between an item and its actual child', () => {
+      const doc = '- Zero\n- Parent\nLazy prose\n  - Child';
+      const view = mountView(doc, doc.indexOf('Parent'));
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it('does not move an owned parent if its descendant cannot take the same step at the ceiling', () => {
+      const doc = CHAIN + '                - Parent\n                    - Child';
+      const view = mountView(doc, doc.indexOf('Parent'));
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
     });
 
     it('Case C — the exact previously-reverted bug scenario: Tab on Item 1 must never touch Item 2', () => {
@@ -486,7 +503,7 @@ describe('markdownIndentKeymap', () => {
     });
   });
 
-  describe('multi-line selection: every explicitly-selected line is indented — this is NOT subtree movement', () => {
+  describe('native multiline selection and actual owned subtrees', () => {
     it('selection spanning Parent + Child indents both, because both are explicitly selected (and Parent can nest)', () => {
       const doc = '- Zero\n- Parent\n  - Child';
       const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.length]]);
@@ -735,17 +752,14 @@ describe('markdownIndentKeymap', () => {
       expect(pressUndo(view)).toBe(false);
     });
 
-    it('does not detach an unselected genuine prose continuation from its list item', () => {
+    it('moves a genuine prose continuation with its owning list item and restores exact source', () => {
       const doc = '- Zero\n- Parent\n  continuation';
       const view = mountView(doc, doc.indexOf('Parent'));
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
-      const tree = syntaxTree(view.state).toString();
-      const selection = view.state.selection;
       expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      continuation');
+      expect(shiftTab(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(doc);
-      expect(syntaxTree(view.state).toString()).toBe(tree);
-      expect(view.state.selection.eq(selection)).toBe(true);
-      expect(pressUndo(view)).toBe(false);
     });
 
     it('refuses a same-kind rewrite of selected content by a subsequent filter', () => {

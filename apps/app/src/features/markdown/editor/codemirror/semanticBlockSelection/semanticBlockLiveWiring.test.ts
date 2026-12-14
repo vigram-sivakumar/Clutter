@@ -3719,6 +3719,19 @@ describe('semantic inline command ownership', () => {
     expect(undo(view)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
+  it.each(['  First\n- List', '  First\n![[Missing]]', '  - Bullet\n  1. Ordered', '  - Bullet\n  - [ ] Task'])(
+    'consumes both indentation directions on mixed semantic types without changing source or history: %s', doc => {
+      const view = mount(doc);
+      const selection = semanticBlockSpan(view.state, 0, view.state.doc.length);
+      expect(applySemanticSelection(view, selection)).toBe(true);
+      const original = view.state.selection, depth = undoDepth(view.state);
+      expect(markdownIndentMore(view)).toBe(true);
+      expect(markdownIndentLess(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(original)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(undoDepth(view.state)).toBe(depth);
+    });
   it('admits same-kind dedent and refuses indentation that changes the root block kind', () => {
     const view = mount('  First\n\nSecond');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);

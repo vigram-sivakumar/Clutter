@@ -9,18 +9,19 @@ import {
 import { ensureSyntaxTree } from '@codemirror/language';
 import { keymap } from '@codemirror/view';
 
+import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
-import { isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
 import { admittedIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
-import { classifyMarkerNode, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { admitsTarget, indentationTarget, mappedIndentLine, preservesAffectedSource,
+import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
+import { admitsTarget, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees,
   type IndentEdit, type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
@@ -143,26 +144,94 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     const seenLines = new Set<number>();
     const changes: IndentEdit[] = [];
     const semantic = inSemanticBlockMode(state);
-    const ranges = semantic ? (selectedSemanticBlocks(state) ?? []).filter(unit => INDENT_SEMANTIC_KINDS.includes(unit.kind)) :
-      state.selection.ranges;
+    const selected = semantic ? selectedSemanticBlocks(state) : null;
+    if (semantic) {
+      if (!selected?.length || selected.some(unit => !INDENT_SEMANTIC_KINDS.includes(unit.kind))) return true;
+      // Compare the independently selected root types, not descendants.
+      // List families and task identity use the existing marker classifier.
+      const types = new Set(selected.map(unit => {
+        if (unit.kind !== 'ListItem') return unit.kind;
+        const line = state.doc.lineAt(unit.from);
+        const context = resolveLineIndentContext(state, line);
+        const item = context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
+        const marker = item && listItemMarker(item);
+        const kind = marker && classifyMarkerNode(marker, state);
+        return kind ? kind + (hasTaskChild(item!) ? ':task' : ':list') : null;
+      }));
+      if (types.size !== 1 || types.has(null)) return true;
+    }
+    const ranges = selected ?? state.selection.ranges;
 
     for (const range of ranges) {
       let pos = range.from;
       while (pos <= range.to) {
         const line = state.doc.lineAt(pos);
-        if (!seenLines.has(line.from)) {
-          seenLines.add(line.from);
-          if (!isStructuralSeparatorAt(state, line.from) && !intersectsSemanticFold(state, line.from, line.to)) {
-            const change = computeIndentChange(line, direction);
-            if (change) changes.push(change);
-          }
-        }
+        // Resolve scope before arithmetic so a parent at its limit
+        // cannot leave an independently edited descendant behind.
+        seenLines.add(line.from);
         pos = line.to + 1;
       }
     }
 
+    // Use actual source scopes, not leading-space guesses or a second
+    // list tree. Touching an item's marker addresses its complete owned
+    // subtree. A continuation/child hit does not expand upward.
+    const subtrees: SourceBlockScope[] = [];
+    for (const from of [...seenLines].sort((a, b) => a - b)) {
+      const line = state.doc.lineAt(from);
+      const context = resolveLineIndentContext(state, line);
+      if (context.kind !== 'list') continue;
+      const preceding = subtrees[subtrees.length - 1];
+      if (preceding && from <= preceding.range.to) continue;
+      const scope = sourceScopeAt(state, from);
+      if (!scope || scope.range.kind !== 'ListItem' || scope.range.from !== from) return true;
+      if (scope.range.to <= line.to) continue;
+      const item = listItemAtMarker(state, context.markerFrom);
+      if (!item || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
+      subtrees.push(scope);
+      for (let pos = from; pos <= scope.range.to;) {
+        const child = state.doc.lineAt(pos);
+        // Blank/gap bytes remain with the gap owner; never shift a
+        // reserved separator as if it were a source member.
+        if (child.text.trim()) {
+          // Conservative list extent can include ambiguous lazy prose
+          // before genuine descendants. Never infer that it may move.
+          if (!lineOwnsListIndent(state, item, child)) return true;
+          seenLines.add(child.from);
+        }
+        pos = child.to + 1;
+      }
+    }
+    for (const from of [...seenLines].sort((a, b) => a - b)) {
+      const line = state.doc.lineAt(from);
+      if (isStructuralSeparatorAt(state, from) || nestedStructuralSeparatorAt(state, from) ||
+          intersectsSemanticFold(state, from, line.to)) continue;
+      const change = computeIndentChange(line, direction);
+      if (change) changes.push(change);
+    }
     const targets = admitStructuralIndentation(state, changes.map(edit => indentationTarget(state, edit)), direction);
-    dispatchAdmittedIndentation(state, dispatch, targets, direction);
+    // The existing line-level admission may retain a safe subset.
+    // A selected subtree is indivisible: no partial delta, clamp or
+    // wide-marker step may detach its children. Final ownership is
+    // checked again against the actual filtered transaction.
+    const byLine = new Map(targets.map(target => [target.line.from, target]));
+    for (const { range } of subtrees) {
+      const rootTarget = byLine.get(range.from);
+      if (!rootTarget) {
+        if (targets.some(target => target.line.from >= range.from && target.line.from <= range.to)) return true;
+        continue;
+      }
+      const delta = (target: IndentationTarget) =>
+        countColumn(target.edit.insert, INDENT_STEP_SPACES) -
+        countColumn(state.sliceDoc(target.edit.from, target.edit.to), INDENT_STEP_SPACES);
+      for (let pos = range.from; pos <= range.to;) {
+        const line = state.doc.lineAt(pos);
+        const target = byLine.get(line.from);
+        if (line.text.trim() && (!target || delta(target) !== delta(rootTarget))) return true;
+        pos = line.to + 1;
+      }
+    }
+    dispatchAdmittedIndentation(state, dispatch, targets, direction, subtrees);
 
     return true;
   };
@@ -173,7 +242,7 @@ const INDENT_SEMANTIC_KINDS = ['Paragraph', 'ListItem'];
 /** Both explicit directions commit through the same final source proof.
  * Native Enter/Backspace and paste keep their existing admission owners. */
 function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transaction) => void,
-  targets: readonly IndentationTarget[], direction: 1 | -1) {
+  targets: readonly IndentationTarget[], direction: 1 | -1, subtrees: readonly SourceBlockScope[]) {
   if (!targets.length) return;
   const edits = targets.map(target => target.edit);
   const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
@@ -187,7 +256,8 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
       !sourceBoundaryRoles(tr.state) ||
       !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
-      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
+      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction) ||
+      !preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees)) return;
   const repair = admittedIndentationStructuralRepair(state, changeSet, tr.changes);
   if (!repair || tr.annotation(Transaction.userEvent) !== (inSemanticBlockMode(state) ? userEvent + '.block' : userEvent) ||
       tr.annotation(Transaction.addToHistory) === false) return;
