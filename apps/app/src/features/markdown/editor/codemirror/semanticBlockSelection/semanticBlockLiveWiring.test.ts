@@ -1430,6 +1430,45 @@ describe('empty page drag ownership', () => {
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
   });
 
+  it('distinguishes a nested marquee hit from the continuous parent subtree paint', () => {
+    const doc = '- A\n    - B\n        - C\n    - D\n- E';
+    const view = mount(doc);
+    const info = (n: number) => {
+      const line = view.state.doc.line(n);
+      return { from: line.from, to: line.to, top: (n - 1) * 20,
+        bottom: n * 20, height: 20, length: line.length, type: BlockType.Text } as ReturnType<EditorView['lineBlockAt']>;
+    };
+    // Only layout is doubled. Use the mounted grammar, the existing
+    // source ownership resolver and the real native range builder.
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => info(view.state.doc.lineAt(pos).number));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y =>
+      info(Math.max(1, Math.min(view.state.doc.lines, Math.floor(y / 20) + 1))));
+    const selected = (origin: number, current: number) => {
+      const selection = blockSelectionForSweep(view, origin, current, 'hierarchical');
+      expect(selection).not.toBeNull();
+      return selectedSemanticBlocks(view.state, selection!, 'hierarchical')?.map(unit =>
+        view.state.sliceDoc(unit.from, unit.to));
+    };
+    const parent = '- A\n    - B\n        - C\n    - D';
+    const child = '    - B\n        - C';
+    expect(selected(24, 35)).toEqual([child]);
+    expect(selected(44, 55)).toEqual(['        - C']);
+    expect(selected(24, 75)).toEqual([child, '    - D']);
+    expect(selected(75, 24)).toEqual([child, '    - D']);
+    const reverse = blockSelectionForSweep(view, 75, 24, 'hierarchical')!;
+    expect(reverse.main.head).toBe(view.state.doc.line(2).from);
+    expect(reverse.main.anchor).toBe(view.state.doc.line(4).to);
+    expect(selected(5, 15)).toEqual([parent]);
+    expect(selected(5, 55)).toEqual([parent]);
+    expect(blockSelectionForSweep(view, 105, 125, 'hierarchical')).toBeNull();
+    // The not-yet-migrated live root path remains exactly as before.
+    const root = blockSelectionForSweep(view, 24, 35)!;
+    expect(selectedSemanticBlocks(view.state, root)?.map(unit =>
+      view.state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('starts a marquee on shared page scroll padding without creating a source line', () => {
     const { view, body } = pageFixture();
     const page = body.parentElement!;

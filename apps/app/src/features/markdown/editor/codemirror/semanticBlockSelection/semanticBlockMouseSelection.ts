@@ -6,14 +6,14 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 import { findVerticalScrollAncestor } from '../selectionDragScroll';
 import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop, createDragScrollIntent, isPageMarqueeBackground, marqueePaintBounds } from '@shared/interaction';
-import { semanticBlockBounds } from './semanticBlockGeometry';
+import { semanticHitTargets } from './semanticBlockGeometry';
 import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { concealedMediaSource, MEDIA_BLOCK_RANGE_SELECTOR, ownsBlockRangeElement } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
 import { focusEditorIfNeeded } from '../editorFocus';
-import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, selectionForBlocks, atomicBlockForSource, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
 // A media resize handle is a non-button gesture owner. Classify it
 // alongside buttons in both native and structural pointer admission.
@@ -31,19 +31,18 @@ interface SurfaceHit {
 /** A vertical sweep selects only intersected editor units, not titles,
  * properties, whitespace below the last block or a second editor. The
  * anchor is measured in document coordinates so scrolling cannot move it. */
-export function blockSelectionForSweep(view: EditorView, origin: number, current: number) {
-  const blocks = logicalSemanticBlocks(view.state);
-  if (!blocks?.length) return null;
-  const low = Math.min(origin, current), high = Math.max(origin, current);
-  const firstLine = view.lineBlockAtHeight(low);
-  const lastLine = view.lineBlockAtHeight(high);
-  const hits = blocks.filter(unit => {
-    if (unit.to < firstLine.from || unit.from > lastLine.to) return false;
-    const bounds = semanticBlockBounds(view, unit);
-    return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
-  });
-  if (!hits.length) return null;
+export function blockSelectionForSweep(view: EditorView, origin: number, current: number,
+  projection: SelectionProjection = 'root') {
+  const hits = semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current), projection);
+  if (!hits?.length) return null;
   const first = hits[0]!, last = hits[hits.length - 1]!;
+  // In the hierarchical projection select the actual hit union. A
+  // preorder interval is not a physical hit proof when parent-owned
+  // source can occur after a child. The existing native range builder
+  // subsumes descendants and preserves the complete parent highlight.
+  if (projection === 'hierarchical') {
+    return selectionForBlocks(view.state, hits, current >= origin ? last : first, projection);
+  }
   return current >= origin
     ? semanticBlockSpan(view.state, first.from, last.from)
     : semanticBlockSpan(view.state, last.from, first.from);
@@ -150,14 +149,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     // not for ordinary text, controls, or another editor's pointer events.
     if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
     const y = event.clientY - view.documentTop;
-    const blocks = logicalSemanticBlocks(view.state);
-    if (!blocks?.length) return null;
-    const line = view.lineBlockAtHeight(y);
-    const alignedBlock = blocks.find(unit => {
-      if (unit.to < line.from || unit.from > line.to) return false;
-      const bounds = semanticBlockBounds(view, unit);
-      return y >= bounds.top && y < bounds.bottom;
-    }) ?? null;
+    const aligned = semanticHitTargets(view, y, y);
+    if (!aligned) return null;
+    const alignedBlock = aligned[0] ?? null;
     // Dragging may begin anywhere in the eligible page background.
     // Clicking is deliberately narrower: only the actual concealed
     // media line owns an atomic click. Table frame/cell gestures remain
