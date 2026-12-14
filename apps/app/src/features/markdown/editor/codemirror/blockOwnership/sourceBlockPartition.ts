@@ -448,6 +448,22 @@ export function sourceScopeAt(state: EditorState, pos: number): SourceBlockScope
   return scope;
 }
 
+/** Only a physical newline and already-proven structural separators
+ * may connect independently owned units. In particular, nested parent
+ * text, unclassified whitespace and intentional editable blanks cannot
+ * disappear into a contiguous native selection. */
+export function sourceUnitsAdjacent(state: EditorState, left: SemanticBlockRange,
+  right: SemanticBlockRange): boolean {
+  if (left.to >= right.from) return false;
+  const last = state.doc.lineAt(left.to);
+  const first = state.doc.lineAt(right.from);
+  if (last.to !== left.to || first.from !== right.from || first.number <= last.number) return false;
+  for (let n = last.number + 1; n < first.number; n++) {
+    if (!isStructuralSeparatorAt(state, state.doc.line(n).from)) return false;
+  }
+  return true;
+}
+
 /** Prove that a native range consists of whole source units, with no
  * unselected own source between them. Accept an ordered disjoint root
  * partition or a preorder of laminar scopes from this source owner.
@@ -478,12 +494,7 @@ export function completeSourceMembers(state: EditorState, units: readonly Semant
     }
     const next = units[i];
     if (!next || next.from > to) return null;
-    const last = state.doc.lineAt(unit.to);
-    const first = state.doc.lineAt(next.from);
-    if (last.to !== unit.to || first.from !== next.from || first.number <= last.number) return null;
-    for (let n = last.number + 1; n < first.number; n++) {
-      if (!isStructuralSeparatorAt(state, state.doc.line(n).from)) return null;
-    }
+    if (!sourceUnitsAdjacent(state, unit, next)) return null;
   }
   return null;
 }

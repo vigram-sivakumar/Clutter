@@ -18,6 +18,8 @@ describe('document block ownership layering', () => {
   it('keeps one partition and shared geometry for selection and spacing', () => {
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('completeSourceMembers(state, blocks, range.from, range.to)');
+    expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)');
+    expect(code('./sourceBlockPartition.ts')).toContain('sourceUnitsAdjacent(state, unit, next)');
     expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange(state, child)');
     expect(code('./sourceBlockPartition.ts')).toContain('textSourceUnits(state, first, last, facts)');
     expect(code('../highlight/separatorScope.ts')).toContain('blockOwnership/sourceBlockPartition');
