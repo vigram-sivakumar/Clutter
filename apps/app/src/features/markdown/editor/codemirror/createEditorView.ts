@@ -35,7 +35,7 @@ import { foldAwareMoveLineKeymap } from './fold/foldAwareMoveLineKeymap';
 import { foldSemanticsKeymap } from './fold/foldSemanticsKeymap';
 import { foldToggleDecoration } from './fold/foldToggleDecoration';
 import { isRestorableFold } from './fold/foldSemantics';
-import { INDENT_UNIT_STRING } from './indent/markdownIndentContext';
+import { INDENT_STEP_SPACES, INDENT_UNIT_STRING } from './indent/markdownIndentContext';
 import {
   metadataHistoryStep,
   type MetadataHistoryChange,
@@ -260,6 +260,7 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       // a space count of its own. Explicit Tab/Shift-Tab reads the
       // constant directly; automatic reindent uses the mounted facet.
       indentUnit.of(INDENT_UNIT_STRING),
+      EditorState.tabSize.of(INDENT_STEP_SPACES),
       // Keep baseline selection theming. No invisible active-line
       // decoration: moving a range head must not invalidate media lines.
       // So CodeMirror's injected <style> elements are allowed by a packaged Tauri build's CSP (see cspNonce.ts).

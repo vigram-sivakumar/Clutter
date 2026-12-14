@@ -2,7 +2,8 @@ import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { LIST_CONTAINER_NODE_NAMES, isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { headingNodeLevel, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree } from '@codemirror/language';
-import type { EditorState } from '@codemirror/state';
+import { countColumn, type EditorState } from '@codemirror/state';
+import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import type { SyntaxNode } from '@lezer/common';
 
 import { isQuoteNodeName, QUOTE_NODE_NAMES } from '@core/vault/ingest/grammar/quoteNodes';
@@ -197,8 +198,8 @@ function isGenuinelyGrouped(
   }
   // Quote spacing is intentionally presentation-specific, including
   // explicit quote markers and nested quote flow.
-  const ancestorColumn =
-    ancestorNode.from - state.doc.lineAt(ancestorNode.from).from;
+  const ancestorColumn = countColumn(
+    state.sliceDoc(state.doc.lineAt(ancestorNode.from).from, ancestorNode.from), MARKDOWN_INDENT_COLUMNS);
   return isIndentedPastColumn(line, ancestorColumn);
 }
 

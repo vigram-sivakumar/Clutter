@@ -1,3 +1,4 @@
+import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
 import { isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Line } from '@codemirror/state';
@@ -6,49 +7,11 @@ import type { SyntaxNode } from '@lezer/common';
 import { listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
-/**
- * **The single canonical indentation-unit value for the entire Markdown
- * editor** (2026-08-30, Option C migration — docs/editor/list-item-contract.md
- * §22 onward). One indentation level is `INDENT_STEP_SPACES` literal space
- * characters. Every other place in this codebase or in CM6 itself that
- * needs to know "how big is one indentation level" must derive from this
- * constant, directly or via `INDENT_UNIT_STRING` below — never restate the
- * number independently. Changing this one line (and, for the CM6-facing
- * half, nothing else) is the entire footprint of a future unit change
- * (e.g. 4 → 6, or spaces → tabs): that is the point of centralizing it
- * here, not a byproduct.
- *
- * Two consumers, two mechanisms, one source of truth:
- * 1. **Clutter's own Tab/Shift-Tab** (`markdownIndentKeymap.ts`) reads
- *    this constant directly — it never touches CM6's generic
- *    `indentUnit`/`tabSize` facets at all, by design (Clutter's own
- *    space-driven model, not a generic CM6 setting — same reasoning as
- *    `leadingIndentDecoration.ts`'s own pixel metrics, which derive from
- *    `--md-indent` in the design token system).
- * 2. **Every CM6-internal indentation-aware command** — `deleteCharBackward`
- *    (Backspace's whitespace-only-prefix deletion), `insertNewlineAndIndent`
- *    (Enter's fallback), `indentMore`/`indentLess`/`indentSelection` (the last
- *    used as the native proposal for Cmd-Alt-backslash by the shared
- *    Markdown admission; Cmd+]/Cmd+[ remain Go forward / Go back), and `markdownEnterKeymap.ts`'s own
- *    `exitEmptyIndentContinuation` — all read CM6's `indentUnit`/`tabSize`
- *    facets, never this constant directly. `createEditorView.ts`
- *    configures `indentUnit.of(INDENT_UNIT_STRING)` from this exact
- *    constant, so mechanism 2 stays synchronized with mechanism 1 without
- *    either one importing the other's machinery — confirmed by a full
- *    repository-wide audit (this document's own investigation record) that
- *    every one of these CM6-internal call sites reads the facet, never a
- *    hardcoded number, so configuring the facet once is sufficient for all
- *    of them.
- *
- * There is no maximum on Tab/Shift-Tab's own growth beyond the two
- * derived ceiling constants in `markdownIndentKeymap.ts`. The arithmetic
- * remains source-local: it proposes changes to each touched line's own
- * leading whitespace. The command then admits Tab edits against the
- * active grammar, preserving structural identity and requiring a valid
- * prose destination. This module does not track or persist hierarchy;
- * Shift-Tab and intentional source edits retain their existing contracts.
- */
-export const INDENT_STEP_SPACES = 4;
+/** Editing and display share the grammar's four-column unit. Source
+ * offsets are not columns; a literal tab advances to the next stop.
+ * Native CM6 commands retain their configured alignment arithmetic. */
+export const INDENT_STEP_SPACES = MARKDOWN_INDENT_COLUMNS;
+export const MAX_INDENT_COLUMNS = 5 * INDENT_STEP_SPACES;
 
 /**
  * `INDENT_STEP_SPACES` literal space characters, as a string — the exact
@@ -82,50 +45,15 @@ export type LineIndentContext =
 
 
 
-/**
- * Exported for `codemirror/fold/indentedParagraphFoldService.ts` (Phase 3,
- * indentation-based paragraph folding) — that module's own fold-boundary
- * scan needs the exact same "leading whitespace, as a plain character
- * count" primitive this file already established for Tab/Shift-Tab, per
- * this file's own stated indentation model (space-driven, never
- * column-aware). Reused rather than redefined so the two features can
- * never silently disagree about what "more indented" means.
- */
+/** Source offset for syntax probes, never a visual or grammar column. */
 export function firstNonWhitespaceOffset(text: string): number {
   return text.length - text.trimStart().length;
 }
 
-/**
- * **The single shared ownership invariant** for "is `line` a genuine,
- * structurally-nested descendant of a construct whose own marker/start
- * sits at `ownerColumn`, or does it merely share that construct's raw
- * parse-tree node because of CommonMark's lazy-continuation rule" — the
- * one comparison two independent call sites used to each reimplement:
- * `codemirror/fold/listItemFoldService.ts`'s `computeListItemFold` (a list
- * item's genuine fold boundary) and `codemirror/highlight/separatorScope.ts`'s
- * `isGenuinelyGrouped` (block-spacing grouping). Both now delegate here
- * instead of independently deriving the same `>` comparison, so a future
- * correction to the invariant itself (e.g. a tab-width edge case) can't be
- * applied to one and silently missed in the other.
- *
- * Deliberately **not** a "does this line belong to that item" oracle on
- * its own — it only answers the pure geometry question for a line that
- * already has real content on it. Blank-line handling (a fold scan bridges
- * over them; separator grouping treats them as grouped outright) and
- * marker-line identification (`isOwnMarkerLine`/`resolveLineIndentContext`
- * itself) are call-site-specific policy, not part of this shared
- * invariant, and stay in each caller's own code.
- *
- * `ownerColumn` is a plain character count (this file's own stated
- * indentation model — never `countColumn`/`tabSize`-aware), matching
- * `firstNonWhitespaceOffset`'s own units exactly, so a caller can derive
- * it from a marker line's own leading-whitespace run (`computeListItemFold`)
- * or from an ancestor node's own document position relative to its own
- * line start (`separatorScope.ts`) — either derivation lands in this
- * function's expected units unchanged.
- */
+/** Presentation grouping compares indentation columns, not offsets.
+ * Genuine list ownership is separately proved by parsed list markers. */
 export function isIndentedPastColumn(line: Line, ownerColumn: number): boolean {
-  return firstNonWhitespaceOffset(line.text) > ownerColumn;
+  return leadingIndentColumns(line.text) > ownerColumn;
 }
 
 /**
@@ -200,55 +128,16 @@ export function resolveLineIndentContext(state: EditorState, line: Line): LineIn
   return { kind: 'unhandled' };
 }
 
-/**
- * The single `{from, to, insert}` change one line needs for the given
- * direction, or `null` when this line's own current indentation is
- * already at the direction's limit (0 for Shift-Tab — Tab has no limit)
- * — a real, meaningful "nothing to do," distinct from `line` not being a
- * `paragraph`/`list` line at all (that distinction is the caller's job,
- * via `resolveLineIndentContext`, not this function's — this function
- * assumes it's already been called for a `paragraph` or `list` line and
- * only computes the arithmetic).
- *
- * Leading-whitespace amount is a plain **character count** of the
- * existing run — never `countColumn`/`tabSize`-aware column math, per
- * Clutter's own stated indentation model (space-driven, not derived from
- * generic CM6 indent facets, same posture as `leadingIndentDecoration.ts`).
- * For `list`, the run is `[line.from, markerFrom)` — the item's own
- * leading whitespace only, never anything about the marker's or a
- * sibling's own width. For `paragraph`, the run is the line's own
- * leading space/tab prefix. Either way, the replacement is always
- * written back as literal space characters — a leading tab (rare, untested by this
- * milestone's own matrix) is counted by its single character like any
- * other whitespace character and normalized away to spaces on the first
- * Tab/Shift-Tab press on that line, a deliberate simplification, not an
- * oversight.
- *
- * This function only ever computes and returns a change for the *one*
- * line it was called with — it never inspects, and the caller never
- * passes it, any other line. List hierarchy (which `ListItem` a line
- * ends up inside) is a consequence the parser derives from the resulting
- * source on the next reparse, not something this function tracks,
- * preserves, or requires as a precondition — a line with no parent
- * anywhere in the document is exactly as indentable as one with several
- * ancestors.
- */
-export function computeIndentChange(
-  line: Line,
-  context: { readonly kind: 'paragraph' } | { readonly kind: 'list'; readonly markerFrom: number },
-  direction: 1 | -1
-): { readonly from: number; readonly to: number; readonly insert: string } | null {
-  const leadingEnd =
-    context.kind === 'list'
-      ? context.markerFrom
-      : line.from + /^[ \t]*/.exec(line.text)![0].length;
-  const current = leadingEnd - line.from;
-
-  const target = direction === 1 ? current + INDENT_STEP_SPACES : Math.max(0, current - INDENT_STEP_SPACES);
-
-  if (target === current) {
-    return null;
-  }
-
-  return { from: line.from, to: leadingEnd, insert: ' '.repeat(target) };
+/** One explicit source-local step. Rewrite only the targeted leading
+ * prefix, preserving odd columns, the growth ceiling and the zero floor.
+ * The grammar admission owner decides whether the proposal is safe. */
+export function computeIndentChange(line: Line, direction: 1 | -1):
+  { from: number; to: number; insert: string } | null {
+  const prefix = /^[ \t]*/.exec(line.text)![0];
+  const current = leadingIndentColumns(prefix);
+  const target = direction === 1
+    ? Math.max(current, Math.min(current + INDENT_STEP_SPACES, MAX_INDENT_COLUMNS))
+    : Math.max(0, current - INDENT_STEP_SPACES);
+  return target === current ? null :
+    { from: line.from, to: line.from + prefix.length, insert: ' '.repeat(target) };
 }

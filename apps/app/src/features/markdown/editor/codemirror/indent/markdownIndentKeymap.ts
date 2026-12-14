@@ -4,7 +4,6 @@ import {
   countColumn,
   Transaction,
   type Extension,
-  type Line,
   type StateCommand,
 } from '@codemirror/state';
 import { ensureSyntaxTree, indentService, indentUnit } from '@codemirror/language';
@@ -13,7 +12,7 @@ import { keymap } from '@codemirror/view';
 
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentContext';
+import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
@@ -34,27 +33,6 @@ import { admitsTarget, indentationTarget, listItemAtMarker, mappedIndentLine, pr
  * Reserved separators are never indentation targets.
  */
 
-const MAX_INDENT_LEVELS = 5;
-const MAX_INDENT_SPACES = MAX_INDENT_LEVELS * INDENT_STEP_SPACES;
-
-function lineIndentChange(line: Line, direction: 1 | -1): IndentEdit | null {
-  const leadingEnd = line.from + /^[ \t]*/.exec(line.text)![0].length;
-  const current = leadingEnd - line.from;
-  // `Math.max(current, …)` on growth: a line already past the ceiling
-  // (pasted/typed content, not reached via Tab) must never be shrunk by
-  // pressing Tab — only prevented from growing further.
-  const target =
-    direction === 1
-      ? Math.max(current, Math.min(current + INDENT_STEP_SPACES, MAX_INDENT_SPACES))
-      : Math.max(0, current - INDENT_STEP_SPACES);
-
-  if (target === current) {
-    return null;
-  }
-
-  return { from: line.from, to: leadingEnd, insert: ' '.repeat(target) };
-}
-
 /** Actual enclosing ordered item, not an inferred marker-like line.
  * A skipped level must lie strictly between its marker and its content
  * column. This uses the same parsed separator and four-column Markdown
@@ -67,8 +45,8 @@ function wideOrderedParentGap(state: EditorState, markerFrom: number, skipped: n
   const separator = marker && separatorRangeAfter(state, marker);
   if (!marker || !separator || classifyMarkerNode(marker, state) !== 'ordered') return false;
   const line = state.doc.lineAt(marker.from);
-  const markerColumn = countColumn(state.sliceDoc(line.from, marker.from), 4);
-  const contentColumn = countColumn(state.sliceDoc(line.from, separator.to), 4);
+  const markerColumn = countColumn(state.sliceDoc(line.from, marker.from), INDENT_STEP_SPACES);
+  const contentColumn = countColumn(state.sliceDoc(line.from, separator.to), INDENT_STEP_SPACES);
   return contentColumn - markerColumn > INDENT_STEP_SPACES &&
     skipped > markerColumn && skipped < contentColumn;
 }
@@ -87,7 +65,7 @@ function nextValidWideListStep(state: EditorState, targets: readonly Indentation
   const skipped = target.edit.insert.length;
   if (direction === -1 && !wideOrderedParentGap(state, target.context.markerFrom, skipped)) return null;
   for (let size = skipped + direction * INDENT_STEP_SPACES;
-       size >= 0 && (direction === -1 || size <= MAX_INDENT_SPACES);
+       size >= 0 && (direction === -1 || size <= MAX_INDENT_COLUMNS);
        size += direction * INDENT_STEP_SPACES) {
     const candidate = { ...target, edit: { ...target.edit, insert: ' '.repeat(size) } };
     const changes = state.changes(targets.map(other => other === target ? candidate.edit : other.edit));
@@ -157,7 +135,7 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
  * Always returns `true` — this keymap never defers to CM6's generic
  * `indentWithTab` beneath it, since every line is always "supported" now.
  * A line already at its direction's limit (Shift-Tab's 0-space floor;
- * Tab's `MAX_INDENT_SPACES` ceiling) simply contributes no change, exactly
+ * Tab's `MAX_INDENT_COLUMNS` ceiling) simply contributes no change, exactly
  * like a no-op keypress elsewhere in the editor — not a decline.
  */
 function markdownIndentDirection(direction: 1 | -1): StateCommand {
@@ -176,7 +154,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
         if (!seenLines.has(line.from)) {
           seenLines.add(line.from);
           if (!isStructuralSeparatorAt(state, line.from) && !intersectsSemanticFold(state, line.from, line.to)) {
-            const change = lineIndentChange(line, direction);
+            const change = computeIndentChange(line, direction);
             if (change) changes.push(change);
           }
         }

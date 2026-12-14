@@ -7,7 +7,8 @@ import { EditorView } from '@codemirror/view';
 
 import { blockquoteLineDecoration } from '../highlight/blockquoteLineDecoration';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
+import { leadingIndentDecoration } from '../highlight/leadingIndentDecoration';
+import { getIndentSpacePx, getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 import { listLineDecoration } from './listLineDecoration';
 import { listMarkerDecoration } from './listMarkerDecoration';
 import { taskCheckboxDecoration } from '../task/taskCheckboxDecoration';
@@ -80,6 +81,20 @@ describe('listLineDecoration', () => {
       expect(parseFloat(line.style.getPropertyValue('--paragraph-indent-px'))).toBe(getLeadingWhitespaceWidthPx(text));
     }
     expect(view.state.doc.toString()).toBe('Parent\n    Child\n        Another');
+  });
+
+  it('uses the same tab stops for individual widgets and paragraph wrapping geometry', () => {
+    const doc = 'Parent\n \tChild\n\t Another';
+    const view = mountView(doc, [leadingIndentDecoration()]);
+    const space = getIndentSpacePx();
+    for (const [index, columns, advances] of [[1, 4, [1, 3]], [2, 5, [4, 1]]] as const) {
+      const line = nthLine(view, index);
+      expect(parseFloat(line.style.getPropertyValue('--paragraph-indent-px'))).toBe(columns * space);
+      expect(Array.from(line.querySelectorAll<HTMLElement>('.cm-indent-token'),
+        widget => parseFloat(widget.style.width))).toEqual(advances.map(advance => advance * space));
+    }
+    expect(view.state.doc.toString()).toBe(doc);
+    view.destroy();
   });
 
   it('keeps list continuation and literal code out of the independent paragraph gutter', () => {

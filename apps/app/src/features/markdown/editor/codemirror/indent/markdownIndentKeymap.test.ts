@@ -1515,6 +1515,22 @@ describe('CM6 indentUnit synchronization (Option C migration)', () => {
       expect(view.state.doc.toString()).toBe('Parent\n       Pasted');
     });
 
+    it.each([['\t', 4], [' \t', 4], ['\t ', 5]] as const)(
+      'indents imported prose by columns and restores exact bytes on undo (%j)', (prefix, columns) => {
+        const doc = 'Parent\n' + prefix + 'Child';
+        const view = mountView(doc, doc.length);
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('Parent\n' + ' '.repeat(columns + 4) + 'Child');
+        expect(pressUndo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(pressRedo(view)).toBe(true);
+        expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('Parent\n' + ' '.repeat(columns) + 'Child');
+      });
+
     it('a leading tab character on an untouched line survives a Tab press on a different line', () => {
       const doc = '\tTabbed\nOther line';
       const view = mountViewWithIndentUnit(doc, doc.indexOf('Other'));

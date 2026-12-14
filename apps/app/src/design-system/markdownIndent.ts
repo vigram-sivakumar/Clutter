@@ -1,3 +1,5 @@
+import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
+
 /**
  * Markdown indentation metrics derived from the design token system.
  *
@@ -50,7 +52,7 @@ export function getIndentLevelPx(): number {
  * Calculated as one quarter of an indentation level (4 spaces = 1 level).
  */
 export function getIndentSpacePx(): number {
-  return readMarkdownIndent() / 4;
+  return readMarkdownIndent() / MARKDOWN_INDENT_COLUMNS;
 }
 
 /**
@@ -74,13 +76,5 @@ export function refreshMarkdownIndent(): void {
  * disagree about what one space or one tab is worth.
  */
 export function getLeadingWhitespaceWidthPx(lineText: string): number {
-  const leadingLength = lineText.length - lineText.trimStart().length;
-  const tabPx = getIndentLevelPx();
-  const spacePx = getIndentSpacePx();
-
-  let total = 0;
-  for (let i = 0; i < leadingLength; i++) {
-    total += lineText.charCodeAt(i) === 9 ? tabPx : spacePx;
-  }
-  return total;
+  return leadingIndentColumns(lineText) * getIndentSpacePx();
 }

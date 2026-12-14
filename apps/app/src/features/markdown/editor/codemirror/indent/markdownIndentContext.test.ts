@@ -125,40 +125,34 @@ describe('computeIndentChange', () => {
   it('Tab from 0 targets 4', () => {
     const state = stateFor('paragraph');
     const line = state.doc.lineAt(0);
-    expect(computeIndentChange(line, { kind: 'paragraph' }, 1)).toEqual({
+    expect(computeIndentChange(line, 1)).toEqual({
       from: 0,
       to: 0,
       insert: '    ',
     });
   });
 
-  it('Tab has no ceiling: keeps growing by INDENT_STEP_SPACES past what used to be the limit', () => {
-    const doc = `${' '.repeat(20)}paragraph`;
-    const state = stateFor(doc);
-    const line = state.doc.lineAt(0);
-    expect(computeIndentChange(line, { kind: 'paragraph' }, 1)).toEqual({
-      from: 0,
-      to: 20,
-      insert: ' '.repeat(24),
-    });
+  it.each([20, 40])('Tab at or above the ceiling (%s) does not shrink or rewrite', columns => {
+    const state = stateFor(' '.repeat(columns) + 'paragraph');
+    expect(computeIndentChange(state.doc.lineAt(0), 1)).toBeNull();
   });
 
-  it('Tab from far beyond the old ceiling (40) still grows by exactly 4, to 44', () => {
-    const doc = `${' '.repeat(40)}paragraph`;
-    const state = stateFor(doc);
-    const line = state.doc.lineAt(0);
-    expect(computeIndentChange(line, { kind: 'paragraph' }, 1)).toEqual({
-      from: 0,
-      to: 40,
-      insert: ' '.repeat(44),
+  it.each([['\t', 4], [' \t', 4], ['\t ', 5], ['  \t ', 5], ['\t\t', 8]] as const)(
+    'uses grammar columns for prefix %j', (prefix, columns) => {
+      const line = stateFor(prefix + 'paragraph').doc.lineAt(0);
+      expect(computeIndentChange(line, 1)).toEqual({ from: 0, to: prefix.length, insert: ' '.repeat(columns + 4) });
+      expect(computeIndentChange(line, -1)).toEqual({ from: 0, to: prefix.length, insert: ' '.repeat(columns - 4) });
     });
+
+  it.each(['\t'.repeat(5), '\t'.repeat(6)])('does not rewrite literal tabs at or above the ceiling', prefix => {
+    expect(computeIndentChange(stateFor(prefix + 'paragraph').doc.lineAt(0), 1)).toBeNull();
   });
 
   it('Shift-Tab from far beyond the old ceiling (28) removes exactly 4, landing at 24', () => {
     const doc = `${' '.repeat(28)}paragraph`;
     const state = stateFor(doc);
     const line = state.doc.lineAt(0);
-    expect(computeIndentChange(line, { kind: 'paragraph' }, -1)).toEqual({
+    expect(computeIndentChange(line, -1)).toEqual({
       from: 0,
       to: 28,
       insert: ' '.repeat(24),
@@ -168,7 +162,7 @@ describe('computeIndentChange', () => {
   it('Shift-Tab from 0 is a no-op', () => {
     const state = stateFor('paragraph');
     const line = state.doc.lineAt(0);
-    expect(computeIndentChange(line, { kind: 'paragraph' }, -1)).toBeNull();
+    expect(computeIndentChange(line, -1)).toBeNull();
   });
 });
 

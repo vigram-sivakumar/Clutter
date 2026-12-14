@@ -9,13 +9,14 @@ import {
 } from '@codemirror/view';
 
 import { IndentTokenWidget } from './IndentTokenWidget';
-import { getIndentLevelPx, getIndentSpacePx } from '../../../../../design-system/markdownIndent';
+import { indentColumnAdvance } from '@shared/markdownIndentation';
+import { getIndentSpacePx } from '../../../../../design-system/markdownIndent';
 
 /** Clutter's indentation model: 4 spaces per indentation level.
  *
  * Leading spaces and tabs are rendered at widths derived from the
  * `--md-indent` CSS custom property in the design token system:
- * - One tab = one full indentation level (getIndentLevelPx())
+ * - One tab advances to the next four-column stop
  * - One space = one quarter of an indentation level (getIndentSpacePx())
  *
  * This is a pure rendering calibration, not an indentation-behavior
@@ -96,14 +97,14 @@ function indentCharDecoration(px: number): Decoration {
 }
 
 function leadingWhitespaceLength(lineText: string): number {
-  return lineText.length - lineText.trimStart().length;
+  return /^[ \t]*/.exec(lineText)![0].length;
 }
 
 /**
  * Replaces one physical line's leading whitespace, one character at a
  * time -- a space becomes a `SPACE_PX`-wide widget (derived from
- * `--md-indent`), a tab becomes a `TAB_PX`-wide widget (derived from
- * `--md-indent`), unconditionally. No run-grouping, no minimum
+ * `--md-indent`), a tab advances to the next Markdown tab stop.
+ * No run-grouping, no minimum
  * length, no "complete unit" concept.
  */
 function emitLineIndentReplacements(
@@ -112,14 +113,15 @@ function emitLineIndentReplacements(
   lineText: string,
   leadingLength: number
 ): void {
-  const indentLevelPx = getIndentLevelPx();
   const indentSpacePx = getIndentSpacePx();
+  let column = 0;
 
   for (let offset = 0; offset < leadingLength; offset++) {
     const from = lineFrom + offset;
     const to = from + 1;
-    const isTab = lineText.charCodeAt(offset) === 9;
-    builder.add(from, to, indentCharDecoration(isTab ? indentLevelPx : indentSpacePx));
+    const advance = indentColumnAdvance(lineText[offset]!, column);
+    builder.add(from, to, indentCharDecoration(advance * indentSpacePx));
+    column += advance;
   }
 }
 

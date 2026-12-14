@@ -27,10 +27,8 @@ import { WidgetType } from '@codemirror/view';
  *
  * `px` is the visual width in pixels — derived from the `--md-indent`
  * CSS custom property and the 4-space-per-level indentation model:
- * one space gets `--md-indent / 4` pixels, one tab gets `--md-indent`
- * pixels. Clutter's own stated rule: "1 space = one quarter of an
- * indentation level, 1 tab = one full indentation level, independent
- * of column," not traditional tab-stop semantics.
+ * one space gets `--md-indent / 4` pixels, and a tab advances to the
+ * next four-column stop. One widget still represents one source character.
  * Passed in by `leadingIndentDecoration.ts`, never computed here.
  * See `design-system/markdownIndent.ts` for token resolution details.
  *
