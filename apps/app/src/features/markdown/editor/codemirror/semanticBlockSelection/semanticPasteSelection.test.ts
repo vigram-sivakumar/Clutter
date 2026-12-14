@@ -5,6 +5,7 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
 import { pastedBlockSelection } from './semanticPasteSelection';
+import { preservesUnselectedBlocks } from './semanticBlockOperations';
 
 function pasted(doc: string, from: number, insert: string, semantic = false) {
   let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), semanticBlockMode] });
@@ -71,5 +72,56 @@ describe('semantic blank-line paste provenance', () => {
     expect(pasted('One\n\nTwo', 4, 'New', true)).toEqual([
       { kind: 'Paragraph', text: 'New', from: 4 },
     ]);
+  });
+});
+
+describe('hierarchical paste provenance (before live selection activation)', () => {
+  function replaceChild(doc: string, insert: string, line = 2) {
+    const initial = EditorState.create({ doc, extensions: [markdownLanguageExtension(), semanticBlockMode] });
+    expect(ensureSyntaxTree(initial, initial.doc.length, 1000)).not.toBeNull();
+    const at = initial.doc.line(line).from;
+    const selected = semanticBlockSpan(initial, at, at, 'hierarchical');
+    expect(selected).not.toBeNull();
+    const old = initial.update({ selection: selected! }).state;
+    const tr = old.update({ changes: { from: old.selection.main.from, to: old.selection.main.to, insert },
+      userEvent: 'input.paste' });
+    return { old, tr };
+  }
+  it('selects only newly inserted child subtrees, not the containing parent or siblings', () => {
+    const { tr } = replaceChild('- Parent\n    - Old\n    - Sibling\n- Outside',
+      '    - First\n        - Grandchild\n    - Second');
+    expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(true);
+    expect(pastedBlockSelection(tr)).toBeNull();
+    const selection = pastedBlockSelection(tr, 'hierarchical');
+    expect(selection).not.toBeNull();
+    expect(selection && selectedSemanticBlocks(tr.state, selection, 'hierarchical')?.map(unit =>
+      tr.state.sliceDoc(unit.from, unit.to))).toEqual(['    - First\n        - Grandchild', '    - Second']);
+  });
+  it('preserves a retained ancestor ending at the replaced child', () => {
+    const { tr } = replaceChild('- Parent\n    - Old\n- Outside', '    - First\n        - Grandchild');
+    expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(true);
+    const selection = pastedBlockSelection(tr, 'hierarchical');
+    expect(selection && tr.state.sliceDoc(selection.main.from, selection.main.to)).toBe('    - First\n        - Grandchild');
+  });
+  it('refuses a child replacement that reparents an unselected sibling', () => {
+    const { tr } = replaceChild('- Parent\n    - Old\n    - Sibling\n- Outside', '- First');
+    expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(false);
+  });
+  it('refuses edits to the parent marker or unselected sibling whitespace', () => {
+    const { old } = replaceChild('- Parent\n    - Old\n    - Sibling', '    - First');
+    for (const change of [{ from: 0, to: 1, insert: '+' },
+      { from: old.doc.line(3).from, to: old.doc.line(3).from + 1, insert: '' }]) {
+      const tr = old.update({ changes: [change, { from: old.selection.main.from,
+        to: old.selection.main.to, insert: '    - First' }], userEvent: 'input.paste' });
+      expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(false);
+    }
+  });
+  it('never promotes partial child text or a changed ancestor own surface into a complete inserted selection', () => {
+    const doc = '- Parent\n    - Old\n    - Sibling';
+    const initial = EditorState.create({ doc, extensions: [markdownLanguageExtension(), semanticBlockMode] });
+    const at = doc.indexOf('Old') + 1;
+    const old = initial.update({ selection: { anchor: at } }).state;
+    const tr = old.update({ changes: { from: at, insert: 'new\n    - Child\n' }, userEvent: 'input.paste' });
+    expect(pastedBlockSelection(tr, 'hierarchical')).toBeNull();
   });
 });

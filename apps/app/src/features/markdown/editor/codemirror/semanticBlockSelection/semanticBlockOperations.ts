@@ -6,8 +6,9 @@ import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
-import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
@@ -19,10 +20,13 @@ export type SemanticBlockOperation = 'delete' | 'duplicate';
 /** Native clipboard paste must preserve every unselected unit, including
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
-export function preservesUnselectedBlocks(tr: Transaction): boolean {
+export function preservesUnselectedBlocks(tr: Transaction, projection: SelectionProjection = 'root'): boolean {
   const previous = sourceBoundaryRoles(tr.startState)?.editable;
-  const selected = selectedSemanticBlocks(tr.startState);
+  const selected = selectedSemanticBlocks(tr.startState, tr.startState.selection, projection);
   if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
+  if (projection === 'hierarchical' && selected.some(unit => !previous.includes(unit))) {
+    return preservesUnselectedHierarchy(tr, selected);
+  }
   // Preserve the physical source of every unselected editable unit.
   const next = sourceBoundaryRoles(tr.state)?.editable;
   if (!next) return false;
@@ -34,6 +38,45 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
     const to = tr.changes.mapPos(block.to, block.from === block.to ? 1 : -1);
     const candidate = byStart.get(from);
     return !!candidate && candidate.to === to && matchesBlockIdentity(tr.startState, block, tr.state, candidate);
+  });
+}
+
+/** A retained ancestor is not an unchanged subtree. Preserve its
+ * own source and mapped identity, while allowing replacement of the
+ * selected descendants. Untouched children retain their exact scope
+ * and parent; no byte edits outside selected source except physical
+ * separator newlines. This deliberately refuses an unproved numeric
+ * rewrite of an unselected ancestor until exact numbering provenance
+ * is supplied by the composed destination planner.
+ */
+function preservesUnselectedHierarchy(tr: Transaction, selected: readonly SemanticBlockRange[]): boolean {
+  if (!pasteInsertedRanges(tr, true)) return false;
+  const before = sourceBlockScopes(tr.startState), after = sourceBlockScopes(tr.state);
+  if (!before || !after) return false;
+  const roots = new Set(selected);
+  const removed = new Set<number>(), ancestors = new Set<number>();
+  for (const scope of before) {
+    if (roots.has(scope.range)) {
+      for (let parent = scope.parent; parent; parent = parent.parent) ancestors.add(parent.range.from);
+      removed.add(scope.range.from);
+    } else if (scope.parent && removed.has(scope.parent.range.from)) removed.add(scope.range.from);
+  }
+  if (selected.some(unit => !removed.has(unit.from))) return false;
+  const byStart = new Map(after.map(scope => [scope.range.from, scope]));
+  const start = (unit: SemanticBlockRange) => tr.changes.mapPos(unit.from, ancestors.has(unit.from) ? -1 : 1);
+  return before.every(scope => {
+    const unit = scope.range;
+    if (removed.has(unit.from)) return true;
+    const ancestor = ancestors.has(unit.from);
+    const candidate = byStart.get(start(unit));
+    const end = tr.changes.mapPos(unit.to, ancestor || unit.from === unit.to ? 1 : -1);
+    if (!candidate || candidate.range.kind !== unit.kind || candidate.range.to !== end ||
+        (candidate.parent?.range.from ?? null) !== (scope.parent ? start(scope.parent.range) : null)) return false;
+    if (!ancestor) return matchesBlockIdentity(tr.startState, unit, tr.state, candidate.range);
+    const oldLine = tr.startState.doc.lineAt(unit.from);
+    const newLine = tr.state.doc.lineAt(candidate.range.from);
+    return oldLine.text === newLine.text &&
+      tr.changes.mapPos(oldLine.to, -1) === newLine.to;
   });
 }
 

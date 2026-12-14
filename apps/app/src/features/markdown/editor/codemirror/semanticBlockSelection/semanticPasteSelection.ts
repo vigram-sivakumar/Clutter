@@ -1,18 +1,20 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorSelection, Transaction } from '@codemirror/state';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
-/** Resolve only complete canonical units introduced by the admitted
- * root paste. No clipboard decoding, DOM paint, new selection state or
- * widening into an existing paragraph. Normalizers may add separators
- * but a changed unselected non-whitespace byte is not paste provenance. */
-export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
-  if (!tr.docChanged || !tr.isUserEvent('input.paste')) return null;
+/** Shared paste source provenance. The nested replacement proof
+ * protects ancestor-owned spaces as well as non-whitespace bytes;
+ * only physical newlines may be reconciled outside selected ranges.
+ * This is a read of the composed transaction, not a paste writer. */
+export function pasteInsertedRanges(tr: Transaction, protectOwnSource = false) {
   const old = tr.startState;
-  const state = tr.state;
   const ranges: { from: number; to: number }[] = [];
   let outside = false;
+  const protectedBytes = (from: number, to: number) => {
+    const text = old.sliceDoc(from, to);
+    return protectOwnSource ? /[^\n]/.test(text) : !!text.trim();
+  };
   tr.changes.iterChanges((fromA, toA, from, to) => {
     // Composing separator repair with replacement can coalesce adjacent
     // changes into a single old-source range. Check the bytes outside
@@ -23,26 +25,43 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
     for (const selected of old.selection.ranges) {
       if (selected.to <= cursor) continue;
       if (selected.from >= toA) break;
-      if (selected.from > cursor && old.sliceDoc(cursor, selected.from).trim()) outside = true;
+      if (selected.from > cursor && protectedBytes(cursor, Math.min(toA, selected.from))) outside = true;
       cursor = Math.min(toA, selected.to);
       if (cursor >= toA) break;
     }
-    if (cursor < toA && old.sliceDoc(cursor, toA).trim()) outside = true;
+    if (cursor < toA && protectedBytes(cursor, toA)) outside = true;
+    if (protectOwnSource && /[^\n]/.test(tr.state.sliceDoc(from, to)) &&
+        !old.selection.ranges.some(range => fromA === toA
+          ? range.from <= fromA && fromA <= range.to
+          : range.from < toA && fromA < range.to)) outside = true;
     if (from < to) ranges.push({ from, to });
   });
-  if (outside || !ranges.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const blocks = logicalSemanticBlocks(state);
+  return outside ? null : ranges;
+}
+
+/** Resolve only complete canonical units introduced by the admitted
+ * paste. A nested child can be complete while its enclosing parent is
+ * not. Ignore that partial ancestor only when the inserted source is
+ * covered by complete descendants, never by arbitrary parent text.
+ * No clipboard decoding, DOM paint or additional selection state. */
+export function pastedBlockSelection(tr: Transaction,
+  projection: SelectionProjection = 'root'): EditorSelection | null {
+  if (!tr.docChanged || !tr.isUserEvent('input.paste')) return null;
+  const old = tr.startState, state = tr.state;
+  const ranges = pasteInsertedRanges(tr);
+  if (!ranges?.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
+  const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
   const replacing = inSemanticBlockMode(old);
-  const previous = logicalSemanticBlocks(old);
-  const replaced = new Set(replacing ? selectedSemanticBlocks(old)?.map(block => block.from) : []);
+  const previous = logicalSemanticBlocks(old, projection);
+  const replaced = replacing ? selectedSemanticBlocks(old, old.selection, projection) ?? [] : [];
   const retainedBlanks = new Set<number>();
   // A zero-width address has no bytes to intersect. Map surviving
   // original blank lines with right affinity, matching neighbour
   // validation. A paste must not claim an existing separator merely
   // because it is now at the insertion's right edge.
   for (const block of previous ?? []) {
-    if (block.kind !== 'BlankLine' || replaced.has(block.from)) continue;
+    if (block.kind !== 'BlankLine' || replaced.some(unit => unit.from <= block.from && block.to <= unit.to)) continue;
     if (block.from === block.to) {
       if (!ranges.some(range => range.from < tr.changes.mapPos(block.from, -1) &&
           tr.changes.mapPos(block.from, 1) < range.to)) {
@@ -78,9 +97,23 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
       return replacing && block.from === range.to && block.to === state.doc.length &&
         inserted.endsWith('\n');
     });
-    if (touched.some(block => block.from < range.from || block.to > range.to)) return null;
-    if (!touched.length && inserted.trim()) return null;
-    for (const block of touched) members.add(block);
+    const complete = touched.filter(block => block.from >= range.from && block.to <= range.to);
+    const partial = touched.filter(block => block.from < range.from || block.to > range.to);
+    if (partial.length) {
+      if (projection !== 'hierarchical' || partial.some(ancestor => !complete.some(child =>
+        ancestor.from < child.from && child.to <= ancestor.to))) return null;
+      // Complete descendants must cover every inserted content byte.
+      // Otherwise a changed parent marker/continuation would be hidden
+      // behind a child-only selection. Preorder permits one linear union.
+      let covered = range.from;
+      for (const block of complete) {
+        if (block.from > covered && state.sliceDoc(covered, block.from).trim()) return null;
+        covered = Math.max(covered, block.to);
+      }
+      if (state.sliceDoc(covered, range.to).trim()) return null;
+    }
+    if (!complete.length && inserted.trim()) return null;
+    for (const block of complete) members.add(block);
   }
   const ordered = blocks.filter(block => members.has(block));
   if (!ordered.length) return null;
@@ -88,5 +121,11 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
   // unless the user explicitly replaced a semantic selection.
   if (!replacing && ordered.length === 1 && ordered[0]!.kind === 'Paragraph' &&
       !state.sliceDoc(ordered[0]!.from, ordered[0]!.to).includes('\n')) return null;
-  return selectionForBlocks(state, ordered, ordered[ordered.length - 1]!);
+  // Use maximal complete owners, not their independently addressable
+  // descendants, as the selection head and the ambiguity count.
+  const roots: SemanticBlockRange[] = [];
+  for (const block of ordered) {
+    if (!roots.length || block.from > roots[roots.length - 1]!.to) roots.push(block);
+  }
+  return selectionForBlocks(state, roots, roots[roots.length - 1]!, projection);
 }
