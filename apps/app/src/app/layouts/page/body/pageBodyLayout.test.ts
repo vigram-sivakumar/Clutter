@@ -57,7 +57,11 @@ describe('page body layout', () => {
   });
 
   it('shares the same fade mask between page and sidebar without sharing their surface', () => {
-    const pageFade = rule(pageCss, '.page__document::before');
+    const pageFade = pageCss.match(/\.page__document:has\(> \.page__content\[data-page-scrollable\]\)::before\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule(pageCss, '.page__document::before')).toBe('');
+    expect(pageFade).toContain("content: ''");
+    expect(pageFade).toContain('height: var(--page-bottom-fade-height)');
+    expect(pageFade).toContain('pointer-events: none');
     const sidebarFade = rule(read('../../sidebar/View/Sidebar.View.css'), '.view::before');
     expect(pageFade).toContain('background: var(--surface-primary)');
     expect(sidebarFade).toContain('background: var(--surface-secondary)');

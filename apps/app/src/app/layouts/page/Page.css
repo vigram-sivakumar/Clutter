@@ -132,8 +132,9 @@
   gap: var(--space-128);
 }
 
-/* Creates a gradient fade at the bottom */
-.page__document::before {
+/* Paint the bottom fade only while the existing page clearance owner
+   reports scrollable content. No change to scroll extent or insets. */
+.page__document:has(> .page__content[data-page-scrollable])::before {
   content: '';
   position: absolute;
   left: var(--sidebar-padding-inline);
