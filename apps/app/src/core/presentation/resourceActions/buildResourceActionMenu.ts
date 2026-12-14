@@ -7,7 +7,7 @@ import {
   type ResourceActionDefinition,
   type ResourceKind,
 } from './resourceActionTypes';
-import { INLINE_IMAGE_FILE_ACTIONS, RESOURCE_ACTIONS } from './resourceActionDefinitions';
+import { INLINE_MEDIA_FILE_ACTIONS, RESOURCE_ACTIONS } from './resourceActionDefinitions';
 
 function resolve<T>(value: T | ((context: ResourceActionContext) => T), context: ResourceActionContext): T {
   return typeof value === 'function' ? (value as (context: ResourceActionContext) => T)(context) : value;
@@ -91,9 +91,13 @@ export function buildMenuFromDefinitions(
   });
 }
 
-/** Shared image file-action definitions projected into the inline occurrence menu. */
-export function buildInlineImageFileMenu(executable: readonly string[], isRemote: boolean): OverflowMenuItemConfig[] {
-  return buildMenuFromDefinitions(INLINE_IMAGE_FILE_ACTIONS, { executable, isRemote }, 'overlay');
+/** One inline media admission policy. Resource lifecycle actions belong to
+ * standalone asset surfaces; a Markdown occurrence only removes itself.
+ * Image-only file operations are not admitted for PDFs even if supplied. */
+export function buildInlineMediaFileMenu(executable: readonly string[], kind: 'image' | 'pdf', isRemote: boolean): OverflowMenuItemConfig[] {
+  const definitions = kind === 'image' ? INLINE_MEDIA_FILE_ACTIONS
+    : INLINE_MEDIA_FILE_ACTIONS.filter(action => !['save-to-vault', 'set-as-cover-image', 'copy-image'].includes(action.id));
+  return buildMenuFromDefinitions(definitions, { executable, isRemote: kind === 'image' && isRemote }, 'overlay');
 }
 
 /** Common file grouping: only admitted resource actions, no occurrence policy. */

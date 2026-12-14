@@ -49,12 +49,11 @@ import { planStructuralNormalization } from './codemirror/blockOwnership/structu
 import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
-import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
+import { InlineMediaActionsMenu } from './codemirror/mediaPresentation/InlineMediaActionsMenu';
 import { useBlockResourceMove } from './codemirror/mediaPresentation/useBlockResourceMove';
 import { lockedMediaAccess, refreshLockedMediaControls, type LockedMediaTarget } from './codemirror/mediaPresentation/mediaContextMenu';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './codemirror/image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick, OpenPdfMenuParams } from './codemirror/pdf/PdfEmbedWidget';
-import { PdfEmbedMoreActions } from './codemirror/pdf/PdfEmbedMoreActions';
 import { NoteEmbedMoreActions } from './codemirror/embed/NoteEmbedMoreActions';
 import type { OnOpenNoteEmbedMenu, OpenNoteEmbedMenuParams } from './codemirror/embed/NoteEmbedWidget';
 import { FencedCodeActionsMenu } from './codemirror/fencedCode/FencedCodeActionsMenu';
@@ -255,12 +254,10 @@ export const MarkdownEditor = forwardRef<
     onSaveImageToVault,
     onDownloadPdfResource,
     resolveImageResource,
-    onArchiveResource,
     onRevealResourceInFinder,
     onRevealPageInFinder,
     canRevealInClutter,
     onRevealInClutter,
-    onCopyResourcePath,
     resourceMoveDestinations,
     canMoveResource,
     onMoveResource,
@@ -555,7 +552,7 @@ export const MarkdownEditor = forwardRef<
   // "Remove" — only ever edits this note's own Markdown text (never the
   // underlying PDF resource); see embedRemovalRange.ts's own doc comment
   // for the Remove-vs-Archive product rule this enforces. Distinct from
-  // the resource-level "Archive" item in the same menu (PdfEmbedMoreActions).
+  // asset lifecycle actions, which are not admitted by the inline media menu.
   const handleRemovePdfEmbed = () => {
     const view = viewRef.current;
     if (!pdfMenu || !view) {
@@ -1906,7 +1903,8 @@ export const MarkdownEditor = forwardRef<
       {linkContextMenu.overlay}
       <InvalidEmbedMoreActions anchor={invalidMenu?.anchor ?? null} request={invalidMenu?.request ?? null}
         onClose={() => closeBlockMenu('invalid')} />
-      <ImageOptionsMenu
+      <InlineMediaActionsMenu
+        kind="image"
         anchor={imageMenu && mayAccessMedia(imageMenu) ? imageMenu.anchor : null}
         currentMode={imageMenuCurrentMode}
         currentAlignment={imageMenuCurrentAlignment}
@@ -1928,20 +1926,25 @@ export const MarkdownEditor = forwardRef<
         onDownload={!readOnly || onDownloadImage ? handleDownloadImage : undefined}
         onRemove={readOnly ? undefined : handleRemoveImage}
       />
-      <PdfEmbedMoreActions
+      <InlineMediaActionsMenu
+        kind="pdf"
         anchor={pdfMenu && mayAccessMedia(pdfMenu) ? pdfMenu.anchor : null}
-        resourceId={pdfMenu?.resourceId ?? null}
+        isRemoteReference={false}
         onClose={closePdfMenu}
         editSourceLabel={editSourceMenuLabel(pdfMenu)}
         onEditSource={editSourceMenuLabel(pdfMenu) ? () => handleEditMediaSource(pdfMenu) : undefined}
-        onRemoveEmbed={readOnly ? undefined : handleRemovePdfEmbed}
+        onRemove={readOnly ? undefined : handleRemovePdfEmbed}
         currentAlignment={pdfMenuCurrentAlignment}
         onSelectAlignment={readOnly ? undefined : handleSelectPdfAlignment}
-        onDownloadResource={onDownloadPdfResource ? handleDownloadPdfResource : undefined}
-        onArchiveResource={!readOnly && onArchiveResource ? id => { if (!readOnlyRef.current && isLivePdfMenuResource(id)) onArchiveResource(id); } : undefined}
-        onRevealResourceInFinder={onRevealResourceInFinder ? id => { if (isLivePdfMenuResource(id)) onRevealResourceInFinder(id); } : undefined}
-        onRevealResourceInClutter={canRevealLocation('resource', pdfMenu?.resourceId) ? revealPdfInClutter : undefined}
-        onCopyResourcePath={onCopyResourcePath ? (id, format) => { if (isLivePdfMenuResource(id)) onCopyResourcePath(id, format); } : undefined}
+        onDownload={onDownloadPdfResource ? handleDownloadPdfResource : undefined}
+        onRevealInFinder={pdfMenu && onRevealResourceInFinder ? () => {
+          if (isLivePdfMenuResource(pdfMenu.resourceId)) onRevealResourceInFinder(pdfMenu.resourceId);
+        } : undefined}
+        onRevealInClutter={pdfMenu && canRevealLocation('resource', pdfMenu.resourceId)
+          ? () => revealPdfInClutter(pdfMenu.resourceId) : undefined}
+        onCopyLink={pdfMenu ? () => {
+          if (isLivePdfMenuResource(pdfMenu.resourceId)) void copyWithFeedback(pdfMenu.path, 'Path copied', toast);
+        } : undefined}
         onMove={pdfMenu ? blockMove.onMove : undefined}
         moveSuppressReturnFocusRef={blockMove.suppressReturnFocusRef}
       />

@@ -400,7 +400,7 @@ body.cm-image-resizing-nesw .cm-image-container .tok-image {
    matches this selector — listed on the shared rule in
    `mediaPresentation/embedLayout.css` for the reveal mechanism only, not
    needed here. */
-.cm-editor .cm-image-container[data-menu-open='true'] .cm-media-controls {
+.cm-editor .cm-image-container:is([data-menu-open='true'], [data-move-picker-open='true']) > .cm-media-controls {
   opacity: 1;
 }
 

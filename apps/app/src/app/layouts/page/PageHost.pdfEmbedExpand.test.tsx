@@ -272,7 +272,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     // viewer intentionally has no Archive or Remove grant.
     expect(labels).toEqual(trigger === 'viewer'
       ? ['Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download']
-      : ['PositionLeft', 'Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download', 'Edit source', 'Move to archive', 'Remove']);
+      : ['PositionLeft', 'Move to…', 'Reveal in Clutter', 'Reveal in Finder', 'Copy path', 'Download', 'Edit source', 'Remove']);
     fireEvent.click(Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent === 'Download')!);
     expect(downloadResource).toHaveBeenCalledTimes(1);
     expect(downloadResource).toHaveBeenCalledWith(resource.path, resource.name);

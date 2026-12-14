@@ -4,6 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { getImageUiState } from '../image/imageUiState';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { undoDepth } from '@codemirror/commands';
+import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -12,9 +13,10 @@ import type { EmbedPdfResolution, ResolveEmbedPdf } from './embedPdfResolution';
 
 // Same PDF.js mocking shape embedLivePreview.pdf.test.ts already
 // establishes — this suite is about the "More actions" menu's own
-// Remove/Download/Archive separation (product rule: embed-level actions
+// occurrence Remove and file access separation (product rule: embed-level actions
 // never touch the source resource), not pdfjs-dist's real rendering
 // pipeline.
+vi.mock('@shared/helpers/copyWithFeedback', () => ({ copyWithFeedback: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker.mjs' }));
 
 vi.mock('pdfjs-dist', () => ({
@@ -78,6 +80,7 @@ function openMoreActionsMenu() {
 
 afterEach(() => {
   cleanup();
+  vi.mocked(copyWithFeedback).mockClear();
 });
 
 beforeEach(() => {
@@ -88,7 +91,7 @@ beforeEach(() => {
   });
 });
 
-describe('PDF embed "More actions" — Remove/Download/Archive separation', () => {
+describe('PDF embed "More actions" — occurrence Remove and file access separation', () => {
   it('lists Position first, then the canonical PDF file actions, then Remove last — with a divider directly above Remove', () => {
     const onDownloadPdfResource = vi.fn();
     render(
@@ -100,9 +103,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
         onDownloadPdfResource={onDownloadPdfResource}
         onMoveResource={vi.fn()}
         resourceMoveDestinations={[{ id: 'assets', title: 'Assets', level: 0, parentId: null }]}
-        onArchiveResource={vi.fn()}
         onRevealResourceInFinder={vi.fn()}
-        onCopyResourcePath={vi.fn()}
       />
     );
     openMoreActionsMenu();
@@ -111,7 +112,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     const labels = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).map(
       (el) => el.querySelector('.entry__content')?.textContent
     );
-    expect(labels).toEqual(['Position', 'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Edit source', 'Move to archive', 'Remove']);
+    expect(labels).toEqual(['Position', 'Move to…', 'Reveal in Finder', 'Copy path', 'Download', 'Edit source', 'Remove']);
 
     // The divider sits immediately before Remove. Position and the canonical resource groups
     // retain their independent boundaries.
@@ -119,14 +120,14 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     const removeIndex = children.findIndex((el) => el.textContent === 'Remove');
     expect(children[removeIndex - 1]?.getAttribute('role')).toBe('separator');
     const rows = children.map((el) => (el.getAttribute('role') === 'separator' ? '---' : (el.textContent ?? '')));
-    expect(rows).toEqual(['PositionLeft', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Edit source', '---', 'Move to archive', '---', 'Remove']);
-    fireEvent.click(findMenuItem('Copy path')!);
-    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(2);
+    expect(rows).toEqual(['PositionLeft', '---', 'Move to…', '---', 'Reveal in Finder', 'Copy path', 'Download', '---', 'Edit source', '---', 'Remove']);
+    expect(findMenuItem('Copy path')?.hasAttribute('aria-haspopup')).toBe(false);
+    expect(findMenuItem('Move to archive')).toBeNull();
   });
 
-  it('Remove only edits the current note\'s Markdown — never calls onArchiveResource or any other resource action', () => {
+  it('Remove only edits the current note\'s Markdown — never calls a file operation', () => {
     const onEdit = vi.fn();
-    const onArchiveResource = vi.fn();
+    const onDownloadPdfResource = vi.fn();
     render(
       <MarkdownEditor
         pageId="test-page"
@@ -134,7 +135,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
         resolveEmbedImage={declineImage}
         resolveEmbedPdf={resolvePdf}
         onEdit={onEdit}
-        onArchiveResource={onArchiveResource}
+        onDownloadPdfResource={onDownloadPdfResource}
       />
     );
     openMoreActionsMenu();
@@ -142,7 +143,7 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     fireEvent.click(findMenuItem('Remove')!);
 
     expect(onEdit).toHaveBeenCalledWith('Before\n\nAfter');
-    expect(onArchiveResource).not.toHaveBeenCalled();
+    expect(onDownloadPdfResource).not.toHaveBeenCalled();
   });
 
   it.each(['button', 'pointer'])('retains Expand and reveals/hides the current PDF source via %s', trigger => {
@@ -218,21 +219,33 @@ describe('PDF embed "More actions" — Remove/Download/Archive separation', () =
     expect(onDownloadPdfResource).not.toHaveBeenCalled();
   });
 
-  it('Archive is unchanged — still a real source-resource operation, still calls onArchiveResource', () => {
-    const onArchiveResource = vi.fn();
-    render(
-      <MarkdownEditor
-        pageId="test-page"
-        markdown={PDF_MD}
-        resolveEmbedImage={declineImage}
-        resolveEmbedPdf={resolvePdf}
-        onArchiveResource={onArchiveResource}
-      />
-    );
-    openMoreActionsMenu();
+  it.each([['button', true], ['pointer', true], ['button', false], ['pointer', false]] as const)('copies the stored path directly from %s only when the occurrence is live (%s)', (trigger, live) => {
+    render(<MarkdownEditor pageId="pdf-copy-path" markdown={PDF_MD} resolveEmbedImage={declineImage} resolveEmbedPdf={resolvePdf} />);
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    const view = EditorView.findFromDOM(card.closest<HTMLElement>('.cm-editor')!)!;
+    if (trigger === 'pointer') fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    else openMoreActionsMenu();
+    const copy = findMenuItem('Copy path')!;
+    expect(copy).not.toBeNull();
+    if (!live) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Replacement' } });
+    fireEvent.click(copy);
+    if (live) {
+      expect(copyWithFeedback).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(copyWithFeedback).mock.calls[0]?.slice(0, 2)).toEqual(['document.pdf', 'Path copied']);
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(view.state.doc.toString()).toBe(PDF_MD);
+    } else {
+      expect(copyWithFeedback).not.toHaveBeenCalled();
+      expect(view.state.doc.toString()).toBe('Replacement');
+    }
+  });
 
-    fireEvent.click(findMenuItem('Move to archive')!);
-
-    expect(onArchiveResource).toHaveBeenCalledWith('resource-1');
+  it.each(['button', 'pointer'])('does not expose asset lifecycle actions from the %s menu', trigger => {
+    render(<MarkdownEditor pageId="test-page" markdown={PDF_MD} resolveEmbedImage={declineImage} resolveEmbedPdf={resolvePdf} />);
+    const card = document.querySelector<HTMLElement>('.cm-pdf-embed-container')!;
+    if (trigger === 'pointer') fireEvent.contextMenu(card, { clientX: 83, clientY: 102 });
+    else openMoreActionsMenu();
+    expect(findMenuItem('Remove')).not.toBeNull();
+    for (const label of ['Move to archive', 'Restore', 'Delete', 'Rename']) expect(findMenuItem(label)).toBeNull();
   });
 });

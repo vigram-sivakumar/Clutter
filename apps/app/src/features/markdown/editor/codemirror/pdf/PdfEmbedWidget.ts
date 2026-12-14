@@ -79,6 +79,8 @@ export interface OpenPdfMenuParams {
   readonly point?: MenuPoint;
   /** Already-resolved by `embedPdfResolution.ts` — see that file's own doc comment for why a PDF embed's `resourceId` needs no separate click-time lookup the way `ImageWidget`'s does. */
   readonly resourceId: string;
+  /** Exact stored embed target, not a resolved file URL. */
+  readonly path: string;
   /**
    * The embed's own `Embed` node position — what the menu's own "Remove"
    * item (embed-level, never touching the source resource) needs to
@@ -95,8 +97,7 @@ export interface OpenPdfMenuParams {
 /**
  * Invoked when the "More actions" control is activated — the app layer
  * (`MarkdownEditor.tsx`) opens the shared Resource menu
- * (`PdfEmbedMoreActions.tsx`, the same menu `PdfViewerMoreActions`/
- * `ImageOverlayMoreActions`/the Sidebar row already show) anchored to the
+ * (`InlineMediaActionsMenu.tsx`, shared with inline images) anchored to the
  * given button. Same injected-getter shape as `OnPdfEmbedClick`/
  * `OnOpenImageMenu`.
  */
@@ -408,6 +409,7 @@ export class PdfEmbedWidget extends WidgetType {
       this.getOnOpenPdfMenu()?.({
         anchor: moreActionsButton,
         resourceId: this.resourceId,
+        path: this.path,
         pos: this.pos,
         to: getCurrentTo(),
         point,

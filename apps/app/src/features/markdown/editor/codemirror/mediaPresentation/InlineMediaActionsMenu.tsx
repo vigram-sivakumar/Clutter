@@ -2,20 +2,21 @@ import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMe
 import { OverflowMenuBody, type OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { useRef, type MutableRefObject } from 'react';
 import type { SystemIcon } from '@shared/icon';
-import { buildInlineImageFileMenu, buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildInlineMediaFileMenu, buildMediaActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
 
-import type { ImageDisplayMode } from './imageUiState';
-import type { MediaAlignment } from '../mediaPresentation/mediaPresentationModel';
-import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from '../mediaPresentation/mediaAlignmentItems';
+import type { ImageDisplayMode } from '../image/imageUiState';
+import type { MediaAlignment } from './mediaPresentationModel';
+import { buildMediaAlignmentMenuItems, MEDIA_ALIGNMENT_ITEMS } from './mediaAlignmentItems';
 import { REMOVE_BLOCK_ACTION, editSourceAction } from '../blockActionItems';
 
 
-export type ImageOptionsMenuAnchor = BlockMenuAnchor;
+export type InlineMediaActionsMenuAnchor = BlockMenuAnchor;
 
-export interface ImageOptionsMenuProps {
-  readonly anchor: ImageOptionsMenuAnchor | null;
-  readonly currentMode: ImageDisplayMode;
+export interface InlineMediaActionsMenuProps {
+  readonly anchor: InlineMediaActionsMenuAnchor | null;
+  readonly kind: 'image' | 'pdf';
+  readonly currentMode?: ImageDisplayMode;
   readonly currentAlignment: MediaAlignment;
   readonly onClose: () => void;
   readonly editSourceLabel?: 'Edit source' | 'Hide source';
@@ -46,18 +47,9 @@ export interface ImageOptionsMenuProps {
    * one write path, never a second implementation of it.
    */
   readonly onSetCoverImage?: () => void;
-  /**
-   * Downloads a copy of this image (embedded local Resource or a plain
-   * external URL alike) to a user-chosen destination via the native Save
-   * dialog — always present, unlike `onSetCoverImage`'s capability-gating,
-   * since every image the editor renders is a download candidate
-   * regardless of whether it resolves to a local `VaultResource`
-   * (`MarkdownEditor.tsx`'s `handleDownloadImage` picks between
-   * `downloadResource.ts`/`downloadRemoteImage.ts` accordingly, at the app
-   * layer — this menu itself has no opinion on which).
-   */
+  /** Original-file export via the host's existing image/PDF download capability. */
   readonly onDownload?: () => void;
-  /** Removes this image's Markdown from the current note only — never the underlying resource. See `embedRemovalRange.ts`'s own doc comment for the Remove-vs-Archive product rule. */
+  /** Removes this occurrence from the current note only — never the underlying resource. */
   readonly onRemove?: () => void;
 }
 
@@ -73,10 +65,10 @@ const MODE_ITEMS: ReadonlyArray<{
 /** CM6 owns the trigger; the common menu body owns rendering and keyboard
  * interactions. Presentation actions remain occurrence-only; file actions
  * use the same definitions as asset/viewer menus. */
-export function ImageOptionsMenu({
-  anchor, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment, editSourceLabel, onEditSource,
+export function InlineMediaActionsMenu({
+  anchor, kind, currentMode, currentAlignment, onClose, onSelectMode, onSelectAlignment, editSourceLabel, onEditSource,
   isRemoteReference, onMove, moveSuppressReturnFocusRef, onCopyLink, onCopyImage, onSaveToVault, onSetCoverImage, onDownload, onRemove, onRevealInFinder, onRevealInClutter,
-}: ImageOptionsMenuProps) {
+}: InlineMediaActionsMenuProps) {
   const ownSuppressReturnFocusRef = useRef(false);
   const suppressReturnFocusRef = moveSuppressReturnFocusRef ?? ownSuppressReturnFocusRef;
   const handlers: ResourceActionHandlers = {
@@ -90,9 +82,9 @@ export function ImageOptionsMenu({
     download: onDownload,
     'remove-embed': onRemove,
   };
-  const resourceItems = buildInlineImageFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'), isRemoteReference);
+  const resourceItems = buildInlineMediaFileMenu(Object.keys(handlers).filter(id => typeof handlers[id] === 'function'), kind, isRemoteReference);
   const presentationItems: OverflowMenuItemConfig[] = [
-    ...(onSelectMode ? [{
+    ...(kind === 'image' && onSelectMode ? [{
       id: 'media-size', label: 'Size', icon: MODE_ITEMS.find(item => item.mode === currentMode)?.icon ?? 'widthFill',
       trailing: MODE_ITEMS.find(item => item.mode === currentMode)?.label,
       panel: { title: 'Size', closeOnSelect: true, items: MODE_ITEMS.map(({ mode, label, icon }) => ({
@@ -108,7 +100,7 @@ export function ImageOptionsMenu({
   });
   function handleSelect(id: string) {
     if (id === 'edit-source') { onEditSource?.(); return; }
-    const mode = MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode;
+    const mode = kind === 'image' ? MODE_ITEMS.find(item => `mode-${item.mode}` === id)?.mode : undefined;
     if (mode) { onSelectMode?.(mode); return; }
     const alignment = MEDIA_ALIGNMENT_ITEMS.find(item => `align-${item.alignment}` === id)?.alignment;
     if (alignment) { onSelectAlignment?.(alignment); return; }

@@ -3,7 +3,6 @@ import type { PasteAssets } from './codemirror/paste/assetPaste';
 import type { MetadataHistoryChange, MetadataHistoryStep } from './codemirror/metadataHistoryStep';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
-import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 import type { ImageOverlayImage } from './codemirror/image/ImageOverlay';
 
 import type { ResolveDate } from './codemirror/date/dateResolution';
@@ -356,30 +355,11 @@ export interface MarkdownEditorProps {
    * `imageResourceResolution.ts`'s own doc comment.
    */
   readonly resolveImageResource?: ResolveImageResource;
-  /**
-   * The five props below back `ImageOverlay`'s More Actions menu — the
-   * same actions/dispatch shape `SidebarRowActions`' own resource-scoped
-   * members already use (`onArchiveResource`/`onRevealResourceInFinder`/
-   * `onCopyResourcePath`/`resourceMoveDestinations`/`onMoveResource`),
-   * reused here rather than re-derived: this editor never imports
-   * `ResourceOperations`/`Vault` itself, so every one of these is a plain
-   * callback the app layer (`PageHost.tsx`) composes from its own already-
-   * existing `resourceOperations`/`vault` access — the exact same
-   * operations Sidebar's own resource row menu already dispatches through,
-   * just a second entry point into them, never a second implementation.
-   * All five are omitted together (no image ever resolves a resource) for
-   * any embedding context that doesn't wire this up, e.g. every existing
-   * test call site.
-   */
-  readonly onArchiveResource?: (resourceId: string) => void;
+  /** Inline media location and Move capabilities supplied by PageHost. Asset archive and viewer path-format operations do not belong to the editor. */
   readonly onRevealResourceInFinder?: (resourceId: string) => void;
   readonly onRevealPageInFinder?: (pageId: string) => void;
   readonly canRevealInClutter?: (target: ClutterRevealTarget) => boolean;
   readonly onRevealInClutter?: (target: ClutterRevealTarget) => void;
-  readonly onCopyResourcePath?: (
-    resourceId: string,
-    format: LocationPathFormat
-  ) => void;
   readonly resourceMoveDestinations?: PickerListItem[];
   /** Live resource capability, separate from the editor's own editability. */
   readonly canMoveResource?: (resourceId: string) => boolean;

@@ -15,7 +15,7 @@
    `.cm-pdf-control`; their header and pagination geometry stays here. Unlike
    image-widget overlays, the top row's `.cm-pdf-controls` sits in normal
    flow above the page alongside the title, participating in the header's
-   flex layout. Control visibility is driven by a JS-toggled
+   stable grid layout. Control visibility is driven by a JS-toggled
    `.cm-pdf-embed-container--hover` class (not bare CSS `:hover`) to avoid
    a browser "sticky hover" quirk when `renderCurrentPage()` mutates the
    DOM while the pointer sits over it.
@@ -114,85 +114,49 @@
   align-items: center;
 }
 
-/* Title occupies available width, shrinking when controls appear.
-   flex: 1 1 auto allows growth and shrinking.
-   min-width: 0 removes the flex-item default min-width: auto, allowing
-   the title to shrink below its content width.
-   Inherits overflow/text-overflow/white-space from `.pdf-viewer__title`
-   (PdfViewer.css) to truncate with ellipsis when needed. */
-.cm-pdf-embed-controls .pdf-viewer__title {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-/* The top row — title (left, always visible) + the Expand/Edit source/More
-   actions cluster (right, hidden/shown via flex-basis toggle). The title and
-   controls share the available width via flex layout. When hidden, controls
-   occupy 0 width; when visible (on hover), they expand to their intrinsic width
-   and the title truncates if needed with the remaining available width.
-   This ensures:
-   - Title gets full available width when controls hidden
-   - Controls don't shrink or clip when visible
-   - Title truncates naturally with remaining space when controls visible
-   - Showing controls does not resize the PDF or content below
-   - No layout shift outside the header area */
+/* Two stable grid tracks, with both elements in the same row. The resting
+   title spans the full row while the transparent control group keeps its
+   intrinsic track at the right edge. On reveal only the title's span changes;
+   the button anchor and header height do not. */
 .cm-pdf-embed-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-8);
   padding: var(--space-8) var(--space-8) 0;
   padding-left: var(--space-12);
 }
 
+.cm-pdf-embed-controls > .pdf-viewer__title {
+  grid-area: 1 / 1 / 2 / -1;
+  min-width: 0;
+}
+
 /* PDF-specific floating controls — independent of image-control styling.
    The PDF header and pagination retain their own layout and visibility rules; button chrome is shared. */
 
-/* PDF floating control container — aggregates buttons, participates in flex layout.
-   At rest: flex: 0 0 0 (zero width, don't reserve space)
-            overflow: hidden (prevent buttons from visible during transition)
-   On hover: flex: 0 0 auto (intrinsic width, hug their buttons)
-            overflow: visible (buttons fully visible)
-   This layout-aware approach allows the title to use the full width when controls
-   are hidden, and truncate appropriately when controls become visible.
-   Button styling is shared; header layout is PDF-specific. */
+/* Keep geometry independent of visibility. Do not collapse or re-expand
+   the anchor's track while an Overlay measures its button. */
 .cm-embed-controls.cm-pdf-controls {
-  flex: 0 0 0;
-  overflow: hidden;
-  /* Reserve the group's block height but not its inline padding or paint
-     while collapsed. Restore the shared padding with the live hover. */
-  padding-inline: 0;
+  grid-area: 1 / 2;
+  justify-self: end;
+  overflow: visible;
   opacity: 0;
   pointer-events: none;
+  transition: opacity 150ms ease;
 }
 
-/* Shared button chrome lives in MediaFloatingControls.css. These are
-   PDF-specific sizing and layout requirements. */
 .cm-pdf-control--disabled {
   cursor: default;
 }
 
-/* Show controls on hover: toggle flex-basis to expand container from 0 to intrinsic width. */
-.cm-pdf-embed-container--hover .cm-embed-controls.cm-pdf-controls,
-.cm-pdf-embed-container:focus-within .cm-embed-controls.cm-pdf-controls,
-.cm-pdf-embed-container[data-menu-open='true'] .cm-embed-controls.cm-pdf-controls {
-  flex: 0 0 auto;
-  overflow: visible;
-  padding-inline: var(--group-padding);
+.cm-pdf-embed-container:is(.cm-pdf-embed-container--hover, :focus-within, [data-menu-open='true'], [data-move-picker-open='true']) > .cm-pdf-embed-controls > .pdf-viewer__title {
+  grid-column: 1;
+}
+
+.cm-pdf-embed-container:is(.cm-pdf-embed-container--hover, :focus-within, [data-menu-open='true'], [data-move-picker-open='true']) > .cm-pdf-embed-controls > .cm-embed-controls.cm-pdf-controls {
   opacity: 1;
   pointer-events: auto;
-}
-
-/* Header control buttons hidden at rest — no transition so opacity drops immediately when hover ends */
-.cm-pdf-controls .cm-pdf-control {
-  opacity: 0;
-  transition: none;
-}
-
-.cm-pdf-embed-container--hover .cm-pdf-controls .cm-pdf-control,
-.cm-pdf-embed-container:focus-within .cm-pdf-controls .cm-pdf-control,
-.cm-pdf-embed-container[data-menu-open='true'] .cm-pdf-controls .cm-pdf-control {
-  opacity: 1;
-  transition: opacity 150ms ease; /* Smooth fade-in */
 }
 
 /* The page-navigation pill — floating, centered at the bottom of the page.

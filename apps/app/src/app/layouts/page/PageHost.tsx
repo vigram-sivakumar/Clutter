@@ -3316,14 +3316,10 @@ export function PageHost({
                 onSaveImageToVault={saveImageToVaultFromEditor}
                 onDownloadPdfResource={downloadResourceById}
                 resolveImageResource={resolveImageResource}
-                onArchiveResource={(id) =>
-                  void archiveActions.archiveResource(id)
-                }
                 onRevealResourceInFinder={revealResourceInFinder}
                 onRevealPageInFinder={revealPageInFinder}
                 canRevealInClutter={canRevealInClutter}
                 onRevealInClutter={onRequestClutterReveal}
-                onCopyResourcePath={copyResourcePath}
                 resourceMoveDestinations={resourceMoveDestinations}
                 canMoveResource={canMoveResource}
                 onMoveResource={moveEmbedResource}
@@ -3683,20 +3679,12 @@ export function PageHost({
                   isPageReadOnly && !lockedMediaGrant ? undefined : downloadResourceById
                 }
                 resolveImageResource={resolveImageResource}
-                onArchiveResource={
-                  isPageReadOnly
-                    ? undefined
-                    : (id) => void archiveActions.archiveResource(id)
-                }
                 onRevealResourceInFinder={
                   isPageReadOnly && !lockedMediaGrant ? undefined : revealResourceInFinder
                 }
                 onRevealPageInFinder={isPageReadOnly && !lockedMediaGrant ? undefined : revealPageInFinder}
                 canRevealInClutter={canRevealInClutter}
                 onRevealInClutter={isPageReadOnly && !lockedMediaGrant ? undefined : onRequestClutterReveal}
-                onCopyResourcePath={
-                  isPageReadOnly && !lockedMediaGrant ? undefined : copyResourcePath
-                }
                 resourceMoveDestinations={isPageReadOnly ? undefined : resourceMoveDestinations}
                 canMoveResource={canMoveResource}
                 onMoveResource={isPageReadOnly ? undefined : moveEmbedResource}

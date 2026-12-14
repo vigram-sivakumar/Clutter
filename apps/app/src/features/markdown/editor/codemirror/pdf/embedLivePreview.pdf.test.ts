@@ -685,6 +685,7 @@ describe('embedLivePreview — PDF embeds, More actions control', () => {
     expect(onOpenPdfMenu).toHaveBeenCalledWith({
       anchor: moreActionsButton,
       resourceId: 'resource-1',
+      path: 'document.pdf',
       pos: 2,
       to: view.state.doc.length,
     });

@@ -296,7 +296,7 @@ function whenExecutable(id: string) {
 /** Inline images inherit the canonical organize/location groups and order.
  * Only executable actions belong to this surface; the occurrence reference action
  * copies the stored path or URL rather than offering a resource-path submenu. */
-export const INLINE_IMAGE_FILE_ACTIONS: readonly ResourceActionDefinition[] =
+export const INLINE_MEDIA_FILE_ACTIONS: readonly ResourceActionDefinition[] =
   [MOVE_TO, SAVE_TO_VAULT, SET_AS_COVER_IMAGE, REVEAL_IN_CLUTTER, revealInFinder(), COPY_LINK, COPY_IMAGE, DOWNLOAD].map(definition => ({
     ...definition,
     availability: context => definition.id === 'move-to' && context.isRemote
