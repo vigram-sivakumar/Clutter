@@ -550,6 +550,11 @@ export function PageHost({
   // or a task view is not a collection of this kind and never renders the Configure control, so
   // the ordinary folder definition stands in for them and is never read.
   const activeView = workspace.activeView;
+  // Navigation identity, not collection settings identity (All Tasks and
+  // Unscheduled share settings but are different destinations).
+  const navigationKey = activeView?.type === 'filtered-view'
+    ? activeView.view.kind === 'tag' ? `tag:${activeView.view.tagName}` : `view:${activeView.view.kind}`
+    : activeView ? `${activeView.type}:${activeView.id}` : undefined;
   const activeCollectionFolder =
     activeView?.type === 'folder' ? vault.getFolder(activeView.id) : undefined;
   const collectionDefinition: CollectionDefinition =
@@ -2220,6 +2225,7 @@ export function PageHost({
     return (
       <>
         <Page
+          navigationKey={navigationKey}
           canNavigateBack={workspace.canNavigateBack}
           canNavigateForward={workspace.canNavigateForward}
           onNavigateBack={() => application.navigation.back()}
@@ -2477,6 +2483,7 @@ export function PageHost({
     return (
       <>
         <Page
+          navigationKey={navigationKey}
           canNavigateBack={workspace.canNavigateBack}
           canNavigateForward={workspace.canNavigateForward}
           onNavigateBack={() => application.navigation.back()}
@@ -2538,6 +2545,7 @@ export function PageHost({
 
     return (
       <Page
+        navigationKey={navigationKey}
         canNavigateBack={workspace.canNavigateBack}
         canNavigateForward={workspace.canNavigateForward}
         onNavigateBack={() => application.navigation.back()}
@@ -2787,6 +2795,7 @@ export function PageHost({
     return (
       <>
         <Page
+          navigationKey={navigationKey}
           canNavigateBack={workspace.canNavigateBack}
           canNavigateForward={workspace.canNavigateForward}
           onNavigateBack={() => application.navigation.back()}
@@ -3167,6 +3176,7 @@ export function PageHost({
 
     return (
       <Page
+        navigationKey={navigationKey}
         titleKey={activePageId}
         descriptionKey={activePageId}
         canNavigateBack={workspace.canNavigateBack}
@@ -3476,6 +3486,7 @@ export function PageHost({
   return (
     <>
       <Page
+        navigationKey={navigationKey}
         titleKey={activePageId}
         descriptionKey={activePageId}
         canNavigateBack={workspace.canNavigateBack}

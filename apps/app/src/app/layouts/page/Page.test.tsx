@@ -896,3 +896,25 @@ describe('Page — banner contract', () => {
     expect(screen.getByRole('button', { name: 'Dismiss' }).classList.contains('button--ghost')).toBe(true);
   });
 });
+
+
+describe('Page — navigation owns scroll reset', () => {
+  it('resets both axes only on a different destination, not ordinary rerenders', () => {
+    const ui = (key: string, title = 'Same title') => <Page navigationKey={key} title={title} body={<div />} />;
+    const { rerender } = render(ui('page:a'));
+    const scrollport = document.querySelector<HTMLElement>('.page__content')!;
+    scrollport.scrollTop = 409;
+    scrollport.scrollLeft = 17;
+    rerender(ui('page:a', 'Renamed'));
+    expect(scrollport.scrollTop).toBe(409);
+    expect(scrollport.scrollLeft).toBe(17);
+    for (const key of ['page:b', 'folder:a', 'view:assets', 'view:tasks-all', 'view:tasks-unscheduled', 'tag:a', 'tag:b', 'page:a']) {
+      rerender(ui(key));
+      expect(document.querySelector('.page__content')).toBe(scrollport);
+      expect(scrollport.scrollTop).toBe(0);
+      expect(scrollport.scrollLeft).toBe(0);
+      scrollport.scrollTop = 300;
+      scrollport.scrollLeft = 20;
+    }
+  });
+});

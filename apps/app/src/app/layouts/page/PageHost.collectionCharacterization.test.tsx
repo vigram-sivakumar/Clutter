@@ -763,3 +763,37 @@ describe('PageHost — Reset view', () => {
     expect(application.collectionViewConfigStore.get(collectionViewKeyForFolder(ARCHIVE))).toBeUndefined();
   });
 });
+
+
+describe('PageHost — shared navigation viewport', () => {
+  it('starts every distinct destination at the top, including returning through history', async () => {
+    const application = await renderFolder(PROJECTS);
+    const scrollport = () => document.querySelector<HTMLElement>('.page__content')!;
+    const navigate = async (open: () => unknown) => {
+      scrollport().scrollTop = 350;
+      scrollport().scrollLeft = 25;
+      await act(async () => { await open(); });
+      await flush();
+      expect(scrollport()).not.toBeNull();
+      expect(scrollport().scrollTop).toBe(0);
+      expect(scrollport().scrollLeft).toBe(0);
+    };
+    await navigate(() => application.folderOperations.open(INBOX));
+    await navigate(() => application.pageOperations.open('plan'));
+    await navigate(() => application.pageOperations.open('captured'));
+    await navigate(() => application.navigation.back());
+    await navigate(() => application.navigation.forward());
+    await navigate(() => application.navigation.openWorkspace());
+    await navigate(() => application.navigation.openFavorites());
+    await navigate(() => application.navigation.openAssets());
+    await navigate(() => application.navigation.openAllTasks());
+    await navigate(() => application.navigation.openTasksUnplanned());
+    await navigate(() => application.navigation.openTaskInbox());
+    await navigate(() => application.folderOperations.open(ARCHIVE));
+    await navigate(() => application.folderOperations.open(PROJECTS));
+    scrollport().scrollTop = 222;
+    await act(async () => { application.collectionViewConfigStore.update(collectionViewKeyForFolder(PROJECTS), { layout: 'table' }); });
+    await flush();
+    expect(scrollport().scrollTop).toBe(222);
+  });
+});

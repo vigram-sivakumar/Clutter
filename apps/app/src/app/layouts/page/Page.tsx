@@ -6,7 +6,7 @@ import { shouldShowHeaderSeparator, useHeaderSeparatorMode, useHeaderSeparatorSt
 import type { PageHeaderControlsProps } from './header/PageHeaderControls';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useShortcutHandler } from '@app/shortcuts/ShortcutsProvider';
-import { useContext, useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { EditableTextHandle } from '@components/editable-text/EditableText.types';
 import type { SystemIcon } from '@shared/icon';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
@@ -264,6 +264,8 @@ type PageProps = {
    * interacts with the description's own remount.
    */
   descriptionKey?: string;
+  /** Actual navigation destination identity; unrelated to collection preference keys. */
+  navigationKey?: string;
 };
 
 export function Page({
@@ -336,10 +338,20 @@ export function Page({
   onNavigateForward = () => {},
   titleKey,
   descriptionKey,
+  navigationKey,
 }: PageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // Reset the one page scrollport only on destination changes, before
+  // passive targeted-reveal effects in the newly opened content run.
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (content) {
+      content.scrollTop = 0;
+      content.scrollLeft = 0;
+    }
+  }, [navigationKey]);
   usePageScrollClearance(contentRef);
   const fileDropTarget = useFileDropTarget(pageRef, fileDrop?.onDrop, fileDrop?.onError ?? console.error, fileDrop?.targetFor);
 

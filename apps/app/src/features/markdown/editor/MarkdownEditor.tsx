@@ -330,31 +330,7 @@ export const MarkdownEditor = forwardRef<
   lockedMediaAccessRef.current = canAccessLockedMedia;
   const appliedReadOnlyRef = useRef(readOnly);
   const extensionOptionsRef = useRef<Omit<BuildEditorExtensionsOptions, 'readOnly'> | null>(null);
-  // The scroll ancestor's last known scrollTop, tracked continuously via
-  // a `scroll` listener (see the mount effect below) rather than read
-  // live at unmount. Necessary, not merely defensive — confirmed directly
-  // (real-browser debugging): whatever navigation triggers a page switch
-  // resets the scroll ancestor's `scrollTop` to `0` *before* this
-  // component's own unmount cleanup runs (observed identically via
-  // `document.querySelector('.page__content').scrollTop` and this exact
-  // element reference — not an identity mismatch), so a live read at
-  // unmount always captures the just-reset `0`, never the position the
-  // user actually left the page scrolled to. Tracking on every scroll
-  // event means the ref already holds the last real, pre-reset value by
-  // the time unmount runs, regardless of when that external reset
-  // happens relative to React's own commit/cleanup ordering.
-  const lastKnownScrollTopRef = useRef<number | undefined>(undefined);
-  // Resolved once, right after mount (see the mount effect below), and
-  // reused as-is at unmount — deliberately not re-queried via
-  // findScrollableAncestor(container) a second time at unmount. Observed
-  // directly (real-browser debugging, not theorized): re-querying at
-  // unmount intermittently returned null even though the exact same
-  // ancestor was found correctly moments earlier at mount and is provably
-  // still in the DOM (a manual query from the console at the same moment
-  // finds it fine) — consistent with a transient computed-style state
-  // during whatever page-switch transition is in flight right as
-  // unmount's cleanup runs. Caching the reference sidesteps needing to
-  // pin down that transition's exact timing.
+  // The existing targeted-reveal path needs the actual page scrollport.
   const scrollAncestorRef = useRef<HTMLElement | null>(null);
 
   // The view's listeners are wired once at mount (below); these refs let
@@ -1312,12 +1288,6 @@ export const MarkdownEditor = forwardRef<
         } else {
           scrollAncestor.scrollTop = targetScrollTop;
         }
-        // Not updated here with the (pre-animation) current value — an
-        // animated `scrollTo` doesn't reach `targetScrollTop` until the
-        // animation finishes, well after this synchronous call returns.
-        // The existing `scrollPollInterval` below (300ms cadence) already
-        // keeps this ref converging on the real position during and after
-        // the animation; writing a stale value here would only fight it.
       }
     }
 
@@ -1454,18 +1424,8 @@ export const MarkdownEditor = forwardRef<
     const view = createEditorView({
       doc: startDoc,
       parent: container,
-      // Per-document CM6 undo/redo history + scroll preservation
-      // (docs/decisions/editor-decision-log.md's entries of that name):
-      // `createEditorView` itself guards both against a stale/mismatched
-      // cache entry (its own `restoreHistory`/`restoreScrollEffect`
-      // doc comments) — silently falls back to a fresh state (and default
-      // scroll) if the cached snapshot's embedded document no longer
-      // matches `markdown`, e.g. because something changed this page's
-      // content elsewhere while it was closed (`PageOperations.mutateBody()`).
-      // This lookup is therefore always safe to pass through
-      // unconditionally, cache hit or miss.
+      // Restore undo/redo and selection only for matching document text.
       restoreHistory: cachedSession?.history,
-      restoreScrollEffect: cachedSession?.scrollEffect,
       // ADR-033: durable, cross-restart fold-range restoration — a
       // separate source (FoldStateStore) from restoreHistory's
       // session-lifetime cachedSession above, independently gated inside
@@ -1522,29 +1482,9 @@ export const MarkdownEditor = forwardRef<
 
     const detachTableOutsideClickHandling = attachTableOutsideClickHandling(view);
 
-    // Applied after mount, not via createEditorView's own `scrollTo`
-    // config (which is scoped to CM6's internal `.cm-scroller` — see
-    // `findScrollableAncestor`'s doc comment for why that alone doesn't
-    // produce a visible effect in this app's real layout): the ancestor
-    // that actually scrolls is outside CM6's own DOM, so restoring its
-    // `scrollTop` is a plain DOM write, done here once the view's content
-    // (and therefore the ancestor's real `scrollHeight`) exists. Gated on
-    // the identical doc-match check `createEditorView` already applies to
-    // `restoreHistory`/`restoreScrollEffect` — a session's scroll
-    // position is exactly as untrustworthy to restore as its history when
-    // the underlying document changed externally while this page was
-    // closed, and this is a *separate* restore path that needs its own
-    // copy of that same guard, not an assumption that createEditorView's
-    // internal gate already covered it.
+    // Used by explicit reveals only. Page owns navigation scrolling.
     scrollAncestorRef.current = findScrollableAncestor(container);
-    const cachedSessionMatchesDoc =
-      cachedSession !== undefined && docTextMatches(cachedSession.history, startDoc);
-    if (scrollAncestorRef.current && cachedSession?.domScrollTop !== undefined && cachedSessionMatchesDoc) {
-      scrollAncestorRef.current.scrollTop = cachedSession.domScrollTop;
-      lastKnownScrollTopRef.current = cachedSession.domScrollTop;
-    } else {
-      lastKnownScrollTopRef.current = scrollAncestorRef.current?.scrollTop;
-    }
+    const cachedSessionMatchesDoc = cachedSession !== undefined && docTextMatches(cachedSession.history, startDoc);
 
     // Restoring the *document*'s previous selection (via `restoreHistory`
     // above) never implies restoring *focus* — `EditorState.fromJSON`
@@ -1570,8 +1510,7 @@ export const MarkdownEditor = forwardRef<
     // editor is the open-time focus target only when the title is *not*
     // empty) decides instead — a brand-new, empty-title page leaves the
     // title as the first editing target, exactly as before. Called after
-    // the scroll restore immediately above so a focused caret settles into
-    // its already-correctly-scrolled position, and only once `view` is
+    // the editor is attached; focus does not request a scroll reveal. Only once `view` is
     // fully constructed and attached (`createEditorView`'s `new
     // EditorView({..., parent})` already attaches synchronously —
     // `view.focus()` here is not called before that has happened).
@@ -1583,57 +1522,8 @@ export const MarkdownEditor = forwardRef<
       });
     }
 
-    // Sampled on a short interval, not a `scroll` event listener — a
-    // deliberate choice, not the first one tried. A `scroll`-event
-    // listener is the more obvious design and was implemented first, but
-    // it shares a real failure mode with a live unmount-time read: the
-    // browser's own scroll-position clamping (a page switch replaces this
-    // page's tall content with the next page's much shorter content, and
-    // `.page__content`'s `scrollTop` is clamped to fit the new,
-    // now-current `scrollHeight` — confirmed directly: switching from a
-    // 40-line, scrolled-to-400px page to a near-empty one left `scrollTop`
-    // at `0`) *also* fires a `scroll` event, and does so as part of the
-    // very same DOM mutation React's commit phase performs *before*
-    // running this component's own unmount cleanup — so a listener-based
-    // "last known" value is just as vulnerable to being overwritten by
-    // the clamp's own event as a live read is. Polling sidesteps this
-    // categorically: the interval is cleared (below) as the very first
-    // step of cleanup, before anything else runs, so no poll can ever
-    // observe a post-mutation, already-clamped value — the last sample
-    // is always from while this page's own content (and therefore its
-    // real, correct scrollHeight) was still the one in the DOM. 300ms is
-    // an approximate-restoration tolerance, not a precision guarantee —
-    // scroll position restoration doesn't need pixel accuracy.
-    const scrollPollInterval = window.setInterval(() => {
-      lastKnownScrollTopRef.current = scrollAncestorRef.current?.scrollTop;
-    }, 300);
-
     return () => {
-      // Cleared FIRST, before anything else in this cleanup — the
-      // ordering is load-bearing (see scrollPollInterval's own doc
-      // comment): stops any further sampling before React's own DOM
-      // mutation for this switch has a chance to change what
-      // scrollAncestorRef.current.scrollTop reads as.
-      window.clearInterval(scrollPollInterval);
-
-      // Captured before destroy() (which invalidates the view) — this is
-      // the write side of the session cache read via
-      // restoreHistory/restoreScrollEffect/domScrollTop above. Runs on
-      // every unmount, including a real page switch (the common, intended
-      // case) and this component's own StrictMode double-invoke in dev
-      // (harmless: the second mount's own read overwrites this with the
-      // same content moments later). `scrollSnapshot()` is CM6's own
-      // documented capture — safe to call even if the view never
-      // scrolled (captures the default/top position in that case).
-      // `lastKnownScrollTopRef` (not a live read of
-      // `scrollAncestorRef.current.scrollTop`) is the plain-DOM
-      // counterpart that actually matters in this app's layout — see its
-      // own doc comment for why a live read here is already too late.
-      setCachedEditorSession(pageId, {
-        history: captureEditorHistory(view),
-        scrollEffect: view.scrollSnapshot(),
-        domScrollTop: lastKnownScrollTopRef.current,
-      });
+      setCachedEditorSession(pageId, { history: captureEditorHistory(view) });
       // ADR-033: captured at the same unmount moment as the session
       // cache above, but written to the independent, durable
       // FoldStateStore instead — survives an app restart, not just this
@@ -1659,10 +1549,9 @@ export const MarkdownEditor = forwardRef<
     // registered once here, at real-mount time, matching this effect's own
     // existing "mounted once per pageId" contract; it re-runs `mountEditor()`
     // through the exact same construction path (including the
-    // `getCachedEditorSession`/`restoreHistory`/`restoreScrollEffect`
-    // read and the cleanup's own `setCachedEditorSession` write), so
-    // document, undo/redo history, and scroll position survive the rebuild
-    // exactly as they already do for an ordinary page-switch remount.
+    // `getCachedEditorSession`/`restoreHistory` read and the cleanup's own
+    // `setCachedEditorSession` write), retaining document and undo/redo.
+    // A same-page rebuild does not request a page navigation reset.
     // Active table-cell/nested-editor state is not preserved across this
     // rebuild — unchanged from today's existing behavior for any other
     // remount of this component.
@@ -1687,7 +1576,7 @@ export const MarkdownEditor = forwardRef<
 
   // The *Enable emoji lists* setting changes what the parser produces, and most decorations rebuild only when the
   // document changes, so the open editor is rebuilt through the same path as the HMR remount above: the document,
-  // undo history, folds, scroll and selection carry over, and nothing is written to the note.
+  // undo history, folds and selection carry over; no navigation reset or note write.
   useEffect(() => {
     return subscribeEnableEmojiLists(() => {
       const view = viewRef.current;

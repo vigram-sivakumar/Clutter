@@ -238,13 +238,13 @@ describe('syncMarkdownIntoView — external syncs must not corrupt undo history'
  * preservation (docs/decisions/editor-decision-log.md's entries of that
  * name). `MarkdownEditor.tsx`'s own mount/unmount effect is the real
  * integration point (`getCachedEditorSession`/`setCachedEditorSession`
- * around `createEditorView`'s `restoreHistory`/`restoreScrollEffect`
- * options and `captureEditorHistory`/`view.scrollSnapshot()`) — these
+ * around `createEditorView`'s `restoreHistory` option and
+ * `captureEditorHistory`) — these
  * tests exercise the same functions directly, at the level a page switch
  * actually operates: "unmount page A" is `captureEditorHistory` +
- * `scrollSnapshot()` + `setCachedEditorSession` + `view.destroy()`;
+ * `setCachedEditorSession` + `view.destroy()`;
  * "mount page A again" is `getCachedEditorSession` +
- * `createEditorView({..., restoreHistory, restoreScrollEffect})`.
+ * `createEditorView({..., restoreHistory})`.
  */
 describe('Per-document undo/redo history preservation (editorHistoryCache + restoreHistory)', () => {
   beforeEach(() => {
@@ -266,7 +266,6 @@ describe('Per-document undo/redo history preservation (editorHistoryCache + rest
       doc: markdown,
       parent,
       restoreHistory: cached?.history,
-      restoreScrollEffect: cached?.scrollEffect,
     });
     // Mirrors MarkdownEditor.tsx's own gate exactly: a restorable cached
     // session (exists, its document still matches, AND shows real prior
@@ -287,13 +286,6 @@ describe('Per-document undo/redo history preservation (editorHistoryCache + rest
   function closePage(pageId: string, view: EditorView): void {
     setCachedEditorSession(pageId, {
       history: captureEditorHistory(view),
-      scrollEffect: view.scrollSnapshot(),
-      // No real scrollable-ancestor DOM to measure in this test harness
-      // (that's `MarkdownEditor.tsx`'s `findScrollableAncestor`, verified
-      // live in the real app instead — see the architecture-decisions.md
-      // entry); `view.scrollDOM.scrollTop` stands in here purely so the
-      // cache-plumbing tests below (G/H) have a real number to round-trip.
-      domScrollTop: view.scrollDOM.scrollTop,
     });
     view.destroy();
   }
@@ -402,41 +394,15 @@ describe('Per-document undo/redo history preservation (editorHistoryCache + rest
     expect(undoDepth(aReopened.state)).toBe(0); // clean history, exactly like any other cache miss
   });
 
-  it('G: scroll position (both the CM6 scrollEffect and the plain-DOM domScrollTop) is captured and handed back through the cache alongside history (jsdom cannot verify real pixel scrolling — see the real-browser verification in the doc entry for that)', () => {
+  it('keeps only history and selection in the closed editor session, not viewport state', () => {
     const a = openPage('page-a', 'A');
-    const scrollEffect = a.scrollSnapshot();
-    setCachedEditorSession('page-a', {
-      history: captureEditorHistory(a),
-      scrollEffect,
-      domScrollTop: 42,
-    });
-    a.destroy();
-
-    const cached = getCachedEditorSession('page-a');
-    expect(cached?.domScrollTop).toBe(42);
-    // The exact same effect object round-trips through the cache — this
-    // is the structural guarantee createEditorView's own restoreScrollEffect
-    // relies on; the *visual* result of applying it can only be verified
-    // in a real browser (jsdom has no layout, so EditorView.scrollDOM's
-    // scrollTop is always 0 regardless of what's applied).
-    expect(cached?.scrollEffect).toBe(scrollEffect);
-  });
-
-  it('H: a stale (doc-mismatched) cache entry discards its scroll effect along with its history — never a partial restore of just one', () => {
-    const a = openPage('page-a', 'A');
-    closePage('page-a', a); // caches doc "A" + a real scrollEffect
-
-    // Page changed externally while closed (same scenario as F).
-    const aReopened = openPage('page-a', 'A-external');
-
-    // createEditorView's own gate (`scrollTo: restoredState ? ... :
-    // undefined`) means a stale entry never reaches EditorViewConfig.scrollTo
-    // at all — observable here as the reopened view still existing and
-    // functioning normally (no exception, no attempted restore) with a
-    // clean history, matching F's own assertion for the history half of
-    // the same guarantee.
-    expect(aReopened.state.doc.toString()).toBe('A-external');
-    expect(undoDepth(aReopened.state)).toBe(0);
+    a.dispatch({ changes: { from: 1, to: 1, insert: '1' } });
+    a.scrollDOM.scrollTop = 42;
+    closePage('page-a', a);
+    expect(Object.keys(getCachedEditorSession('page-a')!)).toEqual(['history']);
+    const reopened = openPage('page-a', 'A1');
+    expect(undoDepth(reopened.state)).toBe(1);
+    expect(reopened.scrollDOM.scrollTop).toBe(0);
   });
 
   it('I: deleting a page clears its cached session — reopening the same id afterward starts completely fresh', () => {

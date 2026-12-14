@@ -17,7 +17,7 @@ afterEach(() => {
   __clearAllCachedEditorHistoryForTests();
 });
 
-const session = { scrollTop: 10 } as unknown as CachedEditorSession;
+const session = { history: { doc: 'example' } } as unknown as CachedEditorSession;
 
 function fakeApplication() {
   const listeners = new Set<(ids: readonly string[]) => void>();

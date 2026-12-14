@@ -166,21 +166,6 @@ export interface CreateEditorViewOptions {
    */
   readonly restoreHistory?: EditorHistorySnapshot;
   /**
-   * A previous `view.scrollSnapshot()` effect for this same page —
-   * CM6's own documented mechanism for restoring scroll position
-   * (`EditorViewConfig.scrollTo`: "Pass an effect created with...
-   * `EditorView.scrollSnapshot` here to set an initial scroll
-   * position"). Applied only when `restoreHistory` above was *also*
-   * successfully restored (same doc-match gate) — scroll and history are
-   * one session, restored together or not at all; a scroll position
-   * captured against a document that's since changed elsewhere has
-   * nothing meaningful to scroll to any more, and CM6's own doc comment
-   * on `scrollSnapshot` warns exactly this case is silently unreliable
-   * ("not an error, but may not scroll to the expected position") rather
-   * than a case worth trying to partially honor.
-   */
-  readonly restoreScrollEffect?: StateEffect<unknown>;
-  /**
    * A previous `serializeFoldState()` snapshot for this exact document
    * (ADR-033) — typically `application.foldStateStore.get(pageId)`,
    * retrieved right before this view is constructed. Validated with the
@@ -230,7 +215,6 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
     onBlur,
     canEdit,
     restoreHistory,
-    restoreScrollEffect,
     restoreFoldJSON,
     readOnly = false,
     enableFolding = !readOnly,
@@ -441,13 +425,6 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
   const view = new EditorView({
     state,
     parent,
-    // Gated on `restoredState` (not merely on `restoreScrollEffect` being
-    // present) — a scroll target captured against a document that turned
-    // out to be stale (docTextMatches failed above) has nothing valid to
-    // scroll to; restoring it anyway would be exactly the kind of
-    // partial/best-effort restore this whole mechanism is designed to
-    // avoid (see `restoreScrollEffect`'s own doc comment).
-    scrollTo: restoredState ? restoreScrollEffect : undefined,
     // The one place every transaction passes through before it is applied — including undo and redo, which
     // CodeMirror's history creates with `filter: false` and so never reach a transaction filter. A refused
     // edit is dropped whole, so no state (document, history, selection) has to be repaired afterwards.
@@ -511,13 +488,7 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
  * every call — caught by this module's own regression tests, not by
  * inspection).
  *
- * Exported (not module-private) so `MarkdownEditor.tsx` can apply the
- * exact same staleness check to its own DOM-level scroll-position
- * restoration (`editorHistoryCache.ts`'s `domScrollTop`) — a session's
- * scroll position is exactly as untrustworthy to restore as its history
- * is when the underlying document has changed externally, and duplicating
- * this one-line comparison there instead of importing it would risk the
- * two checks silently drifting apart.
+ * Exported for MarkdownEditor's existing focus admission check.
  */
 export function docTextMatches(serialized: unknown, doc: string): boolean {
   const json = serialized as { doc?: unknown } | null | undefined;
