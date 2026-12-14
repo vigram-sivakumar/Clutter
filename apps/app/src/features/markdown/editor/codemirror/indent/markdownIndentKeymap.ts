@@ -1,6 +1,7 @@
 import {
   EditorState,
   Prec,
+  countColumn,
   type Transaction,
   type ChangeDesc,
   type ChangeSet,
@@ -23,7 +24,7 @@ import { blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBou
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { matchesIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
-import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt } from '../blockOwnership/listMarkerSource';
+import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
@@ -31,8 +32,9 @@ import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
  * the canonical four-space unit and five-level ceiling. Both directions
  * use the same structural admission and final transaction proof. Tab
  * requires a valid destination; dedent can expose literal code syntax.
- * Existing editable blanks, code bodies and the wide-marker exception
- * remain available. Reserved separators are never indentation targets.
+ * Existing editable blanks and code bodies remain available. A wide
+ * ordered parent may require skipping a non-list intermediate level.
+ * Reserved separators are never indentation targets.
  */
 
 const MAX_INDENT_LEVELS = 5;
@@ -116,8 +118,7 @@ function hasParagraphDestination(owner: SyntaxNode, line: Line): boolean {
 }
 
 /** Compare a real list marker through the existing source classifier,
- * including task identity. The historical intermediate Tab exception is
- * deliberately kept in admission until its contract decision is resolved. */
+ * including task identity. Every committed indentation retains it. */
 function listIdentity(state: EditorState, markerFrom: number) {
   const item = listItemAtMarker(state, markerFrom);
   const marker = item && listItemMarker(item);
@@ -189,10 +190,9 @@ function admitsTarget(target: IndentationTarget, next: EditorState, mapping: Cha
         target.list.kind === identity.kind && target.list.task === identity.task &&
         target.list.source === identity.source;
     }
-    // Retain the existing intermediate Tab allowance for a list that
-    // can nest but has not yet reached its marker's content column.
-    return !automatic && direction === 1 && target.nestable && context.kind !== 'code' &&
-      line.text.slice(target.edit.insert.length) === target.line.text.slice(target.edit.to - target.line.from);
+    // Never commit a transient paragraph or literal code in place
+    // of a list marker. The proposal owner may try the next valid level.
+    return false;
   }
   if (line.text.slice(target.edit.insert.length) !== target.line.text.slice(target.edit.to - target.line.from)) return false;
   const after = indentationOwner(next, line);
@@ -208,6 +208,52 @@ function admitsTarget(target: IndentationTarget, next: EditorState, mapping: Cha
     return preservesPairedOwner(target.owner.node, after.node, mapping);
   }
   return true;
+}
+
+/** Actual enclosing ordered item, not an inferred marker-like line.
+ * A skipped level must lie strictly between its marker and its content
+ * column. This uses the same parsed separator and four-column Markdown
+ * tab stops as listLineOwnership. */
+function wideOrderedParentGap(state: EditorState, markerFrom: number, skipped: number): boolean {
+  const item = listItemAtMarker(state, markerFrom);
+  const parent = item?.parent?.parent;
+  if (parent?.name !== 'ListItem') return false;
+  const marker = listItemMarker(parent);
+  const separator = marker && separatorRangeAfter(state, marker);
+  if (!marker || !separator || classifyMarkerNode(marker, state) !== 'ordered') return false;
+  const line = state.doc.lineAt(marker.from);
+  const markerColumn = countColumn(state.sliceDoc(line.from, marker.from), 4);
+  const contentColumn = countColumn(state.sliceDoc(line.from, separator.to), 4);
+  return contentColumn - markerColumn > INDENT_STEP_SPACES &&
+    skipped > markerColumn && skipped < contentColumn;
+}
+
+/** Keep normal steps unchanged. Only a real list marker facing a wide
+ * ordered-parent gap may skip invalid levels. Try the same mounted
+ * grammar and admission on the entire current batch; the command's
+ * existing final source/numbering proof still gates dispatch. No
+ * provenance, inferred list markers or committed intermediate source. */
+function nextValidWideListStep(state: EditorState, targets: readonly IndentationTarget[],
+  target: IndentationTarget, direction: 1 | -1): IndentationTarget | null {
+  if (target.context.kind !== 'list' || !target.list ||
+      !/^ *$/.test(state.sliceDoc(target.edit.from, target.edit.to)) ||
+      (direction === 1 && !target.nestable)) return null;
+  const skipped = target.edit.insert.length;
+  if (direction === -1 && !wideOrderedParentGap(state, target.context.markerFrom, skipped)) return null;
+  for (let size = skipped + direction * INDENT_STEP_SPACES;
+       size >= 0 && (direction === -1 || size <= MAX_INDENT_SPACES);
+       size += direction * INDENT_STEP_SPACES) {
+    const candidate = { ...target, edit: { ...target.edit, insert: ' '.repeat(size) } };
+    const changes = state.changes(targets.map(other => other === target ? candidate.edit : other.edit));
+    const proof = createMarkdownProofState(state, changes);
+    if (!proof || !sourceBoundaryRoles(proof)) return null;
+    if (!admitsTarget(candidate, proof, changes, direction)) continue;
+    const context = resolveLineIndentContext(proof, mappedIndentLine(proof, changes, target.line));
+    if (context.kind !== 'list') continue;
+    if (direction === 1 && !wideOrderedParentGap(proof, context.markerFrom, skipped)) continue;
+    return candidate;
+  }
+  return null;
 }
 
 /** Reuse the mounted grammar and the same predicate for indent/dedent.
@@ -226,16 +272,26 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
       resolveLineIndentContext(provisional, mappedIndentLine(provisional, changes, target.line)).kind;
     const stuck = direction === 1 ? refusedTargets.filter(target =>
       target.context.kind === 'list' && !target.nestable && contextOf(target) !== 'list') : [];
-    const invalid = stuck.length ? stuck : refusedTargets.filter(target =>
-      !(direction === 1 && target.context.kind === 'list' && target.nestable && contextOf(target) === 'code'));
-    if (invalid.length) {
-      const refused = Math.min(...invalid.map(target => target.edit.from));
-      kept = kept.filter(target => target.edit.from !== refused);
+    const invalid = stuck.length ? stuck : refusedTargets;
+    const refused = invalid.reduce((first, target) => target.edit.from < first.edit.from ? target : first);
+    // Retry only the original single-step proposal. A previously
+    // advanced candidate is never advanced again after another line's
+    // change invalidates it; the normal refusal path handles that case.
+    const initial = targets.find(target => target.line.from === refused.line.from);
+    const advanced = initial === refused ? nextValidWideListStep(state, kept, refused, direction) : null;
+    if (advanced) {
+      kept = kept.map(target => target === refused ? advanced : target);
       continue;
     }
-    const refused = new Set(refusedTargets);
-    const admitted = kept.filter(target => !refused.has(target));
-    kept = admitted;
+    // Keep the existing group refusal for code conversions where
+    // removing an earlier valid list target could not rescue the batch.
+    if (!stuck.length && invalid.every(target => direction === 1 && target.context.kind === 'list' &&
+        target.nestable && contextOf(target) === 'code')) {
+      const rejected = new Set(invalid);
+      kept = kept.filter(target => !rejected.has(target));
+    } else {
+      kept = kept.filter(target => target !== refused);
+    }
   }
   return kept;
 }

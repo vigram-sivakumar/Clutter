@@ -174,7 +174,6 @@ describe('markdownIndentKeymap', () => {
       ['bullet +', '+ item'],
       ['ordered 1-digit', '1. item'],
       ['ordered 2-digit', '10. item'],
-      ['ordered 3-digit', '100. item'],
       ['task unchecked', '- [ ] item'],
       ['task checked', '- [x] item'],
     ])('%s: Tab progression 0,4,8,12,16,20, then plateaus at the 5-level ceiling', (_label, doc) => {
@@ -1090,55 +1089,69 @@ describe('markdownIndentKeymap', () => {
       });
     });
 
-    describe('wide markers (99999.) never influence indentation amount, and are handled correctly when nesting is actually reached', () => {
-      it('Tab always adds exactly 4 spaces regardless of marker width', () => {
+    describe('wide ordered markers skip only invalid intermediate levels', () => {
+      it('skips a four-space gap in one atomic Tab and retains a real ordered marker', () => {
         const doc = '99999. A\n2. B';
         const view = mountView(doc, doc.indexOf('2. B'));
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
         expect(tab(view)).toBe(true);
-        // Exactly +4 -- never anything derived from "99999."'s own width.
-        expect(view.state.doc.toString()).toBe('99999. A\n    2. B');
+        expect(view.state.doc.toString()).toBe('99999. A\n        1. B');
+        expect(listNestingDepths(view)).toEqual([0, 1]);
+        const after = view.state.selection;
+        expect(pressUndo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(pressRedo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('99999. A\n        1. B');
+        expect(view.state.selection.eq(after)).toBe(true);
       });
 
-      it('joining a "99999."-owned list once enough presses reach its real content column', () => {
+      it('joins the existing destination and closes the actual source-side numbering gap', () => {
         const doc = '99999. A\n        1. Existing\n2. B\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
-        for (let i = 0; i < 2; i++) {
-          expect(tab(view)).toBe(true);
-        }
-        expect(view.state.doc.toString()).toBe('99999. A\n        1. Existing\n        2. B\n3. C');
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('99999. A\n        1. Existing\n        2. B\n2. C');
+        expect(listNestingDepths(view)).toEqual([0, 1, 1, 0]);
       });
 
-      /**
-       * Known, accepted limitation (not a bug — matches this codebase's
-       * existing posture toward the already-documented Rule #5 gap,
-       * docs/editor/list-item-contract.md §14.9/§16.2): a *very* wide
-       * marker's nesting window can sit far enough past the flat 2-space
-       * step that an intermediate press lands in neither the sibling nor
-       * the nesting zone, and the touched line is briefly not recognized
-       * as a `ListItem` at all (absorbed as plain paragraph continuation
-       * text). The normalizer correctly does nothing on that press — it
-       * never corrupts anything — but a later press that finally reaches
-       * real nesting has no way to retroactively fix what an earlier
-       * press's own gap gave up on, since each press's own before/after
-       * comparison is local to that one press. Documented, not fixed: the
-       * alternative (tracking membership across a whole press sequence)
-       * is a materially bigger mechanism this decision explicitly rejects
-       * ("no parent/child-aware... logic").
-       */
-      it('sequential real keypresses through the gap: the source list is left unrenumbered once nesting is finally reached (documented limitation)', () => {
+      it('can leave a wide ordered parent without stopping in its invalid gap', () => {
+        const doc = '99999. A\n        1. B';
+        const view = mountView(doc, doc.indexOf('1. B'));
+        expect(shiftTab(view)).toBe(true);
+        expect(lastLine(view)).toMatch(/^\d+\. B$/);
+        expect(listNestingDepths(view)).toEqual([0, 0]);
+      });
+
+      it('continues through valid levels to the unchanged ceiling with a three-digit parent', () => {
+        const doc = '100. a\n        1. b\n            1. c\n                1. d\n101. item';
+        const view = mountView(doc, doc.indexOf('101. item'));
+        const seen = [0];
+        for (let i = 0; i < 6; i++) {
+          expect(tab(view)).toBe(true);
+          seen.push(/^ */.exec(lastLine(view))![0].length);
+          expect(listNestingDepths(view)).toHaveLength(5);
+        }
+        expect(seen).toEqual([0, 8, 12, 16, 20, 20, 20]);
+      });
+
+      it('does not invent a list destination for literal marker-looking prose', () => {
+        const doc = 'Parent\n    2. B';
+        const view = mountView(doc, doc.length);
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('Parent\n        2. B');
+        expect(listNestingDepths(view)).toEqual([]);
+      });
+
+      it('keeps each marker parsed throughout repeated Tab on an ordinary ordered list', () => {
         const doc = '1. A\n2. B\n    8. Eight\n    9. NineOwner\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
         for (let i = 0; i < 4; i++) {
           tab(view);
+          expect(listNestingDepths(view)).toHaveLength(5);
         }
-        // B does successfully join the nested list once 8 spaces is
-        // reached (content column 7 for "99999."-scale markers is not in
-        // play here; this fixture's own gap is narrower and still
-        // reachable) -- the important assertion is that nothing is ever
-        // left corrupted, whichever way the numbering lands.
-        const result = view.state.doc.toString();
-        expect(result.includes('Eight')).toBe(true);
-        expect(result.includes('NineOwner')).toBe(true);
+        expect(view.state.doc.toString()).toContain('Eight');
+        expect(view.state.doc.toString()).toContain('NineOwner');
       });
     });
 

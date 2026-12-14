@@ -33,7 +33,7 @@ Blank roles are derived from the current parse and neighbour policy; they do not
 
 Automatic reindent (Mod-Alt-backslash) retains the native language-driven calculation, not a second four-space command. Its proposed whitespace must pass the same structural admission and final-source proof; it does not carry the explicit code-exposure or wide-marker permissions of Tab/Shift+Tab. The existing mixed-tab decision remains open; automatic rewrites involving a changed tab prefix are conservatively refused pending that decision.
 
-The canonical unit remains `INDENT_STEP_SPACES = 4` in `markdownIndentContext.ts`; CM6's derived indent unit uses the same authority. The Tab growth ceiling remains five levels (20 spaces); already deeper imported content does not shrink on Tab. Shift+Tab removes up to one step, with a zero floor and no growth ceiling. Operate on deduplicated physical source lines, not wrapped rows; preserve selection direction and main range. The current handling of imported literal tabs/mixed whitespace needs the explicit review in §10; do not claim column-correctness from character counting.
+The canonical unit remains `INDENT_STEP_SPACES = 4` in `markdownIndentContext.ts`; CM6's derived indent unit uses the same authority. The Tab growth ceiling remains five levels (20 spaces); already deeper imported content does not shrink on Tab. Shift+Tab normally removes up to one step, with a zero floor and no growth ceiling. The approved wide ordered-parent exception below can skip invalid intermediate levels in either direction. Operate on deduplicated physical source lines, not wrapped rows; preserve selection direction and main range. The current handling of imported literal tabs/mixed whitespace needs the explicit review in §10; do not claim column-correctness from character counting.
 
 | Permission | Tab | Shift+Tab |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ An allowed destination is proved by the actual active grammar and logical source
 
 Valid selected lines may move while refused lines stay in place **only** if the final combined result preserves all affected ownership. Do not independently modify hidden separators, partially consume protected source, or allow a rejected first line to corrupt selected descendants. Existing semantic selection's narrower permitted text/list owners, folds, atomic media, read-only and IME constraints remain authoritative. Do not expand rendered atomic selection into raw text indentation. Table Tab/Shift+Tab remains cell navigation; table cell source transport retains its own bounded editing contract.
 
-Ordered-list numbering is reconciled only for actual membership changes, through the existing renumbering owner in the same transaction; no additional numbering rule in the whitespace command. The existing wide-marker intermediate-step behaviour is a known exception awaiting explicit disposition (§10); do not silently generalise it to other blocks or silently remove it.
+Ordered-list numbering is reconciled only for actual membership changes, through the existing renumbering owner in the same transaction; no additional numbering rule in the whitespace command. **Wide ordered-marker amendment — owner-approved 2026-12-14:** retain four-space steps and the 20-space growth ceiling, but never commit a transient loss of a genuine list marker. If the normal step loses list identity, an explicit Tab/Shift+Tab may skip to the first valid subsequent level when the active grammar proves a wide ordered-parent content-column gap. No valid level means no-op. Preserve marker/task identity, unaffected source and descendants, membership-based numbering and one atomic history step. No inferred recovery of marker-like prose, automatic reindent permission or mixed-tab rewrite. Existing imported literal code remains governed by the explicit code contract. This supersedes the old temporary intermediate-state compatibility and its historical tests.
 
 ## 4. Permitted block transitions
 
@@ -142,7 +142,6 @@ Start by preserving the exact current baseline and gathering the regression evid
 
 ## 10. Open decisions and limits
 
-- Wide ordered marker intermediate indentation that temporarily loses parsed list identity conflicts with the desired universal safety invariant. Preserve existing compatibility until an alternative is proved and the owner approves its disposition; no silent exception expansion.
 - Imported literal tab/mixed-whitespace column arithmetic: determine canonical grammar/CM6 tab-stop semantics and expected round-trip with examples before changing representation. Preserve unedited source and existing literal code semantics; no bulk conversion.
 - Final admission design and performance budget: compare existing coordinator/filter composition and producer-side validation; avoid N repeated full parses for N selected lines. Establish measured behaviour and fail-safe response. Do not add a new persistent document model.
 - No universal multiline task or document Shift+Enter creation; deferred by owner. Existing hard-break compatibility and table-cell native line transport stay intact.
