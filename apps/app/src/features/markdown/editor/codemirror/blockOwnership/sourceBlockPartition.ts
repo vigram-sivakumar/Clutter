@@ -7,6 +7,8 @@ import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { ownedListSourceRange, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
+import { listItemAtMarker } from './listMarkerSource';
+import { lineOwnsListIndent } from '../list/listLineOwnership';
 
 /** Unknown syntax remains unsupported. An own-property check is
  * essential: parser names must not resolve inherited object members. */
@@ -305,6 +307,140 @@ export function adjacentNonStructuralLineEdge(state: EditorState, position: numb
     const line = state.doc.line(n);
     if (isStructuralSeparatorAt(state, line.from)) continue;
     return direction < 0 ? line.to : line.from;
+  }
+  return null;
+}
+
+/** A disposable source-scope relation over the canonical physical
+ * partition. Root ranges retain their exact existing object identity.
+ * Nested ranges may overlap ancestors, never independent siblings.
+ * Do not pass these overlapping ranges to blockIndexAt or raw coverage
+ * consumers. No selection state, DOM or mutation authority lives here.
+ */
+export interface SourceBlockScope {
+  readonly range: SemanticBlockRange;
+  readonly parent: SourceBlockScope | null;
+}
+
+const scopeCache = new WeakMap<readonly SemanticBlockRange[], readonly SourceBlockScope[] | null>();
+
+/** Preorder of selectable roots and independently addressable list
+ * marker lines. Same-line marker chains remain one logical target.
+ * Other nested constructs keep their current containing scope until
+ * their own source/operation admission is established. */
+export function sourceBlockScopes(state: EditorState): readonly SourceBlockScope[] | null {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return null;
+  if (scopeCache.has(roles.selectable)) return scopeCache.get(roles.selectable) ?? null;
+  const scopes: SourceBlockScope[] = [];
+  function appendChildren(item: SyntaxNode, parent: SourceBlockScope): boolean {
+    let previousEnd = state.doc.lineAt(item.from).to;
+    for (let container = item.firstChild; container; container = container.nextSibling) {
+      if (!isListContainerNode(container.name)) continue;
+      for (let child = container.firstChild; child; child = child.nextSibling) {
+        if (child.name !== 'ListItem') return false;
+        const line = state.doc.lineAt(child.from);
+        if (line.from === state.doc.lineAt(item.from).from) {
+          // The parsed same-line chain has no independent physical hit.
+          if (!appendChildren(child, parent)) return false;
+          continue;
+        }
+        if (line.from > parent.range.to) continue;
+        const physical = wholeLines(state, child, 'ListItem');
+        if (!physical || !lineOwnsListIndent(state, item, line)) return false;
+        const range: SemanticBlockRange = { ...ownedListSourceRange(state, child), kind: 'ListItem' };
+        if (range.from <= previousEnd || range.from <= parent.range.from ||
+            range.to > parent.range.to || range.to > physical.to || range.from >= range.to) return false;
+        const scope: SourceBlockScope = { range, parent };
+        scopes.push(scope);
+        if (!appendChildren(child, scope)) return false;
+        previousEnd = range.to;
+      }
+    }
+    return true;
+  }
+  for (const range of roles.selectable) {
+    const root: SourceBlockScope = { range, parent: null };
+    scopes.push(root);
+    if (range.kind !== 'ListItem') continue;
+    const line = state.doc.lineAt(range.from);
+    const item = listItemAtMarker(state, line.from + line.text.length - line.text.trimStart().length);
+    if (!item || !appendChildren(item, root)) {
+      scopeCache.set(roles.selectable, null);
+      return null;
+    }
+  }
+  // Prove laminar coverage, including siblings reached through collapsed
+  // same-line chains. Increasing hit starts alone cannot rule out overlap.
+  const active: SourceBlockScope[] = [];
+  for (let i = 0; i < scopes.length; i++) {
+    const scope = scopes[i]!;
+    while (active.length && active[active.length - 1]!.range.to < scope.range.from) active.pop();
+    if ((active[active.length - 1] ?? null) !== scope.parent ||
+        (scope.parent && scope.range.to > scope.parent.range.to) ||
+        (i > 0 && scopes[i - 1]!.range.from >= scope.range.from)) {
+      scopeCache.set(roles.selectable, null);
+      return null;
+    }
+    active.push(scope);
+  }
+  scopeCache.set(roles.selectable, scopes);
+  return scopes;
+}
+
+/** Deepest independently addressable source scope at the actual hit.
+ * A parent hit returns its complete owned range; a child hit never
+ * expands upward. Reserved root gaps have no target. */
+export function sourceScopeAt(state: EditorState, pos: number): SourceBlockScope | null {
+  const scopes = sourceBlockScopes(state);
+  if (!scopes || !Number.isInteger(pos) || pos < 0 || pos > state.doc.length) return null;
+  let lo = 0, hi = scopes.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (scopes[mid]!.range.from <= pos) lo = mid + 1;
+    else hi = mid;
+  }
+  let scope: SourceBlockScope | null = scopes[lo - 1] ?? null;
+  while (scope && scope.range.to < pos) scope = scope.parent;
+  return scope;
+}
+
+/** Prove that a native range consists of whole source units, with no
+ * unselected own source between them. Accept an ordered disjoint root
+ * partition or a preorder of laminar scopes from this source owner.
+ * Ancestor coverage subsumes descendants, so each occurrence is
+ * returned once. Ordinary nested blanks are not silently reserved.
+ */
+export function completeSourceMembers(state: EditorState, units: readonly SemanticBlockRange[],
+  from: number, to: number): readonly SemanticBlockRange[] | null {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > state.doc.length) return null;
+  let lo = 0, hi = units.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (units[mid]!.from < from) lo = mid + 1;
+    else hi = mid;
+  }
+  if (units[lo]?.from !== from) return null;
+  const result: SemanticBlockRange[] = [];
+  for (let i = lo; i < units.length;) {
+    const unit = units[i]!;
+    if (unit.to > to || (unit.from === unit.to && unit.kind !== 'BlankLine')) return null;
+    result.push(unit);
+    if (unit.to === to) return result;
+    // Skip only complete descendant coverage, not later siblings.
+    i++;
+    while (i < units.length && units[i]!.from <= unit.to) {
+      if (units[i]!.to > unit.to) return null;
+      i++;
+    }
+    const next = units[i];
+    if (!next || next.from > to) return null;
+    const last = state.doc.lineAt(unit.to);
+    const first = state.doc.lineAt(next.from);
+    if (last.to !== unit.to || first.from !== next.from || first.number <= last.number) return null;
+    for (let n = last.number + 1; n < first.number; n++) {
+      if (!isStructuralSeparatorAt(state, state.doc.line(n).from)) return null;
+    }
   }
   return null;
 }

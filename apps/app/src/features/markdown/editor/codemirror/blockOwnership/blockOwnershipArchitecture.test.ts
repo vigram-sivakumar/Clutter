@@ -17,6 +17,8 @@ describe('document block ownership layering', () => {
 
   it('keeps one partition and shared geometry for selection and spacing', () => {
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('blockOwnership/sourceBlockPartition');
+    expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('completeSourceMembers(state, blocks, range.from, range.to)');
+    expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange(state, child)');
     expect(code('../highlight/separatorScope.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../highlight/separatorScope.ts')).not.toContain('semanticBlockSelection');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).not.toContain('function buildSemanticBlocks');

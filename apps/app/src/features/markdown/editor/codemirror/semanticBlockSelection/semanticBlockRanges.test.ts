@@ -2,7 +2,7 @@ import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language'
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { isAtomicSourceBlockKind, isParsedRootBlockKind } from '../blockOwnership/sourceBlockPartition';
+import { completeSourceMembers, isAtomicSourceBlockKind, isParsedRootBlockKind, sourceBlockScopes, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
 import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
@@ -257,5 +257,63 @@ describe('logical selection across structural separators', () => {
       const selection = semanticBlockSpan(state, blank.from, blank.to)!;
       expect(selectedSemanticBlocks(state, selection)).toEqual([blank]);
     }
+  });
+});
+
+describe('derived source scopes and native range admission', () => {
+  const source = '- A\n    - B\n        - C\n    - D\n- E';
+  it('addresses an independent nested item without changing physical root coverage', () => {
+    const state = parsed(source);
+    const scopes = sourceBlockScopes(state)!;
+    expect(scopes.map(scope => state.doc.lineAt(scope.range.from).number)).toEqual([1, 2, 3, 4, 5]);
+    const [a, b, c, d, e] = scopes;
+    expect(a!.range).toBe(semanticBlocks(state)![0]);
+    expect(e!.range).toBe(semanticBlocks(state)![1]);
+    expect(b!.parent).toBe(a);
+    expect(c!.parent).toBe(b);
+    expect(d!.parent).toBe(a);
+    expect(e!.parent).toBeNull();
+    expect(sourceScopeAt(state, state.doc.line(2).to)).toBe(b);
+    expect(sourceScopeAt(state, state.doc.line(3).from)).toBe(c);
+    expect(state.sliceDoc(b!.range.from, b!.range.to)).toBe('    - B\n        - C');
+    expect(sourceBlockScopes(state.update({ selection: { anchor: 4 } }).state)).toBe(scopes);
+  });
+
+  it('proves native coverage of complete child roots and rejects partial parents', () => {
+    const state = parsed(source);
+    const [a, b, c, d, e] = sourceBlockScopes(state)!.map(scope => scope.range);
+    const units = sourceBlockScopes(state)!.map(scope => scope.range);
+    const child = EditorSelection.single(b!.to, b!.from);
+    expect(completeSourceMembers(state, units, child.main.from, child.main.to)).toEqual([b]);
+    expect(completeSourceMembers(state, units, c!.from, d!.to)).toEqual([c, d]);
+    expect(completeSourceMembers(state, units, a!.from, e!.to)).toEqual([a, e]);
+    expect(completeSourceMembers(state, units, a!.from, b!.to)).toBeNull();
+    expect(completeSourceMembers(state, units, b!.from + 1, b!.to)).toBeNull();
+    // The live selection lane is still deliberately root-only.
+    expect(selectedSemanticBlocks(state, child)).toBeNull();
+    expect(selectedSemanticBlocks(state, EditorSelection.single(a!.from, a!.to))).toEqual([a]);
+  });
+
+  it('keeps same-line marker chains as one hit and rejects unselected own source', () => {
+    const chain = parsed('- - A\n    - B\n- C');
+    const scopes = sourceBlockScopes(chain)!;
+    expect(scopes.map(scope => chain.doc.lineAt(scope.range.from).number)).toEqual([1, 2, 3]);
+    expect(scopes[1]!.parent).toBe(scopes[0]);
+    const state = parsed('- A\n    - B\n\n    Parent text\n\n    - C\n- D');
+    const units = sourceBlockScopes(state)!.map(scope => scope.range);
+    const b = sourceScopeAt(state, state.doc.line(2).from)!;
+    const c = sourceScopeAt(state, state.doc.line(6).from)!;
+    expect(sourceScopeAt(state, state.doc.line(4).from)?.range).toBe(units[0]);
+    expect(completeSourceMembers(state, units, b.range.from, c.range.to)).toBeNull();
+  });
+
+  it('does not admit reserved root separators or promote a lazy suffix into a child', () => {
+    const state = parsed('- A\n    - B\nDetached\n\n| A |\n| --- |\n| x |\n\nAfter');
+    const detached = sourceScopeAt(state, state.doc.line(3).from);
+    expect(detached?.range.kind).toBe('Paragraph');
+    expect(detached?.parent).toBeNull();
+    expect(sourceScopeAt(state, state.doc.line(4).from)).toBeNull();
+    expect(sourceScopeAt(state, state.doc.line(8).from)).toBeNull();
+    expect(sourceBlockScopes(EditorState.create({ doc: 'No grammar' }))).toBeNull();
   });
 });

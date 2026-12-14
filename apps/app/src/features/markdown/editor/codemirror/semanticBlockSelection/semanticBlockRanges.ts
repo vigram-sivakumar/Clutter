@@ -1,6 +1,6 @@
 import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
-import { blockIndexAt, isAtomicSourceBlockKind, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, completeSourceMembers, isAtomicSourceBlockKind, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 // Raw source consumers retain the canonical partition. Selection works
 // on the derived selectable members of that same partition.
@@ -43,12 +43,9 @@ export function selectedSemanticBlocks(state: EditorState, selection = state.sel
   const result: SemanticBlockRange[] = [];
   for (const range of selection.ranges) {
     if (intersectsSemanticFold(state, range.from, range.to)) return null;
-    const first = blockIndexAt(blocks, range.from);
-    const last = blockIndexAt(blocks, range.to);
-    if (first < 0 || last < first || blocks[first]!.from !== range.from ||
-        blocks[last]!.to !== range.to) return null;
-    if (range.empty && blocks[first]!.kind !== 'BlankLine') return null;
-    result.push(...blocks.slice(first, last + 1));
+    const members = completeSourceMembers(state, blocks, range.from, range.to);
+    if (!members) return null;
+    result.push(...members);
   }
   return result.length ? result : null;
 }
