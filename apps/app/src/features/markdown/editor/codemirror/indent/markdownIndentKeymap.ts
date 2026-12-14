@@ -1,7 +1,7 @@
 import {
-  EditorState,
   Prec,
-  type ChangeSpec,
+  type EditorState,
+  type ChangeDesc,
   type Extension,
   type Line,
   type StateCommand,
@@ -11,26 +11,30 @@ import { keymap } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
-import { markdownLanguageExtension } from '../markdownLanguage';
+import { createMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
-import { isParsedRootBlockKind } from '../blockOwnership/sourceBlockPartition';
+import { isParsedRootBlockKind, isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { classifyMarkerNode, hasTaskChild, listItemMarker, listMarkAt } from '../blockOwnership/listMarkerSource';
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
- * the canonical four-space unit and five-level ceiling. Tab admits only
- * edits preserving parsed block identity and a real indentation
- * destination. Existing code and blank lines remain indentable; the
- * wide-marker list exception is retained. Ordered renumbering follows
- * admitted edits in the same root transaction. Shift-Tab is unchanged.
+ * the canonical four-space unit and five-level ceiling. Both directions
+ * use the same structural admission and final transaction proof. Tab
+ * requires a valid destination; dedent can expose literal code syntax.
+ * Existing editable blanks, code bodies and the wide-marker exception
+ * remain available. Reserved separators are never indentation targets.
  */
 
 const MAX_INDENT_LEVELS = 5;
 const MAX_INDENT_SPACES = MAX_INDENT_LEVELS * INDENT_STEP_SPACES;
 
-function lineIndentChange(line: Line, direction: 1 | -1): ChangeSpec | null {
+type IndentEdit = { from: number; to: number; insert: string };
+
+function lineIndentChange(line: Line, direction: 1 | -1): IndentEdit | null {
   const leadingEnd = line.from + /^[ \t]*/.exec(line.text)![0].length;
   const current = leadingEnd - line.from;
   // `Math.max(current, …)` on growth: a line already past the ceiling
@@ -48,22 +52,20 @@ function lineIndentChange(line: Line, direction: 1 | -1): ChangeSpec | null {
   return { from: line.from, to: leadingEnd, insert: ' '.repeat(target) };
 }
 
-const NESTABLE_LIST_NAMES: ReadonlySet<string> = new Set(['BulletList', 'OrderedList', 'EmojiList']);
+function listItemAtMarker(state: EditorState, markerFrom: number): SyntaxNode | null {
+  const marker = listMarkAt(state, markerFrom);
+  return marker?.from === markerFrom ? marker.parent : null;
+}
 
 /** Whether a list item has an item to nest under: an earlier item in its list, or a list directly before its list. */
 function hasItemToNestUnder(state: EditorState, markerFrom: number): boolean {
-  let item: SyntaxNode | null = syntaxTree(state).resolveInner(markerFrom, 1);
-  while (item && item.name !== 'ListItem') {
-    item = item.parent;
-  }
-  if (!item) {
-    return true;
-  }
+  const item = listItemAtMarker(state, markerFrom);
+  if (!item) return false;
   if (item.prevSibling) {
     return true;
   }
   const before = item.parent?.prevSibling;
-  return !!before && NESTABLE_LIST_NAMES.has(before.name);
+  return !!before && isListContainerNode(before.name);
 }
 
 /** Canonical grammar names also identify nested constructs; the root
@@ -92,74 +94,145 @@ function hasParagraphDestination(owner: SyntaxNode, line: Line): boolean {
   return false;
 }
 
-function isFenceMarkerLine(state: EditorState, owner: SyntaxNode, line: Line): boolean {
-  return owner.getChildren('CodeMark').some(mark => state.doc.lineAt(mark.from).from === line.from);
+/** Compare a real list marker through the existing source classifier,
+ * including task identity. The historical intermediate Tab exception is
+ * deliberately kept in admission until its contract decision is resolved. */
+function listIdentity(state: EditorState, markerFrom: number) {
+  const item = listItemAtMarker(state, markerFrom);
+  const marker = item && listItemMarker(item);
+  const kind = marker && classifyMarkerNode(marker, state);
+  if (!item || !marker || !kind) return null;
+  // Ordered-list normalization may rewrite digits, but not the
+  // delimiter, checkbox, metadata or any other selected source bytes.
+  return { kind, task: hasTaskChild(item), source: state.sliceDoc(
+    kind === 'ordered' ? marker.to - 1 : marker.from, state.doc.lineAt(marker.from).to) };
 }
 
-/** Extend the existing provisional-parse list admission pass. Reparse
- * after refusing the earliest unsafe edit so the selected lines below
- * it can still nest. Retain wide ordered-marker intermediate presses.
- */
-function admitStructuralIndentation(state: EditorState, edits: ChangeSpec[]): ChangeSpec[] {
-  if (!edits.length || !ensureSyntaxTree(state, state.doc.length, 5000)) return [];
-  let kept = edits as { from: number; to: number; insert: string }[];
-  const nestable = new Map<number, boolean>();
-  const owners = new Map<number, ReturnType<typeof indentationOwner>>();
-  for (const edit of kept) {
-    const line = state.doc.lineAt(edit.from);
-    if (!line.text.trim()) continue;
-    const context = resolveLineIndentContext(state, line);
+type IndentationTarget = {
+  readonly edit: IndentEdit;
+  readonly line: Line;
+  readonly context: ReturnType<typeof resolveLineIndentContext>;
+  readonly owner: ReturnType<typeof indentationOwner>;
+  readonly list: ReturnType<typeof listIdentity>;
+  readonly nestable: boolean;
+};
+
+function indentationTarget(state: EditorState, edit: IndentEdit): IndentationTarget {
+  const line = state.doc.lineAt(edit.from);
+  const context = resolveLineIndentContext(state, line);
+  return {
+    edit, line, context,
+    owner: line.text.trim() ? indentationOwner(state, line) : null,
+    list: context.kind === 'list' ? listIdentity(state, context.markerFrom) : null,
+    nestable: context.kind === 'list' && hasItemToNestUnder(state, context.markerFrom),
+  };
+}
+
+/** Map the content end, not the line start: structural reconciliation
+ * may insert a reserved newline immediately before the edited line. */
+function mappedIndentLine(next: EditorState, mapping: ChangeDesc, line: Line): Line {
+  return next.doc.lineAt(mapping.mapPos(line.to, line.from === line.to ? 1 : -1));
+}
+
+/** Protect the entire delimiter pair, not just the selected line's
+ * boolean role. A dedented opener must not swallow following content;
+ * a dedented closer must not orphan its original fence. Setext headings
+ * likewise keep the full paired source span. */
+function preservesPairedOwner(before: SyntaxNode, after: SyntaxNode, mapping: ChangeDesc): boolean {
+  if (after.from !== mapping.mapPos(before.from, 1) || after.to !== mapping.mapPos(before.to, -1)) return false;
+  if (before.name !== 'FencedCode') return true;
+  const marks = before.getChildren('CodeMark'), nextMarks = after.getChildren('CodeMark');
+  return marks.length === nextMarks.length && marks.every((mark, i) =>
+    nextMarks[i]!.from === mapping.mapPos(mark.from, 1) &&
+    nextMarks[i]!.to === mapping.mapPos(mark.to, -1));
+}
+
+/** One admission predicate for both directions and both revisions.
+ * The root filters may adjust gaps/numbering, but must not undo the
+ * command's approved block identity or leading-whitespace intent. */
+function admitsTarget(target: IndentationTarget, next: EditorState, mapping: ChangeDesc, direction: 1 | -1): boolean {
+  const line = mappedIndentLine(next, mapping, target.line);
+  if (/^[ \t]*/.exec(line.text)![0] !== target.edit.insert ||
+      isStructuralSeparatorAt(next, line.from)) return false;
+  if (!target.line.text.trim()) return !line.text.trim();
+  const context = resolveLineIndentContext(next, line);
+  if (target.context.kind === 'list') {
     if (context.kind === 'list') {
-      nestable.set(edit.from, hasItemToNestUnder(state, context.markerFrom));
-    } else {
-      owners.set(edit.from, indentationOwner(state, line));
+      const identity = listIdentity(next, context.markerFrom);
+      return !!target.list && !!identity &&
+        target.list.kind === identity.kind && target.list.task === identity.task &&
+        target.list.source === identity.source;
     }
+    // Retain the existing intermediate Tab allowance for a list that
+    // can nest but has not yet reached its marker's content column.
+    return direction === 1 && target.nestable && context.kind !== 'code' &&
+      line.text.slice(target.edit.insert.length) === target.line.text.slice(target.edit.to - target.line.from);
   }
-  if (!nestable.size && !owners.size) return edits;
+  if (line.text.slice(target.edit.insert.length) !== target.line.text.slice(target.edit.to - target.line.from)) return false;
+  const after = indentationOwner(next, line);
+  if (!target.owner) return false;
+  if (direction === -1 && target.owner.kind === 'CodeBlock') {
+    // Dedent of existing literal code is the approved type-transition
+    // exception. The final proof still requires recognised source.
+    return !!after || (context.kind === 'list' && !!listIdentity(next, context.markerFrom));
+  }
+  if (!after || target.owner.kind !== after.kind) return false;
+  if (direction === 1 && after.kind === 'Paragraph' && !hasParagraphDestination(after.node, line)) return false;
+  if (after.kind === 'FencedCode' || after.kind.startsWith('SetextHeading')) {
+    return preservesPairedOwner(target.owner.node, after.node, mapping);
+  }
+  return true;
+}
 
+/** Reuse the mounted grammar and the same predicate for indent/dedent.
+ * Refusing the earliest invalid edit can allow later selected lines to
+ * nest under it. The bounded-performance redesign remains a separate
+ * open decision; no new parser or transaction filter. */
+function admitStructuralIndentation(state: EditorState, targets: IndentationTarget[], direction: 1 | -1): IndentationTarget[] {
+  let kept = targets;
   while (kept.length) {
-    const changeSet = state.changes(kept);
-    const provisional = EditorState.create({
-      doc: changeSet.apply(state.doc),
-      extensions: [markdownLanguageExtension()],
-    });
-    if (!ensureSyntaxTree(provisional, provisional.doc.length, 5000)) return [];
-    const mappedLine = (edit: { from: number }) =>
-      provisional.doc.lineAt(changeSet.mapPos(edit.from, -1));
-    const nextContext = (edit: { from: number }) =>
-      resolveLineIndentContext(provisional, mappedLine(edit));
-    const stopsBeingAListItem = (edit: { from: number }) =>
-      nestable.has(edit.from) && nextContext(edit).kind !== 'list';
-
-    const stuck = kept.filter(edit => stopsBeingAListItem(edit) && !nestable.get(edit.from));
-    let refused = stuck.length ? Math.min(...stuck.map(edit => edit.from)) : undefined;
-    if (refused === undefined) {
-      const invalid = kept.filter(edit => {
-        if (!owners.has(edit.from)) return false;
-        const before = owners.get(edit.from);
-        const line = mappedLine(edit);
-        const after = indentationOwner(provisional, line);
-        if (!before || !after || before.kind !== after.kind) return true;
-        if (before.kind === 'Paragraph') return !hasParagraphDestination(after.node, line);
-        if (before.kind === 'FencedCode') {
-          // Closing fence can become literal text while the outer
-          // FencedCode node survives. Preserve delimiter roles.
-          return isFenceMarkerLine(state, before.node, state.doc.lineAt(edit.from)) !==
-            isFenceMarkerLine(provisional, after.node, line);
-        }
-        return false;
-      });
-      if (invalid.length) refused = Math.min(...invalid.map(edit => edit.from));
-    }
-    if (refused !== undefined) {
-      kept = kept.filter(edit => edit.from !== refused);
+    const changes = state.changes(kept.map(target => target.edit));
+    const provisional = createMarkdownProofState(state, changes);
+    if (!provisional || !sourceBoundaryRoles(provisional)) return [];
+    const refusedTargets = kept.filter(target => !admitsTarget(target, provisional, changes, direction));
+    if (!refusedTargets.length) return kept;
+    const contextOf = (target: IndentationTarget) =>
+      resolveLineIndentContext(provisional, mappedIndentLine(provisional, changes, target.line)).kind;
+    const stuck = direction === 1 ? refusedTargets.filter(target =>
+      target.context.kind === 'list' && !target.nestable && contextOf(target) !== 'list') : [];
+    const invalid = stuck.length ? stuck : refusedTargets.filter(target =>
+      !(direction === 1 && target.context.kind === 'list' && target.nestable && contextOf(target) === 'code'));
+    if (invalid.length) {
+      const refused = Math.min(...invalid.map(target => target.edit.from));
+      kept = kept.filter(target => target.edit.from !== refused);
       continue;
     }
-    const next = kept.filter(edit => !(stopsBeingAListItem(edit) && nextContext(edit).kind === 'code'));
-    if (next.length === kept.length) return kept;
-    kept = next;
+    const refused = new Set(refusedTargets);
+    const admitted = kept.filter(target => !refused.has(target));
+    kept = admitted;
   }
   return kept;
+}
+
+/** The final filtered transaction, not the scratch tree, is admission.
+ * Keep every previously editable blank as a distinct surviving physical
+ * line. The shared gap planner may remove old reserved separators, never
+ * editable ones. This is a command proof, not another gap planner. */
+function preservesEditableBlanks(state: EditorState, next: EditorState, mapping: ChangeDesc,
+  targets: readonly IndentationTarget[]): boolean {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return false;
+  const edits = new Map(targets.map(target => [target.line.from, target.edit.insert]));
+  const seen = new Set<number>();
+  for (const unit of roles.editable) {
+    if (unit.kind !== 'BlankLine') continue;
+    const line = state.doc.lineAt(unit.from);
+    const mapped = mappedIndentLine(next, mapping, line);
+    if (seen.has(mapped.from) || isStructuralSeparatorAt(next, mapped.from) ||
+        mapped.text !== (edits.get(line.from) ?? line.text)) return false;
+    seen.add(mapped.from);
+  }
+  return true;
 }
 
 /**
@@ -176,8 +249,9 @@ function admitStructuralIndentation(state: EditorState, edits: ChangeSpec[]): Ch
  */
 function markdownIndentDirection(direction: 1 | -1): StateCommand {
   return ({ state, dispatch }) => {
+    if (state.readOnly || !ensureSyntaxTree(state, state.doc.length, 5000) || !sourceBoundaryRoles(state)) return true;
     const seenLines = new Set<number>();
-    const changes: ChangeSpec[] = [];
+    const changes: IndentEdit[] = [];
     const semantic = inSemanticBlockMode(state);
     const allowedKinds = ['Paragraph', 'ListItem'];
     const ranges = semantic ? (selectedSemanticBlocks(state) ?? []).filter(unit => allowedKinds.includes(unit.kind)) :
@@ -189,16 +263,17 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
         const line = state.doc.lineAt(pos);
         if (!seenLines.has(line.from)) {
           seenLines.add(line.from);
-          const change = lineIndentChange(line, direction);
-          if (change) {
-            changes.push(change);
+          if (!isStructuralSeparatorAt(state, line.from) && !intersectsSemanticFold(state, line.from, line.to)) {
+            const change = lineIndentChange(line, direction);
+            if (change) changes.push(change);
           }
         }
         pos = line.to + 1;
       }
     }
 
-    const edits = direction === 1 ? admitStructuralIndentation(state, changes) : changes;
+    const targets = admitStructuralIndentation(state, changes.map(edit => indentationTarget(state, edit)), direction);
+    const edits = targets.map(target => target.edit);
 
     if (edits.length) {
       // Phase C/D (docs/editor/list-item-contract.md §16.8, §20):
@@ -214,38 +289,22 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       // every other list-editing fix in this codebase.
       const normalizeEdits = planOrderedListNormalization(state, edits);
       const allChanges = normalizeEdits.length ? [...edits, ...normalizeEdits] : edits;
-      if (semantic) {
-        // Only same-kind canonical edits are admitted; list reparenting
-        // or unrelated renumbering cannot silently consume selection.
-        const tr = createSelectedTextBlockTransaction(state, allChanges,
-          direction === 1 ? 'input.indent.block' : 'delete.dedent.block', allowedKinds);
-        if (tr) dispatch(tr);
-        return true;
-      }
       const changeSet = state.changes(allChanges);
-      dispatch(
-        state.update({
-          changes: allChanges,
-          // Tab's changes are pure insertions of new leading whitespace.
-          // CM6's default selection mapping (`assoc = -1`, used whenever
-          // a transaction leaves `selection` unset) keeps a position that
-          // sits exactly at an insertion point *behind* the inserted
-          // text — so a caret at true content-start (no existing
-          // indentation before it) stayed put while the indentation was
-          // inserted in front of it. Mapping the selection forward
-          // through the same `changeSet` with `assoc = 1` instead keeps
-          // the caret attached to the content it was next to, matching
-          // the already-correct behavior at every other caret position.
-          // Shift-Tab's changes are replacements/deletions, not pure
-          // insertions at the caret, so its default mapping is already
-          // correct and is left untouched. Mapped through `changeSet`
-          // (the *combined* whitespace + normalization changes), not just
-          // the whitespace-only `changes` array, so the caret still lands
-          // correctly on the rare press whose own line got renumbered too.
-          selection: direction === 1 ? state.selection.map(changeSet, 1) : undefined,
-          userEvent: direction === 1 ? 'input.indent' : 'delete.dedent',
-        })
-      );
+      const tr = semantic
+        ? createSelectedTextBlockTransaction(state, allChanges,
+            direction === 1 ? 'input.indent.block' : 'delete.dedent.block', allowedKinds)
+        : state.update({
+            changes: changeSet,
+            // Tab keeps the caret attached to the text after insertion.
+            // Dedent retains native mapping through removed whitespace.
+            selection: direction === 1 ? state.selection.map(changeSet, 1) : undefined,
+            userEvent: direction === 1 ? 'input.indent' : 'delete.dedent',
+          });
+      if (!tr || !tr.docChanged ||
+          !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) || !sourceBoundaryRoles(tr.state) ||
+          !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
+          !preservesEditableBlanks(state, tr.state, tr.changes, targets)) return true;
+      dispatch(tr);
     }
 
     return true;

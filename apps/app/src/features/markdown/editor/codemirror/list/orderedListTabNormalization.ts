@@ -1,9 +1,9 @@
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
-import { EditorState, type ChangeDesc, type ChangeSet, type ChangeSpec } from '@codemirror/state';
+import { syntaxTree } from '@codemirror/language';
+import type { EditorState, ChangeDesc, ChangeSet, ChangeSpec } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
-import { markdownLanguageExtension } from '../markdownLanguage';
+import { createMarkdownProofState } from '../markdownLanguage';
 import {
   isRiskyRenumberRewrite,
   listItemLiteralNumber,
@@ -371,28 +371,10 @@ export function planMovedOrderedListNormalization(
 ): RenumberEdit[] {
   if (candidates.length === 0) return [];
 
-  // A throwaway `EditorState` built from *only* the Markdown grammar —
-  // deliberately not `state.update({changes: changes}).state`,
-  // which would carry `state`'s *full* extension config, including
-  // `orderedListStructuralNormalization()`'s own `transactionFilter`
-  // (2026-08-31) once that's registered alongside this module in the real
-  // editor: `EditorState.update()` runs registered filters exactly like
-  // `dispatch()` does (`resolveTransaction(state, specs, true)` —
-  // confirmed directly against the installed `@codemirror/state` source),
-  // so building this purely-for-reading provisional tree through the full
-  // state would recursively invoke that filter on a transaction this
-  // function never intends to dispatch, corrupting the positions this
-  // function computes next against `provisional`'s tree. This tree is
-  // only ever read (`listItemLiteralNumber`, `listItemWithMarkerAt`,
-  // `isRiskyRenumberRewrite`), never itself dispatched, so it only ever
-  // needs the same parser every other consumer of Markdown syntax in this
-  // codebase shares (`markdownLanguageExtension()`) — not history, not
-  // keymaps, not this or any other transaction-level extension.
-  const provisional = EditorState.create({
-    doc: changes.apply(state.doc),
-    extensions: [markdownLanguageExtension()],
-  });
-  ensureSyntaxTree(provisional, provisional.doc.length, 5000);
+  // The same mounted grammar-only proof as indentation. A scratch
+  // state never invokes this transaction-level normalizer recursively.
+  const provisional = createMarkdownProofState(state, changes);
+  if (!provisional) return [];
 
   const moved = findMovedItems(provisional, changes, candidates);
   if (moved.length === 0) {

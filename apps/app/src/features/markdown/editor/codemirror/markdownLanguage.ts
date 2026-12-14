@@ -1,4 +1,6 @@
 import { markdown } from '@codemirror/lang-markdown';
+import { ensureSyntaxTree, language } from '@codemirror/language';
+import { EditorState, type ChangeSet } from '@codemirror/state';
 
 import { fencedCodeLanguageDescriptions } from './fencedCode/fencedCodeLanguages';
 import { markdownGrammarFor, tableCellMarkdownGrammar } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
@@ -82,4 +84,14 @@ export function markdownLanguageExtension(options: { readonly emojiLists?: boole
  * parser, fenced language loader or Markdown block keymap. */
 export function tableCellMarkdownLanguageExtension() {
   return markdown({ extensions: tableCellMarkdownGrammar, addKeymap: false });
+}
+
+/** Grammar-only proof of a proposed root edit, using the mounted language
+ * (not a fresh preference read). No filters, history, selection or
+ * rendering extensions are installed in this disposable state. */
+export function createMarkdownProofState(state: EditorState, changes: ChangeSet): EditorState | null {
+  const active = state.facet(language);
+  if (!active) return null;
+  const proof = EditorState.create({ doc: changes.apply(state.doc), extensions: [active.extension] });
+  return ensureSyntaxTree(proof, proof.doc.length, 5000) ? proof : null;
 }

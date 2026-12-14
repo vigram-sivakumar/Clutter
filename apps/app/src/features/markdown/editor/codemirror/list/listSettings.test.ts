@@ -11,7 +11,7 @@ import { writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreferenc
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { deleteBulletMarkerSeparator } from '../enter/markdownListDeletionCommands';
-import { markdownIndentMore } from '../indent/markdownIndentKeymap';
+import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { listLineDecoration } from './listLineDecoration';
 import { listMarkerDecoration } from './listMarkerDecoration';
@@ -71,6 +71,25 @@ describe('Enable emoji lists — the grammar', () => {
     expect(found).not.toContain('EmojiListMark');
     expect(found).not.toContain('ListItem');
     expect(found.filter((n) => n === 'Paragraph')).toHaveLength(1);
+  });
+
+  it('indentation uses the mounted grammar even when the saved preference differs', () => {
+    writeEnableEmojiLists(true);
+    const doc = 'Parent\n🍒 Child';
+    const prose = mount(doc, false);
+    prose.dispatch({ selection: EditorSelection.cursor(doc.length) });
+    expect(markdownIndentMore({ state: prose.state, dispatch: tr => prose.dispatch(tr) })).toBe(true);
+    expect(prose.state.doc.toString()).toBe('Parent\n    🍒 Child');
+    expect(names(syntaxTree(prose.state))).not.toContain('ListItem');
+    expect(markdownIndentLess({ state: prose.state, dispatch: tr => prose.dispatch(tr) })).toBe(true);
+    expect(prose.state.doc.toString()).toBe(doc);
+    writeEnableEmojiLists(false);
+    const source = '🍒 Parent\n🍒 Child';
+    const list = mount(source, true);
+    list.dispatch({ selection: EditorSelection.cursor(source.length) });
+    expect(markdownIndentMore({ state: list.state, dispatch: tr => list.dispatch(tr) })).toBe(true);
+    expect(list.state.doc.toString()).toBe('🍒 Parent\n    🍒 Child');
+    expect(names(syntaxTree(list.state)).filter(n => n === 'ListItem')).toHaveLength(2);
   });
 
   it('an explicit option wins over the saved setting (an editor passes its own value)', () => {

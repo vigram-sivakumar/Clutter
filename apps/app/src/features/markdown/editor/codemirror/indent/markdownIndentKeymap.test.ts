@@ -587,6 +587,58 @@ describe('markdownIndentKeymap', () => {
   });
 
   describe('shared structural indentation admission', () => {
+    it('does not indent or dedent an existing reserved whitespace line', () => {
+      const doc = '> Quote\n    \nAfter';
+      const start = doc.indexOf('    ');
+      const view = mountViewWithSelection(doc, [[start, start + 4]]);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it('refuses an orphaned nested fence delimiter on Shift-Tab, preserving body and following block', () => {
+      const doc = '- Parent\n    ```\n    body\n    ```\n- After';
+      for (const caret of [doc.indexOf('```'), doc.lastIndexOf('```')]) {
+        const view = mountView(doc, caret);
+        const tree = syntaxTree(view.state).toString();
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(syntaxTree(view.state).toString()).toBe(tree);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(pressUndo(view)).toBe(false);
+      }
+    });
+
+    it('refuses a same-kind rewrite of selected content by a subsequent filter', () => {
+      const doc = 'Parent\nChild';
+      const view = mountView(doc, doc.length);
+      view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr =>
+        tr.isUserEvent('input.indent') ? [tr, { changes: { from: 11, to: 16, insert: 'Other' }, sequential: true }] : tr)]) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
+    it('refuses an intermediate-valid indent when a subsequent filter changes its actual block identity', () => {
+      const doc = 'Parent\nChild';
+      const view = mountView(doc, doc.length);
+      view.dispatch({ effects: StateEffect.appendConfig.of([history(), EditorState.transactionFilter.of(tr =>
+        tr.isUserEvent('input.indent') ? [tr, { changes: { from: 7, insert: '\n' }, sequential: true }] : tr)]) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressUndo(view)).toBe(false);
+    });
+
     it.each([
       'First paragraph', '# H1', '## H2', '### H3', '#### H4', '##### H5', '###### H6',
       'Setext\n======', 'Setext\n------', '> Quote', '>> Nested quote', '---', '***',

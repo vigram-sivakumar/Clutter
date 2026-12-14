@@ -698,6 +698,23 @@ describe('Backspace unformats one root quote line without lazy absorption', () =
 });
 
 describe('structural type transition through the real editor', () => {
+  it('preserves a reserved whitespace line when Tab spans the quote and following prose', () => {
+    const source = '> Quote\n \t\nParent\nChild';
+    const view = mount('|' + source + '|');
+    view.focus();
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe('> Quote\n \t\nParent\n    Child');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> Quote\n \t\nParent\n    Child');
+  });
+
   it.each(['>'])('protects Tab and removes/restores the quote separator for direct source conversion and dedent (%s)', marker => {
     const view = mount(marker + ' Quote|\n\nParagraph');
     view.focus();
