@@ -655,3 +655,7 @@ The third candidate passed preliminary checks but failed ten root history select
 ### Fifth verification candidate (2026-12-11)
 
 The fourth full portable gate failed one initial emoji-list rendering assertion; both previous root-history suites passed. Five subsequent focused invocations passed without runtime changes. See the [fourth regression investigation and fifth verification candidate](structural-block-boundaries.md#fourth-regression-investigation-and-fifth-verification-candidate-2026-12-11) for exact revisions, diagnostic evidence, outstanding gate and unresolved intermittent failure. No verified acceptance is implied.
+
+### 15 December 2026 — consolidated ownership and verification preparation
+
+See the [permanent structural implementation and evidence record](structural-block-boundaries.md#15-december-2026--consolidated-structural-ux-implementation-and-architecture-review) for the current candidate, dependency correction, retained compatibility adapters, deferred complex cases, historical test evidence and exact acceptance obligations. This does not replace the binding structure contract or certify the final dependency graph. The prior architecture phases are historical; no new syntax, main integration or release is authorised by this record.

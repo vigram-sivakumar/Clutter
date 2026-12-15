@@ -72,10 +72,10 @@ Every scrollable collection page follows the same scrolling structure:
 
 1. **`.page__content` is the one scroll container** (`app/layouts/page/Page.css`). Do not create a page-specific vertical scroll container without a documented architectural reason.
 2. Render through the standard `PageBody` / `collection__content` collection-body structure.
-3. **Every collection body that contains a scrollable list ends with the shared `<div className="collection__bottom-spacer" aria-hidden="true" />`** — exactly once, outside any empty/non-empty branch — and never ends directly after its last item.
-4. The spacer is structural, not decoration: it is the trailing scroll space that lets the last item scroll clear of the page's bottom fade (`.page__document::before`). Without it the scroll range ends flush at the last row, under the fade (this is how the Tasks page's last rows were hidden). Do not change its dimensions or behavior.
+3. Collection bodies contribute their intrinsic height (`height: auto`, `flex: 1 0 auto`). **Do not add a local `collection__bottom-spacer` or another vertical scrollport.**
+4. Trailing clearance is structural and owned once by the page: `Page.css` generates the in-flow `.page__content::after` tail, and `usePageScrollClearance` measures the real final body, excluding that tail. Preserve the shared 96px stop and the established scrollable collection clearance (`15vh + var(--space-64)`), so the last item clears the bottom fade. Never measure the generated clearance as content or duplicate it in a collection body. Changes to this contract require explicit approval.
 
-`app/layouts/page/body/collectionScrollContract.test.ts` enforces rules 1 and 3 against the source: any new `collection__content` body must be added there and carry the spacer.
+`app/layouts/page/body/collectionScrollContract.test.ts` checks the shared scroller, intrinsic body sizing, clearance and absence of local spacers. Add any new `collection__content` body to that inventory. The shared page clearance already existed on the accepted baseline; this rule supersedes the obsolete per-body spacer instruction, not the last-item clearance invariant.
 
 ## Markdown editor strikethrough — rendering contract (permanent)
 
