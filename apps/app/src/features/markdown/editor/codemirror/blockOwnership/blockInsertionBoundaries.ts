@@ -224,19 +224,25 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
 
-  // Filling a compact writing line with an explicit quote marker can
-  // continue the same parsed quote. Preserve that intent before treating
-  // the line as independent prose. An unmarked lazy continuation does
-  // not qualify: the old editable writing line still needs protection.
-  if (fills && !blanks.length && isQuoteNodeName(owner.kind) &&
-      quotePrefixOf(nextLine.text).count > 0) {
+  // An explicit independent interrupting block needs no quote gap.
+  // A marked continuation may also intentionally extend the same quote.
+  // Use the actual proposed parse, not the first typed character.
+  if (fills && !reserved && isQuoteNodeName(owner.kind)) {
     const proposed = state.update({ changes, filter: false }).state;
     if (ensureSyntaxTree(proposed, proposed.doc.length, 100)) {
       const from = changes.mapPos(owner.from, 1);
       const previousEnd = changes.mapPos(owner.to, -1);
-      const continuation = sourceBoundaryRoles(proposed)?.raw.find(unit =>
+      const actual = sourceBoundaryRoles(proposed)?.raw;
+      const retained = actual?.find(unit => unit.kind === owner.kind && unit.from === from && unit.to === previousEnd);
+      const following = actual?.find(unit => unit.from === nextLine.from && unit.to >= nextLine.to && unit.kind !== 'BlankLine');
+      if (retained && following &&
+          proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to) &&
+          structuralSeparatorSide(retained.kind, following.kind, false,
+            proposed.sliceDoc(following.from, following.to)) === null) return null;
+      const continuation = actual?.find(unit =>
         unit.kind === owner.kind && unit.from === from && unit.to >= nextLine.to);
-      if (continuation && proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to)) return null;
+      if (!blanks.length && quotePrefixOf(nextLine.text).count > 0 &&
+          continuation && proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to)) return null;
     }
   }
 

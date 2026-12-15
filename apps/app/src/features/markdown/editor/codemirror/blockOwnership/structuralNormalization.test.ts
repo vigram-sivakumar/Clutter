@@ -40,11 +40,11 @@ describe('shared structural normalization', () => {
     expect(sourceBoundaryRoles(after)!.structural.size).toBe(0);
   });
 
-  it.each(['>'])('separates quotes, tables and mixed embeds in one opening plan (%s)', marker => {
+  it.each(['>'])('separates tables and mixed embeds without adding an optional quote gap (%s)', marker => {
     const source = marker + ' Quote\n# Heading\n' + table + '\nBefore ![[Note]] After';
     const after = normalized(source);
-    expect(after.doc.toString()).toBe(marker + ' Quote\n\n# Heading\n\n' + table + '\n\nBefore\n![[Note]]\nAfter');
-    expect(sourceBoundaryRoles(after)!.structural.size).toBe(3);
+    expect(after.doc.toString()).toBe(marker + ' Quote\n# Heading\n\n' + table + '\n\nBefore\n![[Note]]\nAfter');
+    expect(sourceBoundaryRoles(after)!.structural.size).toBe(2);
   });
 
   it('preserves extra blanks, explicit multiline quotes and literal code', () => {
@@ -88,7 +88,7 @@ describe('shared structural normalization', () => {
   it('uses the same directional gap policy during an ordinary edit and paste', () => {
     const source = '> Quote\n# Heading';
     const old = parsed(source);
-    expect(old.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe('> Quote\n\n# Heading!');
+    expect(old.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe('> Quote\n# Heading!');
     const before = parsed('');
     expect(before.update({ changes: { from: 0, insert: '# Heading\n' + table + '\nParagraph' }, userEvent: 'input.paste' }).newDoc.toString()).toBe('# Heading\n\n' + table + '\n\nParagraph');
   });
@@ -118,14 +118,14 @@ describe('shared structural normalization', () => {
     expect(isStructuralSeparatorAt(provisional, provisional.doc.line(3).from)).toBe(true);
   });
 
-  it('normalizes a compact nested sibling gap without changing the actual list hierarchy', () => {
+  it('preserves a compact nested quote-to-heading boundary and actual hierarchy', () => {
     const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
     const before = parsed(source);
     const oldScopes = sourceBlockScopes(before);
     expect(oldScopes?.map(scope => scope.range.kind)).toEqual(['ListItem', 'Blockquote', 'ATXHeading1', 'ListItem']);
     const after = normalized(source);
-    expect(after.doc.toString()).toBe('- Parent\n    > Quote\n\n    # Heading\n- Outside');
-    expect(isStructuralSeparatorAt(after, after.doc.line(3).from)).toBe(true);
+    expect(after.doc.toString()).toBe(source);
+    expect(isStructuralSeparatorAt(after, after.doc.line(3).from)).toBe(false);
     expect(sourceBoundaryRoles(after)?.structural.size).toBe(0);
     const scopes = sourceBlockScopes(after)!;
     expect(scopes.map(scope => scope.range.kind)).toEqual(oldScopes!.map(scope => scope.range.kind));
@@ -134,7 +134,7 @@ describe('shared structural normalization', () => {
     expect(scopes[3]!.parent).toBeNull();
   });
 
-  it('admits root and nested gap repairs together while retaining the exact hierarchy', () => {
+  it('preserves both compact root and nested interrupting headings without gap repair', () => {
     const source = '> Root quote\n# Root heading\n- Parent\n    > Nested quote\n    # Nested heading\n- Outside';
     const before = parsed(source);
     expect(ensureSyntaxTree(before, before.doc.length, 1000)).not.toBeNull();
@@ -143,14 +143,14 @@ describe('shared structural normalization', () => {
       'Blockquote', 'ATXHeading1', 'ListItem', 'Blockquote', 'ATXHeading1', 'ListItem',
     ]);
     const after = normalized(source);
-    expect(after.doc.toString()).toBe('> Root quote\n\n# Root heading\n- Parent\n    > Nested quote\n\n    # Nested heading\n- Outside');
+    expect(after.doc.toString()).toBe(source);
     const actual = sourceBlockScopes(after)!;
     expect(actual.map(scope => scope.range.kind)).toEqual(original.map(scope => scope.range.kind));
     expect(actual.map(scope => scope.parent ? actual.indexOf(scope.parent) : -1)).toEqual(
       original.map(scope => scope.parent ? original.indexOf(scope.parent) : -1));
-    expect(sourceBoundaryRoles(after)!.structural.size).toBe(1);
-    expect(isStructuralSeparatorAt(after, after.doc.line(2).from)).toBe(true);
-    expect(isStructuralSeparatorAt(after, after.doc.line(6).from)).toBe(true);
+    expect(sourceBoundaryRoles(after)!.structural.size).toBe(0);
+    expect(isStructuralSeparatorAt(after, after.doc.line(2).from)).toBe(false);
+    expect(isStructuralSeparatorAt(after, after.doc.line(5).from)).toBe(false);
   });
 
   it('preserves existing nested extra blanks and leaves unrelated compact gaps alone on typing', () => {
@@ -165,12 +165,12 @@ describe('shared structural normalization', () => {
     expect(isStructuralSeparatorAt(repaired, repaired.doc.line(4).from)).toBe(false);
   });
 
-  it('uses the same nested boundary plan during typing beside an actual independent heading', () => {
+  it('does not add an optional nested quote gap during heading typing', () => {
     const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
     const before = parsed(source);
     const at = before.doc.line(3).to;
     const tr = before.update({ changes: { from: at, insert: '!' }, userEvent: 'input.type' });
-    expect(tr.newDoc.toString()).toBe('- Parent\n    > Quote\n\n    # Heading!\n- Outside');
+    expect(tr.newDoc.toString()).toBe('- Parent\n    > Quote\n    # Heading!\n- Outside');
   });
 
   it('does not rewrite an unrelated compact boundary during typing', () => {

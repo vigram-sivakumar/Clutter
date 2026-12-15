@@ -108,7 +108,8 @@ describe('directional structural separator requirements', () => {
     for (const before of neighbours) {
       for (const after of neighbours) {
         const expected = before === undefined || after === undefined ? null
-          : before === 'Table' || before === 'Blockquote' ? 'after'
+          : before === 'Table' || (before === 'Blockquote' &&
+            !after.startsWith('ATXHeading') && after !== 'FencedCode') ? 'after'
           : after === 'Table' || (after === 'CodeBlock' && ['Paragraph', 'Embed', 'Image'].includes(before)) ? 'before' : null;
         expect(structuralSeparatorSide(before, after)).toBe(expected);
       }
@@ -258,6 +259,22 @@ describe('terminal writing line role', () => {
 
 
 describe('editable quote structural boundaries', () => {
+  it.each(['# Heading', '## Heading', '###### Heading', '~~~\ncode\n~~~'])(
+    'leaves a blank before an independent interrupting block editable: %s', following => {
+      const source = '> Quote\n\n' + following;
+      const state = parsed(source);
+      expect(structuralLines(state)).toEqual([]);
+      expect(sourceBoundaryRoles(state)?.editable.map(unit => unit.kind)).toContain('BlankLine');
+      expect(planStructuralNormalization(state, null).empty).toBe(true);
+      const compact = parsed('> Quote\n' + following);
+      expect(planStructuralNormalization(compact, null).empty).toBe(true);
+    });
+  it.each(['# Heading', '## Heading'])('does not insert a gap when typing an independent heading on a writing line: %s', heading => {
+    const state = parsed('> Quote\n');
+    const changes = state.changes({ from: state.doc.length, insert: heading });
+    expect(planStructuralExitLineEdit(state, changes, changes.apply(state.doc))).toBeNull();
+  });
+
   it.each(['>'])('reserves only the trailing separator for %s, preserving source and intentional blanks', marker => {
     const quote = marker + ' quoted';
     const source = 'Before\n\n' + quote + '\n \t\n\nAfter';

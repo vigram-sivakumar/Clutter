@@ -1,8 +1,11 @@
 import { DIVIDER_NODE_NAMES } from '@core/vault/ingest/grammar/dividerLabelMatch';
-import { HEADING_NODE_NAMES } from '@core/vault/ingest/grammar/headingNodes';
+import { HEADING_NODE_NAMES, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 
 export type StructuralSeparatorSide = 'before' | 'after';
-type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, boolean> & {
+type StructuralSeparatorRequirement = Readonly<{
+  before: boolean;
+  /** Potential trailing requirement, evaluated against the actual following owner. */
+  after: boolean | ((following: string) => boolean);
   /** Some leading separators are required only after a particular source kind. */
   beforeFrom?: readonly string[];
   /** Some grammars require separation only for a particular source spelling. */
@@ -55,7 +58,9 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true, indentDestination: true } as const),
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
-  Blockquote: { ...lineRoot, separator: { before: false, after: true, beforeWritingLine: true },
+  Blockquote: { ...lineRoot, separator: { before: false,
+    after: following => !isAtxHeadingNode(following) && following !== 'FencedCode',
+    beforeWritingLine: true },
     textMerge: true, indentDestination: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,

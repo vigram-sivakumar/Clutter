@@ -661,7 +661,8 @@ describe('editable quote separation through the real root keymap', () => {
   ] as const)('joins a compatible simple marked block through the same boundary command: %s', (before, after, command) => {
     const view = mount(before);
     view.focus();
-    const editableGap = /^(?:[-+*] |\d+\. )/.test(before) && before.includes('\n\n');
+    const editableGap = (/^(?:[-+*] |\d+\. )/.test(before) && before.includes('\n\n')) ||
+      /^> [^\n]*\n\n\|?#{1,6} /.test(before);
     const compact = editableGap ? before.replace('\n\n', '\n') : before;
     if (editableGap) {
       command(view);

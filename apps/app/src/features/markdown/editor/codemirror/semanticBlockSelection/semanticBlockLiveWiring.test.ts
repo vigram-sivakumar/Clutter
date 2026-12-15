@@ -3743,8 +3743,8 @@ describe('incoming structural normalization with semantic selection', () => {
 
   // Still exercise an admitted real source-gap repair, independently of
   // the retired automatic list-prose split.
-  const source = 'Keep\n\n> Quote\n# Tail';
-  const normalized = 'Keep\n\n> Quote\n\n# Tail';
+  const source = 'Keep\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n# Tail';
+  const normalized = 'Keep\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n# Tail';
   const applyRepair = (view: EditorView) => view.dispatch({
     changes: planStructuralNormalization(view.state, null),
     userEvent: 'input.normalize.structure',
@@ -3817,7 +3817,7 @@ describe('incoming structural normalization with semantic selection', () => {
 
   it('refuses an optional repair inside a fold without changing source or history', () => {
     const view = mount(source);
-    const from = source.indexOf('Quote');
+    const from = source.indexOf('| 1 |');
     const to = source.indexOf('# Tail') + '# Tail'.length;
     view.dispatch({ effects: foldEffect.of({ from, to }) });
     expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
@@ -5266,13 +5266,13 @@ describe('nested reserved separators through the existing root owners', () => {
   });
 
   it.each(['Backspace', 'Delete'])('joins a compatible nested quote and heading through %s', key => {
-    const source = '- Parent\n    > Quote\n\n    # Heading\n- Outside';
+    const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
     const expected = '- Parent\n    > QuoteHeading\n- Outside';
     const view = mount(source);
     view.focus();
-    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
+    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(3).from;
     view.dispatch({ selection: { anchor: caret } });
-    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(false);
     expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
     expect(view.state.doc.toString()).toBe(expected);
     expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);

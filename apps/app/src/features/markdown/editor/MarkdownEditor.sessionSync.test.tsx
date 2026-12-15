@@ -313,6 +313,9 @@ describe('incoming source that has no proven repair', () => {
   const sources = [
     ['ambiguous list prose before a genuine descendant', '- Parent\nOutside\n    - Child\n        > Quote\n- Following'],
     ['valid lazy quote continuation', '> Quote\nOutside'],
+    ['compact quote and heading', '> Quote\n# Outside'],
+    ['compact quote and fenced code', '> Quote\n~~~\ncode\n~~~'],
+    ['editable blank before heading', '> Quote\n\n# Outside'],
     ['legacy redundant root prefix', '  # Heading'],
     ['literal indented code', '    # Literal'],
   ] as const;
@@ -361,11 +364,11 @@ describe('settled external source normalization', () => {
 
   it('does not apply an obsolete queued opening repair to a newer installed revision', async () => {
     const { session, view, onEdit } = mount('Before ![[Old]] After');
-    const latest = '> New quote\n# Outside';
+    const latest = '# Heading\n| A | B |\n| --- | --- |\n| 1 | 2 |';
     await act(async () => {
       session.publishInstalled(new DocumentTransaction(latest), 'disk-version-new');
     });
-    const expected = '> New quote\n\n# Outside';
+    const expected = '# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';
     expect(view.state.doc.toString()).toBe(expected);
     expect(session.currentRevision.markdown).toBe(expected);
     expect(session.savedRevision.markdown).toBe(latest);
@@ -379,8 +382,8 @@ describe('settled external source normalization', () => {
     const { session, view, onEdit } = mount('Keep\n\nOriginal');
     await act(async () => {});
     act(() => { expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true); });
-    const source = 'Keep\n\n> Quote\n# Outside';
-    const expected = 'Keep\n\n> Quote\n\n# Outside';
+    const source = 'Keep\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n# Outside';
+    const expected = 'Keep\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n# Outside';
     await act(async () => { session.publishInstalled(new DocumentTransaction(source), 'disk-version-selected'); });
     expect(view.state.doc.toString()).toBe(expected);
     expect(session.currentRevision.markdown).toBe(expected);

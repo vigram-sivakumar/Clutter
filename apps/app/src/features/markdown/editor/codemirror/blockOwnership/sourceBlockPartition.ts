@@ -230,8 +230,8 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
 export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined, side?: StructuralSeparatorSide): boolean {
   const requirement = blockDefinition(kind)?.separator;
   return requirement !== undefined && (side === undefined
-    ? requirement.before || requirement.after
-    : requirement[side]);
+    ? requirement.before || !!requirement.after
+    : !!requirement[side]);
 }
 
 /** Reserve one separator in an interior gap. The preceding block's after
@@ -247,7 +247,8 @@ export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefin
   if (beforeKind === undefined) return null;
   if (afterKind === undefined) return trailingWritingLine &&
     blockDefinition(beforeKind)?.separator?.beforeWritingLine ? 'after' : null;
-  if (requiresStructuralSeparator(beforeKind, 'after')) return 'after';
+  const after = blockDefinition(beforeKind)?.separator?.after;
+  if (typeof after === 'function' ? after(afterKind) : after) return 'after';
   const requirement = blockDefinition(afterKind)?.separator;
   return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
     (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))
