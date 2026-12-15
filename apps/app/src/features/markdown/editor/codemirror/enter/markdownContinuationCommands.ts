@@ -105,10 +105,15 @@ function hasAncestor(state: EditorState, pos: number, name: string): boolean {
 export const removeQuoteContinuationMarker: StateCommand = ({ state, dispatch }) => {
   const { main, ranges } = state.selection;
   if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
-  const exit = quoteExitLine(state, main.head);
+  const line = state.doc.lineAt(main.head);
+  const prefix = quotePrefixOf(line.text);
+  const from = line.from + /^[ \t]*/.exec(line.text)![0].length;
+  const end = line.from + prefix.end;
+  if (prefix.count !== 1 || (main.head !== from + 1 && main.head !== end &&
+      (main.head < end || line.text.slice(prefix.end).trim()))) return false;
+  const exit = quoteExitLine(state, Math.max(end, main.head));
   if (!exit) return false;
-  const from = exit.line.from + /^[ \t]*/.exec(exit.line.text)![0].length;
-  dispatch(state.update({ changes: { from, to: main.head },
+  dispatch(state.update({ changes: { from, to: Math.max(end, main.head) },
     selection: EditorSelection.cursor(from), scrollIntoView: true, userEvent: 'delete' }));
   return true;
 };

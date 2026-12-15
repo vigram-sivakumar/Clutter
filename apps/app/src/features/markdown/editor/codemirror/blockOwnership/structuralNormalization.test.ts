@@ -32,12 +32,12 @@ function normalized(doc: string) {
 }
 
 describe('shared structural normalization', () => {
-  it('repairs the reported legacy quote after an attachment', () => {
+  it('preserves valid imported lazy quote text after an attachment', () => {
     const source = '![[Attachments/Pasted image 2.png]]\n> This is here\nThis is para line here';
     const after = normalized(source);
-    expect(after.doc.toString()).toBe('![[Attachments/Pasted image 2.png]]\n> This is here\n\nThis is para line here');
-    expect(sourceBoundaryRoles(after)!.editable.map(unit => unit.kind)).toEqual(['Embed', 'Blockquote', 'Paragraph']);
-    expect(sourceBoundaryRoles(after)!.structural.size).toBe(1);
+    expect(after.doc.toString()).toBe(source);
+    expect(sourceBoundaryRoles(after)!.editable.map(unit => unit.kind)).toEqual(['Embed', 'Blockquote']);
+    expect(sourceBoundaryRoles(after)!.structural.size).toBe(0);
   });
 
   it.each(['>'])('separates quotes, tables and mixed embeds in one opening plan (%s)', marker => {
@@ -58,13 +58,13 @@ describe('shared structural normalization', () => {
     }
   });
 
-  it('applies the ordinary imported quote exit without erasing literal trailing spaces', () => {
+  it('preserves imported lazy quote continuation and literal trailing spaces', () => {
     const source = '> First  \nsecond';
     const after = normalized(source);
-    expect(after.doc.toString()).toBe('> First  \n\nsecond');
+    expect(after.doc.toString()).toBe(source);
     const roles = sourceBoundaryRoles(after)!;
-    expect(roles.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'Paragraph']);
-    expect(roles.structural.size).toBe(1);
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Blockquote']);
+    expect(roles.structural.size).toBe(0);
   });
 
   it('leaves document edges intact and fills a compact table boundary on both sides', () => {

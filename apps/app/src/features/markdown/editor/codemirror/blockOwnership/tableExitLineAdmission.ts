@@ -10,6 +10,7 @@ import { tableSelectionTransition } from '../table-engine/tableSelectionHistory'
 import { externalSync } from '../externalMarkdownSync';
 import { admitsNativeWhitespaceReduction, leadingWhitespaceReductions } from '../indent/markdownIndentAdmission';
 import { recordNativeReduction } from '../indent/nativeReductionCommit';
+import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHistoryIntent';
 
 /** Root-only text admission, ordered before the normalizers that read
  * the new parse. Cell transport, table commands, semantic operations
@@ -63,12 +64,12 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
 
   const plan = planStructuralExitLineEdit(old, tr.changes, tr.newDoc);
   if (!plan) {
-    // Empty quote Enter and native marker Backspace both request the
-    // same collapsed marker deletion. The grammar adapter proves the
-    // old owner; the structural planner owns the resulting gaps.
+    // Empty Enter, marker Backspace and exact selected marker deletion
+    // share the same source admission. The structural owner proves the
+    // old scope and resulting gaps.
     const quoteRepair = tr.isUserEvent('delete') && old.selection.ranges.length === 1 &&
-      old.selection.main.empty && tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
-      ? planQuoteLineExit(old, tr.changes, tr.state, old.selection.main.head) : undefined;
+      tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
+      ? planQuoteLineExit(old, tr.changes, tr.state) : undefined;
     const writingLineRepair = tr.isUserEvent('input') && !tr.isUserEvent('input.paste') &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
       ? planNewlyReservedCodeWritingLine(old, tr.changes, tr.state, tr.newSelection.main.head)
@@ -89,7 +90,7 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     });
     return folded ? [] : [tr, { changes: repair, selection: tr.newSelection.map(repair, 1),
       annotations: [
-        ...(quoteRepair === undefined ? [] : [isolateHistory.of('full')]),
+        ...(quoteRepair === undefined ? [] : [isolateHistory.of('full'), explicitRootCaretLanding.of(true)]),
         ...(nativeReduction ? [recordNativeReduction(tr, nativeReduction, repair)] : []),
       ], sequential: true }];
   }

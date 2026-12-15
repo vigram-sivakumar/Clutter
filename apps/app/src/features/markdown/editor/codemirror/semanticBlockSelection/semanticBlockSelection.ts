@@ -204,6 +204,9 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     const current = view.state;
     const blocks = semanticBlocks(current);
     const scope = sourceScopeAt(current, main.head);
+    // Deliberate marker removal is an exit, not an internal text join.
+    // The existing continuation command and structural filter own it.
+    if (quoteMarkerEdge) return false;
     if (scope && isQuoteNodeName(scope.range.kind)) {
       const join = planBoundaryMerge(current, scope.range, scope.range, direction);
       if (join !== undefined) {

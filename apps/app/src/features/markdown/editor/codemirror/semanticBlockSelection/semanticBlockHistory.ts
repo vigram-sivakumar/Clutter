@@ -6,7 +6,7 @@ import { repairRootTextCaret } from './rootCaretAdmission';
 import { isSafeDeletionCaret } from './semanticDeletionLanding';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
-import { semanticSelectionTransition, semanticHistoryProof, semanticReplayIntent, type SemanticHistoryTransition } from './semanticHistoryIntent';
+import { explicitRootCaretLanding, semanticSelectionTransition, semanticHistoryProof, semanticReplayIntent, type SemanticHistoryTransition } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
 
 /** CM6 stores the effects returned by invertedEffects for the opposite
@@ -71,7 +71,9 @@ export const semanticBlockHistory = [
     const boundaryDeletion = !before && !after &&
       (tr.isUserEvent('delete.boundary.merge') || tr.isUserEvent('delete.boundary.blank')) &&
       tr.startState.selection.ranges.length === 1 && tr.startState.selection.main.empty;
-    const rootCaret = (semanticDeletion || selectedQuoteContinuation || boundaryDeletion) &&
+    const structuralLanding = !before && !after && tr.annotation(explicitRootCaretLanding) === true &&
+      tr.startState.selection.ranges.length === 1;
+    const rootCaret = (semanticDeletion || selectedQuoteContinuation || boundaryDeletion || structuralLanding) &&
       tr.annotation(isolateHistory) === 'full' &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
       isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;

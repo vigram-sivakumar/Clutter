@@ -1,8 +1,16 @@
 import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import type { FoldRange } from '../fold/foldSemantics';
-import { StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
+import { Annotation, StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import { selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
 import { sourceAncestorMarkers, type SourceAncestorMarker } from '../blockOwnership/sourceBlockPartition';
+
+/** Transient assertion from an existing structural admission owner
+ * after proving a composed deletion and its mapped root caret. The
+ * final inversion owner alone captures a safe landing for replay;
+ * this annotation holds no position, revision or independent history.
+ * Keep the original native userEvent rather than trying to replace its
+ * first annotation in a sequential filter spec. */
+export const explicitRootCaretLanding = Annotation.define<true>();
 
 export interface SemanticHistoryMember {
   readonly from: number;

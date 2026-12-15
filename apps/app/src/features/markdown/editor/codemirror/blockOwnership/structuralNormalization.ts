@@ -5,7 +5,7 @@ import { blockDefinition, blockIndexAt, sourceBoundaryRoles, type SemanticBlockR
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { planEmbedBlockBoundaries } from '../embed/embedBlockBoundaries';
 import { externalSync } from '../externalMarkdownSync';
-import { planImportedQuoteExits, planListProseExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { planListProseExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
 
 /** Only an actually recognised, affected root may lose redundant
  * horizontal prefix bytes. The static capability is not permission
@@ -104,20 +104,17 @@ function planAffectedRootPrefixes(state: EditorState, changed: ChangeSet): Chang
   return cleanup;
 }
 
-/** One source normalization entry point. First resolve the approved
- * incoming-source interpretation of legacy quote exits; then isolate
- * eligible media; finally enforce the shared directional gap policy on
+/** One source normalization entry point. Preserve imported lazy quote
+ * source; reconcile explicit list exits and isolate eligible media,
+ * then enforce the shared directional gap policy on
  * the resulting canonical source. Scratch states are never dispatched.
  * A null changed range is explicit admitted incoming source, never raw sync/history.
  */
 export function planStructuralNormalization(state: EditorState, changed: ChangeSet | null, spaceExit?: number,
   options: { readonly affectedRootPrefixes?: boolean } = {}): ChangeSet {
   if (state.readOnly) return state.changes([]);
-  const quotes = changed === null ? planImportedQuoteExits(state) : state.changes([]);
-  const afterQuotes = quotes.empty ? state : state.update({ changes: quotes, filter: false }).state;
-  const listExits = planListProseExits(afterQuotes, changed === null ? null : changed.compose(quotes));
-  const exits = quotes.compose(listExits);
-  const afterExits = listExits.empty ? afterQuotes : afterQuotes.update({ changes: listExits, filter: false }).state;
+  const exits = planListProseExits(state, changed);
+  const afterExits = exits.empty ? state : state.update({ changes: exits, filter: false }).state;
   const media = planEmbedBlockBoundaries(afterExits, changed === null ? null : changed.compose(exits),
     spaceExit === undefined ? undefined : exits.mapPos(spaceExit, 1));
   const isolated = exits.compose(media);

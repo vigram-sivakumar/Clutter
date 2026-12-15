@@ -300,6 +300,8 @@ Following the sixth candidate evidence and the explicitly disclosed residual ris
 
 ## Quote-line Backspace unformatting — owner-approved UX, 11 December 2026
 
+The following is historical scope; the [owner-approved current symmetric quote prefix contract](markdown-structure-and-integrity.md#4-permitted-block-transitions) supersedes its exclusions for first-line and selected marker removal, nested simple quote scope and incoming lazy-quote exit inference.
+
 When a collapsed Backspace at the content start removes the sole explicit marker of a subsequent ordinary root quote line, that line becomes independent text (or an editable blank), never lazy continuation of the preceding quote. Earlier and later quote lines keep their exact source and ownership. The required separator before the detached line remains structural and hidden; an obsolete trailing separator is reconciled, without consuming intentional blanks. Enter, Shift+Enter and Backspace on an empty root continuation request the same marker-only removal; the structural admission and source split owner reconcile the old gap and the new writing destination together. Do not independently generate separators in keyboard commands. The operation uses a single isolated native edit/history event; Undo/Redo restore source and caret. Existing first-line marker deletion, nested list/quote and code editing, hard-break joins, selected raw source editing, imported lazy continuation and external sync remain separate contracts. A protected multiline join or an unproven split is refused rather than silently changing its structure. No broad grammar or rendering change is authorised. Implementation candidate and verification preparation are recorded below; no execution pass is claimed here.
 
 
