@@ -165,6 +165,30 @@ describe('semantic block selection production wiring', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('One\n\n\nThree');
   });
+  it.each(['delete', 'duplicate'] as const)('edits an independently selected nested native fold through the mounted command (%s)', operation => {
+    const fence = '    ~~~js\n    literal\n    ~~~';
+    const source = '- Parent\n\n' + fence + '\n\n    - Sibling\n- Outside';
+    const view = mount(source);
+    const opening = view.state.doc.line(3);
+    const fold = getFoldRange(view.state, opening);
+    expect(fold).not.toBeNull();
+    view.dispatch({ effects: foldEffect.of(fold!) });
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, opening.from, opening.from))).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([fence]);
+    expect(runSemanticBlockOperation(view, operation)).toBe(true);
+    const expected = view.state.doc.toString();
+    expect(expected.split(fence).length - 1).toBe(operation === 'duplicate' ? 2 : 0);
+    expect(expected.startsWith('- Parent\n')).toBe(true);
+    expect(expected.endsWith('    - Sibling\n- Outside')).toBe(true);
+    expect(foldedRanges(view.state).size).toBe(operation === 'duplicate' ? 2 : 0);
+    expect(inSemanticBlockMode(view.state)).toBe(operation === 'duplicate');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
   it.each(['delete', 'duplicate'] as const)('uses the live independent child selection for %s and native replay', operation => {
     const source = '- Parent\n    - Child\n        - Grandchild\n    - Sibling\n- Outside';
     const view = mount(source);

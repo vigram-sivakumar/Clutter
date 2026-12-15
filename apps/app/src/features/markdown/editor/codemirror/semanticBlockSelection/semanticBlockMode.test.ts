@@ -378,6 +378,77 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(foldedRanges(tr!.state).size).toBe(1);
   });
 
+  it.each(['delete', 'duplicate'] as const)('admits a complete nested collapsed fence for %s through the bounded command', operation => {
+    const fence = '    ~~~js\n    literal\n    ~~~';
+    const doc = '- Parent\n\n' + fence + '\n\n    - Sibling\n- Outside';
+    const state = folded(doc, [3]);
+    const opening = state.doc.line(3).from;
+    const selection = semanticBlockSpan(state, opening, opening)!;
+    expect(selection).not.toBeNull();
+    expect(selectedSemanticBlocks(state, selection)?.map(unit => state.sliceDoc(unit.from, unit.to))).toEqual([fence]);
+    const tr = command(state, operation, selection);
+    expect(tr).not.toBeNull();
+    expect(tr!.newDoc.line(1).text).toBe('- Parent');
+    expect(tr!.newDoc.toString().endsWith('    - Sibling\n- Outside')).toBe(true);
+    expect(tr!.newDoc.toString().split(fence).length - 1).toBe(operation === 'duplicate' ? 2 : 0);
+    expect(foldedRanges(tr!.state).size).toBe(operation === 'duplicate' ? 2 : 0);
+    expect(inSemanticBlockMode(tr!.state)).toBe(operation === 'duplicate');
+    if (operation === 'duplicate') {
+      const selected = selectedSemanticBlocks(tr!.state)!;
+      expect(selected.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual([fence]);
+      expect(selected[0]!.from).toBeGreaterThan(opening);
+    }
+    expect(undoDepth(tr!.state)).toBe(1);
+    expect(state.doc.toString()).toBe(doc);
+  });
+
+  it('preserves an unrelated eligible fold and refuses a hostile filtered nested edit', () => {
+    const fence = '    ~~~js\n    literal\n    ~~~';
+    const doc = '- Parent\n\n' + fence + '\n\n    - Sibling\n- Outside\n# Keep\nHidden\n# Next';
+    const state = folded(doc, [3, 9]);
+    const opening = state.doc.line(3).from;
+    const selection = semanticBlockSpan(state, opening, opening)!;
+    const tr = command(state, 'duplicate', selection);
+    expect(tr).not.toBeNull();
+    expect(foldedRanges(tr!.state).size).toBe(3);
+    const keep = tr!.state.doc.lineAt(tr!.newDoc.toString().indexOf('# Keep'));
+    const expected = getFoldRange(tr!.state, keep)!;
+    let actual = false;
+    foldedRanges(tr!.state).between(expected.from, expected.to, (from, to) => {
+      if (from === expected.from && to === expected.to) actual = true;
+    });
+    expect(actual).toBe(true);
+
+    // Append a filter that returns the intended source but changes
+    // the unrelated native fold in the same filtered transaction.
+    const hostile = state.update({ effects: StateEffect.appendConfig.of(EditorState.transactionFilter.of(edit => {
+      if (!edit.isUserEvent('input.semanticBlock.duplicate')) return edit;
+      const previous = getFoldRange(edit.startState, edit.startState.doc.line(9))!;
+      const mapped = { from: edit.changes.mapPos(previous.from, 1), to: edit.changes.mapPos(previous.to, -1) };
+      return [edit, { effects: unfoldEffect.of(mapped), sequential: true }];
+    })) }).state;
+    expect(command(hostile, 'duplicate', selection)).toBeNull();
+    expect(hostile.doc.toString()).toBe(doc);
+    expect(foldedRanges(hostile).size).toBe(2);
+    expect(undoDepth(hostile)).toBe(0);
+  });
+
+  it('duplicates a complete root parent with the native fold inside each exact nested occurrence', () => {
+    const fence = '    ~~~js\n    literal\n    ~~~';
+    const parent = '- Parent\n\n' + fence + '\n\n    - Child';
+    const state = folded(parent + '\n- Outside', [3]);
+    const selection = semanticBlockSpan(state, 0, 0)!;
+    expect(selectedSemanticBlocks(state, selection)?.map(unit => state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
+    const tr = command(state, 'duplicate', selection);
+    expect(tr?.newDoc.toString()).toBe(parent + '\n' + parent + '\n- Outside');
+    expect(foldedRanges(tr!.state).size).toBe(2);
+    expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
+    expect(undoDepth(tr!.state)).toBe(1);
+    const removed = command(state, 'delete', selection);
+    expect(removed?.newDoc.toString()).toBe('- Outside');
+    expect(foldedRanges(removed!.state).size).toBe(0);
+  });
+
   it('refuses a broad disjoint rewrite that would clear an intervening unselected fold', () => {
     const doc = '# Remove A\nA body\n# Keep\nHidden\n# Remove B\nB body\n# Next';
     const state = folded(doc, [1, 3, 5]);

@@ -81,10 +81,12 @@ export function selectionTouchesFold(state: EditorState, selection = state.selec
 }
 
 function admitsFoldCoverage(state: EditorState, from: number, to: number,
-  projection: SelectionProjection, wholeFolds: boolean): boolean {
+  wholeFolds: boolean): boolean {
   if (!wholeFolds) return !intersectsSemanticFold(state, from, to);
   return foldsTouching(state, from, to).every(fold => {
-    const members = semanticFoldMembers(state, fold, projection);
+    // Fold ownership is always the actual independent sibling scope.
+    // A root operation may own that scope through a selected ancestor.
+    const members = semanticFoldMembers(state, fold, 'hierarchical');
     return !!members && from <= members[0]!.from && to >= members[members.length - 1]!.to;
   });
 }
@@ -193,7 +195,7 @@ export function selectedSemanticBlocks(state: EditorState, selection = state.sel
   if (!blocks) return null;
   const result: SemanticBlockRange[] = [];
   for (const range of selection.ranges) {
-    if (!admitsFoldCoverage(state, range.from, range.to, projection, wholeFolds)) return null;
+    if (!admitsFoldCoverage(state, range.from, range.to, wholeFolds)) return null;
     const members = completeSourceMembers(state, blocks, range.from, range.to);
     if (!members) return null;
     result.push(...members);
@@ -247,8 +249,16 @@ export function selectionForBlocks(
     }
     const groups: (readonly SemanticBlockRange[])[] = [];
     for (const fold of touched.values()) {
-      const group = semanticFoldMembers(state, fold, projection);
+      const group = semanticFoldMembers(state, fold, 'hierarchical');
       if (!group) return null;
+      // Root-only reconstruction does not add independently addressable
+      // descendants to its occurrence list. An already requested root
+      // must cover the entire nested fold.
+      if (projection === 'root' && group.some(unit => !blocks.includes(unit))) {
+        if (!members.some(unit => unit.from <= group[0]!.from &&
+            group[group.length - 1]!.to <= unit.to)) return null;
+        continue;
+      }
       groups.push(group);
       for (const unit of group) requested.add(unit);
     }
@@ -283,7 +293,7 @@ export function selectionForBlocks(
     let end = start + 1;
     while (end < roots.length && sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)) end++;
     const first = roots[start]!, last = roots[end - 1]!;
-    if (!admitsFoldCoverage(state, first.from, last.to, projection, wholeFolds)) return null;
+    if (!admitsFoldCoverage(state, first.from, last.to, wholeFolds)) return null;
     if (mainRoot.from >= first.from && mainRoot.to <= last.to) main = ranges.length;
     ranges.push(mainRoot === first && first !== last
       ? EditorSelection.range(last.to, first.from)

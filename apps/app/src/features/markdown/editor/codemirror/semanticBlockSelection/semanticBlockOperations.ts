@@ -1,7 +1,7 @@
 import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
 import type { FoldRange } from '../fold/foldSemantics';
-import { EditorSelection, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
+import { EditorSelection, type ChangeDesc, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
@@ -134,6 +134,7 @@ export function planBoundaryBlankRemoval(
     return tr.docChanged && tr.newDoc.eq(plan.changes.apply(state.doc)) &&
       tr.newSelection.eq(selection) && !inSemanticBlockMode(tr.state) &&
       validImageUiRelocations(tr).length === plan.relocations.length &&
+      matchesNativeFolds(tr.state, plan.expectedFolds) &&
       isSafeDeletionCaret(tr.state, selection.main.head) ? tr : null;
   }
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
@@ -280,14 +281,13 @@ function planSelectedRegion(state: EditorState, operation: SemanticBlockOperatio
  * is not eligible as a surviving neighbour of a different region.
  * Root groups are bounded to selected runs; table/root structural-gap
  * cases still need their existing specialized boundary admission.
- * This is preparation for the live semantic command, not a second
- * selection mode or a dispatch route. */
+ * The existing live command and native boundary blank removal share
+ * this source planner; neither creates a second dispatch route. */
 export function planSelectedHierarchyEdit(state: EditorState, operation: SemanticBlockOperation,
   selection = state.selection) {
   if (state.readOnly) return null;
-  // Bounded duplication has not yet proved relocation of nested
-  // collapsed occurrences. Never fall back to a partial source edit.
-  const selected = selectedSemanticBlocks(state, selection, 'hierarchical', false);
+  const live = inSemanticBlockMode(state) && selection.eq(state.selection);
+  const selected = selectedSemanticBlocks(state, selection, 'hierarchical', live);
   const scopes = sourceBlockScopes(state);
   const roles = sourceBoundaryRoles(state);
   if (!selected?.length || !scopes || !roles) return null;
@@ -332,13 +332,15 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
   const desired = regions.flatMap(region => region.desired);
   if (desired.length !== batch.placements.length) return null;
   const copies = batch.placements.filter((_, i) => desired[i]!.copy);
-  // All edits, including digit-width growth, must remain outside
-  // protected folds. Do not introduce a separate fold history owner.
-  let folded = false;
-  batch.changes.iterChangedRanges((from, to) => {
-    if (intersectsSemanticFold(state, from, to)) folded = true;
-  });
-  if (folded) return null;
+  // The same planner also serves ordinary boundary blank removal.
+  // Only admitted live semantic intent may relocate native folds.
+  if (!live) {
+    let folded = false;
+    batch.changes.iterChangedRanges((from, to) => {
+      if (intersectsSemanticFold(state, from, to)) folded = true;
+    });
+    if (folded) return null;
+  }
   // Reuse the root landing/terminal owner against the already-numbered
   // source. Its only additional source change may be the reserved
   // writing line, never an independently selected occurrence.
@@ -351,6 +353,11 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
   if (!ensureSyntaxTree(preview, preview.doc.length, 100)) return null;
   const nextRoles = sourceBoundaryRoles(preview);
   if (!nextRoles) return null;
+  const expectedFolds = sequenceFoldRanges(state, preview, batch.originals,
+    batch.placements.map((place, i) => ({ ...place, copy: desired[i]!.copy })),
+    changes, operation, selection);
+  if (!expectedFolds || (!live && !matchesNativeFolds(preview, expectedFolds))) return null;
+  const foldEffects = nativeFoldEffects(preview, expectedFolds);
   const ranges: SelectionRange[] = [];
   let mainIndex = 0;
   if (operation === 'duplicate') {
@@ -386,7 +393,10 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
   const nextSelection = operation === 'delete' ? EditorSelection.single(landing!.caret)
     : EditorSelection.create(ranges, mainIndex);
   if (operation === 'duplicate') {
-    const actual = selectedSemanticBlocks(preview, nextSelection, 'hierarchical');
+    const checked = foldEffects.length ? preview.update({ selection: nextSelection,
+      effects: foldEffects, filter: false }).state : preview;
+    if (!matchesNativeFolds(checked, expectedFolds)) return null;
+    const actual = selectedSemanticBlocks(checked, nextSelection);
     if (!actual || actual.length !== copies.length || actual.some((unit, i) =>
       unit.from !== copies[i]!.from || unit.to !== copies[i]!.to || unit.kind !== copies[i]!.original.kind)) return null;
   } else if (!isSafeDeletionCaret(preview, nextSelection.main.head)) return null;
@@ -409,7 +419,7 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
       } });
     }
   });
-  return { ...batch, changes, copies, selection: nextSelection, relocations,
+  return { ...batch, changes, copies, selection: nextSelection, relocations, expectedFolds, foldEffects,
     annotations: boundedSequenceNumberingAnnotations(state, changes) };
 }
 
@@ -422,7 +432,7 @@ export function planSelectedHierarchyTransaction(state: EditorState, operation: 
   const selecting = operation === 'duplicate';
   const tr = state.update({
     changes: plan.changes, selection: plan.selection,
-    effects: [setSemanticBlockMode.of(selecting),
+    effects: [setSemanticBlockMode.of(selecting), ...plan.foldEffects,
       ...(plan.relocations.length ? [relocateImageUiState.of(plan.relocations)] : [])],
     annotations: [isolateHistory.of('full'), ...plan.annotations],
     userEvent: selecting ? 'input.semanticBlock.duplicate' : 'delete.semanticBlock',
@@ -431,7 +441,14 @@ export function planSelectedHierarchyTransaction(state: EditorState, operation: 
   if (!tr.docChanged || !tr.newDoc.eq(plan.changes.apply(state.doc)) ||
       !tr.newSelection.eq(plan.selection) || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
       inSemanticBlockMode(tr.state) !== selecting ||
+      !matchesNativeFolds(tr.state, plan.expectedFolds) ||
       validImageUiRelocations(tr).length !== plan.relocations.length) return null;
+  if (plan.expectedFolds.length) {
+    const proven = sequenceFoldRanges(state, tr.state, plan.originals,
+      plan.placements.map(place => ({ ...place, copy: plan.copies.includes(place) })),
+      tr.changes, operation, state.selection);
+    if (!proven || !matchesNativeFolds(tr.state, proven)) return null;
+  }
   if (!selecting) return isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr : null;
   const actual = selectedSemanticBlocks(tr.state, tr.newSelection, 'hierarchical');
   return actual?.length === plan.copies.length && actual.every((unit, i) =>
@@ -454,7 +471,7 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
   let valid = true;
   foldedRanges(old).between(0, old.doc.length, (from, to) => {
     if (!valid) return;
-    const members = semanticFoldMembers(old, { from, to }, projection);
+    const members = semanticFoldMembers(old, { from, to }, 'hierarchical');
     if (!members) { valid = false; return; }
     const start = members[0]!.from, end = members[members.length - 1]!.to;
     if (selection.ranges.some(range => range.from <= start && range.to >= end)) {
@@ -476,7 +493,7 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
     });
     if (touched) { valid = false; return; }
     const mapped = { from: tr.changes.mapPos(from, 1), to: tr.changes.mapPos(to, -1) };
-    const actual = semanticFoldMembers(next, mapped, projection);
+    const actual = semanticFoldMembers(next, mapped, 'hierarchical');
     if (!actual || actual.length !== members.length || actual.some((unit, i) => {
       const before = members[i]!;
       return unit.from !== tr.changes.mapPos(before.from, 1) ||
@@ -506,45 +523,77 @@ function matchesNativeFolds(state: EditorState, expected: readonly FoldRange[]):
     compareFoldRanges(fold, actual[i]!) === 0);
 }
 
-/** Derive exact original and copied fold destinations from the same
- * desired occurrence order used by the root sequence planner. Never
- * search for an equal-looking heading or code block. A changed
- * section extent, changed literal bytes (including numbering inside
- * a fold), partial copy or missing original is a refusal.
+/** Derive native fold destinations from already admitted occurrence
+ * placements, including folds inside a copied containing subtree.
+ * The same proof serves root and bounded sequences. No equal-text
+ * search or new presentation state: exact offsets, bytes, sibling
+ * membership and native eligibility must all agree. Numbering that
+ * changes a fold's relative extent or literal source is refused.
  */
-function duplicateFoldRanges(state: EditorState, next: EditorState,
-  desired: readonly { unit: SemanticBlockRange; copy: boolean }[],
-  actual: readonly SemanticBlockRange[], selection: EditorSelection): FoldRange[] | null {
+function sequenceFoldRanges(state: EditorState, next: EditorState,
+  originals: readonly SemanticBlockRange[],
+  placements: readonly { original: SemanticBlockRange; from: number; to: number; copy: boolean }[],
+  changes: ChangeDesc, operation: SemanticBlockOperation, selection: EditorSelection): FoldRange[] | null {
   const expected: FoldRange[] = [];
   for (const fold of nativeFoldRanges(state)) {
-    const members = semanticFoldMembers(state, fold);
+    const members = semanticFoldMembers(state, fold, 'hierarchical');
     if (!members) return null;
     const first = members[0]!, last = members[members.length - 1]!;
     const selected = selection.ranges.some(range => range.from <= first.from && range.to >= last.to);
-    const starts = desired.flatMap((record, i) => record.unit === first ? [i] : []);
-    if (starts.length !== (selected ? 2 : 1) ||
-        starts.filter(i => desired[i]!.copy).length !== Number(selected)) return null;
-    for (const index of starts) {
-      const copy = desired[index]!.copy;
-      const destinations = actual.slice(index, index + members.length);
-      if (destinations.length !== members.length || members.some((member, i) =>
-        desired[index + i]?.unit !== member || desired[index + i]?.copy !== copy ||
-        destinations[i]!.kind !== member.kind ||
-        next.sliceDoc(destinations[i]!.from, destinations[i]!.to) !== state.sliceDoc(member.from, member.to))) return null;
-      const opening = destinations[0]!, closing = destinations[destinations.length - 1]!;
-      const mapped = { from: opening.from + fold.from - first.from,
-        to: closing.to - (last.to - fold.to) };
-      // Also prove every interior separator byte and the actual native
-      // fold extent; identical individual members alone are insufficient.
-      if (next.sliceDoc(opening.from, closing.to) !== state.sliceDoc(first.from, last.to)) return null;
-      const proven = semanticFoldMembers(next, mapped);
-      if (!proven || proven.length !== destinations.length ||
-          proven.some((unit, i) => unit !== destinations[i])) return null;
+    const ownerOf = (unit: SemanticBlockRange) => originals.find(original =>
+      original.from <= unit.from && unit.to <= original.to);
+    const owners = members.map(ownerOf);
+    const prove = (shift: number) => {
+      const mapped = { from: fold.from + shift, to: fold.to + shift };
+      const actual = semanticFoldMembers(next, mapped, 'hierarchical');
+      if (!actual || actual.length !== members.length ||
+          actual.some((unit, i) => unit.kind !== members[i]!.kind ||
+            unit.from !== members[i]!.from + shift || unit.to !== members[i]!.to + shift) ||
+          next.sliceDoc(first.from + shift, last.to + shift) !== state.sliceDoc(first.from, last.to)) return false;
       expected.push(mapped);
+      return true;
+    };
+    if (owners.every(owner => !owner)) {
+      // Unaffected occurrences may move only through the actual source
+      // changes. Do not infer relocation for a partially rewritten fold.
+      let touched = false;
+      changes.iterChangedRanges((from, to) => {
+        if (from === to ? first.from < from && from < last.to :
+            from < last.to && to > first.from) touched = true;
+      });
+      const shift = changes.mapPos(first.from, 1) - first.from;
+      if (selected || touched || changes.mapPos(last.to, -1) !== last.to + shift || !prove(shift)) return null;
+      continue;
+    }
+    if (owners.some(owner => !owner)) return null;
+    const starts = placements.filter(place => place.original === owners[0]);
+    const wanted = selected ? (operation === 'duplicate' ? 2 : 0) : 1;
+    if (starts.length !== wanted || starts.filter(place => place.copy).length !==
+        Number(selected && operation === 'duplicate')) return null;
+    if (!wanted) {
+      // Every containing occurrence must have been removed, not just
+      // the opening owner. The sequence proof already admits the source.
+      if (owners.some(owner => placements.some(place => place.original === owner))) return null;
+      continue;
+    }
+    for (const start of starts) {
+      const shift = start.from - start.original.from;
+      if (members.some((unit, i) => !placements.some(place => place.original === owners[i] &&
+          place.copy === start.copy && place.from - place.original.from === shift &&
+          place.from <= unit.from + shift && unit.to + shift <= place.to)) || !prove(shift)) return null;
     }
   }
   expected.sort(compareFoldRanges);
   return expected.some((fold, i) => i > 0 && compareFoldRanges(fold, expected[i - 1]!) === 0) ? null : expected;
+}
+
+/** Reuse native fold effects for the exact proven final occurrences. */
+function nativeFoldEffects(state: EditorState, expected: readonly FoldRange[]): ReturnType<typeof foldEffect.of>[] {
+  const native = nativeFoldRanges(state);
+  return [
+    ...native.filter(range => !expected.some(fold => compareFoldRanges(range, fold) === 0)).map(range => unfoldEffect.of(range)),
+    ...expected.filter(fold => !native.some(range => compareFoldRanges(range, fold) === 0)).map(fold => foldEffect.of(fold)),
+  ];
 }
 
 /** Shared root logical sequence transaction. Table boundaries retain
@@ -619,20 +668,16 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   // Compute native effects on the existing disposable terminal preview.
   // The final filtered transaction must prove the exact same occurrence
   // coverage after any normalization or selection adjustment.
-  const foldEffects: ReturnType<typeof foldEffect.of>[] = [];
+  let foldEffects: ReturnType<typeof foldEffect.of>[] = [];
   if (wholeFolds && selecting) {
     const preview = terminal!.preview;
     const units = sourceBoundaryRoles(preview)?.editable;
     if (!units || !matchesBlockSequence(state, expected, preview, units)) return null;
-    const folds = duplicateFoldRanges(state, preview, desired, units, sourceSelection);
+    const folds = sequenceFoldRanges(state, preview, roles.editable, desired.map((record, i) => ({
+      original: record.unit, from: units[i]!.from, to: units[i]!.to, copy: record.copy,
+    })), finalChanges, operation, sourceSelection);
     if (!folds) return null;
-    const native = nativeFoldRanges(preview);
-    for (const range of native) {
-      if (!folds.some(fold => compareFoldRanges(range, fold) === 0)) foldEffects.push(unfoldEffect.of(range));
-    }
-    for (const fold of folds) {
-      if (!native.some(range => compareFoldRanges(range, fold) === 0)) foldEffects.push(foldEffect.of(fold));
-    }
+    foldEffects = nativeFoldEffects(preview, folds);
   }
   const tr = state.update({
     changes: finalChanges, selection,
@@ -653,7 +698,9 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   if (wholeFolds) {
     if (!tr.newSelection.eq(selection)) return null;
     if (selecting) {
-      const folds = duplicateFoldRanges(state, tr.state, desired, next.editable, sourceSelection);
+      const folds = sequenceFoldRanges(state, tr.state, roles.editable, desired.map((record, i) => ({
+        original: record.unit, from: next.editable[i]!.from, to: next.editable[i]!.to, copy: record.copy,
+      })), tr.changes, operation, sourceSelection);
       if (!folds || !matchesNativeFolds(tr.state, folds)) return null;
     } else if (!preservesFoldsAfterReplacement(tr, sourceSelection)) return null;
   }
@@ -688,8 +735,9 @@ export function planSemanticBlockOperation(
   const foldedSelection = selectionTouchesFold(state);
   let candidate: Transaction | null;
   if (selected.some(unit => !roots.includes(unit))) {
-    if (foldedSelection) return null;
-    candidate = planSelectedHierarchyTransaction(state, operation);
+    // Bounded transactions now independently prove all native fold
+    // destinations. Never fall through to root-only reconstruction.
+    return planSelectedHierarchyTransaction(state, operation);
   } else {
     const logical = planRootSequenceOperation(state, operation);
     candidate = logical !== undefined ? logical :
