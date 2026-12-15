@@ -1,5 +1,6 @@
 import { history, undoDepth, isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree } from '@codemirror/language';
+import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
+import { getFoldRange } from '../fold/foldSemantics';
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { ownedBlockMutation, selectionAfterOwnedBlockMutation, type OwnedBlockMutationIntent } from './ownedBlockMutation';
 import { resolveSelectionLifecycle, selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
@@ -10,7 +11,7 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks, planSemanticNavigation } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, planRootSequenceOperation, preservesFoldsAfterReplacement } from './semanticBlockOperations';
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
@@ -111,6 +112,86 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
   it('declines duplication of an unclosed fence that absorbs the proposed copy', () => {
     const active = select(parsed('```js\nconst a = 1'), 6);
     expect(planSemanticBlockOperation(active, 'duplicate')).toBeNull();
+  });
+});
+
+describe('whole-fold root deletion through the shared sequence transaction', () => {
+  function folded(doc: string, lines: readonly number[]) {
+    let state = EditorState.create({ doc, extensions: [markdownLanguageExtension({ emojiLists: true }),
+      EditorState.allowMultipleSelections.of(true), codeFolding(), history(), semanticBlockMode,
+      orderedListStructuralNormalization()] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    for (const line of lines) {
+      const fold = getFoldRange(state, state.doc.line(line));
+      expect(fold).not.toBeNull();
+      state = state.update({ effects: foldEffect.of(fold!) }).state;
+    }
+    return state;
+  }
+  it('removes a complete collapsed section while retaining an unrelated collapsed occurrence', () => {
+    const doc = '# Remove\nHidden\n# Keep\nRetained\n# Next\nVisible';
+    const state = folded(doc, [1, 3]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
+    const tr = planRootSequenceOperation(state, 'delete', selection, true);
+    expect(tr).not.toBeNull();
+    expect(tr?.newDoc.toString()).toBe('# Keep\nRetained\n# Next\nVisible');
+    expect(tr?.newSelection.main.empty).toBe(true);
+    expect(foldedRanges(tr!.state).size).toBe(1);
+    const kept = getFoldRange(tr!.state, tr!.state.doc.line(1))!;
+    let actual: { from: number; to: number } | null = null;
+    foldedRanges(tr!.state).between(0, tr!.state.doc.length, (from, to) => { actual = { from, to }; });
+    expect(actual).toEqual(kept);
+    expect(undoDepth(tr!.state)).toBe(1);
+    expect(inSemanticBlockMode(state)).toBe(false); // live admission unchanged
+  });
+
+  it('deletes a complete collapsed fence, not only its visible opening line', () => {
+    const doc = 'Before\n```js\nconst a = 1;\n```\nAfter';
+    const state = folded(doc, [2]);
+    const selection = semanticBlockSpan(state, state.doc.line(2).from, state.doc.line(2).from, 'root', true)!;
+    const tr = planRootSequenceOperation(state, 'delete', selection, true);
+    expect(tr?.newDoc.toString()).toBe('Before\nAfter');
+    expect(foldedRanges(tr!.state).size).toBe(0);
+    expect(undoDepth(tr!.state)).toBe(1);
+  });
+
+  it('refuses partial folded source and a proposed edit that silently unfolds an unselected section', () => {
+    const doc = '# Keep\nHidden\n# Remove\nRemove body\n# Next';
+    const state = folded(doc, [1, 3]);
+    const partial = EditorSelection.single(state.doc.line(3).from, state.doc.line(3).to);
+    expect(planRootSequenceOperation(state, 'delete', partial, true)).toBeNull();
+    const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'root', true)!;
+    const bad = state.update({ changes: { from: 0, to: state.doc.line(2).to + 1 },
+      userEvent: 'delete.semanticBlock' });
+    expect(preservesFoldsAfterReplacement(bad, selection)).toBe(false);
+    const fold = getFoldRange(state, state.doc.line(3))!;
+    const onlyUnfold = state.update({ effects: unfoldEffect.of(fold) });
+    expect(preservesFoldsAfterReplacement(onlyUnfold, selection)).toBe(false);
+    const opening = state.doc.line(3);
+    const markerOnly = state.update({ changes: { from: opening.from, to: opening.to },
+      userEvent: 'delete.semanticBlock' });
+    expect(preservesFoldsAfterReplacement(markerOnly, selection)).toBe(false);
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(2);
+  });
+
+  it('refuses deleting a section boundary if an unselected heading fold would acquire unrelated source', () => {
+    const doc = '# Keep\nHidden\n# Boundary\nNew body\n# Next';
+    const state = folded(doc, [1]);
+    const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'root', true)!;
+    expect(planRootSequenceOperation(state, 'delete', selection, true)).toBeNull();
+    expect(foldedRanges(state).size).toBe(1);
+  });
+
+  it('refuses a broad disjoint rewrite that would clear an intervening unselected fold', () => {
+    const doc = '# Remove A\nA body\n# Keep\nHidden\n# Remove B\nB body\n# Next';
+    const state = folded(doc, [1, 3, 5]);
+    const a = semanticBlockSpan(state, 0, 0, 'root', true)!;
+    const b = semanticBlockSpan(state, state.doc.line(5).from, state.doc.line(5).from, 'root', true)!;
+    const selection = EditorSelection.create([a.main, b.main], 1);
+    expect(planRootSequenceOperation(state, 'delete', selection, true)).toBeNull();
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(3);
   });
 });
 

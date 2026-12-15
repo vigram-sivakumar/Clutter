@@ -6,7 +6,7 @@ import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
-import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
+import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, semanticFoldMembers, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
@@ -418,17 +418,78 @@ export function planSelectedHierarchyTransaction(state: EditorState, operation: 
     unit.kind === plan.copies[i]!.original.kind) ? tr : null;
 }
 
-/** Table-boundary mutations use the shared logical sequence planner.
- * Selection members now exclude derived structural separators but
- * their native source ranges retain any interior separator bytes.
- * Return undefined when the command does not touch a table boundary,
- * retaining existing non-table policy.
- * Null means the logical command was refused; never fall through to an
- * unsafe alternative mutation in that case. */
-function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation): Transaction | null | undefined {
+/** A selected replacement may remove only complete proven folds.
+ * Every other native fold must retain its actual opening owner, exact
+ * source bytes, mapped extent, eligibility and collapsed presentation.
+ * No equal-text search, implicit unfold or restoration by a second
+ * history owner. This is final admission, not source edit planning.
+ */
+export function preservesFoldsAfterReplacement(tr: Transaction, selection: EditorSelection,
+  projection: SelectionProjection = 'root'): boolean {
+  const old = tr.startState, next = tr.state;
+  if (!tr.docChanged || !selectedSemanticBlocks(old, selection, projection, true) ||
+      !ensureSyntaxTree(next, next.doc.length, 100)) return false;
+  const expected: { from: number; to: number }[] = [];
+  let valid = true;
+  foldedRanges(old).between(0, old.doc.length, (from, to) => {
+    if (!valid) return;
+    const members = semanticFoldMembers(old, { from, to }, projection);
+    if (!members) { valid = false; return; }
+    const start = members[0]!.from, end = members[members.length - 1]!.to;
+    if (selection.ranges.some(range => range.from <= start && range.to >= end)) {
+      // Selection ownership alone is not evidence that replacement
+      // actually consumed the original occurrence.
+      let consumed = false;
+      tr.changes.iterChangedRanges((a, b) => {
+        if (a <= start && b >= end) consumed = true;
+      });
+      if (!consumed) valid = false;
+      return;
+    }
+    // Mapping is sufficient only for an untouched occurrence. A
+    // broad sequence rewrite spanning an unselected fold still needs
+    // an occurrence relocation proof; do not accept coincidental bytes.
+    let touched = false;
+    tr.changes.iterChangedRanges((a, b) => {
+      if (a === b ? a > start && a < end : a < end && b > start) touched = true;
+    });
+    if (touched) { valid = false; return; }
+    const mapped = { from: tr.changes.mapPos(from, 1), to: tr.changes.mapPos(to, -1) };
+    const actual = semanticFoldMembers(next, mapped, projection);
+    if (!actual || actual.length !== members.length || actual.some((unit, i) => {
+      const before = members[i]!;
+      return unit.from !== tr.changes.mapPos(before.from, 1) ||
+        unit.to !== tr.changes.mapPos(before.to, before.from === before.to ? 1 : -1) ||
+        unit.kind !== before.kind ||
+        next.sliceDoc(unit.from, unit.to) !== old.sliceDoc(before.from, before.to);
+    })) { valid = false; return; }
+    expected.push(mapped);
+  });
+  if (!valid) return false;
+  const actual: { from: number; to: number }[] = [];
+  foldedRanges(next).between(0, next.doc.length, (from, to) => { actual.push({ from, to }); });
+  const compare = (a: { from: number; to: number }, b: { from: number; to: number }) =>
+    a.from - b.from || a.to - b.to;
+  expected.sort(compare); actual.sort(compare);
+  return expected.length === actual.length && expected.every((fold, i) =>
+    fold.from === actual[i]!.from && fold.to === actual[i]!.to);
+}
+
+/** Shared root logical sequence transaction. Table boundaries retain
+ * their established route. Whole-fold deletion uses the same occurrence
+ * reconstruction, terminal caret and numbering admission. Its explicit
+ * selection argument is a preparation boundary, not a new dispatcher;
+ * live semantic selection and history are still gated.
+ * Undefined retains ordinary non-table policy; null refuses the edit.
+ */
+export function planRootSequenceOperation(state: EditorState, operation: SemanticBlockOperation,
+  sourceSelection = state.selection, wholeFolds = false): Transaction | null | undefined {
+  if (state.readOnly || (wholeFolds && operation !== 'delete') ||
+      (!wholeFolds && (!inSemanticBlockMode(state) || !sourceSelection.eq(state.selection)))) return null;
   const roles = sourceBoundaryRoles(state);
-  if (!roles || !roles.raw.some(unit => requiresStructuralSeparator(unit.kind))) return undefined;
-  const selected = selectedSemanticBlocks(state);
+  if (!roles) return wholeFolds ? null : undefined;
+  if (!wholeFolds && !roles.raw.some(unit => requiresStructuralSeparator(unit.kind))) return undefined;
+  const selected = selectedSemanticBlocks(state, sourceSelection, 'root', wholeFolds);
   if (!selected?.length) return null;
   const planned = planSelectedBlockSequence(state, operation, selected);
   if (!planned) return null;
@@ -436,9 +497,11 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const change = plan.change!;
   const touchesBoundary = roles.raw.some(unit =>
     (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
-  if (!touchesBoundary) return undefined;
-  // Keep protected folds out of the rewritten source span.
-  if (intersectsSemanticFold(state, change.from, change.to)) return null;
+  if (!touchesBoundary && !wholeFolds) return undefined;
+  // Ordinary callers still protect any intersected fold. The
+  // whole-fold lane proves every final removed/surviving occurrence
+  // below, using this same source plan and filtered transaction.
+  if (!wholeFolds && intersectsSemanticFold(state, change.from, change.to)) return null;
 
   // Rewritten source spans may contain unchanged occurrences as well as
   // removed or duplicated ones. Relocate each surviving original exactly once; a copy
@@ -455,14 +518,14 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const intendedIndices: number[] = [];
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let mainIndex = 0;
-  const oldMain = state.selection.main;
+  const oldMain = sourceSelection.main;
   const isIntended = (record: typeof desired[number]) => selecting && record.selected && record.copy;
   for (const { start, end } of contiguousMemberRuns(desired, isIntended)) {
     for (let i = start; i < end; i++) intendedIndices.push(i);
     const from = plan.placements[start]!.from;
     const to = plan.placements[end - 1]!.to;
     const original = desired[start]!.unit;
-    const oldRange = state.selection.ranges.find(range => original.from >= range.from && original.to <= range.to);
+    const oldRange = sourceSelection.ranges.find(range => original.from >= range.from && original.to <= range.to);
     if (desired.slice(start, end).some(record => record.unit.from >= oldMain.from && record.unit.to <= oldMain.to)) mainIndex = ranges.length;
     ranges.push(oldRange && oldRange.head < oldRange.anchor ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
@@ -498,6 +561,8 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
       !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
   if (!matchesBlockSequence(state, expected, tr.state, next.editable)) return null;
+  if (wholeFolds && (!tr.newSelection.eq(selection) ||
+      !preservesFoldsAfterReplacement(tr, sourceSelection))) return null;
   if (selecting) {
     const actual = selectedSemanticBlocks(tr.state);
     if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
@@ -527,7 +592,7 @@ export function planSemanticBlockOperation(
   // The admitted nested route must never fall through to a root-only
   // planner. The current selection gate still admits root units only.
   if (selected.some(unit => !roots.includes(unit))) return planSelectedHierarchyTransaction(state, operation);
-  const logical = planTableBoundaryOperation(state, operation);
+  const logical = planRootSequenceOperation(state, operation);
   if (logical !== undefined) return logical;
   return planDeleteOrDuplicate(state, operation, false) ??
     (operation === 'duplicate' ? planDeleteOrDuplicate(state, operation, true) : null);
