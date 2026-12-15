@@ -58,6 +58,19 @@ describe('shared structural normalization', () => {
     }
   });
 
+  it('does not infer an orphaned sibling suffix from ambiguous imported list prose', () => {
+    const source = '- Parent\nOutside\n    - Child\n        > Quote\n- Following';
+    const before = parsed(source);
+    expect(ensureSyntaxTree(before, before.doc.length, 1000)).not.toBeNull();
+    const scopes = sourceBlockScopes(before)!;
+    expect(scopes.filter(scope => scope.range.kind === 'ListItem')).toHaveLength(3);
+    const child = scopes.find(scope => scope.range.from === before.doc.line(3).from)!;
+    expect(child.range.kind).toBe('ListItem');
+    expect(child.parent?.range.from).toBe(before.doc.line(1).from);
+    expect(planStructuralNormalization(before, null).empty).toBe(true);
+    expect(normalized(source).doc.toString()).toBe(source);
+  });
+
   it('preserves imported lazy quote continuation and literal trailing spaces', () => {
     const source = '> First  \nsecond';
     const after = normalized(source);

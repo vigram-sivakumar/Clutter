@@ -294,10 +294,10 @@ describe('editable note opening normalisation', () => {
 });
 
 
-it('normalises quotes, tables and embeds on opening through one session edit', async () => {
+it('normalises table and embed boundaries on opening without splitting imported lazy quote prose', async () => {
   const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
   const source = '![[Attachments/Pasted image 2.png]]\n> Quote\nParagraph\n\n# Heading\n' + table + '\nBefore ![[Other]] After';
-  const expected = '![[Attachments/Pasted image 2.png]]\n> Quote\n\nParagraph\n\n# Heading\n\n' + table + '\n\nBefore\n![[Other]]\nAfter';
+  const expected = '![[Attachments/Pasted image 2.png]]\n> Quote\nParagraph\n\n# Heading\n\n' + table + '\n\nBefore\n![[Other]]\nAfter';
   const { session, view, onEdit } = mount(source);
   await act(async () => {});
   expect(view.state.doc.toString()).toBe(expected);
@@ -309,13 +309,45 @@ it('normalises quotes, tables and embeds on opening through one session edit', a
 });
 
 
+describe('incoming source that has no proven repair', () => {
+  const sources = [
+    ['ambiguous list prose before a genuine descendant', '- Parent\nOutside\n    - Child\n        > Quote\n- Following'],
+    ['valid lazy quote continuation', '> Quote\nOutside'],
+    ['legacy redundant root prefix', '  # Heading'],
+    ['literal indented code', '    # Literal'],
+  ] as const;
+
+  it.each(sources)('preserves %s on opening without committing or adding history', async (_name, source) => {
+    const { session, view, onEdit } = mount(source);
+    await act(async () => {});
+    expect(view.state.doc.toString()).toBe(source);
+    expect(session.currentRevision.markdown).toBe(source);
+    expect(session.savedRevision.markdown).toBe(source);
+    expect(session.isDirty).toBe(false);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(sources)('preserves %s on accepted external installation without an extra edit', async (_name, source) => {
+    const { session, view, onEdit } = mount('Original');
+    await act(async () => {});
+    await act(async () => { session.publishInstalled(new DocumentTransaction(source), 'disk-version-preserved'); });
+    expect(view.state.doc.toString()).toBe(source);
+    expect(session.currentRevision.markdown).toBe(source);
+    expect(session.savedRevision.markdown).toBe(source);
+    expect(session.isDirty).toBe(false);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
 describe('settled external source normalization', () => {
   it('normalizes an accepted installed revision through one ordinary edit without echoing sync', async () => {
     const { session, view, onEdit } = mount('Original');
     await act(async () => {});
     const source = '> Quote\nParagraph\n\nBefore ![[Note]] After';
     await act(async () => { session.publishInstalled(new DocumentTransaction(source), 'disk-version-2'); });
-    const expected = '> Quote\n\nParagraph\n\nBefore\n![[Note]]\nAfter';
+    const expected = '> Quote\nParagraph\n\nBefore\n![[Note]]\nAfter';
     expect(view.state.doc.toString()).toBe(expected);
     expect(session.currentRevision.markdown).toBe(expected);
     expect(session.savedRevision.markdown).toBe(source);
@@ -329,11 +361,11 @@ describe('settled external source normalization', () => {
 
   it('does not apply an obsolete queued opening repair to a newer installed revision', async () => {
     const { session, view, onEdit } = mount('Before ![[Old]] After');
-    const latest = '> New quote\nOutside';
+    const latest = '> New quote\n# Outside';
     await act(async () => {
       session.publishInstalled(new DocumentTransaction(latest), 'disk-version-new');
     });
-    const expected = '> New quote\n\nOutside';
+    const expected = '> New quote\n\n# Outside';
     expect(view.state.doc.toString()).toBe(expected);
     expect(session.currentRevision.markdown).toBe(expected);
     expect(session.savedRevision.markdown).toBe(latest);
@@ -347,8 +379,8 @@ describe('settled external source normalization', () => {
     const { session, view, onEdit } = mount('Keep\n\nOriginal');
     await act(async () => {});
     act(() => { expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true); });
-    const source = 'Keep\n\n> Quote\nOutside';
-    const expected = 'Keep\n\n> Quote\n\nOutside';
+    const source = 'Keep\n\n> Quote\n# Outside';
+    const expected = 'Keep\n\n> Quote\n\n# Outside';
     await act(async () => { session.publishInstalled(new DocumentTransaction(source), 'disk-version-selected'); });
     expect(view.state.doc.toString()).toBe(expected);
     expect(session.currentRevision.markdown).toBe(expected);
