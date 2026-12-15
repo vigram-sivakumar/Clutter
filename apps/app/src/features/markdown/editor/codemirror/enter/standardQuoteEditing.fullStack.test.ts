@@ -1031,6 +1031,26 @@ describe('indentation source integrity through the real editor', () => {
 
 describe('dedent into an adjacent explicit quote through the real editor', () => {
   it.each([
+    ['- Parent\n    > A\n\n        > B|\n- Outside', '- Parent\n    > A\n    > B\n- Outside', 3],
+    ['- Parent\n    > A\n\n\n        > B|\n- Outside', '- Parent\n    > A\n\n\n    > B\n- Outside', 5],
+  ] as const)('reconciles actual nested quote dedent without losing intentional blanks: %s', (fixture, expected, line) => {
+    const view = mount(fixture);
+    view.focus();
+    const original = view.state.doc.toString();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(line).to);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it.each([
     ['> A\n\n    > B|\n> C', '> A\n> B\n> C', 2, 0],
     ['> A\n\n    > B|\n> C\n\nAfter', '> A\n> B\n> C\n\nAfter', 2, 1],
     ['> A\n\n\n    > B|\n> C', '> A\n\n\n> B\n> C', 4, 1],

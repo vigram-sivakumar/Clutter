@@ -681,6 +681,20 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   return nested && !nested.empty ? (root ? root.compose(nested) : nested) : root;
 }
 
+/** A real code/quote dedent, not mere equality of resulting kinds.
+ * Compare the selected physical marker line's unchanged non-prefix
+ * bytes. The caller must still prove its resulting parsed quote owner. */
+function explicitQuoteDedentAt(old: EditorState, changes: ChangeSet, next: EditorState,
+  unit: SemanticBlockRange, kind: SemanticBlockRange['kind']): boolean {
+  if ((unit.kind !== 'CodeBlock' && !isQuoteNodeName(unit.kind)) || !isQuoteNodeName(kind)) return false;
+  const before = old.doc.lineAt(unit.from);
+  const after = next.doc.lineAt(changes.mapPos(before.to, -1));
+  const prefix = (text: string) => /^[ \t]*/.exec(text)![0].length;
+  return prefix(before.text) > prefix(after.text) &&
+    before.text.slice(prefix(before.text)) === after.text.slice(prefix(after.text)) &&
+    quotePrefixOf(after.text).count > 0;
+}
+
 /** Reconcile previously proven nested separator source after a local
  * type/ownership transition. Do not infer a new blank role from the
  * edit or remove an existing intentional line. This runs in the same
@@ -708,6 +722,10 @@ function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next
   const roles = sourceBoundaryRoles(next);
   if (!scopes || !roles) return undefined;
   const released = new Set<SemanticBlockRange>();
+  // Actual provisional quote occurrences joined by the same admitted
+  // removal of a previously reserved separator.
+  const quoteJoins = new Map<SemanticBlockRange, SemanticBlockRange>();
+  const consumedGaps = new Set<SemanticBlockRange>();
   const specs: { from: number; to: number; insert: string }[] = [];
   for (const gap of previous.values()) {
     const line = old.doc.lineAt(gap.from);
@@ -731,16 +749,30 @@ function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next
     const from = changes.mapPos(gap.from, 1), to = changes.mapPos(gap.to, gap.from === gap.to ? 1 : -1);
     const mappedLine = next.doc.lineAt(from);
     if (mappedLine.from !== from || mappedLine.to !== to ||
-        mappedLine.text !== line.text || isStructuralSeparatorAt(next, from)) continue;
-    const current = sourceScopeAt(next, from);
+        mappedLine.text !== line.text) continue;
     const left = sourceScopeAt(next, changes.mapPos(oldLeft.range.to, -1));
     const right = sourceScopeAt(next, changes.mapPos(oldRight.range.from, -1));
-    if (!current || current.range.kind !== 'BlankLine' || current.range.from !== from || current.range.to !== to ||
-        !left || !right || left === right || left.parent !== right.parent || current.parent !== left.parent ||
+    if (!left || !right || left === right || left.parent !== right.parent ||
         left.range.to !== changes.mapPos(oldLeft.range.to, -1) ||
         right.range.from !== changes.mapPos(oldRight.range.from, -1)) continue;
-    if (structuralSeparatorSide(left.range.kind, right.range.kind, false,
-        next.sliceDoc(right.range.from, right.range.to), left.parent !== null)) continue;
+    const reserved = nestedStructuralSeparators(next)?.get(from);
+    const samePrefix = (a: SemanticBlockRange, b: SemanticBlockRange) =>
+      /^[ \t]*/.exec(next.doc.lineAt(a.from).text)![0] === /^[ \t]*/.exec(next.doc.lineAt(b.from).text)![0];
+    // A dedented code/quote line may join an explicit quote run only
+    // when the original gap and the proposed gap each contain exactly
+    // one reserved line. A genuine user blank always stops the join.
+    const join = !!reserved && first === last && left.parent !== null &&
+      left.range.kind === right.range.kind && isQuoteNodeName(left.range.kind) &&
+      left.range.to + 1 === from && to + 1 === right.range.from &&
+      samePrefix(left.range, right.range) &&
+      (explicitQuoteDedentAt(old, changes, next, oldLeft.range, left.range.kind) ||
+       explicitQuoteDedentAt(old, changes, next, oldRight.range, right.range.kind));
+    const current = sourceScopeAt(next, from);
+    const candidate = join ? reserved : current?.range;
+    if (!candidate || candidate.kind !== 'BlankLine' || candidate.from !== from || candidate.to !== to) continue;
+    if (!join && (isStructuralSeparatorAt(next, from) || current?.parent !== left.parent ||
+        structuralSeparatorSide(left.range.kind, right.range.kind, false,
+          next.sliceDoc(right.range.from, right.range.to), left.parent !== null))) continue;
     // Only a contiguous whitespace run between these actual siblings
     // may lose its former reserved member; all other blanks survive.
     let complete = true;
@@ -749,9 +781,14 @@ function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next
       if (candidate.text.trim()) { complete = false; break; }
     }
     if (!complete || to >= next.doc.length) continue;
-    const plan = planStructuralGapEdit([current.range], new Set([current.range]), null, from, to + 1);
+    const plan = planStructuralGapEdit([candidate], new Set([candidate]), null, from, to + 1);
     if (plan.changes.length !== 1) continue;
-    released.add(current.range);
+    if (join) {
+      // Multiple adjacent approved pairs form one complete run, not
+      // independent pairwise edits with conflicting expected owners.
+      quoteJoins.set(left.range, right.range);
+      consumedGaps.add(candidate);
+    } else released.add(candidate);
     specs.push(...plan.changes);
   }
   if (!specs.length) return undefined;
@@ -760,19 +797,28 @@ function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next
   if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return undefined;
   const final = sourceBoundaryRoles(checked), finalScopes = sourceBlockScopes(checked);
   const oldGaps = nestedStructuralSeparators(next), finalGaps = nestedStructuralSeparators(checked);
-  if (!final || !finalScopes || !oldGaps || !finalGaps || oldGaps.size !== finalGaps.size ||
+  if (!final || !finalScopes || !oldGaps || !finalGaps ||
+      oldGaps.size !== finalGaps.size + consumedGaps.size ||
       !preservesProtectedTextJoins(next, checked, repair)) return undefined;
-  const expected = scopes.filter(scope => !released.has(scope.range));
+  const joined = new Set(quoteJoins.values());
+  const expected = scopes.filter(scope => !released.has(scope.range) && !joined.has(scope.range));
   if (expected.length !== finalScopes.length) return undefined;
   const ancestors = new Set<SemanticBlockRange>();
-  for (const scope of scopes) if (released.has(scope.range)) {
+  for (const scope of scopes) if (released.has(scope.range) || joined.has(scope.range)) {
     for (let parent = scope.parent; parent; parent = parent.parent) ancestors.add(parent.range);
   }
   const startOf = (unit: SemanticBlockRange) => repair.mapPos(unit.from, 1);
-  const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
-    actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
-    actual.to === repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1) &&
-    (ancestors.has(unit) || next.sliceDoc(unit.from, unit.to) === checked.sliceDoc(actual.from, actual.to));
+  const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) => {
+    if (!actual || actual.kind !== unit.kind || actual.from !== startOf(unit)) return false;
+    let last = unit;
+    let expectedSource = next.sliceDoc(unit.from, unit.to);
+    for (let following = quoteJoins.get(last); following; following = quoteJoins.get(last)) {
+      expectedSource += '\n' + next.sliceDoc(following.from, following.to);
+      last = following;
+    }
+    return actual.to === repair.mapPos(last.to, last.from === last.to ? 1 : -1) &&
+      (ancestors.has(unit) || checked.sliceDoc(actual.from, actual.to) === expectedSource);
+  };
   for (let i = 0; i < expected.length; i++) {
     const before = expected[i]!, after = finalScopes[i]!;
     if (!same(before.range, after.range) ||
@@ -782,7 +828,9 @@ function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next
   if (raw.length !== final.raw.length || raw.some((unit, i) => !same(unit, final.raw[i]) ||
       roles.structural.has(unit) !== final.structural.has(final.raw[i]!) ||
       (roles.terminal === unit) !== (final.terminal === final.raw[i]))) return undefined;
-  for (const unit of oldGaps.values()) if (!same(unit, finalGaps.get(startOf(unit)))) return undefined;
+  for (const unit of oldGaps.values()) {
+    if (!consumedGaps.has(unit) && !same(unit, finalGaps.get(startOf(unit)))) return undefined;
+  }
   return repair;
 }
 
@@ -861,11 +909,8 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
   // A dedented literal quote can become an explicit continuation of a
   // neighbouring quote. Lazy unmarked prose is NOT a continuation intent.
   const explicitQuoteDedent = (unit: SemanticBlockRange, kind: SemanticBlockRange['kind']) => {
-    const range = mapped(unit);
-    return indentationChanged && unit.kind === 'CodeBlock' && isQuoteNodeName(kind) &&
-      quotePrefixOf(next.doc.lineAt(range.from).text).count > 0 &&
-      /^[ \t]*/.exec(old.doc.lineAt(unit.from).text)![0].length >
-        /^[ \t]*/.exec(next.doc.lineAt(range.from).text)![0].length;
+    return indentationChanged && unit.kind === 'CodeBlock' &&
+      explicitQuoteDedentAt(old, changes, next, unit, kind);
   };
   const exactOwner = (revision: EditorState, kind: SemanticBlockRange['kind'], from: number, to: number) =>
     sourceBoundaryRoles(revision)?.raw.some(unit => unit.kind === kind && unit.from === from && unit.to === to) === true;
