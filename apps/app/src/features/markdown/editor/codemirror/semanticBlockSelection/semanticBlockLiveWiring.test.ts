@@ -1544,7 +1544,7 @@ describe('empty page drag ownership', () => {
     vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y =>
       info(Math.max(1, Math.min(view.state.doc.lines, Math.floor(y / 20) + 1))));
     const selected = (origin: number, current: number) => {
-      const selection = blockSelectionForSweep(view, origin, current, 'hierarchical');
+      const selection = blockSelectionForSweep(view, origin, current);
       expect(selection).not.toBeNull();
       return selectedSemanticBlocks(view.state, selection!, 'hierarchical')?.map(unit =>
         view.state.sliceDoc(unit.from, unit.to));
@@ -1555,30 +1555,24 @@ describe('empty page drag ownership', () => {
     expect(selected(44, 55)).toEqual(['        - C']);
     expect(selected(24, 75)).toEqual([child, '    - D']);
     expect(selected(75, 24)).toEqual([child, '    - D']);
-    const reverse = blockSelectionForSweep(view, 75, 24, 'hierarchical')!;
+    const reverse = blockSelectionForSweep(view, 75, 24)!;
     expect(reverse.main.head).toBe(view.state.doc.line(2).from);
     expect(reverse.main.anchor).toBe(view.state.doc.line(4).to);
     expect(selected(5, 15)).toEqual([parent]);
     expect(selected(5, 55)).toEqual([parent]);
-    const parentSelection = blockSelectionForSweep(view, 5, 55, 'hierarchical')!;
+    const parentSelection = blockSelectionForSweep(view, 5, 55)!;
     const parentState = view.state.update({ selection: parentSelection, filter: false }).state;
-    const parentSurfaces = semanticPaintSurfaces(parentState, 'hierarchical');
+    const parentSurfaces = semanticPaintSurfaces(parentState);
     expect(parentSurfaces).toHaveLength(1);
     expect(semanticSurfaceBounds(view, parentSurfaces[0]!)).toEqual({ top: 0, bottom: 80 });
-    const childSelection = blockSelectionForSweep(view, 24, 35, 'hierarchical')!;
+    const childSelection = blockSelectionForSweep(view, 24, 35)!;
     const childState = view.state.update({ selection: childSelection, filter: false }).state;
-    const childSurfaces = semanticPaintSurfaces(childState, 'hierarchical');
+    const childSurfaces = semanticPaintSurfaces(childState);
     expect(childSurfaces).toHaveLength(1);
     expect(semanticSurfaceBounds(view, childSurfaces[0]!)).toEqual({ top: 20, bottom: 60 });
-    expect(blockSelectionForSweep(view, 105, 125, 'hierarchical')).toBeNull();
-    // The live default now follows the actual child hit. The explicit
-    // root geometry remains a source-operation compatibility proof.
-    const root = blockSelectionForSweep(view, 24, 35, 'root')!;
-    expect(selectedSemanticBlocks(view.state, root, 'root')?.map(unit =>
-      view.state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
-    const liveChild = blockSelectionForSweep(view, 24, 35);
-    expect(liveChild?.eq(childSelection)).toBe(true);
-    expect(applySemanticSelection(view, liveChild)).toBe(true);
+    expect(blockSelectionForSweep(view, 105, 125)).toBeNull();
+    // The actual live hit enters the existing semantic owner.
+    expect(applySemanticSelection(view, childSelection)).toBe(true);
     expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
     expect(selectedSemanticBlocks(view.state)?.map(unit =>
       view.state.sliceDoc(unit.from, unit.to))).toEqual([child]);
@@ -1608,27 +1602,64 @@ describe('empty page drag ownership', () => {
     };
     vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => info(view.state.doc.lineAt(pos).number));
     vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y => info(y < 20 ? 1 : y < 40 ? 5 : 6));
-    for (const projection of ['root', 'hierarchical'] as const) {
-      const selection = blockSelectionForSweep(view, 4, 15, projection, true);
-      expect(selection?.main.from).toBe(0);
-      expect(selection?.main.to).toBe(view.state.doc.line(4).to);
-      const state = view.state.update({ selection: selection!, filter: false }).state;
-      const surfaces = semanticPaintSurfaces(state, projection, true);
-      expect(surfaces).toHaveLength(1);
-      expect(semanticSurfaceBounds(view, surfaces[0]!)).toEqual({ top: 0, bottom: 20 });
-      const next = blockSelectionForSweep(view, 24, 35, projection, true);
-      expect(next?.main.from).toBe(view.state.doc.line(5).from);
-      const reverse = blockSelectionForSweep(view, 35, 5, projection, true);
-      expect(reverse?.main.head).toBe(0);
-      expect(reverse?.main.anchor).toBe(view.state.doc.line(5).to);
-    }
-    expect(blockSelectionForSweep(view, 4, 15, 'root', false)).toBeNull();
     const selection = blockSelectionForSweep(view, 4, 15);
+    expect(selection?.main.from).toBe(0);
     expect(selection?.main.to).toBe(view.state.doc.line(4).to);
+    const state = view.state.update({ selection: selection!, filter: false }).state;
+    const surfaces = semanticPaintSurfaces(state);
+    expect(surfaces).toHaveLength(1);
+    expect(semanticSurfaceBounds(view, surfaces[0]!)).toEqual({ top: 0, bottom: 20 });
+    const next = blockSelectionForSweep(view, 24, 35);
+    expect(next?.main.from).toBe(view.state.doc.line(5).from);
+    const reverse = blockSelectionForSweep(view, 35, 5);
+    expect(reverse?.main.head).toBe(0);
+    expect(reverse?.main.anchor).toBe(view.state.doc.line(5).to);
     expect(applySemanticSelection(view, selection)).toBe(true);
     expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
     expect(view.state.doc.toString()).toBe(doc);
     expect(foldedRanges(view.state).size).toBe(2);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('uses the same measured nested fold surface for child and containing parent selection', () => {
+    const fence = '    ~~~js\n    literal\n    ~~~';
+    const doc = '- Parent\n\n' + fence + '\n\n    - Sibling\n- Outside';
+    const view = mount(doc);
+    const opening = view.state.doc.line(3);
+    const fold = getFoldRange(view.state, opening);
+    expect(fold).not.toBeNull();
+    view.dispatch({ effects: foldEffect.of(fold!) });
+    const info = (n: number) => {
+      const first = n >= 3 && n <= 5 ? 3 : n;
+      const last = first === 3 ? 5 : n;
+      const row = first <= 3 ? first - 1 : first - 3;
+      return { from: view.state.doc.line(first).from, to: view.state.doc.line(last).to,
+        top: row * 20, bottom: (row + 1) * 20, height: 20,
+        length: view.state.doc.line(last).to - view.state.doc.line(first).from,
+        type: BlockType.Text } as ReturnType<EditorView['lineBlockAt']>;
+    };
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => info(view.state.doc.lineAt(pos).number));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y => {
+      const row = Math.max(0, Math.min(5, Math.floor(y / 20)));
+      return info(row <= 2 ? row + 1 : row + 3);
+    });
+    const child = blockSelectionForSweep(view, 44, 55);
+    expect(child).not.toBeNull();
+    expect(applySemanticSelection(view, child)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([fence]);
+    const surfaces = semanticPaintSurfaces(view.state);
+    expect(surfaces).toHaveLength(1);
+    expect(semanticSurfaceBounds(view, surfaces[0]!)).toEqual({ top: 40, bottom: 60 });
+    const parent = blockSelectionForSweep(view, 5, 55);
+    expect(applySemanticSelection(view, parent)).toBe(true);
+    const parentSurfaces = semanticPaintSurfaces(view.state);
+    expect(parentSurfaces).toHaveLength(1);
+    expect(semanticSurfaceBounds(view, parentSurfaces[0]!)).toEqual({ top: 0, bottom: 100 });
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([
+      '- Parent\n\n' + fence + '\n\n    - Sibling',
+    ]);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(foldedRanges(view.state).size).toBe(1);
     expect(undoDepth(view.state)).toBe(0);
   });
 

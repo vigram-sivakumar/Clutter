@@ -6,7 +6,6 @@ import { readBlockRange, rootBlockRangeElements } from '../blockRangeSelection';
 import { semanticPaintSurfaces, semanticSurfaceBounds } from './semanticBlockGeometry';
 import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode, semanticBlockMode } from './semanticBlockMode';
-import type { SelectionProjection } from './semanticBlockRanges';
 import './semanticBlockPaint.css';
 
 /** Semantic intent owns the paint for its entire lifetime. Encountering
@@ -16,9 +15,9 @@ export function canPaintSemanticBlocks(state: EditorState): boolean {
   return inSemanticBlockMode(state);
 }
 
-function markers(view: EditorView, projection: SelectionProjection, wholeFolds: boolean): RectangleMarker[] {
+function markers(view: EditorView): RectangleMarker[] {
   if (!canPaintSemanticBlocks(view.state)) return [];
-  const surfaces = semanticPaintSurfaces(view.state, projection, wholeFolds);
+  const surfaces = semanticPaintSurfaces(view.state);
   const content = view.contentDOM.getBoundingClientRect();
   const base = docRelativeBase(view);
   const result: RectangleMarker[] = [];
@@ -59,7 +58,7 @@ function markers(view: EditorView, projection: SelectionProjection, wholeFolds: 
   return result;
 }
 
-export function semanticBlockPaint(projection: SelectionProjection = 'hierarchical', wholeFolds = true): Extension {
+export function semanticBlockPaint(): Extension {
   return [
     EditorView.editorAttributes.compute([semanticBlockMode, 'selection', 'doc'], state => ({
       'data-semantic-block-paint': canPaintSemanticBlocks(state) ? 'semantic' : 'native',
@@ -67,7 +66,7 @@ export function semanticBlockPaint(projection: SelectionProjection = 'hierarchic
     layer({
       above: false,
       class: 'cm-semantic-block-layer',
-      markers: view => markers(view, projection, wholeFolds),
+      markers,
       update(update) {
         return update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged ||
           (inSemanticBlockMode(update.state) && update.transactions.length > 0) ||

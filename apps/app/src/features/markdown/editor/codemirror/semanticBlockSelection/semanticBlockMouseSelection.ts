@@ -13,7 +13,7 @@ import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
 import { focusEditorIfNeeded } from '../editorFocus';
-import { semanticBlockSpan, semanticBlocks, selectionForBlocks, atomicBlockForSource, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, selectionForBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
 // A media resize handle is a non-button gesture owner. Classify it
 // alongside buttons in both native and structural pointer admission.
@@ -31,21 +31,14 @@ interface SurfaceHit {
 /** A vertical sweep selects only intersected editor units, not titles,
  * properties, whitespace below the last block or a second editor. The
  * anchor is measured in document coordinates so scrolling cannot move it. */
-export function blockSelectionForSweep(view: EditorView, origin: number, current: number,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = true) {
-  const hits = semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current), projection, wholeFolds);
+export function blockSelectionForSweep(view: EditorView, origin: number, current: number) {
+  const hits = semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current));
   if (!hits?.length) return null;
   const first = hits[0]!, last = hits[hits.length - 1]!;
-  // In the hierarchical projection select the actual hit union. A
-  // preorder interval is not a physical hit proof when parent-owned
-  // source can occur after a child. The existing native range builder
-  // subsumes descendants and preserves the complete parent highlight.
-  if (projection === 'hierarchical' || wholeFolds) {
-    return selectionForBlocks(view.state, hits, current >= origin ? last : first, projection, wholeFolds);
-  }
-  return current >= origin
-    ? semanticBlockSpan(view.state, first.from, last.from, 'root', false)
-    : semanticBlockSpan(view.state, last.from, first.from, 'root', false);
+  // A preorder interval is not a physical hit proof when parent-owned
+  // source occurs after a child. Select the actual hit union, subsuming
+  // descendants while preserving the complete parent highlight.
+  return selectionForBlocks(view.state, hits, current >= origin ? last : first);
 }
 
 /** An editable source line owns native caret placement and text dragging

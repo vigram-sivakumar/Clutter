@@ -37,22 +37,18 @@ export function intersectsSemanticFold(state: EditorState, from: number, to: num
  * A native range must still be eligible under the existing fold owner,
  * end on a proven source edge, and remain in the same sibling scope.
  */
-export function semanticFoldMembers(state: EditorState, fold: FoldRange,
-  projection: SelectionProjection = 'root'): readonly SemanticBlockRange[] | null {
+export function semanticFoldMembers(state: EditorState, fold: FoldRange): readonly SemanticBlockRange[] | null {
   if (!isRestorableFold(state, fold.from, fold.to)) return null;
-  const units = logicalSemanticBlocks(state, projection);
-  if (!units) return null;
   const opening = state.doc.lineAt(fold.from).from;
-  const owner = blockAt(state, units, opening, projection);
-  if (!owner || owner.from !== opening || (!isHeadingNode(owner.kind) && owner.kind !== 'FencedCode') ||
+  const scope = sourceScopeAt(state, opening);
+  const scopes = sourceBlockScopes(state);
+  const owner = scope?.range;
+  if (!scope || !scopes || !owner || owner.from !== opening ||
+      (!isHeadingNode(owner.kind) && owner.kind !== 'FencedCode') ||
       fold.from < owner.from || fold.from > owner.to) return null;
-  let siblings = units;
-  if (projection === 'hierarchical') {
-    const scope = sourceScopeAt(state, owner.from);
-    const scopes = sourceBlockScopes(state);
-    if (!scope || scope.range !== owner || !scopes) return null;
-    siblings = scopes.filter(candidate => candidate.parent === scope.parent).map(candidate => candidate.range);
-  }
+  // The actual opening owner determines the sibling scope, regardless
+  // of which containing source sequence a caller is reconstructing.
+  const siblings = scopes.filter(candidate => candidate.parent === scope.parent).map(candidate => candidate.range);
   const end = Math.max(owner.to, fold.to);
   const last = siblings.find(unit => unit.from <= end && unit.to >= end);
   if (!last || last.from < owner.from ||
@@ -86,7 +82,7 @@ function admitsFoldCoverage(state: EditorState, from: number, to: number,
   return foldsTouching(state, from, to).every(fold => {
     // Fold ownership is always the actual independent sibling scope.
     // A root operation may own that scope through a selected ancestor.
-    const members = semanticFoldMembers(state, fold, 'hierarchical');
+    const members = semanticFoldMembers(state, fold);
     return !!members && from <= members[0]!.from && to >= members[members.length - 1]!.to;
   });
 }
@@ -153,7 +149,7 @@ export function planSemanticNavigation(state: EditorState, direction: -1 | 1, ex
     // not from the final concealed sibling. Nested folds are subsumed.
     const groups: (readonly SemanticBlockRange[])[] = [];
     for (const fold of foldsTouching(state, head.from, head.to)) {
-      const members = semanticFoldMembers(state, fold, projection);
+      const members = semanticFoldMembers(state, fold);
       if (!members) return null;
       groups.push(members);
     }
@@ -249,7 +245,7 @@ export function selectionForBlocks(
     }
     const groups: (readonly SemanticBlockRange[])[] = [];
     for (const fold of touched.values()) {
-      const group = semanticFoldMembers(state, fold, 'hierarchical');
+      const group = semanticFoldMembers(state, fold);
       if (!group) return null;
       // Root-only reconstruction does not add independently addressable
       // descendants to its occurrence list. An already requested root

@@ -1,9 +1,8 @@
 import { BlockType, type BlockInfo, type EditorView } from '@codemirror/view';
-import { foldedRanges } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import { textBlock } from '../editorGeometry';
 import { isReplacementBlockKind, sourceBlockScopes, sourceScopeAt, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
-import { logicalSemanticBlocks, semanticFoldMembers, selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
+import { foldsTouching, semanticFoldMembers, selectedSemanticBlocks } from './semanticBlockRanges';
 
 /** A canonical source unit's complete measured vertical extent for paint
  * and root-scope hit testing. A composite line may include zero-width
@@ -34,17 +33,13 @@ interface SemanticSurface {
   readonly last: SemanticBlockRange;
 }
 
-function foldSurfaces(state: EditorState, from: number, to: number,
-  projection: SelectionProjection): readonly SemanticSurface[] | null {
+function foldSurfaces(state: EditorState, from: number, to: number): readonly SemanticSurface[] | null {
   const surfaces: SemanticSurface[] = [];
-  let valid = true;
-  foldedRanges(state).between(from, Math.min(state.doc.length, to + 1), (a, b) => {
-    if (a > to || b <= from) return;
-    const members = semanticFoldMembers(state, { from: a, to: b }, projection);
-    if (!members) { valid = false; return; }
+  for (const fold of foldsTouching(state, from, to)) {
+    const members = semanticFoldMembers(state, fold);
+    if (!members) return null;
     surfaces.push({ first: members[0]!, last: members[members.length - 1]! });
-  });
-  if (!valid) return null;
+  }
   // Nested collapses have no independently visible hit surface.
   const outer: SemanticSurface[] = [];
   for (const surface of surfaces.sort((a, b) => a.first.from - b.first.from || b.last.to - a.last.to)) {
@@ -67,14 +62,12 @@ export function semanticSurfaceBounds(view: EditorView, surface: SemanticSurface
 /** Group only already admitted selected members. The parent keeps its
  * existing complete paint; only an actual fold spanning several sibling
  * members coalesces their measured surfaces. No selection expansion. */
-export function semanticPaintSurfaces(state: EditorState,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = true): readonly SemanticSurface[] {
-  const selected = selectedSemanticBlocks(state, state.selection, projection, wholeFolds);
+export function semanticPaintSurfaces(state: EditorState): readonly SemanticSurface[] {
+  const selected = selectedSemanticBlocks(state);
   if (!selected) return [];
-  if (!wholeFolds) return selected.map(unit => ({ first: unit, last: unit }));
   const result: SemanticSurface[] = [];
   for (const range of state.selection.ranges) {
-    const folds = foldSurfaces(state, range.from, range.to, projection);
+    const folds = foldSurfaces(state, range.from, range.to);
     if (!folds) return [];
     const members = selected.filter(unit => range.from <= unit.from && unit.to <= range.to);
     for (let i = 0; i < members.length; i++) {
@@ -95,24 +88,16 @@ export function semanticPaintSurfaces(state: EditorState,
  * descendant. Hitting any such line selects its entire subtree; hitting
  * only a descendant must not also hit the parent. Source ownership stays
  * with the existing mounted grammar projection, not a geometry tree.
- * Root-specific callers retain the full-block hit; live selection uses
- * the physical hierarchy projection.
+ * The same physical hierarchy projection serves every pointer entry.
  */
-export function semanticHitTargets(view: EditorView, low: number, high: number,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = true): readonly SemanticBlockRange[] | null {
+export function semanticHitTargets(view: EditorView, low: number, high: number): readonly SemanticBlockRange[] | null {
   const state = view.state;
   const first = view.lineBlockAtHeight(low), last = view.lineBlockAtHeight(high);
   const intersects = (unit: SemanticBlockRange) => {
     const bounds = semanticBlockBounds(view, unit);
     return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
   };
-  // Retain the explicit root-only proof without changing live hierarchy.
-  if (projection === 'root' && !wholeFolds) {
-    const blocks = logicalSemanticBlocks(state, 'root');
-    if (!blocks?.length) return null;
-    return blocks.filter(unit => unit.to >= first.from && unit.from <= last.to && intersects(unit));
-  }
-  const folds = wholeFolds ? foldSurfaces(state, first.from, last.to, projection) : [];
+  const folds = foldSurfaces(state, first.from, last.to);
   if (!folds) return null;
   const hits: SemanticBlockRange[] = [];
   const add = (unit: SemanticBlockRange) => {
@@ -124,20 +109,8 @@ export function semanticHitTargets(view: EditorView, low: number, high: number,
     const bounds = semanticSurfaceBounds(view, surface);
     return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
   };
-  // A hidden member is not an independent hit, even if CM6 maps its
-  // source position onto the same measured placeholder row.
-  const concealed = (unit: SemanticBlockRange) => folds.some(surface =>
-    surface.first.from <= unit.from && unit.to <= surface.last.to);
-  if (projection === 'root') {
-    const blocks = logicalSemanticBlocks(state, 'root');
-    if (!blocks?.length) return null;
-    for (const surface of folds) if (hitsFold(surface)) add(surface.first);
-    for (const unit of blocks) {
-      if (!concealed(unit) && unit.to >= first.from && unit.from <= last.to && intersects(unit)) add(unit);
-    }
-    return hits.sort((a, b) => a.from - b.from);
-  }
-
+  // Hidden members have no independent hit, even when their source
+  // positions map onto the same measured native placeholder row.
   if (!sourceBlockScopes(state)?.length) return null;
   const end = state.doc.lineAt(last.to).number;
   // Bound the walk to the physical lines covered by the measured

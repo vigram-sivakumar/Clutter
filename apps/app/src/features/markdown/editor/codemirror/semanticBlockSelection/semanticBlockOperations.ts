@@ -471,7 +471,7 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
   let valid = true;
   foldedRanges(old).between(0, old.doc.length, (from, to) => {
     if (!valid) return;
-    const members = semanticFoldMembers(old, { from, to }, 'hierarchical');
+    const members = semanticFoldMembers(old, { from, to });
     if (!members) { valid = false; return; }
     const start = members[0]!.from, end = members[members.length - 1]!.to;
     if (selection.ranges.some(range => range.from <= start && range.to >= end)) {
@@ -493,7 +493,7 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
     });
     if (touched) { valid = false; return; }
     const mapped = { from: tr.changes.mapPos(from, 1), to: tr.changes.mapPos(to, -1) };
-    const actual = semanticFoldMembers(next, mapped, 'hierarchical');
+    const actual = semanticFoldMembers(next, mapped);
     if (!actual || actual.length !== members.length || actual.some((unit, i) => {
       const before = members[i]!;
       return unit.from !== tr.changes.mapPos(before.from, 1) ||
@@ -536,7 +536,7 @@ function sequenceFoldRanges(state: EditorState, next: EditorState,
   changes: ChangeDesc, operation: SemanticBlockOperation, selection: EditorSelection): FoldRange[] | null {
   const expected: FoldRange[] = [];
   for (const fold of nativeFoldRanges(state)) {
-    const members = semanticFoldMembers(state, fold, 'hierarchical');
+    const members = semanticFoldMembers(state, fold);
     if (!members) return null;
     const first = members[0]!, last = members[members.length - 1]!;
     const selected = selection.ranges.some(range => range.from <= first.from && range.to >= last.to);
@@ -545,7 +545,7 @@ function sequenceFoldRanges(state: EditorState, next: EditorState,
     const owners = members.map(ownerOf);
     const prove = (shift: number) => {
       const mapped = { from: fold.from + shift, to: fold.to + shift };
-      const actual = semanticFoldMembers(next, mapped, 'hierarchical');
+      const actual = semanticFoldMembers(next, mapped);
       if (!actual || actual.length !== members.length ||
           actual.some((unit, i) => unit.kind !== members[i]!.kind ||
             unit.from !== members[i]!.from + shift || unit.to !== members[i]!.to + shift) ||
