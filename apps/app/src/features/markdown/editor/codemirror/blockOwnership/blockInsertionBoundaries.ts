@@ -934,6 +934,76 @@ function planListProseIndentTransition(old: EditorState, changes: ChangeSet, nex
       actual.to === map.mapPos(unit.to, unit.from === unit.to ? 1 : -1) &&
       revision.sliceDoc(actual.from, actual.to) === source.sliceDoc(unit.from, unit.to) ? actual : null;
   };
+  // The same list-exit rule applies when a final child paragraph
+  // moves up one actual container, rather than all the way to root.
+  // If that transition reserves an existing internal editable blank,
+  // supply a new edge separator instead of appropriating the old one.
+  if (original.kind === 'ListItem' && result.kind === 'ListItem' &&
+      leadingIndentColumns(newPrefix) < leadingIndentColumns(oldPrefix)) {
+    const before = sourceScopeAt(old, oldLine.from);
+    const after = sourceScopeAt(next, newLine.from);
+    const leaving = before?.parent;
+    const destination = leaving?.parent;
+    if (before?.range.kind === 'Paragraph' && before.range.from === oldLine.from &&
+        before.range.to === oldLine.to && leaving?.range.kind === 'ListItem' &&
+        leaving.range.to === oldLine.to && destination &&
+        after?.range.kind === 'Paragraph' && after.range.from === newLine.from &&
+        after.range.to === newLine.to && after.parent?.range.from === changes.mapPos(destination.range.from, 1)) {
+      const left = sourceScopeAt(next, changes.mapPos(leaving.range.from, 1));
+      if (left?.range.kind === 'ListItem' && left.parent === after.parent &&
+          left.range.to < after.range.from) {
+        const first = next.doc.lineAt(left.range.to).number + 1;
+        const last = newLine.number - 1;
+        const side = structuralSeparatorSide(left.range.kind, after.range.kind, false,
+          next.sliceDoc(after.range.from, after.range.to), true);
+        if (first <= last && side === 'after') {
+          const blanks = Array.from({ length: last - first + 1 }, (_, i) => next.doc.line(first + i));
+          const edge = blanks[0]!;
+          const newGaps = nestedStructuralSeparators(next);
+          const edgeBefore = old.doc.line(first);
+          if (blanks.every(line => !line.text.trim()) &&
+              newGaps?.has(edge.from) && !isStructuralSeparatorAt(old, edgeBefore.from) &&
+              edge.text === edgeBefore.text) {
+            const gap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, edge.from, newLine.from);
+            const repair = next.changes(gap.changes);
+            const checked = next.update({ changes: repair, filter: false }).state;
+            if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
+            const scopes = sourceBlockScopes(next), finalScopes = sourceBlockScopes(checked);
+            const final = sourceBoundaryRoles(checked), finalGaps = nestedStructuralSeparators(checked);
+            const oldBlankFrom = repair.mapPos(edge.from, 1);
+            const oldBlank = sourceScopeAt(checked, oldBlankFrom);
+            const reserved = finalGaps?.get(repair.mapPos(edge.from, -1));
+            if (!scopes || !finalScopes || !final || !finalGaps ||
+                final.raw.length !== proposed.raw.length ||
+                finalScopes.length !== scopes.length + 1 || finalGaps.size !== newGaps.size ||
+                !reserved || reserved.from !== reserved.to ||
+                oldBlank?.range.kind !== 'BlankLine' || oldBlank.range.from !== oldBlankFrom ||
+                checked.sliceDoc(oldBlank.range.from, oldBlank.range.to) !== edge.text ||
+                oldBlank.parent?.range.from !== repair.mapPos(after.parent!.range.from, 1) ||
+                !preservesProtectedTextJoins(old, checked, changes.compose(repair))) return null;
+            const startOf = (unit: SemanticBlockRange) => repair.mapPos(unit.from, 1);
+            const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+              actual?.kind === unit.kind && actual.from === startOf(unit) &&
+              actual.to === repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+            // Only a newline was added. Every provisional scope and
+            // parent relation must survive, plus the old editable gap.
+            const byStart = new Map(finalScopes.map(scope => [scope.range.from, scope]));
+            if (scopes.some(scope => {
+              const actual = byStart.get(startOf(scope.range));
+              return !same(scope.range, actual?.range) ||
+                (actual?.parent?.range.from ?? null) !== (scope.parent ? startOf(scope.parent.range) : null);
+            }) || proposed.raw.some((unit, i) => !same(unit, final.raw[i]) ||
+              proposed.structural.has(unit) !== final.structural.has(final.raw[i]!) ||
+              (proposed.terminal === unit) !== (final.terminal === final.raw[i])) ||
+              [...newGaps.values()].some(unit => unit.from !== edge.from &&
+                !same(unit, finalGaps.get(startOf(unit))))) return null;
+            return repair;
+          }
+        }
+      }
+    }
+  }
+
   if (original.kind === 'Paragraph' && original.from === oldLine.from && original.to === oldLine.to &&
       result.kind === 'ListItem' && !oldPrefix && newPrefix) {
     const index = previous.raw.indexOf(original), first = blankRunStart(previous.raw, index);

@@ -270,7 +270,7 @@ describe('Backspace on a continuation line removes source indentation, one four-
     ['numbered', '1. item\n\n    |para', '1. item\n\n\n|para'],
     ['incomplete task', '- [ ] t\n\n    |para', '- [ ] t\n\n\n|para'],
     ['completed task', '- [x] t\n\n    |para', '- [x] t\n\n\n|para'],
-    ['nested list', '- a\n    - b\n\n        |para', '- a\n    - b\n\n    |para'],
+    ['nested list', '- a\n    - b\n\n        |para', '- a\n    - b\n\n\n    |para'],
     ['emoji list', '🍒 item\n\n    |para', '🍒 item\n\n\n|para'],
     ['directly under the item, no blank line', '- item\n    |para', '- item\n\n|para'],
     ['an empty indented line', '- item\n\n    |', '- item\n\n|'],
@@ -284,6 +284,14 @@ describe('Backspace on a continuation line removes source indentation, one four-
       // list-exit separator is source-only, not a second visible blank.
       expect(isStructuralSeparatorAt(view.state, view.state.doc.line(2).from)).toBe(true);
       expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(false);
+    }
+    if (after.includes('\n\n\n    |para')) {
+      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
+      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(4).from)).toBe(false);
+      expect(undo(view)).toBe(true);
+      expect(shown(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(shown(view)).toBe(after);
     }
   });
 

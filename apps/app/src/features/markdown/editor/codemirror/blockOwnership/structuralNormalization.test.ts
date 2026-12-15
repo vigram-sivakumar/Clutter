@@ -279,6 +279,20 @@ describe('protected native collapsed deletion', () => {
 });
 
 describe('native reduction final transaction admission', () => {
+  it('preserves the editable gap on a nested paragraph departure', () => {
+    const doc = '- a\n    - b\n\n        para';
+    const at = doc.indexOf('        para');
+    const old = nativeReductionState(doc, at + 8);
+    expect(isStructuralSeparatorAt(old, old.doc.line(3).from)).toBe(false);
+    const tr = old.update({ changes: { from: at, to: at + 4 },
+      selection: EditorSelection.cursor(at + 4), userEvent: 'delete.backward' });
+    expect(tr.newDoc.toString()).toBe('- a\n    - b\n\n\n    para');
+    expect(tr.newSelection.main.head).toBe(tr.newDoc.line(5).from + 4);
+    expect(isStructuralSeparatorAt(tr.state, tr.newDoc.line(3).from)).toBe(true);
+    expect(isStructuralSeparatorAt(tr.state, tr.newDoc.line(4).from)).toBe(false);
+    expect(undoDepth(tr.state)).toBe(1);
+  });
+
   it('preserves the existing numbering plan on a genuine list departure', () => {
     const doc = '1. Parent\n    1. Child\n2. After';
     const at = doc.indexOf('    1. Child');

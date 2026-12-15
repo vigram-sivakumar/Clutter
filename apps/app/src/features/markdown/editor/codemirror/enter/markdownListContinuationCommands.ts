@@ -9,6 +9,8 @@ import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, list
 import { isRiskyRenumberRewrite, nestedContentSurvivesGrowth, nextOrderedMarker, renumberSequentialTail, type RenumberEdit } from '../list/orderedListRenumbering';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { isolateHistory } from '@codemirror/commands';
+import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHistoryIntent';
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
   nonTightLists: false,
@@ -358,6 +360,10 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
     selection: selectionAfter,
     scrollIntoView: true,
     userEvent: 'input',
+    // A metadata-preserving split can place the new caret beyond the
+    // native mapping of the original visible content edge. Existing
+    // root history captures the validated landing for replay.
+    ...(completion ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
   });
   if (completion) {
     // Confirm the actual filtered transaction, not only the provisional
