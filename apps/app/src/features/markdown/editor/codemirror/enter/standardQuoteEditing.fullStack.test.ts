@@ -472,6 +472,83 @@ describe('Shift+Enter follows Enter through quote exit', () => {
 
 describe('editable quote separation through the real root keymap', () => {
   it.each([
+    ['> First\n\n|> Second', '> First|\n> Second', backspace],
+    ['> First|\n\n> Second', '> First| Second', del],
+    ['7. Parent\n> First\n\n|> Second', '7. Parent\n> First|\n> Second', backspace],
+    ['> First\n\n|\n> Second', '> First|\n> Second', backspace],
+    ['> First\n\n\n|> Second', '> First\n|> Second', backspace],
+    ['> First|\n\n\n> Second', '> First|\n> Second', del],
+    ['> First\n|> Second', '> First| Second', backspace],
+    ['> First\n\n|\n\n> Second', '> First|\n\n\n> Second', backspace],
+  ] as const)('joins only compatible quote siblings or removes one editable blank: %s', (before, after, command) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    command(view);
+    expect(show(view)).toBe(after);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
+  it.each(['> |Another line', '>| Another line'])('uses marker-first Backspace and then an ordinary text join: %s', incoming => {
+    const before = '> Test here\n' + incoming;
+    const view = mount(before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe('> Test here\n| Another line');
+    expect(blocks(view)).toEqual(['Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    backspace(view);
+    expect(show(view)).toBe('> Test here| Another line');
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> Test here\n| Another line');
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> Test here| Another line');
+  });
+
+  it('leaves the existing marker-first rule on the first quote line unchanged', () => {
+    const view = mount('> |First\n> Second');
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe('|First\n> Second');
+  });
+
+  it.each(['', '7. Parent\n'])('joins marked continuation with forward Delete: %j', prefix => {
+    const before = prefix + '> Test here|\n> Another line';
+    const view = mount(before);
+    view.focus();
+    del(view);
+    expect(show(view)).toBe(prefix + '> Test here| Another line');
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(prefix + '> Test here| Another line');
+  });
+
+  it('reconnects the quote after inserting an empty continuation and pressing Backspace twice', () => {
+    const view = mount('7. Parent\n> Test here|\n> Another line');
+    view.focus();
+    enter(view);
+    expect(show(view)).toBe('7. Parent\n> Test here\n> |\n> Another line');
+    backspace(view);
+    expect(show(view)).toBe('7. Parent\n> Test here\n\n|\n> Another line');
+    backspace(view);
+    expect(show(view)).toBe('7. Parent\n> Test here|\n> Another line');
+    expect(blocks(view)).toEqual(['OrderedList', 'Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('7. Parent\n> Test here\n\n|\n> Another line');
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('7. Parent\n> Test here|\n> Another line');
+  });
+
+  it.each([
     ['> a\n\n|b', backspace],
     ['> a|\n\nb', del],
   ] as const)('merges compatible quote and prose from either boundary: %s', (before, command) => {
@@ -745,12 +822,12 @@ describe('shared nested quote exit through the real editor', () => {
   });
 });
 
-describe('Backspace unformats one root quote line without lazy absorption', () => {
+describe('Backspace preserves literal whitespace in an ordinary nonempty quote continuation', () => {
   it.each([
-    ['middle of the quote', '> First\n> |Second\n> Third\n\nAfter', '> First\n\n|Second\n> Third\n\nAfter', 2],
-    ['last line at EOF', '> First\n> |Second', '> First\n\n|Second', 1],
-    ['last line before prose', '> First\n> |Second\n\nAfter', '> First\n\n|Second\nAfter', 1],
-    ['last line before intentional blank', '> First\n> |Second\n\n\nAfter', '> First\n\n|Second\n\nAfter', 1],
+    ['middle of the quote', '> First\n> |Second\n> Third\n\nAfter', '> First\n| Second\n> Third\n\nAfter', 1],
+    ['last line at EOF', '> First\n> |Second', '> First\n| Second', 0],
+    ['last line before prose', '> First\n> |Second\n\nAfter', '> First\n| Second\n\nAfter', 1],
+    ['last line before intentional blank', '> First\n> |Second\n\n\nAfter', '> First\n| Second\n\n\nAfter', 1],
     ['empty final continuation', '> First\n> |', '> First\n\n|', 1],
     ['empty middle continuation', '> First\n> |\n> Third', '> First\n\n|\n> Third', 1],
     ['empty final continuation before prose', '> First\n> |\n\nAfter', '> First\n\n|\nAfter', 1],
@@ -762,7 +839,8 @@ describe('Backspace unformats one root quote line without lazy absorption', () =
       expect(show(view)).toBe(after);
       expect(view.state.selection.main.empty).toBe(true);
       expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(separatorCount);
-      expect(quoteLineCount(view)).toBe(after.includes('> Third') ? 2 : 1);
+      expect(quoteLineCount(view)).toBe(after.includes('| Second')
+        ? (after.includes('> Third') ? 3 : 2) : (after.includes('> Third') ? 2 : 1));
       for (let cycle = 0; cycle < 2; cycle++) {
         expect(undoDepth(view.state)).toBe(1);
         expect(undo(view)).toBe(true);
@@ -778,10 +856,10 @@ describe('Backspace unformats one root quote line without lazy absorption', () =
     const view = mount(before);
     view.focus();
     backspace(view);
-    expect(show(view)).toBe('> This is line three but a\n\n|dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
-    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph', 'Blockquote', 'Paragraph']);
-    type(view, 'A');
-    expect(show(view)).toContain('\n\nA|dded');
+    expect(show(view)).toBe('> This is line three but a\n| dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+    backspace(view);
+    expect(show(view)).toBe('> This is line three but a| dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
   });
 
   it('keeps the first-line marker removal native in a multiline quote', () => {

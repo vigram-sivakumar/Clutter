@@ -13,6 +13,7 @@ import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
+import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
@@ -112,6 +113,27 @@ export function planBoundaryBlankRemoval(
   const roles = sourceBoundaryRoles(state);
   const original = roles?.raw;
   const selectTarget = isAtomicSourceBlockKind(block.kind) || isRenderedDivider(state, block.kind, block.from);
+  // Removing the last editable blank between compatible quote siblings
+  // also releases their now-obsolete reserved separator. Reuse the
+  // boundary merge proof rather than rebuilding two independent blocks.
+  if (!selectTarget && roles && blank.kind === 'BlankLine' && !roles.structural.has(blank)) {
+    const scope = sourceScopeAt(state, blank.from);
+    const siblings = scope?.range === blank
+      ? sourceBlockScopes(state)?.filter(candidate => candidate.parent === scope.parent).map(candidate => candidate.range)
+      : undefined;
+    const index = siblings?.indexOf(blank) ?? -1;
+    const left = index > 0 ? siblings?.[index - 1] : undefined;
+    const right = index >= 0 ? siblings?.[index + 1] : undefined;
+    if (left && right && isQuoteNodeName(left.kind) && left.kind === right.kind &&
+        block === (direction < 0 ? left : right) &&
+        state.selection.main.empty &&
+        (state.selection.main.head === blank.from || state.selection.main.head === (direction < 0 ? left.to : right.from))) {
+      const plan = planStructuralBoundaryMerge(state, left, right, direction, blank);
+      if (plan) return commitBoundaryMerge(state, left, right, plan);
+      // An incompatible pair still permits the ordinary editable-blank
+      // deletion below, preserving the independent owners.
+    }
+  }
   // An independently owned nested blank uses the same bounded
   // deletion plan as explicit whole-block deletion. Keep native caret
   // intent and never temporarily publish semantic mode.
@@ -202,11 +224,16 @@ export function planBoundaryBlankRemoval(
 /** Admit a policy-driven text join through the existing root transaction. */
 export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   right: SemanticBlockRange, direction: -1 | 1 = -1): Transaction | null | undefined {
-  const plan = planStructuralBoundaryMerge(state, left, right);
+  const plan = planStructuralBoundaryMerge(state, left, right, direction);
   if (!plan) return plan;
+  if (left !== right && state.selection.main.head !== (direction < 0 ? right.from : left.to)) return null;
+  return commitBoundaryMerge(state, left, right, plan);
+}
+
+function commitBoundaryMerge(state: EditorState, left: SemanticBlockRange, right: SemanticBlockRange,
+  plan: NonNullable<ReturnType<typeof planStructuralBoundaryMerge>>): Transaction | null {
   if (inSemanticBlockMode(state) || state.selection.ranges.length !== 1 ||
-      !state.selection.main.empty || state.selection.main.head !== (direction < 0 ? right.from : left.to) ||
-      intersectsSemanticFold(state, left.from, right.to)) return null;
+      !state.selection.main.empty || intersectsSemanticFold(state, left.from, right.to)) return null;
   let folded = false;
   plan.changes.iterChangedRanges((from, to) => {
     if (intersectsSemanticFold(state, from, to)) folded = true;

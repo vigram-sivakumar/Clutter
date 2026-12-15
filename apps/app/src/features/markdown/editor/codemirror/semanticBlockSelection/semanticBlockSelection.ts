@@ -35,6 +35,7 @@ import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isReplacementBl
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
+import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 
 /** Only a selectable root's content may enter/operate this mode. A
  * completion, overlay, embed object, table-arm or nested cell retains
@@ -192,10 +193,25 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     // The canonical block owner gets first refusal for either key; ordinary
     // text still falls through to emptyLeadingLineDeletion.
     const direction = requestedDirection < 0 && line.number === 1 && !line.length ? 1 : requestedDirection;
-    if (main.head !== (direction < 0 ? line.from : line.to)) return false;
+    const physicalEdge = main.head === (direction < 0 ? line.from : line.to);
+    const prefix = quotePrefixOf(line.text);
+    const marker = line.from + /^[ \t]*/.exec(line.text)![0].length;
+    const quoteMarkerEdge = direction < 0 && prefix.count === 1 &&
+      (main.head === marker + 1 || main.head === line.from + prefix.end) &&
+      !!line.text.slice(prefix.end).trim();
+    if (!physicalEdge && !quoteMarkerEdge) return false;
     if (!semanticBlocks(state)) forceParsing(view, state.doc.length, 100);
     const current = view.state;
     const blocks = semanticBlocks(current);
+    const scope = sourceScopeAt(current, main.head);
+    if (scope && isQuoteNodeName(scope.range.kind)) {
+      const join = planBoundaryMerge(current, scope.range, scope.range, direction);
+      if (join !== undefined) {
+        if (join) view.dispatch(join);
+        return true;
+      }
+    }
+    if (!physicalEdge) return false;
     const reserved = isStructuralSeparatorAt(current, main.head);
     const adjacentEdge = adjacentNonStructuralLineEdge(current, main.head, direction);
     if (adjacentEdge === null) return reserved;
@@ -264,7 +280,9 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       // The actual editable blank may be the current line or the
       // next target after a hidden separator. Classify its entire gap
       // rather than treating the blank itself as the right owner.
-      const gapBlank = blank ?? (direction > 0 && block?.kind === 'BlankLine' ? block : undefined);
+      const precedingQuoteBlank = direction < 0 && own && isQuoteNodeName(own.kind) && block?.kind === 'BlankLine'
+        ? block : undefined;
+      const gapBlank = blank ?? precedingQuoteBlank ?? (direction > 0 && block?.kind === 'BlankLine' ? block : undefined);
       const blankIndex = gapBlank ? units.indexOf(gapBlank) : -1;
       const left = blankIndex >= 0 ? units[blankRunStart(units, blankIndex) - 1] : direction < 0 ? block : own;
       const right = blankIndex >= 0 ? units[blankRunEnd(units, blankIndex)] : direction < 0 ? own : block;
@@ -281,6 +299,11 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
           if (merge) view.dispatch(merge);
           return true; // refused merges never fall through to raw newline deletion
         }
+      }
+      if (precedingQuoteBlank && protectedGap && own && !reserved && left && isQuoteNodeName(left.kind)) {
+        const tr = planBoundaryBlankRemoval(current, precedingQuoteBlank, own, 1);
+        if (tr) view.dispatch(tr);
+        return true;
       }
       // From the end of a structural owner, an extra editable blank
       // is the next target, not the reserved separator before it.

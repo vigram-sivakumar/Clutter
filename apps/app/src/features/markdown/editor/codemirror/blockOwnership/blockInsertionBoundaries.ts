@@ -477,17 +477,26 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
  * the shared gap policy reconciles the new outgoing boundary.
  * Undefined delegates; null refuses an applicable merge. */
 export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBlockRange,
-  right: SemanticBlockRange): { changes: ChangeSet; caret: number } | null | undefined {
+  right: SemanticBlockRange, direction: -1 | 1 = -1,
+  removedBlank?: SemanticBlockRange): { changes: ChangeSet; caret: number } | null | undefined {
+  const quotePair = isQuoteNodeName(left.kind) && left.kind === right.kind;
+  const internal = quotePair && left === right;
+  const keepQuoteLines = quotePair && !internal && (direction < 0 || removedBlank !== undefined);
+  if (removedBlank && (!quotePair || internal)) return undefined;
+  if (left === right && !internal) return undefined;
+  if (internal && (direction < 0
+    ? state.doc.lineAt(state.selection.main.head).from === left.from
+    : state.doc.lineAt(state.selection.main.head).to === left.to)) return undefined;
   const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length &&
     isQuoteNodeName(left.kind);
   const mergeKind = (unit: SemanticBlockRange) => blockDefinition(unit.kind)?.boundary?.backspace === 'merge';
   const absorbsMarked = left.kind === 'Paragraph' && mergeKind(right);
-  if (!absorbsMarked && (!mergeKind(left) || (right.kind !== 'Paragraph' && !terminalBlank))) return undefined;
+  if (!quotePair && !absorbsMarked && (!mergeKind(left) || (right.kind !== 'Paragraph' && !terminalBlank))) return undefined;
   if (state.readOnly) return null;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return null;
   const roles = sourceBoundaryRoles(state);
-  if (!roles || state.doc.lineAt(right.from).to !== right.to ||
+  if (!roles || (!internal && !keepQuoteLines && state.doc.lineAt(right.from).to !== right.to) ||
       roles.structural.has(right) || roles.terminal === right) return null;
   let raw = roles.raw, structural = roles.structural;
   const nested = !raw.includes(left) || !raw.includes(right);
@@ -500,7 +509,11 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
         rightScope.parent !== parent || terminalBlank) return null;
     const siblings = scopes.filter(scope => scope.parent === parent).map(scope => scope.range);
     let start = siblings.indexOf(left), end = siblings.indexOf(right) + 1;
-    if (start < 0 || end !== start + 2 || !sourceUnitsAdjacent(state, left, right)) return null;
+    if (start < 0 || end !== start + (internal ? 1 : removedBlank ? 3 : 2) ||
+        (!internal && (removedBlank
+          ? siblings[start + 1] !== removedBlank || !sourceUnitsAdjacent(state, left, removedBlank) ||
+            !sourceUnitsAdjacent(state, removedBlank, right)
+          : !sourceUnitsAdjacent(state, left, right)))) return null;
     while (start > 0 && sourceUnitsAdjacent(state, siblings[start - 1]!, siblings[start]!)) start--;
     while (end < siblings.length && sourceUnitsAdjacent(state, siblings[end - 1]!, siblings[end]!)) end++;
     const local: SemanticBlockRange[] = [], reserved = new Set<SemanticBlockRange>();
@@ -522,8 +535,16 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     structural = reserved;
   }
   const leftIndex = raw.indexOf(left), rightIndex = raw.indexOf(right);
-  if (leftIndex < 0 || rightIndex <= leftIndex ||
-      raw.slice(leftIndex + 1, rightIndex).some(unit => !structural.has(unit))) return null;
+  if (leftIndex < 0 || (!internal && rightIndex <= leftIndex) ||
+      (removedBlank && (removedBlank.kind !== 'BlankLine' || structural.has(removedBlank) ||
+        !raw.slice(leftIndex + 1, rightIndex).includes(removedBlank))) ||
+      raw.slice(leftIndex + 1, rightIndex).some(unit => unit !== removedBlank && !structural.has(unit))) return null;
+  if (quotePair) {
+    // Joining is explicit, never an automatic normalization of two
+    // independent blocks. Their physical container prefix must agree.
+    const indent = (unit: SemanticBlockRange) => /^[ \t]*/.exec(state.doc.lineAt(unit.from).text)![0];
+    if (indent(left) !== indent(right)) return null;
+  }
 
   // Resolve only actual parsed text owners. A list's physical extent
   // alone does not prove the last line is an eligible marker-line
@@ -582,19 +603,69 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     const quote = exactOwner();
     const paragraph = quote?.lastChild;
     if (!paragraph || paragraph.name !== 'Paragraph' || revision.doc.lineAt(paragraph.to - 1).to !== to) return null;
-    if (!following) return { node: paragraph, contentFrom: from, task: false };
+    if (quotePair) {
+      if (!quote) return null;
+      for (let child = quote.firstChild; child; child = child.nextSibling) {
+        if (child.name !== 'Paragraph' && child.name !== 'QuoteMark') return null;
+      }
+    }
+    if (!following || keepQuoteLines) return { node: paragraph, contentFrom: from, task: false };
     const prefix = quotePrefixOf(line.text);
     const marker = quote?.firstChild;
     if (!oneLine || prefix.count !== 1 || marker?.name !== 'QuoteMark' || marker.from !== markerFrom ||
         marker.to !== markerFrom + 1 || marker.nextSibling?.from !== paragraph.from ||
         paragraph.from < from + prefix.end || !line.text.slice(prefix.end).trim() ||
         !/^[ \t]*$/.test(revision.sliceDoc(from + prefix.end, paragraph.from))) return null;
-    return { node: paragraph, contentFrom: from + prefix.end, task: false };
+    // Quote-to-quote forward Delete removes the marker, not the
+    // literal separator following it. Other compatible merges retain
+    // their existing prefix-removal contract.
+    return { node: paragraph, contentFrom: quotePair ? marker.to : from + prefix.end, task: false };
   };
   const destination = textOwner(state, tree, left.kind, left.from, left.to, false);
-  const incoming = terminalBlank ? null : textOwner(state, tree, right.kind, right.from, right.to, true);
-  if (!destination || (!terminalBlank && !incoming)) return null;
+  const incoming = terminalBlank || internal ? null : textOwner(state, tree, right.kind, right.from, right.to, true);
+  // Complex quote contents retain their original native/structural
+  // editing owners; the new internal join applies to simple text only.
+  if (!destination) return internal ? undefined : null;
+  if (!terminalBlank && !internal && !incoming) return null;
   const contentFrom = incoming?.contentFrom ?? right.from;
+  let caret = left.to;
+  let edit = { from: left.to, to: terminalBlank ? right.to : contentFrom, insert: keepQuoteLines ? '\n' : '' };
+  if (internal) {
+    // The same admitted merge path also owns physical line joins within
+    // one simple quote. Resolve the actual paragraph and marker, not a
+    // second independent block or an invented structural separator.
+    const head = state.selection.main.head;
+    const current = state.doc.lineAt(head);
+    const targetNumber = current.number + (direction > 0 ? 1 : 0);
+    if (targetNumber <= 1 || targetNumber > state.doc.lines) return undefined;
+    const target = state.doc.line(targetNumber), preceding = state.doc.line(targetNumber - 1);
+    if (preceding.from < left.from || target.to > left.to) return undefined;
+    const prefix = quotePrefixOf(target.text);
+    const markFrom = target.from + /^[ \t]*/.exec(target.text)![0].length;
+    const quote = destination.node.parent;
+    if (!quote || !isQuoteNodeName(quote.name)) return null;
+    const paragraph = quote.getChildren('Paragraph').find(node =>
+      node.from <= preceding.to && node.to >= target.to);
+    if (!paragraph || !target.text.slice(prefix.end).trim()) return undefined;
+    const facts = sourceLineBoundaries(state, paragraph);
+    if (facts.joinedAfter.has(preceding.number) ||
+        (direction < 0 && facts.joinedAfter.has(target.number))) return null;
+    if (prefix.count === 1) {
+      // The parsed mark may be a child of the paragraph or the quote.
+      const mark = tree.resolveInner(markFrom, 1);
+      if (mark.name !== 'QuoteMark' || mark.from !== markFrom || mark.to !== markFrom + 1) return null;
+      if ((direction > 0 && head === preceding.to) ||
+          (direction < 0 && head === target.from)) {
+        edit = { from: preceding.to, to: mark.to, insert: '' };
+      } else if (direction < 0 && (head === mark.to || head === target.from + prefix.end)) {
+        edit = { from: mark.from, to: mark.to, insert: '' };
+      } else return undefined;
+    } else if (prefix.count === 0 && (direction > 0 && head === preceding.to ||
+        direction < 0 && head === target.from)) {
+      edit = { from: preceding.to, to: target.from, insert: '' };
+    } else return undefined;
+    caret = edit.from;
+  }
   // The task extractor also recognises non-rendered metadata. Until a
   // task-specific join can prove that interpretation, conservatively
   // refuse @-bearing task joins (including plain text absorbed by a task).
@@ -608,23 +679,24 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const side = structuralSeparatorSide(left.kind, following?.kind,
     !nested && blanks.some(unit => !structural.has(unit)),
     following && state.sliceDoc(following.from, following.to), nested);
-  const gap = planStructuralGapEdit(blanks, candidates, side, right.to + 1,
-    following?.from ?? state.doc.length);
+  const gap = internal
+    ? planStructuralGapEdit<SemanticBlockRange>([], new Set(), null, right.to, right.to)
+    : planStructuralGapEdit(blanks, candidates, side, right.to + 1, following?.from ?? state.doc.length);
   if (gap.removed.some(unit => unit.to >= state.doc.length) ||
       (gap.insertedAt !== null && gap.insertedAt > state.doc.length)) return null;
   // A sole terminal blank has no text to join. Remove its complete
   // writing line and obsolete structural gap, including horizontal whitespace.
-  const changes = state.changes([{ from: left.to, to: terminalBlank ? right.to : contentFrom, insert: '' }, ...gap.changes]);
+  if (removedBlank && direction > 0) caret = left.to + 1;
+  const changes = state.changes([edit, ...gap.changes]);
   const checked = state.update({ changes, filter: false }).state;
   const nextTree = ensureSyntaxTree(checked, checked.doc.length, 100);
   if (!nextTree) return null;
   const final = sourceBoundaryRoles(checked);
   if (!final) return null;
-  const mergedSource = state.sliceDoc(left.from, left.to) +
-    (terminalBlank ? '' : state.sliceDoc(contentFrom, right.to));
+  const mergedSource = state.sliceDoc(left.from, edit.from) + edit.insert + state.sliceDoc(edit.to, right.to);
   const mergedEnd = left.from + mergedSource.length;
   const merged = textOwner(checked, nextTree, left.kind, left.from, mergedEnd, false);
-  if (!merged || merged.node.from !== destination.node.from || merged.task !== destination.task ||
+  if (!merged || (!keepQuoteLines && merged.node.from !== changes.mapPos(destination.node.from, -1)) || merged.task !== destination.task ||
       merged.contentFrom !== destination.contentFrom ||
       !preservesProtectedTextJoins(state, checked, changes)) return null;
   if (nested) {
@@ -646,7 +718,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
       actual.to === endOf(unit) && (ancestors.has(unit) ||
         checked.sliceDoc(actual.from, actual.to) === (unit === left ? mergedSource : state.sliceDoc(unit.from, unit.to)));
-    const remaining = scopes.filter(scope => scope.range !== right);
+    const remaining = scopes.filter(scope => (internal || scope.range !== right) && scope.range !== removedBlank);
     if (remaining.length !== nextScopes.length || remaining.some((scope, i) =>
         !same(scope.range, nextScopes[i]!.range) ||
         (nextScopes[i]!.parent?.range.from ?? null) !== (scope.parent ? startOf(scope.parent.range) : null))) return null;
@@ -659,9 +731,9 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     if (afterGaps.size !== retained.length + (gap.insertedAt === null ? 0 : 1) ||
         retained.some(unit => !same(unit, afterGaps.get(startOf(unit))))) return null;
     if (gap.insertedAt !== null && !afterGaps.has(changes.mapPos(gap.insertedAt, -1))) return null;
-    return { changes, caret: left.to };
+    return { changes, caret };
   }
-  const expected = roles.editable.filter(unit => unit !== right);
+  const expected = roles.editable.filter(unit => (internal || unit !== right) && unit !== removedBlank);
   if (expected.length !== final.editable.length) return null;
   for (let i = 0; i < expected.length; i++) {
     const unit = expected[i]!, actual = final.editable[i]!;
@@ -679,7 +751,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     if (!actual || actual.to !== to || checked.sliceDoc(from, to) !== state.sliceDoc(unit.from, unit.to)) return null;
   }
   if (gap.insertedAt !== null && !finalStructural.has(changes.mapPos(gap.insertedAt, -1))) return null;
-  return { changes, caret: left.to };
+  return { changes, caret };
 }
 
 /** Repair only an exact single-line indentation transition at a list
