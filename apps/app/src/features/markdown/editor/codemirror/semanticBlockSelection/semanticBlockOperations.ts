@@ -356,8 +356,7 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
   const expectedFolds = sequenceFoldRanges(state, preview, batch.originals,
     batch.placements.map((place, i) => ({ ...place, copy: desired[i]!.copy })),
     changes, operation, selection);
-  if (!expectedFolds || (!live && !matchesNativeFolds(preview, expectedFolds))) return null;
-  const foldEffects = nativeFoldEffects(preview, expectedFolds);
+  if (!expectedFolds) return null;
   const ranges: SelectionRange[] = [];
   let mainIndex = 0;
   if (operation === 'duplicate') {
@@ -392,14 +391,23 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
   }
   const nextSelection = operation === 'delete' ? EditorSelection.single(landing!.caret)
     : EditorSelection.create(ranges, mainIndex);
+  // Native folding can react to the explicitly supplied selection.
+  // Derive effects from the same one-transaction changes/selection
+  // baseline as the final producer, not a mapped old-selection
+  // preview followed by a separate selection-only transaction.
+  const baseline = foldedRanges(state).size || expectedFolds.length
+    ? state.update({ changes, selection: nextSelection, filter: false }).state : preview;
+  if (!live && !matchesNativeFolds(baseline, expectedFolds)) return null;
+  const foldEffects = nativeFoldEffects(baseline, expectedFolds);
+  const checked = foldEffects.length
+    ? state.update({ changes, selection: nextSelection, effects: foldEffects, filter: false }).state
+    : baseline;
+  if (!matchesNativeFolds(checked, expectedFolds)) return null;
   if (operation === 'duplicate') {
-    const checked = foldEffects.length ? preview.update({ selection: nextSelection,
-      effects: foldEffects, filter: false }).state : preview;
-    if (!matchesNativeFolds(checked, expectedFolds)) return null;
     const actual = selectedSemanticBlocks(checked, nextSelection);
     if (!actual || actual.length !== copies.length || actual.some((unit, i) =>
       unit.from !== copies[i]!.from || unit.to !== copies[i]!.to || unit.kind !== copies[i]!.original.kind)) return null;
-  } else if (!isSafeDeletionCaret(preview, nextSelection.main.head)) return null;
+  } else if (!isSafeDeletionCaret(checked, nextSelection.main.head)) return null;
 
   // Preserve occurrence-local media UI for surviving rewritten spans.
   // A copy deliberately gets default state. Map through the exact
@@ -677,9 +685,10 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   }
   const finalChanges = deletionLanding?.changes ?? terminal?.changes ?? state.changes(change);
   if (!finalChanges.newLength && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
-  // Compute native effects on the existing disposable terminal preview.
-  // The final filtered transaction must prove the exact same occurrence
-  // coverage after any normalization or selection adjustment.
+  // Prove source placement on the existing disposable terminal preview.
+  // Derive native effects with the final selection, as in bounded
+  // sequences. The filtered transaction must prove the same coverage
+  // after any normalization or selection adjustment.
   let foldEffects: ReturnType<typeof foldEffect.of>[] = [];
   if (wholeFolds && selecting) {
     const preview = terminal!.preview;
@@ -689,7 +698,12 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
       original: record.unit, from: units[i]!.from, to: units[i]!.to, copy: record.copy,
     })), finalChanges, operation, sourceSelection);
     if (!folds) return null;
-    foldEffects = nativeFoldEffects(preview, folds);
+    const baseline = state.update({ changes: finalChanges, selection, filter: false }).state;
+    foldEffects = nativeFoldEffects(baseline, folds);
+    const checked = foldEffects.length ? state.update({
+      changes: finalChanges, selection, effects: foldEffects, filter: false,
+    }).state : baseline;
+    if (!matchesNativeFolds(checked, folds)) return null;
   }
   const tr = state.update({
     changes: finalChanges, selection,

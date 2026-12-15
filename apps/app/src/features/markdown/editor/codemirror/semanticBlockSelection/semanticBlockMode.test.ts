@@ -421,6 +421,26 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(state.doc.toString()).toBe(doc);
   });
 
+  it.each([
+    ['# Section\nBody\n# Outside', 1],
+    ['- Parent\n\n    ~~~js\n    literal\n    ~~~\n\n    - Sibling\n- Outside', 3],
+  ] as const)('keeps reverse copy selection and both native fold occurrences in the actual transaction: %s', (doc, line) => {
+    const state = folded(doc, [line]);
+    const opening = state.doc.line(line).from;
+    const forward = semanticBlockSpan(state, opening, opening)!;
+    const selection = EditorSelection.single(forward.main.to, forward.main.from);
+    const tr = command(state, 'duplicate', selection);
+    expect(tr).not.toBeNull();
+    expect(tr!.newSelection.main.anchor).toBeGreaterThan(tr!.newSelection.main.head);
+    expect(tr!.newSelection.main.from).toBeGreaterThan(opening);
+    expect(tr!.state.sliceDoc(tr!.newSelection.main.from, tr!.newSelection.main.to)).toBe(
+      state.sliceDoc(selection.main.from, selection.main.to));
+    expect(foldedRanges(tr!.state).size).toBe(2);
+    expect(undoDepth(tr!.state)).toBe(1);
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(1);
+  });
+
   it('preserves an unrelated eligible fold and refuses a hostile filtered nested edit', () => {
     const fence = '    ~~~js\n    literal\n    ~~~';
     const doc = '- Parent\n\n' + fence + '\n\n    - Sibling\n- Outside\n# Keep\nHidden\n# Next';
