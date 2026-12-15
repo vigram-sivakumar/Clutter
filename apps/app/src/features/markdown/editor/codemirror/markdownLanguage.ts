@@ -3,8 +3,7 @@ import { ensureSyntaxTree, language, syntaxTree, syntaxTreeAvailable } from '@co
 import { EditorState, type ChangeSet } from '@codemirror/state';
 
 import { fencedCodeLanguageDescriptions } from './fencedCode/fencedCodeLanguages';
-import { markdownGrammarFor, tableCellMarkdownGrammar } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
-import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
+import { markdownGrammarExtensions, tableCellMarkdownGrammar } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
 
 /**
  * Markdown language support, scoped to a deliberate GFM subset plus the
@@ -69,12 +68,9 @@ import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference
  * alongside it. Callers that only need the parser (tests reaching for
  * `.language`, decoration suites) are unaffected.
  */
-export function markdownLanguageExtension(options: { readonly emojiLists?: boolean } = {}) {
+export function markdownLanguageExtension() {
   return markdown({
-    // The *Enable emoji lists* setting picks the grammar: off leaves out `emojiListSyntax` itself, so an emoji-led
-    // line parses as a plain `Paragraph` rather than being hidden or restyled after the fact. An editor passes its
-    // own value (and is remounted when the setting changes); everything else reads the saved setting.
-    extensions: markdownGrammarFor(options.emojiLists ?? readEnableEmojiLists()),
+    extensions: markdownGrammarExtensions,
     addKeymap: false,
     codeLanguages: fencedCodeLanguageDescriptions,
   });
@@ -87,8 +83,7 @@ export function tableCellMarkdownLanguageExtension() {
 }
 
 /** Grammar-only proof of a proposed root edit, using the mounted language
- * (not a fresh preference read). No filters, history or rendering are
- * installed. */
+ * from the live editor. No filters, history or rendering are installed. */
 export function createMarkdownProofState(state: EditorState, changes: ChangeSet): EditorState | null {
   const active = state.facet(language);
   if (!active) return null;

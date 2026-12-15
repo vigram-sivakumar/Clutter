@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { parser } from '@lezer/markdown';
 import { EditorState, ChangeSet, Transaction } from '@codemirror/state';
 import { history, undo, redo, undoDepth, isolateHistory } from '@codemirror/commands';
-import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
+import { markdownGrammarExtensions } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
 import { createCellTransaction, diffCellText, editableCell } from './tableCellTransaction';
 import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction } from './tableTransaction';
 
-const grammar = parser.configure(markdownGrammarFor(false));
+const grammar = parser.configure(markdownGrammarExtensions);
 const parse = (text: string) => grammar.parse(text);
 const prefix = 'Before\n\n';
 const suffix = '\n\nAfter';

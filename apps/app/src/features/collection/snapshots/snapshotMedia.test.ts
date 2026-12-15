@@ -8,7 +8,7 @@ function job(): SnapshotRenderJob {
   return {
     pageId: 'root', markdown: '![Photo](photo.png) ![[photo.png]]', theme: 'light',
     appearance: { italicFont: false, tableHeaderRow: false, tableHeaderColumn: false,
-      preserveBulletStyle: true, emojiLists: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC' },
+      preserveBulletStyle: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC' },
     wikiLinks: [], tags: [], pageEmbeds: [], embedPdfs: [],
     images: [[['photo.png'], { status: 'resolved', url, copyUrl: 'photo.png' }]],
     embedImages: [[['photo.png', null], { status: 'image', url, copyUrl: 'photo.png', alt: 'Photo' }]],

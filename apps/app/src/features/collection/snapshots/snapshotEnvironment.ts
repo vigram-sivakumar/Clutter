@@ -1,7 +1,6 @@
 import { readMarkdownItalicFont, subscribeMarkdownItalicFont } from '@shared/helpers/markdownItalicFontPreference';
 import { readTableHeaderRow, readTableHeaderColumn, subscribeTableHeaderRow, subscribeTableHeaderColumn } from '@shared/helpers/tableHeaderPreference';
 import { readPreserveBulletStyle, subscribePreserveBulletStyle } from '@shared/helpers/preserveBulletStylePreference';
-import { readEnableEmojiLists, subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { readShowTagEmojis, subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
 import { readDateFormatChoice, subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 import { getSystemLocale, subscribeSystemLocale } from '@shared/helpers/time/dateLocale';
@@ -24,7 +23,6 @@ export function readSnapshotEnvironment(): SnapshotEnvironment {
       tableHeaderRow: readTableHeaderRow(),
       tableHeaderColumn: readTableHeaderColumn(),
       preserveBulletStyle: readPreserveBulletStyle(),
-      emojiLists: readEnableEmojiLists(),
       dateFormat: readDateFormatChoice(),
       locale: getSystemLocale(),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -50,7 +48,7 @@ export function subscribeSnapshotEnvironment(listener: () => void): () => void {
   const stops = [
     subscribeMarkdownItalicFont(check), subscribeTableHeaderRow(check),
     subscribeTableHeaderColumn(check), subscribePreserveBulletStyle(check),
-    subscribeEnableEmojiLists(check), subscribeShowTagEmojis(check),
+    subscribeShowTagEmojis(check),
     subscribeDateFormatChoice(check), subscribeSystemLocale(check),
   ];
   const observer = new MutationObserver(check);

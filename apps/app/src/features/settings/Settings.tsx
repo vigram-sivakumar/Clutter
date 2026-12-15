@@ -50,7 +50,6 @@ import { HeaderSeparatorSetting } from './header-separator-setting/HeaderSeparat
 import { HeaderSeparatorStyleSetting } from './header-separator-style-setting/HeaderSeparatorStyleSetting';
 import { MarkdownItalicFontSetting } from './markdown-setting/MarkdownItalicFontSetting';
 import { PreserveBulletStyleSetting } from './markdown-setting/PreserveBulletStyleSetting';
-import { EnableEmojiListsSetting } from './markdown-setting/EnableEmojiListsSetting';
 import { TableHeaderSettings } from './markdown-setting/TableHeaderSettings';
 import { ResetSettings } from './reset-settings/ResetSettings';
 import { SupportPage } from './support-page/SupportPage';
@@ -243,7 +242,6 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
             <SettingsGroup title="Markdown">
               <MarkdownItalicFontSetting />
               <PreserveBulletStyleSetting />
-              <EnableEmojiListsSetting />
             </SettingsGroup>
             <SettingsGroup title="Table">
               <TableHeaderSettings />

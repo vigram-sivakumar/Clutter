@@ -52,7 +52,7 @@ vi.mock('@core/vault/ingest/grammar/markdownGrammarExtensions', async importOrig
       };
     }),
   };
-  return { ...actual, markdownGrammarFor: (emojiLists: boolean) => [actual.markdownGrammarFor(emojiLists), fixture] };
+  return { ...actual, markdownGrammarExtensions: [actual.markdownGrammarExtensions, fixture] };
 });
 
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';

@@ -136,7 +136,6 @@ export type { ResolveImageSrc, ImageSrcResolution } from './codemirror/image/ima
 import { refreshEditorPresentation, refreshInlinePresentation } from './codemirror/highlight/refreshEditorPresentation';
 import { subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 import { subscribeLocalDay } from '@shared/helpers/time/subscribeLocalDay';
-import { subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
 import { subscribeSystemLocale } from '@shared/helpers/time/dateLocale';
 import './editorSurfaceStyles';
@@ -324,7 +323,6 @@ export const MarkdownEditor = forwardRef<
   // The CURRENT mode, kept in a ref so everything captured at mount (the menu getters) reads the live value,
   // and the options the extension factory was built from, kept so a mode switch can rebuild the mode-dependent
   // groups on the live view.
-  const grammarRemountRef = useRef<{ doc: string; anchor: number; head: number } | null>(null);
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
   const lockedMediaAccessRef = useRef(canAccessLockedMedia);
@@ -1383,12 +1381,8 @@ export const MarkdownEditor = forwardRef<
 
     const cachedSession = getCachedEditorSession(pageId);
 
-    // A remount for the *Enable emoji lists* setting continues from the live view, not from this closure's props
-    // (the first render's): the document, mode and selection it had when the setting changed.
-    const resume = grammarRemountRef.current;
-    grammarRemountRef.current = null;
-    const startDoc = resume?.doc ?? markdown;
-    const startReadOnly = resume ? readOnlyRef.current : readOnly;
+    const startDoc = markdown;
+    const startReadOnly = readOnly;
 
     // The options of the extension factory, built once per mount and reused to switch the editor between
     // editable and read-only on the live view. Every getter reads a ref, and the menu getters read the
@@ -1476,13 +1470,6 @@ export const MarkdownEditor = forwardRef<
       onBlur: () => onFlushRef.current?.(),
     });
     viewRef.current = view;
-    if (resume) {
-      const length = view.state.doc.length;
-      view.dispatch({
-        selection: EditorSelection.single(Math.min(resume.anchor, length), Math.min(resume.head, length)),
-      });
-    }
-
     const detachTableOutsideClickHandling = attachTableOutsideClickHandling(view);
 
     // Used by explicit reveals only. Page owns navigation scrolling.
@@ -1575,23 +1562,6 @@ export const MarkdownEditor = forwardRef<
     // once by JSX and only ever updated via a separate effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => activeEditorCleanupRef.current?.();
-  }, []);
-
-  // The *Enable emoji lists* setting changes what the parser produces, and most decorations rebuild only when the
-  // document changes, so the open editor is rebuilt through the same path as the HMR remount above: the document,
-  // undo history, folds and selection carry over; no navigation reset or note write.
-  useEffect(() => {
-    return subscribeEnableEmojiLists(() => {
-      const view = viewRef.current;
-      if (!view) {
-        return;
-      }
-      const { anchor, head } = view.state.selection.main;
-      grammarRemountRef.current = { doc: view.state.doc.toString(), anchor, head };
-      activeEditorCleanupRef.current?.();
-      activeEditorCleanupRef.current = mountEditor() ?? null;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Archiving or restoring an open page flips `readOnly` WITHOUT remounting: the live view is re-configured

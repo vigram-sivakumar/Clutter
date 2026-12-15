@@ -24,7 +24,7 @@ import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditabl
 function parsed(doc: string) {
   const state = EditorState.create({
     doc,
-    extensions: [markdownLanguageExtension({ emojiLists: true }), EditorState.allowMultipleSelections.of(true), semanticBlockMode],
+    extensions: [markdownLanguageExtension(), EditorState.allowMultipleSelections.of(true), semanticBlockMode],
   });
   expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
   return state;
@@ -37,10 +37,10 @@ function select(state: EditorState, anchor: number, head = anchor) {
 }
 
 describe('semantic block mode and operation contracts (portable candidate)', () => {
-  it('splits compact standalone media and emoji list items using the shared grammar', () => {
-    const state = parsed('Before\n![[A]]\n![[B]]\nAfter\n\n🍎 Apple\n🍊 Orange');
+  it('splits compact standalone media and native list items using the shared grammar', () => {
+    const state = parsed('Before\n![[A]]\n![[B]]\nAfter\n\n- 🍎 Apple\n- 🍊 Orange');
     expect(semanticBlocks(state)?.map(b => state.sliceDoc(b.from, b.to))).toEqual([
-      'Before', '![[A]]', '![[B]]', 'After', '', '🍎 Apple', '🍊 Orange',
+      'Before', '![[A]]', '![[B]]', 'After', '', '- 🍎 Apple', '- 🍊 Orange',
     ]);
   });
 
@@ -117,7 +117,7 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
 
 describe('whole-fold root operations through the shared sequence transaction', () => {
   function folded(doc: string, lines: readonly number[]) {
-    let state = EditorState.create({ doc, extensions: [markdownLanguageExtension({ emojiLists: true }),
+    let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(),
       EditorState.allowMultipleSelections.of(true), codeFolding(), history(), semanticBlockMode,
       orderedListStructuralNormalization()] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
@@ -588,7 +588,7 @@ describe('shared selected sequence planning for actual hierarchy', () => {
 describe('selected hierarchy edit and existing numbering transaction', () => {
   function mounted(source: string) {
     const state = EditorState.create({ doc: source,
-      extensions: [markdownLanguageExtension({ emojiLists: true }), EditorState.allowMultipleSelections.of(true),
+      extensions: [markdownLanguageExtension(), EditorState.allowMultipleSelections.of(true),
         orderedListStructuralNormalization(), history(), semanticBlockMode] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
     return state;

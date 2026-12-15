@@ -197,19 +197,6 @@ const MARKER_MARK_ORDERED = Decoration.mark({
 });
 
 /**
- * The emoji marker's `Decoration.mark` — real, visible text like the
- * ordered marker, wrapping the emoji *and* its separator so
- * `.cm-emoji-list-marker`'s box (`min-width` floor, grows for a wider
- * emoji sequence) reserves the marker column. Replaces the standalone
- * `emojiListMarkDecoration.ts` plugin: a second plugin would keep its own
- * `seenLines`, so a same-line mixed chain (`- 🍎 Text`) would render two
- * markers — exactly the failure the shared pass below exists to prevent.
- */
-const MARKER_MARK_EMOJI = Decoration.mark({
-  class: 'cm-marker cm-list-marker cm-emoji-list-marker',
-});
-
-/**
  * Same-line repeat-marker suppression (2026-08-29) — `- - - - hey` is a
  * genuinely valid, CommonMark-correct parse (each `- ` after the first is
  * an empty list item whose own content is *another* list, all on one
@@ -274,12 +261,7 @@ function buildDecorations(view: EditorView): DecorationSet {
       const mark =
         kind === 'ordered'
           ? MARKER_MARK_ORDERED.range(from, to)
-          : kind === 'emoji'
-            ? MARKER_MARK_EMOJI.range(from, to)
-            : bulletMarkerMark(view.state.sliceDoc(from, from + 1)).range(
-                from,
-                to
-              );
+          : bulletMarkerMark(view.state.sliceDoc(from, from + 1)).range(from, to);
 
       // Empty item (nothing else on this physical line after the marker
       // and its separator) — see `sourceMarkerCaretAnchor`'s shared doc

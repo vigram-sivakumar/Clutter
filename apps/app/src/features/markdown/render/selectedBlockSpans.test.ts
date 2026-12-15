@@ -272,12 +272,12 @@ describe('tokenizeSelectedBlock', () => {
       ]);
     });
 
-    it('treats an emoji list marker as content, not disposable punctuation', () => {
-      expect(tokenizeSelectedBlock('🍎 Apple\n🍊 Orange')).toEqual([{ kind: 'text', value: '🍎 Apple' }]);
+    it('retains Unicode content in a native list item', () => {
+      expect(tokenizeSelectedBlock('- 🍎 Apple\n- 🍊 Orange')).toEqual([{ kind: 'text', value: '🍎 Apple' }]);
     });
 
-    it('shows a bare emoji list item with no trailing text', () => {
-      expect(tokenizeSelectedBlock('🍎\n🍊 Orange')).toEqual([{ kind: 'text', value: '🍎' }]);
+    it('shows a native list item containing only an emoji', () => {
+      expect(tokenizeSelectedBlock('- 🍎\n- 🍊 Orange')).toEqual([{ kind: 'text', value: '🍎' }]);
     });
 
     it('skips the entire fenced code block, continuing to the next meaningful block', () => {

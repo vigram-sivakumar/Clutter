@@ -1,5 +1,7 @@
 # Document block ownership — architecture ledger
 
+**Historical checkpoint note — 2026-12-15T19:27:05+05:30:** prior custom emoji-list ownership requirements are superseded by [the retirement decision](markdown-structure-and-integrity.md). Native list ownership remains binding.
+
 **Owner-approved amendment (2026-12-14):** [structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires Cmd/Ctrl-click independent block toggles and native pointer-added cursor gestures. Historical descriptions of that input route are superseded; preserve internal source-proven range projection and replay, not an alternative multi-selection UI.
 
 **Supersession (owner-approved 2026-12-14):** the [binding structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires document line/block reordering. Any movement-specific work, examples or obligations below are historical evidence only. Preserve unrelated caret navigation, source/gap normalisation, fold protection, occurrence identity, deletion/duplication, clipboard and table-axis reordering.

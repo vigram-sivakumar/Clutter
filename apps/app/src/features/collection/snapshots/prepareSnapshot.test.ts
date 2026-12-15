@@ -33,7 +33,7 @@ function fixture() {
   function readEnvironment(): SnapshotEnvironment {
     return { theme, appearance: {
       italicFont: false, tableHeaderRow: false, tableHeaderColumn: false,
-      preserveBulletStyle: true, emojiLists: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC',
+      preserveBulletStyle: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC',
     }, showTagEmojis: true, day: '2026-12-05', userAgent: 'test' };
   }
   const options = {

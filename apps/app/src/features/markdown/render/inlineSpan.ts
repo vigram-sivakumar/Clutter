@@ -294,9 +294,7 @@ export function readEmbed(node: SyntaxNode, text: string): InlineSpan {
  * below recurse into a `StrongEmphasis`'s own children and have its
  * `EmphasisMark` pair disappear the same way a top-level `HeaderMark`
  * already does, with no separate per-container marker-stripping step.
- * `EmojiListMark` is deliberately excluded — it is real, user-chosen
- * content (see `selectCompactBlock.ts`'s own doc comment) — and
- * `CodeMark` is excluded too, since `InlineCode` is intercepted as a leaf
+ * `CodeMark` is excluded, since `InlineCode` is intercepted as a leaf
  * before generic recursion ever reaches its own mark children (see
  * `StyledSpan`'s own doc comment).
  */

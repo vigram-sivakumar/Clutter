@@ -8,7 +8,7 @@ import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, plan
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
 function parsed(doc: string): EditorState {
-  const state = EditorState.create({ doc, extensions: [markdownLanguageExtension({ emojiLists: true })] });
+  const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
   expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
   return state;
 }
@@ -88,7 +88,7 @@ describe('directional structural separator requirements', () => {
     'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
     'Blockquote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
     'LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule',
-    'DottedHorizontalRule', 'Table', 'EmojiList', 'HTMLBlock', 'LinkReference',
+    'DottedHorizontalRule', 'Table', 'HTMLBlock', 'LinkReference',
     'ListItem', 'Embed', 'Image',
   ] as const satisfies readonly CanonicalBlockKind[];
   const neighbours = [...kinds, undefined];

@@ -13,7 +13,6 @@ import { createSnapshotResolvers, type SnapshotRenderJob } from './SnapshotRende
 import { readMarkdownItalicFont, writeMarkdownItalicFont, installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
 import { readTableHeaderRow, writeTableHeaderRow, readTableHeaderColumn, writeTableHeaderColumn, installTableHeaderSync } from '@shared/helpers/tableHeaderPreference';
 import { readPreserveBulletStyle, writePreserveBulletStyle, installPreserveBulletStyleSync } from '@shared/helpers/preserveBulletStylePreference';
-import { readEnableEmojiLists, writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { readDateFormatChoice, writeDateFormatChoice, DATE_FORMAT_CHOICES } from '@shared/helpers/time/dateFormatPreference';
 
 // The marker is installed by the dedicated native builder, not by normal
@@ -57,7 +56,7 @@ observer.observe(parent, { subtree: true, childList: true, attributes: true,
 function applyAppearance(job: SnapshotRenderJob): void {
   if (job.theme !== 'light' && job.theme !== 'dark') throw new Error('Invalid snapshot theme');
   const a = job.appearance;
-  if ([a.italicFont, a.tableHeaderRow, a.tableHeaderColumn, a.preserveBulletStyle, a.emojiLists].some(v => typeof v !== 'boolean')
+  if ([a.italicFont, a.tableHeaderRow, a.tableHeaderColumn, a.preserveBulletStyle].some(v => typeof v !== 'boolean')
       || !DATE_FORMAT_CHOICES.includes(a.dateFormat)) throw new Error('Invalid snapshot appearance');
   const intl = Intl.DateTimeFormat().resolvedOptions();
   if (intl.locale !== a.locale || intl.timeZone !== a.timeZone) throw new Error('Snapshot locale changed');
@@ -68,11 +67,10 @@ function applyAppearance(job: SnapshotRenderJob): void {
   writeTableHeaderRow(a.tableHeaderRow);
   writeTableHeaderColumn(a.tableHeaderColumn);
   writePreserveBulletStyle(a.preserveBulletStyle);
-  writeEnableEmojiLists(a.emojiLists);
   writeDateFormatChoice(a.dateFormat);
   if (readMarkdownItalicFont() !== a.italicFont || readTableHeaderRow() !== a.tableHeaderRow ||
       readTableHeaderColumn() !== a.tableHeaderColumn || readPreserveBulletStyle() !== a.preserveBulletStyle ||
-      readEnableEmojiLists() !== a.emojiLists || readDateFormatChoice() !== a.dateFormat) {
+      readDateFormatChoice() !== a.dateFormat) {
     throw new Error('Snapshot preferences unavailable');
   }
 }

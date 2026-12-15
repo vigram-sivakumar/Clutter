@@ -363,7 +363,7 @@ describe('document block ownership layering', () => {
     }
     const enter = keymap.slice(keymap.indexOf('export const markdownEnterCommand:'), keymap.indexOf('export function markdownEnterKeymap('));
     const chain = ['insertEditableStructuralBoundaryLine', 'exitEmptyBlockquoteContinuation',
-      'continueHeadingText', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
+      'continueHeadingText', 'preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel',
       'continueMarkupPreservingStructure', 'exitEmptyIndentContinuation'];
     expect(chain.map(name => enter.indexOf(name + '(target)'))).toEqual(
@@ -385,7 +385,7 @@ describe('document block ownership layering', () => {
     expect(deletion).toContain('blockOwnership/listMarkerSource');
     expect(deletion).not.toContain('markdownListContinuationCommands');
     expect(continuation).not.toContain('markdownListDeletionCommands');
-    for (const command of ['continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
+    for (const command of ['preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel', 'continueMarkupPreservingStructure']) {
       expect(continuation).toContain('export const ' + command);
       expect(keymap).not.toContain('const ' + command + ':');

@@ -26,12 +26,12 @@ afterEach(() => {
   for (const view of mountedViews.keys()) destroyView(view);
 });
 
-function mountView(doc: string, emojiLists = false): EditorView {
+function mountView(doc: string): EditorView {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
   const state = EditorState.create({
     doc,
-    extensions: [markdownLanguageExtension({ emojiLists }), blockSeparatorDecoration()],
+    extensions: [markdownLanguageExtension(), blockSeparatorDecoration()],
   });
   // A tiny fixture should be fully parsed at state construction. Record
   // incomplete syntax evidence without forcing a parse or retrying a failure.
@@ -324,15 +324,15 @@ describe('blockSeparatorDecoration — list marker family', () => {
   });
 });
 
-describe('blockSeparatorDecoration — emoji list ownership', () => {
-  it('treats consecutive emoji markers as separate tightly spaced items', () => {
-    const view = mountView('🍎 Apple\n🍊 Orange\nDetached', true);
+describe('blockSeparatorDecoration — native list ownership and Unicode text', () => {
+  it('treats consecutive native list items as separate tightly spaced items', () => {
+    const view = mountView('- 🍎 Apple\n- 🍊 Orange\nDetached');
     expect(semanticBlocks(view.state)?.map(block => block.kind)).toEqual(['ListItem', 'ListItem', 'Paragraph']);
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.normal]);
   });
 
-  it('retains ordinary text spacing when emoji-list grammar is disabled', () => {
-    const view = mountView('🍎 Apple\n🍊 Orange', false);
+  it('retains ordinary text spacing for Unicode-led lines', () => {
+    const view = mountView('🍎 Apple\n🍊 Orange');
     expect(semanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Paragraph', 'Paragraph']);
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
   });

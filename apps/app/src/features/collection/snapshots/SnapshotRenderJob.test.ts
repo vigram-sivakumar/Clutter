@@ -7,7 +7,7 @@ describe('snapshot render job', () => {
     const job: SnapshotRenderJob = {
       pageId: 'a', markdown: '[[B|Label]]', theme: 'dark',
       appearance: { italicFont: false, tableHeaderRow: false, tableHeaderColumn: false,
-        preserveBulletStyle: true, emojiLists: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC' },
+        preserveBulletStyle: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC' },
       wikiLinks: [[['B', 'Label'], { status: 'resolved', pageId: 'b', displayLabel: 'Label', icon: 'note', emoji: null }]],
       embedImages: [], embedPdfs: [], pageEmbeds: [], images: [], tags: [],
     };
@@ -23,7 +23,7 @@ describe('snapshot render job', () => {
     const job: SnapshotRenderJob = {
       pageId: 'root', markdown: '', theme: 'dark',
       appearance: { italicFont: false, tableHeaderRow: false, tableHeaderColumn: false,
-        preserveBulletStyle: true, emojiLists: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC' },
+        preserveBulletStyle: true, dateFormat: 'relative', locale: 'en-US', timeZone: 'UTC' },
       wikiLinks: [
         [['Note', null], { status: 'resolved', pageId: 'note', displayLabel: 'Note', icon: 'note', emoji: '📄', iconUrl }],
         [['Folder/', null], { status: 'resolved', targetKind: 'folder', targetId: 'folder', displayLabel: 'Folder', icon: 'folder', emoji: '📁', iconUrl }],

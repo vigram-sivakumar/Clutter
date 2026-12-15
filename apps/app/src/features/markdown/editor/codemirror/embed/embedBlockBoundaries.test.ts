@@ -146,10 +146,10 @@ describe('standalone embed boundaries', () => {
     }
   });
 
-  it('uses the configured emoji list grammar and preserves its marker', () => {
-    const s = EditorState.create({ doc: '', extensions: [markdownLanguageExtension({ emojiLists: true }), structuralBlockNormalization()] });
-    expect(s.update({ changes: { from: 0, insert: '🍎 Item ![[Note]] text' }, userEvent: 'input.type' }).newDoc.toString())
-      .toBe('🍎 Item text\n![[Note]]');
+  it('preserves Unicode content in a native list when isolating an embed', () => {
+    const s = EditorState.create({ doc: '', extensions: [markdownLanguageExtension(), structuralBlockNormalization()] });
+    expect(s.update({ changes: { from: 0, insert: '- 🍎 Item ![[Note]] text' }, userEvent: 'input.type' }).newDoc.toString())
+      .toBe('- 🍎 Item text\n![[Note]]');
   });
 
   it('retains indexed task completion metadata and due time', () => {

@@ -480,14 +480,8 @@
   text-indent: 0;
 }
 
-.cm-editor .cm-bullet-list-marker,
-.cm-editor .cm-emoji-list-marker {
+.cm-editor .cm-bullet-list-marker {
   width: var(--md-list-marker-width);
-}
-
-/* A wide emoji and its source separator must never wrap inside the marker. */
-.cm-editor .cm-emoji-list-marker {
-  white-space: pre;
 }
 
 /* Keep the 28px floor, but never clip a longer source number. */

@@ -82,11 +82,6 @@ import {
 } from '@shared/helpers/time/dateFormatPreference';
 import { DEFAULT_STARTUP_BEHAVIOR, readStartupBehavior, writeStartupBehavior } from '../startup-setting/startupPreference';
 import {
-  DEFAULT_ENABLE_EMOJI_LISTS,
-  readEnableEmojiLists,
-  writeEnableEmojiLists,
-} from '@shared/helpers/enableEmojiListsPreference';
-import {
   DEFAULT_PRESERVE_BULLET_STYLE,
   readPreserveBulletStyle,
   writePreserveBulletStyle,
@@ -133,7 +128,6 @@ function customizeEveryPreference() {
   writeHeaderSeparatorStyle('wavy');
   writeMarkdownItalicFont(true);
   writePreserveBulletStyle(false);
-  writeEnableEmojiLists(false);
   writeTableHeaderRow(true);
   writeTableHeaderColumn(true);
 }
@@ -176,7 +170,6 @@ describe('resetAppPreferences', () => {
     expect(readHeaderSeparatorStyle()).toBe(DEFAULT_HEADER_SEPARATOR_STYLE);
     expect(readMarkdownItalicFont()).toBe(DEFAULT_MARKDOWN_ITALIC_FONT);
     expect(readPreserveBulletStyle()).toBe(DEFAULT_PRESERVE_BULLET_STYLE);
-    expect(readEnableEmojiLists()).toBe(DEFAULT_ENABLE_EMOJI_LISTS);
     expect(readTableHeaderRow()).toBe(DEFAULT_TABLE_HEADER_ROW);
     expect(readTableHeaderColumn()).toBe(DEFAULT_TABLE_HEADER_COLUMN);
   });

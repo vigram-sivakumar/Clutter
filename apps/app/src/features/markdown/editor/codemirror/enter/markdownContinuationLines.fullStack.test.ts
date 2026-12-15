@@ -101,7 +101,6 @@ describe('Enter on a continuation paragraph keeps its own source indentation', (
     ['incomplete task', '- [ ] task\n\n    para|', '- [ ] task\n\n    para\n    |'],
     ['completed task', '- [x] task\n\n    para|', '- [x] task\n\n    para\n    |'],
     ['nested list', '- a\n    - b\n\n        para|', '- a\n    - b\n\n        para\n        |'],
-    ['emoji list', '🍒 item\n\n    para|', '🍒 item\n\n    para\n    |'],
     ['directly under the item, no blank line', '- item\n    para|', '- item\n    para\n    |'],
     ['two indentation levels', '- item\n\n        para|', '- item\n\n        para\n        |'],
     ['three indentation levels', '- item\n\n            para|', '- item\n\n            para\n            |'],
@@ -159,13 +158,12 @@ describe('Enter elsewhere is unchanged', () => {
     expect(enter('    indented|')).toBe('    indented\n    |');
   });
 
-  it('continues an actual marker line: unordered, numbered, tasks, nested, emoji', () => {
+  it('continues an actual marker line: unordered, numbered, tasks, nested', () => {
     expect(enter('- item|')).toBe('- item\n- |');
     expect(enter('1. item|')).toBe('1. item\n2. |');
     expect(enter('- [ ] task|')).toBe('- [ ] task\n- [ ] |');
     expect(enter('- [x] task|')).toBe('- [x] task\n- [ ] |');
     expect(enter('- a\n    - b|')).toBe('- a\n    - b\n    - |');
-    expect(enter('🍒 item|')).toBe('🍒 item\n🍒 |');
   });
 
   it('splitting a marker line at its content start keeps the marker and separator', () => {
@@ -178,7 +176,6 @@ describe('Enter elsewhere is unchanged', () => {
     expect(enter('- item\n- |')).toBe('- item\n|');
     expect(enter('1. item\n2. |')).toBe('1. item\n|');
     expect(enter('- [ ] task\n- [ ] |')).toBe('- [ ] task\n|');
-    expect(enter('🍒 item\n🍒 |')).toBe('🍒 item\n|');
   });
 
   it('keeps a blockquote prefix, including a quoted list', () => {
@@ -275,7 +272,6 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
     ['ordered chain', '1. 1. A|bcD\n2. Later', 'bc', '1. 1. A\n2. |D\n3. Later'],
     ['mixed chain', '1. - A|bcD', 'bc', '1. - A\n2. |D'],
     ['genuine nested bullet', '- Parent\n    - A|bcD', 'bc', '- Parent\n    - A\n    - |D'],
-    ['emoji', '🍒 A|bcD', 'bc', '🍒 A\n🍒 |D'],
     ['quote', '> A|bcD', 'bc', '> A\n> |D'],
     ['quoted bullet', '> - A|bcD', 'bc', '> - A\n> - |D'],
     ['ATX heading start', '# |bcD', 'bc', '\n# |D'],
@@ -396,7 +392,6 @@ describe('Backspace on a continuation line removes source indentation, one four-
     ['incomplete task', '- [ ] t\n\n    |para', '- [ ] t\n\n\n|para'],
     ['completed task', '- [x] t\n\n    |para', '- [x] t\n\n\n|para'],
     ['nested list', '- a\n    - b\n\n        |para', '- a\n    - b\n\n\n    |para'],
-    ['emoji list', '🍒 item\n\n    |para', '🍒 item\n\n\n|para'],
     ['directly under the item, no blank line', '- item\n    |para', '- item\n\n|para'],
     ['an empty indented line', '- item\n\n    |', '- item\n\n|'],
   ])('%s', (_name, before, after) => {
@@ -457,14 +452,12 @@ describe('Backspace on marker lines and in blockquotes is unchanged', () => {
   it('at content start of a marker line, removes only the separator', () => {
     expect(backspace('- |Text')).toBe('-|Text');
     expect(backspace('1. |Text')).toBe('1.|Text');
-    expect(backspace('🍒 |Text')).toBe('🍒|Text');
   });
 
-  it('on an empty item removes the whole marker: unordered, numbered, task, emoji', () => {
+  it('on an empty item removes the whole marker: unordered, numbered, task', () => {
     expect(backspace('- item\n- |')).toBe('- item\n|');
     expect(backspace('1. item\n2. |')).toBe('1. item\n|');
     expect(backspace('- [ ] t\n- [ ] |')).toBe('- [ ] t\n|');
-    expect(backspace('🍒 item\n🍒 |')).toBe('🍒 item\n|');
   });
 
   it('on an empty nested item keeps the indentation', () => {
@@ -532,9 +525,9 @@ describe('A task line holding inline tokens: Enter and Backspace at the text sta
     expect(enter(`- [ ] |${LINE}`)).toBe(`- [ ] \n- [ ] |${LINE}`);
   });
 
-  it('after empty tasks, a following emoji line and the exact reported shape', () => {
-    expect(enter(`- [ ] \n- [ ] \n- [ ] |${LINE}\n🍒 This is a date line`)).toBe(
-      `- [ ] \n- [ ] \n- [ ] \n- [ ] |${LINE}\n🍒 This is a date line`
+  it('after empty tasks, a following native list item with Unicode content', () => {
+    expect(enter(`- [ ] \n- [ ] \n- [ ] |${LINE}\n- 🍒 This is a date line`)).toBe(
+      `- [ ] \n- [ ] \n- [ ] \n- [ ] |${LINE}\n- 🍒 This is a date line`
     );
   });
 

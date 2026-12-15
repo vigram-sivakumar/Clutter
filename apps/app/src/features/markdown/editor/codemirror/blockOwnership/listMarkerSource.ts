@@ -22,29 +22,15 @@ const ORDERED_MARKER_PATTERN = /^\d{1,9}[.)]$/;
 
 export type ListMarkerKind = 'bullet' | 'ordered';
 
-/**
- * Every kind of marker a `ListItem` can carry: the two `classifyMarkerText`
- * kinds plus `emoji`, whose node (`EmojiListMark`, `emojiListSyntax.ts`) is
- * classified by node name — an emoji is never a `ListMark`'s text.
- */
-export type ListItemMarkerKind = ListMarkerKind | 'emoji';
-
-/**
- * A `ListItem`'s own marker node: `ListMark` (bullet/ordered/task) or
- * `EmojiListMark`. The one place that decides which node names count, so
- * hanging indent, Backspace and indentation context reuse it instead of
- * each testing `name === 'ListMark'` and silently skipping emoji items.
- */
+/** The actual parsed native list marker, shared by source ownership and presentation. */
 export function listItemMarker(item: SyntaxNode): SyntaxNode | null {
   const marker = item.firstChild;
-  return marker && (marker.name === 'ListMark' || marker.name === 'EmojiListMark') ? marker : null;
+  return marker && marker.name === 'ListMark' ? marker : null;
 }
 
 /** The kind of an already-found marker node, or null for unrecognized `ListMark` text. */
-export function classifyMarkerNode(marker: SyntaxNode, state: EditorState): ListItemMarkerKind | null {
-  return marker.name === 'EmojiListMark'
-    ? 'emoji'
-    : classifyMarkerText(state.sliceDoc(marker.from, marker.to));
+export function classifyMarkerNode(marker: SyntaxNode, state: EditorState): ListMarkerKind | null {
+  return classifyMarkerText(state.sliceDoc(marker.from, marker.to));
 }
 
 /**
@@ -145,7 +131,7 @@ export function separatorRangeAfter(
 export interface ListMarkRange {
   readonly from: number;
   readonly to: number;
-  readonly kind: ListItemMarkerKind;
+  readonly kind: ListMarkerKind;
 }
 
 /**

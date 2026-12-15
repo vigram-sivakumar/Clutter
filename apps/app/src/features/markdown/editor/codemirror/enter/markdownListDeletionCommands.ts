@@ -135,7 +135,7 @@ export const deleteBulletMarkerSeparator: StateCommand = ({ state, dispatch }) =
   const listParentName = listItem?.parent?.name;
   if (
     !marker ||
-    (listParentName !== 'BulletList' && listParentName !== 'OrderedList' && listParentName !== 'EmojiList')
+    (listParentName !== 'BulletList' && listParentName !== 'OrderedList')
   ) {
     return false;
   }

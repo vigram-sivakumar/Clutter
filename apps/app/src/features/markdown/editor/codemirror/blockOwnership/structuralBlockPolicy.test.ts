@@ -7,7 +7,7 @@ import { allowsTextBoundaryMerge, isParsedRootBlockKind, isAtomicSourceBlockKind
 
 describe('static block capabilities', () => {
   const roots = ['Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'FencedCode',
-    'CodeBlock', ...DIVIDER_NODE_NAMES, 'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem'];
+    'CodeBlock', ...DIVIDER_NODE_NAMES, 'Table', 'HTMLBlock', 'LinkReference', 'ListItem'];
   const textMerge = ['Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'ListItem'];
   const atoms = ['Embed', 'Image', 'Table', 'FencedCode'];
   const replacements = ['Embed', 'Image', 'Table'];

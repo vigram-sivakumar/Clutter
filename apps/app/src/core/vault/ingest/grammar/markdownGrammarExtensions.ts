@@ -4,7 +4,6 @@ import { bareDomainSyntax } from './bareDomainSyntax';
 import { webUrlSuffixSyntax } from './webUrlSuffixSyntax';
 import { dateSyntax } from './dateSyntax';
 import { embedSyntax } from './embedSyntax';
-import { emojiListSyntax } from './emojiListSyntax';
 import { highlightSyntax } from './highlightSyntax';
 import { imageSpacedDestinationSyntax } from './imageSyntax';
 import { doubleHorizontalRuleSyntax } from './doubleHorizontalRuleSyntax';
@@ -68,8 +67,7 @@ export const tableCellMarkdownGrammar: MarkdownExtension = [
     'HorizontalRule', 'BulletList', 'OrderedList', 'ATXHeading', 'HTMLBlock', 'SetextHeading'] },
 ];
 
-function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension {
-  return [
+export const markdownGrammarExtensions: MarkdownExtension = [
   sharedInlineGrammar,
   TaskList,
   Table,
@@ -78,25 +76,5 @@ function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension 
   doubleHorizontalRuleSyntax,
   dottedHorizontalRuleSyntax,
   labeledHorizontalRuleSyntax,
-  ...(emojiLists ? [emojiListSyntax] : []),
   listMarkerParagraphInterrupt,
-  ];
-}
-
-/**
- * The grammar with emoji lists on — the default, and the one every persisted/ingest consumer (`tagParser`, the
- * parsed-note cache) uses, since what is stored must not depend on a per-device preference.
- */
-export const markdownGrammarExtensions: MarkdownExtension = buildMarkdownGrammarExtensions(true);
-
-/**
- * The same grammar without `emojiListSyntax`: an emoji-led line is then an ordinary `Paragraph`, with no
- * `EmojiList`/`EmojiListMark` nodes. Used by the editor and the read-only renderer while the *Enable emoji lists*
- * setting is off; everything else about the grammar is identical.
- */
-export const markdownGrammarExtensionsWithoutEmojiLists: MarkdownExtension = buildMarkdownGrammarExtensions(false);
-
-/** The grammar for the *Enable emoji lists* setting's current value. */
-export function markdownGrammarFor(emojiLists: boolean): MarkdownExtension {
-  return emojiLists ? markdownGrammarExtensions : markdownGrammarExtensionsWithoutEmojiLists;
-}
+];

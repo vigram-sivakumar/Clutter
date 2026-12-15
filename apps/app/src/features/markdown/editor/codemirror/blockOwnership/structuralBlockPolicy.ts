@@ -53,7 +53,7 @@ function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
  * These are eligibility declarations, not evidence that a widget is
  * rendered or that a particular transaction is valid. */
 export const BLOCK_DEFINITIONS = {
-  ...ordinaryRoots(['EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
+  ...ordinaryRoots(['HTMLBlock', 'LinkReference'] as const, root),
   Paragraph: { ...lineRoot, textMerge: true, indentDestination: true },
   ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true, indentDestination: true } as const),
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),

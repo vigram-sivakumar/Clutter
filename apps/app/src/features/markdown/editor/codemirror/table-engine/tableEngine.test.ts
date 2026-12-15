@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { parser } from '@lezer/markdown';
 import { history, redo, undo, undoDepth } from '@codemirror/commands';
 import { Annotation, EditorState, Transaction } from '@codemirror/state';
-import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
+import { markdownGrammarExtensions } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
 import { readTable, TableEngineError, validateModel } from './tableModel';
 import { applyTableCommand, planTableEdit, type TableCommand } from './tableCommands';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { validatedRootEdit, createTableTransaction } from './tableTransaction';
 
-const configured = parser.configure(markdownGrammarFor(false));
+const configured = parser.configure(markdownGrammarExtensions);
 const parse = (source: string) => configured.parse(source);
 const before = 'Before\n\n';
 const after = '\n\nAfter';

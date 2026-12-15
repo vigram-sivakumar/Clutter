@@ -2,7 +2,6 @@ import { useMemo, type CSSProperties } from 'react';
 import { ScaledCanvas } from '@features/collection/components/scale/ScaledCanvas';
 import type { RichMarkdownResolvers } from '@features/markdown/render/renderRichMarkdownSpans';
 import { renderMarkdownBlocks } from '@features/markdown/render/renderMarkdownBlocks';
-import { useEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import type { NotePreviewPresentation } from './notePreviewPresentation';
 import './NotePreviewViewport.css';
 import './NotePageCanvas.css';
@@ -18,10 +17,7 @@ export interface NotePageCanvasProps extends NotePreviewPresentation {
 
 /** Parsed and rendered only once ScaledCanvas mounts its children (near the viewport), so a long grid doesn't parse every note up front. */
 function NotePageBody({ markdown, resolvers }: { markdown: string; resolvers?: RichMarkdownResolvers }) {
-  // The parse depends on the Enable emoji lists setting (`sharedMarkdownParser`), so the blocks follow it.
-  const emojiLists = useEnableEmojiLists();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const blocks = useMemo(() => renderMarkdownBlocks(markdown, resolvers), [markdown, resolvers, emojiLists]);
+  const blocks = useMemo(() => renderMarkdownBlocks(markdown, resolvers), [markdown, resolvers]);
 
   return <div className="note-page-canvas__body">{blocks}</div>;
 }

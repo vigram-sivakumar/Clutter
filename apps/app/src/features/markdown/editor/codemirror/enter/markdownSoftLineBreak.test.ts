@@ -72,7 +72,6 @@ describe('Shift+Enter uses ordinary Enter, never inserts a hard-break marker', (
     ['ordered', '10. item|', '10. item\n11. |'],
     ['nested', '- a\n  - b|', '- a\n  - b\n  - |'],
     ['task', '- [x] item|', '- [x] item\n- [ ] |'],
-    ['emoji', '🍒 item|', '🍒 item\n🍒 |'],
     ['standard quote', '> quote|', '> quote\n> |'],
     ['nested quote', '>> quote|', '>> quote\n>> |'],
     ['list in quote', '> - item|', '> - item\n> - |'],

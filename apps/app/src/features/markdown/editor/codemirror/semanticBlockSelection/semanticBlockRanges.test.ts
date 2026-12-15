@@ -9,7 +9,7 @@ import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSeman
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
     doc,
-    extensions: [markdownLanguageExtension({ emojiLists: true }), codeFolding(), EditorState.allowMultipleSelections.of(true)],
+    extensions: [markdownLanguageExtension(), codeFolding(), EditorState.allowMultipleSelections.of(true)],
   });
   expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
   return state;
@@ -28,7 +28,7 @@ describe('canonical parsed root kind admission', () => {
   'SetextHeading2', 'Blockquote', 'FencedCode',
   'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
   'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
-  'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
+  'Table', 'HTMLBlock', 'LinkReference', 'ListItem',
   ])('admits existing parser root %s', (kind) => {
     expect(isParsedRootBlockKind(kind)).toBe(true);
   });
@@ -49,7 +49,7 @@ describe('whole-source atom eligibility', () => {
     'Paragraph', 'BlankLine', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
     'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
     'Blockquote', 'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
-    'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule', 'EmojiList',
+    'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
     'ListItem', 'HTMLBlock', 'LinkReference', 'Task', 'Unknown', '',
   ])('rejects %s', kind => {
     expect(isAtomicSourceBlockKind(kind)).toBe(false);

@@ -654,8 +654,6 @@ describe('editable quote separation through the real root keymap', () => {
     ['- First|\n- Second', '- First|Second', del],
     ['- First\n|- Second', '- First|Second', backspace],
     ['1. First|\n2. Second', '1. First|Second', del],
-    ['# First|\n🍒 Second', '# First|Second', del],
-    ['🍒 First|\n# Second', '🍒 First|Second', del],
   ] as const)('joins a compatible simple marked block through the same boundary command: %s', (before, after, command) => {
     const view = mount(before);
     view.focus();
@@ -1229,11 +1227,11 @@ describe('indentation source integrity through the real editor', () => {
   it.each([false, true])('dedents a nonfinal child and carries the complete trailing sibling suffix (semantic=%s)', semantic => {
     const prefix = 'Hello world!\n# Heading\nThis is a paragraph below the heading 1.\n1. Number one\n2. Number 2\n- Buller list created here\n- Second bullet list item';
     const paragraph = 'This is another paragraph line';
-    const emoji = '🧅 Emoji list item created using Onion';
+    const child = '- 🧅 Onion';
     const quotes = ['> Quote block line 1', '> Line 2', '> Line 3'];
-    const original = prefix + '\n    ' + paragraph + '\n    ' + emoji + '\n' +
+    const original = prefix + '\n    ' + paragraph + '\n    ' + child + '\n' +
       quotes.map(line => '        ' + line).join('\n') + '\n---';
-    const expected = prefix + '\n\n' + paragraph + '\n' + emoji + '\n' +
+    const expected = prefix + '\n\n' + paragraph + '\n' + child + '\n' +
       quotes.map(line => '    ' + line).join('\n') + '\n---';
     const view = mount(original.replace(paragraph, paragraph + '|'));
     view.focus();
@@ -1246,17 +1244,17 @@ describe('indentation source integrity through the real editor', () => {
     key(view, 'Tab', 9, true);
     expect(view.state.doc.toString()).toBe(expected);
     const textAt = expected.indexOf(paragraph);
-    const emojiAt = expected.indexOf(emoji);
+    const childAt = expected.indexOf(child);
     const quoteAt = expected.indexOf(quotes[0]!);
     const proseScope = sourceScopeAt(view.state, textAt);
-    const emojiScope = sourceScopeAt(view.state, emojiAt);
+    const childScope = sourceScopeAt(view.state, childAt);
     const quoteScope = sourceScopeAt(view.state, quoteAt);
     expect(proseScope?.range.kind).toBe('Paragraph');
     expect(proseScope?.parent).toBe(null);
-    expect(emojiScope?.range.kind).toBe('ListItem');
-    expect(emojiScope?.parent).toBe(null);
+    expect(childScope?.range.kind).toBe('ListItem');
+    expect(childScope?.parent).toBe(null);
     expect(quoteScope?.range.kind).toBe('Blockquote');
-    expect(quoteScope?.parent).toBe(emojiScope);
+    expect(quoteScope?.parent).toBe(childScope);
     expect(isStructuralSeparatorAt(view.state, textAt - 1)).toBe(true);
     if (semantic) {
       expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([paragraph]);
@@ -1272,7 +1270,7 @@ describe('indentation source integrity through the real editor', () => {
     if (semantic) key(view, 'Escape', 27);
     view.dispatch({ selection: EditorSelection.cursor(quoteAt + quotes[0]!.length) });
     key(view, 'Tab', 9, true);
-    expect(view.state.doc.toString()).toBe(prefix + '\n\n' + paragraph + '\n' + emoji + '\n' +
+    expect(view.state.doc.toString()).toBe(prefix + '\n\n' + paragraph + '\n' + child + '\n' +
       quotes.join('\n') + '\n\n---');
     expect(sourceScopeAt(view.state, view.state.doc.toString().indexOf(quotes[0]!))?.parent).toBe(null);
   });
@@ -1618,7 +1616,6 @@ describe('whole multiline quote indentation through the real editor', () => {
     ['1. Parent', 'OrderedList'],
     ['- [ ] Parent', 'BulletList'],
     ['- [x] Parent', 'BulletList'],
-    ['🍒 Parent', 'EmojiList'],
   ] as const;
   it.each(destinations.flatMap(([parent, kind]) =>
     [0, 1, 2].map(index => ({ parent, kind, index }))))(
@@ -1698,7 +1695,7 @@ describe('whole multiline quote indentation through the real editor', () => {
 describe('nested structural exit matrix through the real editor', () => {
   const prefix = '# Heading\nThis is a paragraph below the heading 1.\n1. Number one\n2. Number 2\n- Buller list created here\n- Second bullet list item\n    This is another paragraph line';
   const quote = ['> Quote block line 1', '> Line 2', '> Line 3'];
-  const children = ['- Child', '1. Child', '- [ ] Child', '- [x] Child', '🧅 Emoji list item created using Onion'];
+  const children = ['- Child', '1. Child', '- [ ] Child', '- [x] Child', '- 🧅 Onion'];
   const cases = children.flatMap(child => [0, 1, 2, 3].map(mode => ({ child, mode })));
   it.each(cases)('dedents an entire quote one container level under $child (target=$mode)', ({ child, mode }) => {
     const semantic = mode === 3;

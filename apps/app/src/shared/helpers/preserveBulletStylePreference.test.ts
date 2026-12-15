@@ -8,7 +8,6 @@ import {
   subscribePreserveBulletStyle,
   writePreserveBulletStyle,
 } from './preserveBulletStylePreference';
-import { readEnableEmojiLists, writeEnableEmojiLists } from './enableEmojiListsPreference';
 
 const KEY = 'clutter-preserve-bullet-style';
 
@@ -43,16 +42,6 @@ describe('the Preserve bullet style preference', () => {
     localStorage.setItem(KEY, value);
 
     expect(readPreserveBulletStyle()).toBe(true);
-  });
-
-  it('is independent of the sibling setting: changing one never changes the other', () => {
-    writePreserveBulletStyle(false);
-    expect(readEnableEmojiLists()).toBe(true);
-
-    writePreserveBulletStyle(true);
-    writeEnableEmojiLists(false);
-    expect(readPreserveBulletStyle()).toBe(true);
-    expect(Object.keys(localStorage)).not.toContain(KEY);
   });
 
   it('notifies subscribers on every change, until they unsubscribe', () => {

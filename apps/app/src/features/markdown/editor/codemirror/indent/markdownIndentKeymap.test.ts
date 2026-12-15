@@ -828,7 +828,7 @@ describe('markdownIndentKeymap', () => {
         ['---', 'HorizontalRule'],
       ] as const;
       for (const [above, kind] of blocked) {
-        it.each(['Text', '- Item', '1. Item', '- [ ] Task', '🍒 Item', '> Quote'])(
+        it.each(['Text', '- Item', '1. Item', '- [ ] Task', '> Quote'])(
           'refuses Tab beneath ' + kind + ' (' + above.split('\n')[0] + '): %s', content => {
             const doc = above + '\n\n' + content;
             const view = mountView(doc, doc.length);
@@ -854,7 +854,7 @@ describe('markdownIndentKeymap', () => {
           expect(pressUndo(view)).toBe(false);
         });
 
-      it.each(['Text', '- Item', '1. Item', '- [ ] Task', '🍒 Item', '> Quote'])(
+      it.each(['Text', '- Item', '1. Item', '- [ ] Task', '> Quote'])(
         'refuses document Tab with no preceding destination: %s', content => {
           const view = mountView(content, content.length);
           view.dispatch({ effects: StateEffect.appendConfig.of(history()) });

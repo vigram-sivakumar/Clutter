@@ -53,7 +53,7 @@ function indentationOwner(state: EditorState, line: Line): { kind: string; node:
       return { kind: node.name, node };
     }
     if (node.name === 'Task') return { kind: 'Paragraph', node };
-    if (isParsedRootBlockKind(node.name) && node.name !== 'ListItem' && node.name !== 'EmojiList') {
+    if (isParsedRootBlockKind(node.name) && node.name !== 'ListItem') {
       return { kind: node.name, node };
     }
   }

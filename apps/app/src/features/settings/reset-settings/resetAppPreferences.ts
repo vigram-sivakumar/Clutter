@@ -23,7 +23,6 @@ import {
 } from '@shared/helpers/showTemplateSuggestionsPreference';
 import { DEFAULT_MARKDOWN_ITALIC_FONT, writeMarkdownItalicFont } from '@shared/helpers/markdownItalicFontPreference';
 import { DEFAULT_PRESERVE_BULLET_STYLE, writePreserveBulletStyle } from '@shared/helpers/preserveBulletStylePreference';
-import { DEFAULT_ENABLE_EMOJI_LISTS, writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { DEFAULT_SHOW_TAG_EMOJIS, writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
 import { DEFAULT_TASK_ITEM_LIMIT_CHOICE, writeTaskItemLimitChoice } from '@shared/helpers/taskItemLimitPreference';
 import { DEFAULT_DATE_FORMAT_CHOICE, writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
@@ -67,7 +66,6 @@ export function resetAppPreferences(): void {
   // Editor
   writeMarkdownItalicFont(DEFAULT_MARKDOWN_ITALIC_FONT);
   writePreserveBulletStyle(DEFAULT_PRESERVE_BULLET_STYLE);
-  writeEnableEmojiLists(DEFAULT_ENABLE_EMOJI_LISTS);
   writeTableHeaderRow(DEFAULT_TABLE_HEADER_ROW);
   writeTableHeaderColumn(DEFAULT_TABLE_HEADER_COLUMN);
   // The old app-wide settings, including retired sidebar startup preferences.

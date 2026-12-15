@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parser } from '@lezer/markdown';
-import { markdownGrammarFor } from './markdownGrammarExtensions';
+import { markdownGrammarExtensions } from './markdownGrammarExtensions';
 
-const configured = parser.configure(markdownGrammarFor(true));
+const configured = parser.configure(markdownGrammarExtensions);
 function urls(source: string): string[] {
   const result: string[] = [];
   configured.parse(source).iterate({

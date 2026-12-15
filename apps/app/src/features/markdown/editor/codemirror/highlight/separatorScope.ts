@@ -202,7 +202,7 @@ function isGenuinelyGrouped(
 }
 
 /**
- * Shared visual family for bullet, task, ordered and emoji lists. Only real
+ * Shared visual family for bullet, task and ordered lists. Only real
  * marker lines or blank lines participate across distinct list instances.
  * Body content (including an embed) and lazy continuations must not
  * bridge to another list. Same-instance grouping is resolved separately.

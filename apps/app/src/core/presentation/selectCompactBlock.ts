@@ -28,7 +28,7 @@ import { sharedMarkdownParser } from './sharedMarkdownParser';
  * the approved "first meaningful block wins, never concatenate" contract):
  * - `Paragraph`, any ATX/Setext heading, `Blockquote` — meaningful if any
  *   non-marker content remains after stripping `HeaderMark`/`QuoteMark`.
- * - `BulletList`/`OrderedList`/`EmojiList` — meaningful if any one of its
+ * - `BulletList`/`OrderedList` — meaningful if any one of its
  *   `ListItem` children has non-marker content (`ListMark`/`TaskMarker`
  *   stripped); the first such item wins, not the whole list.
  * - `WavyHorizontalRule`/`DoubleHorizontalRule`/`DottedHorizontalRule`/
@@ -44,10 +44,6 @@ import { sharedMarkdownParser } from './sharedMarkdownParser';
  *   skipped, never partially exposed (no first-cell, no first-code-line,
  *   no fence/language leak).
  *
- * `EmojiListMark` is deliberately never treated as a marker to strip —
- * see `inlineSpan.ts`'s own doc comment: the chosen emoji is real,
- * user-authored content (why else would some list items be 🍎 and others
- * 🍊), unlike a plain `-`/`*` bullet, which carries no information at all.
  */
 
 

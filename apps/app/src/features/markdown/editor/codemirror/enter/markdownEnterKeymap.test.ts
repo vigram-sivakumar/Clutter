@@ -346,14 +346,6 @@ describe('markdownEnterCommand', () => {
       expect(pressEnterTimes(before, 1)).toEqual([after]);
     });
 
-    it.each([
-      ['- Parent\n    🍒 Child\n    🍒 |', '- Parent\n    🍒 Child\n- |'],
-      ['1. Parent\n    🍒 Child\n    🍒 |', '1. Parent\n    🍒 Child\n2. |'],
-      ['🍎 Parent\n    🍒 Child\n    🍒 |', '🍎 Parent\n    🍒 Child\n🍎 |'],
-    ])('exits a terminal nested emoji to its real parent level: %s', (before, after) => {
-      expect(pressEnterTimes(before, 1)).toEqual([after]);
-    });
-
     it('leaves a thematic break to the default keymap', () => {
       expect(handlerFor('---|')).toBe('default');
       expect(pressEnterTimes('---|', 2)).toEqual(['---\n|', '---\n\n|']);

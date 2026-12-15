@@ -69,7 +69,7 @@ describe('canonical replacement block kind eligibility', () => {
     'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
     'Blockquote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
     'LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule',
-    'DottedHorizontalRule', 'EmojiList', 'ListItem', 'HTMLBlock', 'LinkReference',
+    'DottedHorizontalRule', 'ListItem', 'HTMLBlock', 'LinkReference',
     'BulletList', 'OrderedList', 'Task', 'Unknown', '',
   ])('does not treat %s as a root replacement', (kind) => {
     expect(isReplacementBlockKind(kind)).toBe(false);

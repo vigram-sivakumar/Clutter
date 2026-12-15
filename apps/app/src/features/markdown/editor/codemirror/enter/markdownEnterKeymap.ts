@@ -8,7 +8,7 @@ import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreat
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
 import { continueHeadingText, continueSelectedQuoteText, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation, removeQuoteContinuationMarker } from './markdownContinuationCommands';
-import { continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
+import { preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
 import { deleteCharInSameLineChain, deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
 
@@ -41,7 +41,6 @@ export const markdownEnterCommand: StateCommand = (target) =>
   insertEditableStructuralBoundaryLine(target) ||
   exitEmptyBlockquoteContinuation(target) ||
   continueHeadingText(target) ||
-  continueEmojiListItem(target) ||
   preserveListMarkerOnContentStartSplit(target) ||
   preserveTaskContentOnContentStartSplit(target) ||
   continueFirstSameLineListLevel(target) ||

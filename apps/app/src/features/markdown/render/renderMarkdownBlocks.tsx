@@ -216,8 +216,6 @@ function renderList(node: SyntaxNode, ctx: BlockContext, key: number): ReactNode
     // The source marker of a `-`/`+`/`*` item, for the *Preserve bullet style* setting (NotePageCanvas.css picks the glyph).
     const bulletMark = node.name === 'BulletList' ? item.getChild('ListMark') : null;
     const bulletMarker = bulletMark ? ctx.text.slice(bulletMark.from, bulletMark.to) : undefined;
-    // An emoji item's marker is real, user-chosen content: it is drawn in the item's gutter (NotePageCanvas.css).
-    const emojiMark = node.name === 'EmojiList' ? item.getChild('EmojiListMark') : null;
     if (ordered && start === undefined) {
       const mark = item.getChild('ListMark');
       const parsed = mark ? parseInt(ctx.text.slice(mark.from, mark.to), 10) : NaN;
@@ -229,15 +227,12 @@ function renderList(node: SyntaxNode, ctx: BlockContext, key: number): ReactNode
         data-bullet-marker={bulletMarker}
         className={`markdown-blocks__list-item${item.getChild('Task') ? ' markdown-blocks__list-item--task' : ''}`}
       >
-        {emojiMark ? (
-          <span className="markdown-blocks__emoji-marker">{ctx.text.slice(emojiMark.from, emojiMark.to)}</span>
-        ) : null}
         {renderBlockChildren(item, ctx)}
       </li>
     );
   }
 
-  const className = `markdown-blocks__list${node.name === 'EmojiList' ? ' markdown-blocks__list--emoji' : ''}`;
+  const className = 'markdown-blocks__list';
   return ordered ? (
     <ol key={key} className={className} start={start}>
       {items}

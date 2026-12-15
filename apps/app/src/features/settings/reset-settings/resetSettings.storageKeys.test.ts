@@ -37,7 +37,6 @@ const RESET_KEYS = [
   'clutter-header-separator-style',
   'clutter-markdown-italic-font',
   'clutter-preserve-bullet-style',
-  'clutter-enable-emoji-lists',
   'clutter-table-header-row',
   'clutter-table-header-column',
   // Legacy: read only to seed a Space once; left in place they would undo a reset.

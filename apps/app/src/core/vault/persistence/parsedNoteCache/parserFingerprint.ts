@@ -27,7 +27,8 @@
 // 9 = iconImage becomes an owned frontmatter key.
 // 10 = locked becomes an owned note frontmatter key.
 // 11 = proprietary double-quote block grammar retired; shared ingest uses standard quotes only.
-export const PARSER_VERSION = 11;
+// 12 = retire custom list syntax; all document consumers use one grammar.
+export const PARSER_VERSION = 12;
 
 declare const __PARSE_DEPENDENCY_VERSIONS__: Record<string, string> | undefined;
 

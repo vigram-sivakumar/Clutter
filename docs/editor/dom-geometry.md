@@ -121,7 +121,7 @@ cm-bullet-list-marker
 
 Notes, from directly inspecting the existing codebase rather than inventing a scheme from scratch:
 
-- `cm-list-marker`/`cm-bullet-list-marker`/`cm-emoji-list-marker` already establish the `cm-{construct}-marker`/`cm-{qualifier}-{construct}-marker` pattern above — it predates this document and isn't a new invention.
+- `cm-list-marker`/`cm-bullet-list-marker` already establish the `cm-{construct}-marker`/`cm-{qualifier}-{construct}-marker` pattern above — it predates this document and isn't a new invention.
 - `cm-list-number` is a known, grandfathered exception to the `-marker` suffix — don't extend it; new marker classes take the suffix.
 - `cm-table-row` was an accepted exception to the `-line` structural suffix, since "row" is the domain-correct word for a table — recorded here as a naming precedent for whatever table DOM Architecture E introduces (see [ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md)/`docs/archive/legacy/table-implementation-plan.md`), not a currently-existing class: the old CSS-table implementation that used it was deleted 2026-09-17 as migration prep, and no table rendering is currently wired.
 - **`cm-marker` (added third pass, 2026-08-27) is the one deliberate exception to "no generic cross-construct names."** It exists specifically to answer the new product requirement — a single global styling hook for every independently-styleable Markdown marker (`.cm-marker { color: var(--foreground-tertiary); }`; owner-approved colour consolidation, 2026-12-04, supersedes the former dedicated marker-colour token, not the shared class contract), so that hook doesn't have to be an enumerated per-construct selector list (`.cm-strong-marker, .cm-emphasis-marker, .cm-strike-marker, …`), which doesn't scale and is exactly the pattern the retired `.tok-mark`-based rule already showed the cost of. `cm-marker` is always a **second class alongside** a construct-specific `cm-{construct}-marker`, never a replacement for it — a marker span carries both (`class="cm-marker cm-quote-marker"`), so a construct can still be styled individually (a higher-specificity `.cm-quote-marker` rule) without touching the global hook. This is the sole exception "prefer a construct-specific name" makes room for; do not introduce a second generic cross-construct class for anything else without equally explicit justification.
@@ -208,7 +208,7 @@ Task markers (`- [ ] `) are `Decoration.replace({widget: TaskCheckboxWidget})` a
 
 ### 5.4 Other constructs
 
-`tableDecoration.ts` is dormant and not audited in depth here (`emojiListMarkDecoration.ts`, listed as dormant when this was written, was retired 2026-11-03: the emoji marker is now part of `listMarkerDecoration.ts`'s shared pass) — flagged as unaudited, not as conforming or non-conforming. Tag and Date are widget-replace constructs (entirely atomic at rest, no marker/content split to speak of) and are not addressed by this pass — flagged as a later, separate question, not silently included or excluded.
+`tableDecoration.ts` is dormant and not audited in depth here — flagged as unaudited, not as conforming or non-conforming. Tag and Date are widget-replace constructs (entirely atomic at rest, no marker/content split to speak of) and are not addressed by this pass — flagged as a later, separate question, not silently included or excluded.
 
 ### 5.5 Inline marker family — audit (third pass, 2026-08-27; §7.1 step 1 shipped and verified same day — see below)
 

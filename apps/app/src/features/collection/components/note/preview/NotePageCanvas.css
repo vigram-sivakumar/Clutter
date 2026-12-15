@@ -152,13 +152,13 @@
  * checkbox: both use the shared visual marker slot. Ordered lists keep their native numbers.
  */
 .note-page-canvas
-  ul.markdown-blocks__list:not(.markdown-blocks__list--emoji)
+  ul.markdown-blocks__list
   > .markdown-blocks__list-item {
   list-style: none;
   position: relative;
 }
 .note-page-canvas
-  ul.markdown-blocks__list:not(.markdown-blocks__list--emoji)
+  ul.markdown-blocks__list
   > .markdown-blocks__list-item:not(.markdown-blocks__list-item--task)::before {
   content: '';
   position: absolute;
@@ -177,13 +177,13 @@
  */
 :root:not([data-markdown-bullet-style='dot'])
   .note-page-canvas
-  ul.markdown-blocks__list:not(.markdown-blocks__list--emoji)
+  ul.markdown-blocks__list
   > .markdown-blocks__list-item:not(
     .markdown-blocks__list-item--task
   )[data-bullet-marker='-']::before,
 :root:not([data-markdown-bullet-style='dot'])
   .note-page-canvas
-  ul.markdown-blocks__list:not(.markdown-blocks__list--emoji)
+  ul.markdown-blocks__list
   > .markdown-blocks__list-item:not(
     .markdown-blocks__list-item--task
   )[data-bullet-marker='+']::before {
@@ -196,23 +196,6 @@
   top: 0;
   inset-inline-start: calc(-1 * var(--md-list-marker-width));
   color: var(--foreground-tertiary, currentColor);
-}
-/*
- * Emoji lists keep the shared list gutter (the list's own `padding-inline-start`); the item's emoji is its marker, drawn
- * at the start of that gutter, and wrapped lines align with the text, not under the emoji.
- */
-.note-page-canvas .markdown-blocks__list--emoji {
-  list-style: none;
-}
-.note-page-canvas .markdown-blocks__list--emoji > .markdown-blocks__list-item {
-  position: relative;
-}
-.note-page-canvas .markdown-blocks__emoji-marker {
-  position: absolute;
-  top: 0;
-  inset-inline-start: calc(-1 * var(--md-list-marker-width));
-  width: var(--md-marker-width);
-  text-align: start;
 }
 /*
  * Adjacent lists (of any marker or kind — bullet, ordered, task) read as one: `-`, `*` and `+` (and task items,

@@ -4,7 +4,7 @@ import { parser } from '@lezer/markdown';
 import { EditorState, type Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
-import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
+import { markdownGrammarExtensions } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
 import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, toTsv, writeGrid } from './tableClipboard';
 import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
 import { externalCell, parseTsv } from '../paste/clipboardTextTables';
@@ -16,7 +16,7 @@ import { externalPasteNormalization } from '../paste/externalPaste';
 import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
 import type { TableInteraction } from './tableInteraction';
 
-const grammar = parser.configure(markdownGrammarFor(false));
+const grammar = parser.configure(markdownGrammarExtensions);
 const parse = (text: string) => grammar.parse(text);
 const doc = '| A | B | C |\n| --- | --- | --- |\n| **one** | two | three |\n| four |  | six |';
 const model = readTable(doc, 0, parse).model;

@@ -18,7 +18,7 @@ import { normalizeExternalPaste } from './clipboardMarkdown';
 describe('semantic clipboard source ownership', () => {
   function selected(doc: string, line: number, last = line) {
     const state = EditorState.create({ doc,
-      extensions: [markdownLanguageExtension({ emojiLists: true }), EditorState.allowMultipleSelections.of(true)] });
+      extensions: [markdownLanguageExtension(), EditorState.allowMultipleSelections.of(true)] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
     const selection = semanticBlockSpan(state, state.doc.line(line).from, state.doc.line(last).from, 'hierarchical');
     expect(selection).not.toBeNull();
@@ -68,7 +68,7 @@ describe('semantic clipboard source ownership', () => {
 describe('whole-fold clipboard source admission', () => {
   function folded(doc: string, lines: readonly number[]) {
     let state = EditorState.create({ doc,
-      extensions: [markdownLanguageExtension({ emojiLists: true }), codeFolding()] });
+      extensions: [markdownLanguageExtension(), codeFolding()] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
     for (const line of lines) {
       const fold = getFoldRange(state, state.doc.line(line));

@@ -30,7 +30,6 @@ export interface SnapshotRenderJob {
     readonly tableHeaderRow: boolean;
     readonly tableHeaderColumn: boolean;
     readonly preserveBulletStyle: boolean;
-    readonly emojiLists: boolean;
     readonly dateFormat: DateFormatChoice;
     readonly locale: string;
     readonly timeZone: string;

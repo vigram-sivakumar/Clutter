@@ -8,7 +8,7 @@ import { createBooleanPreference } from './storedPreference';
  * notification so open pages follow a change made in Settings without a restart.
  *
  * Presentation only: the Markdown source keeps its `-`/`+`/`*` either way and nothing is written to a note. Numbered lists,
- * task checkboxes and emoji lists are not unordered markers and never change. The choice reaches CSS as one attribute on
+ * task checkboxes are not unordered markers and never change. The choice reaches CSS as one attribute on
  * the root element (`data-markdown-bullet-style="dot"`, present only while the setting is off), kept in step by
  * `installPreserveBulletStyleSync`; MarkdownEditor.css and NotePageCanvas.css read it.
  */

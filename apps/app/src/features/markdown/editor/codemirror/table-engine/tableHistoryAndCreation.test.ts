@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorState, type Transaction } from '@codemirror/state';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { parser } from '@lezer/markdown';
-import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
+import { markdownGrammarExtensions } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
 import { createPastedTable } from './tableCreatePaste';
 import { restoredSelection, restoredSelectionTransition, tableSelectionHistory } from './tableSelectionHistory';
 import { bookmark, tableSelectionTransition } from './tableSelectionIntent';
@@ -13,7 +13,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { dragScrollTarget, edgeScroll, visibleScrollBounds } from './tableDragScroll';
-const grammar = parser.configure(markdownGrammarFor(false));
+const grammar = parser.configure(markdownGrammarExtensions);
 const parse = (text: string) => grammar.parse(text);
 function target(doc: string, anchor = 0) {
   let state = EditorState.create({ doc, selection: { anchor }, extensions: [history(), tableSelectionHistory] });
