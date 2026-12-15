@@ -121,6 +121,25 @@ describe('shared structural normalization', () => {
     expect(scopes[3]!.parent).toBeNull();
   });
 
+  it('admits root and nested gap repairs together while retaining the exact hierarchy', () => {
+    const source = '> Root quote\n# Root heading\n- Parent\n    > Nested quote\n    # Nested heading\n- Outside';
+    const before = parsed(source);
+    expect(ensureSyntaxTree(before, before.doc.length, 1000)).not.toBeNull();
+    const original = sourceBlockScopes(before)!;
+    expect(original.map(scope => scope.range.kind)).toEqual([
+      'Blockquote', 'ATXHeading1', 'ListItem', 'Blockquote', 'ATXHeading1', 'ListItem',
+    ]);
+    const after = normalized(source);
+    expect(after.doc.toString()).toBe('> Root quote\n\n# Root heading\n- Parent\n    > Nested quote\n\n    # Nested heading\n- Outside');
+    const actual = sourceBlockScopes(after)!;
+    expect(actual.map(scope => scope.range.kind)).toEqual(original.map(scope => scope.range.kind));
+    expect(actual.map(scope => scope.parent ? actual.indexOf(scope.parent) : -1)).toEqual(
+      original.map(scope => scope.parent ? original.indexOf(scope.parent) : -1));
+    expect(sourceBoundaryRoles(after)!.structural.size).toBe(1);
+    expect(isStructuralSeparatorAt(after, after.doc.line(2).from)).toBe(true);
+    expect(isStructuralSeparatorAt(after, after.doc.line(6).from)).toBe(true);
+  });
+
   it('preserves existing nested extra blanks and leaves unrelated compact gaps alone on typing', () => {
     const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
     const before = parsed(source);

@@ -12,7 +12,31 @@ import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blankRunEnd, blankRunStart, allowsTextBoundaryMerge, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, sourceScopeAt, sourceUnitsAdjacent, nestedStructuralSeparators, isStructuralSeparatorAt, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
+import { blankRunEnd, blankRunStart, allowsTextBoundaryMerge, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, sourceScopeAt, sourceUnitsAdjacent, nestedStructuralSeparators, isStructuralSeparatorAt, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope, type SourceBoundaryRoles } from './sourceBlockPartition';
+
+/** Read back retained occurrences across a boundary-only edit. The
+ * caller supplies the exact source change and the actual ancestors
+ * whose contents may contain that change. All other bytes, mapped
+ * range endpoints, parent relationships and reserved/terminal roles
+ * must survive. Split/join participants have their own explicit proof;
+ * this is only for occurrences that remain independently owned. */
+function retainedBoundaryReadback(source: EditorState, checked: EditorState,
+  mapping: ChangeSet, previous: SourceBoundaryRoles, final: SourceBoundaryRoles,
+  ancestors?: ReadonlySet<SemanticBlockRange>) {
+  const startOf = (unit: SemanticBlockRange) => mapping.mapPos(unit.from, 1);
+  const endOf = (unit: SemanticBlockRange) => mapping.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+  const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+    actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
+    actual.to === endOf(unit) && (ancestors?.has(unit) ||
+      checked.sliceDoc(actual.from, actual.to) === source.sliceDoc(unit.from, unit.to));
+  const sameScope = (scope: SourceBlockScope, actual: SourceBlockScope | undefined) =>
+    same(scope.range, actual?.range) &&
+    (actual?.parent?.range.from ?? null) === (scope.parent ? startOf(scope.parent.range) : null);
+  const sameRoot = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+    same(unit, actual) && previous.structural.has(unit) === final.structural.has(actual!) &&
+    (previous.terminal === unit) === (final.terminal === actual);
+  return { startOf, endOf, same, sameScope, sameRoot };
+}
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -440,11 +464,11 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
     if (!scopes || !finalScopes || !beforeGaps || !afterGaps ||
         !preservesProtectedTextJoins(old, checked, composed)) return null;
     const byScope = new Map(finalScopes.map(scope => [scope.range.from, scope]));
-    const startOf = (unit: SemanticBlockRange) => composed.mapPos(unit.from, 1);
-    const endOf = (unit: SemanticBlockRange) => composed.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
-    const parentFrom = startOf(parent.range);
     const ancestors = new Set<SemanticBlockRange>();
     for (let scope: SourceBlockScope | null = parent; scope; scope = scope.parent) ancestors.add(scope.range);
+    const { startOf, endOf, same, sameScope, sameRoot } =
+      retainedBoundaryReadback(old, checked, composed, previous, final, ancestors);
+    const parentFrom = startOf(parent.range);
     const matchesChild = (kind: SemanticBlockRange['kind'], from: number, to: number, source: string) => {
       const actual = byScope.get(from);
       return actual?.range.kind === kind && actual.range.to === to &&
@@ -456,22 +480,15 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
         !matchesChild(kind, target, target + content.length, content)) return null;
     if (hasSuffix && !matchesChild(owner.kind, composed.mapPos(line.to + 1, 1), endOf(owner),
         old.sliceDoc(line.to + 1, owner.to))) return null;
-    const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
-      actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
-      actual.to === endOf(unit) && (ancestors.has(unit) ||
-        checked.sliceDoc(actual.from, actual.to) === old.sliceDoc(unit.from, unit.to));
     if (finalScopes.length !== scopes.length + Number(hasPrefix) + Number(hasSuffix) ||
         previous.raw.length !== final.raw.length) return null;
     for (const scope of scopes) {
       if (scope.range === owner) continue;
       const actual = byScope.get(startOf(scope.range));
-      if (!same(scope.range, actual?.range) ||
-          (actual?.parent?.range.from ?? null) !== (scope.parent ? startOf(scope.parent.range) : null)) return null;
+      if (!sameScope(scope, actual)) return null;
     }
     for (let i = 0; i < previous.raw.length; i++) {
-      const unit = previous.raw[i]!, actual = final.raw[i]!;
-      if (!same(unit, actual) || previous.structural.has(unit) !== final.structural.has(actual) ||
-          (previous.terminal === unit) !== (final.terminal === actual)) return null;
+      if (!sameRoot(previous.raw[i]!, final.raw[i])) return null;
     }
     const insertions = specs.filter(spec => spec.insert === '\n');
     if (afterGaps.size !== beforeGaps.size - removedSeparators.size + insertions.length) return null;
@@ -1392,23 +1409,14 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
           const oldNested = nestedStructuralSeparators(next), newNested = nestedStructuralSeparators(checked);
           if (!final || !scopes || !after || !oldNested || !newNested ||
               !preservesProtectedTextJoins(next, checked, repair)) return null;
-          const same = (before: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
-            !!actual && actual.kind === before.kind &&
-            actual.from === repair.mapPos(before.from, 1) &&
-            actual.to === repair.mapPos(before.to, before.from === before.to ? 1 : -1) &&
-            checked.sliceDoc(actual.from, actual.to) === next.sliceDoc(before.from, before.to);
+          const { startOf, same, sameScope, sameRoot } =
+            retainedBoundaryReadback(next, checked, repair, proposed, final);
           const raw = proposed.raw.filter(unit => unit !== blank);
           const kept = scopes.filter(scope => scope.range !== blank);
-          if (raw.length !== final.raw.length || raw.some((unit, i) =>
-              !same(unit, final.raw[i]) ||
-              proposed.structural.has(unit) !== final.structural.has(final.raw[i]!) ||
-              (proposed.terminal === unit) !== (final.terminal === final.raw[i])) ||
-              kept.length !== after.length || kept.some((scope, i) =>
-                !same(scope.range, after[i]?.range) ||
-                (after[i]?.parent?.range.from ?? null) !==
-                  (scope.parent ? repair.mapPos(scope.parent.range.from, 1) : null)) ||
+          if (raw.length !== final.raw.length || raw.some((unit, i) => !sameRoot(unit, final.raw[i])) ||
+              kept.length !== after.length || kept.some((scope, i) => !sameScope(scope, after[i])) ||
               oldNested.size !== newNested.size || [...oldNested.values()].some(unit =>
-                !same(unit, newNested.get(repair.mapPos(unit.from, 1))))) return null;
+                !same(unit, newNested.get(startOf(unit))))) return null;
           return repair;
         }
       }
@@ -1816,19 +1824,14 @@ export function planRequiredStructuralSeparators(state: EditorState, changed: Ch
     for (const gap of nested) {
       for (let owner = gap.parent; owner; owner = owner.parent) ancestors.add(owner.range);
     }
-    const startOf = (unit: SemanticBlockRange) => repair.mapPos(unit.from, 1);
-    const endOf = (unit: SemanticBlockRange) => repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
-    const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
-      actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
-      actual.to === endOf(unit) && (ancestors.has(unit) ||
-        checked.sliceDoc(actual.from, actual.to) === state.sliceDoc(unit.from, unit.to));
+    const { startOf, same, sameScope, sameRoot } =
+      retainedBoundaryReadback(state, checked, repair, roles, final, ancestors);
     // Only insertions of a newline at the proven boundaries are proposed.
     // A containing list may grow by those insertions; all unaffected
     // physical units must retain their exact bytes and role.
     for (const unit of roles.raw) {
       const actual = byStart.get(startOf(unit));
-      if (!same(unit, actual) || final.structural.has(actual!) !== roles.structural.has(unit) ||
-          (final.terminal === actual) !== (roles.terminal === unit)) return null;
+      if (!sameRoot(unit, actual)) return null;
     }
     for (const { at } of roots) {
       const blank = byStart.get(repair.mapPos(at, -1));
@@ -1842,9 +1845,7 @@ export function planRequiredStructuralSeparators(state: EditorState, changed: Ch
           nextScopes.length !== scopes.length || afterGaps.size !== beforeGaps.size + nested.length ||
           !preservesProtectedTextJoins(state, checked, repair)) return null;
       for (let i = 0; i < scopes.length; i++) {
-        const before = scopes[i]!, after = nextScopes[i]!;
-        if (!same(before.range, after.range) ||
-            (after.parent?.range.from ?? null) !== (before.parent ? startOf(before.parent.range) : null)) return null;
+        if (!sameScope(scopes[i]!, nextScopes[i])) return null;
       }
       for (const unit of beforeGaps.values()) {
         if (!same(unit, afterGaps.get(startOf(unit)))) return null;

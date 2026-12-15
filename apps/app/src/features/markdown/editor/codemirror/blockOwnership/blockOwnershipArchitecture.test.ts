@@ -205,6 +205,11 @@ describe('document block ownership layering', () => {
       expect(code(path)).toContain('planStructuralGapEdit(');
     }
     expect(code('./logicalBlockSequence.ts')).toContain('reconcileStructuralGap(');
+    const boundaries = code('./blockInsertionBoundaries.ts');
+    expect(boundaries.split('function retainedBoundaryReadback(')).toHaveLength(2);
+    expect(boundaries).toContain('retainedBoundaryReadback(old, checked, composed, previous, final, ancestors)');
+    expect(boundaries).toContain('retainedBoundaryReadback(next, checked, repair, proposed, final)');
+    expect(boundaries).toContain('retainedBoundaryReadback(state, checked, repair, roles, final, ancestors)');
   });
 
   it('shares canonical blank-run traversal and a single local exit-line planner', () => {
