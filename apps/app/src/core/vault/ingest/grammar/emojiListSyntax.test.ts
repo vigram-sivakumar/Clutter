@@ -68,6 +68,26 @@ describe('emojiListSyntax', () => {
     expect(nestedBulletList?.getChildren('ListItem')).toHaveLength(2);
   });
 
+  it.each(['🧅', '🍎', '👩‍💻'])('closes a nested emoji container when a quote returns to the outer item (%s)', emoji => {
+    const prefix = '- Parent\n    Paragraph\n    ' + emoji + ' Child\n';
+    const quote = ['> First', '> Second', '> Third'];
+    // The actual item content column depends on marker source width.
+    // Exercise the genuine nested quote and its independent outer
+    // placement separately; the latter always has four leading spaces.
+    const nested = ' '.repeat(4 + emoji.length + 1);
+    const before = parse(prefix + quote.map(line => nested + line).join('\n') + '\n---');
+    const parent = before.topNode.getChild('BulletList')?.getChild('ListItem');
+    const item = parent?.getChild('EmojiList')?.getChild('ListItem');
+    expect(item?.getChild('Blockquote'), before.toString()).not.toBeNull();
+    const after = parse(prefix + quote.map(line => '    ' + line).join('\n') + '\n---');
+    const outer = after.topNode.getChild('BulletList')?.getChild('ListItem');
+    const childList = outer?.getChild('EmojiList');
+    expect(childList?.getChildren('ListItem'), after.toString()).toHaveLength(1);
+    expect(childList?.getChild('Blockquote'), after.toString()).toBeNull();
+    expect(childList?.getChild('ListItem')?.getChild('Blockquote'), after.toString()).toBeNull();
+    expect(outer?.getChild('Blockquote'), after.toString()).not.toBeNull();
+  });
+
   it('treats a single emoji-led prose line as a one-item list, same as CommonMark does for "-"', () => {
     const tree = parse('🍎 I like apples.');
     const emojiList = tree.topNode.getChild('EmojiList');
