@@ -250,6 +250,19 @@ describe('markdownEnterCommand', () => {
       expect(handlerFor('      Text\n|')).toBe('default');
     });
 
+    it('keeps an actual interior indented-code blank in the native newline path', () => {
+      const before = parse('    First\n    |\n    Last');
+      const next = pressEnter(before);
+      expect(next.handledBy).toBe('default');
+      expect(next.state.doc.lines).toBe(4);
+      expect(next.state.doc.line(1).text).toBe('    First');
+      expect(next.state.doc.line(4).text).toBe('    Last');
+      expect(next.state.doc.lineAt(next.state.selection.main.head).number).toBe(3);
+      const tree = ensureSyntaxTree(next.state, next.state.doc.length, 1000)!;
+      expect(tree.topNode.firstChild?.name).toBe('CodeBlock');
+      expect(tree.topNode.firstChild?.nextSibling).toBeNull();
+    });
+
     it('steps 4 -> 2 -> 0', () => {
       expect(pressEnterTimes('    Text|', 3)).toEqual([
         '    Text\n    |',
@@ -757,8 +770,15 @@ describe('markdownEnterCommand', () => {
       ]);
     });
 
-    it('a mid-line Enter on a same-line chain falls through to ordinary splitting, not this command', () => {
-      expect(pressEnterTimes('- - Te|xt', 1)).toEqual(['- - Te\n  - |xt']);
+    it.each([
+      ['- - Te|xt', '- - Te\n- |xt'],
+      ['- - |Text', '- -_\n- |Text'],
+      ['1. 1. Te|xt\n2. Later', '1. 1. Te\n2. |xt\n3. Later'],
+      ['1. - Te|xt', '1. - Te\n2. |xt'],
+      ['- 1. Te|xt', '- 1. Te\n- |xt'],
+      ['- |- Text', '-_\n- |- Text'],
+    ])('splits a same-line chain at its first visible level: %s', (before, after) => {
+      expect(pressEnterTimes(before, 1)).toEqual([after]);
     });
   });
 

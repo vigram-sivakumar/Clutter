@@ -58,8 +58,8 @@ interface EmptyContinuation {
  * `codeLanguages` configured, a fence's contents are not reparsed into
  * another language, so Markdown is still "active" inside one.
  * `getContext` in lang-markdown bails on `FencedCode` for the same reason.
- * Indented code blocks are deliberately *not* excluded — an indentation-only
- * line inside one is precisely case (3).
+ * Indented code shares this candidate query; its interior blank lines
+ * must remain native code editing, while trailing writing lines may exit.
  */
 function emptyContinuationAt(state: EditorState): EmptyContinuation | null {
   const { selection } = state;
@@ -193,6 +193,16 @@ export const exitEmptyIndentContinuation: StateCommand = (target) => {
   }
 
   const { state } = target;
+  // Only a real parsed indented-code interior is protected. Trailing
+  // whitespace outside that owner retains the existing one-unit exit.
+  const line = state.doc.lineAt(context.pos);
+  if (line.number < state.doc.lines) {
+    const tree = ensureSyntaxTree(state, state.doc.length, 100);
+    if (!tree) return false;
+    for (let node: SyntaxNode | null = tree.resolveInner(context.pos, -1); node; node = node.parent) {
+      if (node.name === 'CodeBlock' && node.from < line.from && node.to > line.to) return false;
+    }
+  }
   const column = countColumn(context.before, state.tabSize);
   const insert = indentString(state, Math.max(0, column - getIndentUnit(state)));
 
