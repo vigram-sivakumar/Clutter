@@ -1307,12 +1307,24 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
     const codeCandidate = options.inferIndentedCode !== false && indentationChanged && unit.kind !== 'CodeBlock' &&
       ['Paragraph', 'Blockquote'].includes(unit.kind) &&
       /^(?: {4}| {0,3}\t)[ \t]*\S/.test(source);
-    const candidate = codeCandidate ? 'CodeBlock' : isDividerNode(unit.kind) ? 'HorizontalRule' : undefined;
+    // A previously independent, single-line interrupting block can lose
+    // its marker and be absorbed as lazy quote prose. Reuse the same
+    // candidate probe, but require the actual unchanged preceding quote
+    // and the old independent source occurrence. Explicit quote activation,
+    // indentation and already-imported lazy prose are not exit intent.
+    const absorbedProse = !kind && !indentationChanged && left?.kind === 'Blockquote' &&
+      owner?.kind === left.kind && owner.from === mapped(left).from && owner.to >= range.to &&
+      (unit.kind === 'ListItem' || isAtxHeadingNode(unit.kind) || isDividerNode(unit.kind)) &&
+      quotePrefixOf(source).count === 0;
+    const candidate = absorbedProse ? 'Paragraph'
+      : codeCandidate ? 'CodeBlock' : isDividerNode(unit.kind) ? 'HorizontalRule' : undefined;
+    const candidateSide = left && candidate ? structuralSeparatorSide(left.kind, candidate, source) : null;
     if (candidate && kind !== candidate && old.doc.lineAt(unit.from).to === unit.to &&
         next.doc.lineAt(range.from).to === range.to && first === index &&
-        left && !touched.has(left) && structuralSeparatorSide(left.kind, candidate, source) === 'before') {
+        left && !touched.has(left) &&
+        (candidateSide === 'before' || (absorbedProse && candidateSide === 'after'))) {
       const probe = next.changes(planStructuralGapEdit([], new Set<SemanticBlockRange>(),
-        'before', range.from, range.from).changes);
+        candidateSide, range.from, range.from).changes);
       const scratch = next.update({ changes: probe, filter: false }).state;
       if (ensureSyntaxTree(scratch, scratch.doc.length, 100)) {
         const from = probe.mapPos(range.from, 1);

@@ -113,6 +113,19 @@ describe('directional structural separator requirements', () => {
     expect(structuralSeparatorSide('Table', undefined)).toBeNull();
   });
 
+  it('uses the actual physical list spelling rather than assuming every ListItem interrupts a quote', () => {
+    for (const source of ['-', '- Item', '+ Item', '* Item', '1. Item', '2. Item',
+      '99) Item', '- [ ] Task', '- [x] Task', '- Item\n    Child']) {
+      expect(structuralSeparatorSide('Blockquote', 'ListItem', source)).toBeNull();
+    }
+    expect(structuralSeparatorSide('Blockquote', 'ListItem')).toBe('after');
+    for (const source of ['  - Item', '    2. Item', '    - [ ] Task']) {
+      expect(structuralSeparatorSide('Blockquote', 'ListItem', source)).toBe('after');
+      expect(structuralSeparatorSide('Blockquote', 'ListItem', source, true)).toBe('after');
+    }
+    expect(structuralSeparatorSide('Table', 'ListItem', '- Item')).toBe('after');
+  });
+
   it('preserves every pairwise gap decision, including edges and left precedence', () => {
     for (const before of neighbours) {
       for (const after of neighbours) {
@@ -365,6 +378,46 @@ describe('editable quote structural boundaries', () => {
 
 
 describe('structural type transitions', () => {
+  it.each([
+    ['# Heading', 'Heading'],
+    ['- Item', 'Item'],
+    ['2. Item', 'Item'],
+    ['---Label---', 'Label'],
+    ['~---Label---~', 'Label'],
+  ] as const)('restores independent prose when removing an interrupting block marker: %s', (before, after) => {
+    const old = parsed('> Quote\n' + before);
+    const changes = old.changes({ from: old.doc.line(2).from, to: old.doc.length, insert: after });
+    const next = old.update({ changes, filter: false }).state;
+    expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+    expect(sourceBoundaryRoles(next)?.raw.map(unit => unit.kind)).toEqual(['Blockquote']);
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    const final = next.update({ changes: repair!, filter: false }).state;
+    expect(final.doc.toString()).toBe('> Quote\n\n' + after);
+    expect(sourceBoundaryRoles(final)?.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'Paragraph']);
+    expect(structuralLines(final)).toEqual([2]);
+  });
+
+  it('does not infer an exit from already imported lazy quote prose', () => {
+    const old = parsed('> Quote\nText');
+    const changes = old.changes({ from: old.doc.length, insert: '!' });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    expect(sourceBoundaryRoles(next)?.raw.map(unit => unit.kind)).toEqual(['Blockquote']);
+  });
+
+  it('keeps an ordinary blank editable when independent list text becomes prose', () => {
+    const old = parsed('> Quote\n\n- Item');
+    const changes = old.changes({ from: old.doc.line(3).from, to: old.doc.line(3).from + 2 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    const final = next.update({ changes: repair!, filter: false }).state;
+    expect(final.doc.toString()).toBe('> Quote\n\n\nItem');
+    expect(sourceBoundaryRoles(final)?.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'BlankLine', 'Paragraph']);
+    expect(structuralLines(final)).toEqual([2]);
+  });
+
   it.each(['>'])('restores the required separator on dedent (%s)', marker => {
     const old = parsed('    ' + marker + ' Quote\nParagraph');
     const changes = old.changes({ from: 0, to: 4 });

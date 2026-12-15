@@ -939,6 +939,42 @@ describe('custom divider after a quote through the real editor', () => {
   });
 });
 
+describe('flush-left list after a quote through the real editor', () => {
+  it.each([
+    ['- Item', 'BulletList'], ['2. Item', 'OrderedList'],
+    ['- [ ] Task', 'BulletList'],
+  ] as const)('creates an independent compact list without a reserved gap: %s', (source, kind) => {
+    const view = mount('> Quote\n|');
+    view.focus();
+    const at = view.state.selection.main.head;
+    view.dispatch({ changes: { from: at, insert: source },
+      selection: EditorSelection.cursor(at + source.length), userEvent: 'input.type' });
+    expect(show(view)).toBe('> Quote\n' + source + '|');
+    expect(blocks(view)).toEqual(['Blockquote', kind]);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n|');
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n' + source + '|');
+  });
+
+  it.each([
+    ['- |Item', '-|Item'],
+    ['2. |Item', '2.|Item'],
+  ] as const)('keeps marker-first Backspace from absorbing the line into the quote: %s', (before, after) => {
+    const view = mount('> Quote\n' + before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe('> Quote\n\n' + after);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n' + before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n\n' + after);
+  });
+});
+
 describe('ordinary quote EOF editing', () => {
   it('does not accumulate source blanks across repeated Enter and Backspace', () => {
     const view = mount('> Quote|');

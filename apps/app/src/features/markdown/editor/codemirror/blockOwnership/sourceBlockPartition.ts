@@ -240,12 +240,14 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
   afterKind: CanonicalBlockKind | undefined, afterSource?: string,
   nestedSiblings = false): StructuralSeparatorSide | null {
-  // Actual same-parent sibling identity has already been established.
-  // Its inherited container prefix is not part of a local marker.
-  if (nestedSiblings) afterSource = afterSource?.replace(/^[ \t]+/, '');
   if (beforeKind === undefined || afterKind === undefined) return null;
   const after = blockDefinition(beforeKind)?.separator?.after;
-  if (typeof after === 'function' ? after(afterKind) : after) return 'after';
+  // Trailing requirements may depend on the physical spelling (the
+  // shared list interruption predicate is deliberately flush-left).
+  if (typeof after === 'function' ? after(afterKind, afterSource) : after) return 'after';
+  // Actual same-parent sibling identity has already been established.
+  // Its inherited container prefix is not part of a local leading marker.
+  if (nestedSiblings) afterSource = afterSource?.replace(/^[ \t]+/, '');
   const requirement = blockDefinition(afterKind)?.separator;
   return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
     (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))

@@ -124,8 +124,14 @@ const LIST_MARKER_LINE = /^(?:[-+*]|\d{1,9}[.)])(?:[ \t].*)?$/;
  * applies before this predicate is ever consulted, regardless of what
  * the predicate itself matches.
  */
+/** The same flush-left spelling used by the registered endLeaf predicate.
+ * Accept a physical line only; callers must prove the actual list owner. */
+export function isFlushLeftListMarkerLine(text: string): boolean {
+  return LIST_MARKER_LINE.test(text);
+}
+
 function isListMarkerLine(_cx: BlockContext, line: Line): boolean {
-  return LIST_MARKER_LINE.test(line.text);
+  return isFlushLeftListMarkerLine(line.text);
 }
 
 export const listMarkerParagraphInterrupt: MarkdownConfig = {

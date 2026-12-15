@@ -1,11 +1,12 @@
 import { DIVIDER_NODE_NAMES, isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { HEADING_NODE_NAMES, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { isFlushLeftListMarkerLine } from '@core/vault/ingest/grammar/listMarkerParagraphInterrupt';
 
 export type StructuralSeparatorSide = 'before' | 'after';
 type StructuralSeparatorRequirement = Readonly<{
   before: boolean;
-  /** Potential trailing requirement, evaluated against the actual following owner. */
-  after: boolean | ((following: string) => boolean);
+  /** Potential trailing requirement against the actual following owner and raw source. */
+  after: boolean | ((following: string, source?: string) => boolean);
   /** Some leading separators are required only after a particular source kind. */
   beforeFrom?: readonly string[];
   /** Some grammars require separation only for a particular source spelling. */
@@ -59,8 +60,12 @@ export const BLOCK_DEFINITIONS = {
   Blockquote: { ...lineRoot, separator: { before: false,
     // Custom divider parsers interrupt a leaf through their shared grammar.
     // Native HorizontalRule retains the contextual dash/Setext concern.
-    after: following => !isAtxHeadingNode(following) && following !== 'FencedCode' &&
-      !(isDividerNode(following) && following !== 'HorizontalRule') },
+    after: (following, source) => !isAtxHeadingNode(following) && following !== 'FencedCode' &&
+      !(isDividerNode(following) && following !== 'HorizontalRule') &&
+      // The installed list interruption extension matches physical flush-left
+      // markers only. Do not infer that indented/nested markers behave alike.
+      !(following === 'ListItem' && source !== undefined &&
+        isFlushLeftListMarkerLine(source.split('\n', 1)[0]!)) },
     textMerge: true, indentDestination: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,

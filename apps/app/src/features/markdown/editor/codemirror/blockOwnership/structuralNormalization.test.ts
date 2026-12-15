@@ -182,8 +182,8 @@ describe('shared structural normalization', () => {
   });
 
   it.each(['- Item', '+ Item', '* Item', '1. Item', '2. Item', '99) Item', '- [ ] Task', '- [x] Task'])
-    ('records compact and separated root quote/list ownership using the active grammar: %s', marker => {
-      for (const gap of ['\n', '\n\n']) {
+    ('keeps compact and separated root quote/list ownership using the active grammar: %s', marker => {
+      for (const gap of ['\n', '\n\n', '\n \t\n\n']) {
         const source = '> Quote' + gap + marker;
         const before = parsed(source);
         expect(ensureSyntaxTree(before, before.doc.length, 1000)).not.toBeNull();
@@ -191,6 +191,11 @@ describe('shared structural normalization', () => {
           .map(unit => [unit.kind, before.sliceDoc(unit.from, unit.to)])).toEqual([
           ['Blockquote', '> Quote'], ['ListItem', marker],
         ]);
+        const after = normalized(source);
+        expect(after.doc.toString()).toBe(source);
+        expect(sourceBoundaryRoles(after)?.structural.size).toBe(0);
+        expect(sourceBoundaryRoles(after)?.editable.filter(unit => unit.kind === 'BlankLine'))
+          .toHaveLength(gap.split('\n').length - 2);
       }
     });
 
