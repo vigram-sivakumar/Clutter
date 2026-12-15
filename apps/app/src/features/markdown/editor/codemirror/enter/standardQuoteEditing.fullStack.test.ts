@@ -903,6 +903,42 @@ describe('editable quote separation through the real root keymap', () => {
 });
 
 
+describe('custom divider after a quote through the real editor', () => {
+  it.each([
+    ['---Label---', 'LabeledHorizontalRule'],
+    ['~---~', 'WavyHorizontalRule'],
+    ['=---=', 'DoubleHorizontalRule'],
+    ['.---.', 'DottedHorizontalRule'],
+  ] as const)('keeps a completed divider compact on the quote writing line: %s', (divider, kind) => {
+    const view = mount('> Quote|');
+    view.focus();
+    enter(view);
+    enter(view);
+    expect(show(view)).toBe('> Quote\n|');
+    const before = view.state.selection;
+    const at = before.main.head;
+    view.dispatch({ changes: { from: at, insert: divider },
+      selection: EditorSelection.cursor(at + divider.length), userEvent: 'input.type' });
+    expect(show(view)).toBe('> Quote\n' + divider + '|');
+    expect(blocks(view)).toEqual(['Blockquote', kind]);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n|');
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n' + divider + '|');
+  });
+
+  it.each(['~---~', '=---=', '.---.'])('releases a provisional prose gap when incremental typing completes %s', divider => {
+    const view = mount('> Quote\n|');
+    view.focus();
+    type(view, divider);
+    expect(show(view)).toBe('> Quote\n' + divider + '|');
+    expect(quoteLineCount(view)).toBe(1);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+  });
+});
+
 describe('ordinary quote EOF editing', () => {
   it('does not accumulate source blanks across repeated Enter and Backspace', () => {
     const view = mount('> Quote|');

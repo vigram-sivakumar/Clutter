@@ -118,7 +118,8 @@ describe('directional structural separator requirements', () => {
       for (const after of neighbours) {
         const expected = before === undefined || after === undefined ? null
           : before === 'Table' || (before === 'Blockquote' &&
-            !after.startsWith('ATXHeading') && after !== 'FencedCode') ? 'after'
+            !after.startsWith('ATXHeading') && after !== 'FencedCode' &&
+            !['LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule'].includes(after)) ? 'after'
           : after === 'Table' || (after === 'CodeBlock' && ['Paragraph', 'Embed', 'Image'].includes(before)) ? 'before' : null;
         expect(structuralSeparatorSide(before, after)).toBe(expected);
       }
@@ -282,6 +283,32 @@ describe('editable quote structural boundaries', () => {
     const state = parsed('> Quote\n');
     const changes = state.changes({ from: state.doc.length, insert: heading });
     expect(planStructuralExitLineEdit(state, changes, changes.apply(state.doc))).toBeNull();
+  });
+
+  it.each([
+    ['---Label---', 'LabeledHorizontalRule'],
+    ['~---~', 'WavyHorizontalRule'],
+    ['~---Label---~', 'WavyHorizontalRule'],
+    ['=---=', 'DoubleHorizontalRule'],
+    ['=---Label---=', 'DoubleHorizontalRule'],
+    ['.---.', 'DottedHorizontalRule'],
+    ['.---Label---.', 'DottedHorizontalRule'],
+  ] as const)('keeps an independent custom divider and every existing blank after a quote: %s', (source, kind) => {
+    for (const count of [1, 2, 3]) {
+      const text = '> Quote' + '\n'.repeat(count) + source;
+      const state = parsed(text);
+      expect(semanticBlocks(state)?.filter(unit => unit.kind !== 'BlankLine').map(unit =>
+        [unit.kind, state.sliceDoc(unit.from, unit.to)])).toEqual([
+        ['Blockquote', '> Quote'], [kind, source],
+      ]);
+      expect(sourceBoundaryRoles(state)?.editable.filter(unit => unit.kind === 'BlankLine')).toHaveLength(count - 1);
+      expect(structuralLines(state)).toEqual([]);
+      expect(planStructuralNormalization(state, null).empty).toBe(true);
+      expect(state.doc.toString()).toBe(text);
+    }
+    const writing = parsed('> Quote\n');
+    const fill = writing.changes({ from: writing.doc.length, insert: source });
+    expect(planStructuralExitLineEdit(writing, fill, fill.apply(writing.doc))).toBeNull();
   });
 
   it.each(['>'])('reserves only an interior separator for %s, preserving source and all trailing blanks', marker => {

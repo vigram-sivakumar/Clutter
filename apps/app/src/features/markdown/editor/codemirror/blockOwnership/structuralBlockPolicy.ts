@@ -1,4 +1,4 @@
-import { DIVIDER_NODE_NAMES } from '@core/vault/ingest/grammar/dividerLabelMatch';
+import { DIVIDER_NODE_NAMES, isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { HEADING_NODE_NAMES, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 
 export type StructuralSeparatorSide = 'before' | 'after';
@@ -57,7 +57,10 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false,
-    after: following => !isAtxHeadingNode(following) && following !== 'FencedCode' },
+    // Custom divider parsers interrupt a leaf through their shared grammar.
+    // Native HorizontalRule retains the contextual dash/Setext concern.
+    after: following => !isAtxHeadingNode(following) && following !== 'FencedCode' &&
+      !(isDividerNode(following) && following !== 'HorizontalRule') },
     textMerge: true, indentDestination: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,
