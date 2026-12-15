@@ -3,7 +3,7 @@ import { EditorSelection, EditorState, type ChangeSet } from '@codemirror/state'
 import { isolateHistory } from '@codemirror/commands';
 import { planNewlyReservedCodeWritingLine, planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { blockIndexAt, isStructuralSeparatorAt, sourceBoundaryRoles } from './sourceBlockPartition';
-import { deletesProtectedHeadingNewline, preservesProtectedTextJoins } from './sourceLineBoundaries';
+import { deletesProtectedCompletionMetadata, deletesProtectedFenceBodyNewline, deletesProtectedHeadingNewline, preservesProtectedTextJoins } from './sourceLineBoundaries';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -23,10 +23,13 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       tr.isUserEvent('delete.table') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return tr;
 
-  // A native collapsed delete may not bypass protected heading joins.
+  // Native collapsed deletion cannot bypass source-owned delimiter
+  // boundaries or corrupt a permanently concealed completion token.
   if ((tr.isUserEvent('delete.forward') || tr.isUserEvent('delete.backward')) &&
       old.selection.ranges.length === 1 && old.selection.main.empty &&
-      deletesProtectedHeadingNewline(old, tr.changes, tr.newDoc)) return [];
+      (deletesProtectedHeadingNewline(old, tr.changes, tr.newDoc) ||
+       deletesProtectedFenceBodyNewline(old, tr.changes, tr.newDoc) ||
+       deletesProtectedCompletionMetadata(old, tr.changes, tr.state))) return [];
   const reductions = tr.isUserEvent('delete') ? leadingWhitespaceReductions(old, tr.changes, tr.newDoc) : null;
   const nativeReduction = reductions && !tr.isUserEvent('delete.dedent.markdown') ? reductions : null;
   const previous = reductions && ensureSyntaxTree(old, old.doc.length, 100) ? sourceBoundaryRoles(old) : null;

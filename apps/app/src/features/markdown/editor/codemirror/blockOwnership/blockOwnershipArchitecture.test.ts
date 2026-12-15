@@ -205,6 +205,8 @@ describe('document block ownership layering', () => {
     expect(admission).toContain('planStructuralExitLineEdit(old, tr.changes, tr.newDoc)');
     expect(admission).not.toContain('iterChanges(');
     expect(admission).toContain('deletesProtectedHeadingNewline(old, tr.changes, tr.newDoc)');
+    expect(admission).toContain('deletesProtectedFenceBodyNewline(old, tr.changes, tr.newDoc)');
+    expect(admission).toContain('deletesProtectedCompletionMetadata(old, tr.changes, tr.state)');
     expect(admission).toContain('leadingWhitespaceReductions(old, tr.changes, tr.newDoc)');
     const boundaries = code('./sourceLineBoundaries.ts');
     expect(boundaries).toContain('export function deletesProtectedHeadingNewline(');

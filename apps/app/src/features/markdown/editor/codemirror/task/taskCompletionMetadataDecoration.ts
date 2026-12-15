@@ -28,15 +28,13 @@ import {
  * explicitly forbids a reveal state for this construct. Modeled instead
  * on `wikiLinkLivePreview.ts`'s own precedent for the *same* kind of
  * requirement — WikiLink's folder-qualified path "must never be visible,
- * in either state" — including that file's own resolved precedent of
- * *not* registering the concealed range in `EditorView.atomicRanges`:
- * that file's doc comment explicitly accepts "one keystroke per hidden
- * character with no visible caret movement" while crossing a
- * permanently-hidden run, rather than adding atomicity, and this
- * construct has the identical shape (permanently hidden, never edited in
- * place) — so it follows the same choice, not `taskCheckboxDecoration.ts`'s
- * different choice (atomic), which exists there specifically because the
- * checkbox *is* a discrete, click-toggleable, whole-unit control.
+ * in either state". Retain non-atomic rendering: atomicRanges would
+ * allow a native deletion to remove the complete token in one gesture.
+ * Ordinary collapsed directional deletion is instead protected by the
+ * existing root source admission, which checks the parsed occurrence
+ * and its surviving context. Rendering owns neither deletion nor
+ * task lifecycle; do not equate a hidden non-atomic range with
+ * permission to erase it character by character.
  *
  * `Decoration.replace({})` — zero-width, no widget, no DOM text node —
  * the same concealment primitive `liveMarkDecoration.ts`/

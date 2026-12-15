@@ -226,6 +226,58 @@ function nativeReductionState(doc: string, pos: number, extra: Extension = []) {
   return state;
 }
 
+describe('protected native collapsed deletion', () => {
+  it.each([
+    ['~~~js\n|body\n~~~\n', 'delete.backward'],
+    ['~~~js\nbody|\n~~~\n', 'delete.forward'],
+    ['~~~\n|\n~~~\n', 'delete.backward'],
+    ['~~~\n|\n~~~\n', 'delete.forward'],
+    ['- Parent\n    ~~~\n|    body\n    ~~~\n', 'delete.backward'],
+    ['- Parent\n    ~~~\n    body|\n    ~~~\n', 'delete.forward'],
+    ['- [x] Done @completed:2026-08-31|', 'delete.backward'],
+    ['- [x] Done |@completed:2026-08-31', 'delete.forward'],
+    ['- [x] Done |@completed:2026-08-31', 'delete.backward'],
+    ['- [x] Done @completed:2026-|08-31', 'delete.forward'],
+  ] as const)('refuses source damage without a history entry: %s (%s)', (marked, event) => {
+    const at = marked.indexOf('|'), doc = marked.replace('|', '');
+    const old = nativeReductionState(doc, at);
+    const from = event === 'delete.backward' ? at - 1 : at;
+    const tr = old.update({ changes: { from, to: from + 1 },
+      selection: EditorSelection.cursor(from), userEvent: event });
+    expect(tr.newDoc.toString()).toBe(doc);
+    expect(tr.newSelection.eq(old.selection)).toBe(true);
+    expect(undoDepth(tr.state)).toBe(0);
+  });
+
+  it.each([
+    ['~~~\nfirst\n|second\n~~~\n', 'delete.backward', '~~~\nfirstsecond\n~~~\n'],
+    ['~~~\nfirst|\nsecond\n~~~\n', 'delete.forward', '~~~\nfirstsecond\n~~~\n'],
+    ['- [x] Done| @completed:2026-08-31', 'delete.backward', '- [x] Don @completed:2026-08-31'],
+    ['- [x] D|one @completed:2026-08-31', 'delete.forward', '- [x] Dne @completed:2026-08-31'],
+  ] as const)('retains ordinary visible deletion: %s (%s)', (marked, event, expected) => {
+    const at = marked.indexOf('|'), doc = marked.replace('|', '');
+    const old = nativeReductionState(doc, at);
+    const from = event === 'delete.backward' ? at - 1 : at;
+    const tr = old.update({ changes: { from, to: from + 1 },
+      selection: EditorSelection.cursor(from), userEvent: event });
+    expect(tr.newDoc.toString()).toBe(expected);
+    expect(tr.newSelection.main.head).toBe(from);
+    expect(undoDepth(tr.state)).toBe(1);
+  });
+
+  it('leaves deliberate selected-source metadata removal to ordinary range admission', () => {
+    const doc = '- [x] Done @completed:2026-08-31';
+    const from = doc.indexOf('@completed:');
+    const old = nativeReductionState(doc, from).update({
+      selection: EditorSelection.range(from, doc.length),
+    }).state;
+    const tr = old.update({ changes: { from, to: doc.length },
+      selection: EditorSelection.cursor(from), userEvent: 'delete.backward' });
+    expect(tr.newDoc.toString()).toBe('- [x] Done ');
+    expect(undoDepth(tr.state)).toBe(1);
+  });
+});
+
 describe('native reduction final transaction admission', () => {
   it('preserves the existing numbering plan on a genuine list departure', () => {
     const doc = '1. Parent\n    1. Child\n2. After';

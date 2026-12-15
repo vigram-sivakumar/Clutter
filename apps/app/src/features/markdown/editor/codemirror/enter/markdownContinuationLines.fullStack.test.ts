@@ -7,7 +7,7 @@ vi.hoisted(() => {
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { redo, undo } from '@codemirror/commands';
+import { redo, undo, undoDepth } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
@@ -200,6 +200,42 @@ describe('Enter elsewhere is unchanged', () => {
 
   it('inside a code block the generic newline keeps the indentation', () => {
     expect(enter('```\n    code|\n```')).toBe('```\n    code\n    |\n```\n');
+  });
+});
+
+describe('protected deletion through the mounted root keyboard owner', () => {
+  it.each([
+    ['~~~js\n|body\n~~~\n', 'Backspace'],
+    ['~~~js\nbody|\n~~~\n', 'Delete'],
+    ['~~~\n|\n~~~\n', 'Backspace'],
+    ['~~~\n|\n~~~\n', 'Delete'],
+    ['- [x] Done @completed:2026-08-31|', 'Backspace'],
+    ['- [x] Done |@completed:2026-08-31', 'Delete'],
+    ['- [x] Done |@completed:2026-08-31', 'Backspace'],
+  ] as const)('preserves protected source and caret: %s / %s', (before, key) => {
+    const view = mount(before);
+    const source = shown(view);
+    const depth = undoDepth(view.state);
+    view.focus();
+    press(view, key);
+    expect(shown(view)).toBe(source);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
+  it.each([
+    ['~~~\nfirst\n|second\n~~~\n', 'Backspace', '~~~\nfirst|second\n~~~\n'],
+    ['~~~\nfirst|\nsecond\n~~~\n', 'Delete', '~~~\nfirst|second\n~~~\n'],
+    ['- [x] Done| @completed:2026-08-31', 'Backspace', '- [x] Don| @completed:2026-08-31'],
+    ['- [x] D|one @completed:2026-08-31', 'Delete', '- [x] D|ne @completed:2026-08-31'],
+  ] as const)('keeps ordinary text deletion and history: %s / %s', (before, key, after) => {
+    const view = mount(before);
+    view.focus();
+    press(view, key);
+    expect(shown(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
   });
 });
 

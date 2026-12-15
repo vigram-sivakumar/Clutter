@@ -19,14 +19,19 @@ export function hasAtxClosingDelimiter(node: SyntaxNode, source: string): boolea
  * protected physical boundary. Explicit merge admission remains with
  * the structural planner; event and selection policy stays with its
  * transaction adapter. */
-export function deletesProtectedHeadingNewline(old: EditorState, changes: ChangeSet, next: Text): boolean {
-  if (old.doc.lines !== next.lines + 1) return false;
+function singleDeletedNewline(old: EditorState, changes: ChangeSet, next: Text): number | null {
+  if (old.doc.lines !== next.lines + 1) return null;
   let count = 0, edge = -1;
   changes.iterChanges((from, to, _fromB, _toB, inserted) => {
     count++;
     if (to === from + 1 && !inserted.length && old.sliceDoc(from, to) === '\n') edge = from;
   });
-  if (count !== 1 || edge < 0) return false;
+  return count === 1 && edge >= 0 ? edge : null;
+}
+
+export function deletesProtectedHeadingNewline(old: EditorState, changes: ChangeSet, next: Text): boolean {
+  const edge = singleDeletedNewline(old, changes, next);
+  if (edge === null) return false;
   const left = old.doc.lineAt(edge), right = old.doc.lineAt(edge + 1);
   const tree = ensureSyntaxTree(old, right.to, 100);
   const headingAt = (line: Line) => {
@@ -39,6 +44,73 @@ export function deletesProtectedHeadingNewline(old: EditorState, changes: Change
   const a = headingAt(left), b = headingAt(right);
   return !!((a && isSetextHeadingNode(a.name)) || (b && isSetextHeadingNode(b.name)) ||
     (a && isAtxHeadingNode(a.name) && hasAtxClosingDelimiter(a, left.text)));
+}
+
+/** Protect the actual opening/closing delimiter from a native join
+ * requested from the code body. Raw delimiter-line editing and literal
+ * body-to-body joins remain distinct. A CodeText child may omit empty
+ * body rows; use the parsed CodeMark lines rather than that text span. */
+export function deletesProtectedFenceBodyNewline(old: EditorState, changes: ChangeSet, next: Text): boolean {
+  const edge = singleDeletedNewline(old, changes, next);
+  if (edge === null) return false;
+  const head = old.selection.main.head;
+  if (head !== edge && head !== edge + 1) return false;
+  const left = old.doc.lineAt(edge), right = old.doc.lineAt(edge + 1);
+  const tree = ensureSyntaxTree(old, right.to, 100);
+  if (!tree) return false;
+  let protectedEdge = false;
+  tree.iterate({ from: left.from, to: right.to, enter(ref) {
+    if (ref.name !== 'FencedCode') return;
+    const node = ref.node;
+    const open = node.firstChild, close = node.lastChild;
+    if (open?.name !== 'CodeMark') return false;
+    const openingLine = old.doc.lineAt(open.from).number;
+    const closingLine = close?.name === 'CodeMark' && close.from !== open.from
+      ? old.doc.lineAt(close.from).number : null;
+    if (head === right.from && openingLine === left.number &&
+        node.to > right.from && closingLine !== right.number) protectedEdge = true;
+    if (head === left.to && openingLine < left.number &&
+        closingLine === right.number) protectedEdge = true;
+    return false;
+  } });
+  return protectedEdge;
+}
+
+/** A collapsed native character/line deletion cannot silently destroy
+ * permanently hidden completion syntax. Check old parsed occurrences
+ * in affected physical lines, including a separator whose deletion
+ * would deparse the token without changing its bytes. Explicit range
+ * deletion, task lifecycle, semantic deletion and host sync are not
+ * governed here. The existing transaction adapter owns refusal. */
+export function deletesProtectedCompletionMetadata(old: EditorState, changes: ChangeSet, next: EditorState): boolean {
+  let from = old.doc.length, to = 0;
+  changes.iterChangedRanges((a, b) => {
+    from = Math.min(from, old.doc.lineAt(a).from);
+    to = Math.max(to, old.doc.lineAt(b).to);
+  });
+  if (from >= to || !old.sliceDoc(from, to).includes('@completed:')) return false;
+  const tree = ensureSyntaxTree(old, to, 100);
+  if (!tree) return true;
+  const tokens: { from: number; to: number }[] = [];
+  tree.iterate({ from, to, enter(node) {
+    if (node.name === 'TaskCompletionMetadata') tokens.push({ from: node.from, to: node.to });
+  } });
+  if (!tokens.length) return false;
+  const mapped = tokens.map(token => ({
+    from: changes.mapPos(token.from, 1),
+    to: changes.mapPos(token.to, -1),
+    raw: old.sliceDoc(token.from, token.to),
+  }));
+  if (mapped.some(token => token.to - token.from !== token.raw.length ||
+      next.sliceDoc(token.from, token.to) !== token.raw)) return true;
+  const final = ensureSyntaxTree(next, Math.max(...mapped.map(token => token.to)), 100);
+  if (!final) return true;
+  return mapped.some(token => {
+    for (let node: SyntaxNode | null = final.resolveInner(token.from, 1); node; node = node.parent) {
+      if (node.name === 'TaskCompletionMetadata') return node.from !== token.from || node.to !== token.to;
+    }
+    return true;
+  });
 }
 
 /** A later unmarked physical row of a quote's own parsed paragraph.

@@ -148,7 +148,7 @@ describe('taskCompletionMetadataDecoration: caret behavior around hidden metadat
     expect(visibleText(view)).toBe(before);
   });
 
-  it('the metadata range is NOT registered in EditorView.atomicRanges (matches wikiLinkLivePreview.ts\'s own precedent for a permanently-hidden run — plain-text-editable, one keystroke per hidden character)', () => {
+  it('the metadata range stays non-atomic; source deletion admission is independent of concealment', () => {
     const view = mountView('- [x] Completed task @completed:2026-08-31');
     const metadataNode = findNode(view.state, 'TaskCompletionMetadata')!;
     const providers = view.state.facet(EditorView.atomicRanges);
