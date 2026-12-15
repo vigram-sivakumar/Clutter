@@ -5,6 +5,7 @@ import { externalSync, externalSyncAmbiguousRange } from '../externalMarkdownSyn
 import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { sourceAncestorMarkers, sourceUnitsAdjacent } from '../blockOwnership/sourceBlockPartition';
+import { semanticHistoryProof } from './semanticHistoryIntent';
 import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
 /** Only trusted external source sync and effects-only fold commands
@@ -18,7 +19,7 @@ function isReconciliation(tr: Transaction): boolean {
 }
 
 function mappedUnchangedMember(tr: Transaction, unit: SemanticBlockRange,
-  next: readonly SemanticBlockRange[], projection: SelectionProjection): SemanticBlockRange | undefined {
+  next: readonly SemanticBlockRange[], projection: SelectionProjection, wholeFolds: boolean): SemanticBlockRange | undefined {
   const ambiguous = tr.annotation(externalSyncAmbiguousRange);
   if (ambiguous && unit.from <= ambiguous.to && unit.to >= ambiguous.from) return;
   let touched = false;
@@ -36,7 +37,7 @@ function mappedUnchangedMember(tr: Transaction, unit: SemanticBlockRange,
   if (to < from) return;
   const member = next.find(candidate => candidate.from === from && candidate.to === to &&
     candidate.kind === unit.kind);
-  if (!member || intersectsSemanticFold(tr.state, from, to) ||
+  if (!member || (!wholeFolds && intersectsSemanticFold(tr.state, from, to)) ||
       tr.startState.sliceDoc(unit.from, unit.to) !== tr.state.sliceDoc(from, to)) return;
   if (projection === 'hierarchical') {
     // Equal child bytes are insufficient if a changed marker reparents
@@ -68,12 +69,12 @@ interface Survivor {
  * Preserve range direction; if old ranges become adjacent after sync,
  * the run containing the surviving main head takes precedence. */
 export function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
-  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'root'): EditorSelection | null {
+  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'root', wholeFolds = false): EditorSelection | null {
   const previous = tr.startState.selection;
   const survivors: Survivor[] = [];
   const used = new Set<SemanticBlockRange>();
   for (const unit of old) {
-    const member = mappedUnchangedMember(tr, unit, next, projection);
+    const member = mappedUnchangedMember(tr, unit, next, projection, wholeFolds);
     if (!member || used.has(member)) continue;
     const rangeIndex = previous.ranges.findIndex(range => unit.from >= range.from && unit.to <= range.to);
     if (rangeIndex < 0) continue;
@@ -99,7 +100,7 @@ export function survivingSelection(tr: Transaction, old: readonly SemanticBlockR
     let last = first;
     const run = [survivors[i++]!];
     while (i < survivors.length && sourceUnitsAdjacent(tr.state, last, survivors[i]!.next) &&
-        !intersectsSemanticFold(tr.state, first.from, survivors[i]!.next.to)) {
+        (wholeFolds || !intersectsSemanticFold(tr.state, first.from, survivors[i]!.next.to))) {
       last = survivors[i]!.next;
       run.push(survivors[i++]!);
     }
@@ -110,10 +111,23 @@ export function survivingSelection(tr: Transaction, old: readonly SemanticBlockR
       EditorSelection.range(first.from, last.to));
   }
   const selection = EditorSelection.create(ranges, mainIndex);
-  const actual = selectedSemanticBlocks(tr.state, selection, projection);
+  const actual = selectedSemanticBlocks(tr.state, selection, projection, wholeFolds);
   const expected = survivors.map(survivor => survivor.next);
-  return actual?.length === expected.length &&
-    actual.every((unit, index) => unit === expected[index]) ? selection : null;
+  if (actual?.length !== expected.length || !actual.every((unit, index) => unit === expected[index])) return null;
+  if (wholeFolds) {
+    // Reuse the existing exact native fold evidence, mapped through
+    // the actual sync changes. Never expand a passive selection to
+    // include new hidden bytes or reselect exposed members on unfold.
+    const before = semanticHistoryProof(tr.startState, previous, projection, true);
+    const after = semanticHistoryProof(tr.state, selection, projection, true);
+    if (!before || !after) return null;
+    const oldFolds = before.flatMap(member => member.folds ?? []);
+    const newFolds = after.flatMap(member => member.folds ?? []);
+    if (oldFolds.length !== newFolds.length || oldFolds.some((fold, i) =>
+      tr.changes.mapPos(fold.from, 1) !== newFolds[i]!.from ||
+      tr.changes.mapPos(fold.to, -1) !== newFolds[i]!.to)) return null;
+  }
+  return selection;
 }
 
 

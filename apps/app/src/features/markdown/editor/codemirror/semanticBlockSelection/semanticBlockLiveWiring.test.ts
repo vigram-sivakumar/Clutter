@@ -10,6 +10,8 @@ import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanti
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
+import { semanticPaintSurfaces, semanticSurfaceBounds } from './semanticBlockGeometry';
+import { getFoldRange } from '../fold/foldSemantics';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectionForBlocks, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
@@ -1460,12 +1462,61 @@ describe('empty page drag ownership', () => {
     expect(reverse.main.anchor).toBe(view.state.doc.line(4).to);
     expect(selected(5, 15)).toEqual([parent]);
     expect(selected(5, 55)).toEqual([parent]);
+    const parentSelection = blockSelectionForSweep(view, 5, 55, 'hierarchical')!;
+    const parentState = view.state.update({ selection: parentSelection, filter: false }).state;
+    const parentSurfaces = semanticPaintSurfaces(parentState, 'hierarchical');
+    expect(parentSurfaces).toHaveLength(1);
+    expect(semanticSurfaceBounds(view, parentSurfaces[0]!)).toEqual({ top: 0, bottom: 80 });
+    const childSelection = blockSelectionForSweep(view, 24, 35, 'hierarchical')!;
+    const childState = view.state.update({ selection: childSelection, filter: false }).state;
+    const childSurfaces = semanticPaintSurfaces(childState, 'hierarchical');
+    expect(childSurfaces).toHaveLength(1);
+    expect(semanticSurfaceBounds(view, childSurfaces[0]!)).toEqual({ top: 20, bottom: 60 });
     expect(blockSelectionForSweep(view, 105, 125, 'hierarchical')).toBeNull();
     // The not-yet-migrated live root path remains exactly as before.
     const root = blockSelectionForSweep(view, 24, 35)!;
     expect(selectedSemanticBlocks(view.state, root)?.map(unit =>
       view.state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
     expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('uses one measured surface for a folded heading and never hits its hidden children independently', () => {
+    const doc = '# Section\nBody\n## Child\nHidden\n# Next\nVisible';
+    const view = mount(doc);
+    for (const line of [3, 1]) {
+      const fold = getFoldRange(view.state, view.state.doc.line(line));
+      expect(fold).not.toBeNull();
+      view.dispatch({ effects: foldEffect.of(fold!) });
+    }
+    const info = (n: number) => {
+      // A native folded visual row covers the original hidden source.
+      const first = n <= 4 ? 1 : n, last = n <= 4 ? 4 : n;
+      const row = n <= 4 ? 0 : n - 4;
+      return { from: view.state.doc.line(first).from, to: view.state.doc.line(last).to,
+        top: row * 20, bottom: (row + 1) * 20, height: 20,
+        length: view.state.doc.line(last).to - view.state.doc.line(first).from,
+        type: BlockType.Text } as ReturnType<EditorView['lineBlockAt']>;
+    };
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => info(view.state.doc.lineAt(pos).number));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y => info(y < 20 ? 1 : y < 40 ? 5 : 6));
+    for (const projection of ['root', 'hierarchical'] as const) {
+      const selection = blockSelectionForSweep(view, 4, 15, projection, true);
+      expect(selection?.main.from).toBe(0);
+      expect(selection?.main.to).toBe(view.state.doc.line(4).to);
+      const state = view.state.update({ selection: selection!, filter: false }).state;
+      const surfaces = semanticPaintSurfaces(state, projection, true);
+      expect(surfaces).toHaveLength(1);
+      expect(semanticSurfaceBounds(view, surfaces[0]!)).toEqual({ top: 0, bottom: 20 });
+      const next = blockSelectionForSweep(view, 24, 35, projection, true);
+      expect(next?.main.from).toBe(view.state.doc.line(5).from);
+      const reverse = blockSelectionForSweep(view, 35, 5, projection, true);
+      expect(reverse?.main.head).toBe(0);
+      expect(reverse?.main.anchor).toBe(view.state.doc.line(5).to);
+    }
+    expect(blockSelectionForSweep(view, 4, 15)).toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(foldedRanges(view.state).size).toBe(2);
     expect(undoDepth(view.state)).toBe(0);
   });
 

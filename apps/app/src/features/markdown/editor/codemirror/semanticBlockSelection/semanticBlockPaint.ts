@@ -3,10 +3,10 @@ import { EditorView, layer, RectangleMarker } from '@codemirror/view';
 import type { EditorState, Extension } from '@codemirror/state';
 import { docRelativeBase } from '../editorGeometry';
 import { readBlockRange, rootBlockRangeElements } from '../blockRangeSelection';
-import { semanticBlockBounds } from './semanticBlockGeometry';
+import { semanticPaintSurfaces, semanticSurfaceBounds } from './semanticBlockGeometry';
 import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode, semanticBlockMode } from './semanticBlockMode';
-import { selectedSemanticBlocks } from './semanticBlockRanges';
+import type { SelectionProjection } from './semanticBlockRanges';
 import './semanticBlockPaint.css';
 
 /** Semantic intent owns the paint for its entire lifetime. Encountering
@@ -16,28 +16,30 @@ export function canPaintSemanticBlocks(state: EditorState): boolean {
   return inSemanticBlockMode(state);
 }
 
-function markers(view: EditorView): RectangleMarker[] {
+function markers(view: EditorView, projection: SelectionProjection, wholeFolds: boolean): RectangleMarker[] {
   if (!canPaintSemanticBlocks(view.state)) return [];
-  const blocks = selectedSemanticBlocks(view.state) ?? [];
+  const surfaces = semanticPaintSurfaces(view.state, projection, wholeFolds);
   const content = view.contentDOM.getBoundingClientRect();
   const base = docRelativeBase(view);
   const result: RectangleMarker[] = [];
   const widgets = rootBlockRangeElements(view).map(element => ({ element, ...readBlockRange(element) }));
-  for (const block of blocks) {
+  for (const surface of surfaces) {
+    const { first, last } = surface;
+    const from = first.from, to = last.to;
     // Existing root widget tint remains the sole painter for media and tables.
-    if (!view.visibleRanges.some(range => block.from === block.to
-      ? range.from <= block.from && range.to >= block.to
-      : range.from < block.to && range.to > block.from)) continue;
-    if (isReplacementBlockKind(block.kind) && widgets.some(({ from, to }) =>
-      from < block.to && to > block.from)) continue;
-    const { top, bottom } = semanticBlockBounds(view, block);
+    if (!view.visibleRanges.some(range => from === to
+      ? range.from <= from && range.to >= to
+      : range.from < to && range.to > from)) continue;
+    if (first === last && isReplacementBlockKind(first.kind) && widgets.some(widget =>
+      widget.from < to && widget.to > from)) continue;
+    const { top, bottom } = semanticSurfaceBounds(view, surface);
     if (bottom <= top || content.width <= 0) continue;
     // A selected containing unit (e.g. a genuine nested list item)
     // can include rendered media. Existing widgets paint their own tint.
     // Exclude their measured full-width vertical bands from the root
     // background, rather than stack tints or fall back to native paint.
-    const excluded = widgets.filter(({ from, to }) =>
-      from >= block.from && to <= block.to && from < to
+    const excluded = widgets.filter(widget =>
+      widget.from >= from && widget.to <= to && widget.from < widget.to
     ).map(({ element }) => {
       const rect = element.getBoundingClientRect();
       return { top: Math.max(top, rect.top - base.top),
@@ -57,7 +59,7 @@ function markers(view: EditorView): RectangleMarker[] {
   return result;
 }
 
-export function semanticBlockPaint(): Extension {
+export function semanticBlockPaint(projection: SelectionProjection = 'root', wholeFolds = false): Extension {
   return [
     EditorView.editorAttributes.compute([semanticBlockMode, 'selection', 'doc'], state => ({
       'data-semantic-block-paint': canPaintSemanticBlocks(state) ? 'semantic' : 'native',
@@ -65,7 +67,7 @@ export function semanticBlockPaint(): Extension {
     layer({
       above: false,
       class: 'cm-semantic-block-layer',
-      markers,
+      markers: view => markers(view, projection, wholeFolds),
       update(update) {
         return update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged ||
           (inSemanticBlockMode(update.state) && update.transactions.length > 0) ||

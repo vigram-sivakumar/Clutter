@@ -32,16 +32,16 @@ interface SurfaceHit {
  * properties, whitespace below the last block or a second editor. The
  * anchor is measured in document coordinates so scrolling cannot move it. */
 export function blockSelectionForSweep(view: EditorView, origin: number, current: number,
-  projection: SelectionProjection = 'root') {
-  const hits = semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current), projection);
+  projection: SelectionProjection = 'root', wholeFolds = false) {
+  const hits = semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current), projection, wholeFolds);
   if (!hits?.length) return null;
   const first = hits[0]!, last = hits[hits.length - 1]!;
   // In the hierarchical projection select the actual hit union. A
   // preorder interval is not a physical hit proof when parent-owned
   // source can occur after a child. The existing native range builder
   // subsumes descendants and preserves the complete parent highlight.
-  if (projection === 'hierarchical') {
-    return selectionForBlocks(view.state, hits, current >= origin ? last : first, projection);
+  if (projection === 'hierarchical' || wholeFolds) {
+    return selectionForBlocks(view.state, hits, current >= origin ? last : first, projection, wholeFolds);
   }
   return current >= origin
     ? semanticBlockSpan(view.state, first.from, last.from)

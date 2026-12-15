@@ -284,6 +284,27 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(undoDepth(state)).toBe(1);
   });
 
+  it('reconciles an unchanged folded selection across authoritative sync without selecting new source', () => {
+    const initial = folded('Before\n# Section\nBody\n## Child\nHidden\n# Next\nVisible', [4, 2]);
+    const selection = semanticBlockSpan(initial, initial.doc.line(2).from, initial.doc.line(2).from, 'root', true)!;
+    const state = initial.update({ selection }).state;
+    const old = selectedSemanticBlocks(state, selection, 'root', true)!;
+    const sync = state.update({ changes: { from: 0, insert: 'New\n' },
+      annotations: externalSync.of(true), filter: false });
+    const next = logicalSemanticBlocks(sync.state)!;
+    const kept = survivingSelection(sync, old, next, 'root', true);
+    expect(kept?.main.from).toBe(selection.main.from + 4);
+    expect(kept?.main.to).toBe(selection.main.to + 4);
+    expect(foldedRanges(sync.state).size).toBe(2);
+    expect(sync.state.sliceDoc(kept!.main.from, kept!.main.to)).toBe(state.sliceDoc(selection.main.from, selection.main.to));
+    const lost = state.update({ effects: unfoldEffect.of(getFoldRange(state, state.doc.line(4))!), filter: false });
+    expect(survivingSelection(lost, old, logicalSemanticBlocks(lost.state)!, 'root', true)).toBeNull();
+    expect(lost.state.doc.eq(state.doc)).toBe(true);
+    const modified = state.update({ changes: { from: state.doc.line(3).from, to: state.doc.line(3).to, insert: 'Edit' },
+      annotations: externalSync.of(true), filter: false });
+    expect(survivingSelection(modified, old, logicalSemanticBlocks(modified.state)!, 'root', true)).toBeNull();
+  });
+
   it('duplicates the exact collapsed heading section and selects only the collapsed copy', () => {
     const section = '# Section\nBody';
     const doc = section + '\n# Next\nVisible';
