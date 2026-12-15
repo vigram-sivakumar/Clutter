@@ -396,3 +396,7 @@ Owner-run requested mounted continuation and Enter keymap suites at [a3f55001a](
 ### Remaining selected-text continuation diagnostic — 15 December 2026
 
 Owner report at requested 8b4d1b953: 2/12 targeted cases passed, 10 failed, 109 filtered, 3.65s. Six source/admission failures and four correct-source but noncollapsed redo failures. Extend existing same-line chain and heading split paths, derive quoted sibling proof from actual ListItem children rather than immediate syntax sibling (hypothesis pending execution), and reuse existing native root history caret capture for exact selected newline replacement and actual fenced body. No new persistent owner, keymap, source normalisation rule or test expectation change. Source-reviewed correction candidate pending focused execution, including history regressions. Full acceptance remains pending.
+
+### Remaining selected-context targeted verification passed — 15 December 2026
+
+Owner reports all tests passed for the requested 12-case selected-text continuation filter at [ae993c2da](https://github.com/vigram-sivakumar/Clutter/commit/ae993c2dae811dbf8f7c956407148a3a9d5c4a80). All ten previous failures are resolved in the reported targeted run. Raw count, duration, local SHA and clean status not provided. This establishes the reported behaviour, not an independent trace of quoted-list refusal causality. Unfiltered affected continuation and shared history regression suites remain next; final acceptance pending. Documentation only.
