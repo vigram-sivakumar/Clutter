@@ -31,7 +31,8 @@ The pinned [tableLiveWiring.test.ts](../../apps/app/src/features/markdown/editor
 | Enter from cell range (including full-grid drag) | Collapse to the range head (drag endpoint), edit at end; no content/history change |
 | Enter from whole-table block selection | Edit first cell at start |
 | Shift-Enter while editing | Insert visual cell line break through root history; not a physical newline |
-| Shift-Enter on caret-free cell | Navigate upward, edit destination at start |
+| Shift-Enter from whole-table document block selection | Consume without changing source or selection |
+| Shift-Enter on caret-free grid selection | Navigate upward from the focused cell/head in the same column, edit destination at end; at the top boundary consume without changing selection |
 | Escape from editing | Select cell without editing |
 | Range navigation | Anchor and head remain distinct; ordinary navigation collapses from head, shift extends |
 | Single selected-cell typing | Replace selected cell |
