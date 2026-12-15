@@ -1838,12 +1838,15 @@ describe('source-local Tab/Shift-Tab contract', () => {
       expect(docOf(view).slice(from, to)).toBe(anchorText.replace(/\n/g, '\n' + UNIT).replace(/^/, ''));
     });
 
-    it('Tab then Shift-Tab restores an independently addressed native range byte for byte', () => {
-      const view = mountWithUnit(doc, [[doc.indexOf('- a'), doc.length]]);
+    it.each([false, true])('Tab then Shift-Tab restores an independently addressed native range byte for byte (reverse=%s)', reverse => {
+      const start = doc.indexOf('- a');
+      const view = mountWithUnit(doc, [reverse ? [doc.length, start] : [start, doc.length]]);
       tab(view);
-      expect(docOf(view)).not.toBe(doc);
+      expect(docOf(view)).toBe('- zero\n    - a\n        1. b\n            - [ ] c\n    plain\n    > quote');
+      expect(view.state.selection.main.anchor > view.state.selection.main.head).toBe(reverse);
       shiftTab(view);
       expect(docOf(view)).toBe(doc);
+      expect(view.state.selection.main.anchor > view.state.selection.main.head).toBe(reverse);
     });
 
     it('does not detach children on Shift-Tab when the native range now includes their root parent', () => {

@@ -187,6 +187,23 @@ export function planDedentExitSuffix(state: EditorState, targets: readonly Inden
     const roots = scopes.filter(member => member.parent === parent &&
       member.range.from >= from && member.range.kind !== 'BlankLine');
     if (roots.length < 2) continue;
+    // A native range (or a complete set of prefix reductions) may
+    // already address every remaining physical member. Its existing
+    // admission owns the result, including ordinary lazy prose and
+    // independently addressed quote/list roots. Do not reinterpret
+    // an already complete batch as an implicit sibling carry.
+    let complete = true;
+    for (let pos = from; pos <= parent.range.to;) {
+      const line = state.doc.lineAt(pos);
+      const addressed = edits.get(line.from);
+      if (line.text.trim() && (!addressed ||
+          leadingIndentColumns(line.text) - leadingIndentColumns(addressed.edit.insert) !== reduction)) {
+        complete = false;
+        break;
+      }
+      pos = line.to + 1;
+    }
+    if (complete) continue;
     if (roots[0] !== scope || roots[roots.length - 1]!.range.to !== parent.range.to) return null;
     let last = from - 1;
     for (const root of roots) {
