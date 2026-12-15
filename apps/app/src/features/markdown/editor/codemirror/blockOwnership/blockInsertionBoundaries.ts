@@ -10,7 +10,7 @@ import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange } from './sourceBlockPartition';
+import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, nestedStructuralSeparators, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -1014,38 +1014,94 @@ export function planRequiredStructuralSeparators(state: EditorState, changed: Ch
   if (!ensureSyntaxTree(state, state.doc.length, 100)) return empty;
   const roles = sourceBoundaryRoles(state);
   if (!roles) return empty;
-  const at: number[] = [];
-  for (let i = 1; i < roles.raw.length; i++) {
-    const left = roles.raw[i - 1]!, right = roles.raw[i]!;
+  type Gap = { readonly at: number; readonly parent: SourceBlockScope | null };
+  const rootGaps: Gap[] = [], nestedGaps: Gap[] = [];
+  const addGap = (left: SemanticBlockRange, right: SemanticBlockRange,
+    parent: SourceBlockScope | null) => {
     if (left.kind === 'BlankLine' || right.kind === 'BlankLine' ||
         left.to + 1 !== right.from || !structuralSeparatorSide(left.kind, right.kind, false,
-          state.sliceDoc(right.from, right.to))) continue;
-    if (changed && !affected.some(range => range.from <= right.to && range.to >= left.from)) continue;
-    at.push(right.from);
+          state.sliceDoc(right.from, right.to), parent !== null)) return;
+    if (changed && !affected.some(range => range.from <= right.to && range.to >= left.from)) return;
+    (parent ? nestedGaps : rootGaps).push({ at: right.from, parent });
+  };
+  for (let i = 1; i < roles.raw.length; i++) {
+    addGap(roles.raw[i - 1]!, roles.raw[i]!, null);
   }
-  if (!at.length) return empty;
-  const repair = state.changes(at.flatMap(from =>
-    planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'before', from, from).changes));
-  const checked = state.update({ changes: repair, filter: false }).state;
-  if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return empty;
-  const final = sourceBoundaryRoles(checked);
-  if (!final || final.raw.length !== roles.raw.length + at.length) return empty;
-  const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
-  // Adding separation must not reclassify content or claim an existing
-  // intentional blank. The new lines alone must be structural.
-  for (const unit of roles.raw) {
-    const from = repair.mapPos(unit.from, 1);
-    const to = repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
-    const actual = byStart.get(from);
-    if (!actual || actual.kind !== unit.kind || actual.to !== to ||
-        final.structural.has(actual) !== roles.structural.has(unit) ||
-        checked.sliceDoc(from, to) !== state.sliceDoc(unit.from, unit.to)) return empty;
+  // Read existing derived scopes, not a second parser or guessed indent.
+  // An editable blank or unresolved parent-owned line stops adjacency.
+  const scopes = roles.raw.some(unit => unit.kind === 'ListItem') ? sourceBlockScopes(state) : null;
+  if (scopes) {
+    const previous = new Map<SourceBlockScope, SemanticBlockRange>();
+    for (const scope of scopes) {
+      if (!scope.parent) continue;
+      const left = previous.get(scope.parent);
+      if (left) addGap(left, scope.range, scope.parent);
+      previous.set(scope.parent, scope.range);
+    }
   }
-  for (const pos of at) {
-    const blank = byStart.get(repair.mapPos(pos, -1));
-    if (!blank || !final.structural.has(blank)) return empty;
-  }
-  return repair;
+
+  const admit = (gaps: readonly Gap[]): ChangeSet | null => {
+    if (!gaps.length) return empty;
+    const ordered = [...gaps].sort((a, b) => a.at - b.at);
+    if (ordered.some((gap, i) => i > 0 && ordered[i - 1]!.at === gap.at)) return null;
+    const repair = state.changes(ordered.flatMap(({ at }) =>
+      planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'before', at, at).changes));
+    const checked = state.update({ changes: repair, filter: false }).state;
+    if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
+    const final = sourceBoundaryRoles(checked);
+    const roots = ordered.filter(gap => !gap.parent);
+    const nested = ordered.filter(gap => gap.parent);
+    if (!final || final.raw.length !== roles.raw.length + roots.length) return null;
+    const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
+    const ancestors = new Set<SemanticBlockRange>();
+    for (const gap of nested) {
+      for (let owner = gap.parent; owner; owner = owner.parent) ancestors.add(owner.range);
+    }
+    const startOf = (unit: SemanticBlockRange) => repair.mapPos(unit.from, 1);
+    const endOf = (unit: SemanticBlockRange) => repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+    const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+      actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
+      actual.to === endOf(unit) && (ancestors.has(unit) ||
+        checked.sliceDoc(actual.from, actual.to) === state.sliceDoc(unit.from, unit.to));
+    // Only insertions of a newline at the proven boundaries are proposed.
+    // A containing list may grow by those insertions; all unaffected
+    // physical units must retain their exact bytes and role.
+    for (const unit of roles.raw) {
+      const actual = byStart.get(startOf(unit));
+      if (!same(unit, actual) || final.structural.has(actual!) !== roles.structural.has(unit) ||
+          (final.terminal === actual) !== (roles.terminal === unit)) return null;
+    }
+    for (const { at } of roots) {
+      const blank = byStart.get(repair.mapPos(at, -1));
+      if (!blank || !final.structural.has(blank)) return null;
+    }
+    if (nested.length) {
+      const nextScopes = sourceBlockScopes(checked);
+      const beforeGaps = nestedStructuralSeparators(state);
+      const afterGaps = nestedStructuralSeparators(checked);
+      if (!scopes || !nextScopes || !beforeGaps || !afterGaps ||
+          nextScopes.length !== scopes.length || afterGaps.size !== beforeGaps.size + nested.length ||
+          !preservesProtectedTextJoins(state, checked, repair)) return null;
+      for (let i = 0; i < scopes.length; i++) {
+        const before = scopes[i]!, after = nextScopes[i]!;
+        if (!same(before.range, after.range) ||
+            (after.parent?.range.from ?? null) !== (before.parent ? startOf(before.parent.range) : null)) return null;
+      }
+      for (const unit of beforeGaps.values()) {
+        if (!same(unit, afterGaps.get(startOf(unit)))) return null;
+      }
+      for (const { at } of nested) {
+        const from = repair.mapPos(at, -1);
+        const blank = afterGaps.get(from);
+        if (!blank || blank.from !== from || blank.to !== from || blank.kind !== 'BlankLine') return null;
+      }
+    }
+    return repair;
+  };
+  // An unavailable or ambiguous nested projection must not prevent an
+  // independently provable root repair. Never publish a partial nested
+  // plan or guess ownership to force a repair through.
+  return admit([...rootGaps, ...nestedGaps]) ?? (nestedGaps.length ? admit(rootGaps) : null) ?? empty;
 }
 
 /** Opening a legacy note has no pre-edit ownership to recover. Adopt

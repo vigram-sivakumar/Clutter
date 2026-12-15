@@ -9,7 +9,7 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import * as languageProof from '../markdownLanguage';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
-import { sourceBoundaryRoles } from './sourceBlockPartition';
+import { isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles } from './sourceBlockPartition';
 import { externalSync } from '../externalMarkdownSync';
 import * as partition from './sourceBlockPartition';
 import * as admission from '../indent/markdownIndentAdmission';
@@ -64,6 +64,42 @@ describe('shared structural normalization', () => {
     expect(old.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe('> Quote\n\n# Heading!');
     const before = parsed('');
     expect(before.update({ changes: { from: 0, insert: '# Heading\n' + table + '\nParagraph' }, userEvent: 'input.paste' }).newDoc.toString()).toBe('# Heading\n\n' + table + '\n\nParagraph');
+  });
+
+  it('normalizes a compact nested sibling gap without changing the actual list hierarchy', () => {
+    const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
+    const before = parsed(source);
+    const oldScopes = sourceBlockScopes(before);
+    expect(oldScopes?.map(scope => scope.range.kind)).toEqual(['ListItem', 'Blockquote', 'ATXHeading1', 'ListItem']);
+    const after = normalized(source);
+    expect(after.doc.toString()).toBe('- Parent\n    > Quote\n\n    # Heading\n- Outside');
+    expect(isStructuralSeparatorAt(after, after.doc.line(3).from)).toBe(true);
+    expect(sourceBoundaryRoles(after)?.structural.size).toBe(0);
+    const scopes = sourceBlockScopes(after)!;
+    expect(scopes.map(scope => scope.range.kind)).toEqual(oldScopes!.map(scope => scope.range.kind));
+    expect(scopes[1]!.parent).toBe(scopes[0]);
+    expect(scopes[2]!.parent).toBe(scopes[0]);
+    expect(scopes[3]!.parent).toBeNull();
+  });
+
+  it('preserves existing nested extra blanks and leaves unrelated compact gaps alone on typing', () => {
+    const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
+    const before = parsed(source);
+    const after = before.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc;
+    expect(after.toString()).toBe(source + '!');
+    const existing = '- Parent\n    > Quote\n\n \\t\n    Text\n- Outside'.replace('\\t', '\t');
+    const repaired = normalized(existing);
+    expect(repaired.doc.toString()).toBe(existing);
+    expect(isStructuralSeparatorAt(repaired, repaired.doc.line(3).from)).toBe(true);
+    expect(isStructuralSeparatorAt(repaired, repaired.doc.line(4).from)).toBe(false);
+  });
+
+  it('uses the same nested boundary plan during typing beside an actual independent heading', () => {
+    const source = '- Parent\n    > Quote\n    # Heading\n- Outside';
+    const before = parsed(source);
+    const at = before.doc.line(3).to;
+    const tr = before.update({ changes: { from: at, insert: '!' }, userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe('- Parent\n    > Quote\n\n    # Heading!\n- Outside');
   });
 
   it('does not rewrite an unrelated compact boundary during typing', () => {
