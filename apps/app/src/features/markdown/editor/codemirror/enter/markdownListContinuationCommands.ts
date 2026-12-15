@@ -6,7 +6,7 @@ import { listItemContentColumn } from '../list/listLineOwnership';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand, type Transaction } from '@codemirror/state';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
-import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, separatorRangeAfter, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
+import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { isRiskyRenumberRewrite, nextOrderedMarker, type RenumberEdit } from '../list/orderedListRenumbering';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';

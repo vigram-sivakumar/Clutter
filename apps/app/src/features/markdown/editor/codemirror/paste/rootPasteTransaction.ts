@@ -70,13 +70,13 @@ function emptyFormattedScope(state: EditorState, at: RootPastePlan['at']): Sourc
   const marks: { from: number; to: number; name: string }[] = [];
   syntaxTree(state).iterate({ from: unit.from, to: unit.to, enter(node) {
     if (node.from >= unit.from && node.to <= unit.to &&
-        ['ListMark', 'EmojiListMark', 'TaskMarker', 'QuoteMark', 'HeaderMark'].includes(node.name)) {
+        ['ListMark', 'TaskMarker', 'QuoteMark', 'HeaderMark'].includes(node.name)) {
       marks.push({ from: node.from, to: node.to, name: node.name });
     }
   } });
   const allowed = unit.kind === 'ListItem'
     ? (marks.length === 1 || (marks.length === 2 && marks[1]!.name === 'TaskMarker')) &&
-      ['ListMark', 'EmojiListMark'].includes(marks[0]?.name ?? '')
+      marks[0]?.name === 'ListMark'
     : marks.length === 1 && marks[0]!.name === (unit.kind === 'Blockquote' ? 'QuoteMark' : 'HeaderMark');
   if (!allowed || at.from < marks[marks.length - 1]!.to) return null;
   let cursor = unit.from;

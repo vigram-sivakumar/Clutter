@@ -133,7 +133,7 @@ describe('empty formatted root paste', () => {
     const tr = planEmptyFormattedPaste(old, old.selection.main, '- Apple');
     expect(tr?.newDoc.toString()).toBe('# Before\n- Apple\n# After');
   });
-  it.each(['- Existing', '- \n    - Child', '    - Literal', '>> '])(
+  it.each(['- Existing', '- 🍎 ', '🍎 ', '- \n    - Child', '    - Literal', '>> '])(
     'does not treat nonempty, inherited, literal or multiply marked source as an empty root: %s', doc => {
       const old = state(doc, doc.indexOf('\n') >= 0 ? doc.indexOf('\n') : doc.length);
       expect(planEmptyFormattedPaste(old, old.selection.main, '- Apple')).toBeUndefined();
