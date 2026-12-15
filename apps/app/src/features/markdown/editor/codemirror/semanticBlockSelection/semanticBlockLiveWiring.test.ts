@@ -3829,6 +3829,43 @@ describe('incoming structural normalization with semantic selection', () => {
 });
 
 describe('clipboard structural quote boundaries', () => {
+  it.each(['# Heading', '- Item', '2. Item', '***', '~---~'])
+    ('reconciles the quote gap when replacing independent prose with %s', insert => {
+      const source = '> Quote\n\nText';
+      const view = mount(source);
+      const at = source.indexOf('Text');
+      expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+      view.dispatch({ changes: { from: at, to: at + 4, insert },
+        selection: { anchor: at + insert.length }, userEvent: 'input.paste' });
+      expect(view.state.doc.toString()).toBe('> Quote\n' + insert);
+      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([insert]);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('> Quote\n' + insert);
+      view.dispatch({ ...view.state.replaceSelection('Text'), userEvent: 'input.paste' });
+      expect(view.state.doc.toString()).toBe(source);
+      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('> Quote\n' + insert);
+    });
+
+  it('preserves intentional whitespace when replacing prose beside a quote', () => {
+    const source = '> Quote\n\n \t\nText';
+    const view = mount(source);
+    const at = source.indexOf('Text');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: '# Heading' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe('> Quote\n \t\n# Heading');
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual(['Blockquote', 'BlankLine', 'ATXHeading1']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
   it.each(['>'])('preserves an untouched editable blank when replacing prose with a quote and back (%s)', marker => {
     const source = 'Before\n\nReplace\n \t\nAfter';
     const quote = marker + ' Quote';

@@ -343,7 +343,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
         (blankIndex >= 0 && !!left && !!right &&
           (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind)));
       const mergeLeft = direction < 0 ? block : own;
-      const mergeRight = direction < 0 ? own ?? (blank?.to === current.doc.length ? blank : undefined) : block;
+      const mergeRight = direction < 0 ? own : block;
       if (!reserved && mergeLeft && mergeRight && mergeLeft !== mergeRight) {
         const merge = planBoundaryMerge(current, mergeLeft, mergeRight, direction);
         if (merge !== undefined) {

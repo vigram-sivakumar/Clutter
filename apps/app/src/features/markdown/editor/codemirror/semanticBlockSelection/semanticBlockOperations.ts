@@ -434,8 +434,8 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
         const index = roles.raw.indexOf(unit);
         if (index < 0 || roles.structural.has(unit)) return true;
         const left = roles.raw[index - 1], right = roles.raw[index + 1];
-        // A capability such as ListItem's conditional prose-exit
-        // separator is not evidence of an actual structural boundary.
+        // A potential separator capability is not evidence of an
+        // actual structural boundary.
         // Refuse only real neighbouring gap requirements here; the
         // composed hierarchy still proves the entire final source.
         return !!(left && roles.structural.has(left)) || !!(right && roles.structural.has(right)) ||

@@ -73,6 +73,13 @@ describe('logical block sequence source planning', () => {
 
 
 describe('contextual separator reconstruction', () => {
+  it.each(['# Heading', '- Item', '2. Item', '***', '~---~'])
+    ('recalculates the quote gap for deletion, duplication and an intentional blank beside %s', following => {
+      check('> Quote\n\nText\n' + following, [0, 2], '> Quote\n' + following);
+      check('> Quote\n' + following, [0, 0, 1], '> Quote\n\n> Quote\n' + following);
+      check('> Quote\n\n' + following, [0, 1, 2], '> Quote\n\n' + following);
+    });
+
   it('moves an independent dash divider after prose without turning it into a Setext heading', () => {
     check('---\nText', [1, 0], 'Text\n\n---');
   });

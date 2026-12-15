@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Transaction } from '@codemirror/state';
-import { blankRunEnd, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { blankRunStart, blankRunEnd, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { planStructuralTypeTransition } from '../blockOwnership/blockInsertionBoundaries';
 import { planStructuralGapEdit } from '../blockOwnership/structuralGapReconciliation';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
@@ -30,7 +31,30 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
   if (!previous || !proposed ||
       (!previous.raw.some(unit => requiresStructuralSeparator(unit.kind)) && !proposed.raw.some(unit => requiresStructuralSeparator(unit.kind)))) return undefined;
   const selected = new Set(replacing ? selectedSemanticBlocks(old) ?? [] : []);
-  const replacingBoundaryOwner = previous.raw.some(unit => selected.has(unit) && requiresStructuralSeparator(unit.kind));
+  // A complete single-line root replacement can lose its interrupting
+  // syntax and become lazy prose of an unchanged compact preceding quote.
+  // Reuse the existing type-transition proof; the semantic paste filter
+  // still validates all unselected source and the resulting selection.
+  if (selected.size === 1) {
+    const unit = [...selected][0]!;
+    const index = previous.raw.indexOf(unit);
+    const left = previous.raw[index - 1];
+    const absorbed = left?.kind === 'Blockquote' && left.to + 1 === unit.from &&
+      old.doc.lineAt(unit.from).to === unit.to && next.doc.lines === old.doc.lines &&
+      proposed.raw.some(candidate => candidate.kind === left.kind &&
+        candidate.from === tr.changes.mapPos(left.from, 1) &&
+        candidate.to >= tr.changes.mapPos(unit.to, 1));
+    let exact = false;
+    let count = 0;
+    tr.changes.iterChanges((from, to) => {
+      count++;
+      exact = from === unit.from && to === unit.to;
+    });
+    if (absorbed && count === 1 && exact) {
+      const repair = planStructuralTypeTransition(old, tr.changes, next, { inferIndentedCode: false });
+      if (repair !== undefined) return repair;
+    }
+  }
   const byStart = new Map(proposed.raw.map(unit => [unit.from, unit]));
   const removed = new Set<SemanticBlockRange>();
   const retained = new Set<SemanticBlockRange>();
@@ -41,8 +65,12 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
     to: map.mapPos(unit.to, unit.from === unit.to ? 1 : -1),
   });
   // Only untouched, exact mapped blanks carry old source identity.
+  // A reservation is releasable when a selected adjacent owner is
+  // replaced, irrespective of which neighbour originally required it.
+  // This is the same gap provenance for tables, quotes and contextual rules.
   const provenance = new Map<SemanticBlockRange, boolean>();
-  for (const unit of previous.raw) {
+  const releasable = new Set<SemanticBlockRange>();
+  for (const [index, unit] of previous.raw.entries()) {
     if (unit.kind !== 'BlankLine' || selected.has(unit)) continue;
     let touched = false;
     tr.changes.iterChanges((from, to) => {
@@ -53,7 +81,10 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
     const candidate = byStart.get(mapped.from);
     if (!candidate || candidate.kind !== 'BlankLine' || candidate.to !== mapped.to ||
         old.sliceDoc(unit.from, unit.to) !== next.sliceDoc(candidate.from, candidate.to)) continue;
-    provenance.set(candidate, previous.structural.has(unit));
+    const structural = previous.structural.has(unit);
+    provenance.set(candidate, structural);
+    if (structural && (selected.has(previous.raw[blankRunStart(previous.raw, index) - 1]!) ||
+        selected.has(previous.raw[blankRunEnd(previous.raw, index)]!))) releasable.add(candidate);
   }
 
   // Reconcile each affected gap once, rather than independently deleting
@@ -69,9 +100,9 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
     const right = proposed.raw[i];
     const candidates = new Set(blanks.filter(blank =>
       provenance.get(blank) !== false &&
-      (proposed.structural.has(blank) || (replacingBoundaryOwner && provenance.get(blank) === true))));
-    // When the paste does not replace a boundary owner, preserve an old
-    // separator that has already become editable, as in the prior contract.
+      (proposed.structural.has(blank) || releasable.has(blank))));
+    // A non-replacement paste still preserves former reservations that
+    // have become editable unless the existing writing-line owner releases them.
     const side = structuralSeparatorSide(left?.kind, right?.kind,
       right && next.sliceDoc(right.from, right.to));
     const gap = planStructuralGapEdit(blanks, candidates, side, blanks[0]!.from, right?.from ?? next.doc.length);
