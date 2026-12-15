@@ -293,6 +293,97 @@ describe('completed grammar-only proof revision', () => {
   });
 });
 
+/** Test-only feasibility probe. Do not reconfigure a live state or
+ * expose CM6's internal Language.state/ParseContext. The previous proof
+ * already owns an isolated native language state. Reuse it only by
+ * applying the exact inverse of one rejected leading-prefix edit. */
+if (process.env.CLUTTER_INDENT_REPORT === '1') {
+  it('compares isolated incremental retry proofs with fresh grammar proofs', { timeout: 120_000 }, () => {
+    const treeFacts = (state: EditorState) => {
+      const nodes: [string, number, number][] = [];
+      syntaxTree(state).iterate({ enter(node) { nodes.push([node.name, node.from, node.to]); } });
+      return nodes;
+    };
+    const roleFacts = (state: EditorState) => {
+      const roles = sourceBoundaryRoles(state)!;
+      expect(roles).not.toBeNull();
+      return {
+        raw: roles.raw.map(unit => [unit.kind, unit.from, unit.to]),
+        structural: [...roles.structural].map(unit => [unit.kind, unit.from, unit.to]),
+        terminal: roles.terminal,
+        scopes: sourceBlockScopes(state)?.map(scope => ({
+          range: scope.range, parent: scope.parent?.range ?? null,
+        })),
+      };
+    };
+    const complete = (state: EditorState) => {
+      const tree = ensureSyntaxTree(state, state.doc.length, 5000);
+      expect(tree?.length).toBe(state.doc.length);
+      const published = syntaxTree(state) === tree ? state : state.update({ filter: false }).state;
+      expect(syntaxTreeAvailable(published, published.doc.length)).toBe(true);
+      expect(syntaxTree(published).length).toBe(published.doc.length);
+      return published;
+    };
+    const stats = (samples: number[]) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      return { median: sorted[Math.floor(sorted.length / 2)], max: sorted.at(-1) };
+    };
+    for (const [count, tailCount] of [[64, 0], [16, 2500]] as const) {
+      // Include unchanged structured source so equivalence covers more
+      // than the rejected paragraph fixture's plain text nodes.
+      const paragraphs = Array.from({ length: count }, (_, i) => 'Paragraph ' + i).join('\n\n');
+      const tail = ['# Heading', '- Parent\n    - Child', '> Quote\n> Continuation',
+        '~~~\ncode\n~~~', '| A | B |\n| --- | --- |\n| x | y |', '![[Note]]',
+        ...Array.from({ length: tailCount }, (_, i) => 'Unchanged paragraph ' + i + ' with **formatted** text.')];
+      const doc = paragraphs + '\n\n' + tail.join('\n\n');
+      const old = complete(nativeReductionState(doc, 0));
+      const originalTree = syntaxTree(old);
+      const edits = Array.from({ length: count }, (_, i) => ({
+        from: old.doc.line(i * 2 + 1).from, insert: '    ',
+      }));
+      const incrementalTimes: number[] = [], freshTimes: number[] = [];
+      for (let sample = 0; sample < 4; sample++) {
+        let changes = old.changes(edits);
+        let previous = languageProof.createMarkdownProofState(old, changes);
+        expect(previous).not.toBeNull();
+        let incrementalMs = 0, freshMs = 0;
+        for (let i = 0; i < count; i++) {
+          const edit = edits[i]!;
+          const nextChanges = old.changes(edits.slice(i + 1));
+          const from = changes.mapPos(edit.from, -1), to = changes.mapPos(edit.from, 1);
+          expect(previous!.sliceDoc(from, to)).toBe(edit.insert);
+          // The only net change between proposals is this one rejected
+          // insertion. Native CM6 maps its own parser fragments.
+          const start = performance.now();
+          const incremental = complete(previous!.update({ changes: { from, to }, filter: false }).state);
+          incrementalMs += performance.now() - start;
+          const freshStart = performance.now();
+          const fresh = languageProof.createMarkdownProofState(old, nextChanges);
+          freshMs += performance.now() - freshStart;
+          expect(fresh).not.toBeNull();
+          expect(incremental.doc.toString()).toBe(nextChanges.apply(old.doc).toString());
+          expect(incremental.doc.toString()).toBe(fresh!.doc.toString());
+          expect(treeFacts(incremental)).toEqual(treeFacts(fresh!));
+          expect(roleFacts(incremental)).toEqual(roleFacts(fresh!));
+          expect(undoDepth(incremental)).toBe(0);
+          expect(incremental.selection.main.head).toBe(0);
+          previous = incremental;
+          changes = nextChanges;
+        }
+        if (sample) { incrementalTimes.push(incrementalMs); freshTimes.push(freshMs); }
+      }
+      expect(old.doc.toString()).toBe(doc);
+      expect(syntaxTree(old)).toBe(originalTree);
+      expect(undoDepth(old)).toBe(0);
+      console.log(JSON.stringify({
+        diagnostic: 'markdown-indent-isolated-retry-v1', count, tailCount, chars: doc.length,
+        incrementalMs: stats(incrementalTimes), freshMs: stats(freshTimes),
+        note: 'Sum of retry proof construction intervals, initial proof and equality checks excluded; incremental completion assertions included. Not a command or native UI benchmark.',
+      }));
+    }
+  });
+}
+
 /** Opt-in state/transaction diagnostic, following markerDecorationPerf's
  * report pattern. No wall-clock assertions: local hardware, JIT and CI
  * load differ. Use real command/filter owners, not mock parse results.
