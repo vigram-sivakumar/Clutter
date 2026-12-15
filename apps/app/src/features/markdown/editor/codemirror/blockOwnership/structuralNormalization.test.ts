@@ -15,6 +15,10 @@ import { externalSync } from '../externalMarkdownSync';
 import * as partition from './sourceBlockPartition';
 import * as admission from '../indent/markdownIndentAdmission';
 import * as structuralRepair from './structuralNormalization';
+import * as boundaries from './blockInsertionBoundaries';
+import * as lineBoundaries from './sourceLineBoundaries';
+import * as numbering from '../list/orderedListStructuralNormalization';
+import * as nativeCommit from '../indent/nativeReductionCommit';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 const parsed = (doc: string) => EditorState.create({ doc, extensions: [markdownLanguageExtension(), structuralBlockNormalization()] });
@@ -289,6 +293,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
     type Fixture = {
       name: string; doc: string; expected: string; selection: EditorSelection;
       native?: { from: number; to: number };
+      noScratch?: boolean;
     };
     const fixtures: Fixture[] = [];
     const tail = (count: number) => Array.from({ length: count },
@@ -310,9 +315,8 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       fixtures.push({ name: 'valid-batch-' + count, doc,
         expected: list.map((line, i) => i ? '    ' + line : line).join('\n'),
         selection: EditorSelection.single(0, doc.length) });
-      // Isolated root headings cannot become indented code on Tab.
-      // Many refused targets exercise the retry loop without relying on
-      // an unapproved change to its refusal ordering.
+      // Headings are now ineligible before scratch admission. Preserve
+      // this historical fixture to measure the cheap refusal path.
       const headings = Array.from({ length: count }, (_, i) => '# Heading ' + i);
       const ranges = [];
       let offset = 0;
@@ -322,7 +326,20 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       }
       const headingDoc = headings.join('\n\n');
       fixtures.push({ name: 'refused-batch-' + count, doc: headingDoc, expected: headingDoc,
-        selection: EditorSelection.create(ranges) });
+        selection: EditorSelection.create(ranges), noScratch: true });
+      // A genuinely eligible proposal may still have no valid destination.
+      // Independent paragraphs separated by blanks cannot become code or
+      // manufacture a parent. Address only their nonblank physical lines.
+      const paragraphs = Array.from({ length: count }, (_, i) => 'Paragraph ' + i);
+      const paragraphDoc = paragraphs.join('\n\n');
+      let paragraphOffset = 0;
+      const paragraphRanges = paragraphs.map(text => {
+        const range = EditorSelection.range(paragraphOffset, paragraphOffset + text.length);
+        paragraphOffset += text.length + 2;
+        return range;
+      });
+      fixtures.push({ name: 'refused-paragraph-batch-' + count, doc: paragraphDoc, expected: paragraphDoc,
+        selection: EditorSelection.create(paragraphRanges) });
     }
     fixtures.push({ name: 'wide-ordered-retry', doc: '99999. A\n2. B',
       expected: '99999. A\n        1. B', selection: EditorSelection.single(9) });
@@ -330,19 +347,88 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       const sorted = [...values].sort((a, b) => a - b);
       return { median: sorted[Math.floor(sorted.length / 2)], max: sorted.at(-1) };
     };
+    // Separate uninstrumented (except the existing scratch counter) and
+    // instrumented samples. Timers can materially perturb hot calls.
+    // Exclusive times subtract only nested *observed* calls; internal
+    // same-module calls and unobserved CM6 work stay with their caller.
+    type Stage = { calls: number; inclusive: number; exclusive: number };
+    let stages: Record<string, Stage> = {};
+    const stack: { child: number }[] = [];
+    function timed<Args extends unknown[], Result>(name: string, fn: (...args: Args) => Result) {
+      return (...args: Args): Result => {
+        const frame = { child: 0 };
+        const start = performance.now();
+        stack.push(frame);
+        try { return fn(...args); }
+        finally {
+          const duration = performance.now() - start;
+          stack.pop();
+          const parent = stack.at(-1);
+          if (parent) parent.child += duration;
+          const record = stages[name] ??= { calls: 0, inclusive: 0, exclusive: 0 };
+          record.calls++;
+          record.inclusive += duration;
+          record.exclusive += Math.max(0, duration - frame.child);
+        }
+      };
+    }
+    const originalProof = languageProof.createMarkdownProofState;
     const proof = vi.spyOn(languageProof, 'createMarkdownProofState');
+    // Capture implementations before replacing the exported bindings.
+    const stageFns = {
+      roles: timed('sourceBoundaryRoles', partition.sourceBoundaryRoles),
+      scopes: timed('sourceBlockScopes', partition.sourceBlockScopes),
+      scopeAt: timed('sourceScopeAt', partition.sourceScopeAt),
+      target: timed('admitsTarget', admission.admitsTarget),
+      source: timed('preservesAffectedSource', admission.preservesAffectedSource),
+      subtree: timed('preservesIndentedSubtrees', admission.preservesIndentedSubtrees),
+      native: timed('admitsNativeWhitespaceReduction', admission.admitsNativeWhitespaceReduction),
+      joins: timed('preservesProtectedTextJoins', lineBoundaries.preservesProtectedTextJoins),
+      transition: timed('planStructuralTypeTransition', boundaries.planStructuralTypeTransition),
+      normalization: timed('planStructuralNormalization', structuralRepair.planStructuralNormalization),
+      repair: timed('planIndentationStructuralRepair', structuralRepair.planIndentationStructuralRepair),
+      readback: timed('admittedIndentationStructuralRepair', structuralRepair.admittedIndentationStructuralRepair),
+      numbering: timed('planStructuralOrderedListNormalization', numbering.planStructuralOrderedListNormalization),
+      commit: timed('validatesNativeReductionCommit', nativeCommit.validatesNativeReductionCommit),
+    };
+    const profile = () => [
+      vi.spyOn(partition, 'sourceBoundaryRoles').mockImplementation(stageFns.roles),
+      vi.spyOn(partition, 'sourceBlockScopes').mockImplementation(stageFns.scopes),
+      vi.spyOn(partition, 'sourceScopeAt').mockImplementation(stageFns.scopeAt),
+      vi.spyOn(admission, 'admitsTarget').mockImplementation(stageFns.target),
+      vi.spyOn(admission, 'preservesAffectedSource').mockImplementation(stageFns.source),
+      vi.spyOn(admission, 'preservesIndentedSubtrees').mockImplementation(stageFns.subtree),
+      vi.spyOn(admission, 'admitsNativeWhitespaceReduction').mockImplementation(stageFns.native),
+      vi.spyOn(lineBoundaries, 'preservesProtectedTextJoins').mockImplementation(stageFns.joins),
+      vi.spyOn(boundaries, 'planStructuralTypeTransition').mockImplementation(stageFns.transition),
+      vi.spyOn(structuralRepair, 'planStructuralNormalization').mockImplementation(stageFns.normalization),
+      vi.spyOn(structuralRepair, 'planIndentationStructuralRepair').mockImplementation(stageFns.repair),
+      vi.spyOn(structuralRepair, 'admittedIndentationStructuralRepair').mockImplementation(stageFns.readback),
+      vi.spyOn(numbering, 'planStructuralOrderedListNormalization').mockImplementation(stageFns.numbering),
+      vi.spyOn(nativeCommit, 'validatesNativeReductionCommit').mockImplementation(stageFns.commit),
+    ];
     try {
       for (const fixture of fixtures) {
         const elapsed: number[] = [], scratchCalls: number[] = [];
+        const profileSamples: { elapsedMs: number; stages: Record<string, Stage>; unobservedMs: number }[] = [];
+        let activeSpies: ReturnType<typeof profile> = [];
+        try {
         // One warmup plus three measured fresh states; parsing the
         // initial revision is outside the measured command interval.
-        for (let sample = 0; sample < 4; sample++) {
+        for (let sample = 0; sample < 8; sample++) {
+          const profiled = sample >= 4;
+          if (sample === 4) {
+            activeSpies = profile();
+            proof.mockImplementation(timed('createMarkdownProofState', originalProof));
+          }
           const old = nativeReductionState(fixture.doc, fixture.selection.main.head,
             EditorState.allowMultipleSelections.of(true))
             .update({ selection: fixture.selection, filter: false }).state;
           expect(ensureSyntaxTree(old, old.doc.length, 5000)).not.toBeNull();
           let after = old;
-          const callsBefore = proof.mock.calls.length;
+          proof.mockClear();
+          for (const spy of activeSpies) spy.mockClear();
+          stages = {};
           const start = performance.now();
           if (fixture.native) {
             after = old.update({ changes: fixture.native, selection: EditorSelection.cursor(fixture.native.from),
@@ -351,9 +437,12 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
             expect(markdownIndentMore({ state: old, dispatch: tr => { after = tr.state; } })).toBe(true);
           }
           const ms = performance.now() - start;
-          const calls = proof.mock.calls.length - callsBefore;
-          if (sample) { elapsed.push(ms); scratchCalls.push(calls); }
-          if (after.doc.toString() !== fixture.expected) {
+          const calls = proof.mock.calls.length;
+          if (profiled && sample !== 4) {
+            profileSamples.push({ elapsedMs: ms, stages,
+              unobservedMs: Math.max(0, ms - Object.values(stages).reduce((sum, stage) => sum + stage.exclusive, 0)) });
+          } else if (!profiled && sample !== 0) { elapsed.push(ms); scratchCalls.push(calls); }
+          if (!profiled && after.doc.toString() !== fixture.expected) {
             // Replay only the failed operation for attribution. Do not
             // alter the measured result, relax the assertion or dispatch
             // a replacement transaction into the measured state.
@@ -411,11 +500,26 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
             expect(redone.selection.eq(selection)).toBe(true);
           }
         }
-        if (!fixture.native) expect(Math.min(...scratchCalls)).toBeGreaterThan(0);
-        console.log(JSON.stringify({ diagnostic: 'markdown-indent-admission-v1',
+        } finally {
+          for (const spy of activeSpies) spy.mockRestore();
+          proof.mockImplementation(originalProof);
+          proof.mockClear();
+        }
+        if (fixture.noScratch) expect(Math.max(...scratchCalls)).toBe(0);
+        else if (!fixture.native) expect(Math.min(...scratchCalls)).toBeGreaterThan(0);
+        const stageNames = [...new Set(profileSamples.flatMap(sample => Object.keys(sample.stages)))];
+        const stageSummary = Object.fromEntries(stageNames.map(name => [name, {
+          calls: stats(profileSamples.map(sample => sample.stages[name]?.calls ?? 0)),
+          inclusiveMs: stats(profileSamples.map(sample => sample.stages[name]?.inclusive ?? 0)),
+          exclusiveMs: stats(profileSamples.map(sample => sample.stages[name]?.exclusive ?? 0)),
+        }]));
+        console.log(JSON.stringify({ diagnostic: 'markdown-indent-admission-v2',
           fixture: fixture.name, lines: fixture.doc.split('\n').length, chars: fixture.doc.length,
           elapsedMs: stats(elapsed), explicitScratchCalls: stats(scratchCalls),
-          note: 'State/transaction only; warm initial parse; no DOM layout or paint; scratch calls are not total parses' }));
+          profiledElapsedMs: stats(profileSamples.map(sample => sample.elapsedMs)),
+          observedStages: stageSummary,
+          unobservedMs: stats(profileSamples.map(sample => sample.unobservedMs)),
+          note: 'State/transaction only; warm initial parse; no DOM layout or paint. Profiled samples are separate. Only exported calls intercepted by spies are observed; same-module calls and CM6 internal work may be included in callers or unobserved. Scratch calls are not total parses; do not add inclusive times.' }));
       }
     } finally { proof.mockRestore(); }
   });
