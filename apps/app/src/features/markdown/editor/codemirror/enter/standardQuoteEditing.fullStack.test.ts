@@ -1138,6 +1138,40 @@ describe('dedent into an adjacent explicit quote through the real editor', () =>
   });
 });
 
+describe('numbered list to quote creation and indentation through the real editor', () => {
+  const prefix = '### For all the markdown formats below\n8. Table\n1. Heading\n2. Paragraph\n3. Quote block\n4. List items\n5. Divider\n6. Fenced code\n7. embeds (Note, image, PDF) and invalid embeds';
+  it.each(['\n', '\n\n', '\n\n\n'])('keeps the existing writing line on quote activation (%j)', gap => {
+    const view = mount(prefix + gap + '|');
+    view.focus();
+    type(view, '>');
+    expect(show(view)).toBe(prefix + gap + '>|');
+    type(view, ' ');
+    expect(show(view)).toBe(prefix + gap + '> |');
+    type(view, 'Thsi sis here Anther one');
+    expect(show(view)).toBe(prefix + gap + '> Thsi sis here Anther one|');
+    expect(blocks(view)).toEqual(['ATXHeading3', 'OrderedList', 'Blockquote']);
+    expect(quoteLineCount(view)).toBe(1);
+  });
+
+  it.each([0, 1])('moves the complete compact two-line quote under item 7 from line %i', index => {
+    const lines = ['> Thsi sis here Anther one', '> One more'];
+    const before = prefix + '\n' + lines.map((line, i) => line + (index === i ? '|' : '')).join('\n');
+    const after = prefix + '\n' + lines.map((line, i) => '    ' + line + (index === i ? '|' : '')).join('\n');
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(after);
+    expect(blocks(view)).toEqual(['ATXHeading3', 'OrderedList']);
+    expect(quoteLineCount(view)).toBe(2);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+});
+
 describe('whole multiline quote indentation through the real editor', () => {
   const quoteLines = ['> First', '> Second', '> Third'];
   it.each([0, 1, 2])('moves the entire quote under a real list parent from caret line %i', index => {

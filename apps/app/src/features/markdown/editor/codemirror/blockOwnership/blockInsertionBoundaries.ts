@@ -200,6 +200,27 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
 
+  // A contextual trailing requirement (list -> flush-left prose) is
+  // not a requirement for every nonblank replacement of a writing line.
+  // If the mounted grammar proves a different independent destination
+  // with no required gap, keep the original writing line and owner.
+  // Still repair lazy prose absorbed by a container, or ambiguous source.
+  if (fills && !requiresStructuralSeparator(owner.kind, 'after')) {
+    const proposed = state.update({ changes, filter: false }).state;
+    if (ensureSyntaxTree(proposed, proposed.doc.length, 100)) {
+      const actual = sourceBoundaryRoles(proposed);
+      const retained = actual?.raw.find(candidate =>
+        candidate.kind === owner.kind &&
+        candidate.from === changes.mapPos(owner.from, 1) &&
+        candidate.to === changes.mapPos(owner.to, -1));
+      const destination = actual?.raw.find(candidate => candidate.from === nextLine.from &&
+        candidate.to >= nextLine.to && candidate.kind !== 'BlankLine');
+      if (retained && destination && proposed.sliceDoc(retained.from, retained.to) === state.sliceDoc(owner.from, owner.to) &&
+          structuralSeparatorSide(retained.kind, destination.kind, false,
+            proposed.sliceDoc(destination.from, destination.to)) === null) return null;
+    }
+  }
+
   // Filling a compact writing line with an explicit quote marker can
   // continue the same parsed quote. Preserve that intent before treating
   // the line as independent prose. An unmarked lazy continuation does
