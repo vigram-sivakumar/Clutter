@@ -127,6 +127,31 @@ describe('quote bar: source-backed indentation', () => {
     expect(measured).toHaveLength(3);
     expect(parseFloat(measured[0]!)).toBeGreaterThan(0);
     expect(measured).toEqual(Array(3).fill(measured[0]));
+    const rows = [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-quote-line')];
+    expect(rows[1]!.getAttribute('data-quote-lazy')).toBe('true');
+    expect(rows[1]!.style.getPropertyValue('--quote-lazy-consumed-px')).toBe('0px');
+  });
+
+  it.each(['- Parent', '7. Parent', '123. Parent', '- [ ] Parent'])('aligns an unmarked continuation to the parsed nested quote opening: %s', parent => {
+    const prefix = parent.startsWith('123.') ? '        ' : '    ';
+    const doc = parent + '\n' + prefix + '> first\nSecond line';
+    const view = mount(doc);
+    const rows = [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-quote-line')];
+    expect(rows).toHaveLength(2);
+    const gutter = rows[0]!.style.getPropertyValue('--list-indent-px');
+    expect(parseFloat(gutter)).toBeGreaterThan(0);
+    expect(offsets(view)).toEqual([gutter, gutter, gutter]);
+    expect(rows[0]!.hasAttribute('data-quote-lazy')).toBe(false);
+    expect(rows[1]!.getAttribute('data-quote-lazy')).toBe('true');
+    expect(rows[1]!.style.getPropertyValue('--quote-lazy-consumed-px')).toBe('0px');
+    expect(rows[1]!.style.getPropertyValue('--quote-depth')).toBe('1');
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('does not reclassify ordinary unmarked list prose as quote continuation', () => {
+    const view = mount('7. Parent\nordinary lazy prose');
+    expect(view.contentDOM.querySelectorAll('[data-quote-lazy]')).toHaveLength(0);
+    expect(view.contentDOM.querySelectorAll('.cm-quote-line')).toHaveLength(0);
   });
 
   it('does not bridge independent quotes across their reserved separator', () => {
@@ -139,6 +164,16 @@ describe('quote bar: source-backed indentation', () => {
 describe('quote bar: the CSS (MarkdownEditor.css)', () => {
   const css = readFileSync(resolve(__dirname, '../../MarkdownEditor.css'), 'utf8');
   const SPACER = '.cm-editor .cm-quote-line + .cm-block-separator[data-quote-bridge]:has(+ .cm-quote-line)';
+
+  it('uses the opening-column gutter and marker slots on unmarked quote text', () => {
+    const start = css.indexOf('.cm-editor .cm-quote-line[data-quote-lazy] {');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('var(--quote-bar-offset, 0px)');
+    expect(rule).toContain('var(--quote-depth, 0)');
+    expect(rule).toContain('var(--quote-lazy-consumed-px, 0px)');
+    expect(rule).not.toContain('margin');
+  });
 
   it('paints quote lines and only quote-owned separators without a generated child box', () => {
     const start = css.indexOf(`.cm-editor .cm-quote-line,\n${SPACER} {`);

@@ -14,6 +14,8 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 import { isPresentedQuoteNode, presentedQuoteAt, quoteBarIndent, quoteBarOffsetPx, quoteBarOwner, sameQuoteBarOwner } from './quotePresentation';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
+import { lazyQuoteTextOwner } from '../blockOwnership/sourceLineBoundaries';
+import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 
 /**
  * Visual left-border rule marking every physical line that belongs to a
@@ -88,12 +90,15 @@ import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation
  * parser has already made that call, so this decoration only ever reads
  * it, never re-derives CommonMark's own blank-line-termination rule.
  */
-function quoteLineMark(depth: number, offsetPx: number, joinsPrevious: boolean, joinsNext: boolean): Decoration {
+function quoteLineMark(depth: number, offsetPx: number, joinsPrevious: boolean, joinsNext: boolean,
+  lazyConsumedPx?: number): Decoration {
   const join = [joinsPrevious ? 'prev' : '', joinsNext ? 'next' : ''].filter(Boolean).join(' ');
   return Decoration.line({
     attributes: {
       class: 'cm-quote-line',
-      style: `--quote-depth: ${depth}; --quote-bar-offset: ${offsetPx}px`,
+      style: `--quote-depth: ${depth}; --quote-bar-offset: ${offsetPx}px` +
+        (lazyConsumedPx === undefined ? '' : `; --quote-lazy-consumed-px: ${lazyConsumedPx}px`),
+      ...(lazyConsumedPx === undefined ? {} : { 'data-quote-lazy': 'true' }),
       // Which neighbours the bar runs into (`prev`, `next`, or both). The background paint suppresses the corresponding cap from this attribute
       // on the line itself, never from a sibling selector: when a neighbour stops being a quote line (Enter on an
       // empty quote line), this line's own DOM is what changes, so the bar re-rounds at once. A `:has(+ …)` rule
@@ -184,14 +189,25 @@ function buildBlockquoteLineDecorations(view: EditorView): DecorationSet {
         const blockquote = presentedQuoteAt(view.state, probePos);
         const owner = blockquote && quoteBarOwner(view.state, line);
         if (blockquote && owner) {
+          const lazy = lazyQuoteTextOwner(view.state, line);
+          let depth = quoteDepth(view.state, blockquote, line.from, line.to);
+          if (lazy) {
+            // No physical marker chain on this row. Its actual quote
+            // ancestors supply the same marker slots as its opening.
+            depth = 0;
+            for (let node: SyntaxNode | null = lazy; node; node = node.parent) {
+              if (isPresentedQuoteNode(view.state, node)) depth++;
+            }
+          }
           builder.add(
             line.from,
             line.from,
             quoteLineMark(
-              quoteDepth(view.state, blockquote, line.from, line.to),
+              depth,
               quoteBarOffsetPx(view, quoteBarIndent(view.state, owner)),
               line.number > 1 && sameQuoteBarOwner(owner, quoteBarOwner(view.state, view.state.doc.line(line.number - 1))),
-              line.number < view.state.doc.lines && sameQuoteBarOwner(owner, quoteBarOwner(view.state, view.state.doc.line(line.number + 1)))
+              line.number < view.state.doc.lines && sameQuoteBarOwner(owner, quoteBarOwner(view.state, view.state.doc.line(line.number + 1))),
+              lazy ? getLeadingWhitespaceWidthPx(line.text) : undefined
             )
           );
         }

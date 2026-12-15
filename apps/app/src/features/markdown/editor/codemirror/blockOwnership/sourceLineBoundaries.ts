@@ -1,6 +1,7 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { isAtxHeadingNode, isSetextHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import type { ChangeDesc, ChangeSet, EditorState, Line, Text } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from './standaloneMediaSource';
@@ -38,6 +39,26 @@ export function deletesProtectedHeadingNewline(old: EditorState, changes: Change
   const a = headingAt(left), b = headingAt(right);
   return !!((a && isSetextHeadingNode(a.name)) || (b && isSetextHeadingNode(b.name)) ||
     (a && isAtxHeadingNode(a.name) && hasAtxClosingDelimiter(a, left.text)));
+}
+
+/** A later unmarked physical row of a quote's own parsed paragraph.
+ * Ordinary lazy list prose and nested literal/list blocks are not quote
+ * text. This is a shared source fact for indentation and presentation,
+ * not a new structural scope or a raw marker heuristic. */
+export function lazyQuoteTextOwner(state: EditorState, line: Line): SyntaxNode | null {
+  if (!line.text.trim()) return null;
+  const probe = line.from + line.text.length - line.text.trimStart().length;
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(probe, 1); node; node = node.parent) {
+    if (node.name === 'QuoteMark' ||
+        ((node.name === 'Embed' || node.name === 'Image') && isStandaloneEmbed(state, node))) return null;
+    if (node.name === 'Paragraph') {
+      const parent = node.parent;
+      return node.from < line.from && parent && isQuoteNodeName(parent.name) ? parent : null;
+    }
+    if (node.name === 'ListItem' || node.name === 'Task' || node.name === 'FencedCode' ||
+        node.name === 'CodeBlock' || node.name === 'Table' || isQuoteNodeName(node.name)) return null;
+  }
+  return null;
 }
 
 /** Stable facts for a parsed text/list unit. Physical lines are CM6

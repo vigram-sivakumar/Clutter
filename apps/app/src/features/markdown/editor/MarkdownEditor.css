@@ -192,6 +192,15 @@
   );
 }
 
+/* An unmarked paragraph continuation inherits its actual quote's opening
+   column and marker slots. Cancel only its real leading source widgets;
+   no synthetic marker, source whitespace or generated layout box. */
+.cm-editor .cm-quote-line[data-quote-lazy] {
+  padding-left: calc(var(--quote-bar-offset, 0px) +
+    var(--quote-depth, 0) * (var(--md-marker-width) + var(--md-marker-text-gap)));
+  text-indent: calc(-1 * var(--quote-lazy-consumed-px, 0px));
+}
+
 /* Bridge the separator between consecutive quote lines. */
 .cm-editor .cm-quote-line,
 .cm-editor .cm-quote-line + .cm-block-separator[data-quote-bridge]:has(+ .cm-quote-line) {

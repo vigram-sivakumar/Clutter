@@ -209,10 +209,9 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       if (!quote && context.kind !== 'list') continue;
       if (!scope || (!quote && (scope.range.kind !== 'ListItem' || scope.range.from !== from))) return true;
       const opening = state.doc.lineAt(scope.range.from);
-      // Retain the existing single-line quote admission, including
-      // its explicit dedent join. Only complete multiline owners need
-      // the common-delta and whole-subtree checks.
-      if (scope.range.to <= opening.to) continue;
+      // Quotes use the same complete-owner readback even when the
+      // addressed quote currently occupies just one physical line.
+      if (!quote && scope.range.to <= opening.to) continue;
       const item = !quote && context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
       if ((!quote && !item) || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
       subtrees.push(scope);
@@ -325,13 +324,13 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   const repair = semantic ? repairPlan : admittedIndentationStructuralRepair(state, changeSet, tr.changes);
   if (!repair || tr.annotation(Transaction.userEvent) !== (semantic ? userEvent + '.block' : userEvent) ||
       tr.annotation(Transaction.addToHistory) === false) return;
-  // The existing structural transition owner must prove the join
-  // before the ordinary caret's subtree readback admits coalescence.
-  // Never use this exception to widen an explicit selected range.
-  const repairedQuoteJoin = !semantic && direction === -1 &&
-    state.selection.ranges.length === 1 && state.selection.main.empty &&
-    !!repair.transition && !repair.transition.empty;
-  if (!preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees, repairedQuoteJoin)) return;
+  // Coalescence is a final source relationship, not evidence that a
+  // separator happened to be removed. The exact repair above may be
+  // empty. Preserve the complete-owner proof in both directions and
+  // never widen an explicit selected range.
+  const allowQuoteCoalescence = !semantic &&
+    state.selection.ranges.length === 1 && state.selection.main.empty;
+  if (!preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees, allowQuoteCoalescence)) return;
   if (semantic) {
     const mapped = selectionAfterIndentation(state, tr.state, tr.changes);
     if (!mapped || !mapped.eq(selection!) || !tr.newSelection.eq(mapped) ||

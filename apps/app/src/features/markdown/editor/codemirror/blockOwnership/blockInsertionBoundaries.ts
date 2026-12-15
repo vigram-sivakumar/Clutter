@@ -1179,6 +1179,14 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
       const reserved = oldBlanks.filter(blank => previous.structural.has(blank));
       const from = changes.mapPos(unit.from, -1), to = changes.mapPos(unit.to, 1);
       const quote = sourceScopeAt(next, from), parent = quote?.parent;
+      // The destination may already end in a compatible nested quote.
+      // Its complete old scope must be the immediately preceding
+      // source; do not make an editable intervening blank disappear.
+      const oldTail = left && sourceScopeAt(old, left.to);
+      const coalesced = left !== undefined && oldTail?.range.kind === 'Blockquote' &&
+        oldTail.parent?.range === left && oldTail.range.to === left.to &&
+        quote?.range.from === changes.mapPos(oldTail.range.from, -1) &&
+        changes.mapPos(oldTail.range.to, -1) + 1 === from;
       let increased = old.doc.lines === next.doc.lines;
       let delta: number | undefined;
       for (let n = old.doc.lineAt(unit.from).number; increased && n <= old.doc.lineAt(unit.to).number; n++) {
@@ -1190,7 +1198,7 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
       }
       if (increased && left?.kind === 'ListItem' && following &&
           reserved.length === 1 && quote?.range.kind === unit.kind &&
-          quote.range.from === from && quote.range.to === to &&
+          (quote.range.from === from || coalesced) && quote.range.to === to &&
           parent?.range.kind === 'ListItem' && !parent.parent &&
           parent.range.from === changes.mapPos(left.from, -1) && parent.range.to === to &&
           !structuralSeparatorSide(parent.range.kind, following.kind, false, old.sliceDoc(following.from, following.to))) {

@@ -4,7 +4,8 @@ import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
 import { blockDefinition, blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
-import { genuineListParent, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { genuineListParent, lazyQuoteTextOwner, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { leadingIndentColumns } from '@shared/markdownIndentation';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 import { logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from '../semanticBlockSelection/semanticBlockRanges';
@@ -39,6 +40,8 @@ function indentationOwner(state: EditorState, line: Line): { kind: string; node:
       if (node.name === 'Blockquote') return { kind: node.name, node };
     }
   }
+  const lazyQuote = lazyQuoteTextOwner(state, line);
+  if (lazyQuote) return { kind: lazyQuote.name, node: lazyQuote };
   // Table rows, including delimiter and body rows, belong to the
   // table's source owner rather than the root text indentation command.
   for (let node: SyntaxNode | null = leaf; node; node = node.parent) {
@@ -317,12 +320,13 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
  * parent. Re-resolve every actual descendant from the final grammar;
  * compare complete extents and each internal parent relation. The
  * existing affected-source proof already checks the exact line bytes
- * and numbering/structural-gap changes. A native caret dedent with a
- * separately admitted boundary repair may coalesce complete sibling
- * quote owners. Semantic selection still requires exact extent.
+ * and numbering/structural-gap changes. A collapsed caret's explicit
+ * indentation in either direction may coalesce complete quote owners
+ * at the destination, even when no separator edit is necessary.
+ * Semantic selection still requires exact extent.
  * No separate tree or gap planner is stored here. */
 export function preservesIndentedSubtrees(state: EditorState, next: EditorState, mapping: ChangeDesc,
-  subtrees: readonly SourceBlockScope[], allowRepairedQuoteJoin = false): boolean {
+  subtrees: readonly SourceBlockScope[], allowQuoteCoalescence = false): boolean {
   if (!subtrees.length) return true;
   const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
   if (!before || !after) return false;
@@ -332,24 +336,30 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
     const actual = sourceScopeAt(next, from);
     if (!actual || actual.range.kind !== root.range.kind) return false;
     if (actual.range.from !== from || actual.range.to !== to) {
-      if (!allowRepairedQuoteJoin || root.range.kind !== 'Blockquote' ||
+      if (!allowQuoteCoalescence || root.range.kind !== 'Blockquote' ||
           actual.range.from > from || actual.range.to < to) return false;
-      // Read back the existing repair, not another quote-join decision.
-      // Every byte of the final owner must belong to a complete former
-      // sibling quote, in order, with no intervening editable source.
-      // preservesAffectedSource already proves every physical line,
-      // while admittedIndentationStructuralRepair proves gap changes.
-      const parentFrom = root.parent
-        ? mappedIndentLine(next, mapping, state.doc.lineAt(root.parent.range.from)).from : null;
-      if ((actual.parent?.range.from ?? null) !== parentFrom) return false;
+      // The moved root may change parent; the stationary quotes must
+      // already belong to the resulting parent. Account for the entire
+      // final quote as a contiguous run of complete original scopes,
+      // with identical resulting opening columns and no editable gaps.
+      // The caller has already proved every physical source line and
+      // admitted the exact structural repair (which may be empty).
+      const mappedParent = (scope: SourceBlockScope) => scope.parent
+        ? mappedIndentLine(next, mapping, state.doc.lineAt(scope.parent.range.from)).from : null;
+      const parentFrom = actual.parent?.range.from ?? null;
+      if (actual.parent && !before.some(scope => scope.range.kind === 'ListItem' &&
+          mappedIndentLine(next, mapping, state.doc.lineAt(scope.range.from)).from === parentFrom)) return false;
+      const column = leadingIndentColumns(next.doc.lineAt(from).text);
       let end = actual.range.from - 1;
       let includesRoot = false;
       for (const scope of before) {
-        if (scope.parent !== root.parent || scope.range.kind !== 'Blockquote') continue;
+        if (scope.range.kind !== 'Blockquote') continue;
         const start = mappedIndentLine(next, mapping, state.doc.lineAt(scope.range.from)).from;
         const stop = mappedIndentLine(next, mapping, state.doc.lineAt(scope.range.to)).to;
         if (stop < actual.range.from || start > actual.range.to) continue;
-        if (start !== end + 1 || stop > actual.range.to) return false;
+        if (start !== end + 1 || stop > actual.range.to ||
+            leadingIndentColumns(next.doc.lineAt(start).text) !== column ||
+            (scope !== root && mappedParent(scope) !== parentFrom)) return false;
         end = stop;
         if (scope === root) includesRoot = true;
       }

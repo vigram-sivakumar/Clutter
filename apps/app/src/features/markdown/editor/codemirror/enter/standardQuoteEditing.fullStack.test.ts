@@ -17,7 +17,7 @@ import { createMarkdownProofState, markdownLanguageExtension } from '../markdown
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
-import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
 import { applySemanticSelection, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
@@ -1334,6 +1334,105 @@ describe('numbered list to quote creation and indentation through the real edito
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(after);
     expect(barOffsets()).toEqual([offset, offset, offset]);
+  });
+});
+
+describe('quote indentation into an existing nested quote', () => {
+  const parent = '7. embeds (Note, image, PDF) and invalid embeds';
+  it.each([
+    ['    > First\n> Second|', '    > First\n    > Second|'],
+    ['    > First\n> Second|\n> Third', '    > First\n    > Second|\n    > Third'],
+    ['    > First\n> Second\n> Third|', '    > First\n    > Second\n    > Third|'],
+    ['    > First\n> Second|\n> Third\n\n\n> Outside', '    > First\n    > Second|\n    > Third\n\n> Outside'],
+  ])('coalesces only the complete addressed quote at its actual destination: %s', (before, after) => {
+    const view = mount(parent + '\n' + before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    const selection = view.state.selection;
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(parent + '\n' + after);
+    const first = sourceScopeAt(view.state, view.state.doc.line(2).from);
+    const last = sourceScopeAt(view.state, view.state.doc.line(after.includes('Third') ? 4 : 3).to);
+    expect(first?.range.kind).toBe('Blockquote');
+    expect(first?.parent?.range.kind).toBe('ListItem');
+    expect(last).toBe(first);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(parent + '\n' + before);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(parent + '\n' + after);
+  });
+
+  it('refuses a nest that would silently appropriate the editable blank as a reserved gap', () => {
+    const before = parent + '\n    > First\n\n> Second|';
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(false);
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(before);
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(false);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
+  it('keeps lazy quote ownership when an explicit raw marker selection is deleted', () => {
+    const before = parent + '\n    > First\n|> |Second';
+    const view = mount(before);
+    view.focus();
+    const selection = view.state.selection;
+    backspace(view);
+    expect(view.state.doc.toString()).toBe(parent + '\n    > First\nSecond');
+    const first = sourceScopeAt(view.state, view.state.doc.line(2).from);
+    expect(first?.range.kind).toBe('Blockquote');
+    expect(sourceScopeAt(view.state, view.state.doc.line(3).from)).toBe(first);
+    expect(view.contentDOM.querySelectorAll('.cm-quote-line[data-quote-lazy]')).toHaveLength(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(parent + '\n    > First\nSecond');
+  });
+
+  it('moves the whole quote after live typing and Enter, without remounting', () => {
+    const view = mount(parent + '\n|');
+    view.focus();
+    type(view, '> First');
+    enter(view);
+    type(view, 'Second');
+    expect(show(view)).toBe(parent + '\n> First\n> Second|');
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(parent + '\n    > First\n    > Second|');
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(parent + '\n> First\n> Second|');
+  });
+
+  it('moves the entire root quote from an unmarked continuation caret', () => {
+    const before = parent + '\n> First\nSecond|';
+    const after = parent + '\n    > First\n    Second|';
+    const view = mount(before);
+    view.focus();
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(after);
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(before);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
+  it.each([0, 1])('moves a complete compact root quote below the reported numbered item from either line: %i', index => {
+    const lines = ['> First', '> Second'].map((line, i) => line + (i === index ? '|' : ''));
+    const before = parent + '\n' + lines.join('\n');
+    const after = parent + '\n' + lines.map(line => '    ' + line).join('\n');
+    const view = mount(before);
+    view.focus();
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(after);
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(before);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(after);
   });
 });
 
