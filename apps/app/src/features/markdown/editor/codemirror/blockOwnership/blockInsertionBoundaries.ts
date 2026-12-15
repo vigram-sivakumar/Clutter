@@ -351,15 +351,16 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
   return repair;
 }
 
-/** Join adjacent compatible root text when the preceding kind opts in.
- * The old partition proves the consumed units; the shared gap policy
- * reconciles the new outgoing boundary. No key dispatch or syntax spelling
- * participates. Undefined delegates; null refuses an applicable merge. */
+/** Join adjacent compatible root text, retaining the preceding kind.
+ * The old partition proves consumed units and any following marker;
+ * the shared gap policy reconciles the new outgoing boundary.
+ * Undefined delegates; null refuses an applicable merge. */
 export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   right: SemanticBlockRange): { changes: ChangeSet; caret: number } | null | undefined {
   const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length;
-  if (blockDefinition(left.kind)?.boundary?.backspace !== 'merge' ||
-      (right.kind !== 'Paragraph' && !terminalBlank)) return undefined;
+  const absorbsQuote = left.kind === 'Paragraph' && isQuoteNodeName(right.kind);
+  if (!absorbsQuote && (blockDefinition(left.kind)?.boundary?.backspace !== 'merge' ||
+      (right.kind !== 'Paragraph' && !terminalBlank))) return undefined;
   if (state.readOnly) return null;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return null;
@@ -369,8 +370,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const leftIndex = roles.raw.indexOf(left), rightIndex = roles.raw.indexOf(right);
   if (leftIndex < 0 || rightIndex <= leftIndex ||
       roles.raw.slice(leftIndex + 1, rightIndex).some(unit => !roles.structural.has(unit)) ||
-      !structuralSeparatorSide(left.kind, terminalBlank ? undefined : right.kind, terminalBlank,
-        state.sliceDoc(right.from, right.to))) return null;
+      (!absorbsQuote && !structuralSeparatorSide(left.kind, terminalBlank ? undefined : right.kind, terminalBlank,
+        state.sliceDoc(right.from, right.to)))) return null;
   // Only a direct final paragraph is compatible with an ordinary text
   // join. Nested list/code/heading content is not a merge destination.
   const rootParagraphAtEnd = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
@@ -381,8 +382,32 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     return paragraph?.name === 'Paragraph' && revision.doc.lineAt(paragraph.to - 1).to === to
       ? paragraph : null;
   };
-  const destination = rootParagraphAtEnd(state, tree, left.from, left.to);
+  // The opposite quote order is admitted only for a genuine root
+  // paragraph and one simple following quote line. Do not strip a
+  // nested marker, a list/code/heading or an ambiguous literal prefix.
+  const plainParagraphAt = (revision: EditorState, parsed: typeof tree, from: number, to: number) =>
+    parsed.topNode.getChildren('Paragraph').find(node =>
+      revision.doc.lineAt(node.from).from <= from && revision.doc.lineAt(node.to - 1).to >= to);
+  const destination = absorbsQuote ? plainParagraphAt(state, tree, left.from, left.to) :
+    rootParagraphAtEnd(state, tree, left.from, left.to);
   if (!destination) return null;
+  let contentFrom = right.from;
+  if (absorbsQuote) {
+    const line = state.doc.lineAt(right.from);
+    const prefix = quotePrefixOf(line.text);
+    const quote = tree.topNode.getChildren(right.kind).find(node =>
+      state.doc.lineAt(node.from).from === right.from && state.doc.lineAt(node.to - 1).to === right.to);
+    const paragraph = quote?.lastChild;
+    const marker = quote?.firstChild;
+    const markerFrom = line.from + line.text.length - line.text.trimStart().length;
+    if (prefix.count !== 1 || !marker || marker.name !== 'QuoteMark' || marker.from !== markerFrom ||
+        marker.to !== markerFrom + 1 || paragraph?.name !== 'Paragraph' ||
+        marker.nextSibling?.from !== paragraph.from || paragraph.nextSibling ||
+        paragraph.from < line.from + prefix.end ||
+        !line.text.slice(prefix.end).trim() ||
+        !/^[ \t]*$/.test(state.sliceDoc(line.from + prefix.end, paragraph.from))) return null;
+    contentFrom = line.from + prefix.end;
+  }
   const gapEnd = blankRunEnd(roles.raw, rightIndex + 1);
   const blanks = roles.raw.slice(rightIndex + 1, gapEnd);
   const following = roles.raw[gapEnd];
@@ -396,17 +421,19 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       (gap.insertedAt !== null && gap.insertedAt > state.doc.length)) return null;
   // A sole terminal blank has no text to join. Remove its complete
   // writing line and obsolete structural gap, including horizontal whitespace.
-  const changes = state.changes([{ from: left.to, to: terminalBlank ? right.to : right.from, insert: '' }, ...gap.changes]);
+  const changes = state.changes([{ from: left.to, to: terminalBlank ? right.to : contentFrom, insert: '' }, ...gap.changes]);
   const checked = state.update({ changes, filter: false }).state;
   const nextTree = ensureSyntaxTree(checked, checked.doc.length, 100);
   if (!nextTree) return null;
   const final = sourceBoundaryRoles(checked);
   if (!final) return null;
   const mergedSource = state.sliceDoc(left.from, left.to) +
-    (terminalBlank ? '' : state.sliceDoc(right.from, right.to));
+    (terminalBlank ? '' : state.sliceDoc(contentFrom, right.to));
   const mergedEnd = left.from + mergedSource.length;
-  const paragraph = rootParagraphAtEnd(checked, nextTree, left.from, mergedEnd);
-  if (!paragraph || paragraph.from !== destination.from) return null;
+  const paragraph = absorbsQuote ? plainParagraphAt(checked, nextTree, left.from, mergedEnd) :
+    rootParagraphAtEnd(checked, nextTree, left.from, mergedEnd);
+  if (!paragraph || paragraph.from !== destination.from ||
+      !preservesProtectedTextJoins(state, checked, changes)) return null;
   const expected = roles.editable.filter(unit => unit !== right);
   if (expected.length !== final.editable.length) return null;
   for (let i = 0; i < expected.length; i++) {

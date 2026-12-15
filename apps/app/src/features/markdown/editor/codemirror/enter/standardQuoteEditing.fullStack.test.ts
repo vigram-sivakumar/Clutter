@@ -471,23 +471,69 @@ describe('Shift+Enter follows Enter through quote exit', () => {
 
 
 describe('editable quote separation through the real root keymap', () => {
-  it('merges on backward deletion but retains forward Delete protection', () => {
-    const view = mount('> a|\n\nb');
+  it.each([
+    ['> a\n\n|b', backspace],
+    ['> a|\n\nb', del],
+  ] as const)('merges compatible quote and prose from either boundary: %s', (before, command) => {
+    const view = mount(before);
     view.focus();
-    del(view);
-    expect(show(view)).toBe('> a|\n\nb');
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
-    view.dispatch({ selection: EditorSelection.cursor('> a\n\n'.length) });
-    backspace(view);
+    command(view);
     expect(show(view)).toBe('> a|b');
     expect(blocks(view)).toEqual(['Blockquote']);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(view.state.selection.main.empty).toBe(true);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
-    expect(show(view)).toBe('> a\n\n|b');
+    expect(show(view)).toBe(before);
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe('> a|b');
+  });
+
+  it.each([
+    ['First|\n> Second', 'First|Second'],
+    ['First|\n> Second\n\nThird', 'First|Second\nThird'],
+    ['First |\n> Second\n\n\nThird', 'First |Second\n\nThird'],
+  ] as const)('retains preceding plain formatting and only removes the admitted quote prefix/gap: %s', (before, after) => {
+    const view = mount(before);
+    view.focus();
+    del(view);
+    expect(show(view)).toBe(after);
+    expect(semanticBlocks(view.state)?.every(unit => unit.kind !== 'Blockquote')).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
+  it('removes an extra editable blank before joining on forward Delete', () => {
+    const view = mount('> First|\n\n\nSecond');
+    view.focus();
+    del(view);
+    expect(show(view)).toBe('> First|\n\nSecond');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    del(view);
+    expect(show(view)).toBe('> First|Second');
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> First|\n\nSecond');
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> First|\n\n\nSecond');
+  });
+
+  it.each([
+    '> First|\n\n# Heading',
+    '> - Item|\n\nText',
+    '> First|\n\n**Second\nThird**',
+    'First|\n> - Item',
+    'First|\n>> Nested',
+    'First|\n> Second\n> Third',
+  ])('protects incompatible forward joins: %s', before => {
+    const view = mount(before);
+    view.focus();
+    del(view);
+    expect(show(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(0);
   });
 
   it.each([

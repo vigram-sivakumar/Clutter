@@ -191,13 +191,21 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
         right && current.sliceDoc(right.from, right.to));
       const protectedGap = side !== null ||
         (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
-      const mergeTarget = own ?? (blank?.to === current.doc.length ? blank : undefined);
-      if (direction < 0 && protectedGap && !reserved && block && mergeTarget) {
-        const merge = planBoundaryMerge(current, block, mergeTarget);
+      const mergeLeft = direction < 0 ? block : own;
+      const mergeRight = direction < 0 ? own ?? (blank?.to === current.doc.length ? blank : undefined) : block;
+      if (!reserved && mergeLeft && mergeRight && (protectedGap || direction > 0)) {
+        const merge = planBoundaryMerge(current, mergeLeft, mergeRight, direction);
         if (merge !== undefined) {
           if (merge) view.dispatch(merge);
-          return true; // refused merges retain the original protected boundary
+          return true; // refused merges never fall through to raw newline deletion
         }
+      }
+      // From the end of a structural owner, an extra editable blank
+      // is the next target, not the reserved separator before it.
+      if (direction > 0 && protectedGap && own && block?.kind === 'BlankLine' && !reserved) {
+        const tr = planBoundaryBlankRemoval(current, block, own, -1);
+        if (tr) view.dispatch(tr);
+        return true;
       }
       if (protectedGap && blank && !reserved && block) {
         const tr = planBoundaryBlankRemoval(current, blank, block, direction);

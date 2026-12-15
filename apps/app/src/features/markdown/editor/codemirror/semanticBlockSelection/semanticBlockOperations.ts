@@ -155,11 +155,11 @@ export function planBoundaryBlankRemoval(
 
 /** Admit a policy-driven text join through the existing root transaction. */
 export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
-  right: SemanticBlockRange): Transaction | null | undefined {
+  right: SemanticBlockRange, direction: -1 | 1 = -1): Transaction | null | undefined {
   const plan = planStructuralBoundaryMerge(state, left, right);
   if (!plan) return plan;
   if (inSemanticBlockMode(state) || state.selection.ranges.length !== 1 ||
-      !state.selection.main.empty || state.selection.main.head !== right.from ||
+      !state.selection.main.empty || state.selection.main.head !== (direction < 0 ? right.from : left.to) ||
       intersectsSemanticFold(state, left.from, right.to)) return null;
   let folded = false;
   plan.changes.iterChangedRanges((from, to) => {
