@@ -19,6 +19,7 @@ import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { INDENT_UNIT_STRING } from './markdownIndentContext';
 import { markdownIndentLess, markdownIndentMore } from './markdownIndentKeymap';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
 
 const mountedViews: EditorView[] = [];
 
@@ -814,6 +815,79 @@ describe('markdownIndentKeymap', () => {
       expect(view.state.doc.toString()).toBe(doc);
       expect(view.state.selection.eq(selection)).toBe(true);
       expect(pressUndo(view)).toBe(false);
+    });
+
+    describe('global document indentation destinations', () => {
+      const blocked = [
+        ['| A | B |\n| --- | --- |\n| 1 | 2 |', 'Table'],
+        ['~~~\ncode\n~~~', 'FencedCode'],
+        ['![[Note]]', 'Embed'],
+        ['![[Assets/photo.png]]', 'Embed'],
+        ['![[Assets/report.pdf]]', 'Embed'],
+        ['![photo](https://example.test/photo.png)', 'Image'],
+        ['---', 'HorizontalRule'],
+      ] as const;
+      for (const [above, kind] of blocked) {
+        it.each(['Text', '- Item', '1. Item', '- [ ] Task', '🍒 Item', '> Quote'])(
+          'refuses Tab beneath ' + kind + ' (' + above.split('\n')[0] + '): %s', content => {
+            const doc = above + '\n\n' + content;
+            const view = mountView(doc, doc.length);
+            expect(sourceScopeAt(view.state, above.length)?.range.kind).toBe(kind);
+            view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+            const before = view.state.selection;
+            expect(tab(view)).toBe(true);
+            expect(view.state.doc.toString()).toBe(doc);
+            expect(view.state.selection.eq(before)).toBe(true);
+            expect(pressUndo(view)).toBe(false);
+          });
+      }
+
+      it.each(['![[Note]]', '![[Assets/photo.png]]', '![photo](https://example.test/photo.png)'])(
+        'does not treat compact prose after standalone media as an indent destination: %s', media => {
+          const doc = media + '\nText';
+          const view = mountView(doc, doc.length);
+          const before = view.state.selection;
+          view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+          expect(tab(view)).toBe(true);
+          expect(view.state.doc.toString()).toBe(doc);
+          expect(view.state.selection.eq(before)).toBe(true);
+          expect(pressUndo(view)).toBe(false);
+        });
+
+      it.each(['Text', '- Item', '1. Item', '- [ ] Task', '🍒 Item', '> Quote'])(
+        'refuses document Tab with no preceding destination: %s', content => {
+          const view = mountView(content, content.length);
+          view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+          const before = view.state.selection;
+          expect(tab(view)).toBe(true);
+          expect(view.state.doc.toString()).toBe(content);
+          expect(view.state.selection.eq(before)).toBe(true);
+          expect(pressUndo(view)).toBe(false);
+        });
+
+      it('refuses another independent root quote without consuming its blank', () => {
+        const doc = '> First\n\n> Second';
+        const view = mountView(doc, doc.length);
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const before = view.state.selection;
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(before)).toBe(true);
+        expect(pressUndo(view)).toBe(false);
+      });
+
+      it('does not skip a protected child to find its list ancestor as destination', () => {
+        const doc = '- Parent\n\n    ~~~\n    code\n    ~~~\n\n> Quote';
+        const view = mountView(doc, doc.length);
+        const close = doc.lastIndexOf('~~~');
+        expect(sourceScopeAt(view.state, close)?.range.kind).toBe('FencedCode');
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const before = view.state.selection;
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(before)).toBe(true);
+        expect(pressUndo(view)).toBe(false);
+      });
     });
 
     it('admits a quote when its identity survives nesting under a list', () => {

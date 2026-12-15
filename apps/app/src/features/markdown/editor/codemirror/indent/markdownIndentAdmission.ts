@@ -129,6 +129,24 @@ export function allowsDirectIndentation(state: EditorState, target: IndentationT
   return blockDefinition(owner?.kind)?.directIndent === 'line';
 }
 
+/** Document-level indentation has a common destination gate before
+ * grammar/ownership admission. Look at the last nonblank source line,
+ * not a rendered row, a reserved gap or an arbitrary earlier ancestor.
+ * A protected previous owner must not be skipped in search of a parent.
+ * Literal code/blank editing and the table-cell owner do not use this
+ * document nesting permission. Whole carried scopes check only their
+ * opening destination, never each already-owned descendant. */
+export function allowsIndentationDestination(state: EditorState, opening: Line, kind: string): boolean {
+  let n = opening.number - 1;
+  while (n > 0 && !state.doc.line(n).text.trim()) n--;
+  if (!n) return false;
+  const previous = sourceScopeAt(state, state.doc.line(n).from);
+  if (!previous || !blockDefinition(previous.range.kind)?.indentDestination) return false;
+  // A root quote is not a quote nesting destination. Preserve the
+  // distinct existing compatible quote coalescence inside a real list.
+  return !(kind === 'Blockquote' && previous.range.kind === 'Blockquote' && !previous.parent);
+}
+
 /** Map the content end, not the line start: structural reconciliation
  * may insert a reserved newline immediately before the edited line. */
 export function mappedIndentLine(next: EditorState, mapping: ChangeDesc, line: Line): Line {

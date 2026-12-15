@@ -25,6 +25,10 @@ export interface StructuralBlockDefinition {
   /** Direct physical-line Tab/Shift-Tab eligibility, independent of
    * carrying a complete owned subtree or normalizing incoming source. */
   readonly directIndent?: 'line' | 'fence-body';
+  /** May be the preceding source owner of a document-level Tab step.
+   * Independent of direct editability; grammar and scope admission still
+   * decide whether the proposed target can retain its actual identity. */
+  readonly indentDestination?: true;
   readonly separator?: StructuralSeparatorRequirement;
   /** Independent text-join eligibility in either direction. Absence
    * protects the external source boundary, not literal internal editing. */
@@ -50,16 +54,16 @@ function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
  * rendered or that a particular transaction is valid. */
 export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
-  Paragraph: { ...lineRoot, textMerge: true },
-  ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true } as const),
+  Paragraph: { ...lineRoot, textMerge: true, indentDestination: true },
+  ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true, indentDestination: true } as const),
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   // A flush-left independent paragraph ends a list's lazy text flow.
   // Do not reserve a gap between list siblings or after the final item.
   ListItem: { ...lineRoot, separator: { before: false, after: false,
     afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) },
-    textMerge: true },
+    textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false, after: true, beforeWritingLine: true },
-    textMerge: true },
+    textMerge: true, indentDestination: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,
     separator: { before: true, after: true } },

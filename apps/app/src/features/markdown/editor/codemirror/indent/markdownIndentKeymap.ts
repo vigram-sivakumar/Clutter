@@ -22,7 +22,7 @@ import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } 
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { admitsTarget, allowsDirectIndentation, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
+import { admitsTarget, allowsDirectIndentation, allowsIndentationDestination, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
   type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
@@ -233,7 +233,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     // an independent child nor ordinary list continuation expands to
     // the containing list item merely because it has a parent.
     const subtrees: SourceBlockScope[] = [];
-    const carriedLines = new Set<number>();
+    const carriedLines = new Map<number, boolean>();
     for (const from of [...seenLines].sort((a, b) => a - b)) {
       const line = state.doc.lineAt(from);
       const preceding = subtrees[subtrees.length - 1];
@@ -250,6 +250,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       const item = !quote && context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
       if ((!quote && !item) || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
       subtrees.push(scope);
+      const eligible = direction === -1 || allowsIndentationDestination(state, opening, scope.range.kind);
       for (let pos = scope.range.from; pos <= scope.range.to;) {
         const child = state.doc.lineAt(pos);
         // Blank/gap bytes remain with the gap owner; never shift a
@@ -259,14 +260,14 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
           // before genuine descendants. Never infer that it may move.
           if (item && !lineOwnsListIndent(state, item, child)) return true;
           seenLines.add(child.from);
-          carriedLines.add(child.from);
+          carriedLines.set(child.from, eligible);
         }
         pos = child.to + 1;
       }
     }
     for (const from of [...seenLines].sort((a, b) => a - b)) {
       const line = state.doc.lineAt(from);
-      if (isStructuralSeparatorAt(state, from) ||
+      if (carriedLines.get(from) === false || isStructuralSeparatorAt(state, from) ||
           intersectsSemanticFold(state, from, line.to)) continue;
       const change = computeIndentChange(line, direction);
       if (!change) continue;
@@ -276,7 +277,16 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       if (target.owner?.kind === 'Blockquote' && !carriedLines.has(from) &&
           state.doc.lineAt(target.owner.node.from).number !==
             state.doc.lineAt(target.owner.node.to - 1).number) return true;
-      if (carriedLines.has(from) || allowsDirectIndentation(state, target)) proposed.push(target);
+      if (!carriedLines.has(from)) {
+        if (!allowsDirectIndentation(state, target)) continue;
+        // Direct document text/list targets share the same destination
+        // gate as complete scopes. Literal body and blank indentation
+        // are local editing, not document-level nesting.
+        const kind = target.context.kind === 'list' ? 'ListItem' : target.owner?.kind;
+        if (direction === 1 && (kind === 'ListItem' || kind === 'Paragraph' || kind === 'Blockquote') &&
+            !allowsIndentationDestination(state, line, kind)) continue;
+      }
+      proposed.push(target);
     }
     // An immovable subtree is one refused target, not a reason to
     // discard all independent native text-range targets. Re-admit the

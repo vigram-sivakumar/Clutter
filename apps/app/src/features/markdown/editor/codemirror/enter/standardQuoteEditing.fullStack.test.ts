@@ -1553,16 +1553,26 @@ describe('quote indentation into an existing nested quote', () => {
 
 describe('whole multiline quote indentation through the real editor', () => {
   const quoteLines = ['> First', '> Second', '> Third'];
-  it.each([0, 1, 2])('moves the entire quote under a real list parent from caret line %i', index => {
+  const destinations = [
+    ['- Parent', 'BulletList'],
+    ['1. Parent', 'OrderedList'],
+    ['- [ ] Parent', 'BulletList'],
+    ['- [x] Parent', 'BulletList'],
+    ['🍒 Parent', 'EmojiList'],
+  ] as const;
+  it.each(destinations.flatMap(([parent, kind]) =>
+    [0, 1, 2].map(index => ({ parent, kind, index }))))(
+    'moves the entire quote under $parent from caret line $index', ({ parent, kind, index }) => {
     const lines = quoteLines.map((line, i) => line + (i === index ? '|' : ''));
-    const before = '- Parent\n' + lines.join('\n');
-    const after = '- Parent\n' + lines.map(line => '    ' + line).join('\n');
+    const before = parent + '\n' + lines.join('\n');
+    const after = parent + '\n' + lines.map(line => '    ' + line).join('\n');
     const view = mount(before);
     view.focus();
     const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
     expect(show(view)).toBe(after);
-    expect(blocks(view)).toEqual(['BulletList']);
+    expect(blocks(view)).toEqual([kind]);
+    expect(sourceScopeAt(view.state, view.state.doc.line(2).from)?.parent?.range.kind).toBe('ListItem');
     expect(quoteLineCount(view)).toBe(3);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(undoDepth(view.state)).toBe(depth + 1);
@@ -1572,13 +1582,13 @@ describe('whole multiline quote indentation through the real editor', () => {
     expect(show(view)).toBe(after);
     key(view, 'Tab', 9, true);
     expect(show(view)).toBe(before);
-    expect(blocks(view)).toEqual(['BulletList', 'Blockquote']);
+    expect(blocks(view)).toEqual([kind, 'Blockquote']);
     expect(quoteLineCount(view)).toBe(3);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(after);
   });
 
-  it.each(['', 'Paragraph\n'])('consumes Tab on the entire root quote without a list destination: %j', prefix => {
+  it.each(['', 'Paragraph\n', '# Heading\n'])('consumes Tab on the entire root quote without a grammar-valid destination: %j', prefix => {
     for (const index of [0, 1, 2]) {
       const before = prefix + quoteLines.map((line, i) => line + (i === index ? '|' : '')).join('\n');
       const view = mount(before);
