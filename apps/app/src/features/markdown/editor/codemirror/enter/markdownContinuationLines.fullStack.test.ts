@@ -178,6 +178,23 @@ describe('Enter elsewhere is unchanged', () => {
     expect(enter('- [ ] task\n- [ ] |')).toBe('- [ ] task\n|');
   });
 
+  it.each([
+    ['- item', '- '], ['1. item', '2. '], ['- [ ] task', '- [ ] '],
+  ] as const)('keeps the caret on the editable exit line and does not accumulate blanks (%s)', (item, marker) => {
+    const view = mount(item + '|\n\nOutside');
+    view.focus();
+    for (let cycle = 0; cycle < 3; cycle++) {
+      press(view, 'Enter');
+      expect(shown(view)).toBe(item + '\n' + marker + '|\n\nOutside');
+      press(view, 'Backspace');
+      expect(shown(view)).toBe(item + '\n|\n\nOutside');
+      expect(isStructuralSeparatorAt(view.state, view.state.selection.main.head)).toBe(false);
+      press(view, 'Backspace');
+      expect(shown(view)).toBe(item + '|\n\nOutside');
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    }
+  });
+
   it('keeps a blockquote prefix, including a quoted list', () => {
     expect(enter('> quoted|')).toBe('> quoted\n> |');
     expect(enter('> - q|')).toBe('> - q\n> - |');
@@ -385,34 +402,27 @@ describe('protected deletion through the mounted root keyboard owner', () => {
 
 describe('Backspace on a continuation line removes source indentation, one four-space unit at a time', () => {
   it.each([
-    ['unordered -', '- item\n\n    |para', '- item\n\n\n|para'],
-    ['unordered +', '+ item\n\n    |para', '+ item\n\n\n|para'],
-    ['unordered *', '* item\n\n    |para', '* item\n\n\n|para'],
-    ['numbered', '1. item\n\n    |para', '1. item\n\n\n|para'],
-    ['incomplete task', '- [ ] t\n\n    |para', '- [ ] t\n\n\n|para'],
-    ['completed task', '- [x] t\n\n    |para', '- [x] t\n\n\n|para'],
-    ['nested list', '- a\n    - b\n\n        |para', '- a\n    - b\n\n\n    |para'],
-    ['directly under the item, no blank line', '- item\n    |para', '- item\n\n|para'],
+    ['unordered -', '- item\n\n    |para', '- item\n\n|para'],
+    ['unordered +', '+ item\n\n    |para', '+ item\n\n|para'],
+    ['unordered *', '* item\n\n    |para', '* item\n\n|para'],
+    ['numbered', '1. item\n\n    |para', '1. item\n\n|para'],
+    ['incomplete task', '- [ ] t\n\n    |para', '- [ ] t\n\n|para'],
+    ['completed task', '- [x] t\n\n    |para', '- [x] t\n\n|para'],
+    ['nested list', '- a\n    - b\n\n        |para', '- a\n    - b\n\n    |para'],
+    ['directly under the item, no blank line', '- item\n    |para', '- item\n|para'],
     ['an empty indented line', '- item\n\n    |', '- item\n\n|'],
   ])('%s', (_name, before, after) => {
     const view = mount(before);
     view.focus();
     press(view, 'Backspace');
     expect(shown(view)).toBe(after);
-    if (after.includes('\n\n\n|para')) {
-      // The old editable internal blank survives; the newly required
-      // list-exit separator is source-only, not a second visible blank.
-      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(2).from)).toBe(true);
-      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(false);
+    for (let n = 1; n <= view.state.doc.lines; n++) {
+      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(n).from)).toBe(false);
     }
-    if (after.includes('\n\n\n    |para')) {
-      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
-      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(4).from)).toBe(false);
-      expect(undo(view)).toBe(true);
-      expect(shown(view)).toBe(before);
-      expect(redo(view)).toBe(true);
-      expect(shown(view)).toBe(after);
-    }
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
   });
 
   it('does not merge the paragraph into the preceding item', () => {
@@ -427,14 +437,18 @@ describe('Backspace on a continuation line removes source indentation, one four-
     press(view, 'Backspace');
     expect(shown(view)).toBe('- item\n\n    |para');
     press(view, 'Backspace');
-    expect(shown(view)).toBe('- item\n\n\n|para');
+    expect(shown(view)).toBe('- item\n\n|para');
   });
 
-  it('at zero indentation merges compatible text across the reserved separator through the focused root', () => {
+  it('at zero indentation deletes the ordinary editable blank through the focused root', () => {
     const view = mount('- item\n\n|para');
     view.focus();
     expect(press(view, 'Backspace')).toBe(true);
+    expect(shown(view)).toBe('- item\n|para');
+    expect(press(view, 'Backspace')).toBe(true);
     expect(shown(view)).toBe('- item|para');
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe('- item\n|para');
     expect(undo(view)).toBe(true);
     expect(shown(view)).toBe('- item\n\n|para');
   });

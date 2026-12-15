@@ -7,9 +7,6 @@ type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, b
   beforeFrom?: readonly string[];
   /** Some grammars require separation only for a particular source spelling. */
   beforeSource?: (source: string) => boolean;
-  /** Contextual trailing separator, not an unconditional EOF/exit rule. */
-  afterTo?: readonly string[];
-  afterTargetSource?: (source: string) => boolean;
   /** Retain separation before a visible trailing writing line. */
   beforeWritingLine?: boolean;
 }>;
@@ -57,11 +54,7 @@ export const BLOCK_DEFINITIONS = {
   Paragraph: { ...lineRoot, textMerge: true, indentDestination: true },
   ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true, indentDestination: true } as const),
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
-  // A flush-left independent paragraph ends a list's lazy text flow.
-  // Do not reserve a gap between list siblings or after the final item.
-  ListItem: { ...lineRoot, separator: { before: false, after: false,
-    afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) },
-    textMerge: true, indentDestination: true },
+  ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false, after: true, beforeWritingLine: true },
     textMerge: true, indentDestination: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },

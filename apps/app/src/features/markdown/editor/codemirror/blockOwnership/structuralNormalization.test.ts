@@ -313,7 +313,7 @@ describe('protected native collapsed deletion', () => {
 describe('native reduction final transaction admission', () => {
   it('refuses an incomplete native suffix exit but permits the complete explicit step in one history event', () => {
     const doc = '- Parent\n    Earlier\n    Exit\n    - Child\n        > Quote\n- Outside';
-    const expected = '- Parent\n    Earlier\n\nExit\n- Child\n    > Quote\n- Outside';
+    const expected = '- Parent\n    Earlier\nExit\n- Child\n    > Quote\n- Outside';
     const at = doc.indexOf('    Exit');
     const old = nativeReductionState(doc, at + 4);
     const native = old.update({ changes: { from: at, to: at + 4 },
@@ -345,10 +345,9 @@ describe('native reduction final transaction admission', () => {
     expect(isStructuralSeparatorAt(old, old.doc.line(3).from)).toBe(false);
     const tr = old.update({ changes: { from: at, to: at + 4 },
       selection: EditorSelection.cursor(at + 4), userEvent: 'delete.backward' });
-    expect(tr.newDoc.toString()).toBe('- a\n    - b\n\n\n    para');
-    expect(tr.newSelection.main.head).toBe(tr.newDoc.line(5).from + 4);
-    expect(isStructuralSeparatorAt(tr.state, tr.newDoc.line(3).from)).toBe(true);
-    expect(isStructuralSeparatorAt(tr.state, tr.newDoc.line(4).from)).toBe(false);
+    expect(tr.newDoc.toString()).toBe('- a\n    - b\n\n    para');
+    expect(tr.newSelection.main.head).toBe(tr.newDoc.line(4).from + 4);
+    expect(isStructuralSeparatorAt(tr.state, tr.newDoc.line(3).from)).toBe(false);
     expect(undoDepth(tr.state)).toBe(1);
   });
 

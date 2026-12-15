@@ -12,7 +12,7 @@ describe('static block capabilities', () => {
   const atoms = ['Embed', 'Image', 'Table', 'FencedCode'];
   const replacements = ['Embed', 'Image', 'Table'];
   const terminal = ['Embed', 'Image', 'Table', 'FencedCode'];
-  const separated = ['Table', 'Blockquote', 'CodeBlock', 'HorizontalRule', 'ListItem'];
+  const separated = ['Table', 'Blockquote', 'CodeBlock', 'HorizontalRule'];
 
   it('preserves every existing canonical kind and independent capability', () => {
     expect(Object.keys(BLOCK_DEFINITIONS).sort()).toEqual([...roots, 'Embed', 'Image', 'BlankLine'].sort());

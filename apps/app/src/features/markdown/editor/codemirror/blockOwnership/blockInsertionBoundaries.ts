@@ -7,7 +7,7 @@ import { listItemAtMarker, listItemMarker, taskContentBoundaryAfter } from './li
 import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
 import { METADATA_TOKEN_PATTERN, RECOGNIZED_METADATA_KEYS, scanTaskLineWithDueDateRange } from '@core/vault/ingest/grammar/taskLineScanner';
 import type { SyntaxNode } from '@lezer/common';
-import { deletesProtectedCompletionMetadata, hasAtxClosingDelimiter, pairedHeadingTextRange, preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
+import { deletesProtectedCompletionMetadata, hasAtxClosingDelimiter, pairedHeadingTextRange, preservesProtectedTextJoins, sourceLineBoundaries, ownedListSourceRange } from './sourceLineBoundaries';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
@@ -220,31 +220,9 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
       roles.structural.has(unit) || (fills ? unit.kind !== 'BlankLine' : unit.kind !== 'Paragraph')) return null;
   const first = blankRunStart(roles.raw, index);
   const owner = roles.raw[first - 1];
-  if (!owner || (!requiresStructuralSeparator(owner.kind, 'after') &&
-      structuralSeparatorSide(owner.kind, 'Paragraph', false, fills ? nextLine.text : line.text) !== 'after')) return null;
+  if (!owner || !requiresStructuralSeparator(owner.kind, 'after')) return null;
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
-
-  // A contextual trailing requirement (list -> flush-left prose) is
-  // not a requirement for every nonblank replacement of a writing line.
-  // If the mounted grammar proves a different independent destination
-  // with no required gap, keep the original writing line and owner.
-  // Still repair lazy prose absorbed by a container, or ambiguous source.
-  if (fills && !requiresStructuralSeparator(owner.kind, 'after')) {
-    const proposed = state.update({ changes, filter: false }).state;
-    if (ensureSyntaxTree(proposed, proposed.doc.length, 100)) {
-      const actual = sourceBoundaryRoles(proposed);
-      const retained = actual?.raw.find(candidate =>
-        candidate.kind === owner.kind &&
-        candidate.from === changes.mapPos(owner.from, 1) &&
-        candidate.to === changes.mapPos(owner.to, -1));
-      const destination = actual?.raw.find(candidate => candidate.from === nextLine.from &&
-        candidate.to >= nextLine.to && candidate.kind !== 'BlankLine');
-      if (retained && destination && proposed.sliceDoc(retained.from, retained.to) === state.sliceDoc(owner.from, owner.to) &&
-          structuralSeparatorSide(retained.kind, destination.kind, false,
-            proposed.sliceDoc(destination.from, destination.to)) === null) return null;
-    }
-  }
 
   // Filling a compact writing line with an explicit quote marker can
   // continue the same parsed quote. Preserve that intent before treating
@@ -406,6 +384,7 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
   const specs: { from: number; to: number; insert: string }[] = [];
   const affectedSeparators = new Set<SemanticBlockRange>();
   const removedSeparators = new Set<SemanticBlockRange>();
+  let editableExitGap: number | undefined;
   if (hasPrefix) {
     // The preceding quote fragment owns the required gap, including
     // the extra visible writing member of an empty continuation.
@@ -429,6 +408,20 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
     candidates.forEach(item => affectedSeparators.add(item.original));
     gap.removed.forEach(item => removedSeparators.add(item.original));
     specs.push(...gap.changes);
+    // An explicit quote exit must not become lazy text of a preceding
+    // list's quote. Only add a real, editable Markdown blank when the
+    // provisional grammar does not already contain independent prose.
+    if (left?.kind === 'ListItem' && kind === 'Paragraph' && !blanks.length && side === null) {
+      const parsed = ensureSyntaxTree(next, next.doc.length, 100);
+      if (!parsed) return null;
+      const independent = parsed.topNode.getChildren('Paragraph').some(node =>
+        next.doc.lineAt(node.from).from === line.from &&
+        next.doc.lineAt(node.to - 1).to >= next.doc.lineAt(line.from).to);
+      if (!independent) {
+        editableExitGap = line.from;
+        specs.push({ from: line.from, to: line.from, insert: '\n' });
+      }
+    }
   }
   if (!hasSuffix) {
     // The old quote's trailing separator may no longer be necessary.
@@ -528,7 +521,8 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
   for (const spec of specs) {
     if (spec.insert !== '\n') continue;
     const unit = byStart.get(repair.mapPos(spec.from, -1));
-    if (!unit || !final.structural.has(unit)) return null;
+    if (!unit || unit.kind !== 'BlankLine' ||
+        final.structural.has(unit) !== (spec.from !== editableExitGap)) return null;
   }
   return repair;
 }
@@ -618,7 +612,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   // prove compatible checkbox state and retained metadata meaning.
   const textOwner = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
     kind: SemanticBlockRange['kind'], from: number, to: number, following: boolean):
-    { node: SyntaxNode; contentFrom: number; contentTo?: number; task: string | null } | null => {
+    { node: SyntaxNode; contentFrom: number; contentTo?: number; task: string | null; emptyMarker?: true } | null => {
     const line = revision.doc.lineAt(from);
     const markerFrom = line.from + line.text.length - line.text.trimStart().length;
     const oneLine = line.to === to;
@@ -630,10 +624,22 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     const exactOwner = () => container.getChildren(kind).find(node =>
       revision.doc.lineAt(node.from).from === from && revision.doc.lineAt(node.to - 1).to === to);
     if (kind === 'Paragraph') {
-      const node = container.getChildren('Paragraph').find(node =>
+      let node = container.getChildren('Paragraph').find(node =>
         revision.doc.lineAt(node.from).from <= from && revision.doc.lineAt(node.to - 1).to >= to);
-      // Only consume an independently parsed incoming paragraph's
-      // physical container prefix, never the first line of a lazy tail.
+      // The canonical root partition can expose a detached compact
+      // lazy list tail. Resolve the same actual direct text owner,
+      // not a new paragraph model. Do not consume a genuine descendant.
+      if (!node && !nested && following && oneLine && left.kind === 'ListItem' &&
+          left.to + 1 === from && right.from === from && right.to === to) {
+        const opening = revision.doc.lineAt(left.from);
+        const item = listItemAtMarker(revision, opening.from + opening.text.length - opening.text.trimStart().length);
+        const content = item && listItemMarker(item)?.nextSibling;
+        if (item && content && !content.nextSibling &&
+            (content.name === 'Paragraph' || content.name === 'Task') &&
+            ownedListSourceRange(revision, item).to === left.to &&
+            !lineOwnsListIndent(revision, item, line) &&
+            content.from < from && content.to >= to) node = content;
+      }
       if (!node || (nested && following && node.from !== markerFrom)) return null;
       return { node, contentFrom: nested ? markerFrom : from, task: null };
     }
@@ -655,10 +661,16 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       const item = listItemAtMarker(revision, markerFrom);
       const marker = item && listItemMarker(item);
       const content = marker?.nextSibling;
-      if (!item || !marker || !content || content.nextSibling ||
+      if (!item || !marker || content?.nextSibling ||
           !item.parent || !isListContainerNode(item.parent.name) ||
           item.parent.parent?.name !== container.name || item.parent.parent?.from !== container.from ||
-          revision.doc.lineAt(item.to - 1).to !== to) return null;
+          ownedListSourceRange(revision, item).to !== to) return null;
+      if (!content) {
+        // An empty item with a real marker separator can receive text.
+        // The unchanged marker and final exact list owner prove identity.
+        return !following && marker.to < to && /^[ \t]+$/.test(revision.sliceDoc(marker.to, to))
+          ? { node: marker, contentFrom: to, task: null, emptyMarker: true } : null;
+      }
       const task = taskMarkerOfListItem(item, revision);
       if (task) {
         if (content.name !== 'Task') return null;
@@ -789,7 +801,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const mergedSource = state.sliceDoc(left.from, edit.from) + edit.insert + state.sliceDoc(edit.to, last.to);
   const mergedEnd = left.from + mergedSource.length;
   const merged = textOwner(checked, nextTree, left.kind, left.from, mergedEnd, false);
-  if (!merged || (!keepQuoteLines && merged.node.from !== changes.mapPos(destination.node.from, -1)) || merged.task !== destination.task ||
+  if (!merged || (!keepQuoteLines && !destination.emptyMarker &&
+      merged.node.from !== changes.mapPos(destination.node.from, -1)) || merged.task !== destination.task ||
       merged.contentFrom !== destination.contentFrom ||
       (destination.contentTo !== undefined &&
         (merged.contentTo === undefined ||
@@ -921,172 +934,6 @@ function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes
   return !!oldCompletion && !!newCompletion && oldCompletion.length === newCompletion.length &&
     oldCompletion.every((token, i) => newCompletion[i]!.from === changes.mapPos(token.from, 1) &&
       newCompletion[i]!.to === changes.mapPos(token.to, -1));
-}
-
-/** Repair only an exact single-line indentation transition at a list
- * exit. The existing gap planner owns the edit; the active grammar and
- * canonical ranges prove the join or split, never the visual indent.
- */
-function planListProseIndentTransition(old: EditorState, changes: ChangeSet, next: EditorState,
-  previous: NonNullable<ReturnType<typeof sourceBoundaryRoles>>,
-  proposed: NonNullable<ReturnType<typeof sourceBoundaryRoles>>): ChangeSet | null | undefined {
-  if (old.doc.lines !== next.doc.lines) return undefined;
-  let count = 0, from = 0, to = 0, inserted = '';
-  changes.iterChanges((a, b, _c, _d, text) => { count++; from = a; to = b; inserted = text.toString(); });
-  if (count !== 1 || !/^[ \t]*$/.test(inserted)) return undefined;
-  const oldLine = old.doc.lineAt(from);
-  const oldPrefix = /^[ \t]*/.exec(oldLine.text)![0];
-  if (!oldLine.text.trim() || to > oldLine.from + oldPrefix.length) return undefined;
-  const newLine = next.doc.line(oldLine.number);
-  const newPrefix = /^[ \t]*/.exec(newLine.text)![0];
-  if (oldPrefix === newPrefix || oldLine.text.slice(oldPrefix.length) !== newLine.text.slice(newPrefix.length)) return undefined;
-  const original = previous.raw[blockIndexAt(previous.raw, oldLine.from)];
-  const result = proposed.raw[blockIndexAt(proposed.raw, newLine.from)];
-  if (!original || !result) return undefined;
-  const mappedUnit = (revision: EditorState, map: ChangeSet, unit: SemanticBlockRange) =>
-    sourceBoundaryRoles(revision)?.raw[blockIndexAt(sourceBoundaryRoles(revision)!.raw, map.mapPos(unit.from, 1))];
-  const exact = (source: EditorState, revision: EditorState, map: ChangeSet, unit: SemanticBlockRange) => {
-    const actual = mappedUnit(revision, map, unit);
-    return actual && actual.kind === unit.kind && actual.from === map.mapPos(unit.from, 1) &&
-      actual.to === map.mapPos(unit.to, unit.from === unit.to ? 1 : -1) &&
-      revision.sliceDoc(actual.from, actual.to) === source.sliceDoc(unit.from, unit.to) ? actual : null;
-  };
-  // The same list-exit rule applies when a final child paragraph
-  // moves up one actual container, rather than all the way to root.
-  // If that transition reserves an existing internal editable blank,
-  // supply a new edge separator instead of appropriating the old one.
-  if (original.kind === 'ListItem' && result.kind === 'ListItem' &&
-      leadingIndentColumns(newPrefix) < leadingIndentColumns(oldPrefix)) {
-    const before = sourceScopeAt(old, oldLine.from);
-    const after = sourceScopeAt(next, newLine.from);
-    const leaving = before?.parent;
-    const destination = leaving?.parent;
-    if (before?.range.kind === 'Paragraph' && before.range.from === oldLine.from &&
-        before.range.to === oldLine.to && leaving?.range.kind === 'ListItem' &&
-        leaving.range.to === oldLine.to && destination &&
-        after?.range.kind === 'Paragraph' && after.range.from === newLine.from &&
-        after.range.to === newLine.to && after.parent?.range.from === changes.mapPos(destination.range.from, 1)) {
-      const left = sourceScopeAt(next, changes.mapPos(leaving.range.from, 1));
-      if (left?.range.kind === 'ListItem' && left.parent === after.parent &&
-          left.range.to < after.range.from) {
-        const first = next.doc.lineAt(left.range.to).number + 1;
-        const last = newLine.number - 1;
-        const side = structuralSeparatorSide(left.range.kind, after.range.kind, false,
-          next.sliceDoc(after.range.from, after.range.to), true);
-        if (first <= last && side === 'after') {
-          const blanks = Array.from({ length: last - first + 1 }, (_, i) => next.doc.line(first + i));
-          const edge = blanks[0]!;
-          const newGaps = nestedStructuralSeparators(next);
-          const edgeBefore = old.doc.line(first);
-          if (blanks.every(line => !line.text.trim()) &&
-              newGaps?.has(edge.from) && !isStructuralSeparatorAt(old, edgeBefore.from) &&
-              edge.text === edgeBefore.text) {
-            const gap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, edge.from, newLine.from);
-            const repair = next.changes(gap.changes);
-            const checked = next.update({ changes: repair, filter: false }).state;
-            if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
-            const scopes = sourceBlockScopes(next), finalScopes = sourceBlockScopes(checked);
-            const final = sourceBoundaryRoles(checked), finalGaps = nestedStructuralSeparators(checked);
-            const oldBlankFrom = repair.mapPos(edge.from, 1);
-            const oldBlank = sourceScopeAt(checked, oldBlankFrom);
-            const reserved = finalGaps?.get(repair.mapPos(edge.from, -1));
-            if (!scopes || !finalScopes || !final || !finalGaps ||
-                final.raw.length !== proposed.raw.length ||
-                finalScopes.length !== scopes.length + 1 || finalGaps.size !== newGaps.size ||
-                !reserved || reserved.from !== reserved.to ||
-                oldBlank?.range.kind !== 'BlankLine' || oldBlank.range.from !== oldBlankFrom ||
-                checked.sliceDoc(oldBlank.range.from, oldBlank.range.to) !== edge.text ||
-                oldBlank.parent?.range.from !== repair.mapPos(after.parent!.range.from, 1) ||
-                !preservesProtectedTextJoins(old, checked, changes.compose(repair))) return null;
-            const startOf = (unit: SemanticBlockRange) => repair.mapPos(unit.from, 1);
-            const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
-              actual?.kind === unit.kind && actual.from === startOf(unit) &&
-              actual.to === repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
-            // Only a newline was added. Every provisional scope and
-            // parent relation must survive, plus the old editable gap.
-            const byStart = new Map(finalScopes.map(scope => [scope.range.from, scope]));
-            if (scopes.some(scope => {
-              const actual = byStart.get(startOf(scope.range));
-              return !same(scope.range, actual?.range) ||
-                (actual?.parent?.range.from ?? null) !== (scope.parent ? startOf(scope.parent.range) : null);
-            }) || proposed.raw.some((unit, i) => !same(unit, final.raw[i]) ||
-              proposed.structural.has(unit) !== final.structural.has(final.raw[i]!) ||
-              (proposed.terminal === unit) !== (final.terminal === final.raw[i])) ||
-              [...newGaps.values()].some(unit => unit.from !== edge.from &&
-                !same(unit, finalGaps.get(startOf(unit))))) return null;
-            return repair;
-          }
-        }
-      }
-    }
-  }
-
-  if (original.kind === 'Paragraph' && original.from === oldLine.from && original.to === oldLine.to &&
-      result.kind === 'ListItem' && !oldPrefix && newPrefix) {
-    const index = previous.raw.indexOf(original), first = blankRunStart(previous.raw, index);
-    const left = previous.raw[first - 1], blanks = previous.raw.slice(first, index);
-    const reserved = blanks.find(blank => previous.structural.has(blank));
-    if (left?.kind !== 'ListItem' || !reserved) return undefined;
-    if (result.from !== changes.mapPos(left.from, 1) || result.to !== newLine.to) return null;
-    const mapped = blanks.map(blank => ({ from: changes.mapPos(blank.from, -1),
-      to: changes.mapPos(blank.to, -1), original: blank }));
-    const removed = mapped.find(blank => blank.original === reserved)!;
-    const gap = planStructuralGapEdit(mapped, new Set([removed]), null, mapped[0]!.from, newLine.from);
-    const repair = next.changes(gap.changes);
-    const checked = next.update({ changes: repair, filter: false }).state;
-    if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
-    const final = sourceBoundaryRoles(checked), composed = changes.compose(repair);
-    if (!final || !preservesProtectedTextJoins(old, checked, composed)) return null;
-    const joined = mappedUnit(checked, composed, left);
-    if (joined?.kind !== 'ListItem' || joined.from !== composed.mapPos(left.from, 1) ||
-        joined.to !== composed.mapPos(original.to, -1) ||
-        checked.sliceDoc(joined.from, joined.to) !== next.sliceDoc(result.from, removed.from) +
-          next.sliceDoc(removed.to + 1, result.to)) return null;
-    const accounted = new Set<SemanticBlockRange>([joined]);
-    for (const unit of previous.raw) {
-      if (unit === left || unit === original || blanks.includes(unit)) continue;
-      const actual = exact(old, checked, composed, unit);
-      if (!actual || final.structural.has(actual) !== previous.structural.has(unit)) return null;
-      accounted.add(actual);
-    }
-    return accounted.size === final.raw.length ? repair : null;
-  }
-
-  // Dedenting the final genuine continuation may release preceding lazy
-  // prose. Reserve its actual exit, preserving every original internal
-  // blank as source rather than silently hiding one of them.
-  if (original.kind !== 'ListItem' || original.to !== oldLine.to || result.kind !== 'Paragraph' ||
-      !oldPrefix || newPrefix) return undefined;
-  const oldTree = ensureSyntaxTree(old, old.doc.length, 100);
-  if (!oldTree) return null;
-  let item: import('@lezer/common').SyntaxNode | null = oldTree.resolveInner(oldLine.from + oldPrefix.length, 1);
-  while (item && !(item.name === 'ListItem' && old.doc.lineAt(item.from).from === original.from)) item = item.parent;
-  if (!item || !lineOwnsListIndent(old, item, oldLine)) return undefined;
-  const left = proposed.raw[blockIndexAt(proposed.raw, changes.mapPos(original.from, 1))];
-  if (left?.kind !== 'ListItem' || left.to >= newLine.from) return undefined;
-  const tail = proposed.raw.slice(proposed.raw.indexOf(left) + 1, proposed.raw.indexOf(result) + 1);
-  const firstProse = tail.find(unit => unit.kind !== 'BlankLine');
-  if (!firstProse || tail.some(unit => unit.kind !== 'BlankLine' && unit.kind !== 'Paragraph') ||
-      structuralSeparatorSide('ListItem', 'Paragraph', false, next.sliceDoc(firstProse.from, firstProse.to)) !== 'after') return undefined;
-  for (let n = old.doc.lineAt(changes.invertedDesc.mapPos(firstProse.from, 1)).number; n < oldLine.number; n++) {
-    const line = old.doc.line(n);
-    if (line.text.trim() && lineOwnsListIndent(old, item, line)) return null;
-  }
-  const gap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'after', left.to + 1, firstProse.from);
-  const repair = next.changes(gap.changes);
-  const checked = next.update({ changes: repair, filter: false }).state;
-  const parsed = ensureSyntaxTree(checked, checked.doc.length, 100);
-  const final = parsed && sourceBoundaryRoles(checked), composed = changes.compose(repair);
-  if (!parsed || !final || !preservesProtectedTextJoins(old, checked, composed)) return null;
-  const insertedGap = final.raw[blockIndexAt(final.raw, repair.mapPos(left.to + 1, -1))];
-  if (!insertedGap || !final.structural.has(insertedGap)) return null;
-  const accounted = new Set<SemanticBlockRange>([insertedGap]);
-  for (const unit of proposed.raw) {
-    const actual = exact(next, checked, repair, unit);
-    if (!actual || final.structural.has(actual) !== (proposed.structural.has(unit) && !tail.includes(unit))) return null;
-    accounted.add(actual);
-  }
-  return accounted.size === final.raw.length ? repair : null;
 }
 
 /** Reconcile the directional gaps of a root type transition. The old
@@ -1337,10 +1184,6 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
   if (!ensureSyntaxTree(old, old.doc.length, 100) || !ensureSyntaxTree(next, next.doc.length, 100)) return undefined;
   const previous = sourceBoundaryRoles(old), proposed = sourceBoundaryRoles(next);
   if (!previous || !proposed) return undefined;
-  if (indentationChanged) {
-    const listRepair = planListProseIndentTransition(old, changes, next, previous, proposed);
-    if (listRepair !== undefined) return listRepair;
-  }
   // Multiline replacements within a single old canonical unit may also
   // change its kind. An edit spanning unit boundaries belongs to the
   // existing insertion/sequence owner; do not infer a transition there.

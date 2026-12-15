@@ -303,6 +303,9 @@ describe('document block ownership layering', () => {
     const normalization = code('./structuralNormalization.ts');
     expect(normalization).not.toContain('planListProseExits');
     expect(code('./blockInsertionBoundaries.ts')).not.toContain('planListProseExits');
+    expect(code('./blockInsertionBoundaries.ts')).not.toContain('planListProseIndentTransition');
+    expect(code('./structuralBlockPolicy.ts')).not.toMatch(/afterTo|afterTargetSource/);
+    expect(code('./sourceBlockPartition.ts')).not.toMatch(/afterTo|afterTargetSource/);
     expect(policy).toContain("rootPrefix?: 'block' | 'outer-pipe'");
     expect(normalization).toContain('blockDefinition(unit.kind)?.rootPrefix');
     expect(normalization).toContain('planAffectedRootPrefixes(afterMedia, changed.compose(isolated))');

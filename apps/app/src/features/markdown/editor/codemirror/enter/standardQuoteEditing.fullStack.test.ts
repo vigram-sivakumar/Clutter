@@ -629,6 +629,10 @@ describe('editable quote separation through the real root keymap', () => {
     ['# First\n|Second', '# First|Second', backspace],
     ['- First|\n\nSecond', '- First|Second', del],
     ['- First\n\n|Second', '- First|Second', backspace],
+    ['- First\n|Second', '- First|Second', backspace],
+    ['- \n|Second', '- |Second', backspace],
+    ['- |\nSecond', '- |Second', del],
+    ['- \n\n|Second', '- |Second', backspace],
     ['1. First|\n\nSecond', '1. First|Second', del],
     ['- [ ] First|\n\nSecond', '- [ ] First|Second', del],
     ['- [x] First\n\n|Second', '- [x] First|Second', backspace],
@@ -657,11 +661,24 @@ describe('editable quote separation through the real root keymap', () => {
   ] as const)('joins a compatible simple marked block through the same boundary command: %s', (before, after, command) => {
     const view = mount(before);
     view.focus();
+    const editableGap = /^(?:[-+*] |\d+\. )/.test(before) && before.includes('\n\n');
+    const compact = editableGap ? before.replace('\n\n', '\n') : before;
+    if (editableGap) {
+      command(view);
+      expect(show(view)).toBe(compact);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    }
     command(view);
     expect(show(view)).toBe(after);
-    expect(undoDepth(view.state)).toBe(1);
+    expect(undoDepth(view.state)).toBe(editableGap ? 2 : 1);
     expect(undo(view)).toBe(true);
-    expect(show(view)).toBe(before);
+    expect(show(view)).toBe(compact);
+    if (editableGap) {
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(compact);
+    }
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(after);
   });
@@ -724,7 +741,7 @@ describe('editable quote separation through the real root keymap', () => {
     '# First #|\nSecond',
     'First\n---|\nSecond',
     'First|\nSecond\n===',
-    '- Parent\n    - Child|\n\nSecond',
+    '- Parent\n    - Child|\nSecond',
     'First|\n- Parent\n    - Child',
     'First|\n- [x] Task',
     'First|\n- [ ] Task @2026-12-15',
@@ -732,11 +749,11 @@ describe('editable quote separation through the real root keymap', () => {
     '- [ ] First|\n- [x] Second',
     '- [x] First|\n- [ ] Second',
     '- [x] First|\n- [x] Second @completed:2026-12-14',
-    '- [ ] First|\n\nSecond @2026-12-15',
-    '- [ ] First|\n\nSecond @due:2026-12-15',
-    '- [x] First @completed:old @completed:new|\n\nSecond',
-    '- [x] First @completed:2026-12-14|\n\nSecond',
-    '- [ ] First @due:2026-12-15|\n\nSecond',
+    '- [ ] First|\nSecond @2026-12-15',
+    '- [ ] First|\nSecond @due:2026-12-15',
+    '- [x] First @completed:old @completed:new|\nSecond',
+    '- [x] First @completed:2026-12-14|\nSecond',
+    '- [ ] First @due:2026-12-15|\nSecond',
   ])('refuses incompatible marker or task metadata joins: %s', before => {
     const view = mount(before);
     view.focus();
@@ -745,7 +762,7 @@ describe('editable quote separation through the real root keymap', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it.each(['> First', '- First'])('removes an extra editable blank before joining on forward Delete: %s', first => {
+  it.each(['> First'])('removes an extra editable blank before joining on forward Delete: %s', first => {
     const view = mount(first + '|\n\n\nSecond');
     view.focus();
     del(view);
@@ -757,6 +774,20 @@ describe('editable quote separation through the real root keymap', () => {
     expect(show(view)).toBe(first + '|\n\nSecond');
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(first + '|\n\n\nSecond');
+  });
+
+  it('removes both ordinary list blanks before merging, without hidden spacing', () => {
+    const view = mount('- First|\n\n\nSecond');
+    view.focus();
+    del(view);
+    expect(show(view)).toBe('- First|\n\nSecond');
+    del(view);
+    expect(show(view)).toBe('- First|\nSecond');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    del(view);
+    expect(show(view)).toBe('- First|Second');
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('- First|\nSecond');
   });
 
   it.each([
@@ -1231,7 +1262,7 @@ describe('indentation source integrity through the real editor', () => {
     const quotes = ['> Quote block line 1', '> Line 2', '> Line 3'];
     const original = prefix + '\n    ' + paragraph + '\n    ' + child + '\n' +
       quotes.map(line => '        ' + line).join('\n') + '\n---';
-    const expected = prefix + '\n\n' + paragraph + '\n' + child + '\n' +
+    const expected = prefix + '\n' + paragraph + '\n' + child + '\n' +
       quotes.map(line => '    ' + line).join('\n') + '\n---';
     const view = mount(original.replace(paragraph, paragraph + '|'));
     view.focus();
@@ -1255,7 +1286,7 @@ describe('indentation source integrity through the real editor', () => {
     expect(childScope?.parent).toBe(null);
     expect(quoteScope?.range.kind).toBe('Blockquote');
     expect(quoteScope?.parent).toBe(childScope);
-    expect(isStructuralSeparatorAt(view.state, textAt - 1)).toBe(true);
+    expect(isStructuralSeparatorAt(view.state, textAt)).toBe(false);
     if (semantic) {
       expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([paragraph]);
     } else expect(view.state.selection.main.head).toBe(textAt + paragraph.length);
@@ -1270,14 +1301,14 @@ describe('indentation source integrity through the real editor', () => {
     if (semantic) key(view, 'Escape', 27);
     view.dispatch({ selection: EditorSelection.cursor(quoteAt + quotes[0]!.length) });
     key(view, 'Tab', 9, true);
-    expect(view.state.doc.toString()).toBe(prefix + '\n\n' + paragraph + '\n' + child + '\n' +
+    expect(view.state.doc.toString()).toBe(prefix + '\n' + paragraph + '\n' + child + '\n' +
       quotes.join('\n') + '\n\n---');
     expect(sourceScopeAt(view.state, view.state.doc.toString().indexOf(quotes[0]!))?.parent).toBe(null);
   });
 
   it('carries following siblings without shifting earlier or outside items', () => {
     const before = '- Parent\n    Earlier\n    Exit|\n    - Child\n        > Quote\n- Outside';
-    const expected = '- Parent\n    Earlier\n\nExit|\n- Child\n    > Quote\n- Outside';
+    const expected = '- Parent\n    Earlier\nExit|\n- Child\n    > Quote\n- Outside';
     const view = mount(before);
     view.focus();
     key(view, 'Tab', 9, true);
@@ -1286,7 +1317,7 @@ describe('indentation source integrity through the real editor', () => {
 
   it('dedents a final genuine continuation and releases only the ambiguous lazy tail', () => {
     const original = '- Parent\n    Owned\nLazy prose\n    Last';
-    const expected = '- Parent\n    Owned\n\nLazy prose\nLast';
+    const expected = '- Parent\n    Owned\nLazy prose\nLast';
     const view = mount(original + '|');
     const units = () => semanticBlocks(view.state)?.filter(unit => unit.kind !== 'BlankLine').map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
     view.focus();
@@ -1296,7 +1327,7 @@ describe('indentation source integrity through the real editor', () => {
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(view.contentDOM.querySelectorAll('.cm-indented-code-line')).toHaveLength(0);
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
@@ -1305,11 +1336,11 @@ describe('indentation source integrity through the real editor', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
-    // The real exit now makes the inverse Tab ordinary root prose
-    // indentation, rather than absorption into the preceding list.
+    // Compact source preserves the existing Clutter logical exit.
+    // The former lazy text must not be silently reabsorbed on Tab.
     key(view, 'Tab', 9);
-    expect(view.state.doc.toString()).toBe(expected.replace('\nLast', '\n    Last'));
-    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', '    Last']]);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
   });
 
   it('allows directly adjacent caret nesting and dedent without leaving stale list ownership', () => {
@@ -1321,14 +1352,14 @@ describe('indentation source integrity through the real editor', () => {
     expect(view.state.doc.toString()).toBe('- Parent\n    Last');
     expect(units()).toEqual([['ListItem', '- Parent\n    Last']]);
     key(view, 'Tab', 9, true);
-    expect(view.state.doc.toString()).toBe('- Parent\n\nLast');
+    expect(view.state.doc.toString()).toBe('- Parent\nLast');
     expect(units()).toEqual([['ListItem', '- Parent'], ['Paragraph', 'Last']]);
     expect(view.contentDOM.querySelectorAll('.cm-list-line')).toHaveLength(1);
     key(view, 'Tab', 9);
     expect(view.state.doc.toString()).toBe('- Parent\n    Last');
     expect(units()).toEqual([['ListItem', '- Parent\n    Last']]);
     key(view, 'Tab', 9, true);
-    expect(view.state.doc.toString()).toBe('- Parent\n\nLast');
+    expect(view.state.doc.toString()).toBe('- Parent\nLast');
   });
 
   it('indents a selected independent paragraph without adding its unselected list parent to the selection', () => {

@@ -97,7 +97,7 @@ describe('directional structural separator requirements', () => {
 
   it.each(neighbours)('preserves existing separator requirements for %s', kind => {
     const after = kind === 'Table' || kind === 'Blockquote';
-    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule' || kind === 'ListItem');
+    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
     expect(structuralSeparatorSide(kind, undefined, true)).toBe(
@@ -544,12 +544,12 @@ describe('newly reserved code writing line', () => {
 });
 
 describe('contextual list exits', () => {
-  it('reserves only the list-exit gap, not a gap between list siblings or an indented continuation', () => {
-    expect(structuralSeparatorSide('ListItem', 'Paragraph', false, 'Outside')).toBe('after');
+  it('keeps all list-prose and list-sibling blank lines editable', () => {
+    expect(structuralSeparatorSide('ListItem', 'Paragraph', false, 'Outside')).toBeNull();
     expect(structuralSeparatorSide('ListItem', 'Paragraph', false, '    Inside')).toBeNull();
     expect(structuralSeparatorSide('ListItem', 'ListItem', false, '- Sibling')).toBeNull();
     expect(structuralSeparatorSide('ListItem', undefined, true)).toBeNull();
-    expect(structuralLines(parsed('- Parent\n\n\nOutside\n    Child'))).toEqual([2]);
+    expect(structuralLines(parsed('- Parent\n\n\nOutside\n    Child'))).toEqual([]);
   });
 
   it('preserves the screenshot-shaped ambiguous prefix without inferring a new list exit', () => {
