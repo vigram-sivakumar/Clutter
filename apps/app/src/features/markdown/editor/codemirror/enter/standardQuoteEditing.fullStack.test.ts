@@ -1692,6 +1692,64 @@ describe('whole multiline quote indentation through the real editor', () => {
   });
 });
 
+// The direct-parent quote matrix above does not exercise a quote
+// leaving a nested item while remaining in the outer list. Use one
+// common ownership/selection/history expectation across list families.
+describe('nested structural exit matrix through the real editor', () => {
+  const prefix = '# Heading\nThis is a paragraph below the heading 1.\n1. Number one\n2. Number 2\n- Buller list created here\n- Second bullet list item\n    This is another paragraph line';
+  const quote = ['> Quote block line 1', '> Line 2', '> Line 3'];
+  const children = ['- Child', '1. Child', '- [ ] Child', '- [x] Child', '🧅 Emoji list item created using Onion'];
+  const cases = children.flatMap(child => [0, 1, 2, 3].map(mode => ({ child, mode })));
+  it.each(cases)('dedents an entire quote one container level under $child (target=$mode)', ({ child, mode }) => {
+    const semantic = mode === 3;
+    const index = semantic ? 0 : mode;
+    const base = prefix + '\n    ' + child + '\n';
+    const before = base + quote.map((line, i) => '        ' + line + (i === index ? '|' : '')).join('\n') + '\n---';
+    const expected = base + quote.map((line, i) => '    ' + line + (i === index ? '|' : '')).join('\n') + '\n---';
+    const view = mount(before);
+    view.focus();
+    const quoteStart = view.state.doc.lineAt(base.length).from;
+    const childStart = view.state.doc.lineAt(base.length - 2).from;
+    const outerStart = view.state.doc.line(6).from;
+    const outer = sourceScopeAt(view.state, outerStart);
+    const nested = sourceScopeAt(view.state, childStart);
+    const originalQuote = sourceScopeAt(view.state, quoteStart);
+    expect(outer?.range.kind).toBe('ListItem');
+    expect(nested?.range.kind).toBe('ListItem');
+    expect(nested?.parent).toBe(outer);
+    expect(originalQuote?.range.kind).toBe('Blockquote');
+    expect(originalQuote?.parent).toBe(nested);
+    if (semantic) {
+      expect(applySemanticSelection(view, semanticBlockSpan(view.state, quoteStart, originalQuote!.range.to))).toBe(true);
+    }
+    const originalSelection = view.state.selection, depth = undoDepth(view.state);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(expected.replace('|', ''));
+    if (!semantic) expect(show(view)).toBe(expected);
+    const moved = sourceScopeAt(view.state, quoteStart);
+    const retainedChild = sourceScopeAt(view.state, childStart);
+    const retainedOuter = sourceScopeAt(view.state, outerStart);
+    expect(moved?.range.kind).toBe('Blockquote');
+    expect(moved?.parent).toBe(retainedOuter);
+    expect(retainedChild?.parent).toBe(retainedOuter);
+    expect(retainedChild!.range.to).toBeLessThan(quoteStart);
+    expect(moved?.range.to).toBe(view.state.doc.line(view.state.doc.lineAt(quoteStart).number + 2).to);
+    if (semantic) {
+      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([
+        quote.map(line => '    ' + line).join('\n'),
+      ]);
+    }
+    const movedSelection = view.state.selection;
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(before.replace('|', ''));
+    expect(view.state.selection.eq(originalSelection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected.replace('|', ''));
+    expect(view.state.selection.eq(movedSelection)).toBe(true);
+  });
+});
+
 describe('already parsed quote dedent boundaries', () => {
   it.each([
     ['  > First\n  > Second|\n\n> Third', '> First\n> Second|\n> Third'],
