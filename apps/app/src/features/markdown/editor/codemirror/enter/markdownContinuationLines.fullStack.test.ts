@@ -14,7 +14,7 @@ import type { EditorView } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
-import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 
 /**
  * Enter and Backspace on list continuation lines, through the editor built the way the app builds it
@@ -323,8 +323,17 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
           expect(right?.to).toBeGreaterThan(view.state.doc.line(2).to);
           const children = [...(right?.getChildren('BulletList') ?? []), ...(right?.getChildren('OrderedList') ?? [])];
           expect(children).toHaveLength(1);
-          expect(view.state.sliceDoc(children[0]!.from, children[0]!.to)).toBe(
-            _kind.includes('ordered') ? '1. Child' : '- Child');
+          // The parser may include residual indentation in a list
+          // container's span. Assert the actual child marker and exact
+          // physical line, rather than assuming the container starts there.
+          const childItems = children[0]!.getChildren('ListItem');
+          expect(childItems).toHaveLength(1);
+          const childMarker = listItemMarker(childItems[0]!);
+          const childLine = view.state.doc.line(3);
+          expect(childMarker?.from).toBe(childLine.from + 4);
+          expect(childMarker?.name).toBe('ListMark');
+          expect(childItems[0]!.to).toBe(childLine.to);
+          expect(childLine.text).toBe(_kind.includes('ordered') ? '    1. Child' : '    - Child');
         }
         expect(undoDepth(view.state)).toBe(1);
         expect(undo(view)).toBe(true);

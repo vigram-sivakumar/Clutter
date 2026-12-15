@@ -1,6 +1,7 @@
 import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { listItemContentColumn } from '../list/listLineOwnership';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand, type Transaction } from '@codemirror/state';
@@ -78,13 +79,30 @@ function provesSelectedMarkerSplit(tr: Transaction, changes: readonly RenumberEd
       retained.parent!.to > tr.newDoc.lineAt(retained.from).to) return false;
   // Retain the physical inter-child whitespace and every nested byte.
   if (old.sliceDoc(oldLine.to, item.to) !== tr.state.sliceDoc(newLine.to, sibling.to)) return false;
-  return before.every((child, i) => {
-    const actual = after[i]!;
-    return actual.name === child.name &&
-      actual.from === tr.changes.mapPos(child.from, 1) &&
-      actual.to === tr.changes.mapPos(child.to, -1) &&
-      actual.toString() === child.toString();
-  });
+  // A wider parent marker consumes more of the same physical indent.
+  // The nested list container's start may shift within that whitespace;
+  // its actual item markers and grammar must not move or disappear.
+  const sameChild = (child: SyntaxNode, actual: SyntaxNode): boolean => {
+    if (actual.name !== child.name ||
+        actual.to !== tr.changes.mapPos(child.to, -1) ||
+        actual.toString() !== child.toString()) return false;
+    const mappedFrom = tr.changes.mapPos(child.from, 1);
+    if (actual.from === mappedFrom) return true;
+    if (!isListContainerNode(child.name) ||
+        tr.newDoc.lineAt(actual.from).from !== tr.newDoc.lineAt(mappedFrom).from ||
+        !/^[ \t]*$/.test(tr.state.sliceDoc(Math.min(actual.from, mappedFrom),
+          Math.max(actual.from, mappedFrom)))) return false;
+    const items = child.getChildren('ListItem'), actualItems = actual.getChildren('ListItem');
+    return items.length > 0 && items.length === actualItems.length && items.every((item, i) => {
+      const mark = listItemMarker(item), actualMark = listItemMarker(actualItems[i]!);
+      return !!mark && !!actualMark &&
+        actualMark.name === mark.name &&
+        actualMark.from === tr.changes.mapPos(mark.from, 1) &&
+        actualMark.to === tr.changes.mapPos(mark.to, -1) &&
+        actualItems[i]!.to === tr.changes.mapPos(item.to, -1);
+    });
+  };
+  return before.every((child, i) => sameChild(child, after[i]!));
 }
 
 /** Continue the first visible marker of a parsed same-line chain,

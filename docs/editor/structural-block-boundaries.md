@@ -412,3 +412,7 @@ Owner reports the corrected focused quotation prose test passed at requested bef
 ### Parent marker-line continuation diagnostic — 15 December 2026
 
 The owner-provided quotation log confirmed only the corrected quotation test (befc940b3, 1 passed, 231 filtered, 3.20s). Actual parent selection diagnostic: **4/4 failed**, 121 filtered, 3.75s; Enter consumed without mutation by descendant refusal. Extend existing marker-line split proof to preserve exact mapped parsed child blocks and physical suffix on the fresh sibling, retain original task completion and numbering, reject folds and ambiguous spanning children. Four original assertions unchanged; actual child ownership checks strengthened, and a collapsed completed-parent case covers the same changed proof. Source-reviewed correction, pending execution; no acceptance claim.
+
+### Parent marker-line readback — 15 December 2026
+
+Owner report at requested 31493cb1: 5 failed, 121 filtered, 3.73s. Four produced exact source/caret and parsed sibling ownership, failing only new raw child-container slice assertion (residual indent); undo/redo not yet reached. Ordered width growth still refused. Reconcile test with actual child marker and unchanged physical line; narrow proof to allow list container start movement solely within unchanged indentation, with exact mapped item markers/endpoints and syntax shape. Source hypothesis pending execution; no new policy or relaxed source/history assertions.
