@@ -340,7 +340,7 @@ export function planTextStructuralPaste(state: EditorState, at: RootPastePlan['a
  * Keep those edits disjoint from the last replacement; the root paste
  * writer composes them before normalization/history. A structurally
  * sensitive earlier run not admitted by the local planner is refused.
- * Root projection only until the live hierarchical consumers migrate.
+ * Each earlier removal must prove its own bounded sibling sequence.
  */
 function earlierSemanticPasteRemovals(state: EditorState, selected: readonly SemanticBlockRange[], wholeFolds = false) {
   const edits: { from: number; to: number; insert: string }[] = [];
@@ -390,7 +390,7 @@ function provesRootSemanticPaste(tr: Transaction, selected: readonly SemanticBlo
   // mode. Live callers must still admit exactly that native selection.
   const expectedSelection = wholeFolds ? pastedBlockSelection(tr, 'root', true) : tr.newSelection;
   if (!expectedSelection || !inserted.length) return false;
-  const selection = selectedSemanticBlocks(tr.state, expectedSelection);
+  const selection = selectedSemanticBlocks(tr.state, expectedSelection, 'root');
   if (!selection || selection.length !== inserted.length ||
       !selection.every((unit, index) => unit === inserted[index])) return false;
   return wholeFolds && !inSemanticBlockMode(state)
@@ -416,7 +416,8 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan, wholeFold
     const replacement = planTextStructuralPaste(state, at, insert);
     if (replacement !== undefined) return replacement;
   }
-  const selected = semantic ? selectedSemanticBlocks(state, state.selection, 'root', wholeFolds) : null;
+  const projection = wholeFolds ? 'root' : 'hierarchical';
+  const selected = semantic ? selectedSemanticBlocks(state, state.selection, projection, wholeFolds) : null;
   if (semantic && (!selected?.length || at.from !== state.selection.main.from ||
       at.to !== state.selection.main.to)) return null;
   const earlier = multiple ? earlierSemanticPasteRemovals(state, selected!, wholeFolds) : [];
@@ -465,7 +466,7 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan, wholeFold
   if (!tr.docChanged || !tr.isUserEvent('input.paste') ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.annotation(isolateHistory) !== 'full' ||
-      (semantic && !preservesUnselectedBlocks(tr, 'root', wholeFolds)) ||
+      (semantic && !preservesUnselectedBlocks(tr, projection, wholeFolds)) ||
       (nestedSource && (!tr.newDoc.eq(nestedSource.expectedDoc) ||
         !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(nestedSource.selection))) ||
       (!nestedSource && (multiple || wholeFolds) && !provesRootSemanticPaste(tr, selected!, insert, wholeFolds))) return null;

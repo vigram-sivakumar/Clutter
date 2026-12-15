@@ -123,7 +123,7 @@ export function nextSemanticSelection(
 }
 
 export function allSemanticSelection(state: EditorState): EditorSelection | null {
-  const blocks = logicalSemanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state, 'root');
   if (!blocks?.length) return null;
   return semanticBlockSpan(state, blocks[0]!.from, blocks[blocks.length - 1]!.from);
 }

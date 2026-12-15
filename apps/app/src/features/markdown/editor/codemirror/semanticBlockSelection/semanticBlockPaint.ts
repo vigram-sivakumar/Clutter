@@ -59,7 +59,7 @@ function markers(view: EditorView, projection: SelectionProjection, wholeFolds: 
   return result;
 }
 
-export function semanticBlockPaint(projection: SelectionProjection = 'root', wholeFolds = false): Extension {
+export function semanticBlockPaint(projection: SelectionProjection = 'hierarchical', wholeFolds = false): Extension {
   return [
     EditorView.editorAttributes.compute([semanticBlockMode, 'selection', 'doc'], state => ({
       'data-semantic-block-paint': canPaintSemanticBlocks(state) ? 'semantic' : 'native',

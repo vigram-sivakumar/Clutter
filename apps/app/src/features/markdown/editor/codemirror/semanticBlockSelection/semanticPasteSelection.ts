@@ -45,7 +45,7 @@ export function pasteInsertedRanges(tr: Transaction, protectOwnSource = false) {
  * covered by complete descendants, never by arbitrary parent text.
  * No clipboard decoding, DOM paint or additional selection state. */
 export function pastedBlockSelection(tr: Transaction,
-  projection: SelectionProjection = 'root', wholeFolds = false): EditorSelection | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false): EditorSelection | null {
   if (!tr.docChanged || !tr.isUserEvent('input.paste')) return null;
   const old = tr.startState, state = tr.state;
   const ranges = pasteInsertedRanges(tr);

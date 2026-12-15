@@ -65,8 +65,7 @@ export function getTaskCheckboxActivation(
     let accepted: boolean;
     if (inSemanticBlockMode(state)) {
       // Use the innermost admitted item containing the actual marker.
-      // The current root projection still returns its root owner;
-      // independently admitted children must not widen to that parent.
+      // Independently admitted children must not widen to the parent.
       const owner = logicalSemanticBlocks(state)?.filter(unit => unit.kind === 'ListItem' &&
         live.from >= unit.from && live.to <= unit.to).at(-1);
       if (!owner) return;

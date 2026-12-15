@@ -75,7 +75,7 @@ describe('semantic blank-line paste provenance', () => {
   });
 });
 
-describe('hierarchical paste provenance (before live selection activation)', () => {
+describe('hierarchical paste provenance', () => {
   function replaceChild(doc: string, insert: string, line = 2) {
     const initial = EditorState.create({ doc, extensions: [markdownLanguageExtension(), semanticBlockMode] });
     expect(ensureSyntaxTree(initial, initial.doc.length, 1000)).not.toBeNull();
@@ -91,8 +91,8 @@ describe('hierarchical paste provenance (before live selection activation)', () 
     const { tr } = replaceChild('- Parent\n    - Old\n    - Sibling\n- Outside',
       '    - First\n        - Grandchild\n    - Second');
     expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(true);
-    expect(pastedBlockSelection(tr)).toBeNull();
-    const selection = pastedBlockSelection(tr, 'hierarchical');
+    expect(pastedBlockSelection(tr, 'root')).toBeNull();
+    const selection = pastedBlockSelection(tr);
     expect(selection).not.toBeNull();
     expect(selection && selectedSemanticBlocks(tr.state, selection, 'hierarchical')?.map(unit =>
       tr.state.sliceDoc(unit.from, unit.to))).toEqual(['    - First\n        - Grandchild', '    - Second']);

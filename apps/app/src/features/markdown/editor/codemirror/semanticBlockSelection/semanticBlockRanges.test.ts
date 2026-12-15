@@ -374,8 +374,8 @@ describe('derived source scopes and native range admission', () => {
     expect(completeSourceMembers(state, units, a!.from, e!.to)).toEqual([a, e]);
     expect(completeSourceMembers(state, units, a!.from, b!.to)).toBeNull();
     expect(completeSourceMembers(state, units, b!.from + 1, b!.to)).toBeNull();
-    // The live selection lane is still deliberately root-only.
-    expect(selectedSemanticBlocks(state, child)).toBeNull();
+    expect(selectedSemanticBlocks(state, child, 'root')).toBeNull();
+    expect(selectedSemanticBlocks(state, child)).toEqual([b]);
     expect(selectedSemanticBlocks(state, EditorSelection.single(a!.from, a!.to))).toEqual([a]);
   });
 
@@ -449,8 +449,10 @@ describe('shared source admission for nested non-list blocks', () => {
     expect(state.sliceDoc(child.range.from, child.range.to)).toBe(body);
     expect(completeSourceMembers(state, scopes.map(scope => scope.range),
       child.range.from, child.range.to)).toEqual([child.range]);
-    // Source capability does not grant live nested mutation or widget admission.
-    expect(selectedSemanticBlocks(state, EditorSelection.single(child.range.from, child.range.to))).toBeNull();
+    // Live selection admits the exact child without granting its parent.
+    const selection = EditorSelection.single(child.range.from, child.range.to);
+    expect(selectedSemanticBlocks(state, selection, 'root')).toBeNull();
+    expect(selectedSemanticBlocks(state, selection)).toEqual([child.range]);
   });
 });
 
@@ -467,7 +469,8 @@ describe('one native range builder for root and hierarchical source membership',
     expect(selectedText(state, selection)).toEqual([state.sliceDoc(a!.from, a!.to), '- E']);
     expect(selection.mainIndex).toBe(0);
     expect(selectionForBlocks(state, [b!, c!], c!, 'hierarchical')?.main.to).toBe(b!.to);
-    expect(selectedSemanticBlocks(state, EditorSelection.single(b!.from, b!.to))).toBeNull();
+    expect(selectedSemanticBlocks(state, EditorSelection.single(b!.from, b!.to), 'root')).toBeNull();
+    expect(selectedSemanticBlocks(state, EditorSelection.single(b!.from, b!.to))).toEqual([b]);
   });
 
   it('selects only an independent child, or an interval of sibling scopes', () => {

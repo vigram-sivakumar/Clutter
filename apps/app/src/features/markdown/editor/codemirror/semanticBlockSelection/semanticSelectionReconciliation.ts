@@ -69,7 +69,7 @@ interface Survivor {
  * Preserve range direction; if old ranges become adjacent after sync,
  * the run containing the surviving main head takes precedence. */
 export function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
-  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'root', wholeFolds = false): EditorSelection | null {
+  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'hierarchical', wholeFolds = false): EditorSelection | null {
   const previous = tr.startState.selection;
   const survivors: Survivor[] = [];
   const used = new Set<SemanticBlockRange>();

@@ -30,7 +30,7 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
   if (!previous || !proposed ||
       (!previous.raw.some(unit => requiresStructuralSeparator(unit.kind)) && !proposed.raw.some(unit => requiresStructuralSeparator(unit.kind)))) return undefined;
   const selected = new Set(replacing ? selectedSemanticBlocks(old) ?? [] : []);
-  const replacingBoundaryOwner = [...selected].some(unit => requiresStructuralSeparator(unit.kind));
+  const replacingBoundaryOwner = previous.raw.some(unit => selected.has(unit) && requiresStructuralSeparator(unit.kind));
   const byStart = new Map(proposed.raw.map(unit => [unit.from, unit]));
   const removed = new Set<SemanticBlockRange>();
   const retained = new Set<SemanticBlockRange>();

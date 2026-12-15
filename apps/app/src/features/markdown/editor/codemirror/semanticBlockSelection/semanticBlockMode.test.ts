@@ -550,7 +550,8 @@ describe('indentation source-scope selection handoff', () => {
     expect(mapped).not.toBeNull();
     expect(selectedSemanticBlocks(next, mapped, 'hierarchical')?.map(unit => next.sliceDoc(unit.from, unit.to)))
       .toEqual(['    - Child']);
-    expect(selectionAfterIndentation(old, next, changes, selection)).toBeNull();
+    expect(selectionAfterIndentation(old, next, changes, selection, 'root')).toBeNull();
+    expect(selectionAfterIndentation(old, next, changes, selection)?.eq(mapped)).toBe(true);
     const reverse = next.changes({ from: next.doc.line(2).from, to: next.doc.line(2).from + 4 });
     expect(selectionAfterIndentation(next, old, reverse, mapped, 'hierarchical')?.eq(selection)).toBe(true);
   });
@@ -569,26 +570,25 @@ describe('shared hierarchy selection history and reconciliation proof', () => {
     return semanticBlockSpan(state, state.doc.line(first).from, state.doc.line(last).from, 'hierarchical')!;
   }
 
-  it('records exact nested membership through the existing history proof without opening live admission', () => {
+  it('admits exact nested membership through the existing live history proof', () => {
     const state = parsed('- Parent\n    - First\n        - Child\n    - Last\n- Outside');
     const selection = nestedSelection(state, 4, 2);
     const proof = semanticHistoryProof(state, selection, 'hierarchical');
     expect(proof?.map(member => member.source)).toEqual(['    - First\n        - Child', '    - Last']);
     expect(matchesSemanticHistoryProof(state, selection, proof, 'hierarchical')).toBe(true);
-    expect(semanticHistoryProof(state, selection)).toBeUndefined();
+    expect(semanticHistoryProof(state, selection, 'root')).toBeUndefined();
+    expect(semanticHistoryProof(state, selection)).toEqual(proof);
     const changed = parsed(state.doc.toString().replace('Child', 'Other'));
     expect(matchesSemanticHistoryProof(changed, selection, proof, 'hierarchical')).toBe(false);
     const replay = state.update({ selection, userEvent: 'undo', filter: false,
       effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof }) });
-    // The live root-only gate must not interpret a nested proof as an
-    // ordinary root replay before all dependent commands have migrated.
-    expect(semanticReplayIntent(replay).kind).toBe('invalid');
-    expect(inSemanticBlockMode(replay.state)).toBe(false);
-    // The same replay classifier and reducer are ready for the exact
-    // hierarchical projection; no alternate effect or history owner.
-    expect(semanticReplayIntent(replay, 'hierarchical')).toEqual({ kind: 'semantic', selection });
-    expect(resolveSelectionLifecycle(false, replay, 'hierarchical')).toBe(true);
-    expect(resolveSelectionLifecycle(false, replay)).toBe(false);
+    // Root sequence membership must not claim a child, but the live
+    // mode and native history now share the exact hierarchy proof.
+    expect(semanticReplayIntent(replay, 'root').kind).toBe('invalid');
+    expect(resolveSelectionLifecycle(false, replay, 'root')).toBe(false);
+    expect(semanticReplayIntent(replay)).toEqual({ kind: 'semantic', selection });
+    expect(resolveSelectionLifecycle(false, replay)).toBe(true);
+    expect(inSemanticBlockMode(replay.state)).toBe(true);
   });
 
   it('requires the exact enclosing marker chain even when selected child bytes and coordinates match', () => {
@@ -618,7 +618,7 @@ describe('shared hierarchy selection history and reconciliation proof', () => {
     const selection = nestedSelection(state, 2);
     const entry = state.update({ selection, effects: setSemanticBlockMode.of(true), filter: false });
     expect(resolveSelectionLifecycle(false, entry, 'hierarchical')).toBe(true);
-    expect(inSemanticBlockMode(entry.state)).toBe(false);
+    expect(inSemanticBlockMode(entry.state)).toBe(true);
     expect(resolveSelectionLifecycle(true, entry.state.update({ selection }), 'hierarchical')).toBe(true);
     const partial = state.update({ selection: { anchor: selection.main.from + 1, head: selection.main.to },
       effects: setSemanticBlockMode.of(true), filter: false });
@@ -758,7 +758,8 @@ describe('shared in-place mutation proof across actual source ownership', () => 
     expect(selectedSemanticBlocks(tr.state, selection!, 'hierarchical')?.map(unit =>
       tr.state.sliceDoc(unit.from, unit.to))).toEqual(['    - Child edited\n        - Grandchild']);
     expect(tr.newDoc.toString()).toBe('- Parent\n    - Child edited\n        - Grandchild\n    - Sibling\n- Outside');
-    expect(selectionAfterOwnedBlockMutation(tr)).toBeNull(); // root live gate unchanged
+    expect(selectionAfterOwnedBlockMutation(tr, 'root')).toBeNull();
+    expect(selectionAfterOwnedBlockMutation(tr)?.eq(selection!)).toBe(true);
   });
 
   it('retains a child selection when a separately admitted parent or sibling changes', () => {

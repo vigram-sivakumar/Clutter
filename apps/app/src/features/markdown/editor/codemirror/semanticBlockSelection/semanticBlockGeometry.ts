@@ -68,7 +68,7 @@ export function semanticSurfaceBounds(view: EditorView, surface: SemanticSurface
  * existing complete paint; only an actual fold spanning several sibling
  * members coalesces their measured surfaces. No selection expansion. */
 export function semanticPaintSurfaces(state: EditorState,
-  projection: SelectionProjection = 'root', wholeFolds = false): readonly SemanticSurface[] {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticSurface[] {
   const selected = selectedSemanticBlocks(state, state.selection, projection, wholeFolds);
   if (!selected) return [];
   if (!wholeFolds) return selected.map(unit => ({ first: unit, last: unit }));
@@ -95,20 +95,20 @@ export function semanticPaintSurfaces(state: EditorState,
  * descendant. Hitting any such line selects its entire subtree; hitting
  * only a descendant must not also hit the parent. Source ownership stays
  * with the existing mounted grammar projection, not a geometry tree.
- * The live root projection is retained until all hierarchy consumers
- * migrate. In that projection preserve the established full-block hit.
+ * Root-specific callers retain the full-block hit; live selection uses
+ * the physical hierarchy projection.
  */
 export function semanticHitTargets(view: EditorView, low: number, high: number,
-  projection: SelectionProjection = 'root', wholeFolds = false): readonly SemanticBlockRange[] | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticBlockRange[] | null {
   const state = view.state;
   const first = view.lineBlockAtHeight(low), last = view.lineBlockAtHeight(high);
   const intersects = (unit: SemanticBlockRange) => {
     const bounds = semanticBlockBounds(view, unit);
     return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
   };
-  // Preserve the established hot path until the whole-fold migration is live.
+  // Retain the explicit root-only proof without changing live hierarchy.
   if (projection === 'root' && !wholeFolds) {
-    const blocks = logicalSemanticBlocks(state);
+    const blocks = logicalSemanticBlocks(state, 'root');
     if (!blocks?.length) return null;
     return blocks.filter(unit => unit.to >= first.from && unit.from <= last.to && intersects(unit));
   }
@@ -129,7 +129,7 @@ export function semanticHitTargets(view: EditorView, low: number, high: number,
   const concealed = (unit: SemanticBlockRange) => folds.some(surface =>
     surface.first.from <= unit.from && unit.to <= surface.last.to);
   if (projection === 'root') {
-    const blocks = logicalSemanticBlocks(state);
+    const blocks = logicalSemanticBlocks(state, 'root');
     if (!blocks?.length) return null;
     for (const surface of folds) if (hitsFold(surface)) add(surface.first);
     for (const unit of blocks) {

@@ -5,15 +5,13 @@ import { isRestorableFold, type FoldRange } from '../fold/foldSemantics';
 import { blockIndexAt, completeSourceMembers, isAtomicSourceBlockKind, sourceBlockScopes,
   sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
-// Native live selection still admits root units until all mutation and
-// lifecycle consumers have migrated. The explicit hierarchical argument
-// exercises the same range proof over the derived source scopes, not a
-// separate editor, selection field or preference. Remove this migration
-// boundary when the complete hierarchical route is admitted.
+// Live selection uses the canonical laminar scope projection. Root
+// sequence reconstruction can still explicitly ask for root members;
+// it is a source-operation boundary, not a separate selection mode.
 export type SelectionProjection = 'root' | 'hierarchical';
 
 export function logicalSemanticBlocks(state: EditorState,
-  projection: SelectionProjection = 'root'): readonly SemanticBlockRange[] | null {
+  projection: SelectionProjection = 'hierarchical'): readonly SemanticBlockRange[] | null {
   return projection === 'root' ? sourceBoundaryRoles(state)?.selectable ?? null
     : sourceBlockScopes(state)?.map(scope => scope.range) ?? null;
 }
@@ -111,7 +109,7 @@ function outermostFoldGroup(groups: readonly (readonly SemanticBlockRange[])[],
  */
 export function semanticBlockSpan(
   state: EditorState, anchor: number, head: number,
-  projection: SelectionProjection = 'root', wholeFolds = false,
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false,
 ): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
@@ -132,7 +130,7 @@ export function semanticBlockSpan(
  * parent when there is none); down passes the entire subtree.
  * The root projection retains its existing flat traversal. */
 export function planSemanticNavigation(state: EditorState, direction: -1 | 1, extend: boolean,
-  projection: SelectionProjection = 'root', wholeFolds = false): EditorSelection | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   const selected = selectedSemanticBlocks(state, state.selection, projection, wholeFolds);
   if (!blocks || !selected?.length) return null;
@@ -187,7 +185,7 @@ export function planSemanticNavigation(state: EditorState, direction: -1 | 1, ex
 
 /** Validate every native range, including non-contiguous selection. */
 export function selectedSemanticBlocks(state: EditorState, selection = state.selection,
-  projection: SelectionProjection = 'root', wholeFolds = false): readonly SemanticBlockRange[] | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticBlockRange[] | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
   const result: SemanticBlockRange[] = [];
@@ -223,7 +221,7 @@ export function contiguousMemberRuns<T>(units: readonly T[], includes: (unit: T)
  */
 export function selectionForBlocks(
   state: EditorState, members: readonly SemanticBlockRange[], head: SemanticBlockRange,
-  projection: SelectionProjection = 'root', wholeFolds = false,
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false,
 ): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks || !members.length) return null;
@@ -313,8 +311,8 @@ export function atomicBlockForSource(state: EditorState, source: { from: number;
 }
 
 /** Translate a widget or insertion producer's exact source ranges to
- * canonical root units. Never widen a nested object to its parent item,
- * or a mixed inline image to its enclosing paragraph. */
+ * canonical independent units. Never widen a nested object to its parent
+ * item or a mixed inline image to its enclosing paragraph. */
 export function selectionForAtomicSources(state: EditorState,
   sources: readonly { from: number; to: number }[]): EditorSelection | null {
   if (!sources.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;

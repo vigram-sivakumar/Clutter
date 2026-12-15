@@ -32,7 +32,7 @@ interface SurfaceHit {
  * properties, whitespace below the last block or a second editor. The
  * anchor is measured in document coordinates so scrolling cannot move it. */
 export function blockSelectionForSweep(view: EditorView, origin: number, current: number,
-  projection: SelectionProjection = 'root', wholeFolds = false) {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = false) {
   const hits = semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current), projection, wholeFolds);
   if (!hits?.length) return null;
   const first = hits[0]!, last = hits[hits.length - 1]!;
@@ -44,8 +44,8 @@ export function blockSelectionForSweep(view: EditorView, origin: number, current
     return selectionForBlocks(view.state, hits, current >= origin ? last : first, projection, wholeFolds);
   }
   return current >= origin
-    ? semanticBlockSpan(view.state, first.from, last.from)
-    : semanticBlockSpan(view.state, last.from, first.from);
+    ? semanticBlockSpan(view.state, first.from, last.from, 'root')
+    : semanticBlockSpan(view.state, last.from, first.from, 'root');
 }
 
 /** An editable source line owns native caret placement and text dragging

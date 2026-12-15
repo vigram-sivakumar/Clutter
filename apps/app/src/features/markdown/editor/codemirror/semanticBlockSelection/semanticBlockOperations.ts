@@ -22,7 +22,7 @@ export type SemanticBlockOperation = 'delete' | 'duplicate';
 /** Native clipboard paste must preserve every unselected unit, including
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
-export function preservesUnselectedBlocks(tr: Transaction, projection: SelectionProjection = 'root',
+export function preservesUnselectedBlocks(tr: Transaction, projection: SelectionProjection = 'hierarchical',
   wholeFolds = false): boolean {
   const previous = sourceBoundaryRoles(tr.startState)?.editable;
   const selected = selectedSemanticBlocks(tr.startState, tr.startState.selection, projection, wholeFolds);
@@ -411,9 +411,8 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
     annotations: boundedSequenceNumberingAnnotations(state, changes) };
 }
 
-/** The existing command lane is the only eventual dispatcher. Until
- * hierarchical selection admission migrates, the root-only gate
- * prevents nested input reaching this final transaction builder. */
+/** The existing command lane dispatches the exact bounded hierarchy
+ * proposal as one native history event. */
 export function planSelectedHierarchyTransaction(state: EditorState, operation: SemanticBlockOperation): Transaction | null {
   if (!inSemanticBlockMode(state) || state.readOnly) return null;
   const plan = planSelectedHierarchyEdit(state, operation);
@@ -686,7 +685,7 @@ export function planSemanticBlockOperation(
   const roots = sourceBoundaryRoles(state)?.selectable;
   if (!roots) return null;
   // The admitted nested route must never fall through to a root-only
-  // planner. The current selection gate still admits root units only.
+  // planner, even when a refused nested proposal includes root members.
   if (selected.some(unit => !roots.includes(unit))) return planSelectedHierarchyTransaction(state, operation);
   const logical = planRootSequenceOperation(state, operation);
   if (logical !== undefined) return logical;

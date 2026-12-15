@@ -52,6 +52,9 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
   }
   if (!semantic && from !== to && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return null;
   const selected = semantic ? selectedSemanticBlocks(state) : null;
+  // The grid writer explicitly creates a root table. Do not silently
+  // flatten a selected child into a root destination.
+  if (semantic && (!selected?.length || selected.some(unit => !semanticBlocks(state)?.includes(unit)))) return null;
   const replacesTable = selected?.length === 1 && selected[0]?.kind === 'Table';
   const table = markdown ?? serializeTable(model);
   if (state.field(semanticBlockMode, false) !== undefined && !ensureSyntaxTree(state, state.doc.length, 100)) return null;

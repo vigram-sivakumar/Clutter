@@ -36,7 +36,7 @@ export function blockOwnsMutationSource(state: EditorState, block: SemanticBlock
 
 /** Undefined: unrelated transaction. Null: refuse unsafe proposal. */
 export function selectionAfterOwnedBlockMutation(tr: Transaction,
-  projection: SelectionProjection = 'root'): EditorSelection | null | undefined {
+  projection: SelectionProjection = 'hierarchical'): EditorSelection | null | undefined {
   const intents = tr.annotation(ownedBlockMutation);
   if (!intents) return undefined;
   if (!intents.length) return null;

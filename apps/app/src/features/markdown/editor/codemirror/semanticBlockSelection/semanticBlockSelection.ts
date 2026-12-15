@@ -81,6 +81,10 @@ function enterText(view: Parameters<Command>[0]): boolean {
   const selected = selectedSemanticBlocks(view.state);
   const selectedDivider = selected?.length === 1 && isDividerNode(selected[0]!.kind);
   if (!view.state.readOnly && selected?.length && (selectedDivider || selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image'))) {
+    // Root insertion has a separate physical-boundary contract. Do not
+    // create an unproved writing line inside an independently selected
+    // nested atom; normal semantic exit is the safe existing owner.
+    if (selected.some(unit => sourceScopeAt(view.state, unit.from)?.parent)) return leaveSemanticBlockMode(view, true);
     // A single divider or all-media selection creates a fresh editable
     // line below the final selected object, even at EOF.
     const end = selected[selected.length - 1]!.to;
@@ -138,7 +142,7 @@ const progressiveSelectAll: Command = view => {
     applySemanticSelection(view, allSemanticSelection(state), 'preserve');
     return true;
   }
-  const fence = ranges.length === 1 && semanticBlocks(state)?.find(block =>
+  const fence = ranges.length === 1 && logicalSemanticBlocks(state)?.find(block =>
     block.kind === 'FencedCode' && main.from >= block.from && main.to <= block.to);
   if (fence) {
     // Locate the real parser node (the canonical unit may also own
@@ -329,11 +333,17 @@ function explicitRangePromotion(state: EditorState, selection: EditorSelection):
     if (!crossesFence && !touched.some(block => renderedAtomic(state, block) ||
       isRenderedDivider(state, block.kind, block.from))) return range;
     promotes = true;
-    const first = touched[0]!, last = touched[touched.length - 1]!;
+    // Resolve endpoints against the actual independent physical owner.
+    // A child-only range must not grow to a containing list merely
+    // because the parent also intersects it. Never drop extra ranges.
+    const first = sourceScopeAt(state, range.from)?.range ?? touched[0]!;
+    const last = sourceScopeAt(state, range.to)?.range ?? touched[touched.length - 1]!;
     const span = range.anchor <= range.head
       ? semanticBlockSpan(state, first.from, last.from)
       : semanticBlockSpan(state, last.from, first.from);
-    return span?.main ?? null;
+    // Structural separators are not independent source targets. Keep
+    // their established promotion semantics but refuse a lost range.
+    return span?.ranges.length === 1 ? span.main : null;
   });
   if (!promotes) return undefined;
   if (ranges.some(range => range === null || range.empty)) return null;

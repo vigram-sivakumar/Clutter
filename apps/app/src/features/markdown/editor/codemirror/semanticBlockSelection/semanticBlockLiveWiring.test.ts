@@ -165,6 +165,50 @@ describe('semantic block selection production wiring', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('One\n\n\nThree');
   });
+  it.each(['delete', 'duplicate'] as const)('uses the live independent child selection for %s and native replay', operation => {
+    const source = '- Parent\n    - Child\n        - Grandchild\n    - Sibling\n- Outside';
+    const view = mount(source);
+    const from = view.state.doc.line(2).from;
+    const members = () => selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to));
+    const child = '    - Child\n        - Grandchild';
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+    expect(members()).toEqual([child]);
+    const selection = view.state.selection;
+    expect(runSemanticBlockOperation(view, operation)).toBe(true);
+    const expected = operation === 'delete' ? '- Parent\n    - Sibling\n- Outside' :
+      '- Parent\n' + child + '\n' + child + '\n    - Sibling\n- Outside';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(view.state)).toBe(operation === 'duplicate');
+    if (operation === 'duplicate') expect(members()).toEqual([child]);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(members()).toEqual([child]);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(view.state)).toBe(operation === 'duplicate');
+  });
+
+  it('preserves the selected list item across live indent, outdent and native history', () => {
+    const source = '- Parent\n- Child\n- Outside';
+    const view = mount(source);
+    const from = view.state.doc.line(2).from;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+    expect(markdownIndentMore(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\n    - Child\n- Outside');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    - Child']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\n    - Child\n- Outside');
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['- Child']);
+  });
+
   it('admits an exact proven disjoint selection before the replay reaches view listeners', () => {
     const doc = 'First\nSecond\nThird\nFourth';
     const view = mount(doc);
@@ -1473,9 +1517,19 @@ describe('empty page drag ownership', () => {
     expect(childSurfaces).toHaveLength(1);
     expect(semanticSurfaceBounds(view, childSurfaces[0]!)).toEqual({ top: 20, bottom: 60 });
     expect(blockSelectionForSweep(view, 105, 125, 'hierarchical')).toBeNull();
-    // The not-yet-migrated live root path remains exactly as before.
-    const root = blockSelectionForSweep(view, 24, 35)!;
-    expect(selectedSemanticBlocks(view.state, root)?.map(unit =>
+    // The live default now follows the actual child hit. The explicit
+    // root geometry remains a source-operation compatibility proof.
+    const root = blockSelectionForSweep(view, 24, 35, 'root')!;
+    expect(selectedSemanticBlocks(view.state, root, 'root')?.map(unit =>
+      view.state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
+    const liveChild = blockSelectionForSweep(view, 24, 35);
+    expect(liveChild?.eq(childSelection)).toBe(true);
+    expect(applySemanticSelection(view, liveChild)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(selectedSemanticBlocks(view.state)?.map(unit =>
+      view.state.sliceDoc(unit.from, unit.to))).toEqual([child]);
+    expect(applySemanticSelection(view, parentSelection)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit =>
       view.state.sliceDoc(unit.from, unit.to))).toEqual([parent]);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
@@ -2948,6 +3002,25 @@ describe('unified root paste selection', () => {
       expect(inSemanticBlockMode(view.state)).toBe(false);
       expect(view.state.selection.main.empty).toBe(true);
     }
+  });
+
+  it('replaces an independent child through the existing rich paste writer and replays its exact scope', () => {
+    const source = '- Parent\n    - Old\n    - Sibling\n- Outside';
+    const view = mount(source);
+    const from = view.state.doc.line(2).from;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: '- First\n- Second' }])).toBe(true);
+    const expected = '- Parent\n    - First\n    - Second\n    - Sibling\n- Outside';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    - First', '    - Second']);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    - Old']);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    - First', '    - Second']);
   });
 
   it('selects even a single paragraph when replacing a whole selected block', () => {

@@ -24,7 +24,11 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
       !ensureSyntaxTree(state, state.doc.length, 100)) return null;
   const roles = sourceBoundaryRoles(state), selected = selectedSemanticBlocks(state);
   const target = roles?.editable.find(unit => unit.kind === kind && blockOwnsMutationSource(state, unit, source, 'atomic'));
-  if (!roles || !selected || !target || intersectsSemanticFold(state, target.from, target.to)) return null;
+  // This targeted removal planner reconstructs a root sequence. Never
+  // silently discard a separately selected child while removing a root
+  // widget; that needs an exact hierarchy-aware targeted edit.
+  if (!roles || !selected || selected.some(unit => !roles.selectable.includes(unit)) ||
+      !target || intersectsSemanticFold(state, target.from, target.to)) return null;
   const remaining = roles.editable.filter(unit => unit !== target);
   const plan = planLogicalBlockSequence(state, remaining);
   if (!plan?.change || intersectsSemanticFold(state, plan.change.from, plan.change.to)) return null;

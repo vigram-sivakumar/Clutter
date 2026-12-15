@@ -347,11 +347,10 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
  * admitted indentation proposal. Reparenting is permitted, widening
  * to a new ancestor or swallowing an unselected sibling is not.
  * The original direction and main native range remain authoritative.
- * The explicit hierarchical projection is preparatory until the live
- * selection lifecycle and its remaining consumers migrate together.
+ * Live hierarchical selection retains the exact independent member.
  */
 export function selectionAfterIndentation(old: EditorState, next: EditorState, mapping: ChangeDesc,
-  selection = old.selection, projection: SelectionProjection = 'root'): EditorSelection | null {
+  selection = old.selection, projection: SelectionProjection = 'hierarchical'): EditorSelection | null {
   const selected = selectedSemanticBlocks(old, selection, projection);
   const candidates = logicalSemanticBlocks(next, projection);
   if (!selected || !candidates) return null;
