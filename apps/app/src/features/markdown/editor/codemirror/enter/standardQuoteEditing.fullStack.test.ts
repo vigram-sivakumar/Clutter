@@ -809,7 +809,7 @@ describe('editable quote separation through the real root keymap', () => {
     ['> First \n> Second \n\n|Third', '> First \n> Second |Third', 0],
     ['> First \n\n|Second\nThird', '> First |Second\n\nThird', 1],
     ['> First \n\n|Second\n\nThird', '> First |Second\n\n\nThird', 1],
-    ['> First \n\n|Second\n', '> First |Second\n\n', 1],
+    ['> First \n\n|Second\n', '> First |Second\n', 0],
     ['> First \n\n|Second\n\n> Third', '> First |Second\n\n\n> Third', 1],
   ] as const)('keeps untouched blocks and intentional blank lines: %s', (before, after, separators) => {
     const view = mount(before);
@@ -849,17 +849,17 @@ describe('editable quote separation through the real root keymap', () => {
     expect(view.state.doc.toString()).toBe(marker + ' a\n\nb');
   });
 
-  it('deletes each extra trailing writing line from EOF, then merges the final one', () => {
+  it('deletes every editable trailing writing line from EOF one at a time', () => {
     const text = '> Quote block';
     const view = mount(text + '\n'.repeat(5) + '|');
     view.focus();
-    for (let visible = 4; visible > 0; visible--) {
-      const before = text + '\n'.repeat(visible + 1) + '|';
-      const after = text + (visible > 1 ? '\n'.repeat(visible) : '') + '|';
+    for (let visible = 5; visible > 0; visible--) {
+      const before = text + '\n'.repeat(visible) + '|';
+      const after = text + '\n'.repeat(visible - 1) + '|';
       expect(show(view)).toBe(before);
       backspace(view);
       expect(show(view)).toBe(after);
-      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(visible > 1 ? 1 : 0);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
       expect(view.state.selection.main.empty).toBe(true);
       expect(undo(view)).toBe(true);
       expect(show(view)).toBe(before);
@@ -871,11 +871,11 @@ describe('editable quote separation through the real root keymap', () => {
 
   it.each([
     ['> First\n|', '> First|'],
-    ['> First\n\n|', '> First|'],
-    ['> First\n\n|  ', '> First|'],
-    ['> First\n> Second\n\n|', '> First\n> Second|'],
-    ['> - Item\n\n|', '> - Item\n\n|'],
-  ] as const)('applies the same compatible terminal merge policy: %s', (before, after) => {
+    ['> First\n\n|', '> First\n|'],
+    ['> First\n\n|  ', '> First\n|  '],
+    ['> First\n> Second\n\n|', '> First\n> Second\n|'],
+    ['> - Item\n\n|', '> - Item\n|'],
+  ] as const)('uses ordinary trailing blank deletion without consuming quote content: %s', (before, after) => {
     const view = mount(before);
     view.focus();
     backspace(view);
@@ -889,13 +889,13 @@ describe('editable quote separation through the real root keymap', () => {
     }
   });
 
-  it.each(['>'])('keeps the writing line visible after exit and the source stable on first typing (%s)', marker => {
+  it.each(['>'])('keeps the writing line visible after exit and adds a real separator on first prose input (%s)', marker => {
     const view = mount(marker + ' a|');
     view.focus();
     enter(view);
     enter(view);
-    expect(show(view)).toBe(marker + ' a\n\n|');
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(show(view)).toBe(marker + ' a\n|');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     type(view, 'outside');
     expect(show(view)).toBe(marker + ' a\n\noutside|');
     expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
@@ -903,13 +903,43 @@ describe('editable quote separation through the real root keymap', () => {
 });
 
 
+describe('ordinary quote EOF editing', () => {
+  it('does not accumulate source blanks across repeated Enter and Backspace', () => {
+    const view = mount('> Quote|');
+    view.focus();
+    enter(view);
+    enter(view);
+    expect(show(view)).toBe('> Quote\n|');
+    for (let cycle = 0; cycle < 5; cycle++) {
+      enter(view);
+      expect(show(view)).toBe('> Quote\n\n|');
+      backspace(view);
+      expect(show(view)).toBe('> Quote\n|');
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    }
+    type(view, 'X');
+    expect(show(view)).toBe('> Quote\n\nX|');
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+    backspace(view);
+    expect(show(view)).toBe('> Quote\n|');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n\nX|');
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n|');
+    type(view, '> ');
+    expect(show(view)).toBe('> Quote\n> |');
+    expect(blocks(view)).toEqual(['Blockquote']);
+  });
+});
+
 describe('one structural line exit for Enter, Shift+Enter and Backspace', () => {
   it.each([
-    ['EOF', '> First|', '> First\n\n|', 1],
+    ['EOF', '> First|', '> First\n|', 0],
     ['following paragraph', '> First|\n\nAfter', '> First\n\n|\nAfter', 1],
     ['following paragraph and intentional blank', '> First|\n\n\nAfter', '> First\n\n|\n\nAfter', 1],
     ['following independent quote', '> First|\n\n> Second', '> First\n\n|\n> Second', 1],
-    ['existing EOF writing line', '> First|\n', '> First\n\n|\n', 1],
+    ['existing EOF writing line', '> First|\n', '> First\n|\n', 0],
   ] as const)('keeps exactly one new editable line and preserves existing blanks: %s',
     (_name, before, after, separators) => {
       for (const exit of [enter, backspace, (view: EditorView) => key(view, 'Enter', 13, true)]) {
@@ -930,7 +960,7 @@ describe('one structural line exit for Enter, Shift+Enter and Backspace', () => 
         expect(redo(view)).toBe(true);
         expect(show(view)).toBe(after);
         type(view, 'X');
-        expect(show(view)).toBe(after.replace('|', 'X|'));
+        expect(show(view)).toBe(after.replace('|', separators === 0 ? '\nX|' : 'X|'));
       }
     });
 
@@ -979,7 +1009,7 @@ describe('deliberate quote prefix exit uses shared structural separation', () =>
     ['last line at EOF', '> First\n> |Second', '> First\n\n|Second', 1],
     ['last line before prose', '> First\n> |Second\n\nAfter', '> First\n\n|Second\nAfter', 1],
     ['last line before intentional blank', '> First\n> |Second\n\n\nAfter', '> First\n\n|Second\n\nAfter', 1],
-    ['empty final continuation', '> First\n> |', '> First\n\n|', 1],
+    ['empty final continuation', '> First\n> |', '> First\n|', 0],
     ['empty middle continuation', '> First\n> |\n> Third', '> First\n\n|\n> Third', 1],
     ['empty final continuation before prose', '> First\n> |\n\nAfter', '> First\n\n|\nAfter', 1],
   ] as const)('keeps exact source, visible destination and single-step history: %s',

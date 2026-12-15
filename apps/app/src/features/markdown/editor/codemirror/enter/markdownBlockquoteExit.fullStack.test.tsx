@@ -24,9 +24,9 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 /**
  * The one-press blockquote exit, tested over the whole interaction: Enter on an empty quoted line, then typing, then
  * more Enters, then re-parsing the saved text and rendering it read-only. Markdown only ends a quoted paragraph at a
- * blank line (text on the very next line is a lazy continuation of the quote), so the exit must leave a blank line in
- * the *source*, not just remove the `>`. Native `insertNewlineContinueMarkup` gets there in three presses; Clutter's
- * handler in one, with the same end state. Runs through `createEditorView` + `buildEditorExtensions` with real
+ * blank line (text on the very next line is a lazy continuation of the quote). Clutter now defers that source separator
+ * until independent prose is entered; the empty exit itself leaves an ordinary writing line. Native
+ * `insertNewlineContinueMarkup` takes three presses; Clutter takes two, with the same final source after typing. Runs through `createEditorView` + `buildEditorExtensions` with real
  * keydown events. `|` marks the caret.
  */
 const REQUIRED: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
@@ -117,7 +117,7 @@ function snapshot(view: EditorView): { source: string; caret: number; quoteLines
 }
 
 describe('one-press blockquote exit — the complete interaction', () => {
-  it('Enter, Enter leaves a blank line and the caret after it; the next typed character is outside the quote', () => {
+  it('Enter, Enter leaves one editable line; the next typed character is outside the quote', () => {
     const view = mountFull('> This is a quote');
 
     enter(view);
@@ -125,8 +125,8 @@ describe('one-press blockquote exit — the complete interaction', () => {
 
     enter(view);
     const exited = snapshot(view);
-    expect(exited.source).toBe('> This is a quote\n\n');
-    expect(exited.caret).toBe('> This is a quote\n\n'.length);
+    expect(exited.source).toBe('> This is a quote\n');
+    expect(exited.caret).toBe('> This is a quote\n'.length);
 
     type(view, 'This is a normal paragraph');
     const typed = snapshot(view);
@@ -168,7 +168,7 @@ describe('one-press blockquote exit — the complete interaction', () => {
     const view = mountFull('> One\n> Two');
     enter(view);
     enter(view);
-    expect(view.state.doc.toString()).toBe('> One\n> Two\n\n');
+    expect(view.state.doc.toString()).toBe('> One\n> Two\n');
   });
 
   it('multiple quoted paragraphs: the exit ends the whole quote', () => {
@@ -233,17 +233,17 @@ describe('one-press blockquote exit — the complete interaction', () => {
     enter(view);
     enter(view);
     enter(view);
-    expect(view.state.doc.toString()).toBe('> a\n\n\n\n');
+    expect(view.state.doc.toString()).toBe('> a\n\n\n');
     expect(snapshot(view).quoteLines).toBe('Q---');
   });
 
-  it('Backspace on the sole writing destination returns to the quote and consumes the obsolete separator', () => {
+  it('Backspace on the sole writing destination returns to the quote through ordinary newline deletion', () => {
     const view = mountFull('> a');
     enter(view);
     enter(view);
-    expect(view.state.doc.toString()).toBe('> a\n\n');
-    expect(view.state.selection.main.head).toBe('> a\n\n'.length);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(view.state.doc.toString()).toBe('> a\n');
+    expect(view.state.selection.main.head).toBe('> a\n'.length);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
 
     view.focus();
     backspace(view);
@@ -254,9 +254,9 @@ describe('one-press blockquote exit — the complete interaction', () => {
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(blocks(view.state.doc.toString())).toBe('Blockquote');
     expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe('> a\n\n');
-    expect(view.state.selection.main.head).toBe('> a\n\n'.length);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(view.state.doc.toString()).toBe('> a\n');
+    expect(view.state.selection.main.head).toBe('> a\n'.length);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('> a');
     expect(view.state.selection.main.head).toBe('> a'.length);

@@ -100,8 +100,7 @@ describe('directional structural separator requirements', () => {
     expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
-    expect(structuralSeparatorSide(kind, undefined, true)).toBe(
-      kind === 'Blockquote' ? 'after' : null);
+    expect(structuralSeparatorSide(kind, undefined, true)).toBeNull();
   });
 
   it('preserves every pairwise gap decision, including edges and left precedence', () => {
@@ -275,7 +274,7 @@ describe('editable quote structural boundaries', () => {
     expect(planStructuralExitLineEdit(state, changes, changes.apply(state.doc))).toBeNull();
   });
 
-  it.each(['>'])('reserves only the trailing separator for %s, preserving source and intentional blanks', marker => {
+  it.each(['>'])('reserves only an interior separator for %s, preserving source and all trailing blanks', marker => {
     const quote = marker + ' quoted';
     const source = 'Before\n\n' + quote + '\n \t\n\nAfter';
     const state = parsed(source);
@@ -284,17 +283,25 @@ describe('editable quote structural boundaries', () => {
     expect(state.doc.toString()).toBe(source);
     expect(sourceBoundaryRoles(state)!.terminal).toBeNull();
     expect(structuralLines(parsed(quote + '\n'))).toEqual([]);
-    expect(structuralLines(parsed(quote + '\n\n'))).toEqual([2]);
-    expect(structuralLines(parsed(quote + '\n\n\n'))).toEqual([2]);
+    expect(structuralLines(parsed(quote + '\n\n'))).toEqual([]);
+    expect(structuralLines(parsed(quote + '\n\n\n'))).toEqual([]);
+    for (const count of [1, 2, 3]) {
+      const trailing = parsed(quote + '\n'.repeat(count));
+      expect(sourceBoundaryRoles(trailing)?.editable.filter(unit => unit.kind === 'BlankLine')).toHaveLength(count);
+      expect(planEditableLineAtStructuralBoundary(trailing, trailing.doc.length)).toBeNull();
+    }
     expect(structuralLines(parsed(quote + '\n' + marker + ' continued'))).toEqual([]);
     expect(structuralLines(parsed(quote + '\n\n' + table))).toEqual([2]);
   });
 
-  it.each(['>'])('keeps one editable writing destination and does not duplicate an existing separator on first typing (%s)', marker => {
+  it.each(['>'])('inserts only the necessary interior separator while preserving existing editable blanks (%s)', marker => {
     const quote = marker + ' quoted';
     const existing = parsed(quote + '\n\n');
     const fill = existing.changes({ from: existing.doc.length, insert: 'Text' });
-    expect(planStructuralExitLineEdit(existing, fill, fill.apply(existing.doc))).toBeNull();
+    const existingNext = fill.apply(existing.doc);
+    const existingRepair = planStructuralExitLineEdit(existing, fill, existingNext)!;
+    expect(existing.update({ changes: fill, filter: false }).state.changes(existingRepair.change)
+      .apply(existingNext).toString()).toBe(quote + '\n\n\nText');
     const continuation = parsed(quote + '\n');
     const marked = continuation.changes({ from: continuation.doc.length, insert: marker + ' more' });
     const continued = continuation.update({ changes: marked, filter: false }).state;
@@ -312,7 +319,10 @@ describe('editable quote structural boundaries', () => {
     expect(legacy.update({ changes: typed, filter: false }).state.changes(repair.change).apply(next).toString()).toBe(quote + '\n\nText');
     const cleared = parsed(quote + '\n\nText');
     const deletion = cleared.changes({ from: cleared.doc.length - 4, to: cleared.doc.length });
-    expect(planStructuralExitLineEdit(cleared, deletion, deletion.apply(cleared.doc))).toBeNull();
+    const clearedNext = deletion.apply(cleared.doc);
+    const clearRepair = planStructuralExitLineEdit(cleared, deletion, clearedNext)!;
+    expect(cleared.update({ changes: deletion, filter: false }).state.changes(clearRepair.change)
+      .apply(clearedNext).toString()).toBe(quote + '\n');
   });
 });
 
@@ -487,10 +497,13 @@ describe('symmetric structural separator reconciliation', () => {
     expect(structuralLines(after)).toEqual([]);
   });
 
-  it('keeps the actual EOF writing line when the quote gap becomes obsolete', () => {
-    const after = transition('> Quote\n\n', { from: 0, to: 2 });
-    expect(after.doc.toString()).toBe('Quote\n');
-    expect(structuralLines(after)).toEqual([]);
+  it('preserves all editable EOF blanks when removing a quote marker', () => {
+    const old = parsed('> Quote\n\n');
+    const changes = old.changes({ from: 0, to: 2 });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    expect(next.doc.toString()).toBe('Quote\n\n');
+    expect(structuralLines(next)).toEqual([]);
   });
 
   it('keeps user-created blank source byte for byte', () => {

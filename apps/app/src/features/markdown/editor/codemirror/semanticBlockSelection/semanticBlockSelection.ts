@@ -342,8 +342,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       // definition). Its removal must preserve both actual owners.
       const protectedGap = side !== null ||
         (blankIndex >= 0 && !!left && !!right &&
-          (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind))) ||
-        (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
+          (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind)));
       const mergeLeft = direction < 0 ? block : own;
       const mergeRight = direction < 0 ? own ?? (blank?.to === current.doc.length ? blank : undefined) : block;
       if (!reserved && mergeLeft && mergeRight && mergeLeft !== mergeRight) {

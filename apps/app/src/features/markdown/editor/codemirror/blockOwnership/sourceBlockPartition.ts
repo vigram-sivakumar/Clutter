@@ -235,18 +235,16 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
 }
 
 /** Reserve one separator in an interior gap. The preceding block's after
- * requirement wins when both neighbours require a separator. A trailing
- * writing gap can reserve one only if another editable line remains;
- * the caller supplies that fact, never reserve the sole EOF line. */
+ * requirement wins when both neighbours require a separator. Document-edge
+ * blanks are editable. The former trailing-writing-line argument is retained
+ * temporarily for existing positional callers until their coordinated cleanup. */
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
-  afterKind: CanonicalBlockKind | undefined, trailingWritingLine = false,
+  afterKind: CanonicalBlockKind | undefined, _trailingWritingLine = false,
   afterSource?: string, nestedSiblings = false): StructuralSeparatorSide | null {
   // Actual same-parent sibling identity has already been established.
   // Its inherited container prefix is not part of a local marker.
   if (nestedSiblings) afterSource = afterSource?.replace(/^[ \t]+/, '');
-  if (beforeKind === undefined) return null;
-  if (afterKind === undefined) return trailingWritingLine &&
-    blockDefinition(beforeKind)?.separator?.beforeWritingLine ? 'after' : null;
+  if (beforeKind === undefined || afterKind === undefined) return null;
   const after = blockDefinition(beforeKind)?.separator?.after;
   if (typeof after === 'function' ? after(afterKind) : after) return 'after';
   const requirement = blockDefinition(afterKind)?.separator;
@@ -279,7 +277,7 @@ function classifyStructuralGaps(state: EditorState, raw: readonly SemanticBlockR
 
 /** One deterministic separator per qualifying blank run. Use the blank
  * nearest its owner; an after requirement takes precedence. Extra blanks
- * remain editable, as does the last line of a trailing writing gap.
+ * remain editable, as do all document-edge blanks.
  * No structural role inside a protected unit. No source changes,
  * caret dependency or forced parse.
  *

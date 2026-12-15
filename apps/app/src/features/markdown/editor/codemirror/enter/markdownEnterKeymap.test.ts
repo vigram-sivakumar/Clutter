@@ -151,11 +151,11 @@ describe('markdownEnterCommand', () => {
   // owns the structural separator. Keep the exact end-to-end source
   // assertions, with that actual filter installed in these state fixtures.
   describe('empty blockquote continuation removes one quote level', () => {
-    it('leaves a blank line, then a normal line, below a single-level quote', () => {
-      // The blank line is what ends the quote: text typed straight after `> Text` would be a lazy continuation of it.
+    it('leaves one ordinary writing line below a single-level quote', () => {
+      // A necessary separator is inserted by root admission only when independent prose arrives.
       expect(pressEnterTimes('> Text|', 2, true)).toEqual([
         '> Text\n> |',
-        '> Text\n\n|',
+        '> Text\n|',
       ]);
     });
 
@@ -163,7 +163,7 @@ describe('markdownEnterCommand', () => {
       expect(pressEnterTimes('>> Text|', 3, true)).toEqual([
         '>> Text\n>> |',
         '>> Text\n>\n>|',
-        '>> Text\n>\n\n|',
+        '>> Text\n>\n|',
       ]);
     });
 
@@ -172,7 +172,7 @@ describe('markdownEnterCommand', () => {
         '>>> Text\n>>> |',
         '>>> Text\n>>\n>>|',
         '>>> Text\n>>\n>|',
-        '>>> Text\n>>\n\n|',
+        '>>> Text\n>>\n|',
       ]);
     });
   });
@@ -182,7 +182,7 @@ describe('markdownEnterCommand', () => {
       expect(pressEnterTimes('> - Text|', 3, true)).toEqual([
         '> - Text\n> - |',
         '> - Text\n> |',
-        '> - Text\n\n|',
+        '> - Text\n|',
       ]);
     });
 
@@ -190,7 +190,7 @@ describe('markdownEnterCommand', () => {
       expect(pressEnterTimes('> 1. Text|', 3, true)).toEqual([
         '> 1. Text\n> 2. |',
         '> 1. Text\n> |',
-        '> 1. Text\n\n|',
+        '> 1. Text\n|',
       ]);
     });
 
@@ -199,7 +199,7 @@ describe('markdownEnterCommand', () => {
         '>> - Text\n>> - |',
         '>> - Text\n>> |',
         '>> - Text\n>\n>|',
-        '>> - Text\n>\n\n|',
+        '>> - Text\n>\n|',
       ]);
     });
   });

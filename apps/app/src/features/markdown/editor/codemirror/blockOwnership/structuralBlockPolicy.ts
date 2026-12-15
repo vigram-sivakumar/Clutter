@@ -10,8 +10,6 @@ type StructuralSeparatorRequirement = Readonly<{
   beforeFrom?: readonly string[];
   /** Some grammars require separation only for a particular source spelling. */
   beforeSource?: (source: string) => boolean;
-  /** Retain separation before a visible trailing writing line. */
-  beforeWritingLine?: boolean;
 }>;
 
 export interface StructuralBlockDefinition {
@@ -59,8 +57,7 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false,
-    after: following => !isAtxHeadingNode(following) && following !== 'FencedCode',
-    beforeWritingLine: true },
+    after: following => !isAtxHeadingNode(following) && following !== 'FencedCode' },
     textMerge: true, indentDestination: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,

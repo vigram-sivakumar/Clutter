@@ -103,17 +103,11 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
     if (side === 'after') return { from: unit.to, insert: '\n', anchor: unit.to + 1 };
     return null;
   }
-  // An existing compact EOF writing line must not disappear visually
-  // when Enter creates the first reservable gap.
-  if (unit.kind === 'BlankLine' && index === roles.raw.length - 1 &&
-      structuralSeparatorSide(roles.raw[index - 1]?.kind, undefined, true) === 'after' &&
-      position === unit.to) {
-    return { from: position, insert: '\n\n', anchor: position + 2 };
-  }
   // Explicit Enter at the start of independent prose after a compact
-  // trailing boundary creates an editable blank as well as separation.
-  if (unit.kind === 'Paragraph' && position === unit.from &&
-      structuralSeparatorSide(roles.raw[index - 1]?.kind, undefined, true) === 'after') {
+  // quote boundary creates an editable blank as well as separation.
+  const preceding = roles.raw[index - 1];
+  if (unit.kind === 'Paragraph' && position === unit.from && preceding?.kind === 'Blockquote' &&
+      structuralSeparatorSide(preceding.kind, unit.kind, false, state.sliceDoc(unit.from, unit.to)) === 'after') {
     return { from: position, insert: '\n\n', anchor: position + 2 };
   }
   // Explicit Enter at the end of root prose, a divider or selected media, followed
@@ -246,8 +240,7 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
     }
   }
 
-  const clearsLast = clears && reserved && structuralSeparatorSide(owner.kind, undefined, true) === null &&
-    /^[ \t\n]*$/.test(next.sliceString(nextLine.to));
+  const clearsLast = clears && reserved && /^[ \t\n]*$/.test(next.sliceString(nextLine.to));
   if ((fills && !reserved) || clearsLast) {
     // Existing editable lines carry their identity across the change.
     // On fill the gap becomes interior; clearing the final content
@@ -392,11 +385,17 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
   const removedSeparators = new Set<SemanticBlockRange>();
   let editableExitGap: number | undefined;
   if (hasPrefix) {
-    // The preceding quote fragment owns the required gap, including
-    // the extra visible writing member of an empty continuation.
-    const side = structuralSeparatorSide(owner.kind, kind === 'BlankLine' ? undefined : kind, true, content, nested);
-    if (side !== 'after') return null;
-    specs.push(...planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, line.from, line.from).changes);
+    // A detached empty line at EOF is already an editable destination.
+    // For an interior exit, derive separation from the actual following
+    // sibling (or surviving quote suffix), not a fictitious EOF gap.
+    const following = hasSuffix ? owner : raw[blankRunEnd(raw, index + 1)];
+    const side = kind === 'BlankLine'
+      ? structuralSeparatorSide(owner.kind, following?.kind, false,
+        following && old.sliceDoc(following.from, following.to), nested)
+      : structuralSeparatorSide(owner.kind, kind, false, content, nested);
+    if (side === 'after') {
+      specs.push(...planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, line.from, line.from).changes);
+    } else if (kind !== 'BlankLine') return null;
   } else if (!nested && index > 0) {
     // A root quote may have interrupted a list (including its nested
     // quote). Removing the marker must not let lazy parsing absorb the
@@ -548,13 +547,11 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   if (internal && (direction < 0
     ? state.doc.lineAt(state.selection.main.head).from === left.from
     : state.doc.lineAt(state.selection.main.head).to === left.to)) return undefined;
-  const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length &&
-    isQuoteNodeName(left.kind);
   // Ordinary blank deletion and plain paragraph joins keep their
-  // native owners. All formatted text pairs share one capability,
-  // independent of direction; actual grammar proves each prefix edit.
-  if (left.kind === 'BlankLine' || (right.kind === 'BlankLine' && !terminalBlank)) return undefined;
-  if (!allowsTextBoundaryMerge(left.kind) || (!terminalBlank && !allowsTextBoundaryMerge(right.kind))) return null;
+  // native owners, including trailing blanks after a quote. Formatted
+  // text pairs share one capability; grammar proves each prefix edit.
+  if (left.kind === 'BlankLine' || right.kind === 'BlankLine') return undefined;
+  if (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind)) return null;
   if (left.kind === 'Paragraph' && right.kind === 'Paragraph') return undefined;
   if (state.readOnly) return null;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
@@ -571,7 +568,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const scopes = nested ? sourceBlockScopes(state) : null;
   if (nested) {
     if (!parent || !scopes || leftScope?.range !== left || rightScope?.range !== right ||
-        rightScope.parent !== parent || terminalBlank) return null;
+        rightScope.parent !== parent) return null;
     const siblings = scopes.filter(scope => scope.parent === parent).map(scope => scope.range);
     let start = siblings.indexOf(left), end = siblings.indexOf(right) + 1;
     if (start < 0 || end !== start + (internal ? 1 : removedBlank ? 3 : 2) ||
@@ -710,15 +707,15 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     return { node: paragraph, contentFrom: quotePair ? marker.to : from + prefix.end, task: null };
   };
   const destination = textOwner(state, tree, left.kind, left.from, left.to, false);
-  const incoming = terminalBlank || internal ? null : textOwner(state, tree, right.kind, right.from, right.to, true);
+  const incoming = internal ? null : textOwner(state, tree, right.kind, right.from, right.to, true);
   // Complex quote contents retain their original native/structural
   // editing owners; the new internal join applies to simple text only.
   if (!destination) return internal ? undefined : null;
-  if (!terminalBlank && !internal && !incoming) return null;
+  if (!internal && !incoming) return null;
   const contentFrom = incoming?.contentFrom ?? right.from;
   let caret = left.to;
-  let edit = { from: left.to, to: terminalBlank ? right.to : contentFrom, insert: keepQuoteLines ? '\n' : '' };
-  if (!internal && !keepQuoteLines && !terminalBlank &&
+  let edit = { from: left.to, to: contentFrom, insert: keepQuoteLines ? '\n' : '' };
+  if (!internal && !keepQuoteLines &&
       (destination.contentTo !== undefined || incoming?.contentTo !== undefined)) {
     // Replace only the paired syntax and intervening boundary. Retain
     // the preceding heading's suffix byte-for-byte after the incoming
@@ -795,8 +792,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     : planStructuralGapEdit(blanks, candidates, side, last.to + 1, following?.from ?? state.doc.length);
   if (gap.removed.some(unit => unit.to >= state.doc.length) ||
       (gap.insertedAt !== null && gap.insertedAt > state.doc.length)) return null;
-  // A sole terminal blank has no text to join. Remove its complete
-  // writing line and obsolete structural gap, including horizontal whitespace.
+  // Preserve the explicit caret landing when consuming a compatible gap.
   if (removedBlank && direction > 0) caret = left.to + 1;
   const changes = state.changes([edit, ...gap.changes]);
   const checked = state.update({ changes, filter: false }).state;
