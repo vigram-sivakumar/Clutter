@@ -204,6 +204,13 @@ describe('document block ownership layering', () => {
     const admission = code('./tableExitLineAdmission.ts');
     expect(admission).toContain('planStructuralExitLineEdit(old, tr.changes, tr.newDoc)');
     expect(admission).not.toContain('iterChanges(');
+    expect(admission).toContain('deletesProtectedHeadingNewline(old, tr.changes, tr.newDoc)');
+    expect(admission).toContain('leadingWhitespaceReductions(old, tr.changes, tr.newDoc)');
+    const boundaries = code('./sourceLineBoundaries.ts');
+    expect(boundaries).toContain('export function deletesProtectedHeadingNewline(');
+    expect(boundaries).toContain('hasAtxClosingDelimiter(a, left.text)');
+    expect(code('./blockInsertionBoundaries.ts')).toContain('hasAtxClosingDelimiter(node,');
+    expect(code('../indent/markdownIndentAdmission.ts')).toContain('export function leadingWhitespaceReductions(');
   });
 
   it('shares terminal-owner mutation admission without coupling safe deletion to EOF requirements', () => {

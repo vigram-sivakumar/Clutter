@@ -1,10 +1,44 @@
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
-import { syntaxTree } from '@codemirror/language';
-import type { ChangeDesc, EditorState, Line } from '@codemirror/state';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { isAtxHeadingNode, isSetextHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import type { ChangeDesc, ChangeSet, EditorState, Line, Text } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from './standaloneMediaSource';
 import { lastOwnedListLine, lineOwnsListIndent } from '../list/listLineOwnership';
 import { listItemMarker } from './listMarkerSource';
+
+/** A closing ATX delimiter is not an editable text join. Keep both
+ * the parsed marks and the conservative source-suffix check. */
+export function hasAtxClosingDelimiter(node: SyntaxNode, source: string): boolean {
+  return node.getChildren('HeaderMark').length > 1 || /[ \t]+#+[ \t]*$/.test(source);
+}
+
+/** Source-only fact for a native single-newline deletion. Setext title
+ * lines/underlines and a departing closed ATX heading retain their
+ * protected physical boundary. Explicit merge admission remains with
+ * the structural planner; event and selection policy stays with its
+ * transaction adapter. */
+export function deletesProtectedHeadingNewline(old: EditorState, changes: ChangeSet, next: Text): boolean {
+  if (old.doc.lines !== next.lines + 1) return false;
+  let count = 0, edge = -1;
+  changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    count++;
+    if (to === from + 1 && !inserted.length && old.sliceDoc(from, to) === '\n') edge = from;
+  });
+  if (count !== 1 || edge < 0) return false;
+  const left = old.doc.lineAt(edge), right = old.doc.lineAt(edge + 1);
+  const tree = ensureSyntaxTree(old, right.to, 100);
+  const headingAt = (line: Line) => {
+    const start = line.from + line.text.length - line.text.trimStart().length;
+    for (let node: SyntaxNode | null = tree?.resolveInner(start, 1) ?? null; node; node = node.parent) {
+      if (isAtxHeadingNode(node.name) || isSetextHeadingNode(node.name)) return node;
+    }
+    return null;
+  };
+  const a = headingAt(left), b = headingAt(right);
+  return !!((a && isSetextHeadingNode(a.name)) || (b && isSetextHeadingNode(b.name)) ||
+    (a && isAtxHeadingNode(a.name) && hasAtxClosingDelimiter(a, left.text)));
+}
 
 /** Stable facts for a parsed text/list unit. Physical lines are CM6
  * document lines, never wrapped visual rows. A boundary number refers

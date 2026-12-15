@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, type ChangeDesc, type ChangeSet, type EditorState, type Line } from '@codemirror/state';
+import { countColumn, EditorSelection, type ChangeDesc, type ChangeSet, type EditorState, type Line, type Text } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
@@ -402,6 +402,33 @@ export function selectionAfterIndentation(old: EditorState, next: EditorState, m
   if (result.ranges.length !== selection.ranges.length || result.mainIndex !== selection.mainIndex) return null;
   const actual = selectedSemanticBlocks(next, result, projection, false);
   return actual?.length === mapped.length && actual.every((unit, i) => unit === mapped[i]) ? result : null;
+}
+
+/** Recognise a pure leading horizontal-whitespace reduction. Keep
+ * native Backspace's column alignment and empty-continuation Enter's
+ * one-unit arithmetic; neither expresses new code creation intent.
+ * Edits of markers, text, or physical newlines retain their owners. */
+export function leadingWhitespaceReductions(old: EditorState, changes: ChangeSet, next: Text): number[] | null {
+  if (next.lines !== old.doc.lines) return null;
+  const lines = new Set<number>();
+  let valid = true;
+  changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    const line = old.doc.lineAt(from);
+    const prefix = /^[ \t]*/.exec(line.text)![0];
+    if (to > line.from + prefix.length || !/^[ \t]*$/.test(inserted.toString())) {
+      valid = false;
+      return;
+    }
+    lines.add(line.number);
+  });
+  if (!valid || !lines.size) return null;
+  for (const n of lines) {
+    const before = old.doc.line(n).text, after = next.line(n).text;
+    const a = /^[ \t]*/.exec(before)![0], b = /^[ \t]*/.exec(after)![0];
+    if (before.slice(a.length) !== after.slice(b.length) ||
+        countColumn(b, old.tabSize) >= countColumn(a, old.tabSize)) return null;
+  }
+  return [...lines];
 }
 
 /** Native deletion can remove only part of the prefix. Reconstruct

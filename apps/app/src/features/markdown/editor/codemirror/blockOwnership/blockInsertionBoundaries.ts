@@ -6,7 +6,7 @@ import { leadingIndentColumns } from '@shared/markdownIndentation';
 import { listItemAtMarker, listItemMarker, taskContentBoundaryAfter } from './listMarkerSource';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import type { SyntaxNode } from '@lezer/common';
-import { preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
+import { hasAtxClosingDelimiter, preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
@@ -534,8 +534,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       const node = exactOwner();
       const marker = node?.firstChild;
       if (!node || marker?.name !== 'HeaderMark' || marker.from !== markerFrom ||
-          node.getChildren('HeaderMark').length !== 1 ||
-          /[ \t]+#+[ \t]*$/.test(line.text.slice(marker.to - line.from))) return null;
+          hasAtxClosingDelimiter(node, line.text.slice(marker.to - line.from))) return null;
       const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
       return contentFrom < to ? { node, contentFrom, task: false } : null;
     }
