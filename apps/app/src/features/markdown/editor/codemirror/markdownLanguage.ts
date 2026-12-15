@@ -92,7 +92,17 @@ export function tableCellMarkdownLanguageExtension() {
 export function createMarkdownProofState(state: EditorState, changes: ChangeSet): EditorState | null {
   const active = state.facet(language);
   if (!active) return null;
-  const proof = EditorState.create({ doc: changes.apply(state.doc), extensions: active.extension });
+  return completeMarkdownProofState(EditorState.create({ doc: changes.apply(state.doc), extensions: active.extension }));
+}
+
+/** Advance a previously returned, isolated grammar-only proof. The
+ * caller owns the exact net change between proposals; never pass a
+ * live editor state. CM6 maps its own native parser fragments. */
+export function reviseMarkdownProofState(proof: EditorState, changes: ChangeSet): EditorState | null {
+  return completeMarkdownProofState(proof.update({ changes, filter: false }).state);
+}
+
+function completeMarkdownProofState(proof: EditorState): EditorState | null {
   const complete = ensureSyntaxTree(proof, proof.doc.length, 5000);
   if (!complete || complete.length !== proof.doc.length) return null;
   // ensureSyntaxTree advances CM6's mutable parse context, not the

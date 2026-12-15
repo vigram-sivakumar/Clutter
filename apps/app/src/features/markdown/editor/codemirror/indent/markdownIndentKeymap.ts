@@ -1,5 +1,6 @@
 import {
   type EditorState,
+  type ChangeSet,
   Prec,
   countColumn,
   Transaction,
@@ -12,7 +13,7 @@ import { keymap } from '@codemirror/view';
 
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
-import { createMarkdownProofState } from '../markdownLanguage';
+import { createMarkdownProofState, reviseMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
@@ -82,13 +83,20 @@ function nextValidWideListStep(state: EditorState, targets: readonly Indentation
 
 /** Reuse the mounted grammar and the same predicate for indent/dedent.
  * Refusing the earliest invalid edit can allow later selected lines to
- * nest under it. The bounded-performance redesign remains a separate
- * open decision; no new parser or transaction filter. */
+ * nest under it. Reuse only an isolated proof after the exact removal
+ * of one rejected edit; never reuse a live state or skip readmission. */
 function admitStructuralIndentation(state: EditorState, targets: IndentationTarget[], direction: 1 | -1): IndentationTarget[] {
   let kept = targets;
+  let retry: { proof: EditorState; delta: ChangeSet } | undefined;
   while (kept.length) {
     const changes = state.changes(kept.map(target => target.edit));
-    const provisional = createMarkdownProofState(state, changes);
+    // Verify the exact next source before using the previous proof's
+    // fragments. If incremental completion is unavailable, preserve
+    // the original fresh-proof path and its refusal semantics.
+    const incremental = retry && retry.delta.apply(retry.proof.doc).eq(changes.apply(state.doc))
+      ? reviseMarkdownProofState(retry.proof, retry.delta) : null;
+    retry = undefined;
+    const provisional = incremental ?? createMarkdownProofState(state, changes);
     if (!provisional || !sourceBoundaryRoles(provisional)) return [];
     const refusedTargets = kept.filter(target => !admitsTarget(target, provisional, changes, direction));
     if (!refusedTargets.length) return kept;
@@ -116,8 +124,19 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
     const invalid = stuck.length ? stuck : refusedTargets.filter(target =>
       !(direction === 1 && target.context.kind === 'list' && target.nestable && contextOf(target) === 'code'));
     if (invalid.length) {
-      const refused = Math.min(...invalid.map(target => target.edit.from));
-      kept = kept.filter(target => target.edit.from !== refused);
+      const refused = invalid.reduce((first, target) => target.edit.from < first.edit.from ? target : first);
+      kept = kept.filter(target => target.edit.from !== refused.edit.from);
+      if (kept.length) {
+        const edit = refused.edit;
+        const from = changes.mapPos(edit.from, -1), to = changes.mapPos(edit.to, 1);
+        // All proposed edits are distinct physical leading prefixes.
+        // Restore exactly the original bytes of the one refused edit.
+        if (provisional.sliceDoc(from, to) === edit.insert) {
+          retry = { proof: provisional, delta: provisional.changes({
+            from, to, insert: state.sliceDoc(edit.from, edit.to),
+          }) };
+        }
+      }
       continue;
     }
     const refused = new Set(refusedTargets);

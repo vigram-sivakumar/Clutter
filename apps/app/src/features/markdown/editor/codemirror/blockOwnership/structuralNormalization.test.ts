@@ -293,6 +293,38 @@ describe('completed grammar-only proof revision', () => {
   });
 });
 
+describe('isolated retry integration', () => {
+  it('retries the remaining targets without changing refusal order or native history', () => {
+    const doc = 'First\n\nSecond\n\nParent\nChild';
+    const selection = EditorSelection.create([
+      EditorSelection.range(0, 5), EditorSelection.range(7, 13), EditorSelection.cursor(doc.length),
+    ]);
+    const old = nativeReductionState(doc, 0, EditorState.allowMultipleSelections.of(true))
+      .update({ selection, filter: false }).state;
+    const fresh = vi.spyOn(languageProof, 'createMarkdownProofState');
+    const retry = vi.spyOn(languageProof, 'reviseMarkdownProofState');
+    try {
+      let after = old;
+      expect(markdownIndentMore({ state: old, dispatch: tr => { after = tr.state; } })).toBe(true);
+      expect(after.doc.toString()).toBe('First\n\nSecond\n\nParent\n    Child');
+      expect(retry.mock.calls).toHaveLength(2);
+      expect(fresh.mock.calls.length).toBeGreaterThanOrEqual(1);
+      expect(after.selection.ranges[0]!.eq(selection.ranges[0]!)).toBe(true);
+      expect(after.selection.ranges[1]!.eq(selection.ranges[1]!)).toBe(true);
+      expect(after.selection.ranges[2]!.head).toBe(doc.length + 4);
+      expect(undoDepth(after)).toBe(1);
+      let reversed = after;
+      expect(undo({ state: after, dispatch: tr => { reversed = tr.state; } })).toBe(true);
+      expect(reversed.doc.toString()).toBe(doc);
+      expect(reversed.selection.eq(selection)).toBe(true);
+      let redone = reversed;
+      expect(redo({ state: reversed, dispatch: tr => { redone = tr.state; } })).toBe(true);
+      expect(redone.doc.toString()).toBe(after.doc.toString());
+      expect(redone.selection.eq(after.selection)).toBe(true);
+    } finally { fresh.mockRestore(); retry.mockRestore(); }
+  });
+});
+
 /** Test-only feasibility probe. Do not reconfigure a live state or
  * expose CM6's internal Language.state/ParseContext. The previous proof
  * already owns an isolated native language state. Reuse it only by
@@ -355,8 +387,10 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
           // The only net change between proposals is this one rejected
           // insertion. Native CM6 maps its own parser fragments.
           const start = performance.now();
-          const incremental = complete(previous!.update({ changes: { from, to }, filter: false }).state);
+          const incremental = languageProof.reviseMarkdownProofState(previous!, previous!.changes({ from, to }));
           incrementalMs += performance.now() - start;
+          expect(incremental).not.toBeNull();
+          if (!incremental) throw new Error('Incomplete isolated incremental proof');
           const freshStart = performance.now();
           const fresh = languageProof.createMarkdownProofState(old, nextChanges);
           freshMs += performance.now() - freshStart;
@@ -378,7 +412,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       console.log(JSON.stringify({
         diagnostic: 'markdown-indent-isolated-retry-v1', count, tailCount, chars: doc.length,
         incrementalMs: stats(incrementalTimes), freshMs: stats(freshTimes),
-        note: 'Sum of retry proof construction intervals, initial proof and equality checks excluded; incremental completion assertions included. Not a command or native UI benchmark.',
+        note: 'Sum of retry proof construction intervals, initial proof and equality checks excluded. Not a command or native UI benchmark.',
       }));
     }
   });
@@ -394,6 +428,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       name: string; doc: string; expected: string; selection: EditorSelection;
       native?: { from: number; to: number };
       noScratch?: boolean;
+      expectedRetries?: number;
     };
     const fixtures: Fixture[] = [];
     const tail = (count: number) => Array.from({ length: count },
@@ -439,7 +474,12 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
         return range;
       });
       fixtures.push({ name: 'refused-paragraph-batch-' + count, doc: paragraphDoc, expected: paragraphDoc,
-        selection: EditorSelection.create(paragraphRanges) });
+        selection: EditorSelection.create(paragraphRanges), expectedRetries: count - 1 });
+      if (count === 16) {
+        const largeDoc = paragraphDoc + '\n\n' + tail(2500);
+        fixtures.push({ name: 'refused-paragraph-batch-16-long', doc: largeDoc, expected: largeDoc,
+          selection: EditorSelection.create(paragraphRanges), expectedRetries: count - 1 });
+      }
     }
     fixtures.push({ name: 'wide-ordered-retry', doc: '99999. A\n2. B',
       expected: '99999. A\n        1. B', selection: EditorSelection.single(9) });
@@ -473,7 +513,9 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       };
     }
     const originalProof = languageProof.createMarkdownProofState;
+    const originalRetry = languageProof.reviseMarkdownProofState;
     const proof = vi.spyOn(languageProof, 'createMarkdownProofState');
+    const retryProof = vi.spyOn(languageProof, 'reviseMarkdownProofState');
     // Capture implementations before replacing the exported bindings.
     const stageFns = {
       roles: timed('sourceBoundaryRoles', partition.sourceBoundaryRoles),
@@ -509,7 +551,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
     ];
     try {
       for (const fixture of fixtures) {
-        const elapsed: number[] = [], scratchCalls: number[] = [];
+        const elapsed: number[] = [], scratchCalls: number[] = [], incrementalCalls: number[] = [];
         const profileSamples: { elapsedMs: number; stages: Record<string, Stage>; unobservedMs: number }[] = [];
         let activeSpies: ReturnType<typeof profile> = [];
         try {
@@ -520,6 +562,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
           if (sample === 4) {
             activeSpies = profile();
             proof.mockImplementation(timed('createMarkdownProofState', originalProof));
+            retryProof.mockImplementation(timed('reviseMarkdownProofState', originalRetry));
           }
           const old = nativeReductionState(fixture.doc, fixture.selection.main.head,
             EditorState.allowMultipleSelections.of(true))
@@ -527,6 +570,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
           expect(ensureSyntaxTree(old, old.doc.length, 5000)).not.toBeNull();
           let after = old;
           proof.mockClear();
+          retryProof.mockClear();
           for (const spy of activeSpies) spy.mockClear();
           stages = {};
           const start = performance.now();
@@ -541,7 +585,9 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
           if (profiled && sample !== 4) {
             profileSamples.push({ elapsedMs: ms, stages,
               unobservedMs: Math.max(0, ms - Object.values(stages).reduce((sum, stage) => sum + stage.exclusive, 0)) });
-          } else if (!profiled && sample !== 0) { elapsed.push(ms); scratchCalls.push(calls); }
+          } else if (!profiled && sample !== 0) {
+            elapsed.push(ms); scratchCalls.push(calls); incrementalCalls.push(retryProof.mock.calls.length);
+          }
           if (!profiled && after.doc.toString() !== fixture.expected) {
             // Replay only the failed operation for attribution. Do not
             // alter the measured result, relax the assertion or dispatch
@@ -603,10 +649,18 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
         } finally {
           for (const spy of activeSpies) spy.mockRestore();
           proof.mockImplementation(originalProof);
+          retryProof.mockImplementation(originalRetry);
           proof.mockClear();
+          retryProof.mockClear();
         }
-        if (fixture.noScratch) expect(Math.max(...scratchCalls)).toBe(0);
-        else if (!fixture.native) expect(Math.min(...scratchCalls)).toBeGreaterThan(0);
+        if (fixture.noScratch) {
+          expect(Math.max(...scratchCalls)).toBe(0);
+          expect(Math.max(...incrementalCalls)).toBe(0);
+        } else if (!fixture.native) expect(Math.min(...scratchCalls)).toBeGreaterThan(0);
+        if (fixture.expectedRetries !== undefined) {
+          expect(scratchCalls).toEqual([1, 1, 1]);
+          expect(incrementalCalls).toEqual(Array(3).fill(fixture.expectedRetries));
+        }
         const stageNames = [...new Set(profileSamples.flatMap(sample => Object.keys(sample.stages)))];
         const stageSummary = Object.fromEntries(stageNames.map(name => [name, {
           calls: stats(profileSamples.map(sample => sample.stages[name]?.calls ?? 0)),
@@ -616,11 +670,12 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
         console.log(JSON.stringify({ diagnostic: 'markdown-indent-admission-v2',
           fixture: fixture.name, lines: fixture.doc.split('\n').length, chars: fixture.doc.length,
           elapsedMs: stats(elapsed), explicitScratchCalls: stats(scratchCalls),
+          incrementalRetryCalls: stats(incrementalCalls),
           profiledElapsedMs: stats(profileSamples.map(sample => sample.elapsedMs)),
           observedStages: stageSummary,
           unobservedMs: stats(profileSamples.map(sample => sample.unobservedMs)),
           note: 'State/transaction only; warm initial parse; no DOM layout or paint. Profiled samples are separate. Only exported calls intercepted by spies are observed; same-module calls and CM6 internal work may be included in callers or unobserved. Scratch calls are not total parses; do not add inclusive times.' }));
       }
-    } finally { proof.mockRestore(); }
+    } finally { proof.mockRestore(); retryProof.mockRestore(); }
   });
 }
