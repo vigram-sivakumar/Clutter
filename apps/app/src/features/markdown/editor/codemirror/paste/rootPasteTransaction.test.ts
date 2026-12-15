@@ -59,6 +59,52 @@ describe('root clipboard transaction admission', () => {
   });
 });
 
+describe('single-run root semantic payload proof', () => {
+  function selectedRoot(doc: string) {
+    const initial = EditorState.create({ doc, extensions: [markdownLanguageExtension(), history(),
+      orderedListStructuralNormalization(), structuralBlockNormalization(), semanticBlockSelection()] });
+    expect(ensureSyntaxTree(initial, initial.doc.length, 1000)).not.toBeNull();
+    const selection = semanticBlockSpan(initial, 0, 0)!;
+    const state = initial.update({ selection, effects: setSemanticBlockMode.of(true) }).state;
+    expect(inSemanticBlockMode(state)).toBe(true);
+    return state;
+  }
+
+  it.each([
+    ['New', 'New\n\nAfter'],
+    ['# New', '# New\n\nAfter'],
+    ['  # New', '# New\n\nAfter'],
+    ['First\nSecond', 'First\nSecond\n\nAfter'],
+  ])('retains the actual incoming root source after approved normalization: %s', (insert, expected) => {
+    const old = selectedRoot('Before\n\nAfter');
+    const tr = planRootPaste(old, { at: old.selection.main, insert, block: false });
+    expect(tr?.newDoc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(tr!.state)).toBe(true);
+    expect(undoDepth(tr!.state)).toBe(1);
+    const view = new EditorView({ parent: document.body, state: old });
+    views.push(view);
+    view.dispatch(tr!);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(old.doc.toString());
+    expect(view.state.selection.eq(old.selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it('refuses a filter rewrite confined to the replacement even when every neighbour survives', () => {
+    const old = selectedRoot('Before\n\nAfter').update({
+      effects: StateEffect.appendConfig.of(EditorState.transactionFilter.of(tr =>
+        tr.isUserEvent('input.paste') ? [tr, {
+          changes: { from: 0, to: 'New'.length, insert: 'Changed' }, sequential: true,
+        }] : tr)),
+    }).state;
+    expect(planRootPaste(old, { at: old.selection.main, insert: 'New', block: false })).toBeNull();
+    expect(old.doc.toString()).toBe('Before\n\nAfter');
+    expect(inSemanticBlockMode(old)).toBe(true);
+    expect(undoDepth(old)).toBe(0);
+  });
+});
+
 describe('empty formatted root paste', () => {
   function state(doc: string, at = doc.length) {
     const initial = EditorState.create({ doc, selection: { anchor: at },

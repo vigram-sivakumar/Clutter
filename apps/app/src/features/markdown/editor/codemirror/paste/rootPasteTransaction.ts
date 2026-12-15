@@ -403,11 +403,17 @@ function earlierSemanticPasteRemovals(state: EditorState, selected: readonly Sem
  * may be added by its normal owner, but is never part of selection.
  */
 function provesRootSemanticPaste(tr: Transaction, selected: readonly SemanticBlockRange[],
-  insert: string): boolean {
+  insert: string, requireExactSelection = true): boolean {
   const state = tr.startState;
   const before = sourceBoundaryRoles(state)?.editable;
   const after = sourceBoundaryRoles(tr.state);
-  const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert }));
+  const standalone = state.changes({ from: 0, to: state.doc.length, insert });
+  // Single-run text replacement also permits the existing affected-root
+  // prefix normalization. Derive its expected payload through that same
+  // source planner, not the live filtered result under examination.
+  const payloadChanges = requireExactSelection ? standalone
+    : normalizeStructuralInsertion(state, standalone).changes;
+  const payload = createMarkdownProofState(state, payloadChanges);
   const incoming = payload && sourceBoundaryRoles(payload)?.editable;
   if (!before || !after || !payload || !incoming?.length) return false;
   const removed = new Set(selected);
@@ -421,6 +427,12 @@ function provesRootSemanticPaste(tr: Transaction, selected: readonly SemanticBlo
   const extraTerminal = actual.length === expected.length + 1 && after.terminal === actual[actual.length - 1];
   if (actual.length !== expected.length && !extraTerminal) return false;
   if (!expected.every((entry, index) => matchesBlockIdentity(entry.source, entry.unit, tr.state, actual[index]!))) return false;
+  // Single-run replacement retains the existing semantic paste
+  // selection/caret admission (including intentional trailing margins).
+  // The independent payload proof is about the committed source, not a
+  // competing selection owner. Disjoint and whole-fold replacements
+  // still require an exact selected inserted run.
+  if (!requireExactSelection) return true;
   const inserted = expected.flatMap((entry, index) =>
     entry.inserted && actual[index] !== after.terminal ? [actual[index]!] : []);
   const selection = selectedSemanticBlocks(tr.state, tr.newSelection, 'root', false);
@@ -500,7 +512,14 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
       (semantic && !preservesUnselectedBlocks(tr)) ||
       (nestedSource && (!tr.newDoc.eq(nestedSource.expectedDoc) ||
         !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(nestedSource.selection))) ||
-      (!nestedSource && (multiple || wholeFolds) && !provesRootSemanticPaste(tr, selected!, insert))) return null;
+      (!nestedSource && (multiple || wholeFolds) && !provesRootSemanticPaste(tr, selected!, insert)) ||
+      // Ordinary single-run root text also needs an independent
+      // inserted-source proof; unchanged neighbours alone are not
+      // evidence that the clipboard payload survived a filter.
+      // Keep blank-only and resolved media transport on their existing
+      // scoped paths, and leave table-cell/grid producers independent.
+      (semantic && !nestedSource && !multiple && !wholeFolds && !inserted?.size &&
+        !!insert.trim() && !provesRootSemanticPaste(tr, selected!, insert, false))) return null;
   return tr;
 }
 
