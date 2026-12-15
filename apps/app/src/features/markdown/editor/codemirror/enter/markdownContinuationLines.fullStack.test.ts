@@ -267,6 +267,48 @@ describe('selected visible marker-line text continuation (UX 16 and 21)', () => 
   });
 });
 
+
+describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () => {
+  it.each([
+    ['bullet chain', '- - A|bcD', 'bc', '- - A\n- |D'],
+    ['ordered chain', '1. 1. A|bcD\n2. Later', 'bc', '1. 1. A\n2. |D\n3. Later'],
+    ['mixed chain', '1. - A|bcD', 'bc', '1. - A\n2. |D'],
+    ['genuine nested bullet', '- Parent\n    - A|bcD', 'bc', '- Parent\n    - A\n    - |D'],
+    ['emoji', '🍒 A|bcD', 'bc', '🍒 A\n🍒 |D'],
+    ['quote', '> A|bcD', 'bc', '> A\n> |D'],
+    ['quoted bullet', '> - A|bcD', 'bc', '> - A\n> - |D'],
+    ['ATX heading start', '# |bcD', 'bc', '\n# |D'],
+    ['ATX heading middle', '# A|bcD', 'bc', '# A\n|D'],
+    ['Setext heading middle', 'A|bcD\n---', 'bc', 'A\n---\n|D'],
+    ['literal fenced body', '~~~\nA|bcD\n~~~\n', 'bc', '~~~\nA\n|D\n~~~\n'],
+    ['cross-line prose', 'a|bc\nsecond\nthird', 'bc\nsecond\nth', 'a\n|ird'],
+  ])('retains the continuation context for %s', (_kind, before, removed, after) => {
+    for (const shift of [false, true]) {
+      for (const reverse of [false, true]) {
+        const view = mount(before);
+        view.focus();
+        const from = view.state.selection.main.head;
+        const to = from + removed.length;
+        const selection = EditorSelection.single(reverse ? to : from, reverse ? from : to);
+        view.dispatch({ selection });
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(view.state.sliceDoc(from, to)).toBe(removed);
+        expect(undoDepth(view.state)).toBe(0);
+        expect(press(view, 'Enter', shift)).toBe(true);
+        expect(shown(view)).toBe(after);
+        expect(view.state.selection.main.empty).toBe(true);
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(before.replace('|', ''));
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(redo(view)).toBe(true);
+        expect(shown(view)).toBe(after);
+        expect(view.state.selection.main.empty).toBe(true);
+      }
+    }
+  });
+});
+
 describe('protected deletion through the mounted root keyboard owner', () => {
   it.each([
     ['~~~js\n|body\n~~~\n', 'Backspace'],
