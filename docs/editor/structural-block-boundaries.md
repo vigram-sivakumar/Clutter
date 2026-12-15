@@ -400,3 +400,7 @@ Owner report at requested 8b4d1b953: 2/12 targeted cases passed, 10 failed, 109 
 ### Remaining selected-context targeted verification passed — 15 December 2026
 
 Owner reports all tests passed for the requested 12-case selected-text continuation filter at [ae993c2da](https://github.com/vigram-sivakumar/Clutter/commit/ae993c2dae811dbf8f7c956407148a3a9d5c4a80). All ten previous failures are resolved in the reported targeted run. Raw count, duration, local SHA and clean status not provided. This establishes the reported behaviour, not an independent trace of quoted-list refusal causality. Unfiltered affected continuation and shared history regression suites remain next; final acceptance pending. Documentation only.
+
+### Shared continuation/history regression — 15 December 2026
+
+Owner-run requested four-suite batch at d3912cb65: **925/926 tests passed, 3/4 files passed**, 99.85s total. Only failure is historical ordinary quotation prose redo assertion expecting unrecorded instead of native rootCaret 4. UX21/22 selected replacement and shared native caret replay intentionally apply to prose, without adding quote markup or semantic ownership. Test-only reconciliation requires native caret record, exact source and restored selection on undo, collapsed caret on redo, no Blockquote, both directions and repeated cycles. Runtime source unchanged; targeted execution pending. Final clean gate remains outstanding.

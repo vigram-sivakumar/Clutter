@@ -240,16 +240,31 @@ describe('standard quote editing and history', () => {
   });
 
   it('does not add quote markup when replacing selected ordinary quotation text', () => {
-    const view = mount('" a|bc|d');
-    enter(view);
-    expect(show(view)).toBe('" a\n|d');
-    expect(blocks(view)).not.toContain('Blockquote');
-    expect(undo(view)).toBe(true);
-    expect(redo({ state: view.state, dispatch: tr => {
-      expect(semanticReplayIntent(tr)).toEqual({ kind: 'unrecorded' });
-      view.dispatch(tr);
-    } })).toBe(true);
-    expect(view.state.doc.toString()).toBe('" a\nd');
+    for (const backwards of [false, true]) {
+      const view = mount('" a|bc|d');
+      if (backwards) view.dispatch({ selection: EditorSelection.single(5, 3) });
+      const previous = view.state.selection;
+      enter(view);
+      expect(show(view)).toBe('" a\n|d');
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(blocks(view)).not.toContain('Blockquote');
+      // Shared selected-newline history records the native landing,
+      // not quote or semantic selection intent.
+      const destination = view.state.selection.main.head;
+      for (let cycle = 0; cycle < 2; cycle++) {
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('" abcd');
+        expect(view.state.selection.eq(previous)).toBe(true);
+        expect(redo({ state: view.state, dispatch: tr => {
+          expect(semanticReplayIntent(tr)).toEqual({ kind: 'native', rootCaret: destination });
+          view.dispatch(tr);
+        } })).toBe(true);
+        expect(show(view)).toBe('" a\n|d');
+        expect(view.state.selection.main.empty).toBe(true);
+        expect(blocks(view)).not.toContain('Blockquote');
+      }
+    }
   });
 
   it('removes only the innermost marker of a nested quote', () => {
