@@ -42,7 +42,7 @@ describe('document block ownership layering', () => {
       '../highlight/separatorScope.ts', '../embed/embedBlockBoundaries.ts']) {
       expect(code(path)).toContain('isListContainerNode(');
     }
-    expect(code('./structuralBlockPolicy.ts')).toContain('...DIVIDER_NODE_NAMES');
+    expect(code('./structuralBlockPolicy.ts')).toContain('...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot)');
     expect(code('../highlight/separatorScope.ts')).toContain('isDividerNode(node.name)');
     expect(code('../hr/horizontalRuleDecoration.ts')).toContain('dividerLabelForNode(');
     expect(code('../highlight/blockSpacingParticipants.ts')).toContain('allowsEmbedBlockPresentation(state, node)');
@@ -229,8 +229,12 @@ describe('document block ownership layering', () => {
   it('keeps one boundary blank removal transaction and shared sequence validation', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     expect(operations.split("'delete.semanticBlock.boundary'")).toHaveLength(2);
-    expect(operations).toContain("userEvent: atomic ? 'delete.semanticBlock.boundary' : 'delete'");
-    expect(operations.split('matchesBlockSequence(')).toHaveLength(4);
+    expect(operations).toContain("userEvent: selectTarget ? 'delete.semanticBlock.boundary' : 'delete'");
+    expect(operations).toContain('const selectTarget = isAtomicSourceBlockKind(block.kind) || isRenderedDivider(state, block.kind, block.from)');
+    expect(operations.split('matchesBlockSequence(')).toHaveLength(5);
+    expect(operations).toContain('matchesBlockSequence(state, expected, preview, units)');
+    expect(operations).toContain('matchesBlockSequence(state, expected, tr.state, next.editable)');
+    expect(operations.split('matchesBlockSequence(state, expected, tr.state, next)').length).toBe(3);
     const sequence = code('./logicalBlockSequence.ts');
     expect(sequence).toContain('export function matchesBlockSequence(');
     expect(operations).not.toContain('function blockIdentity(');
@@ -291,17 +295,17 @@ describe('document block ownership layering', () => {
     expect(code('../list/orderedListStructuralNormalization.ts')).toContain('JSON.stringify(bounded.changes.toJSON())');
     expect(operations).toContain('boundedSequenceNumberingAnnotations(state, changes)');
     expect(operations).toContain('planSelectedHierarchyTransaction(state, operation)');
-    expect(code('../semanticBlockSelection/semanticHistoryIntent.ts')).toContain('selectedSemanticBlocks(state, selection, projection)');
+    expect(code('../semanticBlockSelection/semanticHistoryIntent.ts')).toContain('selectedSemanticBlocks(state, selection, projection, wholeFolds)');
     const reconciliation = code('../semanticBlockSelection/semanticSelectionReconciliation.ts');
     expect(reconciliation).toContain('sourceUnitsAdjacent(tr.state, last, survivors[i]!.next)');
-    expect(reconciliation).toContain('selectedSemanticBlocks(tr.state, selection, projection)');
+    expect(reconciliation).toContain('selectedSemanticBlocks(tr.state, selection, projection, wholeFolds)');
     expect(operations).toContain('contiguousMemberRuns(desired,');
     expect(operations).not.toMatch(/swapAdjacentRun|planNativeTableBoundaryMove|moveUp|moveDown/);
     expect(code('../createEditorView.ts')).not.toContain('foldAwareMoveLineKeymap');
     expect(code('../semanticBlockSelection/semanticBlockSelection.ts')).not.toMatch(/moveUp|moveDown/);
     const ranges = code('../semanticBlockSelection/semanticBlockRanges.ts');
     expect(ranges).toContain('sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)');
-    expect(ranges).toContain('selectedSemanticBlocks(state, selection, projection)');
+    expect(ranges).toContain('selectedSemanticBlocks(state, selection, projection, wholeFolds)');
     expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('contiguousMemberRuns(desired,');
   });
 
