@@ -166,6 +166,7 @@ export function embedObjectSelectionKeymap(): Extension {
   const moveOutOfSelection = (direction: 'before' | 'after'): Command => (view) => {
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected) return false;
+    if (view.composing) return true;
     const start = view.state.doc.lineAt(selected.from).from;
     const end = view.state.doc.lineAt(selected.to).to;
     if (direction === 'before' && start === 0) return true;
@@ -190,6 +191,7 @@ export function embedObjectSelectionKeymap(): Extension {
   const createLineBelowSelectedEmbed: Command = (view) => {
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected || view.state.readOnly) return false;
+    if (view.composing) return true;
 
     // Enter always creates a fresh editable line directly below the embed.
     // If another line already follows, preserve it and insert a blank line
@@ -223,6 +225,10 @@ export function embedObjectSelectionKeymap(): Extension {
   };
 
   const deleteOrSelectEmbed = (direction: 'backspace' | 'delete'): Command => (view) => {
+    // This compatibility keymap precedes the ordinary root Markdown
+    // deletion bindings. If CM6 delivers a composing key, consume it
+    // before either selecting/removing an object or deleting a blank.
+    if (view.composing) return true;
     if (view.state.field(embedObjectSelectionField, false)) return removeSelectedEmbed(view);
     return selectEmbedAtDeletionBoundary(direction)(view);
   };
@@ -237,6 +243,7 @@ export function embedObjectSelectionKeymap(): Extension {
     if (view.state.readOnly) return false;
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected) return false;
+    if (view.composing) return true;
     const currentLineNumber = view.state.doc.lineAt(direction === 'down' ? selected.to : selected.from).number;
     const adjacentEmbed = findRenderedEmbedOnLine(view, currentLineNumber + (direction === 'down' ? 1 : -1));
     if (adjacentEmbed) {
@@ -249,6 +256,7 @@ export function embedObjectSelectionKeymap(): Extension {
   const clearSelection: Command = (view) => {
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected) return false;
+    if (view.composing) return true;
     view.dispatch({ effects: embedObjectSelectionChanged.of(null) });
     return true;
   };

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorSelection, EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 
 import { emptyLeadingLineDeletion } from './emptyLeadingLineDeletion';
 import { markdownLanguageExtension } from './markdownLanguage';
@@ -66,6 +66,18 @@ function dispatchKey(view: EditorView, key: string): void {
 const TABLE = '| a | b |\n| - | - |\n| 1 | 2 |';
 
 describe('empty leading line — plain paragraph', () => {
+  it.each(['Backspace', 'Delete'])('does not merge the leading line on a delivered composing %s', key => {
+    const view = mount('\nHello', 0);
+    const composing = vi.spyOn(view, 'composing', 'get').mockReturnValue(true);
+    try {
+      const before = view.state;
+      expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, cancelable: true }), 'editor')).toBe(true);
+      expect(view.state).toBe(before);
+    } finally {
+      composing.mockRestore();
+    }
+  });
+
   it('Backspace removes the empty first line, cursor lands at the start of the following text', () => {
     const view = mount('\nHello', 0);
 

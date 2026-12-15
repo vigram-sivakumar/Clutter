@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { forceParsing } from '@codemirror/language';
-import { defaultKeymap, history, undo, redo } from '@codemirror/commands';
+import { defaultKeymap, history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageUiStateField } from '../image/imageUiState';
@@ -59,6 +59,48 @@ function selectRendered(view: EditorView, from: number): void {
 }
 
 describe('embedObjectSelectionKeymap', () => {
+  // CM6 normally defers composing keydowns. Exercise the delivered
+  // compatibility bindings directly, including arrows that can insert
+  // a terminal line. This is not a native IME simulation.
+  it.each(['Enter', 'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape'])(
+    'does not change selected object, source or history on composing %s', key => {
+      const source = '![[note]]';
+      const view = mount(source);
+      addRenderedEmbedMarker(view, 0);
+      selectRendered(view, 0);
+      expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: source.length });
+      const composing = vi.spyOn(view, 'composing', 'get').mockReturnValue(true);
+      try {
+        const before = view.state;
+        expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, cancelable: true }), 'editor')).toBe(true);
+        expect(view.state).toBe(before);
+        expect(undoDepth(view.state)).toBe(0);
+      } finally {
+        composing.mockRestore();
+        view.destroy();
+      }
+    }
+  );
+
+  it.each(['Backspace', 'Delete'])('does not remove an adjacent blank or arm an object on composing %s', key => {
+    const embed = '![[note]]';
+    const source = 'Before\n\n' + embed + '\n\nAfter';
+    const from = source.indexOf(embed);
+    const view = mount(source, key === 'Backspace' ? from + embed.length + 1 : from - 1);
+    addRenderedEmbedMarker(view, from);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    const composing = vi.spyOn(view, 'composing', 'get').mockReturnValue(true);
+    try {
+      const before = view.state;
+      expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, cancelable: true }), 'editor')).toBe(true);
+      expect(view.state).toBe(before);
+      expect(undoDepth(view.state)).toBe(0);
+    } finally {
+      composing.mockRestore();
+      view.destroy();
+    }
+  });
+
   it('moves past an explicitly selected embed on ArrowRight', () => {
     const doc = '![[image.png]]';
     const view = mount(doc);
