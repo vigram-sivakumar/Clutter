@@ -2532,6 +2532,24 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(view.state.doc.toString()).toBe(source);
   });
 
+  it('does not hand a bare arrow to a concealed table inside a heading fold', () => {
+    const doc = '# Section\n| A | B |\n| --- | --- |\n| x | y |\n# Next';
+    const view = mount(doc);
+    const from = view.state.doc.line(1).to, to = view.state.doc.line(4).to;
+    view.dispatch({ effects: foldEffect.of({ from, to }), selection: { anchor: from } });
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    // The full root's structural walker must defer to native fold-aware
+    // movement rather than open a cell from the hidden table's policy.
+    // mount() installs the structural owner, not createEditorView's
+    // lower-precedence native keymap; false is the correct handoff.
+    expect(press(view, 'ArrowRight')).toBe(false);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+    expect(view.state.selection.main.head).toBe(from);
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('enters a table after skipping an entire fence', () => {
     const source = 'Before\n' + fence + '\n| A | B |\n| --- | --- |\n| 1 | 2 |\n';
     const view = mount(source);

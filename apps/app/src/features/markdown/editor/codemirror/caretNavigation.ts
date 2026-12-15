@@ -99,7 +99,15 @@ function navigateBoundary(view: EditorView, origin: number, direction: CaretDire
   if (!skipped && !vertical && origin !== (forward ? line.to : line.from)) return false;
   for (let n = line.number + step; n >= 1 && n <= state.doc.lines; n += step) {
     const next = state.doc.line(n);
-    if (skipped && enclosingFold(state, forward ? next.from : next.to)) continue;
+    // A hidden physical line cannot contribute a table entry, media,
+    // fence or divider policy. When this walk has not claimed a
+    // boundary, native fold-aware candidate motion retains the goal
+    // column, bidi behaviour and exact visible fold-edge stops.
+    if (enclosingFold(state, next.from) ||
+        (skipped && enclosingFold(state, forward ? next.from : next.to))) {
+      if (!skipped) return false;
+      continue;
+    }
     const policy = policyAt(view, next, direction, origin);
     if (policy?.kind === 'skip') {
       // Do not jump out of the middle of a wrapped editable line.

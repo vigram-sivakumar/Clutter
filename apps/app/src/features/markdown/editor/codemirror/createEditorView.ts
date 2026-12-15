@@ -366,14 +366,10 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       //
       // foldAwareArrowKeymap (codemirror/fold/foldAwareArrowKeymap.ts) —
       // ahead of defaultKeymap for the same reason closeBracketsKeymap is:
-      // it only overrides ArrowLeft/ArrowRight for the one case that
-      // actually needs different behavior (the caret's next step would
-      // land inside a folded range — skip over the fold instead of
-      // @codemirror/language's own default auto-unfold-on-entry), and
-      // explicitly declines (returns `false`) for every other keypress,
-      // letting defaultKeymap's own cursorCharLeft/cursorCharRight handle
-      // it completely unmodified. Same `enableFolding` gate as the other
-      // fold extensions — nothing to skip over when there's no fold state.
+      // it only overrides bare arrow movement when the native candidate
+      // would enter a folded range. Redirect to a visible fold edge
+      // instead of auto-unfolding; unaffected movement falls through to
+      // defaultKeymap. Same enableFolding gate as the other fold extensions.
       //
       keymap.of([
         indentWithTab,
