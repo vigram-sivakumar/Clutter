@@ -13,6 +13,7 @@ import type { EditorView } from '@codemirror/view';
 
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
+import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 
 /**
  * Enter and Backspace on list continuation lines, through the editor built the way the app builds it
@@ -263,18 +264,27 @@ describe('protected deletion through the mounted root keyboard owner', () => {
 
 describe('Backspace on a continuation line removes source indentation, one four-space unit at a time', () => {
   it.each([
-    ['unordered -', '- item\n\n    |para', '- item\n\n|para'],
-    ['unordered +', '+ item\n\n    |para', '+ item\n\n|para'],
-    ['unordered *', '* item\n\n    |para', '* item\n\n|para'],
-    ['numbered', '1. item\n\n    |para', '1. item\n\n|para'],
-    ['incomplete task', '- [ ] t\n\n    |para', '- [ ] t\n\n|para'],
-    ['completed task', '- [x] t\n\n    |para', '- [x] t\n\n|para'],
+    ['unordered -', '- item\n\n    |para', '- item\n\n\n|para'],
+    ['unordered +', '+ item\n\n    |para', '+ item\n\n\n|para'],
+    ['unordered *', '* item\n\n    |para', '* item\n\n\n|para'],
+    ['numbered', '1. item\n\n    |para', '1. item\n\n\n|para'],
+    ['incomplete task', '- [ ] t\n\n    |para', '- [ ] t\n\n\n|para'],
+    ['completed task', '- [x] t\n\n    |para', '- [x] t\n\n\n|para'],
     ['nested list', '- a\n    - b\n\n        |para', '- a\n    - b\n\n    |para'],
-    ['emoji list', '🍒 item\n\n    |para', '🍒 item\n\n|para'],
-    ['directly under the item, no blank line', '- item\n    |para', '- item\n|para'],
+    ['emoji list', '🍒 item\n\n    |para', '🍒 item\n\n\n|para'],
+    ['directly under the item, no blank line', '- item\n    |para', '- item\n\n|para'],
     ['an empty indented line', '- item\n\n    |', '- item\n\n|'],
   ])('%s', (_name, before, after) => {
-    expect(backspace(before)).toBe(after);
+    const view = mount(before);
+    view.focus();
+    press(view, 'Backspace');
+    expect(shown(view)).toBe(after);
+    if (after.includes('\n\n\n|para')) {
+      // The old editable internal blank survives; the newly required
+      // list-exit separator is source-only, not a second visible blank.
+      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(2).from)).toBe(true);
+      expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(false);
+    }
   });
 
   it('does not merge the paragraph into the preceding item', () => {
@@ -289,11 +299,16 @@ describe('Backspace on a continuation line removes source indentation, one four-
     press(view, 'Backspace');
     expect(shown(view)).toBe('- item\n\n    |para');
     press(view, 'Backspace');
-    expect(shown(view)).toBe('- item\n\n|para');
+    expect(shown(view)).toBe('- item\n\n\n|para');
   });
 
-  it('with no indentation left, the next press is the ordinary one: it joins the previous line', () => {
-    expect(backspace('- item\n\n|para')).toBe('- item\n|para');
+  it('at zero indentation merges compatible text across the reserved separator through the focused root', () => {
+    const view = mount('- item\n\n|para');
+    view.focus();
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(shown(view)).toBe('- item|para');
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe('- item\n\n|para');
   });
 
   it('deletes one character, leaving the indentation, when the caret is inside the text', () => {

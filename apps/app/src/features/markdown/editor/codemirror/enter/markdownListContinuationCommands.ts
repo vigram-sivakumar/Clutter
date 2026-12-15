@@ -7,7 +7,8 @@ import { countColumn, EditorSelection, type EditorState, type StateCommand, type
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, separatorRangeAfter, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { isRiskyRenumberRewrite, nestedContentSurvivesGrowth, nextOrderedMarker, renumberSequentialTail, type RenumberEdit } from '../list/orderedListRenumbering';
-import { taskMarkerOfListItem } from '../task/taskEngagement';
+import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
   nonTightLists: false,
@@ -270,77 +271,18 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
   return true;
 };
 
-/**
- * Fixes the two confirmed Enter defects at a task item's checkbox
- * boundary (2026-08-31 task-list investigation): neither of upstream
- * `insertNewlineContinueMarkupCommand` nor
- * `preserveListMarkerOnContentStartSplit` above knows `Task`/`TaskMarker`
- * exists — the former treats the checkbox as ordinary paragraph text and
- * computes its split point by walking backward over whitespace
- * immediately before the cursor (the *checkbox's own* separator, one
- * level deeper than the case that command's doc comment already
- * describes for plain markers), stripping it from the line left behind
- * and de-parsing that line's `Task` back into a plain `Paragraph`
- * (confirmed live: `"- [ ] |Task"` -> `"- [ ]\n- [ ] Task"`, first line's
- * own `[ ]` no longer parses as a checkbox at all once its trailing
- * space is gone); the latter's own boundary is `marker.nextSibling.from`
- * — the position *before* `[`, a real and already-correct boundary for a
- * different case (splitting the whole item, checkbox included, onto a
- * fresh line — see that command's own doc comment) — so it never even
- * looks at content-start *inside* the checkbox.
- *
- * **The `TaskMarker` is treated as one atomic, non-splittable unit for
- * Enter**:
- * a press anywhere from just inside its `from` through its `to`
- * (`- [|] Task`, `- [ |]Task`, `- [ ]|Task` — right up to but not
- * including the checkbox's own separator) is treated identically to a
- * press at the real content-start (right after
- * the checkbox's own separator) — there is no meaningful "split the
- * checkbox in half" gesture, so every position touching it collapses to
- * the one well-defined split point. `pos === taskMarker.from` (the
- * position immediately *before* `[`) is deliberately excluded — that is
- * the different, already-correct `preserveListMarkerOnContentStartSplit`
- * boundary, and this command must never compete with it for the same
- * position.
- *
- * On a genuine empty task (`- [ ] |`, nothing after the checkbox's own
- * separator) this declines and falls through to `continueMarkup`'s own
- * established empty-item list-exit behavior, unchanged — splitting an
- * empty task into two empty tasks would invent behavior no other empty-
- * list-item case in this file produces.
- *
- * Once both conditions hold, this dispatches one atomic, insertion-only
- * transaction (no deletion — mirrors `preserveListMarkerOnContentStartSplit`'s
- * own shape): the original line's own checkbox and everything up to
- * content-start is left completely untouched (so a `- [x] |Task` keeps
- * *its own* checked box, now an empty checked task on the first line —
- * see this command's own product-decision note below), and a new line is
- * inserted at content-start carrying the same indent, a byte-for-byte
- * copy of the outer marker + its own separator, and a **fresh, always-
- * unchecked** `"[ ] "` — never the original box's checked state.
- * Confirmed against the unmodified upstream grammar/commands (this
- * session's own investigation): Enter at the *end* of an already-checked
- * task (`"- [x] Task|"`) already produces a fresh unchecked `"- [ ] "` on
- * the new item, never inheriting `checked`, for bullet and ordered
- * markers alike — this command follows that same, already-established
- * product behavior rather than inventing a new one; it does not need
- * `isTaskMarkerChecked` (`../task/taskEngagement.ts`) at all, precisely
- * because the answer is "always unchecked," not "read and mirror the
- * original state."
- *
- * Ordered markers renumber exactly like
- * `preserveListMarkerOnContentStartSplit`'s own ordered branch — same
- * shared primitives (`isRiskyRenumberRewrite`, `nestedContentSurvivesGrowth`,
- * `renumberSequentialTail`), same anchor-plus-shift-1 shape, not a second
- * numbering algorithm: the split point (line one) keeps its own literal
- * number, the newly created item (line two, carrying the moved content)
- * takes `old + 1`, and the sequential tail shifts by 1 to make room.
- * Bullet items never renumber (no digits), matching every other call
- * site in this file.
+/** Preserve the original task checkbox and its separator when splitting
+ * at content-start. The same task split owns a checked marker-line's
+ * trailing parsed completion token: move its syntax to the original
+ * checked task, never to the new unchecked sibling (UX16). Reuse the
+ * existing marker/numbering plan; ordinary tasks elsewhere remain on
+ * the native continuation path. Empty tasks without visible content
+ * retain their existing exit behavior; ambiguous metadata shapes are
+ * not silently reassigned. The complete split is one root transaction.
  */
 export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
-  if (selection.ranges.length !== 1 || !selection.main.empty) {
+  if (state.readOnly || selection.ranges.length !== 1 || !selection.main.empty) {
     return false;
   }
 
@@ -363,11 +305,32 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
 
   const contentStart = taskContentBoundaryAfter(state, taskMarker);
   const insideCheckbox = pos > taskMarker.from && pos <= taskMarker.to;
-  if (!insideCheckbox && pos !== contentStart) {
-    return false;
-  }
-
   const line = state.doc.lineAt(taskMarker.from);
+  const atStart = insideCheckbox || pos === contentStart;
+  const metadata = isTaskMarkerChecked(state.sliceDoc(taskMarker.from, taskMarker.to))
+    ? taskMarker.parent?.getChildren('TaskCompletionMetadata') ?? [] : [];
+  const ownsSplit = metadata.length > 0 && pos >= contentStart && pos <= line.to;
+  if (!atStart && !ownsSplit) return false;
+
+  let splitAt = atStart ? contentStart : pos;
+  let completion = '';
+  let suffixFrom = line.to;
+  if (metadata.length) {
+    // A single trailing parsed token with a real separator can move
+    // without reinterpreting ordinary inline text or other task data.
+    const token = metadata[0]!;
+    if (metadata.length !== 1 || token.from < contentStart || token.to > line.to ||
+        !/^[ \t]*$/.test(state.sliceDoc(token.to, line.to)) ||
+        listItem.to > line.to || intersectsSemanticFold(state, line.from, line.to) ||
+        (pos > token.from && pos < token.to)) return true;
+    const separator = /[ \t]*$/.exec(state.sliceDoc(contentStart, token.from))![0];
+    suffixFrom = token.from - separator.length;
+    // Completion-only tasks and missing separators are not proven
+    // visible-content splits. Do not turn their date into a new task.
+    if (suffixFrom <= contentStart || !separator) return true;
+    splitAt = Math.min(splitAt, suffixFrom);
+    completion = state.sliceDoc(splitAt === contentStart ? token.from : suffixFrom, line.to);
+  }
   if (!/\S/.test(state.doc.sliceString(contentStart, line.to))) {
     // Empty task: defer to continueMarkup's own established list-exit behavior.
     return false;
@@ -384,19 +347,41 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
       ? nextOrderedMarker(state, listItem, markerText, marker.from, contentStart)
       : { insertMarkerText: markerText, tailShiftEdits: [] as RenumberEdit[] };
 
-  const insert = state.lineBreak + indent + insertMarkerText + markerSeparator + '[ ] ';
-  const changes = [{ from: contentStart, to: contentStart, insert }, ...tailShiftEdits].sort(
-    (a, b) => a.from - b.from
-  );
-
-  dispatch(
-    state.update({
-      changes,
-      selection: EditorSelection.cursor(contentStart + insert.length),
-      scrollIntoView: true,
-      userEvent: 'input',
-    })
-  );
+  const insert = completion + state.lineBreak + indent + insertMarkerText + markerSeparator + '[ ] ';
+  const changes = [{ from: splitAt, to: completion && splitAt === suffixFrom ? line.to : splitAt, insert },
+    ...(completion && splitAt < suffixFrom ? [{ from: suffixFrom, to: line.to, insert: '' }] : []),
+    ...tailShiftEdits].sort((a, b) => a.from - b.from);
+  const caret = splitAt + insert.length;
+  const selectionAfter = EditorSelection.single(caret);
+  const tr = state.update({
+    changes,
+    selection: selectionAfter,
+    scrollIntoView: true,
+    userEvent: 'input',
+  });
+  if (completion) {
+    // Confirm the actual filtered transaction, not only the provisional
+    // string. The retained marker owns the one original token, and the
+    // new sibling has a real unchecked marker with no completion token.
+    if (!tr.newDoc.eq(state.changes(changes).apply(state.doc)) ||
+        !tr.newSelection.eq(selectionAfter)) return true;
+    const tree = ensureSyntaxTree(tr.state, tr.newDoc.length, 100);
+    if (!tree) return true;
+    const taskAt = (markerFrom: number) => {
+      let item: SyntaxNode | null = tree.resolveInner(markerFrom, 1);
+      while (item && item.name !== 'ListItem') item = item.parent;
+      return item && taskMarkerOfListItem(item, tr.state);
+    };
+    const retained = taskAt(marker.from);
+    const fresh = taskAt(caret - (insertMarkerText.length + markerSeparator.length + '[ ] '.length));
+    const dates = retained?.parent?.getChildren('TaskCompletionMetadata') ?? [];
+    if (!retained || !fresh || retained.from !== taskMarker.from ||
+        tr.state.sliceDoc(retained.from, retained.to) !== state.sliceDoc(taskMarker.from, taskMarker.to) ||
+        tr.state.sliceDoc(fresh.from, fresh.to) !== '[ ]' || fresh.parent?.getChildren('TaskCompletionMetadata').length ||
+        dates.length !== 1 || tr.state.sliceDoc(dates[0]!.from, dates[0]!.to) !==
+          state.sliceDoc(metadata[0]!.from, metadata[0]!.to)) return true;
+  }
+  dispatch(tr);
   return true;
 };
 
