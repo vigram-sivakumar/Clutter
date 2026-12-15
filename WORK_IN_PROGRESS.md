@@ -1,6 +1,6 @@
 # Work in progress — consolidated structural UX: manual acceptance follow-up
 
-Branch: `testing/asset-embed-refinements`. Accepted main baseline `b311a19d4f6a8300c1f05828c16ff6e47ae32af1`. Last reviewed candidate `118f6cbbe3a75dde97becab34567d9a4392f02f9`. Phase: custom list retirement development verification complete; resume shared structural ownership and normalisation consolidation; manual acceptance suspended.
+Branch: `testing/asset-embed-refinements`. Accepted main baseline `b311a19d4f6a8300c1f05828c16ff6e47ae32af1`. Latest implementation candidate `89dea3c9b74a34f15eda5343798ff69d9ff87591` (source-reviewed, runtime-unverified). **Active phase: investigation-only, native-first necessity and retirement audit across the entire Markdown editor.** Implementation and final acceptance suspended until findings are agreed with the owner. The newest phase below controls resumption; older checkpoints are historical evidence, not authorisation to resume editing.
 
 ## Objective and controlling principle
 
@@ -188,3 +188,41 @@ Pinned `8b490d92ed160154fee07f763cd273fbad015926`. Re-read AGENTS, preservation 
 ## Separator retirement — consolidated audit checkpoint 3B (15 December 2026)
 
 Pinned `cdc54d735d16be9d8454afd6db8ba4a6cac3a748`. Reviewed root paste provenance and semantic admission, logical sequence gap reuse and nested proof, indentation source admission and final structural repair composition. No alternate sequence, selection, parser or history owner found in reviewed paths. Concrete mismatch: paste replacing the independent right-hand neighbour of a quote gap was treated as non-boundary replacement, so a proven formerly structural blank could remain visible. Replace the global selected-boundary-owner flag with exact old adjacent selected-neighbour provenance in the existing gap planner. For the reverse compact, single-line root replacement with absorbed prose, reuse planStructuralTypeTransition (no new classifier/filter) only with exact one selected root and one whole-unit edit; downstream semantic ownership proof remains authoritative. Preserve old editable whitespace, shared table reservation, literal/nested/fold/read-only protections and native paste selection/history. Non-replacement paste retains existing provenance behaviour except where the existing writing-line owner supplies repair. Ambiguous multiline compact replacements remain subject to existing ownership refusal, not guessed. Add real semantic native/rich paste tests for forward/reverse and whitespace, and shared sequence deletion/duplication/unchanged source cases. Remove dead EOF merge-right operand (merge planner already refuses BlankLine), stale list capability comment. No new dependency/state/write owner. Source review only; no actual portable/native execution. Scope audit complete for reviewed current root consumers; remaining blocker is runtime validation on the exact candidate and correction of failures, not further speculative syntax work. Outstanding focused: sourceBoundaryRoles, structuralNormalization, standardQuoteEditing.fullStack, markdownBlockquoteExit.fullStack, markdownEnterKeymap, markdownIndentKeymap, blockquoteBarContinuity, logicalBlockSequence, semanticBlockLiveWiring, rootPasteTransaction, blockOwnershipArchitecture and compile. Full final gate required after ledger migration/removal; no merge/release. Independent review unavailable. Main untouched.
+
+## Active phase — investigate necessity before correction (owner-approved 15 December 2026)
+
+**Supersedes the proposed transition from stage 3B directly to final verification.** The owner explicitly rejects jumping from a symptom to an implementation fix. The current candidate is a subject of investigation, not a settled design. This applies equally to recent separator and indentation work, earlier custom features and native overrides. Preserve the prior history and existing binding contracts during investigation; an agreed retirement that changes a contract must be recorded through its established decision owner before implementation.
+
+**Objective:** the simplest possible editing architecture that delivers the best editing experience, not preservation of what we have built. A bug may be a symptom of unnecessary architecture rather than a missing condition. **Native first. Custom only when justified.**
+
+### Investigation method — each construct and editing behaviour
+
+1. Establish native CodeMirror 6 behaviour using the relevant pinned package versions, commands, grammar and representative source. Distinguish generic CM6 commands, standard Markdown parsing, installed grammar extensions and Clutter-specific behaviour; compare native and composed editor entrypoints where execution is available.
+2. Trace Clutter's actual implementation from entrypoint to owner, consumers and interaction with other extensions; determine when and why it was introduced through Git history, not just comments or function names.
+3. Identify its original purpose from approved UX/architecture decisions, recorded defect/reproduction and regression evidence. Distinguish historical requirements from current requirements and identify any evidence gaps.
+4. Challenge necessity. Does CM6 already provide the needed behaviour? Is the original requirement still relevant? Can removing the custom path solve the problem without damaging valid Markdown, data integrity or an approved UX? Compare native delegation, removal, consolidation and the minimum retained intervention; prove counterexamples rather than assume compatibility.
+5. Present concrete findings, including before/after source and caret/selection when relevant, owning code and history references, native/current differences, retained invariants, alternatives and expected side effects. Recommend retain, retire, simplify or defer pending evidence. Obtain owner agreement before production changes; do not infer permission from the existence of a bug or from a generic request to investigate.
+
+| Finding | Action after agreement |
+| --- | --- |
+| Native CM6 already handles the necessary behaviour correctly | Retire the redundant custom implementation |
+| Original requirement no longer applies | Remove the implementation and reconcile obsolete contracts/tests |
+| Multiple implementations serve the same responsibility | Consolidate under one existing owner |
+| Custom implementation causes unintended behaviour | Investigate removal before any corrective implementation |
+| Genuine structural or UX requirement remains | Retain the minimum justified implementation |
+| Evidence insufficient or execution unavailable | Mark unresolved; do not guess or claim verification |
+
+### Scope and constraints
+
+- Investigation only until the owner agrees on findings and implementation scope. This explicit ledger update is documentation authorisation, not permission to edit runtime code, tests, contracts, dependencies or main.
+- Cover the entire supported Markdown syntax: ordinary/blank paragraphs, ATX and Setext headings, bullet/ordered/task lists, quotes, all divider variants, fenced/indented code, tables, note/image/PDF/invalid embeds, HTML and link references, inline syntax, nesting and mixed structures. Include ordinary source and caret editing as well as semantic selection, where applicable.
+- Across constructs review Enter, Backspace, Delete, Tab/Shift+Tab, character input and marker conversion, paste, selection/navigation, undo/redo, and shared normalization/separator lifecycle. Investigate the actual live owners rather than multiply separate block-type fixes.
+- No spot fixes, compensating conditions, speculative implementations or new owners. Do not treat passing tests or existing implementation as a reason to retain an obsolete behaviour; equally, do not weaken valid integrity or UX coverage merely to remove code.
+- Challenge the recently introduced changes just as rigorously as historical paths. Keep source, history and executed evidence distinct; locked-parser/real runtime checks are outstanding. Record explicit uncertainty when evidence is missing. Keep investigation and reporting proportionate.
+- Only after agreed findings and approved coherent retirement/simplification work should final verification resume. All prior focused/full checks remain outstanding, including the exact final candidate on macOS, dependency/advisory and actual native interaction gates. No merge to main without explicit owner approval.
+
+### First investigation — paragraph indentation beneath paragraph (in progress)
+
+Owner's first basic question: why can a paragraph not be indented under another paragraph? Initial source review at `89dea3c9` shows that `allowsIndentationDestination` permits a preceding Paragraph through the canonical `indentDestination` capability; `admitsTarget` requires the original kind to survive and separately calls `hasParagraphDestination` for paragraph indentation. The latter requires an earlier-starting Paragraph/Task/ListItem/Blockquote ancestor. The binding structure contract §3 currently permits adjacent prose continuation if the active grammar retains prose, but does not manufacture paragraph hierarchy or convert prose to indented code on Tab. A blank-separated four-space line can be an indented code block; a four-space line continuing an open paragraph generally remains paragraph prose, not a nested paragraph. These grammar distinctions are not proof that the current UX is correct or that the extra destination check is redundant. Next: establish native versus Clutter behaviour for consecutive prose lines, blank-separated prose, repeated Tab/Shift+Tab and real container cases; recover the introduction and rationale of the destination/identity gates, challenge whether both checks are necessary, then report findings and alternatives for owner agreement. No implementation change authorised. No runtime result claimed.
+
+**Resume here, not at the earlier verification-only checkpoint.**
