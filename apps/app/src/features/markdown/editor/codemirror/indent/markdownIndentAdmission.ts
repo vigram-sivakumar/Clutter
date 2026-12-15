@@ -159,7 +159,7 @@ interface DedentExit {
  * roots stay untouched. Existing parser, scope, numbering and gap
  * owners prove the resulting transaction. Null refuses an incomplete
  * or folded suffix; ordinary local whitespace reductions are unchanged. */
-export function planDedentExitSuffix(state: EditorState, targets: readonly IndentationTarget[]):
+export function planDedentExitSuffix(state: EditorState, targets: readonly IndentationTarget[], includeListMarkers = true):
   { targets: readonly IndentationTarget[]; exits: readonly DedentExit[] } | null {
   if (!targets.length) return { targets, exits: [] };
   const scopes = sourceBlockScopes(state);
@@ -175,6 +175,7 @@ export function planDedentExitSuffix(state: EditorState, targets: readonly Inden
     if (!scope || scope.range.from !== from || !parent ||
         parent.range.kind !== 'ListItem' ||
         !['Paragraph', 'ListItem', 'Blockquote'].includes(scope.range.kind) ||
+        (!includeListMarkers && scope.range.kind === 'ListItem') ||
         edits.has(parent.range.from)) continue;
     const parentLine = state.doc.lineAt(parent.range.from);
     const context = resolveLineIndentContext(state, parentLine);
@@ -331,7 +332,8 @@ function ownerKey(node: SyntaxNode): string {
  * Check unselected syntax identity and actual parentage as well as bytes.
  * A derived contiguous list extent is not independent prose identity. */
 export function preservesAffectedSource(state: EditorState, next: EditorState, mapping: ChangeDesc,
-  planned: ChangeSet, targets: readonly IndentationTarget[], direction: 1 | -1): boolean {
+  planned: ChangeSet, targets: readonly IndentationTarget[], direction: 1 | -1,
+  lineLocalLists = false): boolean {
   const previous = sourceBoundaryRoles(state), final = sourceBoundaryRoles(next);
   if (!previous || !final || !preservesProtectedTextJoins(state, next, mapping)) return false;
   const expected = planned.apply(state.doc);
@@ -381,13 +383,17 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
     }
     if (!after || before.kind !== after.kind) return false;
 
-    const parent = genuineListParent(state, line, before.node);
-    const nextParent = genuineListParent(next, mapped, after.node);
-    // A lazy prose line can enter or leave the contiguous list source
-    // range without acquiring a genuine parent. Preserve the actual
-    // relationship in both directions, not that derived envelope.
-    if ((parent ? mappedIndentLine(next, mapping, parent).from : null) !==
-        (nextParent?.from ?? null)) return false;
+    // Explicit ordinary list-line edits may change the parser-derived
+    // ancestry of stationary prose. Bytes, actual kind and protected
+    // joins were already proved. Do not freeze that ancestry or move
+    // the prose to preserve it. Other edit scopes retain their proof.
+    if (afterContext.kind === 'list') return false;
+    if (before.kind !== 'Paragraph' || !lineLocalLists) {
+      const parent = genuineListParent(state, line, before.node);
+      const nextParent = genuineListParent(next, mapped, after.node);
+      if ((parent ? mappedIndentLine(next, mapping, parent).from : null) !==
+          (nextParent?.from ?? null)) return false;
+    }
     if (before.kind !== 'Paragraph' && originalUnit?.kind !== actualUnit?.kind) return false;
 
     // A fence, Setext heading or table may be affected by edits on a
@@ -487,10 +493,10 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
 export function admitsIndentationRevision(state: EditorState, next: EditorState, mapping: ChangeDesc,
   plan: { readonly planned: ChangeSet; readonly targets: readonly IndentationTarget[];
     readonly direction: 1 | -1; readonly subtrees: readonly SourceBlockScope[];
-    readonly exits: readonly DedentExit[] }, allowQuoteCoalescence = false): boolean {
-  const { planned, targets, direction, subtrees, exits } = plan;
+    readonly exits: readonly DedentExit[]; readonly lineLocalLists?: boolean }, allowQuoteCoalescence = false): boolean {
+  const { planned, targets, direction, subtrees, exits, lineLocalLists } = plan;
   return targets.every(target => admitsTarget(target, next, mapping, direction)) &&
-    preservesAffectedSource(state, next, mapping, planned, targets, direction) &&
+    preservesAffectedSource(state, next, mapping, planned, targets, direction, lineLocalLists) &&
     preservesIndentedSubtrees(state, next, mapping, subtrees, allowQuoteCoalescence) &&
     preservesDedentExits(state, next, mapping, exits);
 }

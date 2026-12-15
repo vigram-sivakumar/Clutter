@@ -1593,20 +1593,71 @@ describe('indentation source integrity through the real editor', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 
-  it('moves the complete owned continuation from the parent marker caret or its complete native range', () => {
+  it('indents only the reported fourth ordered marker, preserving both prose lines and history', () => {
+    const doc = '# Heading\nThis is a paragraph below the heading 1.\nxNumber one\n' +
+      '1. Buller list created here\n2. Buller list created here\n3. Number 2\n4. Buller list created here\n' +
+      'Quote block line 1 Line 2 Line 3\n    This is another line here\n> This is hwre\n>\n>\n>\n\nHey\n\n---\nthis is another line';
+    const view = mount(doc.replace('4. Buller list created here', '4. Buller| list created here'));
+    view.focus();
+    const original = view.state.doc.toString();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    const expected = original.replace('4. Buller list created here', '    1. Buller list created here');
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(show(view)).toBe(expected.replace('    1. Buller list created here', '    1. Buller| list created here'));
+    expect(view.state.doc.line(8).text).toBe('Quote block line 1 Line 2 Line 3');
+    expect(view.state.doc.line(9).text).toBe('    This is another line here');
+    expect(view.state.doc.lines).toBe(original.split('\n').length);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    const after = view.state.selection;
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(after)).toBe(true);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(original);
+  });
+
+  it('retains complete semantic list selection indentation and exact replay', () => {
+    const doc = '- Zero\n- Parent\n  continuation';
+    const view = mount('- Zero\n- Par|ent\n  continuation');
+    view.focus();
+    const from = view.state.doc.line(2).from;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, view.state.doc.length))).toBe(true);
+    const selection = view.state.selection;
+    expect(selectedSemanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]))
+      .toEqual([['ListItem', '- Parent\n  continuation']]);
+    key(view, 'Tab', 9);
+    const expected = '- Zero\n    - Parent\n      continuation';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]))
+      .toEqual([['ListItem', '    - Parent\n      continuation']]);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it('keeps the continuation unchanged from the marker caret and moves it only when explicitly selected', () => {
     const doc = '- Zero\n- Parent\n  continuation';
     const view = mount('- Zero\n- Par|ent\n  continuation');
     view.focus();
     const selection = view.state.selection;
     const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
-    expect(show(view)).toBe('- Zero\n    - Par|ent\n      continuation');
+    expect(show(view)).toBe('- Zero\n    - Par|ent\n  continuation');
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe('- Zero\n    - Par|ent\n      continuation');
+    expect(show(view)).toBe('- Zero\n    - Par|ent\n  continuation');
     expect(undo(view)).toBe(true);
     view.dispatch({ selection: EditorSelection.single(doc.indexOf('- Parent'), doc.length) });
     key(view, 'Tab', 9);

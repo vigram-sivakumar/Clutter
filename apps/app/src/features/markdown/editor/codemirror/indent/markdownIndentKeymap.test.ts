@@ -370,10 +370,10 @@ describe('markdownIndentKeymap', () => {
     });
   });
 
-  // Owner-approved structure contract §3 (UX 43/48/51) supersedes
-  // the old line-only rule for actual parent items. Literal code and
-  // independent siblings retain their source-local behavior.
-  describe('actual owned subtree moves together or is refused', () => {
+  // Structure contract §3: ordinary list caret edits are source-local.
+  // Complete explicitly addressed list ranges retain the common-delta
+  // proof, without inferring selection of unaddressed descendants.
+  describe('native list-line editing and explicitly addressed whole ranges', () => {
     it('Case A — Tab on Parent, the first item: nothing to nest under, so nothing changes, and Child is untouched', () => {
       const doc = '- Parent\n  - Child';
       const view = mountView(doc, doc.indexOf('Parent'));
@@ -382,9 +382,9 @@ describe('markdownIndentKeymap', () => {
       expect(listNestingDepths(view)).toEqual([0, 1]);
     });
 
-    it('Case A2 — Tab on a later Parent moves its actual child by the same delta and reverses', () => {
+    it('Case A2 — explicitly selected Parent and Child move by the same delta and reverse', () => {
       const doc = '- Zero\n- Parent\n  - Child';
-      const view = mountView(doc, doc.indexOf('Parent'));
+      const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.length]]);
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
       expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      - Child');
@@ -408,9 +408,9 @@ describe('markdownIndentKeymap', () => {
       }
     });
 
-    it('Case B2 — Tab on a later Parent retains all actual descendant depths', () => {
+    it('Case B2 — explicitly selected whole range retains all descendant depths', () => {
       const doc = '- Zero\n- Parent\n  - Child\n    - Grandchild';
-      const view = mountView(doc, doc.indexOf('Parent'));
+      const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.length]]);
       expect(tab(view)).toBe(true);
       const nested = '- Zero\n    - Parent\n      - Child\n        - Grandchild';
       expect(view.state.doc.toString()).toBe(nested);
@@ -421,20 +421,27 @@ describe('markdownIndentKeymap', () => {
       expect(view.state.doc.toString()).toBe(doc);
     });
 
-    it('refuses to shift ambiguous lazy prose between an item and its actual child', () => {
+    it('moves the addressed marker without shifting ambiguous intervening prose or the later marker', () => {
       const doc = '- Zero\n- Parent\nLazy prose\n  - Child';
       const view = mountView(doc, doc.indexOf('Parent'));
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       const selection = view.state.selection;
       expect(tab(view)).toBe(true);
+      const expected = '- Zero\n    - Parent\nLazy prose\n  - Child';
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(listNestingDepths(view)).toHaveLength(3);
+      expect(pressUndo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(doc);
       expect(view.state.selection.eq(selection)).toBe(true);
-      expect(pressUndo(view)).toBe(false);
+      expect(pressRedo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
     });
 
-    it('does not move an owned parent if its descendant cannot take the same step at the ceiling', () => {
+    it('does not move an explicitly selected whole range if a descendant is at the ceiling', () => {
       const doc = CHAIN + '                - Parent\n                    - Child';
-      const view = mountView(doc, doc.indexOf('Parent'));
+      const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.length]]);
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       const selection = view.state.selection;
       expect(tab(view)).toBe(true);
@@ -950,9 +957,9 @@ describe('markdownIndentKeymap', () => {
       expect(pressUndo(view)).toBe(false);
     });
 
-    it('carries a protected heading only as part of an actual selected parent subtree', () => {
+    it('carries a protected heading only in an explicitly addressed whole parent range', () => {
       const doc = '- Previous\n- Parent\n\n    # Heading\n- Outside';
-      const view = mountView(doc, doc.indexOf('Parent'));
+      const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.indexOf('\n- Outside')]]);
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
       const expected = '- Previous\n    - Parent\n\n        # Heading\n- Outside';
@@ -1291,9 +1298,21 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.selection.eq(after)).toBe(true);
       });
 
-      it('moves a complete parent across the wide gap with one common delta and reverses', () => {
+      it('refuses a marker-only wide step if it would turn an unselected list marker into code', () => {
         const doc = '99999. A\n2. B\n    - Child\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        expect(pressUndo(view)).toBe(false);
+      });
+
+      it('moves an explicitly selected complete parent across the wide gap and reverses', () => {
+        const doc = '99999. A\n2. B\n    - Child\n3. C';
+        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const selection = view.state.selection;
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
@@ -1326,9 +1345,9 @@ describe('markdownIndentKeymap', () => {
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
       });
 
-      it('refuses a wide parent step if a descendant would exceed the ceiling', () => {
+      it('refuses a wide step for an explicitly selected range if a descendant exceeds the ceiling', () => {
         const doc = '99999. A\n2. B\n    - Child\n        - Grandchild\n            - Deep\n                - Limit\n3. C';
-        const view = mountView(doc, doc.indexOf('2. B'));
+        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const before = view.state.selection;
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 2, 3, 4, 0]);
@@ -1387,28 +1406,27 @@ describe('markdownIndentKeymap', () => {
     });
 
     describe('marker-width growth safety: reuses isRiskyRenumberRewrite, never corrupts a multi-line item\'s own nested content', () => {
-      it('moves a complete ordered parent subtree, keeping its own nested numbering instead of merging into that run', () => {
+      it('moves an explicitly selected complete ordered subtree, keeping nested numbering', () => {
         const doc = '1. A\n2. B\n    8. Eight\n    9. NineOwner\n       1. NestedUnderNine\n3. C';
-        const view = mountView(doc, doc.indexOf('2. B'));
+        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
         expect(tab(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(
           '1. A\n    1. B\n        1. Eight\n        2. NineOwner\n           1. NestedUnderNine\n2. C'
         );
-        // The original assertion intentionally detached B's children.
-        // The approved whole-subtree contract supersedes that edit,
-        // not the marker-width safety guard for actual membership changes.
+        // Explicitly addressed descendants retain their complete
+        // scope and the existing marker-width safety guard.
         expect(listNestingDepths(view)).toEqual([0, 1, 2, 2, 3, 0]);
       });
 
-      it('moves both ordered children with their parent even when the second child has no descendants', () => {
+      it('moves explicitly selected ordered children with their parent', () => {
         const doc = '1. A\n2. B\n    8. Eight\n    9. Nine\n3. C';
-        const view = mountView(doc, doc.indexOf('2. B'));
+        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
         expect(tab(view)).toBe(true);
         expect(view.state.doc.toString()).toBe('1. A\n    1. B\n        1. Eight\n        2. Nine\n2. C');
         expect(listNestingDepths(view)).toEqual([0, 1, 2, 2, 0]);
       });
 
-      it('refuses shrink when an unselected lazy line would acquire a different genuine list owner', () => {
+      it('keeps unselected marker-like prose unchanged through ordinary range dedent and numbering', () => {
         // At seven spaces this is NOT a nested marker under 101.:
         // that item starts at column four and its content at nine.
         // The original mounted parser puts "1. Nested" in a Paragraph.
@@ -1423,15 +1441,20 @@ describe('markdownIndentKeymap', () => {
           to: before.doc.line(n).from + INDENT_UNIT_STRING.length, insert: '' }));
         const numbers = planOrderedListNormalization(before, whitespace);
         const proposal = createMarkdownProofState(before, before.changes([...whitespace, ...numbers]));
-        // The old expected bytes are achievable by the numbering planner
-        // alone, but not admissible: the unselected prose would become
-        // genuine continuation of a different item's marker.
+        // The ordinary range edit may change parser ancestry, but the
+        // stationary marker-like prose must stay prose and retain bytes.
         expect(proposal?.doc.toString()).toBe('1. A\n2. B\n3. NestedOwner\n       1. Nested\n4. C');
         expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(proposal?.doc.toString());
+        expect(view.state.doc.line(4).text).toBe('       1. Nested');
+        expect(listNestingDepths(view)).toEqual([0, 0, 0, 0]);
+        const after = view.state.selection;
+        expect(pressUndo(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(doc);
         expect(view.state.selection.eq(before.selection)).toBe(true);
-        expect(listNestingDepths(view)).toEqual([0, 1, 1, 0]);
-        expect(pressUndo(view)).toBe(false);
+        expect(pressRedo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(proposal?.doc.toString());
+        expect(view.state.selection.eq(after)).toBe(true);
       });
 
       it('shrinks wide markers on a complete selected group while preserving a genuinely nested child', () => {
@@ -1823,8 +1846,8 @@ describe('source-local Tab/Shift-Tab contract', () => {
   describe('nested and mixed lists', () => {
     const doc = '- a\n    - x\n    1. b\n        - [ ] c\n- d';
 
-    it('Tab on a nested parent moves its complete subtree by one unit; unrelated items are byte-identical', () => {
-      const view = mountWithUnit(doc, [at(doc, 'b')]);
+    it('Tab on a selected nested parent and child moves only their selected lines', () => {
+      const view = mountWithUnit(doc, [[doc.indexOf('b'), doc.indexOf('\n- d')]]);
       tab(view);
       expect(docOf(view).split('\n')).toEqual(['- a', '    - x', '        1. b', '            - [ ] c', '- d']);
     });

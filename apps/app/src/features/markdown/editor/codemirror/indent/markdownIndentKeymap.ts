@@ -227,11 +227,11 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       }
     }
 
-    // The existing canonical scope is the indivisible indentation
-    // unit. An item's marker addresses its subtree, and any physical
-    // line of an independent quote addresses that whole quote. Neither
-    // an independent child nor ordinary list continuation expands to
-    // the containing list item merely because it has a parent.
+    // Ordinary list indentation addresses native physical lines only.
+    // A fully addressed list range may use the existing complete-scope
+    // proof; only semantic selection and whole quotes can carry lines
+    // outside a native text range. Do not infer movement from a list's
+    // conservative contiguous source envelope.
     const subtrees: SourceBlockScope[] = [];
     const carriedLines = new Map<number, boolean>();
     for (const from of [...seenLines].sort((a, b) => a - b)) {
@@ -249,20 +249,29 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       if (!quote && scope.range.to <= opening.to) continue;
       const item = !quote && context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
       if ((!quote && !item) || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
-      subtrees.push(scope);
-      const eligible = direction === -1 || allowsIndentationDestination(state, opening, scope.range.kind);
-      for (let pos = scope.range.from; pos <= scope.range.to;) {
+      const members: number[] = [];
+      let pos = scope.range.from;
+      for (; pos <= scope.range.to;) {
         const child = state.doc.lineAt(pos);
-        // Blank/gap bytes remain with the gap owner; never shift a
-        // reserved separator as if it were a source member.
         if (child.text.trim()) {
-          // Conservative list extent can include ambiguous lazy prose
-          // before genuine descendants. Never infer that it may move.
-          if (item && !lineOwnsListIndent(state, item, child)) return true;
-          seenLines.add(child.from);
-          carriedLines.set(child.from, eligible);
+          // Native selection, not parser ancestry, addresses a list's
+          // physical lines. Keep the complete-scope proof only when
+          // every member is explicitly addressed and genuinely owned.
+          if (item && !semantic && !seenLines.has(child.from)) break;
+          if (item && !lineOwnsListIndent(state, item, child)) {
+            if (semantic) return true;
+            break;
+          }
+          members.push(child.from);
         }
         pos = child.to + 1;
+      }
+      if (pos <= scope.range.to) continue;
+      subtrees.push(scope);
+      const eligible = direction === -1 || allowsIndentationDestination(state, opening, scope.range.kind);
+      for (const member of members) {
+        seenLines.add(member);
+        carriedLines.set(member, eligible);
       }
     }
     for (const from of [...seenLines].sort((a, b) => a - b)) {
@@ -336,19 +345,19 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
 function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transaction) => void,
   targets: readonly IndentationTarget[], direction: 1 | -1, subtrees: readonly SourceBlockScope[]) {
   if (!targets.length) return;
-  // Resolve the complete affected exit before numbering and existing
-  // structural normalization. A refused suffix cannot fall back to a
-  // partial paragraph edit. Selection still belongs to the original
-  // caret/range, not the automatically carried siblings.
-  const exit = direction === -1 ? planDedentExitSuffix(state, targets) : { targets, exits: [] };
+  const semantic = inSemanticBlockMode(state);
+  const lineLocalLists = !semantic && targets.some(target => target.context.kind === 'list');
+  // Keep the approved prose/quote and semantic suffix exits, but an
+  // ordinary list marker dedent must not address unselected siblings.
+  const exit = direction === -1 ? planDedentExitSuffix(state, targets, semantic) : { targets, exits: [] };
   if (!exit) return;
   targets = exit.targets;
   const edits = targets.map(target => target.edit);
   const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
   const changeSet = state.changes(allChanges);
-  const sourcePlan = { planned: changeSet, targets, direction, subtrees, exits: exit.exits };
+  const sourcePlan = { planned: changeSet, targets, direction, subtrees, exits: exit.exits,
+    lineLocalLists };
   const userEvent = direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';
-  const semantic = inSemanticBlockMode(state);
   // Unlike in-place formatting, indentation may change the selected
   // units' enclosing owner. Plan exact structural repairs first and
   // retain selection only when the shared source projection proves it.
