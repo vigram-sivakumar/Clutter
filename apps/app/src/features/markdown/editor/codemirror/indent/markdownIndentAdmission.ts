@@ -240,7 +240,7 @@ export function planDedentExitSuffix(state: EditorState, targets: readonly Inden
  * container must actually end before the moved suffix, and all moved
  * siblings must become peers at its former parent. Internal children
  * retain their exact scope via the existing whole-subtree proof. */
-export function preservesDedentExits(state: EditorState, next: EditorState, mapping: ChangeDesc,
+function preservesDedentExits(state: EditorState, next: EditorState, mapping: ChangeDesc,
   exits: readonly DedentExit[]): boolean {
   return exits.every(({ parent, roots }) => {
     const mapStart = (scope: SourceBlockScope) =>
@@ -512,6 +512,22 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
   return true;
 }
 
+/** The complete source admission is identical for preview, final command
+ * readback and native prefix reduction. Producers supply only the
+ * exact intended bytes and addressed scopes; selection, event/history
+ * and normalization/numbering order remain with their existing owners.
+ * The native producer cannot invent implicitly carried edits. */
+export function admitsIndentationRevision(state: EditorState, next: EditorState, mapping: ChangeDesc,
+  plan: { readonly planned: ChangeSet; readonly targets: readonly IndentationTarget[];
+    readonly direction: 1 | -1; readonly subtrees: readonly SourceBlockScope[];
+    readonly exits: readonly DedentExit[] }, allowQuoteCoalescence = false): boolean {
+  const { planned, targets, direction, subtrees, exits } = plan;
+  return targets.every(target => admitsTarget(target, next, mapping, direction)) &&
+    preservesAffectedSource(state, next, mapping, planned, targets, direction) &&
+    preservesIndentedSubtrees(state, next, mapping, subtrees, allowQuoteCoalescence) &&
+    preservesDedentExits(state, next, mapping, exits);
+}
+
 /** Map independently selected whole source roots through an already
  * admitted indentation proposal. Reparenting is permitted, widening
  * to a new ancestor or swallowing an unselected sibling is not.
@@ -600,7 +616,7 @@ export function admitsNativeWhitespaceReduction(old: EditorState, proposed: Edit
   });
   const exit = planDedentExitSuffix(old, targets);
   return !!exit && exit.targets.length === targets.length &&
-    preservesDedentExits(old, checked, mapping, exit.exits) &&
-    targets.every(target => admitsTarget(target, checked, mapping, -1)) &&
-    preservesAffectedSource(old, checked, mapping, planned, targets, -1);
+    admitsIndentationRevision(old, checked, mapping, {
+      planned, targets, direction: -1, subtrees: [], exits: exit.exits,
+    });
 }

@@ -22,8 +22,8 @@ import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } 
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { admitsTarget, allowsDirectIndentation, allowsIndentationDestination, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
-  planDedentExitSuffix, preservesDedentExits, type IndentationTarget } from './markdownIndentAdmission';
+import { admitsTarget, admitsIndentationRevision, allowsDirectIndentation, allowsIndentationDestination, indentationTarget, mappedIndentLine, preservesIndentedSubtrees, selectionAfterIndentation,
+  planDedentExitSuffix, type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
  * the canonical four-space unit and five-level ceiling. Both directions
@@ -346,6 +346,7 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   const edits = targets.map(target => target.edit);
   const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
   const changeSet = state.changes(allChanges);
+  const sourcePlan = { planned: changeSet, targets, direction, subtrees, exits: exit.exits };
   const userEvent = direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';
   const semantic = inSemanticBlockMode(state);
   // Unlike in-place formatting, indentation may change the selected
@@ -357,10 +358,7 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   const preview = semantic ? createMarkdownProofState(state, finalChanges) : null;
   const selection = preview ? selectionAfterIndentation(state, preview, finalChanges) : null;
   if (semantic && (!selection || !preview ||
-      !targets.every(target => admitsTarget(target, preview, finalChanges, direction)) ||
-      !preservesAffectedSource(state, preview, finalChanges, changeSet, targets, direction) ||
-      !preservesIndentedSubtrees(state, preview, finalChanges, subtrees) ||
-      !preservesDedentExits(state, preview, finalChanges, exit.exits))) return;
+      !admitsIndentationRevision(state, preview, finalChanges, sourcePlan))) return;
   const tr = semantic
     ? state.update({ changes: finalChanges, selection: selection!,
       effects: setSemanticBlockMode.of(true), annotations: isolateHistory.of('full'),
@@ -372,9 +370,7 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
       annotations: isolateHistory.of('full'),
       userEvent });
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
-      !sourceBoundaryRoles(tr.state) ||
-      !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
-      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
+      !sourceBoundaryRoles(tr.state)) return;
   const repair = semantic ? repairPlan : admittedIndentationStructuralRepair(state, changeSet, tr.changes);
   if (!repair || tr.annotation(Transaction.userEvent) !== (semantic ? userEvent + '.block' : userEvent) ||
       tr.annotation(Transaction.addToHistory) === false ||
@@ -385,8 +381,7 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   // never widen an explicit selected range.
   const allowQuoteCoalescence = !semantic &&
     state.selection.ranges.length === 1 && state.selection.main.empty;
-  if (!preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees, allowQuoteCoalescence) ||
-      !preservesDedentExits(state, tr.state, tr.changes, exit.exits)) return;
+  if (!admitsIndentationRevision(state, tr.state, tr.changes, sourcePlan, allowQuoteCoalescence)) return;
   if (semantic) {
     const mapped = selectionAfterIndentation(state, tr.state, tr.changes);
     if (!mapped || !mapped.eq(selection!) || !tr.newSelection.eq(mapped) ||

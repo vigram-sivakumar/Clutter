@@ -322,6 +322,14 @@ describe('document block ownership layering', () => {
     expect(indent).toContain("blockDefinition(unit.kind)?.directIndent !== 'line'");
     expect(indent).not.toContain('INDENT_SEMANTIC_KINDS');
     expect(indent).toContain('selectionAfterIndentation(state, tr.state, tr.changes)');
+    const admission = code('../indent/markdownIndentAdmission.ts');
+    expect(indent.split('admitsIndentationRevision(')).toHaveLength(3);
+    expect(indent).not.toContain('preservesAffectedSource(');
+    expect(indent).not.toContain('preservesDedentExits(');
+    expect(admission).toContain('admitsIndentationRevision(old, checked, mapping,');
+    expect(admission).toContain('exit.targets.length === targets.length');
+    expect(admission).toContain('preservesAffectedSource(state, next, mapping, planned, targets, direction)');
+    expect(admission).toContain('preservesDedentExits(state, next, mapping, exits)');
     expect(indent).toContain('planIndentationStructuralRepair(state, changeSet)');
     expect(code('./structuralNormalization.ts')).toContain('planIndentationStructuralRepair(old, planned)');
     expect(code('../createEditorView.ts')).toContain('...editorRootDefaultKeymap');

@@ -7,7 +7,7 @@ import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import * as languageProof from '../markdownLanguage';
-import { markdownIndentMore } from '../indent/markdownIndentKeymap';
+import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
 import { planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles } from './sourceBlockPartition';
@@ -279,6 +279,33 @@ describe('protected native collapsed deletion', () => {
 });
 
 describe('native reduction final transaction admission', () => {
+  it('refuses an incomplete native suffix exit but permits the complete explicit step in one history event', () => {
+    const doc = '- Parent\n    Earlier\n    Exit\n    - Child\n        > Quote\n- Outside';
+    const expected = '- Parent\n    Earlier\n\nExit\n- Child\n    > Quote\n- Outside';
+    const at = doc.indexOf('    Exit');
+    const old = nativeReductionState(doc, at + 4);
+    const native = old.update({ changes: { from: at, to: at + 4 },
+      selection: EditorSelection.cursor(at), userEvent: 'delete.backward' });
+    expect(native.docChanged).toBe(false);
+    expect(native.newDoc.toString()).toBe(doc);
+    expect(native.newSelection.eq(old.selection)).toBe(true);
+    expect(undoDepth(native.state)).toBe(0);
+
+    let after = old;
+    expect(markdownIndentLess({ state: old, dispatch: tr => { after = tr.state; } })).toBe(true);
+    expect(after.doc.toString()).toBe(expected);
+    expect(after.selection.main.head).toBe(expected.indexOf('Exit'));
+    expect(undoDepth(after)).toBe(1);
+    let reversed = after;
+    expect(undo({ state: after, dispatch: tr => { reversed = tr.state; } })).toBe(true);
+    expect(reversed.doc.toString()).toBe(doc);
+    expect(reversed.selection.eq(old.selection)).toBe(true);
+    let redone = reversed;
+    expect(redo({ state: reversed, dispatch: tr => { redone = tr.state; } })).toBe(true);
+    expect(redone.doc.toString()).toBe(expected);
+    expect(redone.selection.eq(after.selection)).toBe(true);
+  });
+
   it('preserves the editable gap on a nested paragraph departure', () => {
     const doc = '- a\n    - b\n\n        para';
     const at = doc.indexOf('        para');
@@ -597,6 +624,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       scopeAt: timed('sourceScopeAt', partition.sourceScopeAt),
       target: timed('admitsTarget', admission.admitsTarget),
       source: timed('preservesAffectedSource', admission.preservesAffectedSource),
+      revision: timed('admitsIndentationRevision', admission.admitsIndentationRevision),
       subtree: timed('preservesIndentedSubtrees', admission.preservesIndentedSubtrees),
       native: timed('admitsNativeWhitespaceReduction', admission.admitsNativeWhitespaceReduction),
       joins: timed('preservesProtectedTextJoins', lineBoundaries.preservesProtectedTextJoins),
@@ -613,6 +641,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
       vi.spyOn(partition, 'sourceScopeAt').mockImplementation(stageFns.scopeAt),
       vi.spyOn(admission, 'admitsTarget').mockImplementation(stageFns.target),
       vi.spyOn(admission, 'preservesAffectedSource').mockImplementation(stageFns.source),
+      vi.spyOn(admission, 'admitsIndentationRevision').mockImplementation(stageFns.revision),
       vi.spyOn(admission, 'preservesIndentedSubtrees').mockImplementation(stageFns.subtree),
       vi.spyOn(admission, 'admitsNativeWhitespaceReduction').mockImplementation(stageFns.native),
       vi.spyOn(lineBoundaries, 'preservesProtectedTextJoins').mockImplementation(stageFns.joins),
@@ -675,6 +704,7 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
             const roles = vi.spyOn(partition, 'sourceBoundaryRoles');
             const target = vi.spyOn(admission, 'admitsTarget');
             const source = vi.spyOn(admission, 'preservesAffectedSource');
+            const revision = vi.spyOn(admission, 'admitsIndentationRevision');
             const repair = vi.spyOn(structuralRepair, 'admittedIndentationStructuralRepair');
             const transactions: Transaction[] = [];
             try {
@@ -696,10 +726,11 @@ if (process.env.CLUTTER_INDENT_REPORT === '1') {
                 })).filter(result => !result.admitted).slice(0, 12),
                 targetResults: target.mock.results.map(result => result.value).slice(0, 12),
                 affectedSourceResults: source.mock.results.map(result => result.value),
+                revisionResults: revision.mock.results.map(result => result.value),
                 repairResults: repair.mock.results.map(result => !!result.value),
                 dispatches: transactions.map(tr => ({ changed: tr.docChanged, ...treeFacts(tr.state) })),
               }));
-            } finally { roles.mockRestore(); target.mockRestore(); source.mockRestore(); repair.mockRestore(); }
+            } finally { roles.mockRestore(); target.mockRestore(); source.mockRestore(); revision.mockRestore(); repair.mockRestore(); }
           }
           // Avoid the spy retaining each full scratch document.
           proof.mockClear();
