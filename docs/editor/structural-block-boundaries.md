@@ -420,3 +420,7 @@ Owner report at requested 31493cb1: 5 failed, 121 filtered, 3.73s. Four produced
 ### Parent marker-line verification passed — 15 December 2026
 
 Owner macOS terminal log confirms fast-forward 31493cb1c..dffe9e284 and targeted parent marker-line run: **5/5 passed**, 121 intentionally filtered (126), one file, 3.80s total, 653ms tests. Verified actual parent/child ownership, unchanged physical indentation and ordered 9->10 growth with sequential tail, original checked completion retained and fresh unchecked sibling, exact caret and history. Local full SHA/clean status not independently printed. All previous parent diagnostics resolved; two unfiltered affected continuation/Enter suites next. No production changes in this evidence checkpoint; final acceptance outstanding.
+
+### Continuation regression verification — 15 December 2026
+
+Owner reports the two requested unfiltered continuation and Enter suites at a85d28a5c: **237/237 passed, 2/2 files**, 20.31s total (17.22s tests). Parent split correction and existing continuation coverage green; local SHA/clean status not printed. Full-visible heading selection remains an explicit decision issue: empty Setext title cannot retain its heading syntax without changing grammar meaning. No new runtime change or final acceptance claim.
