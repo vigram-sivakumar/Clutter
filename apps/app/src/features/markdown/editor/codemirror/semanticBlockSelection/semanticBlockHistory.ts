@@ -1,10 +1,13 @@
 import { invertedEffects, isolateHistory } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { repairRootTextCaret } from './rootCaretAdmission';
 import { isSafeDeletionCaret } from './semanticDeletionLanding';
 import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
+import { externalSync } from '../externalMarkdownSync';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
 import { explicitRootCaretLanding, semanticSelectionTransition, semanticHistoryProof, semanticReplayIntent, type SemanticHistoryTransition } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
@@ -30,6 +33,41 @@ function clearInvalidReplay(view: EditorView): void {
       view.root.activeElement === view.contentDOM) view.contentDOM.blur();
 }
 
+/** Native selected-range newline replacement can map its original
+ * selection to a nonempty range on redo. Recognise only the exact
+ * ordinary newline/indent replacement, not paste or typing. */
+function selectedNativeNewline(tr: Transaction): boolean {
+  const { main, ranges } = tr.startState.selection;
+  if (tr.startState.readOnly || tr.annotation(externalSync) === true ||
+      tr.effects.some(effect => effect.is(tableSelectionTransition)) ||
+      tr.annotation(Transaction.userEvent) !== 'input' || ranges.length !== 1 || main.empty ||
+      tr.newSelection.ranges.length !== 1 || !tr.newSelection.main.empty ||
+      inSemanticBlockMode(tr.startState) || inSemanticBlockMode(tr.state)) return false;
+  let count = 0, matches = false;
+  tr.changes.iterChanges((from, to, _fromB, toB, inserted) => {
+    count++;
+    matches = from === main.from && to === main.to && /^\n[ \t]*$/.test(inserted.toString()) &&
+      tr.newSelection.main.head === toB;
+  });
+  return count === 1 && matches;
+}
+
+/** A recorded text landing can also be in editable literal code.
+ * Keep deletion-specific admission for other structural commands;
+ * allow an actual CodeText position, never concealed delimiters. */
+function safeRecordedRootCaret(state: EditorState, position: number): boolean {
+  if (isSafeDeletionCaret(state, position)) return true;
+  if (!safeTextPosition(state, position) || state.readOnly) return false;
+  const tree = ensureSyntaxTree(state, state.doc.length, 100);
+  if (!tree) return false;
+  for (let node = tree.resolveInner(position, 1); node; node = node.parent!) {
+    if (node.name !== 'FencedCode') continue;
+    const body = resolveFencedCodeTextRange(state, node.from);
+    return !!body && body.from <= position && position <= body.to;
+  }
+  return false;
+}
+
 /** CodeMirror is the sole document/selection history. Every admitted
  * document mutation involving semantic mode is isolated and inverted
  * from the FINAL state, regardless of which command created it.
@@ -40,8 +78,11 @@ function clearInvalidReplay(view: EditorView): void {
 export const semanticBlockHistory = [
   EditorState.transactionExtender.of(tr => {
     if (!tr.docChanged || tr.isUserEvent('undo') || tr.isUserEvent('redo') ||
-        tr.annotation(Transaction.addToHistory) === false ||
-        (!inSemanticBlockMode(tr.startState) && !inSemanticBlockMode(tr.state))) return null;
+        tr.annotation(Transaction.addToHistory) === false) return null;
+    if (selectedNativeNewline(tr)) return {
+      annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)],
+    };
+    if (!inSemanticBlockMode(tr.startState) && !inSemanticBlockMode(tr.state)) return null;
     return { annotations: isolateHistory.of('full') };
   }),
   invertedEffects.of(tr => {
@@ -76,7 +117,8 @@ export const semanticBlockHistory = [
     const rootCaret = (semanticDeletion || selectedQuoteContinuation || boundaryDeletion || structuralLanding) &&
       tr.annotation(isolateHistory) === 'full' &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
-      isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;
+      (structuralLanding ? safeRecordedRootCaret(tr.state, tr.newSelection.main.head)
+        : isSafeDeletionCaret(tr.state, tr.newSelection.main.head)) ? tr.newSelection.main.head : undefined;
     // Reconstruction of equivalent blank runs can map the original
     // caret to a different surviving blank on the next undo. Record
     // both safe collapsed endpoints of an isolated boundary command.
@@ -127,7 +169,7 @@ export const semanticBlockHistory = [
     // or several carets. Only the recorded side can claim this exception;
     // unrecorded native selections continue through ordinary admission.
     if (intent.kind === 'native' && intent.rootCaret !== undefined &&
-        isSafeDeletionCaret(update.state, intent.rootCaret)) {
+        safeRecordedRootCaret(update.state, intent.rootCaret)) {
       const selection = EditorSelection.single(intent.rootCaret);
       if (update.state.selection.eq(selection)) return;
       const repair = update.state.update({
@@ -135,7 +177,7 @@ export const semanticBlockHistory = [
         userEvent: 'select.rootCaretRepair', scrollIntoView: false,
       });
       if (!repair.docChanged && repair.newSelection.eq(selection) &&
-          !inSemanticBlockMode(repair.state) && isSafeDeletionCaret(repair.state, selection.main.head)) {
+          !inSemanticBlockMode(repair.state) && safeRecordedRootCaret(repair.state, selection.main.head)) {
         update.view.dispatch(repair);
         return;
       }

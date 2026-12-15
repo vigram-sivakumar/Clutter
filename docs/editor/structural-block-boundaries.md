@@ -392,3 +392,7 @@ Owner macOS fast-forward to 8e354dced, Vitest 4.1.12: three selected-text diagno
 ### Selected-text continuation verification passed — 15 December 2026
 
 Owner-run requested mounted continuation and Enter keymap suites at [a3f55001a](https://github.com/vigram-sivakumar/Clutter/commit/a3f55001a2ac6985ba906b29772878ca5afa091a): **220/220 tests passed, 2/2 files**, 11.79s total (9.00s tests). Local SHA and clean status not printed in excerpt. All previously failing bounded marker-line cases now pass, including completion ownership, sequential numbering and exact history; existing collapsed cases passed in same run. No production change in this evidence checkpoint. Remaining selected-text contexts are batched in a separate mounted diagnostic; full clean candidate gate still required.
+
+### Remaining selected-text continuation diagnostic — 15 December 2026
+
+Owner report at requested 8b4d1b953: 2/12 targeted cases passed, 10 failed, 109 filtered, 3.65s. Six source/admission failures and four correct-source but noncollapsed redo failures. Extend existing same-line chain and heading split paths, derive quoted sibling proof from actual ListItem children rather than immediate syntax sibling (hypothesis pending execution), and reuse existing native root history caret capture for exact selected newline replacement and actual fenced body. No new persistent owner, keymap, source normalisation rule or test expectation change. Source-reviewed correction candidate pending focused execution, including history regressions. Full acceptance remains pending.

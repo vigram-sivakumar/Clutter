@@ -44,7 +44,10 @@ function provesSelectedMarkerSplit(tr: Transaction, changes: readonly RenumberEd
     return mark?.from === at ? mark : null;
   };
   const retained = markerAt(original.from), fresh = markerAt(freshFrom);
-  const sibling = retained?.parent?.nextSibling;
+  // Compare actual list siblings, not intervening grammar tokens.
+  const siblings = retained?.parent?.parent?.getChildren('ListItem') ?? [];
+  const index = siblings.findIndex(item => item.from === retained?.parent?.from && item.to === retained?.parent?.to);
+  const sibling = index < 0 ? undefined : siblings[index + 1];
   return !!retained && !!fresh && retained.name === original.name &&
     tr.state.sliceDoc(retained.from, retained.to) === old.sliceDoc(original.from, original.to) &&
     fresh.name === original.name && tr.state.sliceDoc(fresh.from, fresh.to) === freshText &&
@@ -61,11 +64,10 @@ function provesSelectedMarkerSplit(tr: Transaction, changes: readonly RenumberEd
  */
 export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
-  if (selection.ranges.length !== 1 || !selection.main.empty) {
-    return false;
-  }
-
-  const pos = selection.main.head;
+  if (state.readOnly || selection.ranges.length !== 1) return false;
+  const selected = !selection.main.empty;
+  const pos = selection.main.from;
+  const end = selection.main.to;
   const line = state.doc.lineAt(pos);
   // Only widen the historical end-of-line route to actual text of a
   // same-line paragraph, not marker bytes or literal code. Resolve the
@@ -74,7 +76,8 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
     let paragraph: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
     while (paragraph && paragraph.name !== 'Paragraph') paragraph = paragraph.parent;
     if (!paragraph || paragraph.parent?.name !== 'ListItem' ||
-        paragraph.from < line.from || pos < paragraph.from || pos > paragraph.to) return false;
+        paragraph.from < line.from || pos < paragraph.from || end > paragraph.to ||
+        end > line.to) return false;
   }
 
   const first = firstSameLineListMark(state, pos);
@@ -88,6 +91,14 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
     return false;
   }
 
+  if (selected) {
+    if (!selectedMarkerTextFits(state, listItem, first.to)) return true;
+    let protectedMetadata = false;
+    syntaxTree(state).iterate({ from: listItem.from, to: listItem.to, enter(node) {
+      if (node.name === 'TaskCompletionMetadata') protectedMetadata = true;
+    } });
+    if (protectedMetadata) return true;
+  }
   const indent = state.sliceDoc(line.from, first.from);
   const markerText = state.sliceDoc(marker.from, marker.to);
   const separator = state.sliceDoc(marker.to, first.to);
@@ -96,16 +107,15 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
       ? nextOrderedMarker(state, listItem, markerText, marker.from, first.to)
       : { insertMarkerText: markerText, tailShiftEdits: [] as RenumberEdit[] };
   const insert = state.lineBreak + indent + insertMarkerText + separator;
-  const changes = [{ from: pos, to: pos, insert }, ...tailShiftEdits].sort((a, b) => a.from - b.from);
-
-  dispatch(
-    state.update({
-      changes,
-      selection: EditorSelection.cursor(pos + insert.length),
-      scrollIntoView: true,
-      userEvent: 'input',
-    })
-  );
+  const changes = [{ from: pos, to: end, insert }, ...tailShiftEdits].sort((a, b) => a.from - b.from);
+  const landing = EditorSelection.single(pos + insert.length);
+  const tr = state.update({
+    changes, selection: landing, scrollIntoView: true, userEvent: 'input',
+    ...(selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
+  });
+  if (selected && !provesSelectedMarkerSplit(tr, changes, landing, marker,
+      pos + state.lineBreak.length + indent.length, insertMarkerText)) return true;
+  dispatch(tr);
   return true;
 };
 
@@ -694,7 +704,7 @@ export const continueMarkupPreservingStructure: StateCommand = ({ state, dispatc
  */
 export const continueEmojiListItem: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
-  if (selection.ranges.length !== 1) {
+  if (state.readOnly || selection.ranges.length !== 1) {
     return false;
   }
   const { from, to } = selection.main;
@@ -722,7 +732,7 @@ export const continueEmojiListItem: StateCommand = ({ state, dispatch }) => {
   const separatorEnd = marker.to + /^[ \t]*/.exec(line.text.slice(marker.to - line.from))![0].length;
   const beforeMarker = line.text.slice(0, marker.from - line.from);
 
-  if (from === to && from >= separatorEnd && marker.nextSibling?.name === 'Paragraph' &&
+  if (from >= separatorEnd && marker.nextSibling?.name === 'Paragraph' &&
       /\S/.test(state.sliceDoc(separatorEnd, line.to)) &&
       firstSameLineListMark(state, from)) return false;
 
@@ -771,13 +781,18 @@ export const continueEmojiListItem: StateCommand = ({ state, dispatch }) => {
   const insert = state.lineBreak + prefix + state.sliceDoc(marker.from, marker.to) + (state.sliceDoc(marker.to, separatorEnd) || ' ');
   // Never split inside the marker's own separator: a cursor there behaves as content-start.
   const at = Math.max(from, separatorEnd);
-  dispatch(
-    state.update({
-      changes: { from: at, to: Math.max(to, at), insert },
-      selection: EditorSelection.cursor(at + insert.length),
-      scrollIntoView: true,
-      userEvent: 'input',
-    })
-  );
+  const selected = from !== to;
+  if (selected && from < separatorEnd) return false;
+  if (selected && (!selectedMarkerTextFits(state, item, separatorEnd) ||
+      marker.nextSibling?.getChildren('TaskCompletionMetadata').length)) return true;
+  const changes = [{ from: at, to: Math.max(to, at), insert }];
+  const landing = EditorSelection.single(at + insert.length);
+  const tr = state.update({
+    changes, selection: landing, scrollIntoView: true, userEvent: 'input',
+    ...(selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
+  });
+  if (selected && !provesSelectedMarkerSplit(tr, changes, landing, marker,
+      at + state.lineBreak.length + prefix.length, state.sliceDoc(marker.from, marker.to))) return true;
+  dispatch(tr);
   return true;
 };

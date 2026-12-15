@@ -17,8 +17,10 @@ import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHist
  * nested/multiline headings and folded source retain their owners. */
 export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
   const { main, ranges } = state.selection;
-  if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
-  const line = state.doc.lineAt(main.head);
+  if (state.readOnly || ranges.length !== 1) return false;
+  const selected = !main.empty;
+  const line = state.doc.lineAt(main.from);
+  if (main.to > line.to) return false;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return false;
   const start = line.from + line.text.length - line.text.trimStart().length;
@@ -27,7 +29,9 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
   if (!heading || heading.parent?.name !== 'Document' ||
       state.doc.lineAt(heading.from).from !== line.from ||
       intersectsSemanticFold(state, line.from, heading.to)) return false;
-  const head = main.head;
+  const head = main.from;
+  const end = main.to;
+  let headingAt: number | undefined;
   let edit: { from: number; to: number; insert: string };
   let caret: number;
   let clearsHeading = false;
@@ -36,13 +40,17 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
     if (mark?.name !== 'HeaderMark' || hasAtxClosingDelimiter(heading, line.text.slice(mark.to - line.from))) return false;
     const textStart = mark.to + (/^[ \t]*/.exec(state.sliceDoc(mark.to, line.to))![0].length);
     if (head !== textStart) return false;
+    if (selected && (end === line.to || heading.getChildren('TaskCompletionMetadata').length)) return true;
     if (textStart === line.to) {
       edit = { from: mark.from, to: line.to, insert: '' };
       caret = mark.from;
       clearsHeading = true;
     } else {
-      edit = { from: line.from, to: line.from, insert: state.lineBreak };
+      edit = selected
+        ? { from: line.from, to: end, insert: state.lineBreak + state.sliceDoc(line.from, head) }
+        : { from: line.from, to: line.from, insert: state.lineBreak };
       caret = head + state.lineBreak.length;
+      headingAt = heading.from + state.lineBreak.length;
     }
   } else {
     const mark = heading.lastChild;
@@ -50,9 +58,14 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
     const underline = state.doc.line(line.number + 1);
     if (state.doc.lineAt(mark.from).number !== underline.number ||
         heading.to > underline.to || head < start || head > line.to) return false;
+    if (selected && heading.getChildren('TaskCompletionMetadata').length) return true;
     if (head === start) {
-      edit = { from: line.from, to: line.from, insert: state.lineBreak };
+      if (selected && end === line.to) return true;
+      edit = selected
+        ? { from: line.from, to: end, insert: state.lineBreak + state.sliceDoc(line.from, head) }
+        : { from: line.from, to: line.from, insert: state.lineBreak };
       caret = head + state.lineBreak.length;
+      headingAt = heading.from + state.lineBreak.length;
     } else if (head === line.to) {
       edit = { from: underline.to, to: underline.to, insert: state.lineBreak };
       caret = underline.to + state.lineBreak.length;
@@ -60,7 +73,7 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
       const left = state.sliceDoc(line.from, head);
       if (!left.trim()) return false;
       const prefix = state.lineBreak + underline.text + state.lineBreak;
-      edit = { from: head, to: underline.to, insert: prefix + state.sliceDoc(head, line.to) };
+      edit = { from: head, to: underline.to, insert: prefix + state.sliceDoc(end, line.to) };
       caret = head + prefix.length;
     }
   }
@@ -76,7 +89,7 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
   if (clearsHeading) {
     if (tr.newDoc.lineAt(caret).text.trim()) return true;
   } else {
-    const mapped = changes.mapPos(heading.from, 1);
+    const mapped = headingAt ?? changes.mapPos(heading.from, 1);
     let actual: SyntaxNode | null = final.resolveInner(mapped, 1);
     while (actual && !isHeadingNode(actual.name)) actual = actual.parent;
     if (!actual || actual.name !== heading.name || actual.from !== mapped ||
