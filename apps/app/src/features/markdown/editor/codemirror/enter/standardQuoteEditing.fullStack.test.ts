@@ -1107,6 +1107,8 @@ describe('dedent into an adjacent explicit quote through the real editor', () =>
   it.each([
     ['    > This is a quote block|\n> This is also here', 1],
     ['> This is a quote block\n\n    > This is also here|', 2],
+    ['  > This is a quote block|\n\n> This is also here', 1],
+    ['> This is a quote block\n\n  > This is also here|', 2],
   ] as const)('joins the explicit quote without a structural gap: %s', (fixture, line) => {
     const view = mount(fixture);
     const original = view.state.doc.toString();
@@ -1128,6 +1130,25 @@ describe('dedent into an adjacent explicit quote through the real editor', () =>
     expect(view.state.doc.toString()).toBe(expected);
     expect(blocks(view)).toEqual(['Blockquote']);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+  });
+});
+
+describe('already parsed quote dedent boundaries', () => {
+  it('does not consume an intentional extra blank when a quote loses its prefix', () => {
+    const view = mount('  > First|\n\n\n> Second');
+    view.focus();
+    const source = view.state.doc.toString(), selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe('> First\n\n\n> Second');
+    expect(blocks(view)).toEqual(['Blockquote', 'Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('> First\n\n\n> Second');
   });
 });
 

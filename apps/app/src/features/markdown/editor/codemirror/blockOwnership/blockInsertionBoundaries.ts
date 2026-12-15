@@ -1001,12 +1001,12 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
   const handledGaps = new Set<number>();
   const mapped = (unit: SemanticBlockRange) => ({ from: changes.mapPos(unit.from, -1), to: changes.mapPos(unit.to, 1) });
   const joinedRuns: { members: SemanticBlockRange[]; kind: SemanticBlockRange['kind'] }[] = [];
-  // A dedented literal quote can become an explicit continuation of a
-  // neighbouring quote. Lazy unmarked prose is NOT a continuation intent.
-  const explicitQuoteDedent = (unit: SemanticBlockRange, kind: SemanticBlockRange['kind']) => {
-    return indentationChanged && unit.kind === 'CodeBlock' &&
-      explicitQuoteDedentAt(old, changes, next, unit, kind);
-  };
+  // Both a dedented literal quote and a previously parsed quote
+  // can become an explicit continuation of a neighbouring quote.
+  // The shared predicate requires reduced prefix, unchanged marker
+  // bytes and a resulting quote owner; lazy prose is not join intent.
+  const explicitQuoteDedent = (unit: SemanticBlockRange, kind: SemanticBlockRange['kind']) =>
+    indentationChanged && explicitQuoteDedentAt(old, changes, next, unit, kind);
   const exactOwner = (revision: EditorState, kind: SemanticBlockRange['kind'], from: number, to: number) =>
     sourceBoundaryRoles(revision)?.raw.some(unit => unit.kind === kind && unit.from === from && unit.to === to) === true;
 
@@ -1055,7 +1055,7 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
 
   // Establish complete compatible runs before reconciling independent
   // boundaries. A reserved gap is only a *candidate* for removal; an
-  // editable blank stops the run. For now explicit code-to-quote dedent
+  // editable blank stops the run. Explicit quote/code-to-quote dedent
   // is the approved join intent. Matching node names alone is not one.
   // The same gap projection and active grammar prove the whole owner.
   const effectiveKind = (unit: SemanticBlockRange) => resultingKinds.get(unit) ?? unit.kind;
@@ -1068,6 +1068,12 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
         (touched.has(left) && !resultingKinds.has(left)) ||
         (touched.has(right) && !resultingKinds.has(right)) ||
         !(explicitQuoteDedent(left, kind) || explicitQuoteDedent(right, kind))) return null;
+    // Match the actual resulting physical indentation before joining,
+    // as the nested sibling repair does. Do not flatten two independently
+    // indented quote runs merely because their parsed names agree.
+    const prefix = (unit: SemanticBlockRange) =>
+      /^[ \t]*/.exec(next.doc.lineAt(mapped(unit).from).text)![0];
+    if (prefix(left) !== prefix(right)) return null;
     const start = rawIndex.get(left)! + 1;
     const blanks = previous.raw.slice(start, rawIndex.get(right)!);
     if (!blanks.every(blank => previous.structural.has(blank) && !touched.has(blank))) return null;

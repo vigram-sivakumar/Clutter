@@ -4167,6 +4167,40 @@ describe('semantic inline command ownership', () => {
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(undoDepth(view.state)).toBe(depth);
     });
+  it('indents and dedents a selected independent quote under its actual list parent', () => {
+    const source = '- Parent\n> Quote';
+    const view = mount(source);
+    const line = view.state.doc.line(2);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
+    const before = view.state.selection;
+    expect(markdownIndentMore(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\n    > Quote');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    > Quote']);
+    const after = view.state.selection;
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.selection.eq(after)).toBe(true);
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['> Quote']);
+  });
+
+  it('refuses to widen a selected quote into an unselected neighbouring quote on dedent', () => {
+    const source = '  > First\n\n> Second';
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const selection = view.state.selection, depth = undoDepth(view.state);
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
   it('dedents a selected quote through the shared source proof and restores the exact selection through native history', () => {
     const original = '  > Quote';
     const view = mount(original);
