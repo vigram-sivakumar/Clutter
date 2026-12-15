@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, type EditorState } from '@codemirror/state';
 import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { blockIndexAt, blankRunEnd, nestedStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
+import { blockIndexAt, blankRunEnd, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
 
 interface SourcePart {
@@ -213,9 +213,35 @@ function provesComposedHierarchy(state: EditorState, next: EditorState,
           : numbering.mapPos(scope.parent!.range.from + shift, -1) });
     }
   }
-  expected.sort((a, b) => a.range.from - b.range.from);
-  return after.length === expected.length && after.every((scope, index) => {
-    const member = expected[index]!;
+  // Interior editable blanks are independent scopes only while
+  // bounded by actual children. Removing an edge child can leave a
+  // surviving blank at the parent's leading/trailing edge. Its bytes
+  // must survive exactly, but it no longer has an independent target.
+  // Admit only a single retained (not copied) old blank at that exact
+  // physical position, still owned by the original mapped parent.
+  const retained = expected.filter(member => {
+    const { range, parentFrom } = member;
+    if (range.kind !== 'BlankLine' || parentFrom === null ||
+        after.some(scope => scope.range.from === range.from)) return true;
+    const parent = sourceScopeAt(next, range.from);
+    if (!parent || parent.range.kind !== 'ListItem' || parent.range.from !== parentFrom ||
+        parent.range.to < range.to || isStructuralSeparatorAt(next, range.from)) return true;
+    const line = next.doc.lineAt(range.from);
+    if (line.from !== range.from || line.to !== range.to || line.text.trim()) return true;
+    const old = placements.find(place =>
+      place.original.kind === 'BlankLine' && numbering.mapPos(place.from, -1) === range.from &&
+      numbering.mapPos(place.to, 1) === range.to);
+    if (!old || placements.filter(place => place.original === old.original).length !== 1 ||
+        parentByRoot.get(old.original) === null ||
+        next.sliceDoc(range.from, range.to) !== state.sliceDoc(old.original.from, old.original.to)) return true;
+    const siblings = after.filter(scope => scope.parent === parent);
+    const hasEarlier = siblings.some(scope => scope.range.to < range.from);
+    const hasLater = siblings.some(scope => scope.range.from > range.to);
+    return hasEarlier && hasLater;
+  });
+  retained.sort((a, b) => a.range.from - b.range.from);
+  return after.length === retained.length && after.every((scope, index) => {
+    const member = retained[index]!;
     const { from, to, kind } = member.range;
     return scope.range.from === from && scope.range.to === to && scope.range.kind === kind &&
       (scope.parent?.range.from ?? null) === member.parentFrom;

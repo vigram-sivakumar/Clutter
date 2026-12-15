@@ -745,7 +745,11 @@ describe('atomic entrypoint interaction parity', () => {
 
   it.each([{metaKey: true}, {ctrlKey: true}])('does not create native secondary cursors on modifier-click', modifier => {
     const doc = 'Before\n\nAfter';
-    const view = mount(doc);
+    // createEditorView, rather than the lower-level extension stack,
+    // installs the native secondary-cursor policy in production.
+    const view = createEditorView({ doc, parent: document.body,
+      extensions: buildEditorExtensions({ ...required, readOnly: false, hostPageId: 'modifier-click' }) });
+    views.push(view);
     const event = new MouseEvent('mousedown', { button: 0, ...modifier });
     const policies = view.state.facet(EditorView.clickAddsSelectionRange);
     expect(policies).toHaveLength(1);

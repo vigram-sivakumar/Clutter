@@ -362,7 +362,10 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(tr?.newSelection.main.from).toBe(section.length + 1);
     const actual: { from: number; to: number }[] = [];
     foldedRanges(tr!.state).between(0, tr!.state.doc.length, (from, to) => { actual.push({ from, to }); });
-    expect(actual).toEqual([1, 3, 5, 7].map(line => getFoldRange(tr!.state, tr!.state.doc.line(line))));
+    // RangeSet iteration is not a global order across overlapping
+    // native folds. Compare the exact occurrence set, not iteration order.
+    expect(actual.sort((a, b) => a.from - b.from || a.to - b.to))
+      .toEqual([1, 3, 5, 7].map(line => getFoldRange(tr!.state, tr!.state.doc.line(line))));
   });
 
   it('duplicates folded code with the native collapse on both exact occurrences', () => {

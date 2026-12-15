@@ -314,9 +314,15 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
       if (!count) continue;
       if (!parent && units.some(unit => {
         const index = roles.raw.indexOf(unit);
-        return index < 0 || requiresStructuralSeparator(unit.kind) ||
-          [roles.raw[index - 1], roles.raw[index + 1]].some(neighbour =>
-            !!neighbour && (roles.structural.has(neighbour) || requiresStructuralSeparator(neighbour.kind)));
+        if (index < 0 || roles.structural.has(unit)) return true;
+        const left = roles.raw[index - 1], right = roles.raw[index + 1];
+        // A capability such as ListItem's conditional prose-exit
+        // separator is not evidence of an actual structural boundary.
+        // Refuse only real neighbouring gap requirements here; the
+        // composed hierarchy still proves the entire final source.
+        return !!(left && roles.structural.has(left)) || !!(right && roles.structural.has(right)) ||
+          structuralSeparatorSide(left?.kind, unit.kind, false, state.sliceDoc(unit.from, unit.to)) !== null ||
+          structuralSeparatorSide(unit.kind, right?.kind, false, right && state.sliceDoc(right.from, right.to)) !== null;
       })) return null;
       const planned = planSelectedRegion(state, operation, units, members, units);
       if (!planned) return null;
