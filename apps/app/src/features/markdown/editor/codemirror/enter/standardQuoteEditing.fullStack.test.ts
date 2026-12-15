@@ -1478,11 +1478,81 @@ describe('indentation source integrity through the real editor', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
-    // Compact source preserves the existing Clutter logical exit.
-    // The former lazy text must not be silently reabsorbed on Tab.
+    // A valid explicit reverse indentation restores the contiguous
+    // list extent without changing the intervening lazy line's bytes
+    // or acquiring a genuine indentation parent for that line.
     key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(units()).toEqual([['ListItem', original]]);
+    expect(view.state.doc.line(3).text).toBe('Lazy prose');
+    expect(sourceScopeAt(view.state, view.state.doc.line(4).from)?.parent?.range.kind).toBe('ListItem');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+  });
+
+  it.each(['- Parent', '1. Parent', '- [ ] Parent', '- [x] Parent'])
+    ('indents later prose without moving an intervening unindented line under %s', marker => {
+      const original = marker + '\nFirst paragraph\nSecond paragraph';
+      const indented = marker + '\nFirst paragraph\n    Second paragraph';
+      const view = mount(original + '|');
+      view.focus();
+      const initialSelection = view.state.selection;
+      const depth = undoDepth(view.state);
+      const roles = () => semanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
+      expect(roles()).toEqual([['ListItem', marker], ['Paragraph', 'First paragraph'], ['Paragraph', 'Second paragraph']]);
+      key(view, 'Tab', 9);
+      expect(show(view)).toBe(indented + '|');
+      expect(roles()).toEqual([['ListItem', indented]]);
+      const first = view.state.doc.line(2);
+      const second = view.state.doc.line(3);
+      expect(first.text).toBe('First paragraph');
+      expect(sourceScopeAt(view.state, second.from)?.parent?.range.kind).toBe('ListItem');
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+      expect(view.contentDOM.querySelectorAll('.cm-indented-code-line')).toHaveLength(0);
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      const indentedSelection = view.state.selection;
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(original);
+      expect(view.state.selection.eq(initialSelection)).toBe(true);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(indented);
+      expect(view.state.selection.eq(indentedSelection)).toBe(true);
+      key(view, 'Tab', 9, true);
+      expect(show(view)).toBe(original + '|');
+      expect(roles()).toEqual([['ListItem', marker], ['Paragraph', 'First paragraph'], ['Paragraph', 'Second paragraph']]);
+      key(view, 'Tab', 9);
+      expect(show(view)).toBe(indented + '|');
+    });
+
+  it('keeps the reported mixed document intact while indenting the second lazy prose line', () => {
+    const original = '# Heading\nThis is a paragraph below the heading 1.\n    xNumber one\n' +
+      '1. Buller list created here\n2. Buller list created here\n3. Number 2\n4. Buller list created here\n' +
+      'Quote block line 1 Line 2 Line 3\nThis is another line here\n> This is hwre\n\n---\nthis is another line';
+    const line = 'This is another line here';
+    const view = mount(original.replace(line, line + '|'));
+    view.focus();
+    const initial = view.state.selection;
+    key(view, 'Tab', 9);
+    const expected = original.replace(line, '    ' + line);
+    expect(show(view)).toBe(expected.replace(line, line + '|'));
+    expect(view.state.doc.line(8).text).toBe('Quote block line 1 Line 2 Line 3');
+    expect(view.state.doc.lines).toBe(original.split('\n').length);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(original);
+    const belowHeading = view.state.doc.line(2);
+    view.dispatch({ selection: EditorSelection.cursor(belowHeading.to) });
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe(original);
   });
 
   it('allows directly adjacent caret nesting and dedent without leaving stale list ownership', () => {

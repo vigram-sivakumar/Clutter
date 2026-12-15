@@ -107,6 +107,21 @@ function listNestingDepths(view: EditorView): number[] {
 
 describe('markdownIndentKeymap', () => {
   describe('paragraph admission, indentation ceiling and Shift-Tab floor', () => {
+    it.each(['- Parent', '1. Parent'])
+      ('allows the same later prose prefix as generic CM6 without manufacturing a separator (%s)', marker => {
+        const doc = marker + '\nFirst paragraph\nSecond paragraph';
+        const native = mountView(doc, doc.length);
+        native.dispatch({ effects: StateEffect.appendConfig.of(indentUnit.of(INDENT_UNIT_STRING)) });
+        expect(indentMore(native)).toBe(true);
+        const expected = marker + '\nFirst paragraph\n    Second paragraph';
+        expect(native.state.doc.toString()).toBe(expected);
+        const view = mountView(doc, doc.length);
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+      });
+
     it('Tab progression 0,4,8,12,16,20, then plateaus at the 5-level ceiling', () => {
       const view = mountView('Parent\nparagraph', 'Parent\n'.length);
       const seen: string[] = [lastLine(view)];
