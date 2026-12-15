@@ -72,7 +72,7 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
       (proposed.structural.has(blank) || (replacingBoundaryOwner && provenance.get(blank) === true))));
     // When the paste does not replace a boundary owner, preserve an old
     // separator that has already become editable, as in the prior contract.
-    const side = structuralSeparatorSide(left?.kind, right?.kind, i - start > 1,
+    const side = structuralSeparatorSide(left?.kind, right?.kind,
       right && next.sliceDoc(right.from, right.to));
     const gap = planStructuralGapEdit(blanks, candidates, side, blanks[0]!.from, right?.from ?? next.doc.length);
     if (gap.removed.some(blank => blank.to >= next.doc.length)) return null;

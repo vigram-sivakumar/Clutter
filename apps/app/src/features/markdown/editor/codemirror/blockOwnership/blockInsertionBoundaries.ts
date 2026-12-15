@@ -95,7 +95,7 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
     const first = blankRunStart(roles.raw, index);
     const end = blankRunEnd(roles.raw, index);
     const after = roles.raw[end];
-    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, after?.kind, end - first > 1,
+    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, after?.kind,
       after && state.sliceDoc(after.from, after.to));
     // Insert before a separator owned by the following table, or after
     // one owned by the preceding table. Preserve its exact whitespace.
@@ -107,7 +107,7 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   // quote boundary creates an editable blank as well as separation.
   const preceding = roles.raw[index - 1];
   if (unit.kind === 'Paragraph' && position === unit.from && preceding?.kind === 'Blockquote' &&
-      structuralSeparatorSide(preceding.kind, unit.kind, false, state.sliceDoc(unit.from, unit.to)) === 'after') {
+      structuralSeparatorSide(preceding.kind, unit.kind, state.sliceDoc(unit.from, unit.to)) === 'after') {
     return { from: position, insert: '\n\n', anchor: position + 2 };
   }
   // Explicit Enter at the end of root prose, a divider or selected media, followed
@@ -115,7 +115,7 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   // produce one editable blank plus the now-required separator.
   const following = roles.raw[index + 1];
   if (position === unit.to && (['Paragraph', 'Embed', 'Image'].includes(unit.kind) || isDividerNode(unit.kind)) &&
-      structuralSeparatorSide(unit.kind, following?.kind, false,
+      structuralSeparatorSide(unit.kind, following?.kind,
         following && state.sliceDoc(following.from, following.to)) === 'before') {
     return { from: position, insert: '\n\n', anchor: position + 1 };
   }
@@ -156,7 +156,7 @@ export function planNewlyReservedCodeWritingLine(old: EditorState, changes: Chan
   if (before?.kind !== 'Paragraph' || before.from !== changes.mapPos(owner.from, 1) ||
       before.to !== changes.mapPos(owner.to, -1) || code?.kind !== 'CodeBlock' ||
       code.from !== changes.mapPos(following.from, 1) ||
-      structuralSeparatorSide(before.kind, code.kind, false, next.sliceDoc(code.from, code.to)) !== 'before') return undefined;
+      structuralSeparatorSide(before.kind, code.kind, next.sliceDoc(code.from, code.to)) !== 'before') return undefined;
 
   const gap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), 'before', blank.from, code.from);
   const repair = next.changes(gap.changes);
@@ -231,7 +231,7 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
       const following = actual?.find(unit => unit.from === nextLine.from && unit.to >= nextLine.to && unit.kind !== 'BlankLine');
       if (retained && following &&
           proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to) &&
-          structuralSeparatorSide(retained.kind, following.kind, false,
+          structuralSeparatorSide(retained.kind, following.kind,
             proposed.sliceDoc(following.from, following.to)) === null) return null;
       const continuation = actual?.find(unit =>
         unit.kind === owner.kind && unit.from === from && unit.to >= nextLine.to);
@@ -390,9 +390,9 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
     // sibling (or surviving quote suffix), not a fictitious EOF gap.
     const following = hasSuffix ? owner : raw[blankRunEnd(raw, index + 1)];
     const side = kind === 'BlankLine'
-      ? structuralSeparatorSide(owner.kind, following?.kind, false,
+      ? structuralSeparatorSide(owner.kind, following?.kind,
         following && old.sliceDoc(following.from, following.to), nested)
-      : structuralSeparatorSide(owner.kind, kind, false, content, nested);
+      : structuralSeparatorSide(owner.kind, kind, content, nested);
     if (side === 'after') {
       specs.push(...planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, line.from, line.from).changes);
     } else if (kind !== 'BlankLine') return null;
@@ -407,7 +407,7 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
       original, from: changes.mapPos(original.from, -1), to: changes.mapPos(original.to, 1),
     }));
     const candidates = new Set(blanks.filter(item => structural.has(item.original)));
-    const side = structuralSeparatorSide(left?.kind, kind, false, content);
+    const side = structuralSeparatorSide(left?.kind, kind, content);
     const gap = planStructuralGapEdit(blanks, candidates, side,
       left ? changes.mapPos(left.to, -1) + 1 : line.from, line.from);
     candidates.forEach(item => affectedSeparators.add(item.original));
@@ -441,7 +441,6 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
     const candidates = new Set(mapped.filter(item => structural.has(item.original)));
     candidates.forEach(item => affectedSeparators.add(item.original));
     const trailingSide = kind === 'BlankLine' ? null : structuralSeparatorSide(kind, following?.kind,
-      !nested && blanks.some(item => !structural.has(item)),
       following && old.sliceDoc(following.from, following.to), nested);
     const after = next.doc.lineAt(line.from).to + 1;
     const gap = planStructuralGapEdit(mapped, candidates, trailingSide, after,
@@ -785,7 +784,6 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   // classify whitespace outside its proven sibling coverage.
   const candidates = new Set(blanks.filter(unit => structural.has(unit)));
   const side = structuralSeparatorSide(left.kind, following?.kind,
-    !nested && blanks.some(unit => !structural.has(unit)),
     following && state.sliceDoc(following.from, following.to), nested);
   const gap = internal
     ? planStructuralGapEdit<SemanticBlockRange>([], new Set(), null, right.to, right.to)
@@ -1073,7 +1071,7 @@ function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next
     const candidate = join ? reserved : current?.range;
     if (!candidate || candidate.kind !== 'BlankLine' || candidate.from !== from || candidate.to !== to) continue;
     if (!join && (isStructuralSeparatorAt(next, from) || current?.parent !== left.parent ||
-        structuralSeparatorSide(left.range.kind, right.range.kind, false,
+        structuralSeparatorSide(left.range.kind, right.range.kind,
           next.sliceDoc(right.range.from, right.range.to), left.parent !== null))) continue;
     // Only a contiguous whitespace run between these actual siblings
     // may lose its former reserved member; all other blanks survive.
@@ -1235,7 +1233,7 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
           (quote.range.from === from || coalesced) && quote.range.to === to &&
           parent?.range.kind === 'ListItem' && !parent.parent &&
           parent.range.from === changes.mapPos(left.from, -1) && parent.range.to === to &&
-          !structuralSeparatorSide(parent.range.kind, following.kind, false, old.sliceDoc(following.from, following.to))) {
+          !structuralSeparatorSide(parent.range.kind, following.kind, old.sliceDoc(following.from, following.to))) {
         const mappedBlanks = oldBlanks.map(original => ({
           from: changes.mapPos(original.from, -1), to: changes.mapPos(original.to, 1), original,
         }));
@@ -1312,7 +1310,7 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
     const candidate = codeCandidate ? 'CodeBlock' : isDividerNode(unit.kind) ? 'HorizontalRule' : undefined;
     if (candidate && kind !== candidate && old.doc.lineAt(unit.from).to === unit.to &&
         next.doc.lineAt(range.from).to === range.to && first === index &&
-        left && !touched.has(left) && structuralSeparatorSide(left.kind, candidate, false, source) === 'before') {
+        left && !touched.has(left) && structuralSeparatorSide(left.kind, candidate, source) === 'before') {
       const probe = next.changes(planStructuralGapEdit([], new Set<SemanticBlockRange>(),
         'before', range.from, range.from).changes);
       const scratch = next.update({ changes: probe, filter: false }).state;
@@ -1403,11 +1401,11 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
       const oldRight = side === 'before' ? unit : neighbour;
       const oldRightSource = oldRight && old.sliceDoc(oldRight.from, oldRight.to);
       const oldSide = side === 'before'
-        ? structuralSeparatorSide(neighbour?.kind, unit.kind, false, oldRightSource)
-        : structuralSeparatorSide(unit.kind, neighbour?.kind, blanks.length > 1, oldRightSource);
+        ? structuralSeparatorSide(neighbour?.kind, unit.kind, oldRightSource)
+        : structuralSeparatorSide(unit.kind, neighbour?.kind, oldRightSource);
       const newSide = side === 'before'
-        ? structuralSeparatorSide(neighbourKind, kind, false, rightSource)
-        : structuralSeparatorSide(kind, neighbourKind, blanks.some(blank => !previous.structural.has(blank)), rightSource);
+        ? structuralSeparatorSide(neighbourKind, kind, rightSource)
+        : structuralSeparatorSide(kind, neighbourKind, rightSource);
       // Proven internal boundaries have already been reconciled as a
       // complete run. Only independent external boundaries remain here.
       if (internalGaps.has(start)) continue;
@@ -1520,7 +1518,7 @@ export function planRequiredStructuralSeparators(state: EditorState, changed: Ch
   const addGap = (left: SemanticBlockRange, right: SemanticBlockRange,
     parent: SourceBlockScope | null) => {
     if (left.kind === 'BlankLine' || right.kind === 'BlankLine' ||
-        left.to + 1 !== right.from || !structuralSeparatorSide(left.kind, right.kind, false,
+        left.to + 1 !== right.from || !structuralSeparatorSide(left.kind, right.kind,
           state.sliceDoc(right.from, right.to), parent !== null)) return;
     if (changed && !affected.some(range => range.from <= right.to && range.to >= left.from)) return;
     (parent ? nestedGaps : rootGaps).push({ at: right.from, parent });

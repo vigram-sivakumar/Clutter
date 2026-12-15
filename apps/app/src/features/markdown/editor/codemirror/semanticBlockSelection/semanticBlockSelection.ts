@@ -335,7 +335,6 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       const left = blankIndex >= 0 ? units[blankRunStart(units, blankIndex) - 1] : direction < 0 ? block : own;
       const right = blankIndex >= 0 ? units[blankRunEnd(units, blankIndex)] : direction < 0 ? own : block;
       const side = structuralSeparatorSide(left?.kind, right?.kind,
-        blankIndex >= 0 && blankRunEnd(units, blankIndex) - blankRunStart(units, blankIndex) > 1,
         right && current.sliceDoc(right.from, right.to));
       // Even a physically editable blank may be necessary for an
       // independent protected construct (e.g. an HTML block or link

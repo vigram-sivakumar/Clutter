@@ -100,7 +100,17 @@ describe('directional structural separator requirements', () => {
     expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
-    expect(structuralSeparatorSide(kind, undefined, true)).toBeNull();
+    expect(structuralSeparatorSide(kind, undefined)).toBeNull();
+  });
+
+  it('uses actual source spelling and proven nested context without an EOF flag', () => {
+    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '---')).toBe('before');
+    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '- - -')).toBeNull();
+    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '***')).toBeNull();
+    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '    ---')).toBeNull();
+    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '    ---', true)).toBe('before');
+    expect(structuralSeparatorSide('Blockquote', undefined)).toBeNull();
+    expect(structuralSeparatorSide('Table', undefined)).toBeNull();
   });
 
   it('preserves every pairwise gap decision, including edges and left precedence', () => {
@@ -575,10 +585,10 @@ describe('newly reserved code writing line', () => {
 
 describe('contextual list exits', () => {
   it('keeps all list-prose and list-sibling blank lines editable', () => {
-    expect(structuralSeparatorSide('ListItem', 'Paragraph', false, 'Outside')).toBeNull();
-    expect(structuralSeparatorSide('ListItem', 'Paragraph', false, '    Inside')).toBeNull();
-    expect(structuralSeparatorSide('ListItem', 'ListItem', false, '- Sibling')).toBeNull();
-    expect(structuralSeparatorSide('ListItem', undefined, true)).toBeNull();
+    expect(structuralSeparatorSide('ListItem', 'Paragraph', 'Outside')).toBeNull();
+    expect(structuralSeparatorSide('ListItem', 'Paragraph', '    Inside')).toBeNull();
+    expect(structuralSeparatorSide('ListItem', 'ListItem', '- Sibling')).toBeNull();
+    expect(structuralSeparatorSide('ListItem', undefined)).toBeNull();
     expect(structuralLines(parsed('- Parent\n\n\nOutside\n    Child'))).toEqual([]);
   });
 

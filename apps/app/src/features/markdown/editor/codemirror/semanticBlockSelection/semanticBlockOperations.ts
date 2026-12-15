@@ -184,7 +184,7 @@ export function planBoundaryBlankRemoval(
   const end = blankRunEnd(original, blankIndex);
   const left = original[first - 1];
   const right = original[end];
-  const side = structuralSeparatorSide(left?.kind, right?.kind, end - first > 1,
+  const side = structuralSeparatorSide(left?.kind, right?.kind,
     right && state.sliceDoc(right.from, right.to));
   const protectedPair = !!left && !!right &&
     (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind));
@@ -439,8 +439,8 @@ export function planSelectedHierarchyEdit(state: EditorState, operation: Semanti
         // Refuse only real neighbouring gap requirements here; the
         // composed hierarchy still proves the entire final source.
         return !!(left && roles.structural.has(left)) || !!(right && roles.structural.has(right)) ||
-          structuralSeparatorSide(left?.kind, unit.kind, false, state.sliceDoc(unit.from, unit.to)) !== null ||
-          structuralSeparatorSide(unit.kind, right?.kind, false, right && state.sliceDoc(right.from, right.to)) !== null;
+          structuralSeparatorSide(left?.kind, unit.kind, state.sliceDoc(unit.from, unit.to)) !== null ||
+          structuralSeparatorSide(unit.kind, right?.kind, right && state.sliceDoc(right.from, right.to)) !== null;
       })) return null;
       const planned = planSelectedRegion(state, operation, units, members, units);
       if (!planned) return null;

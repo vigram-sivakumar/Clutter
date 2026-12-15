@@ -236,11 +236,10 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
 
 /** Reserve one separator in an interior gap. The preceding block's after
  * requirement wins when both neighbours require a separator. Document-edge
- * blanks are editable. The former trailing-writing-line argument is retained
- * temporarily for existing positional callers until their coordinated cleanup. */
+ * blanks are editable. */
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
-  afterKind: CanonicalBlockKind | undefined, _trailingWritingLine = false,
-  afterSource?: string, nestedSiblings = false): StructuralSeparatorSide | null {
+  afterKind: CanonicalBlockKind | undefined, afterSource?: string,
+  nestedSiblings = false): StructuralSeparatorSide | null {
   // Actual same-parent sibling identity has already been established.
   // Its inherited container prefix is not part of a local marker.
   if (nestedSiblings) afterSource = afterSource?.replace(/^[ \t]+/, '');
@@ -267,7 +266,7 @@ function classifyStructuralGaps(state: EditorState, raw: readonly SemanticBlockR
     i = blankRunEnd(raw, i);
     const before = raw[start - 1];
     const after = raw[i];
-    const side = structuralSeparatorSide(before?.kind, after?.kind, !nestedSiblings && i - start > 1,
+    const side = structuralSeparatorSide(before?.kind, after?.kind,
       after && state.sliceDoc(after.from, after.to), nestedSiblings);
     if (side === 'after') structural.add(raw[start]!);
     else if (side === 'before') structural.add(raw[i - 1]!);
