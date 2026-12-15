@@ -621,6 +621,26 @@ describe('editable quote separation through the real root keymap', () => {
   });
 
   it.each([
+    ['1. First|\n2. Second\n3. Third\n4. Fourth', '1. First|Second\n2. Third\n3. Fourth', del],
+    ['1. First\n|2. Second\n3. Third\n4. Fourth', '1. First|Second\n2. Third\n3. Fourth', backspace],
+    ['8. First|\n9. Second\n10. Third\n11. Fourth', '8. First|Second\n9. Third\n10. Fourth', del],
+    ['1. First|\n4. Second\n9. Third', '1. First|Second\n9. Third', del],
+    ['# First|\n1. Second\n2. Third', '# First|Second\n1. Third', del],
+    ['- Parent\n    1. First|\n    2. Second\n    3. Third', '- Parent\n    1. First|Second\n    2. Third', del],
+  ] as const)('merges one ordered occurrence and preserves surviving numbering and history: %s', (before, after, command) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    command(view);
+    expect(show(view)).toBe(after);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
+  it.each([
     ['Text|\n\n    code', del],
     ['Text\n\n|    code', backspace],
     ['    code|\nText', del],

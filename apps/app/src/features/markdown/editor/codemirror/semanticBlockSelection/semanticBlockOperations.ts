@@ -8,10 +8,13 @@ import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, semanticFoldMembers, selectionTouchesFold, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
-import { allowsTextBoundaryMerge, blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+import { allowsTextBoundaryMerge, blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide, nestedStructuralSeparators } from '../blockOwnership/sourceBlockPartition';
 import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
-import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
+import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations, planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { listItemLiteralNumber } from '../list/orderedListRenumbering';
+import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
@@ -247,15 +250,82 @@ function commitBoundaryMerge(state: EditorState, left: SemanticBlockRange, right
   if (folded) return null;
   const terminal = planTerminalEditableLine(state, plan.changes);
   if (!terminal) return null;
-  const selection = EditorSelection.single(plan.caret);
+  // A consumed list item is an explicit removed occurrence, not a
+  // moved marker inferred from a collapsed ChangeSet position. Reuse
+  // the sequence numbering owner after the text merge's source proof.
+  const numbered = left !== right && right.kind === 'ListItem'
+    ? planConsumedItemNumbering(state, terminal.preview, terminal.changes, right)
+    : null;
+  if (left !== right && right.kind === 'ListItem' && !numbered) return null;
+  const changes = numbered?.changes ?? terminal.changes;
+  const caret = numbered ? numbered.numbering.mapPos(plan.caret) : plan.caret;
+  const selection = EditorSelection.single(caret);
   const tr = state.update({
-    changes: terminal.changes, selection, annotations: isolateHistory.of('full'),
+    changes, selection, annotations: [isolateHistory.of('full'),
+      ...(numbered ? boundedSequenceNumberingAnnotations(state, changes) : [])],
     userEvent: 'delete.boundary.merge', scrollIntoView: true,
   });
-  if (!tr.docChanged || !tr.newDoc.eq(terminal.preview.doc) ||
+  if (!tr.docChanged || !tr.newDoc.eq(changes.apply(state.doc)) ||
       !tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state) ||
-      !isSafeDeletionCaret(tr.state, plan.caret)) return null;
+      !isSafeDeletionCaret(tr.state, caret)) return null;
   return tr;
+}
+
+/** Number only the surviving occurrences through the existing sequence
+ * owner. The merge already proved provisional bytes and scope. Admit
+ * its digit-only follow-up only if those exact owners survive, including
+ * width changes, nested gaps and protected multiline syntax. */
+function planConsumedItemNumbering(state: EditorState, provisional: EditorState,
+  changes: ReturnType<EditorState['changes']>, removed: SemanticBlockRange) {
+  const edits = planSequenceOrderedListNormalization(state, changes, provisional, [removed], []);
+  if (!edits) return null;
+  const numbering = provisional.changes(edits);
+  if (numbering.empty) return { changes, numbering };
+
+  const inverse = changes.invertedDesc;
+  for (const edit of edits) {
+    const from = inverse.mapPos(edit.from, 1), to = inverse.mapPos(edit.to, -1);
+    const original = listItemAtMarker(state, from);
+    const info = original && listItemLiteralNumber(state, original);
+    // The existing sequence owner has already verified the provisional
+    // ordered marker. Prove it also belonged to a retained original item.
+    if (!info || original?.parent?.name !== 'OrderedList' ||
+        info.marker.from !== from || from + info.digits.length !== to ||
+        (from >= removed.from && from < removed.to) ||
+        changes.mapPos(from, 1) !== edit.from || changes.mapPos(to, -1) !== edit.to ||
+        state.sliceDoc(from, to) !== provisional.sliceDoc(edit.from, edit.to) ||
+        intersectsSemanticFold(state, from, to)) return null;
+  }
+
+  const combined = changes.compose(numbering);
+  const checked = state.update({ changes: combined, filter: false }).state;
+  if (!ensureSyntaxTree(checked, checked.doc.length, 100) ||
+      !preservesProtectedTextJoins(provisional, checked, numbering)) return null;
+  const before = sourceBoundaryRoles(provisional), after = sourceBoundaryRoles(checked);
+  const scopes = sourceBlockScopes(provisional), nextScopes = sourceBlockScopes(checked);
+  const gaps = nestedStructuralSeparators(provisional), nextGaps = nestedStructuralSeparators(checked);
+  if (!before || !after || !scopes || !nextScopes || !gaps || !nextGaps) return null;
+  const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+    !!actual && actual.kind === unit.kind &&
+    actual.from === numbering.mapPos(unit.from, -1) &&
+    actual.to === numbering.mapPos(unit.to, 1);
+  if (before.raw.length !== after.raw.length || before.raw.some((unit, i) =>
+      !same(unit, after.raw[i]) ||
+      before.structural.has(unit) !== after.structural.has(after.raw[i]!) ||
+      (before.terminal === unit) !== (after.terminal === after.raw[i]))) return null;
+  if (scopes.length !== nextScopes.length || scopes.some((scope, i) =>
+      !same(scope.range, nextScopes[i]!.range) ||
+      (nextScopes[i]!.parent?.range.from ?? null) !==
+        (scope.parent ? numbering.mapPos(scope.parent.range.from, -1) : null))) return null;
+  if (gaps.size !== nextGaps.size || [...gaps.values()].some(unit =>
+      !same(unit, nextGaps.get(numbering.mapPos(unit.from, -1))))) return null;
+
+  for (const edit of edits) {
+    const item = listItemAtMarker(checked, numbering.mapPos(edit.from, -1));
+    const info = item && listItemLiteralNumber(checked, item);
+    if (!info || item?.parent?.name !== 'OrderedList' || info.digits !== edit.insert) return null;
+  }
+  return { changes: combined, numbering };
 }
 
 /** Shared delete/duplicate occurrence planning. Root commands retain their
