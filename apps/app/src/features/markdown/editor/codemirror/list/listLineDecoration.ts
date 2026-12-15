@@ -137,7 +137,7 @@ function taskSeparatorRangeAfter(
 }
 
 /**
- * The owning item's own hanging-indent pixel value, or `0` if this item's
+ * The owning item's hanging-indent source facts, or null if this item's
  * marker isn't actually renderable yet (a bare marker with no real
  * separator — the same gate `listMarkerDecoration.ts`'s own
  * `getListMarkRange` uses, so an item with nothing reserved for it yet
@@ -153,28 +153,31 @@ function taskSeparatorRangeAfter(
  * The shared geometry owner accounts for the retained source separator and
  * its compensated CSS gap without measuring DOM margins.
  */
-function ownListItemIndentPx(
-  view: EditorView,
+export type ListIndentSource = Readonly<{ leading: string; kind: 'fixed' | 'ordered' | 'task'; text: string }>;
+
+/** Source facts are independent of the mounted view. A measured block
+ * separator can consume the same facts when its DOM is created. */
+function ownListItemIndentSource(
   item: SyntaxNode,
   state: EditorState
-): number {
+): ListIndentSource | null {
   const marker = listItemMarker(item);
   if (!marker) {
-    return 0;
+    return null;
   }
 
   const kind = classifyMarkerNode(marker, state);
   if (!kind) {
-    return 0;
+    return null;
   }
 
   const separator = separatorRangeAfter(state, marker);
   if (!separator) {
-    return 0;
+    return null;
   }
 
   const markerLine = state.doc.lineAt(marker.from);
-  const leadingPx = getLeadingWhitespaceWidthPx(markerLine.text);
+  const leading = /^[ \t]*/.exec(markerLine.text)![0];
 
   const taskMarker = taskMarkerOfListItem(item, state);
   if (taskMarker) {
@@ -188,16 +191,30 @@ function ownListItemIndentPx(
     const separatorText = taskSeparator
       ? state.sliceDoc(taskSeparator.from, taskSeparator.to)
       : '';
-    return leadingPx + getTaskMarkerFootprintPx(view, separatorText);
+    return { leading, kind: 'task', text: separatorText };
   }
 
   const markerText = state.sliceDoc(marker.from, separator.to);
-  const markerFootprintPx =
-    kind === 'ordered'
-      ? getOrderedMarkerFootprintPx(view, markerText)
-      : getFixedListMarkerWidthPx();
+  return { leading, kind: kind === 'ordered' ? 'ordered' : 'fixed',
+    text: kind === 'ordered' ? markerText : '' };
+}
 
-  return leadingPx + markerFootprintPx;
+/** The list's existing source-to-pixel geometry, shared by its line
+ * decoration and a quote bar nested in that line's list owner. */
+export function listIndentWidthPx(view: EditorView, source: ListIndentSource): number {
+  const footprint = source.kind === 'task' ? getTaskMarkerFootprintPx(view, source.text)
+    : source.kind === 'ordered' ? getOrderedMarkerFootprintPx(view, source.text)
+    : getFixedListMarkerWidthPx();
+  return getLeadingWhitespaceWidthPx(source.leading) + footprint;
+}
+
+export function listLineIndentSource(state: EditorState, line: Line):
+  { source: ListIndentSource | null; markerLine: boolean } | null {
+  const item = nearestListItem(state, line.from + firstNonWhitespaceOffset(line.text));
+  if (!item || !lineOwnsListIndent(state, item, line)) return null;
+  const marker = listItemMarker(item);
+  return { source: ownListItemIndentSource(item, state),
+    markerLine: !!marker && state.doc.lineAt(marker.from).from === line.from };
 }
 
 /**
@@ -212,24 +229,6 @@ function listLineMark(indentPx: number, consumedPx?: number): Decoration {
       ? `--list-indent-px: ${indentPx}px`
       : `--list-indent-px: ${indentPx}px; --list-line-consumed-px: ${consumedPx}px`;
   return Decoration.line({ attributes: { class: 'cm-list-line', style } });
-}
-
-/**
- * The width of a continuation line's whole leading whitespace, or undefined for the marker line itself. Every one of
- * those spaces is drawn as an indent token, so the first row's text-indent must cancel all of them for its text to
- * start at the item's content column, where the wrapped rows start. Capping it at the marker column left any extra
- * indentation (Tab writes four spaces, a bullet marker column is two) visible as a first-row-only offset.
- */
-function continuationConsumedPx(state: EditorState, item: SyntaxNode, line: Line): number | undefined {
-  const marker = listItemMarker(item);
-  if (!marker) {
-    return undefined;
-  }
-  const markerLine = state.doc.lineAt(marker.from);
-  if (line.from === markerLine.from) {
-    return undefined;
-  }
-  return getLeadingWhitespaceWidthPx(line.text);
 }
 
 /** Ordinary prose uses the same line-level gutter as list text, but
@@ -248,11 +247,12 @@ function buildListLineDecorations(view: EditorView): DecorationSet {
         seenLines.add(line.from);
 
         const probePos = line.from + firstNonWhitespaceOffset(line.text);
-        const item = nearestListItem(view.state, probePos);
-        if (item && lineOwnsListIndent(view.state, item, line)) {
-          const indentPx = ownListItemIndentPx(view, item, view.state);
+        const owned = listLineIndentSource(view.state, line);
+        if (owned) {
+          const indentPx = owned.source ? listIndentWidthPx(view, owned.source) : 0;
           if (indentPx > 0) {
-            builder.add(line.from, line.from, listLineMark(indentPx, continuationConsumedPx(view.state, item, line)));
+            builder.add(line.from, line.from, listLineMark(indentPx,
+              owned.markerLine ? undefined : getLeadingWhitespaceWidthPx(line.text)));
           }
         } else if (line.text.trim() && probePos > line.from) {
           // Use the canonical physical prose unit, not raw lazy list

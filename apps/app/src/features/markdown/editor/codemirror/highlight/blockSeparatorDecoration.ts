@@ -7,6 +7,7 @@ import { isBlockSpacingParticipant } from './blockSpacingParticipants';
 import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
 import { nestedStructuralSeparators, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { quoteBarIndent, quoteBarOffsetPx, quoteBarOwner, sameQuoteBarOwner, type QuoteBarIndent } from './quotePresentation';
 
 /**
  * One shared, empty, fixed-height block widget for every separator this
@@ -25,19 +26,28 @@ import { nestedStructuralSeparators, sourceBoundaryRoles } from '../blockOwnersh
  * `separatorScope.ts`'s atomic set with no special-casing at all.
  */
 class SeparatorWidget extends WidgetType {
-  constructor(readonly height: SeparatorHeight, readonly structural = false) {
+  constructor(readonly height: SeparatorHeight, readonly structural = false,
+    readonly quoteBridge: QuoteBarIndent | null = null) {
     super();
   }
 
   override eq(other: SeparatorWidget): boolean {
-    return other.height === this.height && other.structural === this.structural;
+    const a = this.quoteBridge, b = other.quoteBridge;
+    return other.height === this.height && other.structural === this.structural &&
+      (a === b || !!a && !!b && a.leading === b.leading &&
+        (a.list === b.list || !!a.list && !!b.list && a.list.leading === b.list.leading &&
+          a.list.kind === b.list.kind && a.list.text === b.list.text));
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const dom = document.createElement('div');
     dom.className = 'cm-block-separator';
     if (this.structural) dom.dataset.structuralSeparator = '';
     dom.style.height = `${this.height}px`;
+    if (this.quoteBridge) {
+      dom.dataset.quoteBridge = '';
+      dom.style.setProperty('--quote-bar-offset', `${quoteBarOffsetPx(view, this.quoteBridge)}px`);
+    }
     // All separators are non-editable spacing. The editable root's
     // document-capture gesture may claim a drag; otherwise suppress
     // native caret/focus placement on this layout widget.
@@ -54,11 +64,12 @@ class SeparatorWidget extends WidgetType {
   }
 }
 
-function separatorRange(height: SeparatorHeight, pos: number, side: -1 | 1): Range<Decoration> | null {
+function separatorRange(height: SeparatorHeight, pos: number, side: -1 | 1,
+  quoteBridge: QuoteBarIndent | null = null): Range<Decoration> | null {
   if (height === SEPARATOR.none) {
     return null;
   }
-  return Decoration.widget({ widget: new SeparatorWidget(height), block: true, side }).range(pos);
+  return Decoration.widget({ widget: new SeparatorWidget(height, false, quoteBridge), block: true, side }).range(pos);
 }
 
 function firstNonWhitespaceOffset(text: string): number {
@@ -122,8 +133,14 @@ function buildLineBoundarySeparators(state: EditorState): Range<Decoration>[] {
     }
   }
 
-  // No synthetic leading spacing.
+  // No synthetic leading spacing. Resolve each physical quote owner
+  // once, and retain only the previous owner for the next boundary.
+  let previousQuote = quoteBarOwner(state, state.doc.line(1));
   for (let n = 2; n <= state.doc.lines; n++) {
+    const line = state.doc.line(n);
+    const beforeQuote = previousQuote;
+    const afterQuote = quoteBarOwner(state, line);
+    previousQuote = afterQuote;
     const structural = reserved.get(n);
     if (structural) {
       // Inclusive block replacement covers even a zero-length line in
@@ -143,8 +160,9 @@ function buildLineBoundarySeparators(state: EditorState): Range<Decoration>[] {
     const prevProbe = lineProbePos(state, n - 1);
     const probe = lineProbePos(state, n);
     const height = resolveBoundaryHeight(state, prevProbe, probe);
-    const line = state.doc.line(n);
-    const separator = separatorRange(height, line.from, -1);
+    const bridge = beforeQuote && sameQuoteBarOwner(beforeQuote, afterQuote)
+      ? quoteBarIndent(state, beforeQuote) : null;
+    const separator = separatorRange(height, line.from, -1, bridge);
     if (separator) {
       ranges.push(separator);
     }

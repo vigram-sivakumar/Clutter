@@ -1164,11 +1164,19 @@ describe('numbered list to quote creation and indentation through the real edito
     expect(show(view)).toBe(after);
     expect(blocks(view)).toEqual(['ATXHeading3', 'OrderedList']);
     expect(quoteLineCount(view)).toBe(2);
+    const rows = [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-quote-line')];
+    const offset = rows[0]!.style.getPropertyValue('--list-indent-px');
+    expect(parseFloat(offset)).toBeGreaterThan(0);
+    const barOffsets = () => [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-quote-line, [data-quote-bridge]')]
+      .map(el => el.style.getPropertyValue('--quote-bar-offset'));
+    expect(barOffsets()).toEqual([offset, offset, offset]);
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(before);
+    expect(barOffsets()).toEqual(['0px', '0px', '0px']);
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(after);
+    expect(barOffsets()).toEqual([offset, offset, offset]);
   });
 });
 

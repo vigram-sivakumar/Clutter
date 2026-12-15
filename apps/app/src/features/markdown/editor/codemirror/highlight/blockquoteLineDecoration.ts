@@ -12,7 +12,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { isPresentedQuoteNode, presentedQuoteAt } from './quotePresentation';
+import { isPresentedQuoteNode, presentedQuoteAt, quoteBarIndent, quoteBarOffsetPx, quoteBarOwner, sameQuoteBarOwner } from './quotePresentation';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
@@ -26,7 +26,9 @@ import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation
  * concerns (marker text vs. line presentation), the same relationship
  * `listMarkerDecoration.ts`/`listLineDecoration.ts` already have.
  *
- * The bar itself stays depth-*un*aware (2026-08-26 milestone reset — a
+ * The bar stays depth-*un*aware within one quote, but follows its outer
+ * owner's source-backed indentation (including the existing list gutter).
+ * The 2026-08-26 milestone reset remains in effect (a
  * prior version rendered N bars/`cm-quote-line-N` for an N-deep `>>>`
  * quote via per-level `Decoration.widget`s; reverted, still visible in git
  * history). Exactly one `cm-quote-line` class and exactly one bar per
@@ -86,12 +88,12 @@ import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation
  * parser has already made that call, so this decoration only ever reads
  * it, never re-derives CommonMark's own blank-line-termination rule.
  */
-function quoteLineMark(depth: number, joinsPrevious: boolean, joinsNext: boolean): Decoration {
+function quoteLineMark(depth: number, offsetPx: number, joinsPrevious: boolean, joinsNext: boolean): Decoration {
   const join = [joinsPrevious ? 'prev' : '', joinsNext ? 'next' : ''].filter(Boolean).join(' ');
   return Decoration.line({
     attributes: {
       class: 'cm-quote-line',
-      style: `--quote-depth: ${depth}`,
+      style: `--quote-depth: ${depth}; --quote-bar-offset: ${offsetPx}px`,
       // Which neighbours the bar runs into (`prev`, `next`, or both). The background paint suppresses the corresponding cap from this attribute
       // on the line itself, never from a sibling selector: when a neighbour stops being a quote line (Enter on an
       // empty quote line), this line's own DOM is what changes, so the bar re-rounds at once. A `:has(+ …)` rule
@@ -103,11 +105,6 @@ function quoteLineMark(depth: number, joinsPrevious: boolean, joinsNext: boolean
 
 function firstNonWhitespaceOffset(text: string): number {
   return text.length - text.trimStart().length;
-}
-
-/** Whether a physical line belongs to a quote (the same probe the decoration itself uses). */
-function isQuoteLine(state: EditorState, line: { from: number; text: string }): boolean {
-  return presentedQuoteAt(state, line.from + firstNonWhitespaceOffset(line.text)) !== null;
 }
 
 /**
@@ -185,14 +182,16 @@ function buildBlockquoteLineDecorations(view: EditorView): DecorationSet {
 
         const probePos = line.from + firstNonWhitespaceOffset(line.text);
         const blockquote = presentedQuoteAt(view.state, probePos);
-        if (blockquote) {
+        const owner = blockquote && quoteBarOwner(view.state, line);
+        if (blockquote && owner) {
           builder.add(
             line.from,
             line.from,
             quoteLineMark(
               quoteDepth(view.state, blockquote, line.from, line.to),
-              line.number > 1 && isQuoteLine(view.state, view.state.doc.line(line.number - 1)),
-              line.number < view.state.doc.lines && isQuoteLine(view.state, view.state.doc.line(line.number + 1))
+              quoteBarOffsetPx(view, quoteBarIndent(view.state, owner)),
+              line.number > 1 && sameQuoteBarOwner(owner, quoteBarOwner(view.state, view.state.doc.line(line.number - 1))),
+              line.number < view.state.doc.lines && sameQuoteBarOwner(owner, quoteBarOwner(view.state, view.state.doc.line(line.number + 1)))
             )
           );
         }

@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 /** `.cm-content`'s children as a string: Q = quote line, L = other line, S = separator widget. */
-function sequence(doc: string): string {
+function mount(doc: string): EditorView {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
   const view = createEditorView({
@@ -53,7 +53,11 @@ function sequence(doc: string): string {
   mounted.push(view);
   ensureSyntaxTree(view.state, doc.length, 5000);
   view.dispatch({});
-  return [...view.contentDOM.children]
+  return view;
+}
+
+function sequence(doc: string): string {
+  return [...mount(doc).contentDOM.children]
     .map((child) => (child.classList.contains('cm-block-separator') ? 'S' : child.classList.contains('cm-quote-line') ? 'Q' : 'L'))
     .join('');
 }
@@ -82,17 +86,66 @@ describe('quote bar: the DOM sequence the rules read', () => {
   });
 });
 
+describe('quote bar: source-backed indentation', () => {
+  const offsets = (view: EditorView) => [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-quote-line, [data-quote-bridge]')]
+    .map(el => el.style.getPropertyValue('--quote-bar-offset'));
+  it.each(['- Parent', '7. Parent', '123. Parent', '- [ ] Parent'])('aligns both quote lines and their bridge with the existing list gutter: %s', parent => {
+    const prefix = parent.startsWith('123.') ? '        ' : '    ';
+    const view = mount(parent + '\n' + prefix + '> first\n' + prefix + '> second');
+    const rows = [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-quote-line')];
+    expect(rows).toHaveLength(2);
+    const expected = rows[0]!.style.getPropertyValue('--list-indent-px');
+    expect(parseFloat(expected)).toBeGreaterThan(0);
+    expect(offsets(view)).toEqual([expected, expected, expected]);
+    expect(view.contentDOM.querySelectorAll('[data-quote-bridge]')).toHaveLength(1);
+    expect(view.state.doc.toString()).toBe(parent + '\n' + prefix + '> first\n' + prefix + '> second');
+  });
+
+  it('moves and restores the bar and measured bridge through source changes without changing separator height', () => {
+    const doc = '7. Parent\n> first\n> second';
+    const view = mount(doc);
+    expect(offsets(view)).toEqual(['0px', '0px', '0px']);
+    const before = view.contentDOM.querySelector<HTMLElement>('[data-quote-bridge]')!.style.height;
+    const edits = [2, 3].map(n => ({ from: view.state.doc.line(n).from, insert: '    ' }));
+    view.dispatch({ changes: edits });
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    view.dispatch({});
+    const expected = view.contentDOM.querySelector<HTMLElement>('.cm-quote-line')!.style.getPropertyValue('--list-indent-px');
+    expect(parseFloat(expected)).toBeGreaterThan(0);
+    expect(offsets(view)).toEqual([expected, expected, expected]);
+    expect(view.contentDOM.querySelector<HTMLElement>('[data-quote-bridge]')!.style.height).toBe(before);
+    view.dispatch({ changes: [2, 3].map(n => ({ from: view.state.doc.line(n).from, to: view.state.doc.line(n).from + 4 })) });
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    view.dispatch({});
+    expect(offsets(view)).toEqual(['0px', '0px', '0px']);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('anchors a root indented quote and its lazy continuation to one source-backed bar column', () => {
+    const view = mount('  > first\nlazy continuation');
+    const measured = offsets(view);
+    expect(measured).toHaveLength(3);
+    expect(parseFloat(measured[0]!)).toBeGreaterThan(0);
+    expect(measured).toEqual(Array(3).fill(measured[0]));
+  });
+
+  it('does not bridge independent quotes across their reserved separator', () => {
+    const view = mount('> first\n\n> second');
+    expect(view.contentDOM.querySelectorAll('[data-quote-bridge]')).toHaveLength(0);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+  });
+});
+
 describe('quote bar: the CSS (MarkdownEditor.css)', () => {
   const css = readFileSync(resolve(__dirname, '../../MarkdownEditor.css'), 'utf8');
-  const SPACER = '.cm-editor .cm-quote-line + .cm-block-separator:not([data-structural-separator]):has(+ .cm-quote-line)';
+  const SPACER = '.cm-editor .cm-quote-line + .cm-block-separator[data-quote-bridge]:has(+ .cm-quote-line)';
 
   it('paints quote lines and only quote-owned separators without a generated child box', () => {
     const start = css.indexOf(`.cm-editor .cm-quote-line,\n${SPACER} {`);
     expect(start).toBeGreaterThanOrEqual(0);
     const rule = css.slice(start, css.indexOf('}', start));
     expect(rule).toContain('--quote-bar-width: var(--space-4);');
-    expect(rule).not.toContain('--quote-bar-offset:');
-    expect(rule).toContain('background-position: var(--quote-bar-side) top;');
+    expect(rule).toContain('background-position: var(--quote-bar-side) var(--quote-bar-offset, 0px) top 0;');
     expect(rule).toContain('background-size: var(--quote-bar-width) 100%;');
     expect(rule).toContain('--quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));');
     expect(rule).toContain('background-image:');

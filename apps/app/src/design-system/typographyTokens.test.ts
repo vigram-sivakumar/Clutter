@@ -447,7 +447,7 @@ describe('shared Markdown marker geometry', () => {
     expect(css).toMatch(/margin-right:\s*calc\(\s*var\(--md-marker-text-gap\)\s*-\s*var\(--task-marker-space-width,\s*0px\)\s*\);/);
     expect(css).toContain('margin-inline-end: var(--space-4);');
     expect(css).toContain('left: calc(-1 * var(--md-list-marker-width));');
-    expect(css).toContain('background-position: var(--quote-bar-side) top;');
+    expect(css).toContain('background-position: var(--quote-bar-side) var(--quote-bar-offset, 0px) top 0;');
     expect(css).toContain('background-size: var(--quote-bar-width) 100%;');
   });
 });
