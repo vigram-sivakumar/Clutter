@@ -424,3 +424,7 @@ Owner macOS terminal log confirms fast-forward 31493cb1c..dffe9e284 and targeted
 ### Continuation regression verification — 15 December 2026
 
 Owner reports the two requested unfiltered continuation and Enter suites at a85d28a5c: **237/237 passed, 2/2 files**, 20.31s total (17.22s tests). Parent split correction and existing continuation coverage green; local SHA/clean status not printed. Full-visible heading selection remains an explicit decision issue: empty Setext title cannot retain its heading syntax without changing grammar meaning. No new runtime change or final acceptance claim.
+
+### Full visible heading selection — 15 December 2026
+
+Owner approves ATX full-title replacement retaining the now-empty heading and blank above, and Setext full-title replacement removing the orphaned underline with two editable writing lines and caret on the second. Binding structure contract updated. Existing heading continuation adapter extended within root single-line title scope; exact filtered source/caret, paired delimiter, fold and history constraints retained. Four mounted differential rows added, unexecuted. No new parser or history owner; final acceptance pending.

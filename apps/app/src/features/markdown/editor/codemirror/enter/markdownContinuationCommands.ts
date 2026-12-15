@@ -40,7 +40,7 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
     if (mark?.name !== 'HeaderMark' || hasAtxClosingDelimiter(heading, line.text.slice(mark.to - line.from))) return false;
     const textStart = mark.to + (/^[ \t]*/.exec(state.sliceDoc(mark.to, line.to))![0].length);
     if (head !== textStart) return false;
-    if (selected && (end === line.to || heading.getChildren('TaskCompletionMetadata').length)) return true;
+    if (selected && heading.getChildren('TaskCompletionMetadata').length) return true;
     if (textStart === line.to) {
       edit = { from: mark.from, to: line.to, insert: '' };
       caret = mark.from;
@@ -59,8 +59,14 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
     if (state.doc.lineAt(mark.from).number !== underline.number ||
         heading.to > underline.to || head < start || head > line.to) return false;
     if (selected && heading.getChildren('TaskCompletionMetadata').length) return true;
-    if (head === start) {
-      if (selected && end === line.to) return true;
+    if (head === start && selected && end === line.to) {
+      // An empty Setext title cannot retain its underline as heading
+      // syntax. Remove the paired delimiter as part of the same
+      // replacement, retaining the two editable lines.
+      edit = { from: head, to: underline.to, insert: state.lineBreak };
+      caret = head + state.lineBreak.length;
+      clearsHeading = true;
+    } else if (head === start) {
       edit = selected
         ? { from: line.from, to: end, insert: state.lineBreak + state.sliceDoc(line.from, head) }
         : { from: line.from, to: line.from, insert: state.lineBreak };
@@ -83,11 +89,23 @@ export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
     userEvent: 'input', scrollIntoView: true });
   // The existing root admission may refuse an unsafe transition. Do
   // not retry it as a different native split or publish a partial edit.
-  if (!tr.newDoc.eq(changes.apply(state.doc)) || tr.newSelection.main.head !== caret) return true;
+  if (!tr.newDoc.eq(changes.apply(state.doc)) || tr.newSelection.ranges.length !== 1 ||
+      !tr.newSelection.main.empty || tr.newSelection.main.head !== caret) return true;
   const final = ensureSyntaxTree(tr.state, tr.newDoc.length, 100);
   if (!final || isStructuralSeparatorAt(tr.state, caret)) return true;
   if (clearsHeading) {
-    if (tr.newDoc.lineAt(caret).text.trim()) return true;
+    const landing = tr.newDoc.lineAt(caret);
+    if (landing.text.trim()) return true;
+    // The selected full Setext title must leave two writing lines,
+    // not an underline, a newly reserved gap or a retained heading.
+    if (selected && (!isAtxHeadingNode(heading.name))) {
+      if (landing.number < 2) return true;
+      const previous = tr.newDoc.line(landing.number - 1);
+      if (previous.text.trim() || isStructuralSeparatorAt(tr.state, previous.from)) return true;
+      for (let node: SyntaxNode | null = final.resolveInner(landing.from, -1); node; node = node.parent) {
+        if (isHeadingNode(node.name)) return true;
+      }
+    }
   } else {
     const mapped = headingAt ?? changes.mapPos(heading.from, 1);
     let actual: SyntaxNode | null = final.resolveInner(mapped, 1);
