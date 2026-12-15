@@ -4190,8 +4190,8 @@ describe('semantic inline command ownership', () => {
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([quote]);
   });
 
-  it('refuses to widen a selected quote into an unselected neighbouring quote on dedent', () => {
-    const source = '  > First\n\n> Second';
+  it.each(['  > First\n\n> Second', '  > First\n  > Continued\n\n> Second'])(
+    'refuses to widen a selected quote into an unselected neighbouring quote on dedent: %s', source => {
     const view = mount(source);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
     const selection = view.state.selection, depth = undoDepth(view.state);

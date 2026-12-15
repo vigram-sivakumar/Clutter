@@ -317,9 +317,12 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
  * parent. Re-resolve every actual descendant from the final grammar;
  * compare complete extents and each internal parent relation. The
  * existing affected-source proof already checks the exact line bytes
- * and numbering/structural-gap changes. No separate tree is stored. */
+ * and numbering/structural-gap changes. A native caret dedent with a
+ * separately admitted boundary repair may coalesce complete sibling
+ * quote owners. Semantic selection still requires exact extent.
+ * No separate tree or gap planner is stored here. */
 export function preservesIndentedSubtrees(state: EditorState, next: EditorState, mapping: ChangeDesc,
-  subtrees: readonly SourceBlockScope[]): boolean {
+  subtrees: readonly SourceBlockScope[], allowRepairedQuoteJoin = false): boolean {
   if (!subtrees.length) return true;
   const before = sourceBlockScopes(state), after = sourceBlockScopes(next);
   if (!before || !after) return false;
@@ -327,7 +330,32 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
     const from = mappedIndentLine(next, mapping, state.doc.lineAt(root.range.from)).from;
     const to = mappedIndentLine(next, mapping, state.doc.lineAt(root.range.to)).to;
     const actual = sourceScopeAt(next, from);
-    if (!actual || actual.range.from !== from || actual.range.to !== to || actual.range.kind !== root.range.kind) return false;
+    if (!actual || actual.range.kind !== root.range.kind) return false;
+    if (actual.range.from !== from || actual.range.to !== to) {
+      if (!allowRepairedQuoteJoin || root.range.kind !== 'Blockquote' ||
+          actual.range.from > from || actual.range.to < to) return false;
+      // Read back the existing repair, not another quote-join decision.
+      // Every byte of the final owner must belong to a complete former
+      // sibling quote, in order, with no intervening editable source.
+      // preservesAffectedSource already proves every physical line,
+      // while admittedIndentationStructuralRepair proves gap changes.
+      const parentFrom = root.parent
+        ? mappedIndentLine(next, mapping, state.doc.lineAt(root.parent.range.from)).from : null;
+      if ((actual.parent?.range.from ?? null) !== parentFrom) return false;
+      let end = actual.range.from - 1;
+      let includesRoot = false;
+      for (const scope of before) {
+        if (scope.parent !== root.parent || scope.range.kind !== 'Blockquote') continue;
+        const start = mappedIndentLine(next, mapping, state.doc.lineAt(scope.range.from)).from;
+        const stop = mappedIndentLine(next, mapping, state.doc.lineAt(scope.range.to)).to;
+        if (stop < actual.range.from || start > actual.range.to) continue;
+        if (start !== end + 1 || stop > actual.range.to) return false;
+        end = stop;
+        if (scope === root) includesRoot = true;
+      }
+      if (!includesRoot || end !== actual.range.to) return false;
+      continue;
+    }
     const owned = before.filter(scope => scope.range.from >= root.range.from && scope.range.to <= root.range.to);
     const mapped = after.filter(scope => scope.range.from >= from && scope.range.to <= to);
     if (owned.length !== mapped.length) return false;

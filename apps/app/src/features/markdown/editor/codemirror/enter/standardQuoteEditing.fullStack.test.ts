@@ -1203,6 +1203,26 @@ describe('whole multiline quote indentation through the real editor', () => {
 });
 
 describe('already parsed quote dedent boundaries', () => {
+  it.each([
+    ['  > First\n  > Second|\n\n> Third', '> First\n> Second|\n> Third'],
+    ['> First\n\n  > Second|\n  > Third', '> First\n> Second|\n> Third'],
+    ['> First\n\n  > Second\n  > Third|\n\n> Fourth', '> First\n> Second\n> Third|\n> Fourth'],
+    ['  > First\n  > Second|\n\n\n> Third', '> First\n> Second|\n\n\n> Third'],
+  ])('dedents the whole quote, joining only across reserved gaps: %s', (before, after) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(after);
+    expect(blocks(view)).toEqual(after.includes('\n\n\n') ? ['Blockquote', 'Blockquote'] : ['Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(after.includes('\n\n\n') ? 1 : 0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
   it('does not consume an intentional extra blank when a quote loses its prefix', () => {
     const view = mount('  > First|\n\n\n> Second');
     view.focus();

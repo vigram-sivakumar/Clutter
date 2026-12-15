@@ -287,11 +287,17 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
       !sourceBoundaryRoles(tr.state) ||
       !targets.every(target => admitsTarget(target, tr.state, tr.changes, direction)) ||
-      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction) ||
-      !preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees)) return;
+      !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
   const repair = semantic ? repairPlan : admittedIndentationStructuralRepair(state, changeSet, tr.changes);
   if (!repair || tr.annotation(Transaction.userEvent) !== (semantic ? userEvent + '.block' : userEvent) ||
       tr.annotation(Transaction.addToHistory) === false) return;
+  // The existing structural transition owner must prove the join
+  // before the ordinary caret's subtree readback admits coalescence.
+  // Never use this exception to widen an explicit selected range.
+  const repairedQuoteJoin = !semantic && direction === -1 &&
+    state.selection.ranges.length === 1 && state.selection.main.empty &&
+    !!repair.transition && !repair.transition.empty;
+  if (!preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees, repairedQuoteJoin)) return;
   if (semantic) {
     const mapped = selectionAfterIndentation(state, tr.state, tr.changes);
     if (!mapped || !mapped.eq(selection!) || !tr.newSelection.eq(mapped) ||
