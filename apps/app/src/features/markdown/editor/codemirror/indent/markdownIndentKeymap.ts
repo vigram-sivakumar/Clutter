@@ -58,25 +58,47 @@ function wideOrderedParentGap(state: EditorState, markerFrom: number, skipped: n
  * existing final source/numbering proof still gates dispatch. No
  * provenance, inferred list markers or committed intermediate source. */
 function nextValidWideListStep(state: EditorState, targets: readonly IndentationTarget[],
-  target: IndentationTarget, direction: 1 | -1): IndentationTarget | null {
+  target: IndentationTarget, direction: 1 | -1, subtree?: SourceBlockScope): IndentationTarget[] | null {
   if (target.context.kind !== 'list' || !target.list ||
       !/^ *$/.test(state.sliceDoc(target.edit.from, target.edit.to)) ||
       (target.edit.to - target.edit.from) % INDENT_STEP_SPACES !== 0 ||
       (direction === 1 && !target.nestable)) return null;
   const skipped = target.edit.insert.length;
   if (direction === -1 && !wideOrderedParentGap(state, target.context.markerFrom, skipped)) return null;
+  // A wide-parent retry is a change of the common step, not a second
+  // independent edit of a descendant. Require every nonblank line of
+  // the already resolved subtree to participate at the original delta.
+  const group = subtree ? targets.filter(other => other.line.from >= subtree.range.from &&
+    other.line.from <= subtree.range.to) : [target];
+  const delta = (other: IndentationTarget) => other.edit.insert.length -
+    countColumn(state.sliceDoc(other.edit.from, other.edit.to), INDENT_STEP_SPACES);
+  if (subtree) {
+    const membersByLine = new Map(group.map(member => [member.line.from, member]));
+    for (let pos = subtree.range.from; pos <= subtree.range.to;) {
+      const line = state.doc.lineAt(pos);
+      const member = membersByLine.get(line.from);
+      if (line.text.trim() && (!member || delta(member) !== delta(target))) return null;
+      pos = line.to + 1;
+    }
+  }
   for (let size = skipped + direction * INDENT_STEP_SPACES;
        size >= 0 && (direction === -1 || size <= MAX_INDENT_COLUMNS);
        size += direction * INDENT_STEP_SPACES) {
-    const candidate = { ...target, edit: { ...target.edit, insert: ' '.repeat(size) } };
-    const changes = state.changes(targets.map(other => other === target ? candidate.edit : other.edit));
+    const extra = size - skipped;
+    if (group.some(member => member.edit.insert.length + extra < 0 ||
+        (direction === 1 && member.edit.insert.length + extra > MAX_INDENT_COLUMNS))) return null;
+    const replacements = new Map(group.map(member => [member, { ...member,
+      edit: { ...member.edit, insert: ' '.repeat(member.edit.insert.length + extra) } }]));
+    const candidates = targets.map(other => replacements.get(other) ?? other);
+    const changes = state.changes(candidates.map(other => other.edit));
     const proof = createMarkdownProofState(state, changes);
     if (!proof || !sourceBoundaryRoles(proof)) return null;
-    if (!admitsTarget(candidate, proof, changes, direction)) continue;
+    if ([...replacements.values()].some(member => !admitsTarget(member, proof, changes, direction)) ||
+        (subtree && !preservesIndentedSubtrees(state, proof, changes, [subtree]))) continue;
     const context = resolveLineIndentContext(proof, mappedIndentLine(proof, changes, target.line));
     if (context.kind !== 'list') continue;
     if (direction === 1 && !wideOrderedParentGap(proof, context.markerFrom, skipped)) continue;
-    return candidate;
+    return candidates;
   }
   return null;
 }
@@ -85,7 +107,8 @@ function nextValidWideListStep(state: EditorState, targets: readonly Indentation
  * Refusing the earliest invalid edit can allow later selected lines to
  * nest under it. Reuse only an isolated proof after the exact removal
  * of one rejected edit; never reuse a live state or skip readmission. */
-function admitStructuralIndentation(state: EditorState, targets: IndentationTarget[], direction: 1 | -1): IndentationTarget[] {
+function admitStructuralIndentation(state: EditorState, targets: IndentationTarget[], direction: 1 | -1,
+  subtrees: readonly SourceBlockScope[]): IndentationTarget[] {
   let kept = targets;
   let retry: { proof: EditorState; delta: ChangeSet } | undefined;
   while (kept.length) {
@@ -108,17 +131,24 @@ function admitStructuralIndentation(state: EditorState, targets: IndentationTarg
     // first items and mixed batches. Try a wide-parent alternative
     // only after any blocking first-item target has been removed.
     let advanced = false;
-    if (!stuck.length) {
-      for (const target of refusedTargets) {
-        // A candidate advanced once is never advanced again after a
-        // different line's change invalidates it.
-        if (!targets.includes(target)) continue;
-        const replacement = nextValidWideListStep(state, kept, target, direction);
-        if (!replacement) continue;
-        kept = kept.map(other => other === target ? replacement : other);
-        advanced = true;
-        break;
-      }
+    for (const target of refusedTargets) {
+      // A candidate advanced once is never advanced again after a
+      // different line's change invalidates it. Descendants of an
+      // addressed subtree cannot independently choose a wider step.
+      if (!targets.includes(target)) continue;
+      const subtree = subtrees.find(scope => scope.range.from <= target.line.from &&
+        target.line.from <= scope.range.to);
+      if (subtree && target.line.from !== subtree.range.from) continue;
+      // Preserve refusal ordering for unrelated first items. A first
+      // child inside this subtree may be invalid only because the
+      // parent's ordinary step is invalid; retry them together.
+      if (stuck.some(other => !subtree || other.line.from < subtree.range.from ||
+          other.line.from > subtree.range.to)) continue;
+      const replacement = nextValidWideListStep(state, kept, target, direction, subtree);
+      if (!replacement) continue;
+      kept = replacement;
+      advanced = true;
+      break;
     }
     if (advanced) continue;
     const invalid = stuck.length ? stuck : refusedTargets.filter(target =>
@@ -259,7 +289,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       countColumn(target.edit.insert, INDENT_STEP_SPACES) -
       countColumn(state.sliceDoc(target.edit.from, target.edit.to), INDENT_STEP_SPACES);
     while (candidates.length) {
-      const targets = admitStructuralIndentation(state, candidates, direction);
+      const targets = admitStructuralIndentation(state, candidates, direction, subtrees);
       const byLine = new Map(targets.map(target => [target.line.from, target]));
       const moved: SourceBlockScope[] = [];
       const refused: SourceBlockScope[] = [];

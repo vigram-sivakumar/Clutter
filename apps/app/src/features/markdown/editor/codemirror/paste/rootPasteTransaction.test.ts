@@ -278,6 +278,15 @@ describe('nested replacement source admission', () => {
     expect(candidate && candidate.expectedDoc.sliceString(candidate.selection.main.from, candidate.selection.main.to))
       .toBe('    - First\n        - Grandchild\n    - Second');
   });
+  it('renumbers the actual destination run without moving a pasted grandchild', () => {
+    const candidate = plan('- Parent\n    1. Old\n    2. Sibling\n- Outside',
+      '1. First\n    - Grandchild\n2. Second', 2);
+    const expected = '- Parent\n    1. First\n        - Grandchild\n    2. Second\n    3. Sibling\n- Outside';
+    expect(candidate?.expectedDoc.toString()).toBe(expected);
+    expect(candidate && candidate.expectedDoc.sliceString(candidate.selection.main.from, candidate.selection.main.to))
+      .toBe('    1. First\n        - Grandchild\n    2. Second');
+  });
+
   it('replaces a contiguous run of sibling subtrees without flattening their parent', () => {
     const candidate = plan('- Parent\n    - Old\n    - Second\n    - Sibling\n- Outside', '- New', 2, 3);
     expect(candidate?.expectedDoc.toString()).toBe('- Parent\n    - New\n    - Sibling\n- Outside');

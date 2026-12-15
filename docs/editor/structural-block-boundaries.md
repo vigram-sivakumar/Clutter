@@ -432,3 +432,7 @@ Owner approves ATX full-title replacement retaining the now-empty heading and bl
 ### Full visible heading selection verification passed — 15 December 2026
 
 Owner terminal summary for requested 4776b185: **4/4 passed**, 126 intentionally filtered (130), one file, 3.39s total (377ms tests). ATX and Setext complete title replacements pass exact source/caret and undo/redo in both selection directions and key variants. Local SHA/clean status not independently printed. Targeted decision closed; final full candidate gate remains outstanding. Documentation only.
+
+### Remaining indentation and clipboard review — 15 December 2026
+
+Current source review identifies a composition gap between the existing wide-parent retry and common-delta complete-subtree admission. Retry now operates on the existing whole addressed subtree with identical additional delta, physical floor/ceiling, exact parsed scope and unchanged final proof; single-line and unrelated refusal paths remain. Added two wide-parent/ceiling command regressions and one mixed-depth ordered nested paste source/selection diagnostic; no clipboard runtime change. Prior blank/terminal/media/fold/hostile filter fixtures retained. Unexecuted source-reviewed candidate. External import reconciliation remains separately deferred. Final acceptance outstanding.

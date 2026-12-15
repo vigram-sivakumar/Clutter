@@ -1202,6 +1202,40 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.selection.eq(after)).toBe(true);
       });
 
+      it('moves a complete parent across the wide gap with one common delta and reverses', () => {
+        const doc = '99999. A\n2. B\n    - Child\n3. C';
+        const view = mountView(doc, doc.indexOf('2. B'));
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const selection = view.state.selection;
+        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        expect(tab(view)).toBe(true);
+        const expected = '99999. A\n        1. B\n            - Child\n2. C';
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(listNestingDepths(view)).toEqual([0, 1, 2, 0]);
+        const moved = view.state.selection;
+        expect(pressUndo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(pressRedo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(view.state.selection.eq(moved)).toBe(true);
+        expect(shiftTab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+      });
+
+      it('refuses a wide parent step if a descendant would exceed the ceiling', () => {
+        const doc = '99999. A\n2. B\n    - Child\n        - Grandchild\n            - Deep\n                - Limit\n3. C';
+        const view = mountView(doc, doc.indexOf('2. B'));
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const before = view.state.selection;
+        expect(listNestingDepths(view)).toEqual([0, 0, 1, 2, 3, 4, 0]);
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(before)).toBe(true);
+        expect(pressUndo(view)).toBe(false);
+      });
+
       it('joins the existing destination and closes the actual source-side numbering gap', () => {
         const doc = '99999. A\n        1. Existing\n2. B\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
