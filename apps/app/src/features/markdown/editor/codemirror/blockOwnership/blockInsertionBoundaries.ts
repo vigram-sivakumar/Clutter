@@ -10,7 +10,7 @@ import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, nestedStructuralSeparators, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
+import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, sourceScopeAt, nestedStructuralSeparators, isStructuralSeparatorAt, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -596,6 +596,121 @@ function planListProseIndentTransition(old: EditorState, changes: ChangeSet, nex
  * address the proposed source. */
 export function planStructuralTypeTransition(old: EditorState, changes: ChangeSet, next: EditorState,
   options: { readonly inferIndentedCode?: boolean } = {}): ChangeSet | null | undefined {
+  const root = planRootStructuralTypeTransition(old, changes, next, options);
+  if (root === null) return null;
+  const composed = root ? changes.compose(root) : changes;
+  const repaired = root && !root.empty ? next.update({ changes: root, filter: false }).state : next;
+  const nested = planReleasedNestedSeparators(old, composed, repaired);
+  return nested && !nested.empty ? (root ? root.compose(nested) : nested) : root;
+}
+
+/** Reconcile previously proven nested separator source after a local
+ * type/ownership transition. Do not infer a new blank role from the
+ * edit or remove an existing intentional line. This runs in the same
+ * transition owner before the ordinary missing-gap normalizer. */
+function planReleasedNestedSeparators(old: EditorState, changes: ChangeSet, next: EditorState): ChangeSet | undefined {
+  if (changes.empty) return undefined;
+  // Ordinary edits without a nearby blank cannot release an existing
+  // separator. Avoid projecting the full hierarchy on that path.
+  const windows: { from: number; to: number }[] = [];
+  changes.iterChangedRanges((from, to) => {
+    const first = old.doc.lineAt(from).number, last = old.doc.lineAt(to).number;
+    windows.push({ from: Math.max(1, first - 1), to: Math.min(old.doc.lines, last + 1) });
+  });
+  const blank = (n: number) => n >= 1 && n <= old.doc.lines && !old.doc.line(n).text.trim();
+  if (!windows.some(window => {
+    for (let n = window.from; n <= window.to; n++) if (blank(n)) return true;
+    return false;
+  })) return undefined;
+  if (!ensureSyntaxTree(old, old.doc.length, 100) || !ensureSyntaxTree(next, next.doc.length, 100)) return undefined;
+  const oldRoles = sourceBoundaryRoles(old);
+  if (!oldRoles?.raw.some(unit => unit.kind === 'ListItem')) return undefined;
+  const previous = nestedStructuralSeparators(old);
+  if (!previous?.size) return undefined;
+  const scopes = sourceBlockScopes(next);
+  const roles = sourceBoundaryRoles(next);
+  if (!scopes || !roles) return undefined;
+  const released = new Set<SemanticBlockRange>();
+  const specs: { from: number; to: number; insert: string }[] = [];
+  for (const gap of previous.values()) {
+    const line = old.doc.lineAt(gap.from);
+    let first = line.number, last = line.number;
+    while (blank(first - 1)) first--;
+    while (blank(last + 1)) last++;
+    if (!windows.some(window => window.from <= last + 1 && window.to >= first - 1)) continue;
+    if (first <= 1 || last >= old.doc.lines) continue;
+    const oldLeft = sourceScopeAt(old, old.doc.line(first - 1).to);
+    const oldRight = sourceScopeAt(old, old.doc.line(last + 1).from);
+    if (!oldLeft?.parent || oldRight?.parent !== oldLeft.parent ||
+        oldLeft.range.to !== old.doc.line(first - 1).to ||
+        oldRight.range.from !== old.doc.line(last + 1).from) continue;
+    // The old gap must survive the user's edit literally, including
+    // its own newline. A selected/replaced blank is not cleanup input.
+    let touched = false;
+    changes.iterChangedRanges((from, to) => {
+      if (from <= gap.to && to >= gap.from) touched = true;
+    });
+    if (touched) continue;
+    const from = changes.mapPos(gap.from, 1), to = changes.mapPos(gap.to, gap.from === gap.to ? 1 : -1);
+    const mappedLine = next.doc.lineAt(from);
+    if (mappedLine.from !== from || mappedLine.to !== to ||
+        mappedLine.text !== line.text || isStructuralSeparatorAt(next, from)) continue;
+    const current = sourceScopeAt(next, from);
+    const left = sourceScopeAt(next, changes.mapPos(oldLeft.range.to, -1));
+    const right = sourceScopeAt(next, changes.mapPos(oldRight.range.from, -1));
+    if (!current || current.range.kind !== 'BlankLine' || current.range.from !== from || current.range.to !== to ||
+        !left || !right || left === right || left.parent !== right.parent || current.parent !== left.parent ||
+        left.range.to !== changes.mapPos(oldLeft.range.to, -1) ||
+        right.range.from !== changes.mapPos(oldRight.range.from, -1)) continue;
+    if (structuralSeparatorSide(left.range.kind, right.range.kind, false,
+        next.sliceDoc(right.range.from, right.range.to), left.parent !== null)) continue;
+    // Only a contiguous whitespace run between these actual siblings
+    // may lose its former reserved member; all other blanks survive.
+    let complete = true;
+    for (let n = next.doc.lineAt(left.range.to).number + 1; n < next.doc.lineAt(right.range.from).number; n++) {
+      const candidate = next.doc.line(n);
+      if (candidate.text.trim()) { complete = false; break; }
+    }
+    if (!complete || to >= next.doc.length) continue;
+    const plan = planStructuralGapEdit([current.range], new Set([current.range]), null, from, to + 1);
+    if (plan.changes.length !== 1) continue;
+    released.add(current.range);
+    specs.push(...plan.changes);
+  }
+  if (!specs.length) return undefined;
+  const repair = next.changes(specs.sort((a, b) => a.from - b.from));
+  const checked = next.update({ changes: repair, filter: false }).state;
+  if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return undefined;
+  const final = sourceBoundaryRoles(checked), finalScopes = sourceBlockScopes(checked);
+  const oldGaps = nestedStructuralSeparators(next), finalGaps = nestedStructuralSeparators(checked);
+  if (!final || !finalScopes || !oldGaps || !finalGaps || oldGaps.size !== finalGaps.size ||
+      !preservesProtectedTextJoins(next, checked, repair)) return undefined;
+  const expected = scopes.filter(scope => !released.has(scope.range));
+  if (expected.length !== finalScopes.length) return undefined;
+  const ancestors = new Set<SemanticBlockRange>();
+  for (const scope of scopes) if (released.has(scope.range)) {
+    for (let parent = scope.parent; parent; parent = parent.parent) ancestors.add(parent.range);
+  }
+  const startOf = (unit: SemanticBlockRange) => repair.mapPos(unit.from, 1);
+  const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+    actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
+    actual.to === repair.mapPos(unit.to, unit.from === unit.to ? 1 : -1) &&
+    (ancestors.has(unit) || next.sliceDoc(unit.from, unit.to) === checked.sliceDoc(actual.from, actual.to));
+  for (let i = 0; i < expected.length; i++) {
+    const before = expected[i]!, after = finalScopes[i]!;
+    if (!same(before.range, after.range) ||
+        (after.parent?.range.from ?? null) !== (before.parent ? startOf(before.parent.range) : null)) return undefined;
+  }
+  const raw = roles.raw.filter(unit => !released.has(unit));
+  if (raw.length !== final.raw.length || raw.some((unit, i) => !same(unit, final.raw[i]) ||
+      roles.structural.has(unit) !== final.structural.has(final.raw[i]!) ||
+      (roles.terminal === unit) !== (final.terminal === final.raw[i]))) return undefined;
+  for (const unit of oldGaps.values()) if (!same(unit, finalGaps.get(startOf(unit)))) return undefined;
+  return repair;
+}
+
+function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, next: EditorState,
+  options: { readonly inferIndentedCode?: boolean }): ChangeSet | null | undefined {
   const edits: { from: number; to: number; fromB: number; toB: number }[] = [];
   changes.iterChanges((from, to, fromB, toB) => {
     edits.push({ from, to, fromB, toB });

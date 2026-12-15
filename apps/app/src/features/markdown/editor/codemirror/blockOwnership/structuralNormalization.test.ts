@@ -9,6 +9,7 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import * as languageProof from '../markdownLanguage';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planStructuralNormalization, structuralBlockNormalization } from './structuralNormalization';
+import { planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles } from './sourceBlockPartition';
 import { externalSync } from '../externalMarkdownSync';
 import * as partition from './sourceBlockPartition';
@@ -64,6 +65,31 @@ describe('shared structural normalization', () => {
     expect(old.update({ changes: { from: source.length, insert: '!' }, userEvent: 'input.type' }).newDoc.toString()).toBe('> Quote\n\n# Heading!');
     const before = parsed('');
     expect(before.update({ changes: { from: 0, insert: '# Heading\n' + table + '\nParagraph' }, userEvent: 'input.paste' }).newDoc.toString()).toBe('# Heading\n\n' + table + '\n\nParagraph');
+  });
+
+  it.each(['', ' \t'])('releases only an obsolete nested quote separator after explicit marker removal (%j)', extra => {
+    const before = parsed('- Parent\n    > Quote\n\n' + (extra ? extra + '\n' : '') + '    Text\n- Outside');
+    const line = before.doc.line(2);
+    const changes = before.changes({ from: line.from + 4, to: line.from + 6 });
+    const provisional = before.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(before, changes, provisional);
+    expect(repair).toBeDefined();
+    expect(repair).not.toBeNull();
+    const after = provisional.update({ changes: repair!, filter: false }).state;
+    expect(after.doc.toString()).toBe('- Parent\n    Quote\n' + (extra ? extra + '\n' : '') + '    Text\n- Outside');
+    expect(sourceBlockScopes(after)?.map(scope => scope.range.kind)).toEqual(
+      extra ? ['ListItem', 'Paragraph', 'BlankLine', 'Paragraph', 'ListItem'] :
+        ['ListItem', 'Paragraph', 'Paragraph', 'ListItem']);
+  });
+
+  it('retains the existing nested gap when the quote remains a quote', () => {
+    const before = parsed('- Parent\n    > Quote\n\n    Text\n- Outside');
+    const line = before.doc.line(2);
+    const changes = before.changes({ from: line.to, insert: '!' });
+    const provisional = before.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(before, changes, provisional);
+    expect(repair === undefined || repair?.empty).toBe(true);
+    expect(isStructuralSeparatorAt(provisional, provisional.doc.line(3).from)).toBe(true);
   });
 
   it('normalizes a compact nested sibling gap without changing the actual list hierarchy', () => {
