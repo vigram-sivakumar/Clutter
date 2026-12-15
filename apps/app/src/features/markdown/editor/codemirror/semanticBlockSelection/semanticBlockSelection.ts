@@ -33,6 +33,7 @@ import { newMarkdownTableSource, tableSelectionTransition } from '../table-engin
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { adjacentNonStructuralLineEdge, allowsTextBoundaryMerge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceScopeAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
+import { pairedHeadingBoundaryAt } from '../blockOwnership/sourceLineBoundaries';
 import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
@@ -188,12 +189,15 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     const state = view.state;
     const { main, ranges } = state.selection;
     if (ranges.length !== 1 || !main.empty) return false;
-    const line = state.doc.lineAt(main.head);
+    const caretLine = state.doc.lineAt(main.head);
     // At document start, preserve the existing Backspace-forward fallback.
     // The canonical block owner gets first refusal for either key; ordinary
     // text still falls through to emptyLeadingLineDeletion.
-    const direction = requestedDirection < 0 && line.number === 1 && !line.length ? 1 : requestedDirection;
-    const physicalEdge = main.head === (direction < 0 ? line.from : line.to);
+    const direction = requestedDirection < 0 && caretLine.number === 1 && !caretLine.length ? 1 : requestedDirection;
+    const paired = direction > 0 ? pairedHeadingBoundaryAt(state, main.head) : null;
+    const boundary = paired ?? main.head;
+    const line = state.doc.lineAt(boundary);
+    const physicalEdge = boundary === (direction < 0 ? line.from : line.to);
     const prefix = quotePrefixOf(line.text);
     const marker = line.from + /^[ \t]*/.exec(line.text)![0].length;
     const quoteMarkerEdge = direction < 0 && prefix.count === 1 &&
@@ -203,7 +207,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     if (!semanticBlocks(state)) forceParsing(view, state.doc.length, 100);
     const current = view.state;
     const blocks = semanticBlocks(current);
-    const scope = sourceScopeAt(current, main.head);
+    const scope = sourceScopeAt(current, boundary);
     // Deliberate marker removal is an exit, not an internal text join.
     // The existing continuation command and structural filter own it.
     if (quoteMarkerEdge) return false;
@@ -215,11 +219,11 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       }
     }
     if (!physicalEdge) return false;
-    const reserved = isStructuralSeparatorAt(current, main.head);
-    const adjacentEdge = adjacentNonStructuralLineEdge(current, main.head, direction);
-    if (adjacentEdge === null) return reserved;
+    const reserved = isStructuralSeparatorAt(current, boundary);
+    const adjacentEdge = adjacentNonStructuralLineEdge(current, boundary, direction);
+    if (adjacentEdge === null) return reserved || paired !== null;
     const adjacent = current.doc.lineAt(adjacentEdge).number;
-    const ownScope = sourceScopeAt(current, main.head);
+    const ownScope = sourceScopeAt(current, boundary);
     const nextScope = sourceScopeAt(current, adjacentEdge);
     // Root and nested independent rendered objects share the existing
     // first-press selection and optional editable-blank removal. Resolve
@@ -266,7 +270,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       }
       if (nested) {
         if (reserved) return true;
-        const own = sourceScopeAt(current, main.head)?.range;
+        const own = sourceScopeAt(current, boundary)?.range;
         const neighbour = sourceScopeAt(current, adjacentEdge)?.range;
         if (own && neighbour && own !== neighbour) {
           const currentBlank = own.kind === 'BlankLine';
@@ -307,7 +311,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     if (ownScope && nextScope && ownScope !== nextScope &&
         (ownScope.parent || nextScope.parent) &&
         ownScope.range.kind !== 'BlankLine' && nextScope.range.kind !== 'BlankLine' &&
-        main.head === (direction < 0 ? ownScope.range.from : ownScope.range.to) &&
+        boundary === (direction < 0 ? ownScope.range.from : ownScope.range.to) &&
         adjacentEdge === (direction < 0 ? nextScope.range.to : nextScope.range.from) &&
         (!allowsTextBoundaryMerge(ownScope.range.kind) || !allowsTextBoundaryMerge(nextScope.range.kind)) &&
         (nextScope.parent || (!isAtomicSourceBlockKind(nextScope.range.kind) &&
@@ -318,7 +322,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     // are independent policies. A protected gap is never blindly erased.
     if (!block || (!isAtomicSourceBlockKind(block.kind) && !isRenderedDivider(current, block.kind, block.from))) {
       const own = blocks?.find(unit => unit.kind !== 'BlankLine' &&
-        main.head === (direction < 0 ? unit.from : unit.to));
+        boundary === (direction < 0 ? unit.from : unit.to));
       const units = blocks ?? [];
       // The actual editable blank may be the current line or the
       // next target after a hidden separator. Classify its entire gap
@@ -364,11 +368,11 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
         const tr = planBoundaryBlankRemoval(current, blank, block, direction);
         if (tr) view.dispatch(tr);
       }
-      return reserved || protectedGap;
+      return reserved || protectedGap || paired !== null;
     }
     // A required separator (or refused blank removal) is retained.
     // Selecting the unchanged target is still a safe first press.
-    return armAdjacent(block, blank);
+    return armAdjacent(block, blank) || paired !== null;
   };
 }
 

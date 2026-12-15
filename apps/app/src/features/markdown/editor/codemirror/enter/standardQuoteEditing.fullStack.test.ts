@@ -602,6 +602,15 @@ describe('editable quote separation through the real root keymap', () => {
 
   it.each([
     ['# First|\nSecond', '# First|Second', del],
+    ['# First| ##\nSecond', '# First|Second ##', del],
+    ['# First ##\n|Second', '# First|Second ##', backspace],
+    ['# First|\nSecond\n---', '# First|Second', del],
+    ['# First\n|Second\n---', '# First|Second', backspace],
+    ['First|\n# Second ##', 'First|Second', del],
+    ['First\n|# Second ##', 'First|Second', backspace],
+    ['First|\n===\n# Second', 'First|Second\n===', del],
+    ['First\n===\n|Second', 'First|Second\n===', backspace],
+    ['# First| ##\nSecond\n---', '# First|Second ##', del],
     ['# First\n|Second', '# First|Second', backspace],
     ['- First|\n\nSecond', '- First|Second', del],
     ['- First\n\n|Second', '- First|Second', backspace],
@@ -665,6 +674,8 @@ describe('editable quote separation through the real root keymap', () => {
   });
 
   it.each([
+    ['# First|\nSecond\nThird\n---', del],
+    ['# First @completed:2026-12-14|\nSecond', del],
     ['Text|\n\n    code', del],
     ['Text\n\n|    code', backspace],
     ['    code|\nText', del],

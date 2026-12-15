@@ -1,13 +1,13 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
-import { isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { isAtxHeadingNode, isSetextHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { leadingIndentColumns } from '@shared/markdownIndentation';
 import { listItemAtMarker, listItemMarker, taskContentBoundaryAfter } from './listMarkerSource';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
 import { METADATA_TOKEN_PATTERN, RECOGNIZED_METADATA_KEYS, scanTaskLineWithDueDateRange } from '@core/vault/ingest/grammar/taskLineScanner';
 import type { SyntaxNode } from '@lezer/common';
-import { hasAtxClosingDelimiter, preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
+import { deletesProtectedCompletionMetadata, hasAtxClosingDelimiter, pairedHeadingTextRange, preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
@@ -543,7 +543,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return null;
   const roles = sourceBoundaryRoles(state);
-  if (!roles || (!internal && !keepQuoteLines && state.doc.lineAt(right.from).to !== right.to) ||
+  if (!roles || (!internal && !keepQuoteLines && !isSetextHeadingNode(right.kind) &&
+      state.doc.lineAt(right.from).to !== right.to) ||
       roles.structural.has(right) || roles.terminal === right) return null;
   let raw = roles.raw, structural = roles.structural;
   const nested = !raw.includes(left) || !raw.includes(right);
@@ -595,12 +596,12 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
 
   // Resolve only actual parsed text owners. A list's physical extent
   // alone does not prove the last line is an eligible marker-line
-  // paragraph. A heading's closing mark or Setext underline is not
-  // an editable text end. Task marker consumption must separately
+  // paragraph. A simple paired heading has a distinct text end and
+  // physical suffix. Task marker consumption must separately
   // prove compatible checkbox state and retained metadata meaning.
   const textOwner = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
     kind: SemanticBlockRange['kind'], from: number, to: number, following: boolean):
-    { node: SyntaxNode; contentFrom: number; task: string | null } | null => {
+    { node: SyntaxNode; contentFrom: number; contentTo?: number; task: string | null } | null => {
     const line = revision.doc.lineAt(from);
     const markerFrom = line.from + line.text.length - line.text.trimStart().length;
     const oneLine = line.to === to;
@@ -619,10 +620,16 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       if (!node || (nested && following && node.from !== markerFrom)) return null;
       return { node, contentFrom: nested ? markerFrom : from, task: null };
     }
-    if (isAtxHeadingNode(kind) && oneLine) {
+    if (isAtxHeadingNode(kind) || isSetextHeadingNode(kind)) {
       const node = exactOwner();
-      const marker = node?.firstChild;
-      if (!node || marker?.name !== 'HeaderMark' || marker.from !== markerFrom ||
+      if (!node) return null;
+      const paired = pairedHeadingTextRange(revision, node);
+      if (paired?.sourceEnd === to) {
+        return { node, contentFrom: paired.from, contentTo: paired.to, task: null };
+      }
+      if (!isAtxHeadingNode(kind) || !oneLine) return null;
+      const marker = node.firstChild;
+      if (marker?.name !== 'HeaderMark' || marker.from !== markerFrom ||
           hasAtxClosingDelimiter(node, line.text.slice(marker.to - line.from))) return null;
       const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
       return contentFrom < to ? { node, contentFrom, task: null } : null;
@@ -676,6 +683,17 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const contentFrom = incoming?.contentFrom ?? right.from;
   let caret = left.to;
   let edit = { from: left.to, to: terminalBlank ? right.to : contentFrom, insert: keepQuoteLines ? '\n' : '' };
+  if (!internal && !keepQuoteLines && !terminalBlank &&
+      (destination.contentTo !== undefined || incoming?.contentTo !== undefined)) {
+    // Replace only the paired syntax and intervening boundary. Retain
+    // the preceding heading's suffix byte-for-byte after the incoming
+    // text; consume the following heading's paired syntax, never its text.
+    const end = destination.contentTo ?? left.to;
+    const incomingEnd = incoming?.contentTo ?? right.to;
+    caret = end;
+    edit = { from: end, to: right.to,
+      insert: state.sliceDoc(contentFrom, incomingEnd) + state.sliceDoc(end, left.to) };
+  }
   if (internal) {
     // The same admitted merge path also owns physical line joins within
     // one simple quote. Resolve the actual paragraph and marker, not a
@@ -756,7 +774,11 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const merged = textOwner(checked, nextTree, left.kind, left.from, mergedEnd, false);
   if (!merged || (!keepQuoteLines && merged.node.from !== changes.mapPos(destination.node.from, -1)) || merged.task !== destination.task ||
       merged.contentFrom !== destination.contentFrom ||
-      !preservesProtectedTextJoins(state, checked, changes)) return null;
+      (destination.contentTo !== undefined &&
+        (merged.contentTo === undefined ||
+          checked.sliceDoc(merged.contentTo, mergedEnd) !== state.sliceDoc(destination.contentTo, left.to))) ||
+      !preservesProtectedTextJoins(state, checked, changes) ||
+      deletesProtectedCompletionMetadata(state, changes, checked)) return null;
   if ((destination.task || incoming?.task) &&
       !preservesTaskMergeMetadata(state, checked, changes, left, right, mergedEnd,
         destination.task, incoming?.task ?? null)) return null;

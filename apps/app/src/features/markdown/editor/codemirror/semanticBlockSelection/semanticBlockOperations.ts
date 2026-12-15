@@ -248,7 +248,9 @@ export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   right: SemanticBlockRange, direction: -1 | 1 = -1): Transaction | null | undefined {
   const plan = planStructuralBoundaryMerge(state, left, right, direction);
   if (!plan) return plan;
-  if (left !== right && state.selection.main.head !== (direction < 0 ? right.from : left.to)) return null;
+  // The paired-heading planner's caret is the actual title end,
+  // not the raw closing delimiter or underline's physical endpoint.
+  if (left !== right && state.selection.main.head !== (direction < 0 ? right.from : plan.caret)) return null;
   return commitBoundaryMerge(state, left, right, plan);
 }
 

@@ -14,6 +14,45 @@ export function hasAtxClosingDelimiter(node: SyntaxNode, source: string): boolea
   return node.getChildren('HeaderMark').length > 1 || /[ \t]+#+[ \t]*$/.test(source);
 }
 
+/** Exact simple paired-heading text and physical source boundaries.
+ * Keep the opening/closing syntax as actual grammar facts, not a
+ * spelling-based guess. Multiline Setext titles remain outside this
+ * bounded admission. Open ATX headings use the ordinary text path. */
+export function pairedHeadingTextRange(state: EditorState, node: SyntaxNode):
+  { from: number; to: number; sourceEnd: number } | null {
+  const line = state.doc.lineAt(node.from);
+  const sourceEnd = state.doc.lineAt(node.to - 1).to;
+  const start = line.from + line.text.length - line.text.trimStart().length;
+  if (node.from !== start) return null;
+  const marks = node.getChildren('HeaderMark');
+  if (isAtxHeadingNode(node.name)) {
+    const open = marks[0], close = marks[1];
+    if (marks.length !== 2 || !open || !close || open.from !== start ||
+        state.doc.lineAt(close.from).number !== line.number ||
+        !/^[ \t]*$/.test(state.sliceDoc(close.to, line.to))) return null;
+    const from = open.to + (/^[ \t]*/.exec(state.sliceDoc(open.to, close.from))![0].length);
+    const to = close.from - (/[ \t]*$/.exec(state.sliceDoc(from, close.from))![0].length);
+    return from < to && to < close.from ? { from, to, sourceEnd } : null;
+  }
+  if (!isSetextHeadingNode(node.name) || marks.length !== 1 || line.number >= state.doc.lines) return null;
+  const underline = state.doc.line(line.number + 1);
+  const mark = marks[0]!;
+  if (state.doc.lineAt(mark.from).number !== underline.number || sourceEnd !== underline.to ||
+      !/^[ \t]*$/.test(state.sliceDoc(mark.to, underline.to))) return null;
+  return start < line.to ? { from: start, to: line.to, sourceEnd } : null;
+}
+
+/** Visible title-end to complete physical heading edge for directional
+ * deletion routing only. Raw marker interiors keep their native owner. */
+export function pairedHeadingBoundaryAt(state: EditorState, pos: number): number | null {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (!isAtxHeadingNode(node.name) && !isSetextHeadingNode(node.name)) continue;
+    const range = pairedHeadingTextRange(state, node);
+    return range?.to === pos ? range.sourceEnd : null;
+  }
+  return null;
+}
+
 /** Source-only fact for a native single-newline deletion. Setext title
  * lines/underlines and a departing closed ATX heading retain their
  * protected physical boundary. Explicit merge admission remains with
