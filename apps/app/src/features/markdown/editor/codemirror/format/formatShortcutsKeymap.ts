@@ -3,6 +3,7 @@ import type { Extension, StateCommand } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { planSelectedParagraphFormatting } from './semanticParagraphFormatting';
+import { deletesProtectedCompletionMetadata } from '../blockOwnership/sourceLineBoundaries';
 
 /**
  * Cmd/Ctrl-B/-I/-E — wraps the selection in the corresponding Markdown
@@ -19,6 +20,7 @@ import { planSelectedParagraphFormatting } from './semanticParagraphFormatting';
  */
 export function toggleWrap(marker: string): StateCommand {
   return ({ state, dispatch }) => {
+    if (state.readOnly) return true;
     if (inSemanticBlockMode(state)) {
       const tr = planSelectedParagraphFormatting(state, marker);
       if (tr) dispatch(tr);
@@ -53,15 +55,19 @@ export function toggleWrap(marker: string): StateCommand {
       };
     });
 
-    dispatch(state.update(changes, { scrollIntoView: true, userEvent: 'input.format' }));
+    const tr = state.update(changes, { scrollIntoView: true, userEvent: 'input.format' });
+    // A visible text-format command must not split or reinterpret a
+    // permanently concealed completion token. Reuse the existing
+    // occurrence proof; ordinary formatting remains native range-based.
+    if (tr.docChanged && !deletesProtectedCompletionMetadata(state, tr.changes, tr.state)) dispatch(tr);
     return true;
   };
 }
 
 export function formatShortcutsKeymap(): Extension {
   return keymap.of([
-    { key: 'Mod-b', run: toggleWrap('**') },
-    { key: 'Mod-i', run: toggleWrap('*') },
-    { key: 'Mod-e', run: toggleWrap('`') },
+    { key: 'Mod-b', run: view => view.composing || toggleWrap('**')(view) },
+    { key: 'Mod-i', run: view => view.composing || toggleWrap('*')(view) },
+    { key: 'Mod-e', run: view => view.composing || toggleWrap('`')(view) },
   ]);
 }

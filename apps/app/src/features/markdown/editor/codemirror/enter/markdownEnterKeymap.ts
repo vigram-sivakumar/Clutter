@@ -59,7 +59,7 @@ export function markdownEnterKeymap(): Extension {
     Prec.high(taskMarkerCreationExtensions),
     Prec.high(
     keymap.of([
-      { key: 'Enter', run: markdownEnterCommand },
+      { key: 'Enter', run: view => view.composing || markdownEnterCommand(view) },
       // Shift+Enter is ordinary Enter, including the default newline fallback.
       // Backslashes and trailing spaces are ordinary editable source.
       {
@@ -72,6 +72,7 @@ export function markdownEnterKeymap(): Extension {
       {
         key: 'Backspace',
         run: (target) =>
+          target.composing ||
           deleteCharInSameLineChain(target) ||
           deleteBulletMarkerSeparator(target) ||
           deleteCompleteListItemSelection(target) ||
@@ -80,14 +81,16 @@ export function markdownEnterKeymap(): Extension {
       },
       {
         key: 'Delete',
-        run: deleteCompleteListItemSelection,
+        run: view => view.composing || deleteCompleteListItemSelection(view),
       },
       {
         key: 'Space',
+        // A composing Space belongs to native IME text input, not a
+        // Markdown marker/table activation.
         run: (target) =>
-          insertOrderedListMarkerSeparator(target) ||
+          !target.composing && (insertOrderedListMarkerSeparator(target) ||
           insertTaskMarkerOnSpace(target) ||
-          insertTableOnShortcutSpace(target),
+          insertTableOnShortcutSpace(target)),
       },
     ])
     ),

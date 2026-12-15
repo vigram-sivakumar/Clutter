@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { history, undoDepth } from '@codemirror/commands';
+import { markdownEnterKeymap } from '../enter/markdownEnterKeymap';
+import { markdownIndentKeymap } from '../indent/markdownIndentKeymap';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { toggleWrap } from './formatShortcutsKeymap';
@@ -77,6 +81,38 @@ describe('toggleWrap', () => {
     expect(view.state.doc.toString()).toBe('`hello` world');
   });
 
+  it('retains ordinary formatting beside a parsed concealed completion date', () => {
+    const doc = '- [x] Done @completed:2026-08-31';
+    const view = mountView(doc, 6, 10);
+    expect(ensureSyntaxTree(view.state, view.state.doc.length, 1000)?.toString()).toContain('TaskCompletionMetadata');
+    expect(toggleWrap('**')(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- [x] **Done** @completed:2026-08-31');
+    view.destroy();
+  });
+
+  it.each(['**', '*', '\u0060'])('refuses to format through concealed metadata (%s)', marker => {
+    const doc = '- [x] Done @completed:2026-08-31';
+    const from = doc.indexOf('2026');
+    const view = mountView(doc, from, from + 4);
+    expect(ensureSyntaxTree(view.state, view.state.doc.length, 1000)?.toString()).toContain('TaskCompletionMetadata');
+    const before = view.state;
+    expect(toggleWrap(marker)(view)).toBe(true);
+    expect(view.state).toBe(before);
+    view.destroy();
+  });
+
+  it('does not mutate a read-only state even through the direct formatter command', () => {
+    const view = new EditorView({ parent: document.body, state: EditorState.create({
+      doc: 'Text', selection: { anchor: 0, head: 4 },
+      extensions: [markdownLanguageExtension(), EditorState.readOnly.of(true), history()],
+    }) });
+    const before = view.state;
+    expect(toggleWrap('**')(view)).toBe(true);
+    expect(view.state).toBe(before);
+    expect(undoDepth(view.state)).toBe(0);
+    view.destroy();
+  });
+
   it('wraps rather than unwraps when only one side matches the marker', () => {
     const doc = '**hello world';
     const view = mountView(doc, 2, 7);
@@ -84,5 +120,28 @@ describe('toggleWrap', () => {
     toggleWrap('**')(view);
 
     expect(view.state.doc.toString()).toBe('****hello** world');
+  });
+});
+
+/** Exercise key registration directly: CM6 normally defers composing
+ * keydowns before the keymap. No synthetic composition text or new
+ * composition state is introduced by the product. */
+describe('structural key bindings during native composition', () => {
+  it.each([
+    ['Enter', false], ['Enter', true], ['Tab', false], ['Tab', true],
+    ['Backspace', false], ['Delete', false],
+  ] as const)('consumes %s (shift=%s) without structural mutation if delivered', (key, shiftKey) => {
+    const doc = '- First\n- Second';
+    const view = new EditorView({ parent: document.body, state: EditorState.create({
+      doc, selection: { anchor: doc.length },
+      extensions: [markdownLanguageExtension(), history(), markdownEnterKeymap(), markdownIndentKeymap()],
+    }) });
+    const composing = vi.spyOn(view, 'composing', 'get').mockReturnValue(true);
+    const before = view.state;
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, shiftKey, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state).toBe(before);
+    expect(undoDepth(view.state)).toBe(0);
+    composing.mockRestore();
+    view.destroy();
   });
 });

@@ -379,8 +379,8 @@ export const markdownIndentLess: StateCommand = markdownIndentDirection(-1);
 export function markdownIndentKeymap(): Extension {
   return Prec.high(
     keymap.of([
-      { key: 'Tab', run: markdownIndentMore },
-      { key: 'Shift-Tab', run: markdownIndentLess },
+      { key: 'Tab', run: view => view.composing || markdownIndentMore(view) },
+      { key: 'Shift-Tab', run: view => view.composing || markdownIndentLess(view) },
     ])
   );
 }

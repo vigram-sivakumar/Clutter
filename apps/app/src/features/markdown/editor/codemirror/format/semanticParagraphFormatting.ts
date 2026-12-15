@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Transaction } from '@codemirror/state';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
+import { deletesProtectedCompletionMetadata } from '../blockOwnership/sourceLineBoundaries';
 
 /** Whole-block formatting is separate from wrapping native text ranges.
  * Only one-line paragraphs are eligible. Never wrap blank lines, block
@@ -41,7 +42,7 @@ export function planSelectedParagraphFormatting(state: EditorState, marker: stri
   }
   if (!edits.length) return null;
   const tr = createSelectedTextBlockTransaction(state, edits, 'input.format.block', ['Paragraph']);
-  if (!tr) return null;
+  if (!tr || deletesProtectedCompletionMetadata(state, tr.changes, tr.state)) return null;
   // Prove actual formatter syntax; same-kind paragraph alone is not
   // enough (escaping, unmatched markers or delimiter flanking).
   for (const expected of expectations) {
