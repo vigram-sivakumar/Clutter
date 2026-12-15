@@ -32,9 +32,21 @@ describe('document block ownership layering', () => {
     expect(code('../highlight/separatorScope.ts')).toContain('blockOwnership/sourceBlockPartition');
     expect(code('../highlight/separatorScope.ts')).not.toContain('semanticBlockSelection');
     expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).not.toContain('function buildSemanticBlocks');
-    for (const name of ['semanticBlockPaint', 'semanticBlockMouseSelection']) {
-      expect(code('../semanticBlockSelection/' + name + '.ts')).toContain('semanticBlockBounds');
-    }
+    // Paint groups complete admitted surfaces; marquee hit testing
+    // resolves independently owned physical lines. Both must delegate
+    // to the same measured geometry, not measure their own ranges.
+    const geometry = code('../semanticBlockSelection/semanticBlockGeometry.ts');
+    const paint = code('../semanticBlockSelection/semanticBlockPaint.ts');
+    const pointer = code('../semanticBlockSelection/semanticBlockMouseSelection.ts');
+    expect(paint).toContain('semanticPaintSurfaces(view.state)');
+    expect(paint).toContain('semanticSurfaceBounds(view, surface)');
+    expect(pointer).toContain('semanticHitTargets(view, Math.min(origin, current), Math.max(origin, current))');
+    expect(pointer).toContain('semanticHitTargets(view, y, y)');
+    expect(geometry).toContain('semanticBlockBounds(view, surface.first)');
+    expect(geometry).toContain('semanticBlockBounds(view, unit)');
+    expect(geometry).toContain('semanticSurfaceBounds(view, surface)');
+    expect(geometry).toContain('sourceScopeAt(state, line.from)');
+    expect(pointer).not.toMatch(/\.lineBlockAt(?:Height)?\(/);
   });
 
   it('shares list and divider node facts and embed presentation eligibility', () => {
@@ -228,10 +240,20 @@ describe('document block ownership layering', () => {
     expect(deletion).not.toContain('requiresTerminalEditableLine');
   });
 
-  it('keeps one boundary blank removal transaction and shared sequence validation', () => {
+  it('keeps one boundary blank removal owner with root and nested proof paths', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
-    expect(operations.split("'delete.semanticBlock.boundary'")).toHaveLength(2);
-    expect(operations).toContain("userEvent: selectTarget ? 'delete.semanticBlock.boundary' : 'delete'");
+    // Both physical root and independently owned child blank removals
+    // share the same entry point and event contract. The nested branch
+    // uses the existing bounded hierarchy plan rather than inventing
+    // a parallel sequence or temporarily publishing block selection.
+    const boundary = operations.slice(operations.indexOf('export function planBoundaryBlankRemoval('),
+      operations.indexOf('export function planBoundaryMerge('));
+    expect(operations.match(/export function planBoundaryBlankRemoval\(/g)).toHaveLength(1);
+    expect(boundary).toContain("planSelectedHierarchyEdit(state, 'delete', EditorSelection.single(blank.from, blank.to))");
+    expect(boundary).toContain('planLogicalBlockSequence(state, expected)');
+    expect(boundary).toContain('actual[0] === finalScope?.range');
+    expect(boundary).toContain('matchesNativeFolds(tr.state, plan.expectedFolds)');
+    expect(boundary.split("userEvent: selectTarget ? 'delete.semanticBlock.boundary' : 'delete.boundary.blank'")).toHaveLength(3);
     expect(operations).toContain('const selectTarget = isAtomicSourceBlockKind(block.kind) || isRenderedDivider(state, block.kind, block.from)');
     expect(operations.split('matchesBlockSequence(')).toHaveLength(5);
     expect(operations).toContain('matchesBlockSequence(state, expected, preview, units)');
