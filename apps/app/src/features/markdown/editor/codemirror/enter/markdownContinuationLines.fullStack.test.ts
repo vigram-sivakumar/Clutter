@@ -226,6 +226,42 @@ describe('completed task split retains completion ownership (UX 16)', () => {
   });
 });
 
+
+describe('selected visible marker-line text continuation (UX 16 and 21)', () => {
+  const date = '@completed:2026-08-31';
+
+  it.each([
+    ['bullet', '- A|bcD', '- A\n- |D'],
+    ['checked task', '- [x] A|bcD ' + date, '- [x] A ' + date + '\n- [ ] |D'],
+    ['ordered checked task', '3. [x] A|bcD ' + date + '\n4. Next',
+      '3. [x] A ' + date + '\n4. [ ] |D\n5. Next'],
+  ])('replaces selected visible text on %s and retains marker and completion ownership', (_kind, before, after) => {
+    for (const shift of [false, true]) {
+      for (const reverse of [false, true]) {
+        const view = mount(before);
+        view.focus();
+        const from = view.state.selection.main.head;
+        const to = from + 2;
+        const selection = EditorSelection.single(reverse ? to : from, reverse ? from : to);
+        view.dispatch({ selection });
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(view.state.sliceDoc(from, to)).toBe('bc');
+        expect(undoDepth(view.state)).toBe(0);
+        expect(press(view, 'Enter', shift)).toBe(true);
+        expect(shown(view)).toBe(after);
+        expect(view.state.selection.main.empty).toBe(true);
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(before.replace('|', ''));
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(redo(view)).toBe(true);
+        expect(shown(view)).toBe(after);
+        expect(view.state.selection.main.empty).toBe(true);
+      }
+    }
+  });
+});
+
 describe('protected deletion through the mounted root keyboard owner', () => {
   it.each([
     ['~~~js\n|body\n~~~\n', 'Backspace'],
