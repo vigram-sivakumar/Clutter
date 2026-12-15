@@ -404,3 +404,7 @@ Owner reports all tests passed for the requested 12-case selected-text continuat
 ### Shared continuation/history regression — 15 December 2026
 
 Owner-run requested four-suite batch at d3912cb65: **925/926 tests passed, 3/4 files passed**, 99.85s total. Only failure is historical ordinary quotation prose redo assertion expecting unrecorded instead of native rootCaret 4. UX21/22 selected replacement and shared native caret replay intentionally apply to prose, without adding quote markup or semantic ownership. Test-only reconciliation requires native caret record, exact source and restored selection on undo, collapsed caret on redo, no Blockquote, both directions and repeated cycles. Runtime source unchanged; targeted execution pending. Final clean gate remains outstanding.
+
+### Corrected ordinary quotation regression passed — 15 December 2026
+
+Owner reports the corrected focused quotation prose test passed at requested befc940b3; raw count/timing/local SHA not supplied. Sole previous regression failure resolved, no runtime change. Together with 925 prior passes, no known failing case remains from the four-suite batch, not a single complete run on final SHA. Remaining parent marker-line visible selection differential checks the existing bounded owner refusal against approved continuation and completion ownership, with untouched descendant source and safe numbering; new diagnostics unexecuted. Final acceptance outstanding.

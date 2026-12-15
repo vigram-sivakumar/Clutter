@@ -282,6 +282,13 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
     ['Setext heading middle', 'A|bcD\n---', 'bc', 'A\n---\n|D'],
     ['literal fenced body', '~~~\nA|bcD\n~~~\n', 'bc', '~~~\nA\n|D\n~~~\n'],
     ['cross-line prose', 'a|bc\nsecond\nthird', 'bc\nsecond\nth', 'a\n|ird'],
+    ['parent marker-line bullet', '- A|bcD\n    - Child', 'bc', '- A\n- |D\n    - Child'],
+    ['parent marker-line ordered width growth', '9. A|bcD\n    1. Child\n10. Later', 'bc',
+      '9. A\n10. |D\n    1. Child\n11. Later'],
+    ['parent marker-line unchecked task', '- [ ] A|bcD\n    - Child', 'bc',
+      '- [ ] A\n- [ ] |D\n    - Child'],
+    ['parent marker-line completed task', '- [x] A|bcD @completed:2026-08-31\n    - Child', 'bc',
+      '- [x] A @completed:2026-08-31\n- [ ] |D\n    - Child'],
   ])('retains the continuation context for %s', (_kind, before, removed, after) => {
     for (const shift of [false, true]) {
       for (const reverse of [false, true]) {
