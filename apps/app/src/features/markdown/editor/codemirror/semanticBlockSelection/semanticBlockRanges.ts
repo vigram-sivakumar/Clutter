@@ -1,5 +1,7 @@
 import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
+import { isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { isRestorableFold, type FoldRange } from '../fold/foldSemantics';
 import { blockIndexAt, completeSourceMembers, isAtomicSourceBlockKind, sourceBlockScopes,
   sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
@@ -31,14 +33,85 @@ export function intersectsSemanticFold(state: EditorState, from: number, to: num
   return result;
 }
 
+/** Exact original source members belonging to one actual native fold.
+ * A heading can own several siblings; a fence owns its single complete
+ * source block. Never invent a synthetic source block or a second tree.
+ * A native range must still be eligible under the existing fold owner,
+ * end on a proven source edge, and remain in the same sibling scope.
+ */
+export function semanticFoldMembers(state: EditorState, fold: FoldRange,
+  projection: SelectionProjection = 'root'): readonly SemanticBlockRange[] | null {
+  if (!isRestorableFold(state, fold.from, fold.to)) return null;
+  const units = logicalSemanticBlocks(state, projection);
+  if (!units) return null;
+  const opening = state.doc.lineAt(fold.from).from;
+  const owner = blockAt(state, units, opening, projection);
+  if (!owner || owner.from !== opening || (!isHeadingNode(owner.kind) && owner.kind !== 'FencedCode') ||
+      fold.from < owner.from || fold.from > owner.to) return null;
+  let siblings = units;
+  if (projection === 'hierarchical') {
+    const scope = sourceScopeAt(state, owner.from);
+    const scopes = sourceBlockScopes(state);
+    if (!scope || scope.range !== owner || !scopes) return null;
+    siblings = scopes.filter(candidate => candidate.parent === scope.parent).map(candidate => candidate.range);
+  }
+  const end = Math.max(owner.to, fold.to);
+  const last = siblings.find(unit => unit.from <= end && unit.to >= end);
+  if (!last || last.from < owner.from ||
+      (last.to !== end && (state.doc.lineAt(end).to !== last.to ||
+        !/^[ \t]*$/.test(state.sliceDoc(end, last.to))))) return null;
+  const members = completeSourceMembers(state, siblings, owner.from, last.to);
+  if (!members || members[0] !== owner ||
+      (owner.kind === 'FencedCode' && (members.length !== 1 || fold.to > owner.to))) return null;
+  return members;
+}
+
+/** Enumerate only native fold occurrences touching the proposed range.
+ * Invalid/partial fold coverage is a refusal, not permission to edit
+ * hidden source. The explicit whole-fold option is a temporary migration
+ * boundary until every live command and replay consumer uses this proof.
+ */
+function foldsTouching(state: EditorState, from: number, to: number): FoldRange[] {
+  const result: FoldRange[] = [];
+  foldedRanges(state).between(from, Math.min(state.doc.length, to + 1), (a, b) => {
+    if (a <= to && b > from) result.push({ from: a, to: b });
+  });
+  return result;
+}
+
+function admitsFoldCoverage(state: EditorState, from: number, to: number,
+  projection: SelectionProjection, wholeFolds: boolean): boolean {
+  if (!wholeFolds) return !intersectsSemanticFold(state, from, to);
+  return foldsTouching(state, from, to).every(fold => {
+    const members = semanticFoldMembers(state, fold, projection);
+    return !!members && from <= members[0]!.from && to >= members[members.length - 1]!.to;
+  });
+}
+
+/** Resolve the outermost proven group containing a canonical member.
+ * Fold groups contain original sibling occurrences, not replacement
+ * nodes; the same resolver is used by keyboard and native range building.
+ */
+function outermostFoldGroup(groups: readonly (readonly SemanticBlockRange[])[],
+  member: SemanticBlockRange): readonly SemanticBlockRange[] | undefined {
+  let outer: readonly SemanticBlockRange[] | undefined;
+  for (const group of groups) {
+    if (!group.includes(member)) continue;
+    if (!outer || group[0]!.from < outer[0]!.from ||
+        (group[0]!.from === outer[0]!.from &&
+          group[group.length - 1]!.to > outer[outer.length - 1]!.to)) outer = group;
+  }
+  return outer;
+}
+
 /**
  * Source-backed selection across an interval of logical hit targets.
  * The union may be disjoint when an unselected own surface intervenes.
- * Reject folds until their destructive-command policy is established.
+ * The live default protects folds until complete mutation admission.
  */
 export function semanticBlockSpan(
   state: EditorState, anchor: number, head: number,
-  projection: SelectionProjection = 'root',
+  projection: SelectionProjection = 'root', wholeFolds = false,
 ): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
@@ -49,7 +122,7 @@ export function semanticBlockSpan(
   const last = projection === 'root' ? blockIndexAt(blocks, head) : blocks.indexOf(headBlock);
   if (first < 0 || last < 0) return null;
   return selectionForBlocks(state, blocks.slice(Math.min(first, last), Math.max(first, last) + 1),
-    headBlock, projection);
+    headBlock, projection, wholeFolds);
 }
 
 /** Traverse complete selected units, never descend into an already
@@ -59,9 +132,9 @@ export function semanticBlockSpan(
  * parent when there is none); down passes the entire subtree.
  * The root projection retains its existing flat traversal. */
 export function planSemanticNavigation(state: EditorState, direction: -1 | 1, extend: boolean,
-  projection: SelectionProjection = 'root'): EditorSelection | null {
+  projection: SelectionProjection = 'root', wholeFolds = false): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
-  const selected = selectedSemanticBlocks(state, state.selection, projection);
+  const selected = selectedSemanticBlocks(state, state.selection, projection, wholeFolds);
   if (!blocks || !selected?.length) return null;
   const main = state.selection.main;
   const first = selected.find(block => block.from === main.from);
@@ -69,14 +142,32 @@ export function planSemanticNavigation(state: EditorState, direction: -1 | 1, ex
   if (!first || !last) return null;
   const forward = main.head >= main.anchor;
   const anchor = forward ? first : last;
-  const head = forward ? last : first;
+  let head = forward ? last : first;
+  let headEnd = head.to;
+  if (wholeFolds) {
+    // The native endpoints can lie on a hidden member of an already
+    // proven fold. Navigate from its visible owner and complete extent,
+    // not from the final concealed sibling. Nested folds are subsumed.
+    const groups: (readonly SemanticBlockRange[])[] = [];
+    for (const fold of foldsTouching(state, head.from, head.to)) {
+      const members = semanticFoldMembers(state, fold, projection);
+      if (!members) return null;
+      groups.push(members);
+    }
+    const group = outermostFoldGroup(groups, head);
+    if (group) {
+      head = group[0]!;
+      headEnd = group[group.length - 1]!.to;
+    }
+  }
   const index = blocks.indexOf(head);
   if (index < 0) return null;
   let next: SemanticBlockRange | undefined;
-  if (projection === 'root') {
-    next = blocks[index + direction];
-  } else if (direction > 0) {
-    next = blocks.slice(index + 1).find(block => block.from > head.to);
+  if (direction > 0) {
+    next = projection === 'root' && !wholeFolds ? blocks[index + 1]
+      : blocks.slice(index + 1).find(block => block.from > headEnd);
+  } else if (projection === 'root') {
+    next = blocks[index - 1];
   } else {
     const scopes = sourceBlockScopes(state);
     const scope = scopes?.[index];
@@ -91,17 +182,17 @@ export function planSemanticNavigation(state: EditorState, direction: -1 | 1, ex
       }
     }
   }
-  return next ? semanticBlockSpan(state, extend ? anchor.from : next.from, next.from, projection) : null;
+  return next ? semanticBlockSpan(state, extend ? anchor.from : next.from, next.from, projection, wholeFolds) : null;
 }
 
 /** Validate every native range, including non-contiguous selection. */
 export function selectedSemanticBlocks(state: EditorState, selection = state.selection,
-  projection: SelectionProjection = 'root'): readonly SemanticBlockRange[] | null {
+  projection: SelectionProjection = 'root', wholeFolds = false): readonly SemanticBlockRange[] | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
   const result: SemanticBlockRange[] = [];
   for (const range of selection.ranges) {
-    if (intersectsSemanticFold(state, range.from, range.to)) return null;
+    if (!admitsFoldCoverage(state, range.from, range.to, projection, wholeFolds)) return null;
     const members = completeSourceMembers(state, blocks, range.from, range.to);
     if (!members) return null;
     result.push(...members);
@@ -132,13 +223,47 @@ export function contiguousMemberRuns<T>(units: readonly T[], includes: (unit: T)
  */
 export function selectionForBlocks(
   state: EditorState, members: readonly SemanticBlockRange[], head: SemanticBlockRange,
-  projection: SelectionProjection = 'root',
+  projection: SelectionProjection = 'root', wholeFolds = false,
 ): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks || !members.length) return null;
   const requested = new Set(members);
   if (!requested.has(head) || members.some(member =>
     blockAt(state, blocks, member.from, projection) !== member)) return null;
+  if (wholeFolds) {
+    // Explicit hit/keyboard selection may expand to the complete
+    // collapsed occurrence; passive selection validation never does.
+    // Visit each native range once, rather than per hidden member.
+    const touched = new Map<number, FoldRange>();
+    for (const member of members) {
+      for (const fold of foldsTouching(state, member.from, member.to)) {
+        const known = touched.get(fold.from);
+        // Native folds may be nested but cannot provide two competing
+        // extents at the same start. Refuse an ambiguous projection.
+        if (known && known.to !== fold.to) return null;
+        touched.set(fold.from, fold);
+      }
+    }
+    const groups: (readonly SemanticBlockRange[])[] = [];
+    for (const fold of touched.values()) {
+      const group = semanticFoldMembers(state, fold, projection);
+      if (!group) return null;
+      groups.push(group);
+      for (const unit of group) requested.add(unit);
+    }
+    // Choose the moving edge of the whole selected group without
+    // retaining a hidden child anchor or separate gesture state.
+    const group = outermostFoldGroup(groups, head);
+    if (group) {
+      const first = group[0]!, last = group[group.length - 1]!;
+      let before = false, after = false;
+      for (const unit of requested) {
+        before ||= unit.from < first.from;
+        after ||= unit.from > last.to;
+      }
+      head = before || !after ? last : first;
+    }
+  }
   const roots: SemanticBlockRange[] = [];
   for (const block of [...requested].sort((a, b) => a.from - b.from)) {
     const previous = roots[roots.length - 1];
@@ -157,7 +282,7 @@ export function selectionForBlocks(
     let end = start + 1;
     while (end < roots.length && sourceUnitsAdjacent(state, roots[end - 1]!, roots[end]!)) end++;
     const first = roots[start]!, last = roots[end - 1]!;
-    if (intersectsSemanticFold(state, first.from, last.to)) return null;
+    if (!admitsFoldCoverage(state, first.from, last.to, projection, wholeFolds)) return null;
     if (mainRoot.from >= first.from && mainRoot.to <= last.to) main = ranges.length;
     ranges.push(mainRoot === first && first !== last
       ? EditorSelection.range(last.to, first.from)
@@ -166,7 +291,7 @@ export function selectionForBlocks(
   }
   const selection = EditorSelection.create(ranges, main);
   // Native selection normalization must not widen or erase membership.
-  const actual = selectedSemanticBlocks(state, selection, projection);
+  const actual = selectedSemanticBlocks(state, selection, projection, wholeFolds);
   return actual?.length === roots.length && actual.every((block, i) => block === roots[i])
     ? selection : null;
 }

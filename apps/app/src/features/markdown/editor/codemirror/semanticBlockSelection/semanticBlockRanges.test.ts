@@ -1,9 +1,10 @@
-import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language';
+import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { getFoldRange } from '../fold/foldSemantics';
 import { completeSourceMembers, isAtomicSourceBlockKind, isParsedRootBlockKind, sourceBlockScopes, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
-import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks } from './semanticBlockRanges';
+import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks, semanticFoldMembers, planSemanticNavigation } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
@@ -214,6 +215,91 @@ describe('semantic block source ranges (portable candidate)', () => {
   });
 });
 
+
+describe('whole native fold source ownership (explicit migration admission)', () => {
+  function collapse(state: EditorState, line: number) {
+    const fold = getFoldRange(state, state.doc.line(line));
+    expect(fold).not.toBeNull();
+    return { fold: fold!, state: state.update({ effects: foldEffect.of(fold!) }).state };
+  }
+  it('proves an actual heading section using original canonical members, including subordinate headings', () => {
+    const doc = '# Before\n# Section\nBody\n\n## Child\nChild body\n# Next\nNext body';
+    const { state, fold } = collapse(parsed(doc), 2);
+    const from = doc.indexOf('# Section'), to = doc.indexOf('\n# Next');
+    expect(fold.to).toBe(to);
+    const members = semanticFoldMembers(state, fold);
+    expect(members?.map(unit => state.sliceDoc(unit.from, unit.to))).toEqual([
+      '# Section', 'Body', '', '## Child', 'Child body',
+    ]);
+    expect(members?.every(unit => logicalSemanticBlocks(state)!.includes(unit))).toBe(true);
+    const selection = semanticBlockSpan(state, from, from, 'root', true);
+    expect(selection?.main.from).toBe(from);
+    expect(selection?.main.to).toBe(to);
+    expect(selectedSemanticBlocks(state, selection!, 'root', true)).toEqual(members);
+    expect(semanticBlockSpan(state, from, from)).toBeNull(); // live migration gate
+    expect(selectedSemanticBlocks(state, EditorSelection.single(from, state.doc.line(2).to), 'root', true)).toBeNull();
+    const hidden = doc.indexOf('Child body');
+    expect(semanticBlockSpan(state, hidden, hidden, 'root', true)?.eq(selection!)).toBe(true);
+    expect(selectedSemanticBlocks(state, EditorSelection.single(hidden, to), 'root', true)).toBeNull();
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(1);
+  });
+
+  it('treats the proven collapsed section as one navigation stop without restoring a hidden anchor', () => {
+    const doc = '# Before\n# Section\nBody\n# Next\nNext body';
+    const collapsed = collapse(parsed(doc), 2).state;
+    const from = doc.indexOf('# Section'), to = doc.indexOf('\n# Next');
+    const selection = semanticBlockSpan(collapsed, from, from, 'root', true)!;
+    const state = collapsed.update({ selection }).state;
+    expect(foldedRanges(state).size).toBe(1);
+    expect(planSemanticNavigation(state, 1, false, 'root', true)?.main.from).toBe(to + 1);
+    expect(planSemanticNavigation(state, -1, false, 'root', true)?.main.from).toBe(0);
+    const extended = planSemanticNavigation(state, 1, true, 'root', true)!;
+    expect(extended.main.from).toBe(from);
+    expect(extended.main.to).toBe(state.doc.line(4).to);
+    const after = state.update({ selection: extended }).state;
+    expect(planSemanticNavigation(after, -1, true, 'root', true)?.eq(selection)).toBe(true);
+    const reversed = semanticBlockSpan(state, to + 1, from, 'root', true)!;
+    expect(reversed.main.anchor).toBe(state.doc.line(4).to);
+    expect(reversed.main.head).toBe(from);
+    const extendedUp = planSemanticNavigation(state, -1, true, 'root', true)!;
+    expect(extendedUp.main.from).toBe(0);
+    expect(extendedUp.main.to).toBe(to);
+    expect(extendedUp.main.head).toBe(0);
+    const before = state.update({ selection: extendedUp }).state;
+    expect(planSemanticNavigation(before, 1, true, 'root', true)?.eq(selection)).toBe(true);
+    expect(foldedRanges(before).size).toBe(1);
+  });
+
+  it('selects the entire fenced source and rejects a shortened forged fold', () => {
+    const doc = '```js\nconst a = 1;\n```\n# Next';
+    const base = parsed(doc);
+    const { state, fold } = collapse(base, 1);
+    const fence = doc.indexOf('\n# Next');
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true);
+    expect(selection?.main.to).toBe(fence);
+    expect(semanticFoldMembers(state, fold)?.length).toBe(1);
+    const wrong = { from: fold.from, to: fold.to - 1 };
+    const malformed = base.update({ effects: foldEffect.of(wrong) }).state;
+    expect(semanticFoldMembers(malformed, wrong)).toBeNull();
+    expect(semanticBlockSpan(malformed, 0, 0, 'root', true)).toBeNull();
+    expect(semanticBlockSpan(malformed, fence + 1, fence + 1, 'root', true)).not.toBeNull();
+  });
+
+  it('covers nested native folds once and retains all original source members on select all', () => {
+    const doc = '# Section\nBody\n## Child\nHidden\n# Next\nVisible';
+    const inner = collapse(parsed(doc), 3).state;
+    const { state } = collapse(inner, 1);
+    expect(foldedRanges(state).size).toBe(2);
+    const all = semanticBlockSpan(state, 0, doc.length, 'root', true)!;
+    expect(all.main.from).toBe(0);
+    expect(all.main.to).toBe(doc.length);
+    expect(selectedSemanticBlocks(state, all, 'root', true)).toEqual(logicalSemanticBlocks(state));
+    const hidden = doc.indexOf('Hidden');
+    expect(semanticBlockSpan(state, hidden, hidden, 'root', true)?.main.from).toBe(0);
+    expect(state.doc.toString()).toBe(doc);
+  });
+});
 
 describe('logical selection across structural separators', () => {
   const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
