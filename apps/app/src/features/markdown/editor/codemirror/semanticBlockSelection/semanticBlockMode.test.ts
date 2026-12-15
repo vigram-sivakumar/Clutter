@@ -11,7 +11,7 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks, planSemanticNavigation } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, planRootSequenceOperation, preservesFoldsAfterReplacement } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, planRootSequenceOperation, preservesFoldsAfterReplacement, preservesUnselectedBlocks } from './semanticBlockOperations';
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
@@ -181,6 +181,43 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'root', true)!;
     expect(planRootSequenceOperation(state, 'delete', selection, true)).toBeNull();
     expect(foldedRanges(state).size).toBe(1);
+  });
+
+  it('admits folded replacement only with complete source consumption and unchanged unrelated native folds', () => {
+    const doc = '# Keep\nHidden\n# Old\nBody\n# Next\nVisible';
+    const initial = folded(doc, [1, 3]);
+    const selection = semanticBlockSpan(initial, initial.doc.line(3).from, initial.doc.line(3).from, 'root', true);
+    expect(selection).not.toBeNull();
+    const state = initial.update({ selection: selection! }).state;
+    expect(foldedRanges(state).size).toBe(2);
+    const kept = getFoldRange(state, state.doc.line(1))!;
+    const replaced = getFoldRange(state, state.doc.line(3))!;
+    const changes = { from: selection!.main.from, to: selection!.main.to, insert: '# New\nText' };
+    const tr = state.update({ changes, selection: EditorSelection.cursor(changes.from),
+      effects: unfoldEffect.of(replaced), userEvent: 'input.paste' });
+    expect(tr.newDoc.toString()).toBe('# Keep\nHidden\n# New\nText\n# Next\nVisible');
+    expect(foldedRanges(tr.state).size).toBe(1);
+    expect(preservesUnselectedBlocks(tr, 'root', true)).toBe(true);
+    expect(preservesUnselectedBlocks(tr)).toBe(false);
+
+    // The same final Markdown with different native presentation is
+    // insufficient: do not unfold an unrelated occurrence or import
+    // a new collapse from the clipboard.
+    const unfolded = state.update({ changes, selection: EditorSelection.cursor(changes.from),
+      effects: [unfoldEffect.of(replaced), unfoldEffect.of(kept)], userEvent: 'input.paste' });
+    expect(unfolded.newDoc.eq(tr.newDoc)).toBe(true);
+    expect(preservesUnselectedBlocks(unfolded, 'root', true)).toBe(false);
+    const newlyFolded = state.update({ changes, selection: EditorSelection.cursor(changes.from),
+      effects: [unfoldEffect.of(replaced), foldEffect.of(replaced)], userEvent: 'input.paste' });
+    expect(newlyFolded.newDoc.eq(tr.newDoc)).toBe(true);
+    expect(preservesUnselectedBlocks(newlyFolded, 'root', true)).toBe(false);
+
+    const opening = state.doc.line(3);
+    const partial = state.update({ changes: { from: opening.from, to: opening.to, insert: '# New' },
+      userEvent: 'input.paste' });
+    expect(preservesUnselectedBlocks(partial, 'root', true)).toBe(false);
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(2);
   });
 
   it('duplicates the exact collapsed heading section and selects only the collapsed copy', () => {

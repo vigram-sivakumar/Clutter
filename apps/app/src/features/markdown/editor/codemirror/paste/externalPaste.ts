@@ -55,11 +55,14 @@ function inheritedPrefixEdits(state: EditorState, scope: SourceBlockScope, offse
  * blank convention. Nested transport is admitted only after the
  * mounted grammar proves standalone scope, internal parent relations
  * and mapped syntax occurrences in the complete clipboard payload.
+ * Explicit whole-fold admission uses the same canonical members and
+ * original Markdown bytes; collapse presentation is not clipboard data.
+ * Live callers retain their existing protection until lifecycle migration.
  * No source transaction or persistent clipboard metadata is created.
  */
 export function serializeSemanticClipboardText(state: EditorState, selection = state.selection,
-  projection: SelectionProjection = 'root'): string | null {
-  const blocks = selectedSemanticBlocks(state, selection, projection);
+  projection: SelectionProjection = 'root', wholeFolds = false): string | null {
+  const blocks = selectedSemanticBlocks(state, selection, projection, wholeFolds);
   if (!blocks?.length) return null;
   if (blocks.every(block => block.kind === 'BlankLine')) {
     return blocks.map(block => state.sliceDoc(block.from, block.to) + state.lineBreak).join('');

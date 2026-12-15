@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditorState, Transaction } from '@codemirror/state';
+import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo } from '@codemirror/commands';
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, syntaxTree } from '@codemirror/language';
+import { getFoldRange } from '../fold/foldSemantics';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers/clipboardProvenance';
@@ -56,6 +57,44 @@ describe('semantic clipboard source ownership', () => {
     const { state, selection } = selected(doc, 2);
     expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBeNull();
     expect(state.doc.toString()).toBe(doc);
+  });
+});
+
+describe('whole-fold clipboard source admission (gated)', () => {
+  function folded(doc: string, lines: readonly number[]) {
+    let state = EditorState.create({ doc,
+      extensions: [markdownLanguageExtension({ emojiLists: true }), codeFolding()] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    for (const line of lines) {
+      const fold = getFoldRange(state, state.doc.line(line));
+      expect(fold).not.toBeNull();
+      state = state.update({ effects: foldEffect.of(fold!) }).state;
+    }
+    return state;
+  }
+
+  it('serializes a complete collapsed section including nested folds and literal Markdown', () => {
+    const section = '# Section\n**Body**\n## Child\nHidden';
+    const doc = section + '\n# Next\nVisible';
+    const state = folded(doc, [3, 1]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true);
+    expect(selection).not.toBeNull();
+    const reverse = EditorSelection.single(selection!.main.to, selection!.main.from);
+    expect(serializeSemanticClipboardText(state, reverse, 'root', true)).toBe(section);
+    expect(serializeSemanticClipboardText(state, reverse)).toBeNull();
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(2);
+  });
+
+  it('copies the complete fenced source and refuses a partial fold', () => {
+    const fence = '\x60\x60\x60js\n  const a = 1;\n\x60\x60\x60';
+    const state = folded(fence + '\nAfter', [1]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true);
+    expect(selection).not.toBeNull();
+    expect(serializeSemanticClipboardText(state, selection!, 'root', true)).toBe(fence);
+    const opening = EditorSelection.single(0, state.doc.line(1).to);
+    expect(serializeSemanticClipboardText(state, opening, 'root', true)).toBeNull();
+    expect(foldedRanges(state).size).toBe(1);
   });
 });
 

@@ -22,10 +22,15 @@ export type SemanticBlockOperation = 'delete' | 'duplicate';
 /** Native clipboard paste must preserve every unselected unit, including
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
-export function preservesUnselectedBlocks(tr: Transaction, projection: SelectionProjection = 'root'): boolean {
+export function preservesUnselectedBlocks(tr: Transaction, projection: SelectionProjection = 'root',
+  wholeFolds = false): boolean {
   const previous = sourceBoundaryRoles(tr.startState)?.editable;
-  const selected = selectedSemanticBlocks(tr.startState, tr.startState.selection, projection);
+  const selected = selectedSemanticBlocks(tr.startState, tr.startState.selection, projection, wholeFolds);
   if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
+  // A valid source partition alone cannot prove retained native folds.
+  // Reuse the final replacement proof before either ownership route;
+  // the live paste filter remains on the protected default for now.
+  if (wholeFolds && !preservesFoldsAfterReplacement(tr, tr.startState.selection, projection)) return false;
   if (projection === 'hierarchical' && selected.some(unit => !previous.includes(unit))) {
     return preservesUnselectedHierarchy(tr, selected);
   }
