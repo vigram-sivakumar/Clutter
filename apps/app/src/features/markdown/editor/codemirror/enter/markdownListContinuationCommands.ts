@@ -24,7 +24,7 @@ function selectedMarkerTextFits(state: EditorState, owner: SyntaxNode, contentSt
   const { from, to } = state.selection.main;
   const line = state.doc.lineAt(contentStart);
   return from >= contentStart && to <= line.to && to <= owner.to &&
-    owner.to <= line.to && !intersectsSemanticFold(state, line.from, line.to);
+    !intersectsSemanticFold(state, line.from, owner.to);
 }
 
 /** Prove a selected split against the actual filtered root transaction:
@@ -48,11 +48,43 @@ function provesSelectedMarkerSplit(tr: Transaction, changes: readonly RenumberEd
   const siblings = retained?.parent?.parent?.getChildren('ListItem') ?? [];
   const index = siblings.findIndex(item => item.from === retained?.parent?.from && item.to === retained?.parent?.to);
   const sibling = index < 0 ? undefined : siblings[index + 1];
-  return !!retained && !!fresh && retained.name === original.name &&
-    tr.state.sliceDoc(retained.from, retained.to) === old.sliceDoc(original.from, original.to) &&
-    fresh.name === original.name && tr.state.sliceDoc(fresh.from, fresh.to) === freshText &&
-    sibling?.name === 'ListItem' && sibling.from === fresh.parent?.from &&
-    sibling.to === fresh.parent?.to;
+  if (!retained || !fresh || retained.name !== original.name ||
+      tr.state.sliceDoc(retained.from, retained.to) !== old.sliceDoc(original.from, original.to) ||
+      fresh.name !== original.name || tr.state.sliceDoc(fresh.from, fresh.to) !== freshText ||
+      sibling?.name !== 'ListItem' || sibling.from !== fresh.parent?.from ||
+      sibling.to !== fresh.parent?.to) return false;
+
+  // The right sibling inherits untouched child blocks below the split.
+  // Compare actual grammar children and their mapped source, not just
+  // marker positions or indentation width. Spanning inline/paragraph
+  // source needs a different proof; do not infer its ownership here.
+  const item = original.parent;
+  if (!item) return false;
+  const oldLine = old.doc.lineAt(original.from);
+  if (item.to <= oldLine.to) return true;
+  const newLine = tr.newDoc.lineAt(fresh.from);
+  const childrenBelow = (owner: SyntaxNode, end: number): SyntaxNode[] | null => {
+    const result: SyntaxNode[] = [];
+    for (let child = owner.firstChild; child; child = child.nextSibling) {
+      if (child.from > end) result.push(child);
+      else if (child.to > end) return null;
+    }
+    return result;
+  };
+  const before = childrenBelow(item, oldLine.to);
+  const after = childrenBelow(sibling, newLine.to);
+  if (!before || !after || before.length !== after.length ||
+      sibling.to !== tr.changes.mapPos(item.to, -1) ||
+      retained.parent!.to > tr.newDoc.lineAt(retained.from).to) return false;
+  // Retain the physical inter-child whitespace and every nested byte.
+  if (old.sliceDoc(oldLine.to, item.to) !== tr.state.sliceDoc(newLine.to, sibling.to)) return false;
+  return before.every((child, i) => {
+    const actual = after[i]!;
+    return actual.name === child.name &&
+      actual.from === tr.changes.mapPos(child.from, 1) &&
+      actual.to === tr.changes.mapPos(child.to, -1) &&
+      actual.toString() === child.toString();
+  });
 }
 
 /** Continue the first visible marker of a parsed same-line chain,
@@ -357,7 +389,7 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
     const token = metadata[0]!;
     if (metadata.length !== 1 || token.from < contentStart || token.to > line.to ||
         !/^[ \t]*$/.test(state.sliceDoc(token.to, line.to)) ||
-        listItem.to > line.to || intersectsSemanticFold(state, line.from, line.to) ||
+        intersectsSemanticFold(state, line.from, listItem.to) ||
         (pos > token.from && pos < token.to)) return true;
     const separator = /[ \t]*$/.exec(state.sliceDoc(contentStart, token.from))![0];
     suffixFrom = token.from - separator.length;
@@ -400,7 +432,8 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
     ...(completion || selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
   });
   const freshFrom = caret - (insertMarkerText.length + markerSeparator.length + '[ ] '.length);
-  if (selected && !provesSelectedMarkerSplit(tr, changes, selectionAfter, marker, freshFrom, insertMarkerText)) return true;
+  if ((selected || (completion && listItem.to > line.to)) &&
+      !provesSelectedMarkerSplit(tr, changes, selectionAfter, marker, freshFrom, insertMarkerText)) return true;
   if (completion || selected) {
     // Confirm the actual filtered transaction, not only the provisional
     // string. The retained marker owns the one original token, and the

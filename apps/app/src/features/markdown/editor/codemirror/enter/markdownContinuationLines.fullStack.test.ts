@@ -14,6 +14,7 @@ import type { EditorView } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
+import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
 
 /**
  * Enter and Backspace on list continuation lines, through the editor built the way the app builds it
@@ -289,6 +290,8 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
       '- [ ] A\n- [ ] |D\n    - Child'],
     ['parent marker-line completed task', '- [x] A|bcD @completed:2026-08-31\n    - Child', 'bc',
       '- [x] A @completed:2026-08-31\n- [ ] |D\n    - Child'],
+    ['parent marker-line collapsed completed task', '- [x] A|D @completed:2026-08-31\n    - Child', '',
+      '- [x] A @completed:2026-08-31\n- [ ] |D\n    - Child'],
   ])('retains the continuation context for %s', (_kind, before, removed, after) => {
     for (const shift of [false, true]) {
       for (const reverse of [false, true]) {
@@ -300,10 +303,29 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
         view.dispatch({ selection });
         expect(view.state.selection.eq(selection)).toBe(true);
         expect(view.state.sliceDoc(from, to)).toBe(removed);
+        const parentCase = _kind.startsWith('parent marker-line');
+        if (parentCase) {
+          const tree = ensureSyntaxTree(view.state, view.state.doc.length, 100);
+          expect(tree).not.toBeNull();
+          const original = listItemAtMarker(view.state, 0);
+          expect(original?.to).toBeGreaterThan(view.state.doc.line(1).to);
+          expect((original?.getChildren('BulletList').length ?? 0) + (original?.getChildren('OrderedList').length ?? 0)).toBe(1);
+        }
         expect(undoDepth(view.state)).toBe(0);
         expect(press(view, 'Enter', shift)).toBe(true);
         expect(shown(view)).toBe(after);
         expect(view.state.selection.main.empty).toBe(true);
+        if (parentCase) {
+          expect(ensureSyntaxTree(view.state, view.state.doc.length, 100)).not.toBeNull();
+          const left = listItemAtMarker(view.state, 0);
+          const right = listItemAtMarker(view.state, view.state.doc.line(2).from);
+          expect(left?.to).toBeLessThanOrEqual(view.state.doc.line(1).to);
+          expect(right?.to).toBeGreaterThan(view.state.doc.line(2).to);
+          const children = [...(right?.getChildren('BulletList') ?? []), ...(right?.getChildren('OrderedList') ?? [])];
+          expect(children).toHaveLength(1);
+          expect(view.state.sliceDoc(children[0]!.from, children[0]!.to)).toBe(
+            _kind.includes('ordered') ? '1. Child' : '- Child');
+        }
         expect(undoDepth(view.state)).toBe(1);
         expect(undo(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(before.replace('|', ''));

@@ -408,3 +408,7 @@ Owner-run requested four-suite batch at d3912cb65: **925/926 tests passed, 3/4 f
 ### Corrected ordinary quotation regression passed — 15 December 2026
 
 Owner reports the corrected focused quotation prose test passed at requested befc940b3; raw count/timing/local SHA not supplied. Sole previous regression failure resolved, no runtime change. Together with 925 prior passes, no known failing case remains from the four-suite batch, not a single complete run on final SHA. Remaining parent marker-line visible selection differential checks the existing bounded owner refusal against approved continuation and completion ownership, with untouched descendant source and safe numbering; new diagnostics unexecuted. Final acceptance outstanding.
+
+### Parent marker-line continuation diagnostic — 15 December 2026
+
+The owner-provided quotation log confirmed only the corrected quotation test (befc940b3, 1 passed, 231 filtered, 3.20s). Actual parent selection diagnostic: **4/4 failed**, 121 filtered, 3.75s; Enter consumed without mutation by descendant refusal. Extend existing marker-line split proof to preserve exact mapped parsed child blocks and physical suffix on the fresh sibling, retain original task completion and numbering, reject folds and ambiguous spanning children. Four original assertions unchanged; actual child ownership checks strengthened, and a collapsed completed-parent case covers the same changed proof. Source-reviewed correction, pending execution; no acceptance claim.
