@@ -203,6 +203,28 @@ describe('Enter elsewhere is unchanged', () => {
   });
 });
 
+describe('completed task split retains completion ownership (UX 16)', () => {
+  const date = '@completed:2026-08-31';
+  it.each([
+    ['start', '- [x] |Done ' + date, '- [x] ' + date + '\n- [ ] |Done'],
+    ['middle', '- [x] Do|ne ' + date, '- [x] Do ' + date + '\n- [ ] |ne'],
+    ['visible end', '- [x] Done| ' + date, '- [x] Done ' + date + '\n- [ ] |'],
+    ['ordered middle', '3. [x] Do|ne ' + date + '\n4. Next', '3. [x] Do ' + date + '\n4. [ ] |ne\n5. Next'],
+  ])('keeps the date on the original checked task at %s for Enter and Shift-Enter', (_edge, before, after) => {
+    for (const shift of [false, true]) {
+      const view = mount(before);
+      view.focus();
+      expect(press(view, 'Enter', shift)).toBe(true);
+      expect(shown(view)).toBe(after);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(shown(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(shown(view)).toBe(after);
+    }
+  });
+});
+
 describe('protected deletion through the mounted root keyboard owner', () => {
   it.each([
     ['~~~js\n|body\n~~~\n', 'Backspace'],
