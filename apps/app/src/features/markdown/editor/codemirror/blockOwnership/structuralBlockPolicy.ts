@@ -50,11 +50,13 @@ function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
 export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
   Paragraph: lineRoot,
-  ...ordinaryRoots([...HEADING_NODE_NAMES, ...DIVIDER_NODE_NAMES], flushRoot),
+  ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, boundary: { backspace: 'merge' } } as const),
+  ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   // A flush-left independent paragraph ends a list's lazy text flow.
   // Do not reserve a gap between list siblings or after the final item.
   ListItem: { ...lineRoot, separator: { before: false, after: false,
-    afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) } },
+    afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) },
+    boundary: { backspace: 'merge' } },
   Blockquote: { ...lineRoot, separator: { before: false, after: true, beforeWritingLine: true },
     boundary: { backspace: 'merge' } },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },

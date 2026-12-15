@@ -183,7 +183,11 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       const own = blocks?.find(unit => unit.kind !== 'BlankLine' &&
         main.head === (direction < 0 ? unit.from : unit.to));
       const units = blocks ?? [];
-      const blankIndex = blank ? units.indexOf(blank) : -1;
+      // The actual editable blank may be the current line or the
+      // next target after a hidden separator. Classify its entire gap
+      // rather than treating the blank itself as the right owner.
+      const gapBlank = blank ?? (direction > 0 && block?.kind === 'BlankLine' ? block : undefined);
+      const blankIndex = gapBlank ? units.indexOf(gapBlank) : -1;
       const left = blankIndex >= 0 ? units[blankRunStart(units, blankIndex) - 1] : direction < 0 ? block : own;
       const right = blankIndex >= 0 ? units[blankRunEnd(units, blankIndex)] : direction < 0 ? own : block;
       const side = structuralSeparatorSide(left?.kind, right?.kind,
@@ -193,7 +197,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
         (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
       const mergeLeft = direction < 0 ? block : own;
       const mergeRight = direction < 0 ? own ?? (blank?.to === current.doc.length ? blank : undefined) : block;
-      if (!reserved && mergeLeft && mergeRight && (protectedGap || direction > 0)) {
+      if (!reserved && mergeLeft && mergeRight && (protectedGap || direction > 0 || mergeRight.kind === 'Paragraph')) {
         const merge = planBoundaryMerge(current, mergeLeft, mergeRight, direction);
         if (merge !== undefined) {
           if (merge) view.dispatch(merge);
@@ -205,7 +209,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       if (direction > 0 && protectedGap && own && block?.kind === 'BlankLine' && !reserved) {
         const tr = planBoundaryBlankRemoval(current, block, own, -1);
         if (tr) view.dispatch(tr);
-        return true;
+        return true; // never expose the reserved gap on planner refusal
       }
       if (protectedGap && blank && !reserved && block) {
         const tr = planBoundaryBlankRemoval(current, blank, block, direction);

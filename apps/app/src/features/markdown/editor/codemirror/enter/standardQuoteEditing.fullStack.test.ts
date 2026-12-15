@@ -507,18 +507,58 @@ describe('editable quote separation through the real root keymap', () => {
     expect(show(view)).toBe(after);
   });
 
-  it('removes an extra editable blank before joining on forward Delete', () => {
-    const view = mount('> First|\n\n\nSecond');
+  it.each([
+    ['# First|\nSecond', '# First|Second', del],
+    ['# First\n|Second', '# First|Second', backspace],
+    ['- First|\n\nSecond', '- First|Second', del],
+    ['- First\n\n|Second', '- First|Second', backspace],
+    ['1. First|\n\nSecond', '1. First|Second', del],
+    ['- [ ] First|\n\nSecond', '- [ ] First|Second', del],
+    ['- [x] First\n\n|Second', '- [x] First|Second', backspace],
+    ['First|\n# Second', 'First|Second', del],
+    ['First|\n- Second', 'First|Second', del],
+    ['First|\n1. Second', 'First|Second', del],
+  ] as const)('joins a compatible simple marked block through the same boundary command: %s', (before, after, command) => {
+    const view = mount(before);
+    view.focus();
+    command(view);
+    expect(show(view)).toBe(after);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
+  it.each([
+    '# First #|\nSecond',
+    'First\n---|\nSecond',
+    'First|\nSecond\n===',
+    '- Parent\n    - Child|\n\nSecond',
+    'First|\n- Parent\n    - Child',
+    'First|\n- [ ] Task',
+    '- [x] First @completed:2026-12-14|\n\nSecond',
+    '- [ ] First @due:2026-12-15|\n\nSecond',
+  ])('refuses incompatible marker or task metadata joins: %s', before => {
+    const view = mount(before);
     view.focus();
     del(view);
-    expect(show(view)).toBe('> First|\n\nSecond');
+    expect(show(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['> First', '- First'])('removes an extra editable blank before joining on forward Delete: %s', first => {
+    const view = mount(first + '|\n\n\nSecond');
+    view.focus();
+    del(view);
+    expect(show(view)).toBe(first + '|\n\nSecond');
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     del(view);
-    expect(show(view)).toBe('> First|Second');
+    expect(show(view)).toBe(first + '|Second');
     expect(undo(view)).toBe(true);
-    expect(show(view)).toBe('> First|\n\nSecond');
+    expect(show(view)).toBe(first + '|\n\nSecond');
     expect(undo(view)).toBe(true);
-    expect(show(view)).toBe('> First|\n\n\nSecond');
+    expect(show(view)).toBe(first + '|\n\n\nSecond');
   });
 
   it.each([

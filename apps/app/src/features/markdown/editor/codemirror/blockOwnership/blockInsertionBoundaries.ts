@@ -1,6 +1,10 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
+import { isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { listItemAtMarker, listItemMarker, taskContentBoundaryAfter } from './listMarkerSource';
+import { taskMarkerOfListItem } from '../task/taskEngagement';
+import type { SyntaxNode } from '@lezer/common';
 import { preservesProtectedTextJoins, sourceLineBoundaries } from './sourceLineBoundaries';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
@@ -357,10 +361,11 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
  * Undefined delegates; null refuses an applicable merge. */
 export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   right: SemanticBlockRange): { changes: ChangeSet; caret: number } | null | undefined {
-  const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length;
-  const absorbsQuote = left.kind === 'Paragraph' && isQuoteNodeName(right.kind);
-  if (!absorbsQuote && (blockDefinition(left.kind)?.boundary?.backspace !== 'merge' ||
-      (right.kind !== 'Paragraph' && !terminalBlank))) return undefined;
+  const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length &&
+    isQuoteNodeName(left.kind);
+  const mergeKind = (unit: SemanticBlockRange) => blockDefinition(unit.kind)?.boundary?.backspace === 'merge';
+  const absorbsMarked = left.kind === 'Paragraph' && mergeKind(right);
+  if (!absorbsMarked && (!mergeKind(left) || (right.kind !== 'Paragraph' && !terminalBlank))) return undefined;
   if (state.readOnly) return null;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return null;
@@ -369,45 +374,73 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       roles.structural.has(right) || roles.terminal === right) return null;
   const leftIndex = roles.raw.indexOf(left), rightIndex = roles.raw.indexOf(right);
   if (leftIndex < 0 || rightIndex <= leftIndex ||
-      roles.raw.slice(leftIndex + 1, rightIndex).some(unit => !roles.structural.has(unit)) ||
-      (!absorbsQuote && !structuralSeparatorSide(left.kind, terminalBlank ? undefined : right.kind, terminalBlank,
-        state.sliceDoc(right.from, right.to)))) return null;
-  // Only a direct final paragraph is compatible with an ordinary text
-  // join. Nested list/code/heading content is not a merge destination.
-  const rootParagraphAtEnd = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
-    from: number, to: number) => {
-    const owner = parsed.topNode.getChildren(left.kind).find(node =>
-      revision.doc.lineAt(node.from).from === from && revision.doc.lineAt(node.to - 1).to === to);
-    const paragraph = owner?.lastChild;
-    return paragraph?.name === 'Paragraph' && revision.doc.lineAt(paragraph.to - 1).to === to
-      ? paragraph : null;
-  };
-  // The opposite quote order is admitted only for a genuine root
-  // paragraph and one simple following quote line. Do not strip a
-  // nested marker, a list/code/heading or an ambiguous literal prefix.
-  const plainParagraphAt = (revision: EditorState, parsed: typeof tree, from: number, to: number) =>
-    parsed.topNode.getChildren('Paragraph').find(node =>
-      revision.doc.lineAt(node.from).from <= from && revision.doc.lineAt(node.to - 1).to >= to);
-  const destination = absorbsQuote ? plainParagraphAt(state, tree, left.from, left.to) :
-    rootParagraphAtEnd(state, tree, left.from, left.to);
-  if (!destination) return null;
-  let contentFrom = right.from;
-  if (absorbsQuote) {
-    const line = state.doc.lineAt(right.from);
-    const prefix = quotePrefixOf(line.text);
-    const quote = tree.topNode.getChildren(right.kind).find(node =>
-      state.doc.lineAt(node.from).from === right.from && state.doc.lineAt(node.to - 1).to === right.to);
-    const paragraph = quote?.lastChild;
-    const marker = quote?.firstChild;
+      roles.raw.slice(leftIndex + 1, rightIndex).some(unit => !roles.structural.has(unit))) return null;
+
+  // Resolve only actual parsed text owners. A list's physical extent
+  // alone does not prove the last line is an eligible marker-line
+  // paragraph. A heading's closing mark or Setext underline is not
+  // an editable text end. A following task cannot lose its checkbox
+  // or be silently converted into plain text.
+  const textOwner = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
+    kind: SemanticBlockRange['kind'], from: number, to: number, following: boolean):
+    { node: SyntaxNode; contentFrom: number; task: boolean } | null => {
+    const line = revision.doc.lineAt(from);
     const markerFrom = line.from + line.text.length - line.text.trimStart().length;
-    if (prefix.count !== 1 || !marker || marker.name !== 'QuoteMark' || marker.from !== markerFrom ||
-        marker.to !== markerFrom + 1 || paragraph?.name !== 'Paragraph' ||
-        marker.nextSibling?.from !== paragraph.from || paragraph.nextSibling ||
-        paragraph.from < line.from + prefix.end ||
-        !line.text.slice(prefix.end).trim() ||
-        !/^[ \t]*$/.test(state.sliceDoc(line.from + prefix.end, paragraph.from))) return null;
-    contentFrom = line.from + prefix.end;
-  }
+    const oneLine = line.to === to;
+    const exactRoot = () => parsed.topNode.getChildren(kind).find(node =>
+      revision.doc.lineAt(node.from).from === from && revision.doc.lineAt(node.to - 1).to === to);
+    if (kind === 'Paragraph') {
+      const node = parsed.topNode.getChildren('Paragraph').find(node =>
+        revision.doc.lineAt(node.from).from <= from && revision.doc.lineAt(node.to - 1).to >= to);
+      return node ? { node, contentFrom: from, task: false } : null;
+    }
+    if (isAtxHeadingNode(kind) && oneLine) {
+      const node = exactRoot();
+      const marker = node?.firstChild;
+      if (!node || marker?.name !== 'HeaderMark' || marker.from !== markerFrom ||
+          node.getChildren('HeaderMark').length !== 1) return null;
+      const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
+      return contentFrom < to ? { node, contentFrom, task: false } : null;
+    }
+    if (kind === 'ListItem' && oneLine) {
+      const item = listItemAtMarker(revision, markerFrom);
+      const marker = item && listItemMarker(item);
+      const content = marker?.nextSibling;
+      if (!item || !marker || !content || content.nextSibling ||
+          !item.parent || !isListContainerNode(item.parent.name) || item.parent.parent?.name !== 'Document' ||
+          revision.doc.lineAt(item.to - 1).to !== to) return null;
+      const task = taskMarkerOfListItem(item, revision);
+      if (task) {
+        if (following || content.name !== 'Task') return null;
+        const contentFrom = taskContentBoundaryAfter(revision, task);
+        return contentFrom < to ? { node: content, contentFrom, task: true } : null;
+      }
+      if (content.name !== 'Paragraph') return null;
+      const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
+      if (contentFrom >= to || content.from < contentFrom) return null;
+      return { node: content, contentFrom, task: false };
+    }
+    if (!isQuoteNodeName(kind)) return null;
+    const quote = exactRoot();
+    const paragraph = quote?.lastChild;
+    if (!paragraph || paragraph.name !== 'Paragraph' || revision.doc.lineAt(paragraph.to - 1).to !== to) return null;
+    if (!following) return { node: paragraph, contentFrom: from, task: false };
+    const prefix = quotePrefixOf(line.text);
+    const marker = quote?.firstChild;
+    if (!oneLine || prefix.count !== 1 || marker?.name !== 'QuoteMark' || marker.from !== markerFrom ||
+        marker.to !== markerFrom + 1 || marker.nextSibling?.from !== paragraph.from ||
+        paragraph.from < from + prefix.end || !line.text.slice(prefix.end).trim() ||
+        !/^[ \t]*$/.test(revision.sliceDoc(from + prefix.end, paragraph.from))) return null;
+    return { node: paragraph, contentFrom: from + prefix.end, task: false };
+  };
+  const destination = textOwner(state, tree, left.kind, left.from, left.to, false);
+  const incoming = terminalBlank ? null : textOwner(state, tree, right.kind, right.from, right.to, true);
+  if (!destination || (!terminalBlank && !incoming)) return null;
+  const contentFrom = incoming?.contentFrom ?? right.from;
+  // The task extractor also recognises non-rendered metadata. Until a
+  // task-specific join can prove that interpretation, conservatively
+  // refuse @-bearing task joins (including plain text absorbed by a task).
+  if (destination.task && state.sliceDoc(left.from, right.to).includes('@')) return null;
   const gapEnd = blankRunEnd(roles.raw, rightIndex + 1);
   const blanks = roles.raw.slice(rightIndex + 1, gapEnd);
   const following = roles.raw[gapEnd];
@@ -430,9 +463,9 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   const mergedSource = state.sliceDoc(left.from, left.to) +
     (terminalBlank ? '' : state.sliceDoc(contentFrom, right.to));
   const mergedEnd = left.from + mergedSource.length;
-  const paragraph = absorbsQuote ? plainParagraphAt(checked, nextTree, left.from, mergedEnd) :
-    rootParagraphAtEnd(checked, nextTree, left.from, mergedEnd);
-  if (!paragraph || paragraph.from !== destination.from ||
+  const merged = textOwner(checked, nextTree, left.kind, left.from, mergedEnd, false);
+  if (!merged || merged.node.from !== destination.node.from || merged.task !== destination.task ||
+      merged.contentFrom !== destination.contentFrom ||
       !preservesProtectedTextJoins(state, checked, changes)) return null;
   const expected = roles.editable.filter(unit => unit !== right);
   if (expected.length !== final.editable.length) return null;
