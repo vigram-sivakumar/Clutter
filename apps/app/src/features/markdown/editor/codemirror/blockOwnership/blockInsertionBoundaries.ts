@@ -11,7 +11,7 @@ import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blankRunEnd, blankRunStart, blockDefinition, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, sourceScopeAt, sourceUnitsAdjacent, nestedStructuralSeparators, isStructuralSeparatorAt, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
+import { blankRunEnd, blankRunStart, allowsTextBoundaryMerge, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, sourceBlockScopes, sourceScopeAt, sourceUnitsAdjacent, nestedStructuralSeparators, isStructuralSeparatorAt, structuralSeparatorSide, isParsedRootBlockKind, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -489,9 +489,12 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     : state.doc.lineAt(state.selection.main.head).to === left.to)) return undefined;
   const terminalBlank = right.kind === 'BlankLine' && right.to === state.doc.length &&
     isQuoteNodeName(left.kind);
-  const mergeKind = (unit: SemanticBlockRange) => blockDefinition(unit.kind)?.boundary?.backspace === 'merge';
-  const absorbsMarked = left.kind === 'Paragraph' && mergeKind(right);
-  if (!quotePair && !absorbsMarked && (!mergeKind(left) || (right.kind !== 'Paragraph' && !terminalBlank))) return undefined;
+  // Ordinary blank deletion and plain paragraph joins keep their
+  // native owners. All formatted text pairs share one capability,
+  // independent of direction; actual grammar proves each prefix edit.
+  if (left.kind === 'BlankLine' || (right.kind === 'BlankLine' && !terminalBlank)) return undefined;
+  if (!allowsTextBoundaryMerge(left.kind) || (!terminalBlank && !allowsTextBoundaryMerge(right.kind))) return null;
+  if (left.kind === 'Paragraph' && right.kind === 'Paragraph') return undefined;
   if (state.readOnly) return null;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return null;
@@ -603,11 +606,9 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     const quote = exactOwner();
     const paragraph = quote?.lastChild;
     if (!paragraph || paragraph.name !== 'Paragraph' || revision.doc.lineAt(paragraph.to - 1).to !== to) return null;
-    if (quotePair) {
-      if (!quote) return null;
-      for (let child = quote.firstChild; child; child = child.nextSibling) {
-        if (child.name !== 'Paragraph' && child.name !== 'QuoteMark') return null;
-      }
+    if (!quote) return null;
+    for (let child = quote.firstChild; child; child = child.nextSibling) {
+      if (child.name !== 'Paragraph' && child.name !== 'QuoteMark') return null;
     }
     if (!following || keepQuoteLines) return { node: paragraph, contentFrom: from, task: false };
     const prefix = quotePrefixOf(line.text);

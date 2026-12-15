@@ -17,6 +17,12 @@ export function blockDefinition(kind: string | undefined): StructuralBlockDefini
     ? BLOCK_DEFINITIONS[kind as CanonicalBlockKind] : undefined;
 }
 
+/** One bidirectional text-merge capability. Unknown or protected
+ * kinds cannot be consumed by an external text join. */
+export function allowsTextBoundaryMerge(kind: string | undefined): boolean {
+  return blockDefinition(kind)?.textMerge === true;
+}
+
 /** Only recognised parser roots may enter the canonical partition.
  * Derived source kinds are emitted by physical-line ownership, not admitted here. */
 export function isParsedRootBlockKind(kind: string): kind is ParsedRootBlockKind {

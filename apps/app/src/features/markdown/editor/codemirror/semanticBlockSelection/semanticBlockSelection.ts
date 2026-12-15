@@ -31,7 +31,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceScopeAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, allowsTextBoundaryMerge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceScopeAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
@@ -269,6 +269,17 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     }
     const block = blocks?.find(unit =>
       current.doc.lineAt(direction < 0 ? Math.max(unit.from, unit.to - 1) : unit.from).number === adjacent);
+    // A nested protected occurrence is not its enclosing ListItem's
+    // editable text. Do not bypass the actual source boundary via the
+    // root extent. Root rendered/atomic selection continues below.
+    if (ownScope && nextScope && ownScope !== nextScope &&
+        (ownScope.parent || nextScope.parent) &&
+        ownScope.range.kind !== 'BlankLine' && nextScope.range.kind !== 'BlankLine' &&
+        main.head === (direction < 0 ? ownScope.range.from : ownScope.range.to) &&
+        adjacentEdge === (direction < 0 ? nextScope.range.to : nextScope.range.from) &&
+        (!allowsTextBoundaryMerge(ownScope.range.kind) || !allowsTextBoundaryMerge(nextScope.range.kind)) &&
+        (nextScope.parent || (!isAtomicSourceBlockKind(nextScope.range.kind) &&
+          !isRenderedDivider(current, nextScope.range.kind, nextScope.range.from)))) return true;
     const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&
       unit.from === line.from && unit.to === line.to);
     // Source separation, intentional text merge and atomic selection
@@ -280,28 +291,33 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       // The actual editable blank may be the current line or the
       // next target after a hidden separator. Classify its entire gap
       // rather than treating the blank itself as the right owner.
-      const precedingQuoteBlank = direction < 0 && own && isQuoteNodeName(own.kind) && block?.kind === 'BlankLine'
+      const precedingEditableBlank = direction < 0 && own && block?.kind === 'BlankLine'
         ? block : undefined;
-      const gapBlank = blank ?? precedingQuoteBlank ?? (direction > 0 && block?.kind === 'BlankLine' ? block : undefined);
+      const gapBlank = blank ?? precedingEditableBlank ?? (direction > 0 && block?.kind === 'BlankLine' ? block : undefined);
       const blankIndex = gapBlank ? units.indexOf(gapBlank) : -1;
       const left = blankIndex >= 0 ? units[blankRunStart(units, blankIndex) - 1] : direction < 0 ? block : own;
       const right = blankIndex >= 0 ? units[blankRunEnd(units, blankIndex)] : direction < 0 ? own : block;
       const side = structuralSeparatorSide(left?.kind, right?.kind,
         blankIndex >= 0 && blankRunEnd(units, blankIndex) - blankRunStart(units, blankIndex) > 1,
         right && current.sliceDoc(right.from, right.to));
+      // Even a physically editable blank may be necessary for an
+      // independent protected construct (e.g. an HTML block or link
+      // definition). Its removal must preserve both actual owners.
       const protectedGap = side !== null ||
+        (blankIndex >= 0 && !!left && !!right &&
+          (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind))) ||
         (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
       const mergeLeft = direction < 0 ? block : own;
       const mergeRight = direction < 0 ? own ?? (blank?.to === current.doc.length ? blank : undefined) : block;
-      if (!reserved && mergeLeft && mergeRight && (protectedGap || direction > 0 || mergeRight.kind === 'Paragraph')) {
+      if (!reserved && mergeLeft && mergeRight && mergeLeft !== mergeRight) {
         const merge = planBoundaryMerge(current, mergeLeft, mergeRight, direction);
         if (merge !== undefined) {
           if (merge) view.dispatch(merge);
           return true; // refused merges never fall through to raw newline deletion
         }
       }
-      if (precedingQuoteBlank && protectedGap && own && !reserved && left && isQuoteNodeName(left.kind)) {
-        const tr = planBoundaryBlankRemoval(current, precedingQuoteBlank, own, 1);
+      if (precedingEditableBlank && protectedGap && own && !reserved && left) {
+        const tr = planBoundaryBlankRemoval(current, precedingEditableBlank, own, 1);
         if (tr) view.dispatch(tr);
         return true;
       }

@@ -26,8 +26,9 @@ export interface StructuralBlockDefinition {
    * carrying a complete owned subtree or normalizing incoming source. */
   readonly directIndent?: 'line' | 'fence-body';
   readonly separator?: StructuralSeparatorRequirement;
-  /** Independent editing permission; absent means protect. */
-  readonly boundary?: Readonly<{ backspace?: 'merge' | 'protect' }>;
+  /** Independent text-join eligibility in either direction. Absence
+   * protects the external source boundary, not literal internal editing. */
+  readonly textMerge?: true;
 }
 
 const root = { source: 'root' } as const;
@@ -49,16 +50,16 @@ function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
  * rendered or that a particular transaction is valid. */
 export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['EmojiList', 'HTMLBlock', 'LinkReference'] as const, root),
-  Paragraph: lineRoot,
-  ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, boundary: { backspace: 'merge' } } as const),
+  Paragraph: { ...lineRoot, textMerge: true },
+  ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true } as const),
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   // A flush-left independent paragraph ends a list's lazy text flow.
   // Do not reserve a gap between list siblings or after the final item.
   ListItem: { ...lineRoot, separator: { before: false, after: false,
     afterTo: ['Paragraph'], afterTargetSource: (source: string) => /^[^ \t\n]/.test(source) },
-    boundary: { backspace: 'merge' } },
+    textMerge: true },
   Blockquote: { ...lineRoot, separator: { before: false, after: true, beforeWritingLine: true },
-    boundary: { backspace: 'merge' } },
+    textMerge: true },
   FencedCode: { ...root, directIndent: 'fence-body', atomic: true, terminalWritingLine: true },
   Table: { ...root, rootPrefix: 'outer-pipe', atomic: true, replacement: true, terminalWritingLine: true,
     separator: { before: true, after: true } },

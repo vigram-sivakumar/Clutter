@@ -8,7 +8,7 @@ import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, semanticFoldMembers, selectionTouchesFold, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
-import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+import { allowsTextBoundaryMerge, blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations } from '../list/orderedListStructuralNormalization';
@@ -170,8 +170,14 @@ export function planBoundaryBlankRemoval(
   const right = original[end];
   const side = structuralSeparatorSide(left?.kind, right?.kind, end - first > 1,
     right && state.sliceDoc(right.from, right.to));
-  if (!selectTarget && side === null) return null;
-  const structural = side !== null || requiresStructuralSeparator(block.kind);
+  const protectedPair = !!left && !!right &&
+    (!allowsTextBoundaryMerge(left.kind) || !allowsTextBoundaryMerge(right.kind));
+  if (!selectTarget && side === null && !protectedPair) return null;
+  // Use the existing exact logical-sequence reconstruction/readback
+  // for protected pairs even when no hidden separator is declared.
+  // If removing the blank would absorb a protected source owner, the
+  // resulting sequence cannot match and the transaction is refused.
+  const structural = side !== null || protectedPair || requiresStructuralSeparator(block.kind);
   const units = structural ? roles.editable : original;
   const index = units.indexOf(blank);
   if (index < 0 || units[index + direction] !== block ||

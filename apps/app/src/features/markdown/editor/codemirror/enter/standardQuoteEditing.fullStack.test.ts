@@ -595,6 +595,19 @@ describe('editable quote separation through the real root keymap', () => {
     ['First|\n# Second', 'First|Second', del],
     ['First|\n- Second', 'First|Second', del],
     ['First|\n1. Second', 'First|Second', del],
+    ['> First|\n\n# Heading', '> First|Heading', del],
+    ['> First\n\n|# Heading', '> First|Heading', backspace],
+    ['# First|\n> Second', '# First|Second', del],
+    ['# First\n|> Second', '# First|Second', backspace],
+    ['# First|\n## Second', '# First|Second', del],
+    ['# First\n|## Second', '# First|Second', backspace],
+    ['- First|\n# Second', '- First|Second', del],
+    ['- First\n|# Second', '- First|Second', backspace],
+    ['- First|\n- Second', '- First|Second', del],
+    ['- First\n|- Second', '- First|Second', backspace],
+    ['1. First|\n2. Second', '1. First|Second', del],
+    ['# First|\n🍒 Second', '# First|Second', del],
+    ['🍒 First|\n# Second', '🍒 First|Second', del],
   ] as const)('joins a compatible simple marked block through the same boundary command: %s', (before, after, command) => {
     const view = mount(before);
     view.focus();
@@ -605,6 +618,38 @@ describe('editable quote separation through the real root keymap', () => {
     expect(show(view)).toBe(before);
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(after);
+  });
+
+  it.each([
+    ['Text|\n\n    code', del],
+    ['Text\n\n|    code', backspace],
+    ['    code|\nText', del],
+    ['    code\n|Text', backspace],
+    ['Text|\n\n[ref]: https://example.com', del],
+    ['[ref]: https://example.com|\nText', del],
+    ['[ref]: https://example.com\n|Text', backspace],
+    ['Text|\n<div>\n</div>', del],
+    ['<div>\n</div>\n\n|Text', backspace],
+  ] as const)('does not merge across a protected non-atomic source boundary: %s', (before, command) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    command(view);
+    expect(show(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
+  it('removes only an extra blank next to a protected indented-code boundary', () => {
+    const view = mount('Text|\n\n\n    code');
+    view.focus();
+    del(view);
+    expect(show(view)).toBe('Text|\n\n    code');
+    expect(blocks(view)).toEqual(['Paragraph', 'CodeBlock']);
+    del(view);
+    expect(show(view)).toBe('Text|\n\n    code');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('Text|\n\n\n    code');
   });
 
   it.each([
@@ -639,7 +684,6 @@ describe('editable quote separation through the real root keymap', () => {
   });
 
   it.each([
-    '> First|\n\n# Heading',
     '> - Item|\n\nText',
     '> First|\n\n**Second\nThird**',
     'First|\n> - Item',
@@ -676,7 +720,6 @@ describe('editable quote separation through the real root keymap', () => {
 
   it.each([
     ['> First\n\n\n|Second', '> First\n\n|Second'],
-    ['> First\n\n|# Heading', '> First\n\n|# Heading'],
     ['> - Item\n\n|Text', '> - Item\n\n|Text'],
     ['> First\n\n|**Second\nThird**', '> First\n\n|**Second\nThird**'],
   ] as const)('does not merge over an editable blank or incompatible structure: %s', (before, after) => {
