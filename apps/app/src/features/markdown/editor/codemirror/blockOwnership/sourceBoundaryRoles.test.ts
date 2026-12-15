@@ -3,7 +3,9 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
-import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planListProseExits, planNewlyReservedCodeWritingLine } from './blockInsertionBoundaries';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planNewlyReservedCodeWritingLine } from './blockInsertionBoundaries';
+
+import { planStructuralNormalization } from './structuralNormalization';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -550,21 +552,17 @@ describe('contextual list exits', () => {
     expect(structuralLines(parsed('- Parent\n\n\nOutside\n    Child'))).toEqual([2]);
   });
 
-  it('splits the screenshot-shaped ambiguous prefix into genuine list and root prose units', () => {
+  it('preserves the screenshot-shaped ambiguous prefix without inferring a new list exit', () => {
     const source = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
     const old = parsed(source);
     expect(semanticBlocks(old)?.map(unit => unit.kind)).toEqual(['ListItem', 'ListItem']);
-    const changes = planListProseExits(old, null);
-    expect(changes.empty).toBe(false);
-    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralNormalization(old, null).empty).toBe(true);
+    const edits = old.changes({ from: source.length, insert: '!' });
+    const next = old.update({ changes: edits, filter: false }).state;
     expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
-    expect(next.doc.toString()).toBe('- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C');
-    expect(sourceBoundaryRoles(next)?.editable.map(unit => [unit.kind, next.sliceDoc(unit.from, unit.to)])).toEqual([
-      ['ListItem', '- Smaller'], ['ListItem', '- Larger\n    Keep A'], ['Paragraph', 'Outside'],
-      ['Paragraph', '    Keep B'], ['Paragraph', '    Keep C'],
-    ]);
-    expect(structuralLines(next)).toEqual([4]);
-    expect(planListProseExits(next, null).empty).toBe(true);
+    expect(planStructuralNormalization(next, edits).empty).toBe(true);
+    expect(next.doc.toString()).toBe(source + '!');
+    expect(structuralLines(next)).toEqual([]);
   });
 
   it.each([
@@ -573,7 +571,7 @@ describe('contextual list exits', () => {
     '- Parent\nOutside\n    - Nested',
   ])('leaves genuine nested or protected source untouched: %s', source => {
     const state = parsed(source);
-    expect(planListProseExits(state, null).empty).toBe(true);
+    expect(planStructuralNormalization(state, null).empty).toBe(true);
   });
 
   it('does not repair an unrelated ambiguous list during a separate prose edit', () => {
@@ -581,7 +579,7 @@ describe('contextual list exits', () => {
     const state = parsed(source);
     const change = state.changes({ from: source.length, insert: '!' });
     const next = state.update({ changes: change, filter: false }).state;
-    expect(planListProseExits(next, change).empty).toBe(true);
+    expect(planStructuralNormalization(next, change).empty).toBe(true);
   });
 });
 

@@ -301,6 +301,8 @@ describe('document block ownership layering', () => {
   it('keeps affected-root prefix eligibility and source repair in the existing structural owner', () => {
     const policy = code('./structuralBlockPolicy.ts');
     const normalization = code('./structuralNormalization.ts');
+    expect(normalization).not.toContain('planListProseExits');
+    expect(code('./blockInsertionBoundaries.ts')).not.toContain('planListProseExits');
     expect(policy).toContain("rootPrefix?: 'block' | 'outer-pipe'");
     expect(normalization).toContain('blockDefinition(unit.kind)?.rootPrefix');
     expect(normalization).toContain('planAffectedRootPrefixes(afterMedia, changed.compose(isolated))');

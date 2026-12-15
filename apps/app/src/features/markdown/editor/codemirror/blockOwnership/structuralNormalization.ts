@@ -5,7 +5,7 @@ import { blockDefinition, blockIndexAt, sourceBoundaryRoles, type SemanticBlockR
 import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { planEmbedBlockBoundaries } from '../embed/embedBlockBoundaries';
 import { externalSync } from '../externalMarkdownSync';
-import { planListProseExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
 
 /** Only an actually recognised, affected root may lose redundant
  * horizontal prefix bytes. The static capability is not permission
@@ -104,8 +104,8 @@ function planAffectedRootPrefixes(state: EditorState, changed: ChangeSet): Chang
   return cleanup;
 }
 
-/** One source normalization entry point. Preserve imported lazy quote
- * source; reconcile explicit list exits and isolate eligible media,
+/** One source normalization entry point. Preserve ambiguous lazy list
+ * and quote source; isolate eligible media,
  * then enforce the shared directional gap policy on
  * the resulting canonical source. Scratch states are never dispatched.
  * A null changed range is explicit admitted incoming source, never raw sync/history.
@@ -113,15 +113,11 @@ function planAffectedRootPrefixes(state: EditorState, changed: ChangeSet): Chang
 export function planStructuralNormalization(state: EditorState, changed: ChangeSet | null, spaceExit?: number,
   options: { readonly affectedRootPrefixes?: boolean } = {}): ChangeSet {
   if (state.readOnly) return state.changes([]);
-  const exits = planListProseExits(state, changed);
-  const afterExits = exits.empty ? state : state.update({ changes: exits, filter: false }).state;
-  const media = planEmbedBlockBoundaries(afterExits, changed === null ? null : changed.compose(exits),
-    spaceExit === undefined ? undefined : exits.mapPos(spaceExit, 1));
-  const isolated = exits.compose(media);
-  const afterMedia = media.empty ? afterExits : afterExits.update({ changes: media, filter: false }).state;
+  const media = planEmbedBlockBoundaries(state, changed, spaceExit);
+  const afterMedia = media.empty ? state : state.update({ changes: media, filter: false }).state;
   const prefixes = changed && options.affectedRootPrefixes
-    ? planAffectedRootPrefixes(afterMedia, changed.compose(isolated)) : afterMedia.changes([]);
-  const normalized = isolated.compose(prefixes);
+    ? planAffectedRootPrefixes(afterMedia, changed.compose(media)) : afterMedia.changes([]);
+  const normalized = media.compose(prefixes);
   const afterPrefixes = prefixes.empty ? afterMedia : afterMedia.update({ changes: prefixes, filter: false }).state;
   const gaps = planRequiredStructuralSeparators(afterPrefixes, changed === null ? null : changed.compose(normalized));
   return normalized.compose(gaps);

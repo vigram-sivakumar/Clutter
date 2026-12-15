@@ -3724,32 +3724,27 @@ describe('clipboard structural table boundaries', () => {
 });
 
 describe('incoming structural normalization with semantic selection', () => {
-  it('repairs ambiguous list prose at the real source boundary and selects five exact units', () => {
+  it('preserves ambiguous imported list ownership without rewriting or adding history', () => {
     const source = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
-    const expected = '- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C';
     const view = mount(source);
+    expect(planStructuralNormalization(view.state, null).empty).toBe(true);
     view.dispatch({ changes: planStructuralNormalization(view.state, null), userEvent: 'input.normalize.structure' });
-    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.doc.toString()).toBe(source);
     const members = sourceBoundaryRoles(view.state)?.editable;
     expect(members?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([
-      '- Smaller', '- Larger\n    Keep A', 'Outside', '    Keep B', '    Keep C',
+      '- Smaller', '- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C',
     ]);
     for (const unit of members!) {
       expect(applySemanticSelection(view, semanticBlockSpan(view.state, unit.from, unit.from))).toBe(true);
       expect(selectedSemanticBlocks(view.state)).toEqual([unit]);
     }
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(source);
-    expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(expected);
+    expect(undoDepth(view.state)).toBe(0);
   });
 
-  // Actual list-exit repair, not legitimate lazy quote continuation.
-  // Keep the independent tail a compact ATX heading: an intervening
-  // blank before root prose changes its reserved role after list exit,
-  // which the list-exit proof conservatively refuses.
-  const source = 'Keep\n\n- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C\n# Tail';
-  const normalized = 'Keep\n\n- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C\n# Tail';
+  // Still exercise an admitted real source-gap repair, independently of
+  // the retired automatic list-prose split.
+  const source = 'Keep\n\n> Quote\n# Tail';
+  const normalized = 'Keep\n\n> Quote\n\n# Tail';
   const applyRepair = (view: EditorView) => view.dispatch({
     changes: planStructuralNormalization(view.state, null),
     userEvent: 'input.normalize.structure',
@@ -3791,16 +3786,18 @@ describe('incoming structural normalization with semantic selection', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('refuses optional repair if a selected occurrence would be split', () => {
-    const view = mount(source);
-    const at = source.indexOf('- Larger');
+  it('refuses a retired list-prose split carrying the normalization event', () => {
+    const ambiguous = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
+    const view = mount(ambiguous);
+    const at = ambiguous.indexOf('- Larger');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to)))
       .toEqual(['- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C']);
     const before = view.state.selection;
-    expect(planStructuralNormalization(view.state, null).apply(view.state.doc).toString()).toBe(normalized);
-    applyRepair(view);
-    expect(view.state.doc.toString()).toBe(source);
+    expect(planStructuralNormalization(view.state, null).empty).toBe(true);
+    view.dispatch({ changes: { from: ambiguous.indexOf('Outside'), insert: '\n' },
+      userEvent: 'input.normalize.structure' });
+    expect(view.state.doc.toString()).toBe(ambiguous);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.selection.eq(before)).toBe(true);
     expect(undoDepth(view.state)).toBe(0);
@@ -3820,8 +3817,8 @@ describe('incoming structural normalization with semantic selection', () => {
 
   it('refuses an optional repair inside a fold without changing source or history', () => {
     const view = mount(source);
-    const from = source.indexOf('Keep A') + 'Keep A'.length;
-    const to = source.indexOf('Outside') + 'Outside'.length;
+    const from = source.indexOf('Quote');
+    const to = source.indexOf('# Tail') + '# Tail'.length;
     view.dispatch({ effects: foldEffect.of({ from, to }) });
     expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
     expect(planStructuralNormalization(view.state, null).apply(view.state.doc).toString()).toBe(normalized);
