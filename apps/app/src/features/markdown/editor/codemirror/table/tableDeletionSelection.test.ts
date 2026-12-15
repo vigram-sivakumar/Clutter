@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultKeymap, history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorSelection, EditorState, type Extension } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { tableCellEditor, type TableCellEditor } from '../table-engine/tableCellEditor';
@@ -535,6 +535,34 @@ describe('tableWholeDeletionKeymap — document position coverage', () => {
 
 
 describe('legacy table arm admission', () => {
+  it.each(['Backspace', 'Delete'] as const)('preserves an armed table and history on delivered composing keys after %s', armKey => {
+    const doc = 'Before\n\n' + TABLE + '\nAfter';
+    const from = doc.indexOf(TABLE);
+    const caret = armKey === 'Backspace' ? doc.indexOf('After') : from - 1;
+    const { view } = mountRootView(doc, caret, [history(), keymap.of(defaultKeymap)]);
+    dispatchKey(view, armKey);
+    expect(view.state.field(tableDeletionSelectionField)).toBe(from);
+    expect(undoDepth(view.state)).toBe(0);
+    const composing = vi.spyOn(view, 'composing', 'get').mockReturnValue(true);
+    try {
+      const before = view.state;
+      for (const key of ['Backspace', 'Delete', 'Escape']) {
+        expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, cancelable: true }), 'editor')).toBe(true);
+        expect(view.state).toBe(before);
+        expect(undoDepth(view.state)).toBe(0);
+        expect(view.dom.querySelector('.cm-table-wrapper-selected')).not.toBeNull();
+      }
+    } finally {
+      composing.mockRestore();
+    }
+    // A subsequent ordinary opposite-direction key still completes
+    // the original gesture in one history event.
+    dispatchKey(view, armKey === 'Backspace' ? 'Delete' : 'Backspace');
+    expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe('Before\n\n\nAfter');
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
   it('rejects a stale start and a caret that is not adjacent', () => {
     const doc = 'Before\n\n' + TABLE + '\nAfter';
     const { view } = mountRootView(doc, 0);
