@@ -3744,8 +3744,10 @@ describe('incoming structural normalization with semantic selection', () => {
     expect(view.state.doc.toString()).toBe(expected);
   });
 
-  const source = 'Keep\n\n> Quote\nOutside\n\nTail';
-  const normalized = 'Keep\n\n> Quote\n\nOutside\n\nTail';
+  // Actual list-exit repair, not legitimate lazy quote continuation.
+  // The first test above establishes the same repair independently.
+  const source = 'Keep\n\n- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C\n\nTail';
+  const normalized = 'Keep\n\n- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C\n\nTail';
   const applyRepair = (view: EditorView) => view.dispatch({
     changes: planStructuralNormalization(view.state, null),
     userEvent: 'input.normalize.structure',
@@ -3756,6 +3758,7 @@ describe('incoming structural normalization with semantic selection', () => {
     const tail = source.indexOf('Tail');
     const before = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail, tail + 4)], 0);
     expect(applySemanticSelection(view, before)).toBe(true);
+    expect(planStructuralNormalization(view.state, null).empty).toBe(false);
     applyRepair(view);
     expect(view.state.doc.toString()).toBe(normalized);
     const after = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail + 1, tail + 5)], 0);
@@ -3772,9 +3775,23 @@ describe('incoming structural normalization with semantic selection', () => {
     expect(view.state.selection.eq(after)).toBe(true);
   });
 
+  it('keeps imported lazy quote text and reverse disjoint selection unchanged', () => {
+    const lazy = 'Keep\n\n> Quote\nOutside\n\nTail';
+    const view = mount(lazy);
+    const tail = lazy.indexOf('Tail');
+    const before = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail, tail + 4)], 0);
+    expect(applySemanticSelection(view, before)).toBe(true);
+    expect(planStructuralNormalization(view.state, null).empty).toBe(true);
+    applyRepair(view);
+    expect(view.state.doc.toString()).toBe(lazy);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('refuses optional repair if a selected occurrence would be split', () => {
     const view = mount(source);
-    const at = source.indexOf('> Quote');
+    const at = source.indexOf('- Larger');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
     const before = view.state.selection;
     expect(planStructuralNormalization(view.state, null).empty).toBe(false);
@@ -3799,7 +3816,7 @@ describe('incoming structural normalization with semantic selection', () => {
 
   it('refuses an optional repair inside a fold without changing source or history', () => {
     const view = mount(source);
-    const from = source.indexOf('> Quote') + '> Quote'.length;
+    const from = source.indexOf('Keep A') + 'Keep A'.length;
     const to = source.indexOf('Outside') + 'Outside'.length;
     view.dispatch({ effects: foldEffect.of({ from, to }) });
     expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
@@ -5247,12 +5264,34 @@ describe('nested reserved separators through the existing root owners', () => {
     expect(view.state.doc.toString()).toBe('- Parent\n    > QuoteText\n- Outside');
   });
 
-  it.each(['Backspace', 'Delete'])('protects an incompatible nested separator from %s', key => {
-    const incompatible = '- Parent\n    > Quote\n\n    # Heading\n- Outside';
+  it.each(['Backspace', 'Delete'])('joins a compatible nested quote and heading through %s', key => {
+    const source = '- Parent\n    > Quote\n\n    # Heading\n- Outside';
+    const expected = '- Parent\n    > QuoteHeading\n- Outside';
+    const view = mount(source);
+    view.focus();
+    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
+    view.dispatch({ selection: { anchor: caret } });
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.main.head).toBe(caret);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);
+  });
+
+  it.each(['Backspace', 'Delete'])('protects a nested separator before an incompatible checked task from %s', key => {
+    const incompatible = '- Parent\n    > Quote\n\n    - [x] Done @completed:2026-08-31\n- Outside';
     const view = mount(incompatible);
     view.focus();
     const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
     view.dispatch({ selection: { anchor: caret } });
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
     expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
     expect(view.state.doc.toString()).toBe(incompatible);
     expect(view.state.selection.main.head).toBe(caret);
