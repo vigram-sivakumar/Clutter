@@ -90,11 +90,11 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
       structuralSeparatorSide(roles.raw[index - 1]?.kind, undefined, true) === 'after') {
     return { from: position, insert: '\n\n', anchor: position + 2 };
   }
-  // Explicit Enter at the end of root prose or selected media, followed
+  // Explicit Enter at the end of root prose, a divider or selected media, followed
   // by a compact table without an intervening blank. Two newlines
   // produce one editable blank plus the now-required separator.
   const following = roles.raw[index + 1];
-  if (position === unit.to && ['Paragraph', 'Embed', 'Image'].includes(unit.kind) &&
+  if (position === unit.to && (['Paragraph', 'Embed', 'Image'].includes(unit.kind) || isDividerNode(unit.kind)) &&
       structuralSeparatorSide(unit.kind, following?.kind, false,
         following && state.sliceDoc(following.from, following.to)) === 'before') {
     return { from: position, insert: '\n\n', anchor: position + 1 };

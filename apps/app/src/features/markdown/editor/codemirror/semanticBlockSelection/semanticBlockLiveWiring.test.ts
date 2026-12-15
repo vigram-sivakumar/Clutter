@@ -1738,6 +1738,75 @@ describe('shared two-step deletion for canonical blocks', () => {
     view.dispatch({ changes: { from: doc.length, insert: '\n\n- [x] Later task' } });
     expect(candidates()).toEqual([view.contentDOM]);
   });
+  it.each(['---', '***', '___', '~---~', '=---=', '.---.', '--- Chapter ---'])(
+    'selects a rendered divider from either external boundary before deleting it (%s)', divider => {
+      const doc = '# Before\n' + divider + '\n# After';
+      for (const key of ['Backspace', 'Delete']) {
+        const view = mount(doc);
+        const from = doc.indexOf(divider), to = from + divider.length;
+        view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : from - 1 } });
+        expect(press(view, key)).toBe(true);
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+        expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(divider);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(undoDepth(view.state)).toBe(0);
+        expect(press(view, key)).toBe(true);
+        expect(view.state.doc.toString()).toBe('# Before\n# After');
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+        expect(redo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe('# Before\n# After');
+      }
+    });
+  it('removes an editable blank beside a divider and retains semantic selection in one history event', () => {
+    const doc = '# Before\n\n***\n# After';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: doc.indexOf('***') - 1 } });
+    expect(press(view, 'Delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('# Before\n***\n# After');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('***');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('retains rendered divider paint during native range promotion and reversal', () => {
+    const doc = '# Before\n***\n# After';
+    const view = mount(doc);
+    const at = doc.indexOf('***');
+    view.dispatch({ selection: { anchor: 2 } });
+    expect(view.contentDOM.querySelector('.cm-hr-line')).not.toBeNull();
+    view.dispatch({ selection: { anchor: 2, head: at + 1 }, userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.contentDOM.querySelector('.cm-hr-line')).not.toBeNull();
+    view.dispatch({ selection: { anchor: 2, head: doc.length - 1 }, userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    view.dispatch({ selection: { anchor: 2, head: 4 }, userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.from).toBe(2);
+    expect(view.state.selection.main.to).toBe(4);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('inserts a fresh writing line after a single selected divider', () => {
+    const doc = '# Before\n***\n# After';
+    const view = mount(doc);
+    const at = doc.indexOf('***');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    expect(press(view, 'Enter')).toBe(true);
+    expect(view.state.doc.toString()).toBe('# Before\n***\n\n# After');
+    expect(view.state.selection.main.head).toBe(at + 4);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
   const blankBoundaryBlocks = [
     ['Note', '![[Other Note]]', 'Embed'],
     ['Image embed', '![[image.png]]', 'Embed'],
@@ -2359,6 +2428,40 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(view.state.doc.toString()).toBe(source);
   });
 
+  it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])(
+    'skips a rendered divider without changing source or history (%s)', key => {
+      const doc = '# Before\n---\n# After';
+      const view = mount(doc);
+      const forward = key === 'ArrowRight' || key === 'ArrowDown';
+      const vertical = key === 'ArrowDown' || key === 'ArrowUp';
+      const after = doc.indexOf('# After');
+      const start = vertical ? (forward ? 2 : after + 2) : (forward ? 8 : after);
+      const target = vertical ? (forward ? after + 2 : 2) : (forward ? after : 8);
+      if (vertical) {
+        vi.spyOn(view, 'coordsAtPos').mockReturnValue(null);
+        vi.spyOn(view, 'moveVertically').mockReturnValue(EditorSelection.cursor(target));
+      }
+      view.dispatch({ selection: { anchor: start } });
+      expect(press(view, key)).toBe(true);
+      expect(view.state.selection.main.head).toBe(target);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(undoDepth(view.state)).toBe(0);
+    });
+  it('retains ordinary source editing inside an engaged divider and does not treat Setext as a divider', () => {
+    const divider = mount('# Before\n***\n# After');
+    const pos = divider.state.doc.line(2).from + 1;
+    divider.dispatch({ selection: { anchor: pos } });
+    expect(press(divider, 'ArrowRight')).toBe(false);
+    expect(divider.state.selection.main.head).toBe(pos);
+    expect(inSemanticBlockMode(divider.state)).toBe(false);
+    const heading = mount('Title\n---\nAfter');
+    heading.dispatch({ selection: { anchor: 5 } });
+    expect(press(heading, 'ArrowRight')).toBe(false);
+    expect(inSemanticBlockMode(heading.state)).toBe(false);
+    expect(heading.state.doc.toString()).toBe('Title\n---\nAfter');
+  });
   const fence = '```js\nfirst\n\nlast\n```';
   it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('skips an entire fence from outside with %s, including blank code lines', key => {
     for (const middle of [fence, '![[Missing]]\n' + fence + '\n~~~\nother code\n~~~\n![[Missing]]']) {

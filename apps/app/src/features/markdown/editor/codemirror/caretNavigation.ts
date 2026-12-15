@@ -3,10 +3,11 @@ import { enclosingFold } from './fold/foldSemantics';
 import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
-import { blockIndexAt, semanticBlocks, isStructuralSeparatorAt } from './blockOwnership/sourceBlockPartition';
+import { blockIndexAt, semanticBlocks, isStructuralSeparatorAt, sourceScopeAt } from './blockOwnership/sourceBlockPartition';
 import { isStandaloneEmbed } from './blockOwnership/standaloneMediaSource';
 import { embedObjectSelectionField } from './embed/embedObjectSelection';
 import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
+import { isRenderedDivider } from './hr/horizontalRuleDecoration';
 
 import { atVisualLineEdge, captureCaretHandoff, landCaretHandoff, type CaretDirection, type CaretHandoff } from './caretHandoff';
 export type { CaretDirection } from './caretHandoff';
@@ -39,6 +40,15 @@ export const fencedCodeCaretNavigation = caretBlockNavigation.of((view, line, _d
   const target = blocks[blockIndexAt(blocks, line.from)];
   if (target?.kind !== 'FencedCode') return null;
   return origin >= target.from && origin <= target.to ? null : { kind: 'skip' };
+});
+
+/** Skip a rendered divider, not the raw line currently being edited.
+ * The canonical scope also distinguishes nested independent rules from
+ * a list marker's own line and from genuine Setext headings. */
+export const dividerCaretNavigation = caretBlockNavigation.of((view, line) => {
+  const block = sourceScopeAt(view.state, line.from)?.range;
+  return block && block.from === line.from && block.to === line.to &&
+    isRenderedDivider(view.state, block.kind, block.from) ? { kind: 'skip' } : null;
 });
 
 function policyAt(view: EditorView, line: Line, direction: CaretDirection, origin: number): BlockNavigationPolicy | null {

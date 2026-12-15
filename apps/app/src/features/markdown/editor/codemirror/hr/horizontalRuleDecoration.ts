@@ -3,8 +3,9 @@ import type { EditorState, Extension } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type PluginValue, type ViewUpdate } from '@codemirror/view';
 
 import { DividerLabelWidget, type DividerKind } from './DividerLabelWidget';
-import { dividerLabelForNode } from '../../../../../core/vault/ingest/grammar/dividerLabelMatch';
+import { dividerLabelForNode, isDividerNode } from '../../../../../core/vault/ingest/grammar/dividerLabelMatch';
 import { isPhysicalLineEngaged } from '../highlight/liveMarkEngagement';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
  * Live Preview rendering for horizontal rules: native CommonMark `---`/
@@ -89,7 +90,14 @@ function extractLabel(state: EditorState, nodeName: string, from: number, to: nu
  * own multi-mark callers.
  */
 function isRuleEngaged(state: EditorState, ruleFrom: number): boolean {
-  return isPhysicalLineEngaged(state, [{ from: ruleFrom, to: ruleFrom }]);
+  return !inSemanticBlockMode(state) && isPhysicalLineEngaged(state, [{ from: ruleFrom, to: ruleFrom }]);
+}
+
+/** Shared rendered-divider admission for source-backed interactions.
+ * Canonical callers provide the actual parsed kind and source start;
+ * never classify a Setext marker or a raw spelling as a divider. */
+export function isRenderedDivider(state: EditorState, kind: string, from: number): boolean {
+  return isDividerNode(kind) && !isRuleEngaged(state, from);
 }
 
 interface DecoItem {
@@ -111,7 +119,7 @@ function buildHorizontalRuleDecorations(view: EditorView): DecorationSet {
         if (!dividerKind && !lineDeco) {
           return;
         }
-        if (isRuleEngaged(view.state, node.from)) {
+        if (!isRenderedDivider(view.state, node.name, node.from)) {
           return;
         }
 
@@ -156,7 +164,8 @@ export function horizontalRuleDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
+        if (update.docChanged || update.viewportChanged || update.selectionSet ||
+            inSemanticBlockMode(update.startState) !== inSemanticBlockMode(update.state)) {
           this.decorations = buildHorizontalRuleDecorations(update.view);
         }
       }

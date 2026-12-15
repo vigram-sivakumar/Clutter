@@ -33,6 +33,8 @@ import { newMarkdownTableSource, tableSelectionTransition } from '../table-engin
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceScopeAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
+import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
+import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 
 /** Only a selectable root's content may enter/operate this mode. A
  * completion, overlay, embed object, table-arm or nested cell retains
@@ -77,14 +79,31 @@ function move(direction: -1 | 1, extend: boolean): Command {
 function enterText(view: Parameters<Command>[0]): boolean {
   const main = view.state.selection.main;
   const selected = selectedSemanticBlocks(view.state);
-  if (!view.state.readOnly && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
-    // Preserve the accepted embed Enter contract: always insert a fresh
-    // editable line below the final selected object, even at EOF.
+  const selectedDivider = selected?.length === 1 && isDividerNode(selected[0]!.kind);
+  if (!view.state.readOnly && selected?.length && (selectedDivider || selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image'))) {
+    // A single divider or all-media selection creates a fresh editable
+    // line below the final selected object, even at EOF.
     const end = selected[selected.length - 1]!.to;
     const plan = planEditableLineAtStructuralBoundary(view.state, end) ??
       { from: end, insert: '\n', anchor: end + 1 };
-    view.dispatch({ changes: { from: plan.from, insert: plan.insert }, selection: EditorSelection.cursor(plan.anchor),
+    const state = view.state;
+    const changes = state.changes({ from: plan.from, insert: plan.insert });
+    const selection = EditorSelection.single(plan.anchor);
+    const tr = state.update({ changes, selection,
       effects: setSemanticBlockMode.of(false), userEvent: 'input.semanticBlock.enter', scrollIntoView: true });
+    // The new divider lane must leave an actual writing destination,
+    // not a reserved separator or a changed divider identity.
+    if (selectedDivider) {
+      const divider = selected[0]!;
+      const retained = sourceScopeAt(tr.state, changes.mapPos(divider.from, 1))?.range;
+      const writing = sourceScopeAt(tr.state, plan.anchor)?.range;
+      if (!tr.newDoc.eq(changes.apply(state.doc)) || !tr.newSelection.eq(selection) ||
+          inSemanticBlockMode(tr.state) || retained?.kind !== divider.kind ||
+          retained.to !== changes.mapPos(divider.to, -1) ||
+          tr.state.sliceDoc(retained.from, retained.to) !== state.sliceDoc(divider.from, divider.to) ||
+          writing?.kind !== 'BlankLine' || isStructuralSeparatorAt(tr.state, plan.anchor)) return true;
+    }
+    view.dispatch(tr);
     return true;
   }
   const table = tableAtCaret(view.state, main.head);
@@ -230,7 +249,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       unit.from === line.from && unit.to === line.to);
     // Source separation, intentional text merge and atomic selection
     // are independent policies. A protected gap is never blindly erased.
-    if (!block || !isAtomicSourceBlockKind(block.kind)) {
+    if (!block || (!isAtomicSourceBlockKind(block.kind) && !isRenderedDivider(current, block.kind, block.from))) {
       const own = blocks?.find(unit => unit.kind !== 'BlankLine' &&
         main.head === (direction < 0 ? unit.from : unit.to));
       const units = blocks ?? [];
@@ -304,10 +323,11 @@ function explicitRangePromotion(state: EditorState, selection: EditorSelection):
     if (range.empty) return range;
     const touched = blocks.filter(block => block.from <= range.to && block.to >= range.from);
     // Fences remain native text while both endpoints stay inside the
-    // same fence. Crossing its edge or a concealed atom promotes a range.
+    // same fence. Crossing its edge or a concealed object/divider promotes a range.
     const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
       (range.from < block.from || range.to > block.to));
-    if (!crossesFence && !touched.some(block => renderedAtomic(state, block))) return range;
+    if (!crossesFence && !touched.some(block => renderedAtomic(state, block) ||
+      isRenderedDivider(state, block.kind, block.from))) return range;
     promotes = true;
     const first = touched[0]!, last = touched[touched.length - 1]!;
     const span = range.anchor <= range.head

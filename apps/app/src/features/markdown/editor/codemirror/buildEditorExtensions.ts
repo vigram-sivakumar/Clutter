@@ -16,7 +16,7 @@ import { taskOverduePresentationEnabled } from './task/taskOverduePresentation';
 import { structuralBlockNormalization } from './blockOwnership/structuralNormalization';
 import { fencedCodeFenceAutoClose } from './fencedCode/fencedCodeFenceAutoClose';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
-import { caretNavigation, fencedCodeCaretNavigation, mediaCaretNavigation } from './caretNavigation';
+import { caretNavigation, fencedCodeCaretNavigation, mediaCaretNavigation, dividerCaretNavigation } from './caretNavigation';
 import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/tableDeletionSelection';
 import { externalPasteNormalization } from './paste/externalPaste';
 import { pasteRouting } from './paste/pasteRouting';
@@ -112,6 +112,7 @@ function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOn
     caretNavigation,
     fencedCodeCaretNavigation,
     mediaCaretNavigation,
+    dividerCaretNavigation,
     markdownEnterKeymap(),
     markdownIndentKeymap(),
     orderedListStructuralNormalization(),
