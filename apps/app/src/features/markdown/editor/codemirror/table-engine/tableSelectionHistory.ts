@@ -120,12 +120,6 @@ export function restoredSelectionTransition(tr: Transaction): SelectionTransitio
   return result && semanticCreation ? { ...result, creation: 'semantic' } : result;
 }
 
-/** Legacy address query retained for existing non-root consumers.
- * Root semantic history no longer restores selection from this address. */
-export function semanticCreationSource(transition: SelectionTransition | undefined): number | undefined {
-  return transition?.creation === 'semantic' ? transition.after?.tableFrom : undefined;
-}
-
 export function restoredSelection(tr: Transaction): SelectionBookmark | null | undefined {
   return restoredSelectionTransition(tr)?.after;
 }
