@@ -215,7 +215,7 @@ export function planBoundaryBlankRemoval(
   const tr = state.update({
     changes: terminal.changes, selection,
     effects: selectTarget ? [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })] : [],
-    annotations: isolateHistory.of('full'), userEvent: selectTarget ? 'delete.semanticBlock.boundary' : 'delete', scrollIntoView: true,
+    annotations: isolateHistory.of('full'), userEvent: selectTarget ? 'delete.semanticBlock.boundary' : 'delete.boundary.blank', scrollIntoView: true,
   });
   // No normalizer may introduce additional changes in this particular edit.
   // Retain the ordinary path's explicit changed-document requirement.

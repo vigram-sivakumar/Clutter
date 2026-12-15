@@ -493,6 +493,22 @@ describe('editable quote separation through the real root keymap', () => {
     expect(show(view)).toBe(after);
   });
 
+  it('replays the explicit landing after removing an extra editable blank', () => {
+    const before = '> First\n\n|\n\n> Second';
+    const after = '> First|\n\n\n> Second';
+    const view = mount(before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe(after);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(after);
+    }
+  });
+
   it.each(['> |Another line', '>| Another line'])('uses marker-first Backspace and then an ordinary text join: %s', incoming => {
     const before = '> Test here\n' + incoming;
     const view = mount(before);
@@ -1413,12 +1429,21 @@ describe('quote indentation into an existing nested quote', () => {
     const after = parent + '\n    > First\n    Second|';
     const view = mount(before);
     view.focus();
+    const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
     expect(show(view)).toBe(after);
+    expect(undoDepth(view.state)).toBe(depth + 1);
     key(view, 'Tab', 9, true);
     expect(show(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(depth + 2);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(before);
   });
 
   it.each([0, 1])('moves a complete compact root quote below the reported numbered item from either line: %i', index => {
@@ -1427,12 +1452,21 @@ describe('quote indentation into an existing nested quote', () => {
     const after = parent + '\n' + lines.map(line => '    ' + line).join('\n');
     const view = mount(before);
     view.focus();
+    const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
     expect(show(view)).toBe(after);
+    expect(undoDepth(view.state)).toBe(depth + 1);
     key(view, 'Tab', 9, true);
     expect(show(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(depth + 2);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(before);
   });
 });
 

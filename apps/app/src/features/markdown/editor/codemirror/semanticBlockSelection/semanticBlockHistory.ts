@@ -68,9 +68,10 @@ export const semanticBlockHistory = [
       tr.isUserEvent('input.quote.continuation') &&
       tr.startState.selection.ranges.length === 1 && !tr.startState.selection.main.empty;
     const semanticDeletion = !!beforeProof && !after && tr.isUserEvent('delete.semanticBlock');
-    const boundaryMerge = !before && !after && tr.isUserEvent('delete.boundary.merge') &&
+    const boundaryDeletion = !before && !after &&
+      (tr.isUserEvent('delete.boundary.merge') || tr.isUserEvent('delete.boundary.blank')) &&
       tr.startState.selection.ranges.length === 1 && tr.startState.selection.main.empty;
-    const rootCaret = (semanticDeletion || selectedQuoteContinuation || boundaryMerge) &&
+    const rootCaret = (semanticDeletion || selectedQuoteContinuation || boundaryDeletion) &&
       tr.annotation(isolateHistory) === 'full' &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
       isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;

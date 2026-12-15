@@ -316,6 +316,9 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
       userEvent: userEvent + '.block', scrollIntoView: false })
     : state.update({ changes: changeSet,
       selection: direction === -1 ? undefined : state.selection.map(changeSet, 1),
+      // Explicit structural steps must undo independently, including
+      // immediately reversing Tab with Shift-Tab on the same source.
+      annotations: isolateHistory.of('full'),
       userEvent });
   if (!tr || !tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 5000) ||
       !sourceBoundaryRoles(tr.state) ||
@@ -323,7 +326,8 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
       !preservesAffectedSource(state, tr.state, tr.changes, changeSet, targets, direction)) return;
   const repair = semantic ? repairPlan : admittedIndentationStructuralRepair(state, changeSet, tr.changes);
   if (!repair || tr.annotation(Transaction.userEvent) !== (semantic ? userEvent + '.block' : userEvent) ||
-      tr.annotation(Transaction.addToHistory) === false) return;
+      tr.annotation(Transaction.addToHistory) === false ||
+      tr.annotation(isolateHistory) !== 'full') return;
   // Coalescence is a final source relationship, not evidence that a
   // separator happened to be removed. The exact repair above may be
   // empty. Preserve the complete-owner proof in both directions and
@@ -335,7 +339,7 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
     const mapped = selectionAfterIndentation(state, tr.state, tr.changes);
     if (!mapped || !mapped.eq(selection!) || !tr.newSelection.eq(mapped) ||
         !tr.newDoc.eq(preview!.doc) || !inSemanticBlockMode(tr.state) ||
-        tr.annotation(isolateHistory) !== 'full' || tr.scrollIntoView) return;
+        tr.scrollIntoView) return;
   } else {
     // Match the existing producer and structural-exit filter's
     // selection mapping, including its explicit forward-affinity
