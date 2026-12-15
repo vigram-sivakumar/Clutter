@@ -394,6 +394,55 @@ describe('editable quote structural boundaries', () => {
 });
 
 
+describe('quote writing-line separator lifecycle', () => {
+  function edit(source: string, lineNumber: number, insert: string) {
+    const old = parsed(source);
+    const line = old.doc.line(lineNumber);
+    const changes = old.changes({ from: line.from, to: line.to, insert });
+    const proposed = old.update({ changes, filter: false }).state;
+    const plan = planStructuralExitLineEdit(old, changes, proposed.doc);
+    const final = plan ? proposed.update({ changes: plan.change, filter: false }).state : proposed;
+    expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
+    return { final, plan };
+  }
+
+  it.each(['# Heading', '- Item', '2. Item', '- [ ] Task', '***', '~---~', '~~~\ncode\n~~~'])
+    ('does not accumulate a former separator on repeated fill/clear before %s', following => {
+      const original = '> Quote\n\n' + following;
+      for (let cycle = 0, source = original; cycle < 4; cycle++) {
+        const filled = edit(source, 2, 'Text');
+        expect(filled.final.doc.toString()).toBe('> Quote\n\nText\n' + following);
+        expect(structuralLines(filled.final)).toEqual([2]);
+        const cleared = edit(filled.final.doc.toString(), 3, '');
+        expect(cleared.plan).toBeTruthy();
+        expect(structuralLines(cleared.final)).toEqual([]);
+        source = cleared.final.doc.toString();
+        expect(source).toBe(original);
+      }
+    });
+
+  it.each(['# Heading', '2. Item', '***', '~---~'])
+    ('releases a former reserved member when an editable line becomes an interrupting block: %s', insert => {
+      const result = edit('> Quote\n \t\n\nText', 3, insert);
+      expect(result.plan).toBeTruthy();
+      expect(result.final.doc.toString()).toBe('> Quote\n' + insert + '\nText');
+      expect(structuralLines(result.final)).toEqual([]);
+    });
+
+  it('preserves additional editable whitespace and does not release a still-required separator', () => {
+    const result = edit('> Quote\n\nText\n \t\n# Heading', 3, '');
+    expect(result.final.doc.toString()).toBe('> Quote\n\n \t\n# Heading');
+    expect(structuralLines(result.final)).toEqual([]);
+    for (const following of ['Other text', '> Other quote', '---']) {
+      const source = '> Quote\n\nText\n\n' + following;
+      const result = edit(source, 3, '');
+      expect(result.plan).toBeNull();
+      expect(result.final.doc.toString()).toBe('> Quote\n\n\n\n' + following);
+      expect(structuralLines(result.final)).toEqual([2]);
+    }
+  });
+});
+
 describe('structural type transitions', () => {
   it.each([
     ['# Heading', 'Heading'],

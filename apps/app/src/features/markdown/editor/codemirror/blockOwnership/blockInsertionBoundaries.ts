@@ -181,10 +181,10 @@ export function planNewlyReservedCodeWritingLine(old: EditorState, changes: Chan
   return repair;
 }
 
-/** Preserve an already editable root line after a boundary owner (currently
- * a table with GFM lazy row continuation). Derive the repair from the OLD
- * source ownership, never the potentially absorbed new parse. Returned
- * coordinates address the proposed source. Null delegates to normal admission.
+/** Preserve an already editable root line after a boundary owner (table
+ * or quote). Use OLD ownership to identify eligible gaps; the proposed
+ * parse may establish that a former reservation is now obsolete.
+ * Returned coordinates address the proposed source. Null delegates.
  */
 export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSet, next: Text) {
   let edit: { from: number; to: number; fromB: number; toB: number } | undefined;
@@ -218,29 +218,54 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
 
-  // An explicit independent interrupting block needs no quote gap.
-  // A marked continuation may also intentionally extend the same quote.
-  // Use the actual proposed parse, not the first typed character.
-  if (fills && !reserved && isQuoteNodeName(owner.kind)) {
+  // A newly independent interrupting block needs no quote gap.
+  // Clearing prose can likewise expose an interrupting successor (or EOF).
+  // Identify a formerly reserved member using old source, then prove its
+  // release against the actual proposed partition, not a marker guess.
+  const quote = isQuoteNodeName(owner.kind);
+  if (quote && (fills || (clears && reserved))) {
     const proposed = state.update({ changes, filter: false }).state;
     if (ensureSyntaxTree(proposed, proposed.doc.length, 100)) {
       const from = changes.mapPos(owner.from, 1);
       const previousEnd = changes.mapPos(owner.to, -1);
-      const actual = sourceBoundaryRoles(proposed)?.raw;
-      const retained = actual?.find(unit => unit.kind === owner.kind && unit.from === from && unit.to === previousEnd);
-      const following = actual?.find(unit => unit.from === nextLine.from && unit.to >= nextLine.to && unit.kind !== 'BlankLine');
-      if (retained && following &&
-          proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to) &&
-          structuralSeparatorSide(retained.kind, following.kind,
-            proposed.sliceDoc(following.from, following.to)) === null) return null;
-      const continuation = actual?.find(unit =>
+      const actual = sourceBoundaryRoles(proposed);
+      const retained = actual?.raw.find(unit => unit.kind === owner.kind && unit.from === from && unit.to === previousEnd);
+      const following = actual?.raw.find(unit => unit.from === nextLine.from && unit.to >= nextLine.to && unit.kind !== 'BlankLine');
+      const unchangedOwner = proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to);
+      const independent = fills && retained && following && unchangedOwner &&
+        structuralSeparatorSide(retained.kind, following.kind, proposed.sliceDoc(following.from, following.to)) === null;
+
+      if (reserved && actual && retained && unchangedOwner && (clears || independent) &&
+          proposed.doc.lines === state.doc.lines) {
+        const obsolete = actual.raw.find(unit => unit.kind === 'BlankLine' &&
+          unit.from === changes.mapPos(reserved.from, 1) &&
+          unit.to === changes.mapPos(reserved.to, -1));
+        if (obsolete && !actual.structural.has(obsolete) && actual.terminal !== obsolete &&
+            proposed.sliceDoc(obsolete.from, obsolete.to) === state.sliceDoc(reserved.from, reserved.to)) {
+          const gap = planStructuralGapEdit([obsolete], new Set([obsolete]), null, obsolete.from, obsolete.to + 1);
+          const repair = proposed.changes(gap.changes);
+          const checked = proposed.update({ changes: repair, filter: false }).state;
+          if (ensureSyntaxTree(checked, checked.doc.length, 100)) {
+            const final = sourceBoundaryRoles(checked);
+            const kept = actual.raw.filter(unit => unit !== obsolete);
+            if (final && kept.length === final.raw.length) {
+              const { sameRoot } = retainedBoundaryReadback(proposed, checked, repair, actual, final);
+              if (kept.every((unit, i) => sameRoot(unit, final.raw[i])) &&
+                  preservesProtectedTextJoins(proposed, checked, repair)) return { owner, change: gap.changes[0]! };
+            }
+          }
+        }
+      }
+      if (independent) return null;
+      const continuation = actual?.raw.find(unit =>
         unit.kind === owner.kind && unit.from === from && unit.to >= nextLine.to);
-      if (!blanks.length && quotePrefixOf(nextLine.text).count > 0 &&
-          continuation && proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to)) return null;
+      if (fills && !blanks.length && quotePrefixOf(nextLine.text).count > 0 &&
+          continuation && unchangedOwner) return null;
     }
   }
 
-  const clearsLast = clears && reserved && /^[ \t\n]*$/.test(next.sliceString(nextLine.to));
+  // Tables retain their established terminal writing-line lifecycle.
+  const clearsLast = !quote && clears && reserved && /^[ \t\n]*$/.test(next.sliceString(nextLine.to));
   if ((fills && !reserved) || clearsLast) {
     // Existing editable lines carry their identity across the change.
     // On fill the gap becomes interior; clearing the final content

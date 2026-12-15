@@ -1008,6 +1008,42 @@ describe('ordinary quote EOF editing', () => {
   });
 });
 
+describe('interior quote writing-line editing', () => {
+  it.each(['# Heading', '- Item', '***', '~---~'])('does not grow a gap across repeated typing and Backspace before %s', following => {
+    const original = '> Quote\n|\n' + following;
+    const view = mount(original);
+    view.focus();
+    for (let cycle = 0; cycle < 4; cycle++) {
+      type(view, 'X');
+      expect(show(view)).toBe('> Quote\n\nX|\n' + following);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+      backspace(view);
+      expect(show(view)).toBe(original);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    }
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n\nX|\n' + following);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(original);
+  });
+
+  it('releases a reserved gap on filling an editable line with an interrupting heading', () => {
+    const original = '> Quote\n\n|\nText';
+    const view = mount(original);
+    view.focus();
+    const at = view.state.selection.main.head;
+    view.dispatch({ changes: { from: at, insert: '# Heading' },
+      selection: EditorSelection.cursor(at + '# Heading'.length), userEvent: 'input.type' });
+    expect(show(view)).toBe('> Quote\n# Heading|\nText');
+    expect(blocks(view)).toEqual(['Blockquote', 'ATXHeading1', 'Paragraph']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(original);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('> Quote\n# Heading|\nText');
+  });
+});
+
 describe('one structural line exit for Enter, Shift+Enter and Backspace', () => {
   it.each([
     ['EOF', '> First|', '> First\n|', 0],
