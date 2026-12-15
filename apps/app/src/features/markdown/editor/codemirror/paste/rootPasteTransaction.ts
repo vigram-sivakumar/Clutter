@@ -86,19 +86,18 @@ function emptyFormattedScope(state: EditorState, at: RootPastePlan['at']): Sourc
   return state.sliceDoc(cursor, unit.to).trim() ? null : scope;
 }
 
-/** Destination indentation is taken from the actual selected child,
- * not guessed from preceding text or the clipboard's provenance.
- * For now admit standalone list subtrees and single-line quote or
- * heading leaves. Other incoming roots can need different container
- * content columns; do not turn a literal code prefix into extra code.
- * Tabs are safe to carry only across a complete Markdown tab stop.
+/** Destination indentation is taken from the actual last selected
+ * sibling run, not guessed from preceding text or clipboard provenance.
+ * A root destination needs no adaptation, even if earlier independent
+ * selected occurrences belong to a list. For a nested destination retain
+ * the existing conservative incoming-kind and tab-stop admission.
  */
 export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'],
   selected: readonly SemanticBlockRange[], payload: EditorState,
   earlier: readonly { from: number; to: number; insert: string }[] = []) {
   const destination = sourceScopeAt(state, at.from);
   const parent = destination?.parent;
-  if (!destination || !parent || parent.range.kind !== 'ListItem' ||
+  if (!destination || (parent && parent.range.kind !== 'ListItem') ||
       destination.range.from !== at.from) return null;
   const before = sourceBlockScopes(state), incoming = sourceBlockScopes(payload);
   if (!before || !incoming?.length) return null;
@@ -119,16 +118,16 @@ export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'
   if (!lastRun.length || lastRun[0] !== destination || lastRun[lastRun.length - 1]!.range.to !== at.to ||
       lastRun.some(scope => scope.parent !== parent) ||
       selected.some(unit => !before.some(scope => scope.range === unit))) return null;
-  const prefix = /^[ \t]*/.exec(state.doc.lineAt(at.from).text)![0];
-  if (!/^ +$/.test(prefix)) return null;
-  if (incoming.some(scope => !scope.parent && !(scope.range.kind === 'ListItem' ||
+  const prefix = parent ? /^[ \t]*/.exec(state.doc.lineAt(at.from).text)![0] : '';
+  if (parent && !/^ +$/.test(prefix)) return null;
+  if (parent && incoming.some(scope => !scope.parent && !(scope.range.kind === 'ListItem' ||
       ((scope.range.kind === 'Blockquote' || isHeadingNode(scope.range.kind)) &&
        payload.doc.lineAt(scope.range.from).number === payload.doc.lineAt(scope.range.to).number)))) return null;
 
   const prefixes = [];
   for (let n = 1; n <= payload.doc.lines; n++) {
     const line = payload.doc.line(n);
-    if (!line.length) continue;
+    if (!prefix || !line.length) continue;
     if (prefix.length % MARKDOWN_INDENT_COLUMNS !== 0 && /^[ \t]*\t/.test(line.text)) return null;
     prefixes.push({ from: line.from, insert: prefix });
   }
@@ -148,27 +147,38 @@ export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'
   if (!proof || !actual) return null;
   const removed = new Set<SourceBlockScope>();
   const ancestorStarts = new Set<number>();
+  const shortenedAncestors = new Map<number, number>();
   for (const scope of before) {
     if (members.has(scope.range)) {
       removed.add(scope);
-      for (let ancestor = scope.parent; ancestor; ancestor = ancestor.parent) ancestorStarts.add(ancestor.range.from);
+      for (let ancestor = scope.parent; ancestor; ancestor = ancestor.parent) {
+        ancestorStarts.add(ancestor.range.from);
+        // A complete earlier deletion consumes its following newline.
+        // An ancestor ending there instead ends at the preceding
+        // physical newline, just as in bounded sequence admission.
+        const deletion = earlier.find(change => change.to === ancestor!.range.to + 1 &&
+          change.from <= scope.range.from && scope.range.to <= change.to - 1);
+        if (deletion) shortenedAncestors.set(ancestor.range.from, deletion.from);
+      }
     } else if (scope.parent && removed.has(scope.parent)) removed.add(scope);
   }
   const oldStart = (scope: SourceBlockScope) => digits.mapPos(
     raw.mapPos(scope.range.from, ancestorStarts.has(scope.range.from) ? -1 : 1), -1);
-  const expected = before.filter(scope => !removed.has(scope)).map(scope => ({
-    from: oldStart(scope),
-    to: mapping.mapPos(scope.range.to, ancestorStarts.has(scope.range.from) || scope.range.from === scope.range.to ? 1 : -1),
-    kind: scope.range.kind,
-    parentFrom: scope.parent ? oldStart(scope.parent) : null,
-  }));
+  const expected = before.filter(scope => !removed.has(scope)).map(scope => {
+    const shortenedAt = shortenedAncestors.get(scope.range.from);
+    const to = shortenedAt === undefined
+      ? mapping.mapPos(scope.range.to, ancestorStarts.has(scope.range.from) || scope.range.from === scope.range.to ? 1 : -1)
+      : digits.mapPos(raw.mapPos(shortenedAt, -1) - 1, 1);
+    return { from: oldStart(scope), to, kind: scope.range.kind,
+      parentFrom: scope.parent ? oldStart(scope.parent) : null };
+  });
   const insertionStart = raw.mapPos(at.from, -1);
   const insertedAt = (pos: number, assoc: -1 | 1) =>
     digits.mapPos(insertionStart + adapted.mapPos(pos, assoc), assoc);
   for (const scope of incoming) expected.push({
     from: insertedAt(scope.range.from, -1), to: insertedAt(scope.range.to, 1),
     kind: scope.range.kind,
-    parentFrom: scope.parent ? insertedAt(scope.parent.range.from, -1) : oldStart(parent),
+    parentFrom: scope.parent ? insertedAt(scope.parent.range.from, -1) : parent ? oldStart(parent) : null,
   });
   expected.sort((a, b) => a.from - b.from);
   if (expected.length !== actual.length || actual.some((scope, i) => {
@@ -428,9 +438,9 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan, wholeFold
   }
   const rootUnits = semantic ? sourceBoundaryRoles(state)?.selectable : undefined;
   const nested = semantic && selected?.some(unit => !rootUnits?.includes(unit));
-  // A child selection needs the same destination proof as an empty
-  // child. The root destination with earlier nested removals remains
-  // unsupported until mixed-depth boundary admission is proved.
+  // Any selected child requires the same full hierarchy proof,
+  // including when the final independent destination is at the root.
+  // The actual last sibling run decides the inherited indentation.
   const payload = nested && !plan.insertedMedia?.size
     ? createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert: body })) : null;
   const nestedSource = payload && selected ? planNestedPasteSource(state, at, selected, payload, earlier) : null;

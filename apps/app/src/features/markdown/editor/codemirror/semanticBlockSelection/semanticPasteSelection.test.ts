@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
@@ -103,6 +103,26 @@ describe('hierarchical paste provenance (before live selection activation)', () 
     const selection = pastedBlockSelection(tr, 'hierarchical');
     expect(selection && tr.state.sliceDoc(selection.main.from, selection.main.to)).toBe('    - First\n        - Grandchild');
   });
+  it('admits an earlier last-child deletion and later root replacement without widening the ancestor', () => {
+    const doc = '- Parent\n    - Old\n# Keep\n# Last\n# Outside';
+    let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), semanticBlockMode,
+      EditorState.allowMultipleSelections.of(true)] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    const child = semanticBlockSpan(state, state.doc.line(2).from, state.doc.line(2).from, 'hierarchical')!;
+    const last = semanticBlockSpan(state, state.doc.line(4).from, state.doc.line(4).from, 'hierarchical')!;
+    state = state.update({ selection: EditorSelection.create([child.main, last.main], 0) }).state;
+    const changes = [{ from: child.main.from, to: child.main.to + 1, insert: '' },
+      { from: last.main.from, to: last.main.to, insert: '# New' }];
+    const tr = state.update({ changes, userEvent: 'input.paste' });
+    expect(tr.newDoc.toString()).toBe('- Parent\n# Keep\n# New\n# Outside');
+    expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(true);
+    const selection = pastedBlockSelection(tr, 'hierarchical');
+    expect(selection && tr.state.sliceDoc(selection.main.from, selection.main.to)).toBe('# New');
+    const hostile = state.update({ changes: [{ from: 2, to: 8, insert: 'Other' }, ...changes],
+      userEvent: 'input.paste' });
+    expect(preservesUnselectedBlocks(hostile, 'hierarchical')).toBe(false);
+  });
+
   it('refuses a child replacement that reparents an unselected sibling', () => {
     const { tr } = replaceChild('- Parent\n    - Old\n    - Sibling\n- Outside', '- First');
     expect(preservesUnselectedBlocks(tr, 'hierarchical')).toBe(false);

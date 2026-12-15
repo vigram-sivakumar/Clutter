@@ -71,12 +71,26 @@ function preservesUnselectedHierarchy(tr: Transaction, selected: readonly Semant
   if (selected.some(unit => !removed.has(unit.from))) return false;
   const byStart = new Map(after.map(scope => [scope.range.from, scope]));
   const start = (unit: SemanticBlockRange) => tr.changes.mapPos(unit.from, ancestors.has(unit.from) ? -1 : 1);
+  // The earlier-run planner removes its following newline. Prove the
+  // actual deletion (not merely a mapped coincidentally shorter owner)
+  // before accounting for the affected ancestor's preceding boundary.
+  const earlier = tr.startState.selection.ranges.slice(0, -1);
+  const shortened = new Map<number, number>();
+  tr.changes.iterChanges((fromA, toA, fromB, toB) => {
+    if (fromB !== toB || !earlier.some(range => range.from === fromA && range.to + 1 === toA) ||
+        tr.startState.sliceDoc(toA - 1, toA) !== '\n') return;
+    for (const scope of before) {
+      if (ancestors.has(scope.range.from) && scope.range.to + 1 === toA &&
+          scope.range.from < fromA) shortened.set(scope.range.from, fromB - 1);
+    }
+  });
   return before.every(scope => {
     const unit = scope.range;
     if (removed.has(unit.from)) return true;
     const ancestor = ancestors.has(unit.from);
     const candidate = byStart.get(start(unit));
-    const end = tr.changes.mapPos(unit.to, ancestor || unit.from === unit.to ? 1 : -1);
+    const end = shortened.get(unit.from) ??
+      tr.changes.mapPos(unit.to, ancestor || unit.from === unit.to ? 1 : -1);
     if (!candidate || candidate.range.kind !== unit.kind || candidate.range.to !== end ||
         (candidate.parent?.range.from ?? null) !== (scope.parent ? start(scope.parent.range) : null)) return false;
     if (!ancestor) return matchesBlockIdentity(tr.startState, unit, tr.state, candidate.range);

@@ -249,6 +249,26 @@ describe('nested replacement source plan before live hierarchy activation', () =
     expect(candidate?.expectedDoc.toString()).toBe('- Parent\n    - Keep\n    - New\n    - Outside');
     expect(planNestedPasteSource(state, last.main, members, payload)).toBeNull();
   });
+  it('uses the final root destination without carrying an earlier child indentation', () => {
+    const doc = '- Parent\n    - Old\n# Keep\n# Last\n# Outside';
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), EditorState.allowMultipleSelections.of(true)] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    const child = semanticBlockSpan(state, state.doc.line(2).from, state.doc.line(2).from, 'hierarchical')!;
+    const last = semanticBlockSpan(state, state.doc.line(4).from, state.doc.line(4).from, 'hierarchical')!;
+    const selection = EditorSelection.create([child.main, last.main], 0);
+    const members = selectedSemanticBlocks(state, selection, 'hierarchical')!;
+    const earlier = planLogicalBlockSequence(state, [], [members[0]!])?.change;
+    expect(earlier).not.toBeNull();
+    const insert = '# New';
+    const payload = createMarkdownProofState(state, state.changes({ from: 0, to: state.doc.length, insert }))!;
+    const candidate = planNestedPasteSource(state, last.main, members, payload, [earlier!]);
+    expect(candidate?.expectedDoc.toString()).toBe('- Parent\n# Keep\n# New\n# Outside');
+    expect(candidate?.insert).toBe(insert);
+    expect(candidate && candidate.expectedDoc.sliceString(candidate.selection.main.from, candidate.selection.main.to)).toBe(insert);
+    // A removed descendant cannot be omitted from the same atomic plan.
+    expect(planNestedPasteSource(state, last.main, members, payload)).toBeNull();
+  });
+
   it('refuses unsupported incoming root code and an ambiguous mixed parent destination', () => {
     expect(plan('- Parent\n    - Old\n- Outside', '- New\n\n# Heading\n\n    literal', 2)).toBeNull();
     expect(plan('- Parent\n    - Old\n- Outside', '- New', 2, 3)).toBeNull();
