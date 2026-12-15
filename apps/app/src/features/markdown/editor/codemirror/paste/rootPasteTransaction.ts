@@ -12,6 +12,7 @@ import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { preservesUnselectedBlocks } from '../semanticBlockSelection/semanticBlockOperations';
+import { pastedBlockSelection } from '../semanticBlockSelection/semanticPasteSelection';
 import { intersectsSemanticFold, selectedSemanticBlocks, selectionForBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { findEnclosingTable } from '../table/tableGeometry';
 import { isBlockMarkdown, normalizeExternalPaste } from './clipboardMarkdown';
@@ -331,7 +332,7 @@ export function planTextStructuralPaste(state: EditorState, at: RootPastePlan['a
  * sensitive earlier run not admitted by the local planner is refused.
  * Root projection only until the live hierarchical consumers migrate.
  */
-function earlierSemanticPasteRemovals(state: EditorState, selected: readonly SemanticBlockRange[]) {
+function earlierSemanticPasteRemovals(state: EditorState, selected: readonly SemanticBlockRange[], wholeFolds = false) {
   const edits: { from: number; to: number; insert: string }[] = [];
   const last = state.selection.ranges[state.selection.ranges.length - 1]!;
   for (const range of state.selection.ranges.slice(0, -1)) {
@@ -340,21 +341,21 @@ function earlierSemanticPasteRemovals(state: EditorState, selected: readonly Sem
     const change = removal?.change;
     if (!change || change.from !== range.from || change.to !== range.to + 1 ||
         change.to > last.from || change.insert !== '' ||
-        intersectsSemanticFold(state, change.from, change.to)) return null;
+        (!wholeFolds && intersectsSemanticFold(state, change.from, change.to))) return null;
     edits.push(change);
   }
   return edits;
 }
 
-/** Verify the final disjoint replacement against the complete expected
+/** Verify the final whole-source replacement against the complete expected
  * root occurrence sequence. Earlier selected runs contribute nothing;
  * the last contributes exactly one parsed payload, in document order.
  * Retained source/coordinates are independently checked by the existing
  * preservesUnselectedBlocks guard. A required terminal writing line
  * may be added by its normal owner, but is never part of selection.
  */
-function provesDisjointSemanticPaste(tr: Transaction, selected: readonly SemanticBlockRange[],
-  insert: string): boolean {
+function provesRootSemanticPaste(tr: Transaction, selected: readonly SemanticBlockRange[],
+  insert: string, wholeFolds = false): boolean {
   const state = tr.startState;
   const before = sourceBoundaryRoles(state)?.editable;
   const after = sourceBoundaryRoles(tr.state);
@@ -374,17 +375,30 @@ function provesDisjointSemanticPaste(tr: Transaction, selected: readonly Semanti
   if (!expected.every((entry, index) => matchesBlockIdentity(entry.source, entry.unit, tr.state, actual[index]!))) return false;
   const inserted = expected.flatMap((entry, index) =>
     entry.inserted && actual[index] !== after.terminal ? [actual[index]!] : []);
-  const selection = selectedSemanticBlocks(tr.state);
-  return !!inserted.length && inSemanticBlockMode(tr.state) && selection?.length === inserted.length &&
-    selection.every((unit, index) => unit === inserted[index]);
+  // Until live whole-fold admission is enabled, the explicit candidate
+  // uses the same final pasted-member proof without publishing semantic
+  // mode. Live callers must still admit exactly that native selection.
+  const expectedSelection = wholeFolds ? pastedBlockSelection(tr, 'root', true) : tr.newSelection;
+  if (!expectedSelection || !inserted.length) return false;
+  const selection = selectedSemanticBlocks(tr.state, expectedSelection);
+  if (!selection || selection.length !== inserted.length ||
+      !selection.every((unit, index) => unit === inserted[index])) return false;
+  return wholeFolds && !inSemanticBlockMode(state)
+    ? !inSemanticBlockMode(tr.state)
+    : inSemanticBlockMode(tr.state) && tr.newSelection.eq(expectedSelection);
 }
 
 /** Custom clipboard producers use the existing filtered root transaction.
  * Native clipboard text stays with CM6. Never dispatch a scratch state. */
-export function planRootPaste(state: EditorState, plan: RootPastePlan): Transaction | null {
+export function planRootPaste(state: EditorState, plan: RootPastePlan, wholeFolds = false): Transaction | null {
   const { insert } = plan;
   let { at } = plan;
-  const semantic = inSemanticBlockMode(state);
+  // Explicit preparation only: never infer whole-fold intent from an
+  // ordinary native selection in the live clipboard route. This shares
+  // the root writer and final filtered transaction, not a second writer.
+  if (wholeFolds && (plan.insertedMedia?.size ||
+      !state.selection.ranges.some(range => intersectsSemanticFold(state, range.from, range.to)))) return null;
+  const semantic = inSemanticBlockMode(state) || wholeFolds;
   const multiple = state.selection.ranges.length > 1;
   if (!insert || state.readOnly || (multiple && (!semantic || plan.insertedMedia?.size)) ||
       at.from < 0 || at.to > state.doc.length || at.to < at.from) return null;
@@ -392,13 +406,13 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
     const replacement = planTextStructuralPaste(state, at, insert);
     if (replacement !== undefined) return replacement;
   }
-  const selected = semantic ? selectedSemanticBlocks(state) : null;
+  const selected = semantic ? selectedSemanticBlocks(state, state.selection, 'root', wholeFolds) : null;
   if (semantic && (!selected?.length || at.from !== state.selection.main.from ||
       at.to !== state.selection.main.to)) return null;
-  const earlier = multiple ? earlierSemanticPasteRemovals(state, selected!) : [];
+  const earlier = multiple ? earlierSemanticPasteRemovals(state, selected!, wholeFolds) : [];
   if (!earlier) return null;
   if (multiple) at = state.selection.ranges[state.selection.ranges.length - 1]!;
-  if (semantic && intersectsSemanticFold(state, at.from, at.to)) return null;
+  if (semantic && !wholeFolds && intersectsSemanticFold(state, at.from, at.to)) return null;
   // A whole table block is a document replacement, not a cell target.
   // Preserve the legacy root-table fallback only for non-semantic input.
   const inTable = !semantic && findEnclosingTable(state, at.from) !== null;
@@ -441,10 +455,10 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
   if (!tr.docChanged || !tr.isUserEvent('input.paste') ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.annotation(isolateHistory) !== 'full' ||
-      (semantic && !preservesUnselectedBlocks(tr)) ||
+      (semantic && !preservesUnselectedBlocks(tr, 'root', wholeFolds)) ||
       (nestedSource && (!tr.newDoc.eq(nestedSource.expectedDoc) ||
         !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(nestedSource.selection))) ||
-      (!nestedSource && multiple && !provesDisjointSemanticPaste(tr, selected!, insert))) return null;
+      (!nestedSource && (multiple || wholeFolds) && !provesRootSemanticPaste(tr, selected!, insert, wholeFolds))) return null;
   return tr;
 }
 

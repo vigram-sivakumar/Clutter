@@ -10,7 +10,9 @@ import { pasteRouting } from './pasteRouting';
 import { externalPasteNormalization } from './externalPaste';
 import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
 import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
-import { ensureSyntaxTree } from '@codemirror/language';
+import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
+import { getFoldRange } from '../fold/foldSemantics';
+import { pastedBlockSelection } from '../semanticBlockSelection/semanticPasteSelection';
 import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 
@@ -250,5 +252,68 @@ describe('nested replacement source plan before live hierarchy activation', () =
   it('refuses unsupported incoming root code and an ambiguous mixed parent destination', () => {
     expect(plan('- Parent\n    - Old\n- Outside', '- New\n\n# Heading\n\n    literal', 2)).toBeNull();
     expect(plan('- Parent\n    - Old\n- Outside', '- New', 2, 3)).toBeNull();
+  });
+});
+
+
+describe('whole-fold root paste candidate through the existing writer', () => {
+  function folded(doc: string, lines: readonly number[], targets: readonly number[]) {
+    let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), history(), codeFolding(),
+      EditorState.allowMultipleSelections.of(true), orderedListStructuralNormalization(), structuralBlockNormalization()] });
+    expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+    for (const line of lines) {
+      const fold = getFoldRange(state, state.doc.line(line));
+      expect(fold).not.toBeNull();
+      state = state.update({ effects: foldEffect.of(fold!) }).state;
+    }
+    const ranges = targets.map(n => {
+      const from = state.doc.line(n).from;
+      const selection = semanticBlockSpan(state, from, from, 'root', true);
+      expect(selection).not.toBeNull();
+      return selection!.main;
+    });
+    return state.update({ selection: EditorSelection.create(ranges, 0) }).state;
+  }
+
+  it('replaces one complete folded section with source and leaves unrelated collapse intact', () => {
+    const doc = '# Keep\nHidden\n# Old\nBody\n# Next\nVisible';
+    const old = folded(doc, [1, 3], [3]);
+    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false }, true);
+    expect(tr?.newDoc.toString()).toBe('# Keep\nHidden\n# New\nText\n# Next\nVisible');
+    expect(foldedRanges(tr!.state).size).toBe(1);
+    const inserted = pastedBlockSelection(tr!, 'root', true);
+    expect(inserted && tr!.state.sliceDoc(inserted.main.from, inserted.main.to)).toBe('# New\nText');
+    expect(undoDepth(tr!.state)).toBe(1);
+    const view = new EditorView({ parent: document.body, state: old });
+    views.push(view);
+    view.dispatch(tr!);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(tr!.newDoc.toString());
+  });
+
+  it('inserts once at the last selected folded run, not the main range', () => {
+    const old = folded('# A\nA body\n# Keep\nKeep body\n# B\nB body\n# Next', [1, 3, 5], [1, 5]);
+    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false }, true);
+    expect(tr?.newDoc.toString()).toBe('# Keep\nKeep body\n# New\nText\n# Next');
+    expect(foldedRanges(tr!.state).size).toBe(1);
+    const inserted = pastedBlockSelection(tr!, 'root', true);
+    expect(inserted && tr!.state.sliceDoc(inserted.main.from, inserted.main.to)).toBe('# New\nText');
+    expect(undoDepth(tr!.state)).toBe(1);
+  });
+
+  it('refuses partial or hostile replacement, including an unrelated fold cleared by a filter', () => {
+    const doc = '# Keep\nHidden\n# Old\nBody\n# Next\nVisible';
+    const old = folded(doc, [1, 3], [3]);
+    const partial = old.update({ selection: EditorSelection.single(old.doc.line(3).from, old.doc.line(3).to) }).state;
+    expect(planRootPaste(partial, { at: partial.selection.main, insert: '# New', block: false }, true)).toBeNull();
+    const keep = getFoldRange(old, old.doc.line(1))!;
+    const hostile = old.update({ effects: StateEffect.appendConfig.of(EditorState.transactionFilter.of(tr =>
+      tr.isUserEvent('input.paste') ? [tr, { effects: unfoldEffect.of(keep), sequential: true }] : tr)) }).state;
+    expect(planRootPaste(hostile, { at: hostile.selection.main, insert: '# New\nText', block: false }, true)).toBeNull();
+    expect(hostile.doc.toString()).toBe(doc);
+    expect(foldedRanges(hostile).size).toBe(2);
+    expect(undoDepth(hostile)).toBe(0);
   });
 });
