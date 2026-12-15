@@ -17,7 +17,7 @@ import { createMarkdownProofState, reviseMarkdownProofState } from '../markdownL
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { isStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
+import { blockDefinition, isStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
 import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
@@ -165,7 +165,12 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     const semantic = inSemanticBlockMode(state);
     const selected = semantic ? selectedSemanticBlocks(state, state.selection, 'hierarchical', false) : null;
     if (semantic) {
-      if (!selected?.length || selected.some(unit => !INDENT_SEMANTIC_KINDS.includes(unit.kind))) return true;
+      // Whole selected roots use the same direct-line capability as
+      // caret editing. Fence bodies are independently editable, but a
+      // whole selected fence (or folded section) is not a line target.
+      if (!selected?.length || selected.some(unit =>
+          blockDefinition(unit.kind)?.directIndent !== 'line' ||
+          intersectsSemanticFold(state, unit.from, unit.to))) return true;
       // Compare the independently selected root types, not descendants.
       // List families and task identity use the existing marker classifier.
       const types = new Set(selected.map(unit => {
@@ -285,8 +290,6 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     return true;
   };
 }
-
-const INDENT_SEMANTIC_KINDS = ['Paragraph', 'ListItem', 'Blockquote'];
 
 /** Both explicit directions commit through the same final source proof.
  * Native Enter/Backspace and paste keep their existing admission owners. */

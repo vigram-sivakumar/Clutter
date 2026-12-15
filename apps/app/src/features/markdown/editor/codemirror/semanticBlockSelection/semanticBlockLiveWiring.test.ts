@@ -4297,6 +4297,67 @@ describe('semantic inline command ownership', () => {
     expect(view.state.selection.eq(after)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
+  it.each([
+    ['    literal', '        literal', 'CodeBlock'],
+    ['    First\n    Second', '        First\n        Second', 'CodeBlock'],
+  ] as const)('uses shared literal indentation for a selected code block: %s', (doc, after, kind) => {
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const before = view.state.selection;
+    expect(markdownIndentMore(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(after);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    const selected = view.state.selection;
+    expect(undo(view)).toBe(true);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
+  });
+
+  it.each([
+    ['    literal', 'literal', ['Paragraph']],
+    ['    # Title', '# Title', ['ATXHeading1']],
+    ['    First\n    Second', 'First\nSecond', ['Paragraph', 'Paragraph']],
+  ] as const)('dedents selected literal code into exact resulting source members: %s', (doc, after, kinds) => {
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const before = view.state.selection;
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(after);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(kinds);
+    const selected = view.state.selection;
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(after);
+    expect(view.state.selection.eq(selected)).toBe(true);
+  });
+
+  it('uses the ordinary editable blank capability in semantic selection', () => {
+    const view = mount('First\n\nSecond');
+    const blank = view.state.doc.line(2);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, blank.from, blank.to))).toBe(true);
+    expect(markdownIndentMore(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\n    \nSecond');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\n\nSecond');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+    expect(undoDepth(view.state)).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\n    \nSecond');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\n\nSecond');
+  });
+
   it('does not publish a semantic indent when an additional filter rewrites selected source', () => {
     const view = mount('  First');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);

@@ -24,18 +24,9 @@ export const MAX_INDENT_COLUMNS = 5 * INDENT_STEP_SPACES;
  */
 export const INDENT_UNIT_STRING = ' '.repeat(INDENT_STEP_SPACES);
 
-/**
- * What `markdownIndentKeymap.ts` needs to know about one physical
- * document line before deciding whether/how Tab or Shift-Tab should
- * change it. Deliberately narrow — only the two kinds this milestone
- * actually implements (`paragraph`, `list`) carry a payload; every other
- * kind (`heading`, `code`, `unhandled` — which covers blockquote, tables,
- * thematic breaks, HTML blocks, and blank lines) is a plain marker with
- * no fields, since `markdownIndentKeymap.ts` treats all of them
- * identically (this milestone does not touch them — see that file's own
- * doc comment for why "not handled" means "fall through to whatever
- * already handles Tab," not "silently no-op").
- */
+/** Physical-line grammar context. This is a source fact, not an
+ * indentation permission: direct capabilities, whole-owner scope and
+ * final admission belong to markdownIndentAdmission and the keymap. */
 export type LineIndentContext =
   | { readonly kind: 'paragraph' }
   | { readonly kind: 'list'; readonly markerFrom: number }
@@ -56,42 +47,11 @@ export function isIndentedPastColumn(line: Line, ownerColumn: number): boolean {
   return leadingIndentColumns(line.text) > ownerColumn;
 }
 
-/**
- * Resolves what `line` structurally *is*, for indentation purposes, from
- * the current syntax tree alone — never from how the line's own
- * whitespace got there. Probes at the line's first non-whitespace
- * character (the same probe position `blockquoteLineDecoration.ts`/the
- * deleted `listLineDecoration.ts` already used for the identical
- * "which construct owns this physical line" question), so a blank line
- * (`line.text.trim() === ''`) has nothing to probe and is always
- * `unhandled`.
- *
- * `list` is only returned when *this exact physical line* carries the
- * `ListItem`'s own `ListMark` (i.e. `state.doc.lineAt(marker.from).from
- * === line.from`) — a continuation line of a multi-line item (a second
- * paragraph, a nested block, a lazy-continuation row with no marker of
- * its own) resolves to whatever *that line's own* content is instead
- * (its own `Paragraph`, `code`, etc., or `unhandled` if none applies),
- * never to `list`. This keeps the milestone scoped to single-line list
- * items, matching "start with plain bullet lists" — multi-paragraph
- * items are a later phase's question, not silently guessed at here.
- * An `EmojiListMark`-led item resolves to `list` exactly like a
- * `ListMark`-led one (`listItemMarker`, shared with the marker and
- * hanging-indent code); a task's checkbox is a second, later child, not
- * the marker itself, so it never changes the answer.
- *
- * A `FencedCode`/`CodeBlock` ancestor is checked *before* `ListItem`/
- * `Blockquote`, so a fence's own content line inside a list item resolves
- * to `code`, not `list` — per this milestone's design, code content
- * always gets ordinary indentation regardless of its enclosing structure.
- *
- * `Blockquote` resolves to `unhandled`, deliberately — blockquote Tab is
- * an explicitly out-of-scope, separately-designed later milestone (it
- * needs to insert a literal `>`, not adjust whitespace, per the earlier
- * design pass); treating it as `unhandled` here means Tab on a
- * blockquote line falls through to whatever already handles Tab, exactly
- * preserving today's behavior rather than silently changing it.
- */
+/** Resolve the physical line's parsed context. A list context requires
+ * the actual marker on this line; continuation prose is not a list
+ * marker. Code is checked first. Quote and blank contexts carry no
+ * marker payload: their independent source owner or blank role is
+ * resolved by the shared admission and hierarchy projection. */
 export function resolveLineIndentContext(state: EditorState, line: Line): LineIndentContext {
   if (line.text.trim() === '') {
     return { kind: 'unhandled' };

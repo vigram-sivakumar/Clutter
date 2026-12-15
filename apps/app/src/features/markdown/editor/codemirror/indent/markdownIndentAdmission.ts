@@ -397,21 +397,34 @@ export function selectionAfterIndentation(old: EditorState, next: EditorState, m
     const from = mappedIndentLine(next, mapping, old.doc.lineAt(unit.from)).from;
     const to = mappedIndentLine(next, mapping, old.doc.lineAt(unit.to)).to;
     const member = byStart.get(from);
-    return member?.to === to && member.kind === unit.kind ? member : null;
+    if (member?.to === to && member.kind === unit.kind) return [member];
+    // Existing literal-code dedent is the only permitted kind-changing
+    // indentation. The caller proves the actual edit direction and all
+    // affected bytes/owners. Accept only complete final source members
+    // within the exact old selected extent, never an enclosing ancestor
+    // or an unselected neighbour. This also permits a multiline literal
+    // block to expose several independent ordinary text blocks.
+    if (unit.kind !== 'CodeBlock' ||
+        leadingIndentColumns(next.doc.lineAt(from).text) >=
+          leadingIndentColumns(old.doc.lineAt(unit.from).text)) return null;
+    return selectedSemanticBlocks(next, EditorSelection.single(from, to), projection, false);
   });
-  if (mapped.some(unit => !unit) || new Set(mapped).size !== selected.length) return null;
+  if (mapped.some(group => !group?.length)) return null;
+  const expected = mapped.flatMap(group => group!);
+  if (new Set(expected).size !== expected.length) return null;
   const ranges = selection.ranges.map(range => {
     const first = selected.findIndex(unit => unit.from === range.from);
     const last = selected.findIndex(unit => unit.to === range.to);
     if (first < 0 || last < first) return null;
-    const from = mapped[first]!.from, to = mapped[last]!.to;
+    const from = mapped[first]![0]!.from, lastGroup = mapped[last]!;
+    const to = lastGroup[lastGroup.length - 1]!.to;
     return range.anchor > range.head ? EditorSelection.range(to, from) : EditorSelection.range(from, to);
   });
   if (ranges.some(range => !range)) return null;
   const result = EditorSelection.create(ranges.map(range => range!), selection.mainIndex);
   if (result.ranges.length !== selection.ranges.length || result.mainIndex !== selection.mainIndex) return null;
   const actual = selectedSemanticBlocks(next, result, projection, false);
-  return actual?.length === mapped.length && actual.every((unit, i) => unit === mapped[i]) ? result : null;
+  return actual?.length === expected.length && actual.every((unit, i) => unit === expected[i]) ? result : null;
 }
 
 /** Recognise a pure leading horizontal-whitespace reduction. Keep
