@@ -7,6 +7,7 @@ import { computeListItemDescendantRange } from './listItemDescendantRange';
 import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
 import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
 import { genuineListParent, ownedListSourceRange } from '../blockOwnership/sourceLineBoundaries';
+import { pasteContextAt } from '../paste/pasteContext';
 
 function stateFor(doc: string): EditorState {
   const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
@@ -146,7 +147,9 @@ describe('computeListItemDescendantRange — root-cause regression: lazy continu
     ['10. Parent\n    Child\nDetached', 2],
     ['- Parent\n\tChild\nDetached', 2],
     ['- **First\nSecond**\nDetached', 2],
-    ['- Parent\nDetached\n    Later owned line', 3],
+    ['- Parent\nDetached\n    Later indented prose', 1],
+    ['- Parent\n    Owned\nDetached\n    Later indented prose', 2],
+    ['- Parent\nDetached\n  - Actual nested marker', 3],
   ] as const)('shares the protected list endpoint for %s', (doc, last) => {
     const state = stateFor(doc);
     const line = state.doc.line(1);
@@ -185,17 +188,21 @@ describe('shared list source scope', () => {
     expect(listItemAtMarker(state, state.doc.line(2).from + 6)).toBeNull();
   });
 
-  it('distinguishes a conservative owned prefix from actual continuation ownership', () => {
-    const state = stateFor('- Parent\nLazy text\n    Owned text\nDetached');
+  it('does not reclaim detached prose through later indentation in source, editing or paste context', () => {
+    const state = stateFor('- Parent\nLazy text\n    Indented prose\nDetached');
     const item = listItemAtMarker(state, 0)!;
-    const lazy = state.doc.line(2), owned = state.doc.line(3), detached = state.doc.line(4);
     const scope = ownedListSourceRange(state, item);
-    expect(scope).toEqual({ from: 0, to: owned.to });
-    expect(genuineListParent(state, lazy, syntaxTree(state).resolveInner(lazy.from, 1))).toBeNull();
-    expect(genuineListParent(state, owned, syntaxTree(state).resolveInner(owned.from + 4, 1))?.from).toBe(0);
-    expect(genuineListParent(state, detached, syntaxTree(state).resolveInner(detached.from, 1))).toBeNull();
+    expect(scope).toEqual({ from: 0, to: state.doc.line(1).to });
+    expect(computeListItemDescendantRange(state, state.doc.line(1))).toBeNull();
+    expect(pasteContextAt(state, state.doc.line(1).to)).toBe('list');
+    for (const n of [2, 3, 4]) {
+      const line = state.doc.line(n);
+      const pos = line.from + line.text.length - line.text.trimStart().length;
+      expect(genuineListParent(state, line, syntaxTree(state).resolveInner(pos, 1))).toBeNull();
+      expect(pasteContextAt(state, pos)).toBeNull();
+    }
     expect(semanticBlocks(state)?.map(({ from, to }) => state.sliceDoc(from, to))).toEqual([
-      state.sliceDoc(scope.from, scope.to), 'Detached',
+      '- Parent', 'Lazy text', '    Indented prose', 'Detached',
     ]);
   });
 });

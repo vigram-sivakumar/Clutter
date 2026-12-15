@@ -31,8 +31,9 @@ export function pasteContextAt(state: EditorState, pos: number): PasteContext | 
     const context = CONTEXT_BY_NODE[node.name];
     if (!context) continue;
     // Parser ancestry is an upper bound, not visual list ownership.
-    // A detached suffix uses ordinary prose admission; a protected or
-    // ambiguous owned prefix still retains its structural context.
+    // A detached suffix uses ordinary prose admission even if a later
+    // paragraph is indented. Actual protected structural content retains
+    // its existing context.
     if (context === 'list' && line.number > ownedListEndLine(state, node)) continue;
     return context;
   }

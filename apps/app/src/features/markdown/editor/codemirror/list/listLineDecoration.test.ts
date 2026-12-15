@@ -97,6 +97,32 @@ describe('listLineDecoration', () => {
     view.destroy();
   });
 
+  it.each(['- Parent', '4. Parent', '- [ ] Parent'])
+    ('renders indented detached prose after %s with the ordinary paragraph gutter', marker => {
+      const doc = marker + '\nFirst paragraph\n    Second paragraph';
+      const view = mountView(doc);
+      expect(hasListLine(nthLine(view, 0))).toBe(true);
+      expect(hasListLine(nthLine(view, 1))).toBe(false);
+      const last = nthLine(view, 2);
+      expect(hasListLine(last)).toBe(false);
+      expect(last.classList.contains('cm-paragraph-indent-line')).toBe(true);
+      expect(parseFloat(last.style.getPropertyValue('--paragraph-indent-px'))).toBe(getLeadingWhitespaceWidthPx('    Second paragraph'));
+      expect(view.state.doc.toString()).toBe(doc);
+    });
+
+  it('uses the outer list gutter for prose released from an inner item', () => {
+    const doc = '- Outer\n    - Inner\n    First paragraph\n        Second paragraph';
+    const view = mountView(doc);
+    expect(hasListLine(nthLine(view, 0))).toBe(true);
+    expect(hasListLine(nthLine(view, 1))).toBe(true);
+    expect(indentPx(nthLine(view, 1))).toBeGreaterThan(indentPx(nthLine(view, 0)));
+    for (const n of [2, 3]) {
+      expect(hasListLine(nthLine(view, n))).toBe(true);
+      expect(indentPx(nthLine(view, n))).toBe(indentPx(nthLine(view, 0)));
+    }
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
   it('keeps list continuation and literal code out of the independent paragraph gutter', () => {
     const list = mountView('- Parent\n    continuation');
     expect(hasListLine(nthLine(list, 1))).toBe(true);

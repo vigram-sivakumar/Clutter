@@ -1595,6 +1595,43 @@ describe('empty page drag ownership', () => {
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
   });
 
+  it('does not expand a marquee hit on the fourth item into detached prose', () => {
+    const doc = '1. Buller list created here\n2. Buller list created here\n3. Number 2\n4. Buller list created here\nQuote block line 1 Line 2 Line 3\n    This is another line here';
+    const view = mount(doc);
+    const info = (n: number) => {
+      const line = view.state.doc.line(n);
+      return { from: line.from, to: line.to, top: (n - 1) * 20,
+        bottom: n * 20, height: 20, length: line.length, type: BlockType.Text } as ReturnType<EditorView['lineBlockAt']>;
+    };
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => info(view.state.doc.lineAt(pos).number));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y =>
+      info(Math.max(1, Math.min(view.state.doc.lines, Math.floor(y / 20) + 1))));
+    const selected = (origin: number, current: number) => {
+      const selection = blockSelectionForSweep(view, origin, current);
+      expect(selection).not.toBeNull();
+      return selectedSemanticBlocks(view.state, selection!, 'hierarchical')?.map(unit =>
+        view.state.sliceDoc(unit.from, unit.to));
+    };
+    const fourth = view.state.doc.line(4).text;
+    const first = view.state.doc.line(5).text;
+    const second = view.state.doc.line(6).text;
+    expect(selected(105, 115)).toEqual([second]);
+    expect(selected(115, 85)).toEqual([first, second]);
+    expect(selected(65, 75)).toEqual([fourth]);
+    expect(selected(115, 65)).toEqual([fourth, first, second]);
+    const selection = blockSelectionForSweep(view, 65, 75)!;
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit =>
+      view.state.sliceDoc(unit.from, unit.to))).toEqual([fourth]);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc.replace(fourth + '\n', ''));
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+  });
+
   it('distinguishes a nested marquee hit from the continuous parent subtree paint', () => {
     const doc = '- A\n    - B\n        - C\n    - D\n- E';
     const view = mount(doc);
@@ -3724,7 +3761,7 @@ describe('clipboard structural table boundaries', () => {
 });
 
 describe('incoming structural normalization with semantic selection', () => {
-  it('preserves ambiguous imported list ownership without rewriting or adding history', () => {
+  it('releases detached imported prose without rewriting or adding history', () => {
     const source = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
     const view = mount(source);
     expect(planStructuralNormalization(view.state, null).empty).toBe(true);
@@ -3732,7 +3769,7 @@ describe('incoming structural normalization with semantic selection', () => {
     expect(view.state.doc.toString()).toBe(source);
     const members = sourceBoundaryRoles(view.state)?.editable;
     expect(members?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([
-      '- Smaller', '- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C',
+      '- Smaller', '- Larger\n    Keep A', 'Outside', '    Keep B', '    Keep C',
     ]);
     for (const unit of members!) {
       expect(applySemanticSelection(view, semanticBlockSpan(view.state, unit.from, unit.from))).toBe(true);
@@ -3792,7 +3829,7 @@ describe('incoming structural normalization with semantic selection', () => {
     const at = ambiguous.indexOf('- Larger');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to)))
-      .toEqual(['- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C']);
+      .toEqual(['- Larger\n    Keep A']);
     const before = view.state.selection;
     expect(planStructuralNormalization(view.state, null).empty).toBe(true);
     view.dispatch({ changes: { from: ambiguous.indexOf('Outside'), insert: '\n' },

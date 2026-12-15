@@ -118,6 +118,45 @@ describe('semantic block source ranges (portable candidate)', () => {
     expect(range?.main.to).toBe(line.to);
   });
 
+  it.each(['- Parent', '4. Parent', '- [ ] Parent', '- [x] Parent'])
+    ('does not reclaim detached ordinary text after %s', marker => {
+      const state = parsed(marker + '\nFirst paragraph\n    Second paragraph');
+      expect(sourceUnits(state)).toEqual([marker, 'First paragraph', '    Second paragraph']);
+      const scopes = sourceBlockScopes(state)!;
+      expect(scopes.map(scope => [scope.range.kind, scope.parent])).toEqual([
+        ['ListItem', null], ['Paragraph', null], ['Paragraph', null],
+      ]);
+      const parent = state.doc.line(1), last = state.doc.line(3);
+      const selection = semanticBlockSpan(state, parent.from, parent.to)!;
+      expect(state.sliceDoc(selection.main.from, selection.main.to)).toBe(marker);
+      const reverse = EditorSelection.single(last.to, state.doc.line(2).from);
+      expect(selectedSemanticBlocks(state, reverse)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Paragraph']);
+    });
+
+  it('preserves real nested markers after a lazy line without flattening their syntax', () => {
+    const doc = '- Parent\nDetached\n  - Actual nested marker';
+    const state = parsed(doc);
+    expect(sourceUnits(state)).toEqual([doc]);
+    const child = sourceScopeAt(state, state.doc.line(3).from)!;
+    expect(child.range.kind).toBe('ListItem');
+    expect(child.parent?.range.kind).toBe('ListItem');
+  });
+
+  it('projects an inner detached prose suffix as ordinary children of the real outer list', () => {
+    const doc = '- Outer\n    - Inner\n    First paragraph\n        Second paragraph';
+    const state = parsed(doc);
+    const scopes = sourceBlockScopes(state)!;
+    const outer = scopes[0]!;
+    const inner = sourceScopeAt(state, state.doc.line(2).from)!;
+    expect(inner.range.to).toBe(state.doc.line(2).to);
+    expect(inner.parent).toBe(outer);
+    for (const n of [3, 4]) {
+      const child = sourceScopeAt(state, state.doc.line(n).from)!;
+      expect(child.range.kind).toBe('Paragraph');
+      expect(child.parent).toBe(outer);
+    }
+  });
+
   it('preserves genuine descendants before splitting a detached suffix', () => {
     const parent = '1. Parent\n    Indented continuation\n    - Nested item';
     expect(sourceUnits(parsed(parent + '\nDetached\nAnother'))).toEqual([parent, 'Detached', 'Another']);

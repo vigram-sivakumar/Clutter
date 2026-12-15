@@ -13,11 +13,11 @@ import type { SyntaxNode } from '@lezer/common';
 
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
-import { firstNonWhitespaceOffset, lineOwnsListIndent } from './listLineOwnership';
+import { firstNonWhitespaceOffset } from './listLineOwnership';
+import { genuineListOwner } from '../blockOwnership/sourceLineBoundaries';
 import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
 import {
   classifyMarkerNode,
-  isListItemNode,
   listItemMarker,
   separatorRangeAfter,
 } from '../blockOwnership/listMarkerSource';
@@ -93,15 +93,6 @@ import {
  * to whatever whitespace happens to precede it on its own line.
  */
 
-function nearestListItem(state: EditorState, probePos: number): SyntaxNode | null {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(probePos, 1);
-  for (; node; node = node.parent) {
-    if (isListItemNode(node.name)) {
-      return node;
-    }
-  }
-  return null;
-}
 
 /**
  * The real, unconcealed separator run between a `TaskMarker`'s own `]`
@@ -210,8 +201,9 @@ export function listIndentWidthPx(view: EditorView, source: ListIndentSource): n
 
 export function listLineIndentSource(state: EditorState, line: Line):
   { source: ListIndentSource | null; markerLine: boolean } | null {
-  const item = nearestListItem(state, line.from + firstNonWhitespaceOffset(line.text));
-  if (!item || !lineOwnsListIndent(state, item, line)) return null;
+  const node = syntaxTree(state).resolveInner(line.from + firstNonWhitespaceOffset(line.text), 1);
+  const item = genuineListOwner(state, line, node);
+  if (!item) return null;
   const marker = listItemMarker(item);
   return { source: ownListItemIndentSource(item, state),
     markerLine: !!marker && state.doc.lineAt(marker.from).from === line.from };

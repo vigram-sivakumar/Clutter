@@ -460,6 +460,11 @@ describe('document block ownership layering', () => {
     expect(code('../list/listItemDescendantRange.ts')).toContain('ownedListSourceRange');
     expect(code('./sourceBlockPartition.ts')).toContain('ownedListSourceRange');
     expect(code('./sourceLineBoundaries.ts')).toContain('ownedListEndLine(state, item, facts)');
+    expect(code('../list/listLineDecoration.ts')).toContain('genuineListOwner(state, line, node)');
+    expect(code('./sourceLineBoundaries.ts')).toContain('genuineListOwner(state, line, owner)');
+    expect(code('./sourceLineBoundaries.ts')).toContain('line.number > ownedListEndLine(state, node)');
+    expect(code('../list/listLineOwnership.ts')).not.toContain('lastOwnedListLine');
+    expect(code('./sourceLineBoundaries.ts')).not.toContain('lastOwnedListLine');
     expect(code('../indent/markdownIndentAdmission.ts')).toContain('genuineListParent');
     expect(code('../indent/markdownIndentAdmission.ts')).not.toMatch(/function (genuineListParent|listItemAtMarker)\(/);
     expect(code('../list/listItemDescendantRange.ts')).not.toContain('function enclosingListItem(');

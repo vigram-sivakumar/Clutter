@@ -5,7 +5,7 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import type { ChangeDesc, ChangeSet, EditorState, Line, Text } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from './standaloneMediaSource';
-import { lastOwnedListLine, lineOwnsListIndent } from '../list/listLineOwnership';
+import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { listItemMarker } from './listMarkerSource';
 
 /** A closing ATX delimiter is not an editable text join. Keep both
@@ -179,6 +179,8 @@ export function lazyQuoteTextOwner(state: EditorState, line: Line): SyntaxNode |
  */
 export interface SourceLineBoundaries {
   readonly joinedAfter: ReadonlySet<number>;
+  /** Last actual structural child line, excluding ordinary prose and inline syntax. */
+  readonly structuralThrough: number;
   readonly protectedSpans: readonly { name: string; from: number; to: number }[];
   readonly standaloneMedia: ReadonlyMap<number, 'Embed' | 'Image'>;
 }
@@ -193,19 +195,28 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
   const joinedAfter = new Set<number>();
   const protectedSpans: { name: string; from: number; to: number }[] = [];
   const standaloneMedia = new Map<number, 'Embed' | 'Image'>();
+  let structuralThrough = state.doc.lineAt(owner.from).number;
 
-  function visit(node: SyntaxNode): void {
+  function visit(node: SyntaxNode, prose: boolean): void {
     if (node.from >= node.to) return;
     // List containers may themselves include lazily parsed, detached
     // prose. Descend to actual protected syntax instead of marking the
     // entire nested list's parser extent as an indivisible join.
     if (node.name === 'Paragraph' || node.name === 'Task' || node.name === 'ListItem' ||
         isListContainerNode(node.name)) {
-      for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
+      const text = node.name === 'Paragraph' || node.name === 'Task';
+      if (node.name === 'ListItem') {
+        structuralThrough = Math.max(structuralThrough, state.doc.lineAt(node.from).number);
+      }
+      for (let child = node.firstChild; child; child = child.nextSibling) visit(child, text);
       return;
     }
     const first = state.doc.lineAt(node.from).number;
     const end = state.doc.lineAt(node.to - 1).number;
+    // Actual nested structural blocks must not be flattened into a
+    // prose suffix. Ordinary inline syntax is protected by its joins,
+    // not by extending a list through unrelated earlier paragraphs.
+    if (!prose) structuralThrough = Math.max(structuralThrough, end);
     for (let n = first; n < end; n++) joinedAfter.add(n);
     if (end > first) {
       protectedSpans.push({ name: node.name, from: node.from, to: node.to });
@@ -215,8 +226,9 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
     }
   }
 
-  for (let child = owner.firstChild; child; child = child.nextSibling) visit(child);
-  return { joinedAfter, protectedSpans, standaloneMedia };
+  const prose = owner.name === 'Paragraph' || owner.name === 'Task';
+  for (let child = owner.firstChild; child; child = child.nextSibling) visit(child, prose);
+  return { joinedAfter, structuralThrough, protectedSpans, standaloneMedia };
 }
 
 /** Compare existing text joins using the same facts as the canonical
@@ -259,9 +271,10 @@ const listEndpointCache = new WeakMap<ReturnType<typeof syntaxTree>, {
 }>();
 
 /** Shared structural endpoint for selection, editing and spacing.
- * The parsed item bounds the scan; never cut a protected construct.
- * A detached line before later genuine descendants remains in the
- * conservative owned prefix rather than creating a disjoint parent. */
+ * The parsed item bounds the scan. A detached prose line ends
+ * ownership of the ordinary text suffix: subsequent indented prose
+ * alone cannot reclaim it. Preserve actual later structural children
+ * and protected cross-line joins instead of flattening parsed syntax. */
 export function ownedListEndLine(state: EditorState, item: SyntaxNode,
   facts?: SourceLineBoundaries): number {
   const tree = syntaxTree(state);
@@ -275,22 +288,40 @@ export function ownedListEndLine(state: EditorState, item: SyntaxNode,
   if (previous !== undefined) return previous;
   const last = state.doc.lineAt(item.to - 1).number;
   const boundaries = facts ?? sourceLineBoundaries(state, item);
-  let owned = lastOwnedListLine(state, item);
-  while (owned < last && boundaries.joinedAfter.has(owned)) owned++;
+  let owned = state.doc.lineAt(item.from).number;
+  for (let n = owned + 1; n <= last; n++) {
+    const line = state.doc.line(n);
+    if (n <= boundaries.structuralThrough || boundaries.joinedAfter.has(n - 1)) {
+      owned = n;
+      continue;
+    }
+    // Blank lines bridge a genuine continuation but do not by
+    // themselves extend the owned endpoint.
+    if (!line.text.trim()) continue;
+    if (!lineOwnsListIndent(state, item, line)) break;
+    owned = n;
+  }
   cached.endpoints.set(key, owned);
   return owned;
 }
 
 /** Actual continuation owner, not merely CommonMark's lazy ancestry.
- * An intervening ambiguous line may be in the conservative source
- * extent without belonging to the list's genuine indentation. */
-export function genuineListParent(state: EditorState, line: Line, owner: SyntaxNode): Line | null {
+ * A line must belong to the shared contiguous endpoint as well as
+ * reach its content column. Detached prose cannot regain list
+ * ownership by indentation alone. */
+export function genuineListOwner(state: EditorState, line: Line, owner: SyntaxNode): SyntaxNode | null {
   for (let node: SyntaxNode | null = owner; node; node = node.parent) {
-    if (node.name !== 'ListItem' || !lineOwnsListIndent(state, node, line)) continue;
-    const marker = listItemMarker(node);
-    if (marker) return state.doc.lineAt(marker.from);
+    if (node.name !== 'ListItem' || !lineOwnsListIndent(state, node, line) ||
+        line.number > ownedListEndLine(state, node)) continue;
+    return node;
   }
   return null;
+}
+
+export function genuineListParent(state: EditorState, line: Line, owner: SyntaxNode): Line | null {
+  const item = genuineListOwner(state, line, owner);
+  const marker = item && listItemMarker(item);
+  return marker ? state.doc.lineAt(marker.from) : null;
 }
 
 /** Source extent of this exact parsed item, including its genuine

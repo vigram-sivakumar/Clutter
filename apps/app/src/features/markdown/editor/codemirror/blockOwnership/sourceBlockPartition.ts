@@ -131,8 +131,8 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
 
     // The parsed ListItem is an upper bound. Preserve its genuine
     // continuation/descendants and any protected cross-line syntax.
-    // Its detached trailing prose no longer inherits list ownership
-    // simply because CommonMark's lazy continuation admits it.
+    // Its detached trailing prose (including subsequent indented
+    // prose) no longer inherits list ownership from lazy parsing.
     const owned = ownedListSourceRange(state, node, facts);
     if (!push({ ...owned, kind: 'ListItem' })) return false;
     return appendText(state.doc.lineAt(owned.to).number + 1, last, facts);
@@ -398,14 +398,23 @@ function sourceScopeProjection(state: EditorState): SourceScopeProjection | null
           if (range.to > physical.to) return false;
           const scope = add(range);
           if (!scope || !appendChildren(child, scope)) return false;
+          // The child's detached prose suffix can still be ordinary
+          // content of the enclosing item. Use the existing text-unit
+          // projection, not the inner parser ancestry.
+          const first = state.doc.lineAt(range.to).number + 1;
+          const last = Math.min(state.doc.lineAt(physical.to).number, parentEnd);
+          for (const tail of textSourceUnits(state, first, last, facts)) {
+            if (!lineOwnsListIndent(state, item, state.doc.lineAt(tail.from))) continue;
+            if (!add(tail)) return false;
+          }
         }
         continue;
       }
       if (node.from >= node.to) continue;
       if (node.name === 'Paragraph' || node.name === 'Task') {
         // Paragraph/Task parser ancestry alone is not list ownership.
-        // Leave the marker line, detached lazy prose and any ambiguous
-        // join with the parent; split only genuine complete text units.
+        // Leave the marker line and protected joins intact. Project
+        // only genuine complete text units inside the shared endpoint.
         const first = state.doc.lineAt(node.from).number;
         const last = state.doc.lineAt(node.to - 1).number;
         for (const range of textSourceUnits(state, first, last, facts)) {

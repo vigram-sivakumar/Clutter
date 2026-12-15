@@ -35,9 +35,9 @@ export function firstNonWhitespaceOffset(text: string): number {
  * `HyperMD-list-line`; the other two, despite being part of the same
  * lazily-continued node, get a bare `cm-line`.
  *
- * This function is the missing second check: given the `item` a probe
- * position resolved into, is the *current* physical `line` actually one
- * this item's own hanging indent should apply to?
+ * This function measures local physical eligibility. The shared source
+ * endpoint and genuineListOwner additionally exclude detached prose
+ * that happens to be indented after an earlier ordinary paragraph.
  *
  * - **The item's own marker line** (`line.from === markerLine.from`) —
  *   always yes. This is CM6's own document-line unit, not a visual one:
@@ -71,21 +71,4 @@ export function lineOwnsListIndent(state: EditorState, item: SyntaxNode, line: L
 
   const requiredColumn = listItemContentColumn(state, item);
   return requiredColumn !== null && leadingIndentColumns(line.text) >= requiredColumn;
-}
-
-/** Last definitely owned nonblank line inside the parsed item. A
- * detached trailing suffix may be independent prose, but an intervening
- * lazy line followed by genuine descendants is ambiguous: keep that
- * prefix intact until list editing can reconcile its structural intent.
- * This is source ownership, not a fold or presentation range.
- */
-export function lastOwnedListLine(state: EditorState, item: SyntaxNode): number {
-  const first = state.doc.lineAt(item.from).number;
-  const last = state.doc.lineAt(item.to - 1).number;
-  let owned = first;
-  for (let n = first + 1; n <= last; n++) {
-    const line = state.doc.line(n);
-    if (line.text.trim() && lineOwnsListIndent(state, item, line)) owned = n;
-  }
-  return owned;
 }

@@ -1457,13 +1457,13 @@ describe('indentation source integrity through the real editor', () => {
     expect(show(view)).toBe(expected);
   });
 
-  it('dedents a final genuine continuation and releases only the ambiguous lazy tail', () => {
+  it('dedents already-detached indented prose without reattaching it on reverse Tab', () => {
     const original = '- Parent\n    Owned\nLazy prose\n    Last';
     const expected = '- Parent\n    Owned\nLazy prose\nLast';
     const view = mount(original + '|');
     const units = () => semanticBlocks(view.state)?.filter(unit => unit.kind !== 'BlankLine').map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]);
     view.focus();
-    expect(units()).toEqual([['ListItem', original]]);
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', '    Last']]);
     const depth = undoDepth(view.state);
     key(view, 'Tab', 9, true);
     expect(view.state.doc.toString()).toBe(expected);
@@ -1474,18 +1474,17 @@ describe('indentation source integrity through the real editor', () => {
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(original);
-    expect(units()).toEqual([['ListItem', original]]);
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', '    Last']]);
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(expected);
     expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', 'Last']]);
-    // A valid explicit reverse indentation restores the contiguous
-    // list extent without changing the intervening lazy line's bytes
-    // or acquiring a genuine indentation parent for that line.
+    // Reverse indentation restores only the addressed prefix, not
+    // the retired list ownership of either detached paragraph.
     key(view, 'Tab', 9);
     expect(view.state.doc.toString()).toBe(original);
-    expect(units()).toEqual([['ListItem', original]]);
+    expect(units()).toEqual([['ListItem', '- Parent\n    Owned'], ['Paragraph', 'Lazy prose'], ['Paragraph', '    Last']]);
     expect(view.state.doc.line(3).text).toBe('Lazy prose');
-    expect(sourceScopeAt(view.state, view.state.doc.line(4).from)?.parent?.range.kind).toBe('ListItem');
+    expect(sourceScopeAt(view.state, view.state.doc.line(4).from)?.parent).toBeNull();
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
     expect(undo(view)).toBe(true);
@@ -1507,11 +1506,11 @@ describe('indentation source integrity through the real editor', () => {
       expect(roles()).toEqual([['ListItem', marker], ['Paragraph', 'First paragraph'], ['Paragraph', 'Second paragraph']]);
       key(view, 'Tab', 9);
       expect(show(view)).toBe(indented + '|');
-      expect(roles()).toEqual([['ListItem', indented]]);
+      expect(roles()).toEqual([['ListItem', marker], ['Paragraph', 'First paragraph'], ['Paragraph', '    Second paragraph']]);
       const first = view.state.doc.line(2);
       const second = view.state.doc.line(3);
       expect(first.text).toBe('First paragraph');
-      expect(sourceScopeAt(view.state, second.from)?.parent?.range.kind).toBe('ListItem');
+      expect(sourceScopeAt(view.state, second.from)?.parent).toBeNull();
       expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
       expect(view.contentDOM.querySelectorAll('.cm-indented-code-line')).toHaveLength(0);
       expect(undoDepth(view.state)).toBe(depth + 1);
