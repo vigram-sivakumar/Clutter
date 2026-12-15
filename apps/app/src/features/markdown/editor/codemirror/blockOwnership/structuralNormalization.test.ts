@@ -53,9 +53,18 @@ describe('shared structural normalization', () => {
   });
 
   it('preserves a protected multiline inline join and marked continuation', () => {
-    for (const source of ['> **First\nsecond**', '> First\nunmarked\n> Last', '> First  \nsecond']) {
+    for (const source of ['> **First\nsecond**', '> First\nunmarked\n> Last']) {
       expect(normalized(source).doc.toString()).toBe(source);
     }
+  });
+
+  it('applies the ordinary imported quote exit without erasing literal trailing spaces', () => {
+    const source = '> First  \nsecond';
+    const after = normalized(source);
+    expect(after.doc.toString()).toBe('> First  \n\nsecond');
+    const roles = sourceBoundaryRoles(after)!;
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Blockquote', 'Paragraph']);
+    expect(roles.structural.size).toBe(1);
   });
 
   it('leaves document edges intact and fills a compact table boundary on both sides', () => {
