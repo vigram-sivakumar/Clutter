@@ -4167,16 +4167,17 @@ describe('semantic inline command ownership', () => {
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(undoDepth(view.state)).toBe(depth);
     });
-  it('indents and dedents a selected independent quote under its actual list parent', () => {
-    const source = '- Parent\n> Quote';
+  it.each(['> Quote', '> First\n> Second\n> Third'])('indents and dedents a selected independent quote under its actual list parent: %s', quote => {
+    const source = '- Parent\n' + quote;
+    const nested = quote.split('\n').map(line => '    ' + line).join('\n');
     const view = mount(source);
     const line = view.state.doc.line(2);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
     const before = view.state.selection;
     expect(markdownIndentMore(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe('- Parent\n    > Quote');
+    expect(view.state.doc.toString()).toBe('- Parent\n' + nested);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    > Quote']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([nested]);
     const after = view.state.selection;
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
@@ -4186,7 +4187,7 @@ describe('semantic inline command ownership', () => {
     expect(view.state.selection.eq(after)).toBe(true);
     expect(markdownIndentLess(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['> Quote']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([quote]);
   });
 
   it('refuses to widen a selected quote into an unselected neighbouring quote on dedent', () => {

@@ -1133,6 +1133,75 @@ describe('dedent into an adjacent explicit quote through the real editor', () =>
   });
 });
 
+describe('whole multiline quote indentation through the real editor', () => {
+  const quoteLines = ['> First', '> Second', '> Third'];
+  it.each([0, 1, 2])('moves the entire quote under a real list parent from caret line %i', index => {
+    const lines = quoteLines.map((line, i) => line + (i === index ? '|' : ''));
+    const before = '- Parent\n' + lines.join('\n');
+    const after = '- Parent\n' + lines.map(line => '    ' + line).join('\n');
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(after);
+    expect(blocks(view)).toEqual(['BulletList']);
+    expect(quoteLineCount(view)).toBe(3);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(before);
+    expect(blocks(view)).toEqual(['BulletList', 'Blockquote']);
+    expect(quoteLineCount(view)).toBe(3);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(after);
+  });
+
+  it.each(['', 'Paragraph\n'])('consumes Tab on the entire root quote without a list destination: %j', prefix => {
+    for (const index of [0, 1, 2]) {
+      const before = prefix + quoteLines.map((line, i) => line + (i === index ? '|' : '')).join('\n');
+      const view = mount(before);
+      view.focus();
+      const depth = undoDepth(view.state);
+      key(view, 'Tab', 9);
+      expect(show(view)).toBe(before);
+      key(view, 'Tab', 9, true);
+      expect(show(view)).toBe(before);
+      expect(undoDepth(view.state)).toBe(depth);
+    }
+  });
+
+  it('moves an explicitly empty quoted line with its owner, preserving the caret and markers', () => {
+    const before = '- Parent\n> First\n> |\n> Third';
+    const after = '- Parent\n    > First\n    > |\n    > Third';
+    const view = mount(before);
+    view.focus();
+    key(view, 'Tab', 9);
+    expect(show(view)).toBe(after);
+    expect(quoteLineCount(view)).toBe(3);
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(before);
+  });
+
+  it('moves only the addressed complete quote, not its independent neighbour across an editable blank', () => {
+    const before = '- Parent\n> First\n> Second|\n\n\n> Outside';
+    const view = mount(before);
+    view.focus();
+    key(view, 'Tab', 9);
+    // The structural owner may reconcile the reserved gap. The
+    // intentional editable blank and independent quote must survive.
+    expect(view.state.doc.toString().startsWith('- Parent\n    > First\n    > Second')).toBe(true);
+    expect(view.state.doc.toString().endsWith('\n\n> Outside')).toBe(true);
+    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('    > Second');
+    expect(blocks(view)).toEqual(['BulletList', 'Blockquote']);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+  });
+});
+
 describe('already parsed quote dedent boundaries', () => {
   it('does not consume an intentional extra blank when a quote loses its prefix', () => {
     const view = mount('  > First|\n\n\n> Second');

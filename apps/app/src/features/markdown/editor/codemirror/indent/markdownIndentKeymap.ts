@@ -173,31 +173,38 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       }
     }
 
-    // Use actual source scopes, not leading-space guesses or a second
-    // list tree. Touching an item's marker addresses its complete owned
-    // subtree. A continuation/child hit does not expand upward.
+    // The existing canonical scope is the indivisible indentation
+    // unit. An item's marker addresses its subtree, and any physical
+    // line of an independent quote addresses that whole quote. Neither
+    // an independent child nor ordinary list continuation expands to
+    // the containing list item merely because it has a parent.
     const subtrees: SourceBlockScope[] = [];
     const carriedLines = new Set<number>();
     for (const from of [...seenLines].sort((a, b) => a - b)) {
       const line = state.doc.lineAt(from);
-      const context = resolveLineIndentContext(state, line);
-      if (context.kind !== 'list') continue;
       const preceding = subtrees[subtrees.length - 1];
       if (preceding && from <= preceding.range.to) continue;
       const scope = sourceScopeAt(state, from);
-      if (!scope || scope.range.kind !== 'ListItem' || scope.range.from !== from) return true;
-      if (scope.range.to <= line.to) continue;
-      const item = listItemAtMarker(state, context.markerFrom);
-      if (!item || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
+      const context = resolveLineIndentContext(state, line);
+      const quote = scope?.range.kind === 'Blockquote';
+      if (!quote && context.kind !== 'list') continue;
+      if (!scope || (!quote && (scope.range.kind !== 'ListItem' || scope.range.from !== from))) return true;
+      const opening = state.doc.lineAt(scope.range.from);
+      // Retain the existing single-line quote admission, including
+      // its explicit dedent join. Only complete multiline owners need
+      // the common-delta and whole-subtree checks.
+      if (scope.range.to <= opening.to) continue;
+      const item = !quote && context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
+      if ((!quote && !item) || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
       subtrees.push(scope);
-      for (let pos = from; pos <= scope.range.to;) {
+      for (let pos = scope.range.from; pos <= scope.range.to;) {
         const child = state.doc.lineAt(pos);
         // Blank/gap bytes remain with the gap owner; never shift a
         // reserved separator as if it were a source member.
         if (child.text.trim()) {
           // Conservative list extent can include ambiguous lazy prose
           // before genuine descendants. Never infer that it may move.
-          if (!lineOwnsListIndent(state, item, child)) return true;
+          if (item && !lineOwnsListIndent(state, item, child)) return true;
           seenLines.add(child.from);
           carriedLines.add(child.from);
         }
@@ -211,6 +218,11 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       const change = computeIndentChange(line, direction);
       if (!change) continue;
       const target = indentationTarget(state, change);
+      // An unresolved or same-line container quote cannot bypass the
+      // whole-owner rule by falling back to independent line arithmetic.
+      if (target.owner?.kind === 'Blockquote' && !carriedLines.has(from) &&
+          state.doc.lineAt(target.owner.node.from).number !==
+            state.doc.lineAt(target.owner.node.to - 1).number) return true;
       if (carriedLines.has(from) || allowsDirectIndentation(state, target)) proposed.push(target);
     }
     const targets = admitStructuralIndentation(state, proposed, direction);
