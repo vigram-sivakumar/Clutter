@@ -17,13 +17,13 @@ export type SelectionLifecycleDecision = 'inactive' | 'enter' | 'preserve' | 're
  * than guess identity from a coincidentally canonical mapped range.
  */
 export function selectionLifecycleDecision(active: boolean, tr: EditorTransaction,
-  projection: SelectionProjection = 'root'): SelectionLifecycleDecision {
+  projection: SelectionProjection = 'root', wholeFolds = false): SelectionLifecycleDecision {
   // Native history bypasses filters. Only the exact paired source proof
   // can admit semantic intent during replay; legacy boolean effects and
   // whole-looking native ranges are not authority. A mismatched native
   // range may be restored later by the existing history reconciliation.
   if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
-    return admitsNativeSemanticReplay(tr, projection) ? (active ? 'remap' : 'enter') : 'exit';
+    return admitsNativeSemanticReplay(tr, projection, wholeFolds) ? (active ? 'remap' : 'enter') : 'exit';
   }
   let explicit: boolean | undefined;
   for (const effect of tr.effects) {
@@ -48,11 +48,11 @@ export function selectionLifecycleDecision(active: boolean, tr: EditorTransactio
 /** State field reducer. Canonical membership is still the final gate
  * for entry, remapping, effects-only updates and folding. */
 export function resolveSelectionLifecycle(active: boolean, tr: EditorTransaction,
-  projection: SelectionProjection = 'root'): boolean {
-  const decision = selectionLifecycleDecision(active, tr, projection);
+  projection: SelectionProjection = 'root', wholeFolds = false): boolean {
+  const decision = selectionLifecycleDecision(active, tr, projection, wholeFolds);
   if (decision === 'inactive' || decision === 'exit' || decision === 'reconcile') return false;
   return !!ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
-    selectedSemanticBlocks(tr.state, tr.newSelection, projection) !== null;
+    selectedSemanticBlocks(tr.state, tr.newSelection, projection, wholeFolds) !== null;
 }
 
 export type UnclaimedMutationPolicy = 'refuse' | 'legacy-reconcile';

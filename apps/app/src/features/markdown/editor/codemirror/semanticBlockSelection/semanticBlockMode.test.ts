@@ -1,4 +1,4 @@
-import { history, undoDepth, isolateHistory } from '@codemirror/commands';
+import { history, undo, redo, undoDepth, isolateHistory } from '@codemirror/commands';
 import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
 import { getFoldRange } from '../fold/foldSemantics';
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
@@ -218,6 +218,70 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(preservesUnselectedBlocks(partial, 'root', true)).toBe(false);
     expect(state.doc.toString()).toBe(doc);
     expect(foldedRanges(state).size).toBe(2);
+  });
+
+  it('replays semantic fold intent only against exact retained native collapse coverage', () => {
+    const doc = '# Section\nBody\n## Child\nHidden\n# Next\nVisible';
+    const state = folded(doc, [3, 1]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true);
+    expect(selection).not.toBeNull();
+    const reverse = EditorSelection.single(selection!.main.to, selection!.main.from);
+    const proof = semanticHistoryProof(state, reverse, 'root', true);
+    expect(proof?.flatMap(member => member.folds ?? [])).toEqual([
+      getFoldRange(state, state.doc.line(1)), getFoldRange(state, state.doc.line(3)),
+    ]);
+    expect(semanticHistoryProof(state, reverse)).toBeUndefined();
+    expect(semanticHistoryProof(state, EditorSelection.single(0, state.doc.line(1).to), 'root', true)).toBeUndefined();
+
+    const record = semanticSelectionTransition.of({ before: null, after: reverse, afterProof: proof });
+    const replay = (source: EditorState) => source.update({ selection: reverse, effects: record,
+      userEvent: 'undo', filter: false });
+    const exact = replay(state);
+    expect(semanticReplayIntent(exact, 'root', true)).toEqual({ kind: 'semantic', selection: reverse });
+    expect(resolveSelectionLifecycle(false, exact, 'root', true)).toBe(true);
+    expect(resolveSelectionLifecycle(false, exact)).toBe(false);
+    expect(inSemanticBlockMode(exact.state)).toBe(false);
+    expect(foldedRanges(exact.state).size).toBe(2);
+    const lost = state.update({ effects: unfoldEffect.of(getFoldRange(state, state.doc.line(3))!) }).state;
+    expect(lost.doc.eq(state.doc)).toBe(true);
+    const invalid = replay(lost);
+    expect(semanticReplayIntent(invalid, 'root', true).kind).toBe('invalid');
+    expect(resolveSelectionLifecycle(false, invalid, 'root', true)).toBe(false);
+    expect(foldedRanges(invalid.state).size).toBe(1);
+    // A newly collapsed range also changes the recorded selection meaning.
+    const expanded = state.update({ effects: [unfoldEffect.of(getFoldRange(state, state.doc.line(1))!),
+      unfoldEffect.of(getFoldRange(state, state.doc.line(3))!)] }).state;
+    const ordinaryProof = semanticHistoryProof(expanded, reverse, 'root', true);
+    expect(ordinaryProof?.length).toBe(proof?.length);
+    expect(matchesSemanticHistoryProof(state, reverse, ordinaryProof, 'root', true)).toBe(false);
+    expect(matchesSemanticHistoryProof(expanded, reverse, proof, 'root', true)).toBe(false);
+  });
+
+  it('uses native undo and redo for complete folded deletion without synthesizing lost collapse state', () => {
+    const doc = '# Remove\nHidden\n# Keep\nRetained\n# Next\nVisible';
+    let state = folded(doc, [1, 3]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
+    const proof = semanticHistoryProof(state, selection, 'root', true);
+    expect(proof?.length).toBeGreaterThan(0);
+    const deletion = planRootSequenceOperation(state, 'delete', selection, true);
+    expect(deletion).not.toBeNull();
+    state = deletion!.state;
+    expect(undoDepth(state)).toBe(1);
+    expect(undo({ state, dispatch: tr => { state = tr.state; } })).toBe(true);
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(1);
+    expect(matchesSemanticHistoryProof(state, selection, proof, 'root', true)).toBe(false);
+    // The preparation route is intentionally not live semantic capture.
+    // Exercise its exact recorded side against the real native replay
+    // result; a missing fold must invalidate rather than invent state.
+    const replay = state.update({ selection, userEvent: 'undo', filter: false,
+      effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof }) });
+    expect(semanticReplayIntent(replay, 'root', true).kind).toBe('invalid');
+    expect(resolveSelectionLifecycle(false, replay, 'root', true)).toBe(false);
+    expect(foldedRanges(replay.state).size).toBe(1);
+    expect(redo({ state, dispatch: tr => { state = tr.state; } })).toBe(true);
+    expect(state.doc.toString()).toBe('# Keep\nRetained\n# Next\nVisible');
+    expect(undoDepth(state)).toBe(1);
   });
 
   it('duplicates the exact collapsed heading section and selects only the collapsed copy', () => {

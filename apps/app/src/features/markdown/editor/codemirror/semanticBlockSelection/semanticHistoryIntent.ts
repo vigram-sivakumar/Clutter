@@ -1,4 +1,5 @@
-import { ensureSyntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
+import type { FoldRange } from '../fold/foldSemantics';
 import { StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import { selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
 import { sourceAncestorMarkers, type SourceAncestorMarker } from '../blockOwnership/sourceBlockPartition';
@@ -11,6 +12,9 @@ export interface SemanticHistoryMember {
   /** Only nested members need the exact enclosing marker evidence.
    * Root records retain the existing shape and replay semantics. */
   readonly ancestors?: readonly SourceAncestorMarker[];
+  /** Evidence of the actual native folds whose opening belongs to this
+   * selected member. Never used to create a fold on replay. */
+  readonly folds?: readonly FoldRange[];
 }
 export interface SemanticHistoryTransition {
   readonly before: EditorSelection | null;
@@ -50,31 +54,49 @@ export function isSemanticHistoryReplay(tr: Transaction): boolean {
 
 /** The one proof contract for history capture, state admission and fallback
  * re-admission. Compare canonical members against the restored source,
- * not a coincidentally whole-looking native selection. */
+ * not a coincidentally whole-looking native selection. When whole folds
+ * are admitted, require the same actual collapse coverage at replay;
+ * a missing/changed fold invalidates intent, never triggers restoration.
+ * No separate fold history, effect or persisted presentation snapshot. */
 export function semanticHistoryProof(state: EditorState, selection: EditorSelection | null,
-  projection: SelectionProjection = 'root'): readonly SemanticHistoryMember[] | undefined {
+  projection: SelectionProjection = 'root', wholeFolds = false): readonly SemanticHistoryMember[] | undefined {
   if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
-  const members = selectedSemanticBlocks(state, selection, projection);
+  const members = selectedSemanticBlocks(state, selection, projection, wholeFolds);
   if (!members) return undefined;
   const proof: SemanticHistoryMember[] = [];
   for (const unit of members) {
     const ancestors = projection === 'hierarchical' ? sourceAncestorMarkers(state, unit) : [];
     if (!ancestors) return undefined;
+    const folds: FoldRange[] = [];
+    // Membership was already proved above. Read native presentation
+    // only at the opening's owning selected member, including a nested
+    // fold inside an independently selected containing subtree.
+    if (wholeFolds) {
+      foldedRanges(state).between(unit.from, Math.min(state.doc.length, unit.to + 1), (from, to) => {
+        const opening = state.doc.lineAt(from).from;
+        if (unit.from <= opening && opening < unit.to) folds.push({ from, to });
+      });
+      folds.sort((a, b) => a.from - b.from || a.to - b.to);
+    }
     proof.push({ ...unit, source: state.sliceDoc(unit.from, unit.to),
-      ...(ancestors.length ? { ancestors } : {}) });
+      ...(ancestors.length ? { ancestors } : {}), ...(folds.length ? { folds } : {}) });
   }
   return proof;
 }
 
 export function matchesSemanticHistoryProof(state: EditorState, selection: EditorSelection,
-  expected: readonly SemanticHistoryMember[] | undefined, projection: SelectionProjection = 'root'): boolean {
+  expected: readonly SemanticHistoryMember[] | undefined, projection: SelectionProjection = 'root',
+  wholeFolds = false): boolean {
   if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
-  const actual = semanticHistoryProof(state, selection, projection);
+  const actual = semanticHistoryProof(state, selection, projection, wholeFolds);
   return !!actual && actual.length === expected.length &&
     actual.every((unit, i) => {
       const member = expected[i]!;
       const ancestors = unit.ancestors ?? [], recorded = member.ancestors ?? [];
-      return unit.from === member.from && unit.to === member.to &&
+      const folds = unit.folds ?? [], recordedFolds = member.folds ?? [];
+      return folds.length === recordedFolds.length && folds.every((fold, j) =>
+        fold.from === recordedFolds[j]!.from && fold.to === recordedFolds[j]!.to) &&
+        unit.from === member.from && unit.to === member.to &&
         unit.kind === member.kind && unit.source === member.source &&
         ancestors.length === recorded.length && ancestors.every((marker, j) => {
           const parent = recorded[j]!;
@@ -94,7 +116,7 @@ export type SemanticReplayIntent =
   | { readonly kind: 'semantic'; readonly selection: EditorSelection };
 
 export function semanticReplayIntent(tr: Transaction,
-  projection: SelectionProjection = 'root'): SemanticReplayIntent {
+  projection: SelectionProjection = 'root', wholeFolds = false): SemanticReplayIntent {
   const records = tr.effects.filter(effect => effect.is(semanticSelectionTransition));
   if (!records.length) return { kind: 'unrecorded' };
   if (records.length !== 1) return { kind: 'invalid' };
@@ -105,7 +127,7 @@ export function semanticReplayIntent(tr: Transaction,
   if (!after) return afterProof === undefined
     ? afterRootCaret === undefined ? { kind: 'native' } : { kind: 'native', rootCaret: afterRootCaret }
     : { kind: 'invalid' };
-  return matchesSemanticHistoryProof(tr.state, after, afterProof, projection)
+  return matchesSemanticHistoryProof(tr.state, after, afterProof, projection, wholeFolds)
     ? { kind: 'semantic', selection: after } : { kind: 'invalid' };
 }
 
@@ -113,7 +135,7 @@ export function semanticReplayIntent(tr: Transaction,
  * semantic destination, admit it in the same state transition. Otherwise
  * the existing view reconciliation owner may restore the exact ranges. */
 export function admitsNativeSemanticReplay(tr: Transaction,
-  projection: SelectionProjection = 'root'): boolean {
-  const intent = semanticReplayIntent(tr, projection);
+  projection: SelectionProjection = 'root', wholeFolds = false): boolean {
+  const intent = semanticReplayIntent(tr, projection, wholeFolds);
   return intent.kind === 'semantic' && tr.newSelection.eq(intent.selection);
 }
