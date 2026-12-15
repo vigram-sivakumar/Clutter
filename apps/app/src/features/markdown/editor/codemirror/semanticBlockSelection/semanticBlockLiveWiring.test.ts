@@ -2097,15 +2097,24 @@ describe('shared two-step deletion for canonical blocks', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(undoDepth(view.state)).toBe(0);
   });
-  it('does not remove the blank below a protected folded fence', () => {
+  it('selects the complete folded fence without removing its required writing line on first Backspace', () => {
     const block = '```js\nabc\n```';
     const source = block + '\n';
     const view = mount(source);
-    view.dispatch({ effects: foldEffect.of({ from: 5, to: block.length }), selection: { anchor: source.length } });
+    const fold = getFoldRange(view.state, view.state.doc.line(1))!;
+    view.dispatch({ effects: foldEffect.of(fold), selection: { anchor: source.length } });
     expect(press(view, 'Backspace')).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([block]);
+    expect(foldedRanges(view.state).size).toBe(1);
     expect(undoDepth(view.state)).toBe(0);
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(foldedRanges(view.state).size).toBe(0);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
   });
   it.each(['Backspace', 'Delete'])('retains ordinary leading-line removal before prose via %s', key => {
     const view = mount('\nHello');

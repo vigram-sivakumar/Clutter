@@ -3,7 +3,7 @@ import { enclosingFold } from './fold/foldSemantics';
 import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
-import { blockIndexAt, semanticBlocks, isStructuralSeparatorAt, sourceScopeAt } from './blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, sourceScopeAt } from './blockOwnership/sourceBlockPartition';
 import { isStandaloneEmbed } from './blockOwnership/standaloneMediaSource';
 import { embedObjectSelectionField } from './embed/embedObjectSelection';
 import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
@@ -34,13 +34,13 @@ export const mediaCaretNavigation = caretBlockNavigation.of((view, line) =>
  * (including its opening/closing lines and blank code lines).
  * Unsupported or incomplete partitions retain native navigation.
  */
-export const fencedCodeCaretNavigation = caretBlockNavigation.of((view, line, _direction, origin) => {
-  const blocks = semanticBlocks(view.state);
-  if (!blocks) return null;
-  const target = blocks[blockIndexAt(blocks, line.from)];
-  if (target?.kind !== 'FencedCode') return null;
-  return origin >= target.from && origin <= target.to ? null : { kind: 'skip' };
-});
+function skipsFenceAt(view: EditorView, line: Line, origin: number): boolean {
+  const target = sourceScopeAt(view.state, line.from)?.range;
+  return target?.kind === 'FencedCode' && (origin < target.from || origin > target.to);
+}
+
+export const fencedCodeCaretNavigation = caretBlockNavigation.of((view, line, _direction, origin) =>
+  skipsFenceAt(view, line, origin) ? { kind: 'skip' } : null);
 
 /** Skip a rendered divider, not the raw line currently being edited.
  * The canonical scope also distinguishes nested independent rules from
@@ -105,7 +105,16 @@ function navigateBoundary(view: EditorView, origin: number, direction: CaretDire
     // column, bidi behaviour and exact visible fold-edge stops.
     if (enclosingFold(state, next.from) ||
         (skipped && enclosingFold(state, forward ? next.from : next.to))) {
-      if (!skipped) return false;
+      if (!skipped) {
+        // Backward motion reaches a collapsed fence's hidden last
+        // physical row before its visible opening. Recognise that
+        // exact same fence policy, not any hidden widget's entry
+        // policy. A hidden heading section still delegates to native
+        // fold-aware movement unless another boundary was claimed.
+        if (!skipsFenceAt(view, next, origin) ||
+            (vertical && !atVisualLineEdge(view, direction, line))) return false;
+        skipped = true;
+      }
       continue;
     }
     const policy = policyAt(view, next, direction, origin);

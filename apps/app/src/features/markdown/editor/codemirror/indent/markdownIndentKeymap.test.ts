@@ -1251,24 +1251,25 @@ describe('markdownIndentKeymap', () => {
     });
 
     describe('marker-width growth safety: reuses isRiskyRenumberRewrite, never corrupts a multi-line item\'s own nested content', () => {
-      it('GUARD PROOF: joining at the front of an existing destination declines the one rewrite that would push a multi-line "9." to "10.", but still safely shifts "8." to "9."', () => {
+      it('moves a complete ordered parent subtree, keeping its own nested numbering instead of merging into that run', () => {
         const doc = '1. A\n2. B\n    8. Eight\n    9. NineOwner\n       1. NestedUnderNine\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
         expect(tab(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(
-          '1. A\n    1. B\n    9. Eight\n    9. NineOwner\n       1. NestedUnderNine\n2. C'
+          '1. A\n    1. B\n        1. Eight\n        2. NineOwner\n           1. NestedUnderNine\n2. C'
         );
-        // The declined rewrite leaves a duplicate "9." rather than a
-        // destroyed nested list -- the same accepted tradeoff Enter's own
-        // growth-direction guard already makes (§15).
-        expect(listNestingDepths(view)).toEqual([0, 1, 1, 1, 2, 0]);
+        // The original assertion intentionally detached B's children.
+        // The approved whole-subtree contract supersedes that edit,
+        // not the marker-width safety guard for actual membership changes.
+        expect(listNestingDepths(view)).toEqual([0, 1, 2, 2, 3, 0]);
       });
 
-      it('control: the identical shift with no nested content on the multi-line boundary is allowed', () => {
+      it('moves both ordered children with their parent even when the second child has no descendants', () => {
         const doc = '1. A\n2. B\n    8. Eight\n    9. Nine\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
         expect(tab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe('1. A\n    1. B\n    9. Eight\n    10. Nine\n2. C');
+        expect(view.state.doc.toString()).toBe('1. A\n    1. B\n        1. Eight\n        2. Nine\n2. C');
+        expect(listNestingDepths(view)).toEqual([0, 1, 2, 2, 0]);
       });
 
       it('refuses shrink when an unselected lazy line would acquire a different genuine list owner', () => {
@@ -1686,10 +1687,10 @@ describe('source-local Tab/Shift-Tab contract', () => {
   describe('nested and mixed lists', () => {
     const doc = '- a\n    - x\n    1. b\n        - [ ] c\n- d';
 
-    it('Tab on one nested item moves only that line by one unit; the others are byte-identical', () => {
+    it('Tab on a nested parent moves its complete subtree by one unit; unrelated items are byte-identical', () => {
       const view = mountWithUnit(doc, [at(doc, 'b')]);
       tab(view);
-      expect(docOf(view).split('\n')).toEqual(['- a', '    - x', '        1. b', '        - [ ] c', '- d']);
+      expect(docOf(view).split('\n')).toEqual(['- a', '    - x', '        1. b', '            - [ ] c', '- d']);
     });
 
     it('Shift-Tab on one nested item moves only that line by one unit', () => {
