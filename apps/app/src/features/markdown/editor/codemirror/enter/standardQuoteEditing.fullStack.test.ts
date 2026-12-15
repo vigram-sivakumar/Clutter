@@ -1021,7 +1021,7 @@ describe('indentation source integrity through the real editor', () => {
     expect(view.state.doc.toString()).toBe('- Parent\n\nLast');
   });
 
-  it('does not expand a selected independent paragraph into an unselected list owner', () => {
+  it('indents a selected independent paragraph without adding its unselected list parent to the selection', () => {
     const view = mount('- Parent\nLast|');
     view.focus();
     const line = view.state.doc.line(2);
@@ -1029,31 +1029,36 @@ describe('indentation source integrity through the real editor', () => {
     const selection = view.state.selection;
     const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
-    expect(view.state.doc.toString()).toBe('- Parent\nLast');
+    expect(view.state.doc.toString()).toBe('- Parent\n    Last');
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => [unit.kind, view.state.sliceDoc(unit.from, unit.to)]))
+      .toEqual([['Paragraph', '    Last']]);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\nLast');
     expect(view.state.selection.eq(selection)).toBe(true);
-    expect(undoDepth(view.state)).toBe(depth);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 
-  it('refuses to detach unselected owned continuation text, but permits the whole selected item', () => {
+  it('moves the complete owned continuation from the parent marker caret or its complete native range', () => {
     const doc = '- Zero\n- Parent\n  continuation';
     const view = mount('- Zero\n- Par|ent\n  continuation');
     view.focus();
     const selection = view.state.selection;
     const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
+    expect(show(view)).toBe('- Zero\n    - Par|ent\n      continuation');
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
     expect(view.state.selection.eq(selection)).toBe(true);
-    expect(undoDepth(view.state)).toBe(depth);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('- Zero\n    - Par|ent\n      continuation');
+    expect(undo(view)).toBe(true);
     view.dispatch({ selection: EditorSelection.single(doc.indexOf('- Parent'), doc.length) });
     key(view, 'Tab', 9);
     expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      continuation');
     expect(undoDepth(view.state)).toBe(depth + 1);
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(doc);
-    expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe('- Zero\n    - Parent\n      continuation');
   });
 });
 

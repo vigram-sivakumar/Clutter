@@ -1717,11 +1717,21 @@ describe('source-local Tab/Shift-Tab contract', () => {
       expect(docOf(view).slice(from, to)).toBe(anchorText.replace(/\n/g, '\n' + UNIT).replace(/^/, ''));
     });
 
-    it('Tab then Shift-Tab over the selection restores the document byte for byte', () => {
-      const view = mountWithUnit(doc, [[0, doc.length]]);
+    it('Tab then Shift-Tab restores an independently addressed native range byte for byte', () => {
+      const view = mountWithUnit(doc, [[doc.indexOf('- a'), doc.length]]);
       tab(view);
+      expect(docOf(view)).not.toBe(doc);
       shiftTab(view);
       expect(docOf(view)).toBe(doc);
+    });
+
+    it('does not detach children on Shift-Tab when the native range now includes their root parent', () => {
+      const view = mountWithUnit(doc, [[0, doc.length]]);
+      tab(view);
+      const nested = docOf(view);
+      expect(nested).not.toBe(doc);
+      shiftTab(view);
+      expect(docOf(view)).toBe(nested);
     });
 
     it('relative nesting is preserved: every line below the first item moves by the same unit', () => {

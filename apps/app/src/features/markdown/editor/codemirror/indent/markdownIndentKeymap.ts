@@ -225,29 +225,44 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
             state.doc.lineAt(target.owner.node.to - 1).number) return true;
       if (carriedLines.has(from) || allowsDirectIndentation(state, target)) proposed.push(target);
     }
-    const targets = admitStructuralIndentation(state, proposed, direction);
-    // The existing line-level admission may retain a safe subset.
-    // A selected subtree is indivisible: no partial delta, clamp or
-    // wide-marker step may detach its children. Final ownership is
-    // checked again against the actual filtered transaction.
-    const byLine = new Map(targets.map(target => [target.line.from, target]));
-    for (const { range } of subtrees) {
-      const rootTarget = byLine.get(range.from);
-      if (!rootTarget) {
-        if (targets.some(target => target.line.from >= range.from && target.line.from <= range.to)) return true;
-        continue;
+    // An immovable subtree is one refused target, not a reason to
+    // discard all independent native text-range targets. Re-admit the
+    // remaining proposal after dropping a whole failed group; never
+    // dispatch a partial subtree or retain an admission from a different
+    // provisional parse. Explicit semantic selection retains its
+    // all-or-nothing whole-scope contract.
+    let candidates = proposed;
+    const delta = (target: IndentationTarget) =>
+      countColumn(target.edit.insert, INDENT_STEP_SPACES) -
+      countColumn(state.sliceDoc(target.edit.from, target.edit.to), INDENT_STEP_SPACES);
+    while (candidates.length) {
+      const targets = admitStructuralIndentation(state, candidates, direction);
+      const byLine = new Map(targets.map(target => [target.line.from, target]));
+      const moved: SourceBlockScope[] = [];
+      const refused: SourceBlockScope[] = [];
+      for (const scope of subtrees) {
+        const { range } = scope;
+        const rootTarget = byLine.get(range.from);
+        if (!targets.some(target => target.line.from >= range.from && target.line.from <= range.to)) continue;
+        let complete = !!rootTarget;
+        for (let pos = range.from; complete && pos <= range.to;) {
+          const line = state.doc.lineAt(pos);
+          const target = byLine.get(line.from);
+          if (line.text.trim() && (!target || delta(target) !== delta(rootTarget!))) complete = false;
+          pos = line.to + 1;
+        }
+        (complete ? moved : refused).push(scope);
       }
-      const delta = (target: IndentationTarget) =>
-        countColumn(target.edit.insert, INDENT_STEP_SPACES) -
-        countColumn(state.sliceDoc(target.edit.from, target.edit.to), INDENT_STEP_SPACES);
-      for (let pos = range.from; pos <= range.to;) {
-        const line = state.doc.lineAt(pos);
-        const target = byLine.get(line.from);
-        if (line.text.trim() && (!target || delta(target) !== delta(rootTarget))) return true;
-        pos = line.to + 1;
+      if (!refused.length) {
+        dispatchAdmittedIndentation(state, dispatch, targets, direction, moved);
+        break;
       }
+      if (semantic) break;
+      const remaining = candidates.filter(target => !refused.some(({ range }) =>
+        target.line.from >= range.from && target.line.from <= range.to));
+      if (remaining.length === candidates.length) break;
+      candidates = remaining;
     }
-    dispatchAdmittedIndentation(state, dispatch, targets, direction, subtrees);
 
     return true;
   };

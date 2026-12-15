@@ -35,9 +35,14 @@ describe('semantic clipboard source ownership', () => {
   });
 
   it('keeps ordered starts, task metadata and relative descendants', () => {
-    const doc = '- Parent\n    5. [x] Task @2026-12-14\n        - Child\n    6. Second';
-    const { state, selection } = selected(doc, 2);
+    // A non-one ordered start must not interrupt the parent's
+    // paragraph. Establish a real nested ordered list first.
+    const doc = '- Parent\n\n    5. [x] Task @2026-12-14\n        - Child\n    6. Second';
+    const { state, selection } = selected(doc, 3);
+    expect(state.sliceDoc(selection.main.from, selection.main.to))
+      .toBe('    5. [x] Task @2026-12-14\n        - Child');
     expect(serializeSemanticClipboardText(state, selection, 'hierarchical')).toBe('5. [x] Task @2026-12-14\n    - Child');
+    expect(state.doc.toString()).toBe(doc);
   });
 
   it('retains selected sibling boundaries without copying the parent', () => {
