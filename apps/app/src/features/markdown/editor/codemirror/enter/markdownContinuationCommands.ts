@@ -5,6 +5,86 @@ import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
 import { quoteExitLine } from '../blockOwnership/blockInsertionBoundaries';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
+import { isHeadingNode, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { hasAtxClosingDelimiter } from '../blockOwnership/sourceLineBoundaries';
+import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHistoryIntent';
+
+/** Native Enter already splits ordinary ATX text and creates prose at
+ * its end. Adapt only the visible start/empty marker and the paired
+ * underline of a simple independent Setext title. Raw marker editing,
+ * nested/multiline headings and folded source retain their owners. */
+export const continueHeadingText: StateCommand = ({ state, dispatch }) => {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
+  const line = state.doc.lineAt(main.head);
+  const tree = ensureSyntaxTree(state, state.doc.length, 100);
+  if (!tree) return false;
+  const start = line.from + line.text.length - line.text.trimStart().length;
+  let heading: SyntaxNode | null = tree.resolveInner(start, 1);
+  while (heading && !isHeadingNode(heading.name)) heading = heading.parent;
+  if (!heading || heading.parent?.name !== 'Document' ||
+      state.doc.lineAt(heading.from).from !== line.from ||
+      intersectsSemanticFold(state, line.from, heading.to)) return false;
+  const head = main.head;
+  let edit: { from: number; to: number; insert: string };
+  let caret: number;
+  let clearsHeading = false;
+  if (isAtxHeadingNode(heading.name)) {
+    const mark = heading.firstChild;
+    if (mark?.name !== 'HeaderMark' || hasAtxClosingDelimiter(heading, line.text.slice(mark.to - line.from))) return false;
+    const textStart = mark.to + (/^[ \t]*/.exec(state.sliceDoc(mark.to, line.to))![0].length);
+    if (head !== textStart) return false;
+    if (textStart === line.to) {
+      edit = { from: mark.from, to: line.to, insert: '' };
+      caret = mark.from;
+      clearsHeading = true;
+    } else {
+      edit = { from: line.from, to: line.from, insert: state.lineBreak };
+      caret = head + state.lineBreak.length;
+    }
+  } else {
+    const mark = heading.lastChild;
+    if (mark?.name !== 'HeaderMark' || line.number === state.doc.lines) return false;
+    const underline = state.doc.line(line.number + 1);
+    if (state.doc.lineAt(mark.from).number !== underline.number ||
+        heading.to > underline.to || head < start || head > line.to) return false;
+    if (head === start) {
+      edit = { from: line.from, to: line.from, insert: state.lineBreak };
+      caret = head + state.lineBreak.length;
+    } else if (head === line.to) {
+      edit = { from: underline.to, to: underline.to, insert: state.lineBreak };
+      caret = underline.to + state.lineBreak.length;
+    } else {
+      const left = state.sliceDoc(line.from, head);
+      if (!left.trim()) return false;
+      const prefix = state.lineBreak + underline.text + state.lineBreak;
+      edit = { from: head, to: underline.to, insert: prefix + state.sliceDoc(head, line.to) };
+      caret = head + prefix.length;
+    }
+  }
+  const changes = state.changes(edit);
+  const tr = state.update({ changes, selection: EditorSelection.cursor(caret),
+    annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)],
+    userEvent: 'input', scrollIntoView: true });
+  // The existing root admission may refuse an unsafe transition. Do
+  // not retry it as a different native split or publish a partial edit.
+  if (!tr.newDoc.eq(changes.apply(state.doc)) || tr.newSelection.main.head !== caret) return true;
+  const final = ensureSyntaxTree(tr.state, tr.newDoc.length, 100);
+  if (!final || isStructuralSeparatorAt(tr.state, caret)) return true;
+  if (clearsHeading) {
+    if (tr.newDoc.lineAt(caret).text.trim()) return true;
+  } else {
+    const mapped = changes.mapPos(heading.from, 1);
+    let actual: SyntaxNode | null = final.resolveInner(mapped, 1);
+    while (actual && !isHeadingNode(actual.name)) actual = actual.parent;
+    if (!actual || actual.name !== heading.name || actual.from !== mapped ||
+        actual.parent?.name !== 'Document') return true;
+  }
+  dispatch(tr);
+  return true;
+};
 
 /** Native Markdown continuation declines nonempty selections. Preserve
  * the explicit quote prefix when replacing selected paragraph text on a

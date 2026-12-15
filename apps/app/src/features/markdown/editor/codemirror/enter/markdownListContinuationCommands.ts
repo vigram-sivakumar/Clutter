@@ -1,9 +1,11 @@
 import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
+import { listItemContentColumn } from '../list/listLineOwnership';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand, type Transaction } from '@codemirror/state';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
-import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
+import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, separatorRangeAfter, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { isRiskyRenumberRewrite, nestedContentSurvivesGrowth, nextOrderedMarker, renumberSequentialTail, type RenumberEdit } from '../list/orderedListRenumbering';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 
@@ -565,6 +567,38 @@ function isSpuriousTailRenumber(
 }
 
 export const continueMarkupPreservingStructure: StateCommand = ({ state, dispatch }) => {
+  // Native Markdown reconstructs quoted-list continuation indentation
+  // from the list marker width. For actual later prose in that item,
+  // retain the physical quote and whitespace prefix instead. This is
+  // not marker-line continuation or a lazy unindented paragraph.
+  const { main, ranges } = state.selection;
+  if (!state.readOnly && ranges.length === 1) {
+    const line = state.doc.lineAt(main.from);
+    const quote = quotePrefixOf(line.text);
+    if (quote.count && main.to <= line.to && line.text.slice(quote.end).trim()) {
+      const prefix = line.text.slice(0, quote.end) + /^[ \t]*/.exec(line.text.slice(quote.end))![0];
+      const tree = ensureSyntaxTree(state, state.doc.length, 100);
+      const probe = Math.max(line.from + prefix.length, main.from);
+      let paragraph: SyntaxNode | null = tree?.resolveInner(probe, probe === line.to ? -1 : 1) ?? null;
+      while (paragraph && paragraph.name !== 'Paragraph') paragraph = paragraph.parent;
+      const item = paragraph?.parent;
+      const marker = item?.name === 'ListItem' ? listItemMarker(item) : null;
+      const column = item && marker ? listItemContentColumn(state, item) : null;
+      if (paragraph && marker && column !== null && marker.from < line.from &&
+          main.from >= line.from + prefix.length && main.from >= paragraph.from && main.to <= paragraph.to &&
+          countColumn(prefix, MARKDOWN_INDENT_COLUMNS) >= column) {
+        const markerLine = state.doc.lineAt(marker.from);
+        const markerQuote = quotePrefixOf(markerLine.text);
+        if (markerQuote.count === quote.count) {
+          const insert = state.lineBreak + prefix;
+          dispatch(state.update({ changes: { from: main.from, to: main.to, insert },
+            selection: EditorSelection.cursor(main.from + insert.length),
+            userEvent: 'input', scrollIntoView: true }));
+          return true;
+        }
+      }
+    }
+  }
   if (state.selection.ranges.length === 1 && isListContinuationLine(state, state.selection.main.head)) {
     return false;
   }
@@ -676,6 +710,32 @@ export const continueEmojiListItem: StateCommand = ({ state, dispatch }) => {
       firstSameLineListMark(state, from)) return false;
 
   if (from >= marker.to && !/\S/.test(state.sliceDoc(marker.to, line.to))) {
+    const parent = item.parent?.parent;
+    // A terminal empty emoji child can exit to the actual enclosing
+    // list's next sibling, exactly like native empty-item continuation.
+    // Reuse marker/numbering facts; no descendant reindent or promotion.
+    if (parent?.name === 'ListItem' && item.nextSibling === null &&
+        state.doc.lineAt(parent.to - 1).to === line.to) {
+      const parentMark = listItemMarker(parent);
+      const gap = parentMark && separatorRangeAfter(state, parentMark);
+      if (parentMark && gap && parentMark.from < line.from) {
+        const parentLine = state.doc.lineAt(parentMark.from);
+        const indent = state.sliceDoc(parentLine.from, parentMark.from);
+        const outer = quotePrefixOf(indent);
+        if (!indent.slice(outer.end).trim()) {
+          const markerText = state.sliceDoc(parentMark.from, parentMark.to);
+          const task = taskMarkerOfListItem(parent, state);
+          const next = nextOrderedMarker(state, parent, markerText, parentMark.from, gap.to);
+          const insert = indent + next.insertMarkerText + state.sliceDoc(gap.from, gap.to) + (task ? '[ ] ' : '');
+          dispatch(state.update({
+            changes: [{ from: line.from, to: line.to, insert }, ...next.tailShiftEdits],
+            selection: EditorSelection.cursor(line.from + insert.length),
+            userEvent: 'input', scrollIntoView: true,
+          }));
+          return true;
+        }
+      }
+    }
     const quote = /^(?:[ \t]*>[ \t]?)*/.exec(beforeMarker)![0];
     dispatch(
       state.update({

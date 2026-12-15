@@ -132,6 +132,25 @@ describe('Enter on a continuation paragraph keeps its own source indentation', (
   });
 });
 
+describe('visible heading Enter through the mounted root editor', () => {
+  it.each([
+    ['# |Title', '\n# |Title'],
+    ['###### |Title', '\n###### |Title'],
+    ['## |', '|'],
+    ['|Title\n===', '\n|Title\n==='],
+    ['Ti|tle\n---', 'Ti\n---\n|tle'],
+    ['Title|\n===', 'Title\n===\n|'],
+  ])('retains heading source, exact caret and root history: %s', (before, after) => {
+    const view = mount(before);
+    press(view, 'Enter');
+    expect(shown(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
+  });
+});
+
 describe('Enter elsewhere is unchanged', () => {
   it('a normal paragraph and an indented paragraph outside a list', () => {
     expect(enter('plain|')).toBe('plain\n|');
@@ -165,10 +184,18 @@ describe('Enter elsewhere is unchanged', () => {
     expect(enter('> - q|')).toBe('> - q\n> - |');
   });
 
-  it('a continuation paragraph inside a quoted list still continues the quote (known limitation: the list indentation there is the native marker width)', () => {
-    // Quote prefixes belong to CodeMirror's Markdown commands, which also size the list indentation after the `>`
-    // from the parent marker (two columns under `- `), not from the line's own source indentation.
-    expect(enter('> - q\n>\n>     para|')).toBe('> - q\n>\n>     para\n>   |');
+  it.each([
+    ['> - q\n>\n>     para|', '> - q\n>\n>     para\n>     |'],
+    ['> - q\n>\n>     pa|ra', '> - q\n>\n>     pa\n>     |ra'],
+    ['> 1. q\n>\n>     pa|ra', '> 1. q\n>\n>     pa\n>     |ra'],
+  ])('preserves the physical prefix of quoted-list continuation: %s', (before, after) => {
+    const view = mount(before);
+    press(view, 'Enter');
+    expect(shown(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
   });
 
   it('inside a code block the generic newline keeps the indentation', () => {
