@@ -26,7 +26,7 @@ import { semanticFocusOwnership } from './semanticFocusOwnership';
 import { rootCaretAdmission } from './rootCaretAdmission';
 import { reconcileSemanticSelection, semanticReconciliationFocus, selectionAfterIncomingNormalization } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
-import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, foldsTouching, selectionTouchesFold, intersectsSemanticFold, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, selectionForBlocks, atomicBlockOwnsSource, foldsTouching, selectionTouchesFold, intersectsSemanticFold, type SemanticBlockRange } from './semanticBlockRanges';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -219,6 +219,37 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     const adjacentEdge = adjacentNonStructuralLineEdge(current, main.head, direction);
     if (adjacentEdge === null) return reserved;
     const adjacent = current.doc.lineAt(adjacentEdge).number;
+    const ownScope = sourceScopeAt(current, main.head);
+    const nextScope = sourceScopeAt(current, adjacentEdge);
+    // Root and nested independent rendered objects share the existing
+    // first-press selection and optional editable-blank removal. Resolve
+    // the deepest actual neighbour before any text-merge refusal.
+    const armAdjacent = (block: SemanticBlockRange, blank: SemanticBlockRange | undefined,
+      exactNested = false): boolean => {
+      if (isReplacementBlockKind(block.kind) && !renderedAtomic(current, block)) return exactNested;
+      const selection = exactNested
+        ? selectionForBlocks(current, [block], block, 'hierarchical', false)
+        : semanticBlockSpan(current, block.from, block.from);
+      if (!selection) return true; // protected fold: no native merge fallback
+      if (blank && !reserved) {
+        const tr = planBoundaryBlankRemoval(current, blank, block, direction);
+        if (tr) {
+          view.dispatch(tr);
+          return true; // host refusal must not trigger a second edit
+        }
+      }
+      applySemanticSelection(view, selection, 'reveal');
+      return true;
+    };
+    if (nextScope?.parent && nextScope !== ownScope &&
+        adjacentEdge === (direction < 0 ? nextScope.range.to : nextScope.range.from) &&
+        (isAtomicSourceBlockKind(nextScope.range.kind) ||
+          isRenderedDivider(current, nextScope.range.kind, nextScope.range.from))) {
+      if (reserved) return true;
+      const blank = ownScope?.parent === nextScope.parent && ownScope.range.kind === 'BlankLine'
+        ? ownScope.range : undefined;
+      return armAdjacent(nextScope.range, blank, true);
+    }
     // Resolve a nested gap from its actual physical blank run, not a
     // root ListItem's bounding extent. Only a proven editable sibling
     // blank may be removed; otherwise the reserved edge is protected.
@@ -256,8 +287,6 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     }
     // Compact nested sibling boundaries use the same merge planner.
     // Keep native marker editing when this is not a compatible pair.
-    const ownScope = sourceScopeAt(current, main.head);
-    const nextScope = sourceScopeAt(current, adjacentEdge);
     if (ownScope?.parent && nextScope?.parent === ownScope.parent && ownScope !== nextScope) {
       const left = direction < 0 ? nextScope.range : ownScope.range;
       const right = direction < 0 ? ownScope.range : nextScope.range;
@@ -337,22 +366,9 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       }
       return reserved || protectedGap;
     }
-    // Replacement atoms must be rendered/projectable. Native-text
-    // atoms need only the canonical source range, regardless of kind.
-    if (isReplacementBlockKind(block.kind) && !renderedAtomic(current, block)) return false;
-    const selection = semanticBlockSpan(current, block.from, block.from);
-    if (!selection) return true; // protected fold: no native merge fallback
-    if (blank && !reserved) {
-      const tr = planBoundaryBlankRemoval(current, blank, block, direction);
-      if (tr) {
-        view.dispatch(tr);
-        return true; // host refusal must not trigger a second edit
-      }
-      // A required Markdown separator (or refused transaction) is retained.
-      // Selecting the unchanged target is still a safe first press.
-    }
-    applySemanticSelection(view, selection, 'reveal');
-    return true;
+    // A required separator (or refused blank removal) is retained.
+    // Selecting the unchanged target is still a safe first press.
+    return armAdjacent(block, blank);
   };
 }
 

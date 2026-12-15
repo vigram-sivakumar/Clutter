@@ -14,7 +14,7 @@ import { semanticPaintSurfaces, semanticSurfaceBounds } from './semanticBlockGeo
 import { getFoldRange } from '../fold/foldSemantics';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectionForBlocks, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
-import { isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, sourceBoundaryRoles, sourceBlockScopes } from '../blockOwnership/sourceBlockPartition';
 import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
@@ -481,6 +481,10 @@ describe('semantic block selection production wiring', () => {
 });
 
 describe('atomic widget migration on the editable root', () => {
+  const press = (view: EditorView, key: string) => {
+    view.focus();
+    return runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor');
+  };
   it('selects an inserted standalone embed as an actual native range in its insertion transaction', () => {
     const view = mount('');
     const source = '![[missing-note]]';
@@ -605,6 +609,62 @@ describe('atomic widget migration on the editable root', () => {
     expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([
+    ['    ~~~\n    body\n    ~~~', 'FencedCode'],
+    ['    ***', 'HorizontalRule'],
+    ['    ![[Nested]]', 'Embed'],
+  ] as const)('arms only the independently owned nested object in both directions: %s', (object, kind) => {
+    for (const key of ['Backspace', 'Delete']) {
+      const doc = '- Parent\n    # Before\n' + object + '\n    # After\n\nEnd';
+      const view = mount(doc);
+      const child = sourceBlockScopes(view.state)?.find(scope =>
+        scope.parent && scope.range.kind === kind && view.state.sliceDoc(scope.range.from, scope.range.to) === object);
+      expect(child).toBeDefined();
+      const at = key === 'Backspace' ? view.state.doc.toString().indexOf('    # After') :
+        view.state.doc.toString().indexOf('    # Before') + '    # Before'.length;
+      view.dispatch({ selection: { anchor: at } });
+      expect(view.state.selection.main.head).toBe(at);
+      const depth = undoDepth(view.state);
+      expect(press(view, key)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([object]);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(undoDepth(view.state)).toBe(depth);
+      expect(press(view, key)).toBe(true);
+      expect(view.state.doc.toString()).toBe('- Parent\n    # Before\n    # After\n\nEnd');
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([object]);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('- Parent\n    # Before\n    # After\n\nEnd');
+    }
+  });
+
+  it('removes one genuine nested editable blank while selecting only the adjacent child', () => {
+    const object = '    ~~~\n    body\n    ~~~';
+    const doc = '- Parent\n    # Before\n' + object + '\n\n\n    # After\n\nEnd';
+    const view = mount(doc);
+    const scopes = sourceBlockScopes(view.state)!;
+    const fence = scopes.find(scope => scope.range.kind === 'FencedCode')!;
+    const blank = scopes.find(scope => scope.parent === fence.parent && scope.range.kind === 'BlankLine' &&
+      scope.range.from > fence.range.to && scope.range.from < view.state.doc.toString().indexOf('    # After'))!;
+    expect(blank).toBeDefined();
+    view.dispatch({ selection: { anchor: blank.range.from } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([object]);
+    expect(view.state.doc.toString()).toBe(doc.replace('\n\n\n    # After', '\n\n    # After'));
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([object]);
   });
 
   it('rejects partial canonical source provenance instead of selecting the enclosing block', () => {

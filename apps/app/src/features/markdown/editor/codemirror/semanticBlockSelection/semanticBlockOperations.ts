@@ -143,24 +143,37 @@ export function planBoundaryBlankRemoval(
   if (roles && !roles.raw.includes(blank)) {
     const blankScope = sourceScopeAt(state, blank.from);
     const target = sourceScopeAt(state, block.from);
-    if (state.readOnly || blank.kind !== 'BlankLine' || selectTarget || !blankScope?.parent ||
+    if (state.readOnly || blank.kind !== 'BlankLine' || !blankScope?.parent ||
         blankScope.range !== blank || target?.range !== block || target.parent !== blankScope.parent ||
         !(direction < 0 ? sourceUnitsAdjacent(state, block, blank) : sourceUnitsAdjacent(state, blank, block))) return null;
     const plan = planSelectedHierarchyEdit(state, 'delete', EditorSelection.single(blank.from, blank.to));
     const placement = plan?.placements.find(place => place.original === block);
-    if (!plan || !placement) return null;
-    const selection = EditorSelection.single(direction < 0 ? placement.to : placement.from);
+    if (!plan || !placement || (selectTarget && intersectsSemanticFold(state, block.from, block.to))) return null;
+    const selection = selectTarget ? EditorSelection.single(placement.from, placement.to)
+      : EditorSelection.single(direction < 0 ? placement.to : placement.from);
     const tr = state.update({
       changes: plan.changes, selection,
-      effects: plan.relocations.length ? [relocateImageUiState.of(plan.relocations)] : [],
+      effects: [
+        ...(plan.relocations.length ? [relocateImageUiState.of(plan.relocations)] : []),
+        ...(selectTarget ? [setSemanticBlockMode.of(true),
+          semanticSelectionTransition.of({ before: null, after: selection })] : []),
+      ],
       annotations: [isolateHistory.of('full'), ...plan.annotations],
-      userEvent: 'delete.boundary.blank', scrollIntoView: true,
+      userEvent: selectTarget ? 'delete.semanticBlock.boundary' : 'delete.boundary.blank', scrollIntoView: true,
     });
-    return tr.docChanged && tr.newDoc.eq(plan.changes.apply(state.doc)) &&
-      tr.newSelection.eq(selection) && !inSemanticBlockMode(tr.state) &&
-      validImageUiRelocations(tr).length === plan.relocations.length &&
-      matchesNativeFolds(tr.state, plan.expectedFolds) &&
-      isSafeDeletionCaret(tr.state, selection.main.head) ? tr : null;
+    if (!tr.docChanged || !tr.newDoc.eq(plan.changes.apply(state.doc)) ||
+        !tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state) !== selectTarget ||
+        validImageUiRelocations(tr).length !== plan.relocations.length ||
+        !matchesNativeFolds(tr.state, plan.expectedFolds)) return null;
+    if (!selectTarget) return isSafeDeletionCaret(tr.state, selection.main.head) ? tr : null;
+    const actual = selectedSemanticBlocks(tr.state);
+    const finalScope = sourceScopeAt(tr.state, placement.from);
+    // The bounded sequence already proved the ancestor and sibling
+    // bytes. Require the final native selection to identify exactly
+    // that surviving independent child, never a widened ancestor.
+    return actual?.length === 1 && actual[0] === finalScope?.range &&
+      actual[0]?.kind === block.kind && actual[0].from === placement.from &&
+      actual[0].to === placement.to && finalScope?.parent ? tr : null;
   }
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
       roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank) return null;
