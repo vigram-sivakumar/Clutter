@@ -311,7 +311,14 @@ describe('document block ownership layering', () => {
     expect(indent).not.toContain('createSelectedTextBlockTransaction');
     expect(code('./structuralBlockPolicy.ts')).toContain("directIndent?: 'line' | 'fence-body'");
     expect(code('../indent/markdownIndentAdmission.ts')).toContain('blockDefinition(owner?.kind)?.directIndent');
-    expect(indent).toContain('carriedLines.has(from) || allowsDirectIndentation(state, target)');
+    // Carried descendants share the opening's destination admission;
+    // independent physical targets still require direct eligibility.
+    expect(indent).toContain('direction === -1 || allowsIndentationDestination(state, opening, scope.range.kind)');
+    expect(indent).toContain('carriedLines.set(child.from, eligible)');
+    expect(indent).toContain('carriedLines.get(from) === false');
+    expect(indent).toMatch(/if \(!carriedLines\.has\(from\)\) \{\s*if \(!allowsDirectIndentation\(state, target\)\) continue;/);
+    expect(indent).toContain('!allowsIndentationDestination(state, line, kind)) continue;');
+    expect(code('../indent/markdownIndentAdmission.ts')).toContain('blockDefinition(previous.range.kind)?.indentDestination');
     expect(indent).toContain("blockDefinition(unit.kind)?.directIndent !== 'line'");
     expect(indent).not.toContain('INDENT_SEMANTIC_KINDS');
     expect(indent).toContain('selectionAfterIndentation(state, tr.state, tr.changes)');
