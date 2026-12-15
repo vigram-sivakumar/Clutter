@@ -464,9 +464,21 @@ export function planSelectedHierarchyTransaction(state: EditorState, operation: 
  */
 export function preservesFoldsAfterReplacement(tr: Transaction, selection: EditorSelection,
   projection: SelectionProjection = 'root'): boolean {
+  if (!selectedSemanticBlocks(tr.startState, selection, projection, true)) return false;
+  return provesFinalFoldOccurrences(tr, selection);
+}
+
+/** Non-replacement producers retain every existing fold, including
+ * a fold within the selected source. Selection is not deletion intent.
+ * Share the exact occurrence proof with replacement; no second fold
+ * state or edit planner. */
+export function preservesRetainedFolds(tr: Transaction): boolean {
+  return provesFinalFoldOccurrences(tr);
+}
+
+function provesFinalFoldOccurrences(tr: Transaction, replaced?: EditorSelection): boolean {
   const old = tr.startState, next = tr.state;
-  if (!tr.docChanged || !selectedSemanticBlocks(old, selection, projection, true) ||
-      !ensureSyntaxTree(next, next.doc.length, 100)) return false;
+  if (!tr.docChanged || !ensureSyntaxTree(next, next.doc.length, 100)) return false;
   const expected: { from: number; to: number }[] = [];
   let valid = true;
   foldedRanges(old).between(0, old.doc.length, (from, to) => {
@@ -474,7 +486,7 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
     const members = semanticFoldMembers(old, { from, to });
     if (!members) { valid = false; return; }
     const start = members[0]!.from, end = members[members.length - 1]!.to;
-    if (selection.ranges.some(range => range.from <= start && range.to >= end)) {
+    if (replaced?.ranges.some(range => range.from <= start && range.to >= end)) {
       // Selection ownership alone is not evidence that replacement
       // actually consumed the original occurrence.
       let consumed = false;

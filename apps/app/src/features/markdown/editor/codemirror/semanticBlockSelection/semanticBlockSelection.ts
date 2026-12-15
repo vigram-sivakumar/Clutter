@@ -11,7 +11,7 @@ import {
   allSemanticSelection, applySemanticSelection, dismissMediaSourceEditing, enterSemanticBlockMode,
   inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { planBoundaryBlankRemoval, planBoundaryMerge, planSemanticBlockOperation, preservesFoldsAfterReplacement, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planBoundaryMerge, planSemanticBlockOperation, preservesRetainedFolds, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { selectionAfterOwnedBlockMutation } from './ownedBlockMutation';
@@ -468,7 +468,7 @@ export function semanticBlockSelection(editable = true): Extension {
       }
       const protectsRetainedFolds = () =>
         !(foldedRanges(tr.startState).size || foldedRanges(tr.state).size) ||
-        preservesFoldsAfterReplacement(tr, tr.startState.selection, 'hierarchical');
+        preservesRetainedFolds(tr);
       // Incoming source repair may preserve selected members but must
       // never use the external-sync exemption or bypass native history.
       if (tr.isUserEvent('input.normalize.structure')) {

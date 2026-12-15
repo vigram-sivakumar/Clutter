@@ -333,5 +333,8 @@ export function selectionForAtomicSources(state: EditorState,
     if (!unit) return null;
     units.push(unit);
   }
-  return selectionForBlocks(state, units, units[units.length - 1]!);
+  // Insertion/widget provenance is exact source intent, not a
+  // deliberate hit on an enclosing native fold surface. Never expand
+  // a concealed occurrence into its heading or hidden siblings.
+  return selectionForBlocks(state, units, units[units.length - 1]!, 'hierarchical', false);
 }

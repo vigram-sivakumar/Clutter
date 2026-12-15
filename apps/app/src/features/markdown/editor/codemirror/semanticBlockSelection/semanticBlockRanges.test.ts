@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { getFoldRange } from '../fold/foldSemantics';
 import { completeSourceMembers, isAtomicSourceBlockKind, isParsedRootBlockKind, sourceBlockScopes, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
-import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks, semanticFoldMembers, planSemanticNavigation } from './semanticBlockRanges';
+import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForAtomicSources, selectionForBlocks, semanticFoldMembers, planSemanticNavigation } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
@@ -249,6 +249,19 @@ describe('whole native fold source ownership', () => {
     expect(selectedSemanticBlocks(state, EditorSelection.single(hidden, to), 'root', true)).toBeNull();
     expect(state.doc.toString()).toBe(doc);
     expect(foldedRanges(state).size).toBe(1);
+  });
+
+  it('keeps atomic provenance exact rather than expanding into an enclosing collapsed heading', () => {
+    const doc = '# Section\n![[Hidden]]\n# Next\n![[Visible]]';
+    const { state } = collapse(parsed(doc), 1);
+    const hidden = state.doc.line(2), visible = state.doc.line(4);
+    expect(selectionForAtomicSources(state, [hidden])).toBeNull();
+    expect(selectionForAtomicSources(state, [hidden, visible])).toBeNull();
+    expect(selectionForAtomicSources(state, [visible])?.main.from).toBe(visible.from);
+    expect(selectionForAtomicSources(state, [visible])?.main.to).toBe(visible.to);
+    expect(semanticBlockSpan(state, hidden.from, hidden.from)?.main.from).toBe(0);
+    expect(foldedRanges(state).size).toBe(1);
+    expect(state.doc.toString()).toBe(doc);
   });
 
   it('treats the proven collapsed section as one navigation stop without restoring a hidden anchor', () => {

@@ -11,7 +11,7 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks, planSemanticNavigation } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, preservesFoldsAfterReplacement, preservesUnselectedBlocks } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, preservesFoldsAfterReplacement, preservesRetainedFolds, preservesUnselectedBlocks } from './semanticBlockOperations';
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
@@ -132,6 +132,25 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const active = state.update({ selection, effects: setSemanticBlockMode.of(true) }).state;
     return planSemanticBlockOperation(active, operation);
   }
+  it('distinguishes retaining a selected fold from replacing it', () => {
+    const doc = '# Section\nHidden\n# Next\nVisible';
+    const state = folded(doc, [1]);
+    const selection = semanticBlockSpan(state, 0, 0)!;
+    const active = state.update({ selection, effects: setSemanticBlockMode.of(true) }).state;
+    const append = active.update({ changes: { from: doc.length, insert: '\nAfter' },
+      selection: EditorSelection.cursor(doc.length + 6), filter: false });
+    expect(preservesRetainedFolds(append)).toBe(true);
+    expect(preservesFoldsAfterReplacement(append, selection)).toBe(false);
+    const fold = getFoldRange(active, active.doc.line(1))!;
+    const unfold = active.update({ changes: { from: doc.length, insert: '\nAfter' },
+      effects: unfoldEffect.of(fold), filter: false });
+    expect(preservesRetainedFolds(unfold)).toBe(false);
+    const replace = active.update({ changes: { from: selection.main.from, to: selection.main.to, insert: 'New' },
+      selection: EditorSelection.cursor(3), filter: false });
+    expect(preservesRetainedFolds(replace)).toBe(false);
+    expect(preservesFoldsAfterReplacement(replace, selection)).toBe(true);
+  });
+
   it('removes a complete collapsed section while retaining an unrelated collapsed occurrence', () => {
     const doc = '# Remove\nHidden\n# Keep\nRetained\n# Next\nVisible';
     const state = folded(doc, [1, 3]);
