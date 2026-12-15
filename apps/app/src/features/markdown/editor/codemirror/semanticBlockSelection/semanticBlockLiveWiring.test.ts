@@ -12,7 +12,7 @@ import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectionForBlocks, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
@@ -4705,6 +4705,53 @@ describe('root multi-range admission and focus ownership', () => {
     view.dispatch({ selection, userEvent: 'select.pointer' });
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+describe('nested reserved separators through the existing root owners', () => {
+  const doc = '- Parent\n    > Quote\n\n    Text\n- Outside';
+  const withExtra = '- Parent\n    > Quote\n\n \\t\n    Text\n- Outside'.replace('\\t', '\t');
+
+  it('hides only the canonical nested separator and snaps native caret endpoints away from it', () => {
+    const view = mount(withExtra);
+    const gap = view.state.doc.line(3), extra = view.state.doc.line(4);
+    expect(isStructuralSeparatorAt(view.state, gap.from)).toBe(true);
+    expect(isStructuralSeparatorAt(view.state, extra.from)).toBe(false);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(safeTextPosition(view.state, extra.from)).toBe(true);
+    view.focus();
+    view.dispatch({ selection: { anchor: gap.from } });
+    expect(isStructuralSeparatorAt(view.state, view.state.selection.main.head)).toBe(false);
+    expect(view.state.doc.toString()).toBe(withExtra);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['Backspace', 'Delete'])('protects an unmerged nested separator from %s', key => {
+    const view = mount(doc);
+    view.focus();
+    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
+    view.dispatch({ selection: { anchor: caret } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.main.head).toBe(caret);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['Backspace', 'Delete'])('removes exactly the extra nested blank through %s without erasing the reserved gap', key => {
+    const view = mount(withExtra);
+    view.focus();
+    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
+    view.dispatch({ selection: { anchor: caret } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).to);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(withExtra);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });
 

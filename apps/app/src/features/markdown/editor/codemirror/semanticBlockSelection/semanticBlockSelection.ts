@@ -31,7 +31,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceScopeAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
@@ -173,6 +173,36 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     const adjacentEdge = adjacentNonStructuralLineEdge(current, main.head, direction);
     if (adjacentEdge === null) return reserved;
     const adjacent = current.doc.lineAt(adjacentEdge).number;
+    // Resolve a nested gap from its actual physical blank run, not a
+    // root ListItem's bounding extent. Only a proven editable sibling
+    // blank may be removed; otherwise the reserved edge is protected.
+    const isBlank = (n: number) => n >= 1 && n <= current.doc.lines &&
+      !current.doc.line(n).text.trim();
+    const gapLine = isBlank(line.number) ? line.number : line.number + direction;
+    if (isBlank(gapLine)) {
+      let first = gapLine, last = gapLine;
+      while (isBlank(first - 1)) first--;
+      while (isBlank(last + 1)) last++;
+      let nested = false;
+      for (let n = first; n <= last; n++) {
+        if (nestedStructuralSeparatorAt(current, current.doc.line(n).from)) { nested = true; break; }
+      }
+      if (nested) {
+        if (reserved) return true;
+        const own = sourceScopeAt(current, main.head)?.range;
+        const neighbour = sourceScopeAt(current, adjacentEdge)?.range;
+        if (own && neighbour && own !== neighbour) {
+          const currentBlank = own.kind === 'BlankLine';
+          const extra = currentBlank ? own : neighbour.kind === 'BlankLine' ? neighbour : null;
+          const target = currentBlank ? neighbour : own;
+          if (extra) {
+            const tr = planBoundaryBlankRemoval(current, extra, target, currentBlank ? direction : direction === 1 ? -1 : 1);
+            if (tr) view.dispatch(tr);
+          }
+        }
+        return true;
+      }
+    }
     const block = blocks?.find(unit =>
       current.doc.lineAt(direction < 0 ? Math.max(unit.from, unit.to - 1) : unit.from).number === adjacent);
     const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&

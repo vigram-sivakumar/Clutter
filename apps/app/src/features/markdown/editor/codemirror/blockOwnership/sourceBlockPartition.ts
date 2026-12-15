@@ -305,13 +305,19 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
   return roles;
 }
 
-/** Resolve through the canonical raw source index. A zero-width blank
- * has a valid source position too, distinct from both adjacent blocks. */
+/** One positional role query for root and actual nested sibling gaps.
+ * Root physical coverage remains disjoint. A nested gap can only be
+ * an actual whitespace line inside a proven list owner, never a literal
+ * blank, arbitrary indentation or a second physical partition. */
 export function isStructuralSeparatorAt(state: EditorState, position: number): boolean {
   const roles = sourceBoundaryRoles(state);
   if (!roles) return false;
   const unit = roles.raw[blockIndexAt(roles.raw, position)];
-  return unit !== undefined && roles.structural.has(unit);
+  if (!unit) return false;
+  if (roles.structural.has(unit)) return true;
+  if (unit.kind !== 'ListItem') return false;
+  const line = state.doc.lineAt(position);
+  return !line.text.trim() && (nestedStructuralSeparators(state)?.has(line.from) ?? false);
 }
 
 /** Nearest physical line edge in the requested direction, ignoring
@@ -500,8 +506,8 @@ export function nestedStructuralSeparators(state: EditorState): ReadonlyMap<numb
   return sourceScopeProjection(state)?.structural ?? null;
 }
 
-/** Exact nested structural gap only; root gap consumers continue to
- * use sourceBoundaryRoles. No new blank role inside literal constructs. */
+/** Exact nested structural gap for source plans requiring its identity.
+ * Positional caret/presentation policy uses isStructuralSeparatorAt. */
 export function nestedStructuralSeparatorAt(state: EditorState, from: number): SemanticBlockRange | undefined {
   const roles = sourceBoundaryRoles(state);
   if (!roles || roles.raw[blockIndexAt(roles.raw, from)]?.kind !== 'ListItem') return undefined;
@@ -562,7 +568,7 @@ export function sourceUnitsAdjacent(state: EditorState, left: SemanticBlockRange
   if (last.to !== left.to || first.from !== right.from || first.number <= last.number) return false;
   for (let n = last.number + 1; n < first.number; n++) {
     const from = state.doc.line(n).from;
-    if (!isStructuralSeparatorAt(state, from) && !nestedStructuralSeparatorAt(state, from)) return false;
+    if (!isStructuralSeparatorAt(state, from)) return false;
   }
   return true;
 }

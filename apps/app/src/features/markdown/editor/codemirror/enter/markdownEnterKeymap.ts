@@ -3,7 +3,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Prec, type Extension, type StateCommand } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
-import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, nestedStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
@@ -19,6 +19,9 @@ const insertEditableStructuralBoundaryLine: StateCommand = ({ state, dispatch })
   const { main, ranges } = state.selection;
   if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
   if (!ensureSyntaxTree(state, state.doc.length, 100)) return false;
+  // A parked/stale caret on hidden nested source is not an editable
+  // destination. The shared caret admission will restore a valid edge.
+  if (nestedStructuralSeparatorAt(state, state.doc.lineAt(main.head).from)) return true;
   const plan = planEditableLineAtStructuralBoundary(state, main.head);
   if (!plan) return false;
   const changes = state.changes({ from: plan.from, insert: plan.insert });

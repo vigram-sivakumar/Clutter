@@ -91,6 +91,30 @@ export function planBoundaryBlankRemoval(
   const roles = sourceBoundaryRoles(state);
   const original = roles?.raw;
   const atomic = isAtomicSourceBlockKind(block.kind);
+  // An independently owned nested blank uses the same bounded
+  // deletion plan as explicit whole-block deletion. Keep native caret
+  // intent and never temporarily publish semantic mode.
+  if (roles && !roles.raw.includes(blank)) {
+    const blankScope = sourceScopeAt(state, blank.from);
+    const target = sourceScopeAt(state, block.from);
+    if (state.readOnly || blank.kind !== 'BlankLine' || atomic || !blankScope?.parent ||
+        blankScope.range !== blank || target?.range !== block || target.parent !== blankScope.parent ||
+        !(direction < 0 ? sourceUnitsAdjacent(state, block, blank) : sourceUnitsAdjacent(state, blank, block))) return null;
+    const plan = planSelectedHierarchyEdit(state, 'delete', EditorSelection.single(blank.from, blank.to));
+    const placement = plan?.placements.find(place => place.original === block);
+    if (!plan || !placement) return null;
+    const selection = EditorSelection.single(direction < 0 ? placement.to : placement.from);
+    const tr = state.update({
+      changes: plan.changes, selection,
+      effects: plan.relocations.length ? [relocateImageUiState.of(plan.relocations)] : [],
+      annotations: [isolateHistory.of('full'), ...plan.annotations],
+      userEvent: 'delete.boundary.blank', scrollIntoView: true,
+    });
+    return tr.docChanged && tr.newDoc.eq(plan.changes.apply(state.doc)) &&
+      tr.newSelection.eq(selection) && !inSemanticBlockMode(tr.state) &&
+      validImageUiRelocations(tr).length === plan.relocations.length &&
+      isSafeDeletionCaret(tr.state, selection.main.head) ? tr : null;
+  }
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
       roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank) return null;
 

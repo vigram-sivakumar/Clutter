@@ -16,7 +16,7 @@ import { createMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
+import { isStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
 import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
 import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
@@ -206,7 +206,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     }
     for (const from of [...seenLines].sort((a, b) => a - b)) {
       const line = state.doc.lineAt(from);
-      if (isStructuralSeparatorAt(state, from) || nestedStructuralSeparatorAt(state, from) ||
+      if (isStructuralSeparatorAt(state, from) ||
           intersectsSemanticFold(state, from, line.to)) continue;
       const change = computeIndentChange(line, direction);
       if (!change) continue;

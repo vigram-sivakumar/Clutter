@@ -2,7 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { countColumn, EditorState, type ChangeSet, type Text } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { planNewlyReservedCodeWritingLine, planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
-import { blockIndexAt, sourceBoundaryRoles } from './sourceBlockPartition';
+import { blockIndexAt, isStructuralSeparatorAt, sourceBoundaryRoles } from './sourceBlockPartition';
 import { preservesProtectedTextJoins } from './sourceLineBoundaries';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
@@ -54,8 +54,7 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
   const previous = reductions && ensureSyntaxTree(old, old.doc.length, 100) ? sourceBoundaryRoles(old) : null;
   if (reductions && (!previous || reductions.some(n => {
     const line = old.doc.line(n);
-    const unit = previous.raw[blockIndexAt(previous.raw, line.from)];
-    return (unit && previous.structural.has(unit)) || intersectsSemanticFold(old, line.from, line.to);
+    return isStructuralSeparatorAt(old, line.from) || intersectsSemanticFold(old, line.from, line.to);
   }))) return [];
 
   // Check the repaired proposal, not merely the initial whitespace
@@ -81,7 +80,7 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       const expected = tr.newDoc.line(n).text;
       const mapped = checked.doc.lineAt(composed.mapPos(line.to, line.from === line.to ? 1 : -1));
       const unit = final.raw[blockIndexAt(final.raw, mapped.from)];
-      return unit?.kind === 'BlankLine' && !final.structural.has(unit) && mapped.text === expected;
+      return unit?.kind === 'BlankLine' && !isStructuralSeparatorAt(checked, mapped.from) && mapped.text === expected;
     });
   };
 

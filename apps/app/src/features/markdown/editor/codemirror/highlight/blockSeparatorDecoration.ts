@@ -6,7 +6,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { isBlockSpacingParticipant } from './blockSpacingParticipants';
 import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { nestedStructuralSeparators, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 
 /**
  * One shared, empty, fixed-height block widget for every separator this
@@ -112,6 +112,14 @@ function buildLineBoundarySeparators(state: EditorState): Range<Decoration>[] {
   const reserved = new Map<number, { from: number; to: number }>();
   for (const unit of roles?.structural ?? []) {
     reserved.set(state.doc.lineAt(unit.from).number, unit);
+  }
+  // The same derived role already governs nested source sequences.
+  // Preserve every extra editable or literal blank; no geometry-based
+  // inference and no second separator renderer.
+  if (roles?.raw.some(unit => unit.kind === 'ListItem')) {
+    for (const unit of nestedStructuralSeparators(state)?.values() ?? []) {
+      reserved.set(state.doc.lineAt(unit.from).number, unit);
+    }
   }
 
   // No synthetic leading spacing.

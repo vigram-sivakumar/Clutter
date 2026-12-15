@@ -243,8 +243,8 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
     const originalUnit = previous.raw[blockIndexAt(previous.raw, line.from)];
     const mapped = mappedIndentLine(next, mapping, line);
     const actualUnit = final.raw[blockIndexAt(final.raw, mapped.from)];
-    const reserved = actualUnit !== undefined && final.structural.has(actualUnit);
-    if (originalUnit && previous.structural.has(originalUnit)) {
+    const reserved = isStructuralSeparatorAt(next, mapped.from);
+    if (isStructuralSeparatorAt(state, line.from)) {
       // The gap owner may remove/reposition a reserved line. It cannot
       // turn it into extra editable source or rewrite its literal text.
       if (reserved && mapped.text === line.text) retainedReserved.add(mapped.from);
