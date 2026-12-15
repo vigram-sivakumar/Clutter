@@ -1,5 +1,6 @@
 import { isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
+import { ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
+import type { FoldRange } from '../fold/foldSemantics';
 import { EditorSelection, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
@@ -466,17 +467,68 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
     expected.push(mapped);
   });
   if (!valid) return false;
-  const actual: { from: number; to: number }[] = [];
-  foldedRanges(next).between(0, next.doc.length, (from, to) => { actual.push({ from, to }); });
-  const compare = (a: { from: number; to: number }, b: { from: number; to: number }) =>
-    a.from - b.from || a.to - b.to;
-  expected.sort(compare); actual.sort(compare);
+  return matchesNativeFolds(next, expected.sort(compareFoldRanges));
+}
+
+function compareFoldRanges(a: FoldRange, b: FoldRange): number {
+  return a.from - b.from || a.to - b.to;
+}
+
+function nativeFoldRanges(state: EditorState): FoldRange[] {
+  const result: FoldRange[] = [];
+  foldedRanges(state).between(0, state.doc.length, (from, to) => { result.push({ from, to }); });
+  return result.sort(compareFoldRanges);
+}
+
+function matchesNativeFolds(state: EditorState, expected: readonly FoldRange[]): boolean {
+  const actual = nativeFoldRanges(state);
   return expected.length === actual.length && expected.every((fold, i) =>
-    fold.from === actual[i]!.from && fold.to === actual[i]!.to);
+    compareFoldRanges(fold, actual[i]!) === 0);
+}
+
+/** Derive exact original and copied fold destinations from the same
+ * desired occurrence order used by the root sequence planner. Never
+ * search for an equal-looking heading or code block. A changed
+ * section extent, changed literal bytes (including numbering inside
+ * a fold), partial copy or missing original is a refusal.
+ */
+function duplicateFoldRanges(state: EditorState, next: EditorState,
+  desired: readonly { unit: SemanticBlockRange; copy: boolean }[],
+  actual: readonly SemanticBlockRange[], selection: EditorSelection): FoldRange[] | null {
+  const expected: FoldRange[] = [];
+  for (const fold of nativeFoldRanges(state)) {
+    const members = semanticFoldMembers(state, fold);
+    if (!members) return null;
+    const first = members[0]!, last = members[members.length - 1]!;
+    const selected = selection.ranges.some(range => range.from <= first.from && range.to >= last.to);
+    const starts = desired.flatMap((record, i) => record.unit === first ? [i] : []);
+    if (starts.length !== (selected ? 2 : 1) ||
+        starts.filter(i => desired[i]!.copy).length !== Number(selected)) return null;
+    for (const index of starts) {
+      const copy = desired[index]!.copy;
+      const destinations = actual.slice(index, index + members.length);
+      if (destinations.length !== members.length || members.some((member, i) =>
+        desired[index + i]?.unit !== member || desired[index + i]?.copy !== copy ||
+        destinations[i]!.kind !== member.kind ||
+        next.sliceDoc(destinations[i]!.from, destinations[i]!.to) !== state.sliceDoc(member.from, member.to))) return null;
+      const opening = destinations[0]!, closing = destinations[destinations.length - 1]!;
+      const mapped = { from: opening.from + fold.from - first.from,
+        to: closing.to - (last.to - fold.to) };
+      // Also prove every interior separator byte and the actual native
+      // fold extent; identical individual members alone are insufficient.
+      if (next.sliceDoc(opening.from, closing.to) !== state.sliceDoc(first.from, last.to)) return null;
+      const proven = semanticFoldMembers(next, mapped);
+      if (!proven || proven.length !== destinations.length ||
+          proven.some((unit, i) => unit !== destinations[i])) return null;
+      expected.push(mapped);
+    }
+  }
+  expected.sort(compareFoldRanges);
+  return expected.some((fold, i) => i > 0 && compareFoldRanges(fold, expected[i - 1]!) === 0) ? null : expected;
 }
 
 /** Shared root logical sequence transaction. Table boundaries retain
- * their established route. Whole-fold deletion uses the same occurrence
+ * their established route. Whole-fold operations use the same occurrence
  * reconstruction, terminal caret and numbering admission. Its explicit
  * selection argument is a preparation boundary, not a new dispatcher;
  * live semantic selection and history are still gated.
@@ -484,7 +536,7 @@ export function preservesFoldsAfterReplacement(tr: Transaction, selection: Edito
  */
 export function planRootSequenceOperation(state: EditorState, operation: SemanticBlockOperation,
   sourceSelection = state.selection, wholeFolds = false): Transaction | null | undefined {
-  if (state.readOnly || (wholeFolds && operation !== 'delete') ||
+  if (state.readOnly ||
       (!wholeFolds && (!inSemanticBlockMode(state) || !sourceSelection.eq(state.selection)))) return null;
   const roles = sourceBoundaryRoles(state);
   if (!roles) return wholeFolds ? null : undefined;
@@ -545,9 +597,29 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   }
   const finalChanges = deletionLanding?.changes ?? terminal?.changes ?? state.changes(change);
   if (!finalChanges.newLength && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
+  // Compute native effects on the existing disposable terminal preview.
+  // The final filtered transaction must prove the exact same occurrence
+  // coverage after any normalization or selection adjustment.
+  const foldEffects: ReturnType<typeof foldEffect.of>[] = [];
+  if (wholeFolds && selecting) {
+    const preview = terminal!.preview;
+    const units = sourceBoundaryRoles(preview)?.editable;
+    if (!units || !matchesBlockSequence(state, expected, preview, units)) return null;
+    const folds = duplicateFoldRanges(state, preview, desired, units, sourceSelection);
+    if (!folds) return null;
+    const native = nativeFoldRanges(preview);
+    for (const range of native) {
+      if (!folds.some(fold => compareFoldRanges(range, fold) === 0)) foldEffects.push(unfoldEffect.of(range));
+    }
+    for (const fold of folds) {
+      if (!native.some(range => compareFoldRanges(range, fold) === 0)) foldEffects.push(foldEffect.of(fold));
+    }
+  }
   const tr = state.update({
     changes: finalChanges, selection,
-    effects: [setSemanticBlockMode.of(selecting),
+    // Keep this preparation route inactive until the shared live mode
+    // and history consumers admit whole-fold selections.
+    effects: [setSemanticBlockMode.of(selecting && !wholeFolds), ...foldEffects,
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
     annotations: [isolateHistory.of('full'),
       ...rootSequenceNumberingAnnotations(state, roles.editable, expected, 'editable')],
@@ -561,11 +633,16 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
       !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
   if (!matchesBlockSequence(state, expected, tr.state, next.editable)) return null;
-  if (wholeFolds && (!tr.newSelection.eq(selection) ||
-      !preservesFoldsAfterReplacement(tr, sourceSelection))) return null;
+  if (wholeFolds) {
+    if (!tr.newSelection.eq(selection)) return null;
+    if (selecting) {
+      const folds = duplicateFoldRanges(state, tr.state, desired, next.editable, sourceSelection);
+      if (!folds || !matchesNativeFolds(tr.state, folds)) return null;
+    } else if (!preservesFoldsAfterReplacement(tr, sourceSelection)) return null;
+  }
   if (selecting) {
-    const actual = selectedSemanticBlocks(tr.state);
-    if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
+    const actual = selectedSemanticBlocks(tr.state, tr.newSelection, 'root', wholeFolds);
+    if (inSemanticBlockMode(tr.state) !== !wholeFolds || !actual || actual.length !== intendedIndices.length ||
         actual.some((unit, index) => unit !== next.editable[intendedIndices[index]!])) return null;
   }
   return tr;

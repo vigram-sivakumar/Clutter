@@ -115,7 +115,7 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
   });
 });
 
-describe('whole-fold root deletion through the shared sequence transaction', () => {
+describe('whole-fold root operations through the shared sequence transaction', () => {
   function folded(doc: string, lines: readonly number[]) {
     let state = EditorState.create({ doc, extensions: [markdownLanguageExtension({ emojiLists: true }),
       EditorState.allowMultipleSelections.of(true), codeFolding(), history(), semanticBlockMode,
@@ -181,6 +181,72 @@ describe('whole-fold root deletion through the shared sequence transaction', () 
     const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'root', true)!;
     expect(planRootSequenceOperation(state, 'delete', selection, true)).toBeNull();
     expect(foldedRanges(state).size).toBe(1);
+  });
+
+  it('duplicates the exact collapsed heading section and selects only the collapsed copy', () => {
+    const section = '# Section\nBody';
+    const doc = section + '\n# Next\nVisible';
+    const state = folded(doc, [1]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
+    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    expect(tr).not.toBeNull();
+    expect(tr?.newDoc.toString()).toBe(section + '\n' + doc);
+    expect(tr?.newSelection.main.from).toBe(section.length + 1);
+    expect(tr?.newSelection.main.to).toBe(section.length * 2 + 1);
+    expect(selectedSemanticBlocks(tr!.state, tr!.newSelection, 'root', true)
+      ?.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual(['# Section', 'Body']);
+    const actual: { from: number; to: number }[] = [];
+    foldedRanges(tr!.state).between(0, tr!.state.doc.length, (from, to) => { actual.push({ from, to }); });
+    expect(actual).toEqual([getFoldRange(tr!.state, tr!.state.doc.line(1)),
+      getFoldRange(tr!.state, tr!.state.doc.line(3))]);
+    expect(undoDepth(tr!.state)).toBe(1);
+    expect(inSemanticBlockMode(tr!.state)).toBe(false); // gated until lifecycle migration
+  });
+
+  it('duplicates an enclosing section and its nested fold without importing an extra fold', () => {
+    const section = '# Section\nBody\n## Child\nHidden';
+    const doc = section + '\n# Next\nVisible';
+    const state = folded(doc, [3, 1]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
+    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    expect(tr?.newDoc.toString()).toBe(section + '\n' + doc);
+    expect(foldedRanges(tr!.state).size).toBe(4);
+    expect(tr?.newSelection.main.from).toBe(section.length + 1);
+    const actual: { from: number; to: number }[] = [];
+    foldedRanges(tr!.state).between(0, tr!.state.doc.length, (from, to) => { actual.push({ from, to }); });
+    expect(actual).toEqual([1, 3, 5, 7].map(line => getFoldRange(tr!.state, tr!.state.doc.line(line))));
+  });
+
+  it('duplicates folded code with the native collapse on both exact occurrences', () => {
+    const fence = '```js\nconst a = 1;\n```';
+    const state = folded(fence + '\nAfter', [1]);
+    const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
+    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    expect(tr).not.toBeNull();
+    expect(tr?.newDoc.toString()).toMatch(/^```js\nconst a = 1;\n```\n+```js\nconst a = 1;\n```\n+After$/);
+    expect(tr?.state.sliceDoc(tr.newSelection.main.from, tr.newSelection.main.to)).toBe(fence);
+    expect(foldedRanges(tr!.state).size).toBe(2);
+    expect(undoDepth(tr!.state)).toBe(1);
+  });
+
+  it('refuses a copy whose leading prose would expand the original collapsed section', () => {
+    const doc = 'Intro\n# Section\nBody\n# Next\nVisible';
+    const state = folded(doc, [2]);
+    const selection = semanticBlockSpan(state, 0, state.doc.line(2).from, 'root', true)!;
+    expect(selection.main.to).toBe(state.doc.line(3).to);
+    expect(planRootSequenceOperation(state, 'duplicate', selection, true)).toBeNull();
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(1);
+  });
+
+  it('retains the exact unselected heading fold when duplicating the following section', () => {
+    const state = folded('# Keep\nBody\n# Boundary\nAfter', [1]);
+    const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(4).to, 'root', true)!;
+    // The copied boundary itself is still a heading, so the preceding
+    // fold remains exactly eligible. A normal duplicate must work.
+    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    expect(tr?.newDoc.toString()).toBe('# Keep\nBody\n# Boundary\nAfter\n# Boundary\nAfter');
+    expect(foldedRanges(tr!.state).size).toBe(1);
   });
 
   it('refuses a broad disjoint rewrite that would clear an intervening unselected fold', () => {
