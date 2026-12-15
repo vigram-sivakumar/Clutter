@@ -360,10 +360,18 @@ describe('completed grammar-only proof revision', () => {
 });
 
 describe('isolated retry integration', () => {
-  it('retries the remaining targets without changing refusal order or native history', () => {
-    const doc = 'First\n\nSecond\n\nParent\nChild';
+  it.each([
+    { prefix: '', retries: 1 },
+    { prefix: 'Lead\n\n', retries: 2 },
+  ])('retries admitted proposals after early destination refusal (prefix=$prefix, retries=$retries)', ({ prefix, retries }) => {
+    // Without a prefix the first root has no destination and never enters
+    // the provisional batch. With a prefix both blank-separated prose
+    // targets enter the batch, but four columns would make them code.
+    const doc = prefix + 'First\n\nSecond\n\nParent\nChild';
     const selection = EditorSelection.create([
-      EditorSelection.range(0, 5), EditorSelection.range(7, 13), EditorSelection.cursor(doc.length),
+      EditorSelection.range(prefix.length, prefix.length + 5),
+      EditorSelection.range(prefix.length + 7, prefix.length + 13),
+      EditorSelection.cursor(doc.length),
     ]);
     const old = nativeReductionState(doc, 0, EditorState.allowMultipleSelections.of(true))
       .update({ selection, filter: false }).state;
@@ -372,8 +380,8 @@ describe('isolated retry integration', () => {
     try {
       let after = old;
       expect(markdownIndentMore({ state: old, dispatch: tr => { after = tr.state; } })).toBe(true);
-      expect(after.doc.toString()).toBe('First\n\nSecond\n\nParent\n    Child');
-      expect(retry.mock.calls).toHaveLength(2);
+      expect(after.doc.toString()).toBe(prefix + 'First\n\nSecond\n\nParent\n    Child');
+      expect(retry.mock.calls).toHaveLength(retries);
       expect(fresh.mock.calls.length).toBeGreaterThanOrEqual(1);
       expect(after.selection.ranges[0]!.eq(selection.ranges[0]!)).toBe(true);
       expect(after.selection.ranges[1]!.eq(selection.ranges[1]!)).toBe(true);

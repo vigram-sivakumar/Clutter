@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { parser } from '@lezer/markdown';
 import { history, redo, undo, undoDepth } from '@codemirror/commands';
 import { Annotation, EditorState, Transaction } from '@codemirror/state';
-import { markdownGrammarExtensions } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { readTable, TableEngineError, validateModel } from './tableModel';
 import { applyTableCommand, planTableEdit, type TableCommand } from './tableCommands';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { validatedRootEdit, createTableTransaction } from './tableTransaction';
 
-const configured = parser.configure(markdownGrammarExtensions);
-const parse = (source: string) => configured.parse(source);
+// Exercise the production callback contract, including a detached parse.
+const parse = sharedMarkdownParser.parse;
 const before = 'Before\n\n';
 const after = '\n\nAfter';
 const table = '| A | B |\n| --- | :---: |\n| one | two |';

@@ -12,8 +12,13 @@ import { markdownGrammarExtensions, tableCellMarkdownGrammar } from '../vault/in
  * than each consumer calling `.configure(...)` on its own copy — kept as
  * a shared module so every consumer uses the identical grammar.
  */
-export const sharedMarkdownParser: Pick<MarkdownParser, 'parse'> =
-  baseMarkdownParser.configure(markdownGrammarExtensions);
+const documentParser = baseMarkdownParser.configure(markdownGrammarExtensions);
+
+/** The table engine also passes parse as a standalone callback. Keep the
+ * parser receiver here, rather than requiring each consumer to bind it. */
+export const sharedMarkdownParser: Pick<MarkdownParser, 'parse'> = {
+  parse: (...args: Parameters<MarkdownParser['parse']>) => documentParser.parse(...args),
+};
 
 /** The active CM6 cell and inactive/clipboard projections consume
  * exactly the same inline-only grammar. The document parser retains all root block semantics. */
