@@ -214,7 +214,7 @@ describe('structural paste into ordinary root prose', () => {
   });
 });
 
-describe('nested replacement source plan before live hierarchy activation', () => {
+describe('nested replacement source admission', () => {
   function plan(doc: string, insert: string, first: number, last = first) {
     const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
@@ -271,6 +271,15 @@ describe('nested replacement source plan before live hierarchy activation', () =
     expect(planNestedPasteSource(state, last.main, members, payload)).toBeNull();
   });
 
+  it('restores only the inherited parent column for a complete standalone fence', () => {
+    const doc = '- Parent\n\n    ~~~js\n    old\n    ~~~\n\n    - Sibling\n- Outside';
+    const payload = '  ~~~js\n    const a = 1;\n  ~~~';
+    const candidate = plan(doc, payload, 3);
+    expect(candidate?.expectedDoc.toString()).toBe('- Parent\n\n    ~~~js\n      const a = 1;\n    ~~~\n\n    - Sibling\n- Outside');
+    expect(candidate?.insert).toBe('    ~~~js\n      const a = 1;\n    ~~~');
+    expect(plan(doc, '~~~js\nopen', 3)).toBeNull();
+  });
+
   it('refuses unsupported incoming root code and an ambiguous mixed parent destination', () => {
     expect(plan('- Parent\n    - Old\n- Outside', '- New\n\n# Heading\n\n    literal', 2)).toBeNull();
     expect(plan('- Parent\n    - Old\n- Outside', '- New', 2, 3)).toBeNull();
@@ -278,7 +287,7 @@ describe('nested replacement source plan before live hierarchy activation', () =
 });
 
 
-describe('whole-fold root paste through the existing writer', () => {
+describe('whole-fold paste through the existing writer', () => {
   function folded(doc: string, lines: readonly number[], targets: readonly number[]) {
     let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), history(), codeFolding(),
       EditorState.allowMultipleSelections.of(true), orderedListStructuralNormalization(), structuralBlockNormalization(),
@@ -291,7 +300,7 @@ describe('whole-fold root paste through the existing writer', () => {
     }
     const ranges = targets.map(n => {
       const from = state.doc.line(n).from;
-      const selection = semanticBlockSpan(state, from, from, 'root', true);
+      const selection = semanticBlockSpan(state, from, from);
       expect(selection).not.toBeNull();
       return selection!.main;
     });
@@ -325,6 +334,31 @@ describe('whole-fold root paste through the existing writer', () => {
     expect(foldedRanges(tr!.state).size).toBe(1);
     const inserted = pastedBlockSelection(tr!, 'root');
     expect(inserted && tr!.state.sliceDoc(inserted.main.from, inserted.main.to)).toBe('# New\nText');
+    expect(undoDepth(tr!.state)).toBe(1);
+  });
+
+  it('replaces a nested collapsed fence with standalone Markdown without importing collapse', () => {
+    const doc = '- Parent\n\n    ~~~js\n    old\n    ~~~\n\n    - Sibling\n- Outside';
+    const old = folded(doc, [3], [3]);
+    const insert = '  ~~~js\n    literal\n  ~~~';
+    const tr = planRootPaste(old, { at: old.selection.main, insert, block: false });
+    const expected = '- Parent\n\n    ~~~js\n      literal\n    ~~~\n\n    - Sibling\n- Outside';
+    expect(tr?.newDoc.toString()).toBe(expected);
+    expect(foldedRanges(tr!.state).size).toBe(0);
+    expect(inSemanticBlockMode(tr!.state)).toBe(true);
+    expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual([
+      '    ~~~js\n      literal\n    ~~~',
+    ]);
+    expect(undoDepth(tr!.state)).toBe(1);
+  });
+
+  it('replaces an earlier child and the last folded root once, retaining an intervening native fold', () => {
+    const old = folded('- Parent\n    - Old\n# Keep\nHidden\n# Old\nBody\n# Outside', [3, 5], [2, 5]);
+    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false });
+    expect(tr?.newDoc.toString()).toBe('- Parent\n# Keep\nHidden\n# New\nText\n# Outside');
+    expect(foldedRanges(tr!.state).size).toBe(1);
+    expect(inSemanticBlockMode(tr!.state)).toBe(true);
+    expect(tr!.state.sliceDoc(tr!.newSelection.main.from, tr!.newSelection.main.to)).toBe('# New\nText');
     expect(undoDepth(tr!.state)).toBe(1);
   });
 

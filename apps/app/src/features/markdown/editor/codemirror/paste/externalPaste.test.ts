@@ -87,6 +87,17 @@ describe('whole-fold clipboard source admission', () => {
     expect(foldedRanges(state).size).toBe(2);
   });
 
+  it('copies a nested folded fence without consuming its relative literal indentation', () => {
+    const doc = '- Parent\n\n    ~~~js\n      literal\n    ~~~\n\n    - Sibling';
+    const state = folded(doc, [3]);
+    const opening = state.doc.line(3).from;
+    const selection = semanticBlockSpan(state, opening, opening);
+    expect(selection).not.toBeNull();
+    expect(serializeSemanticClipboardText(state, selection!)).toBe('  ~~~js\n    literal\n  ~~~');
+    expect(state.doc.toString()).toBe(doc);
+    expect(foldedRanges(state).size).toBe(1);
+  });
+
   it('copies the complete fenced source and refuses a partial fold', () => {
     const fence = '\x60\x60\x60js\n  const a = 1;\n\x60\x60\x60';
     const state = folded(fence + '\nAfter', [1]);

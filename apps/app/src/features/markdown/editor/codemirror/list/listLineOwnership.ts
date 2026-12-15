@@ -3,6 +3,16 @@ import { countColumn, type EditorState, type Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
 
+/** The actual parsed list item's content column, in Markdown tab
+ * stops. Shared by physical list ownership and clipboard adaptation;
+ * never infer it from a descendant's leading whitespace. */
+export function listItemContentColumn(state: EditorState, item: SyntaxNode): number | null {
+  const marker = listItemMarker(item);
+  const separator = marker && separatorRangeAfter(state, marker);
+  if (!marker || !separator) return null;
+  return countColumn(state.sliceDoc(state.doc.lineAt(marker.from).from, separator.to), MARKDOWN_INDENT_COLUMNS);
+}
+
 export function firstNonWhitespaceOffset(text: string): number {
   return text.length - text.trimStart().length;
 }
@@ -59,17 +69,8 @@ export function lineOwnsListIndent(state: EditorState, item: SyntaxNode, line: L
     return true;
   }
 
-  const separator = separatorRangeAfter(state, marker);
-  if (!separator) {
-    return false;
-  }
-
-  // Markdown indentation uses four-column tab stops, independent of
-  // the editor's visual tab preference. Compare columns, not UTF-16
-  // offsets. Reuse the parsed marker separator for all marker families.
-  const requiredColumn = countColumn(state.sliceDoc(markerLine.from, separator.to), MARKDOWN_INDENT_COLUMNS);
-  const indent = leadingIndentColumns(line.text);
-  return indent >= requiredColumn;
+  const requiredColumn = listItemContentColumn(state, item);
+  return requiredColumn !== null && leadingIndentColumns(line.text) >= requiredColumn;
 }
 
 /** Last definitely owned nonblank line inside the parsed item. A

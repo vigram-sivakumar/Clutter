@@ -6,6 +6,8 @@ import { isAtxHeadingNode, isHeadingNode } from '@core/vault/ingest/grammar/head
 import { createMarkdownProofState } from '../markdownLanguage';
 import { completeSourceMembers, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
+import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { listItemContentColumn } from '../list/listLineOwnership';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { matchesBlockIdentity, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
@@ -117,11 +119,38 @@ export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'
   if (!lastRun.length || lastRun[0] !== destination || lastRun[lastRun.length - 1]!.range.to !== at.to ||
       lastRun.some(scope => scope.parent !== parent) ||
       selected.some(unit => !before.some(scope => scope.range === unit))) return null;
-  const prefix = parent ? /^[ \t]*/.exec(state.doc.lineAt(at.from).text)![0] : '';
+  let prefix = parent ? /^[ \t]*/.exec(state.doc.lineAt(at.from).text)![0] : '';
   if (parent && !/^ +$/.test(prefix)) return null;
-  if (parent && incoming.some(scope => !scope.parent && !(scope.range.kind === 'ListItem' ||
+  const incomingRoots = incoming.filter(scope => !scope.parent);
+  if (parent && incomingRoots.some(scope => !(scope.range.kind === 'ListItem' ||
+      scope.range.kind === 'FencedCode' ||
       ((scope.range.kind === 'Blockquote' || isHeadingNode(scope.range.kind)) &&
        payload.doc.lineAt(scope.range.from).number === payload.doc.lineAt(scope.range.to).number)))) return null;
+  if (parent && incomingRoots.some(scope => scope.range.kind === 'FencedCode')) {
+    // A standalone fence can already own up to three columns of
+    // relative indentation. Adding the destination line's entire
+    // prefix would double that indentation. Restore only the actual
+    // parent content column, matching standalone copy. Mixed list /
+    // fence payloads stay subject to the complete hierarchy proof.
+    const parentLine = state.doc.lineAt(parent.range.from);
+    const item = listItemAtMarker(state, parentLine.from + /^[ \t]*/.exec(parentLine.text)![0].length);
+    const column = item && listItemContentColumn(state, item);
+    if (!column || column > prefix.length) return null;
+    prefix = ' '.repeat(column);
+    // Only an explicitly closed fence may be transferred into the
+    // nested destination. A new open fence could capture later source.
+    for (const scope of incomingRoots) {
+      if (scope.range.kind !== 'FencedCode') continue;
+      const node = syntaxTree(payload).resolveInner(payload.doc.lineAt(scope.range.from).from +
+        /^[ \t]*/.exec(payload.doc.lineAt(scope.range.from).text)![0].length, 1);
+      let fence = node;
+      while (fence.name !== 'FencedCode' && fence.parent) fence = fence.parent;
+      const open = fence.firstChild, close = fence.lastChild;
+      if (fence.name !== 'FencedCode' || open?.name !== 'CodeMark' ||
+          close?.name !== 'CodeMark' || open.from === close.from ||
+          payload.doc.lineAt(close.from).number === payload.doc.lineAt(open.from).number) return null;
+    }
+  }
 
   const prefixes = [];
   for (let n = 1; n <= payload.doc.lines; n++) {
@@ -189,7 +218,17 @@ export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'
     actual.find(candidate => candidate.range.from === insertedAt(scope.range.from, -1))?.range);
   if (!insertedRoots.length || insertedRoots.some(unit => !unit)) return null;
   const roots = insertedRoots as SemanticBlockRange[];
-  const selection = selectionForBlocks(proof, roots, roots[roots.length - 1]!, 'hierarchical');
+  // Verify the complete physical bytes of each transferred literal
+  // fence, including its line delimiters and relative indentation.
+  // The earlier exact scope proof independently rejects reparenting,
+  // a changed block kind or an absorbed neighbouring occurrence.
+  for (const [i, scope] of incomingRoots.entries()) {
+    if (scope.range.kind !== 'FencedCode') continue;
+    const from = adapted.mapPos(scope.range.from, -1), to = adapted.mapPos(scope.range.to, 1);
+    const unit = roots[i]!;
+    if (proof.sliceDoc(unit.from, unit.to) !== insert.slice(from, to)) return null;
+  }
+  const selection = selectionForBlocks(proof, roots, roots[roots.length - 1]!, 'hierarchical', false);
   if (!selection) return null;
   return { insert, changes: raw, expectedDoc: proof.doc, selection, landing: insertedAt(payload.doc.length, 1) };
 }
@@ -203,8 +242,8 @@ function planNestedFormattedPaste(state: EditorState, destination: SourceBlockSc
   if (!source) return null;
   const tr = planRootPaste(state, { at, insert: source.insert, block: false });
   if (!tr || !tr.newDoc.eq(source.expectedDoc)) return null;
-  // Before activation the existing live gate retains a native caret.
-  // Afterwards the same paste owner may select the exact child run.
+  // The live paste owner may select an exact child run; ordinary
+  // empty formatted text replacement can retain its native caret.
   return inSemanticBlockMode(tr.state)
     ? tr.newSelection.eq(source.selection) ? tr : null
     : tr.newSelection.main.empty && tr.newSelection.main.head === source.landing ? tr : null;

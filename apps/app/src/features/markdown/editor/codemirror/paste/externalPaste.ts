@@ -1,11 +1,11 @@
-import { ChangeSet, countColumn, type EditorState, type Extension } from '@codemirror/state';
+import { ChangeSet, type EditorState, type Extension } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { sourceBlockScopes, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
-import { listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
-import { lineOwnsListIndent } from '../list/listLineOwnership';
+import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { lineOwnsListIndent, listItemContentColumn } from '../list/listLineOwnership';
 import { EditorView } from '@codemirror/view';
 
 import { pasteContextAt } from './pasteContext';
@@ -30,12 +30,11 @@ function inheritedPrefixEdits(state: EditorState, scope: SourceBlockScope, offse
   if (!parent || parent.range.kind !== 'ListItem') return null;
   const parentLine = state.doc.lineAt(parent.range.from);
   const item = listItemAtMarker(state, parentLine.from + /^[ \t]*/.exec(parentLine.text)![0].length);
-  const marker = item && listItemMarker(item);
-  const separator = marker && separatorRangeAfter(state, marker);
-  if (!item || !separator) return null;
+  if (!item) return null;
+  const column = listItemContentColumn(state, item);
+  if (column === null) return null;
   const first = state.doc.lineAt(scope.range.from);
-  const base = scope.range.kind === 'ListItem' ? leadingIndentColumns(first.text)
-    : countColumn(state.sliceDoc(parentLine.from, separator.to), MARKDOWN_INDENT_COLUMNS);
+  const base = scope.range.kind === 'ListItem' ? leadingIndentColumns(first.text) : column;
   if (base <= 0) return null;
   const spaces = ' '.repeat(base);
   const edits: { from: number; to: number; insert: string }[] = [];
