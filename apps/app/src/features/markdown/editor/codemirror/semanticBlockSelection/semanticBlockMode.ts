@@ -3,7 +3,7 @@ import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { focusEditorIfNeeded } from '../editorFocus';
 import { findVerticalScrollOwner, scrollViewportBounds, selectedCellRevealDelta } from '@shared/interaction';
-import { semanticBlockBounds } from './semanticBlockGeometry';
+import { semanticPaintSurfaces, semanticSurfaceBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { revealedMediaSourceAtSelection, setImageUiState } from '../image/imageUiState';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -59,9 +59,10 @@ function revealSemanticHead(view: EditorView): void {
   const owner = findVerticalScrollOwner(view.dom);
   if (!owner) return;
   const state = view.state;
-  const blocks = selectedSemanticBlocks(state);
+  const surfaces = semanticPaintSurfaces(state);
   const main = state.selection.main;
-  const head = blocks?.find(block => main.anchor <= main.head ? block.to === main.to : block.from === main.from);
+  const head = surfaces.find(surface => main.anchor <= main.head
+    ? surface.last.to === main.to : surface.first.from === main.from);
   if (!head) return;
   const current = () => view.dom.isConnected && view.root.activeElement === view.contentDOM && view.state.doc === state.doc &&
     view.state.selection.eq(state.selection) && inSemanticBlockMode(view.state) &&
@@ -70,7 +71,7 @@ function revealSemanticHead(view: EditorView): void {
     key:semanticRevealKey,
     read(){
       if(!current())return null;
-      const bounds=scrollViewportBounds(owner),block=semanticBlockBounds(view,head);
+      const bounds=scrollViewportBounds(owner),block=semanticSurfaceBounds(view,head);
       if(bounds.bottom<=bounds.top)return null;
       const target={start:view.documentTop+block.top,end:view.documentTop+block.bottom};
       return Math.max(0,Math.min(owner.scrollHeight-owner.clientHeight,
@@ -192,6 +193,9 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
       !semanticBlocks(view.state)) return true;
   const block = atomicBlockForSource(view.state, { from, to });
   if (!block) return false; // genuinely noncanonical: existing owner retains its contract
+  // A concealed widget is not a visible independent hit. Only the
+  // native fold surface or deliberate range selection can own its source.
+  if (intersectsSemanticFold(view.state, block.from, block.to)) return true;
   const active = inSemanticBlockMode(view.state);
   const selection = active && gesture?.shiftKey
     ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)

@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorSelection, Transaction } from '@codemirror/state';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
+import { logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
 /** Shared paste source provenance. The nested replacement proof
  * protects ancestor-owned spaces as well as non-whitespace bytes;
@@ -45,18 +45,17 @@ export function pasteInsertedRanges(tr: Transaction, protectOwnSource = false) {
  * covered by complete descendants, never by arbitrary parent text.
  * No clipboard decoding, DOM paint or additional selection state. */
 export function pastedBlockSelection(tr: Transaction,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): EditorSelection | null {
+  projection: SelectionProjection = 'hierarchical'): EditorSelection | null {
   if (!tr.docChanged || !tr.isUserEvent('input.paste')) return null;
   const old = tr.startState, state = tr.state;
   const ranges = pasteInsertedRanges(tr);
   if (!ranges?.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
-  const replacing = inSemanticBlockMode(old) || wholeFolds;
+  const replacing = inSemanticBlockMode(old);
   const previous = logicalSemanticBlocks(old, projection);
-  const replaced = replacing ? selectedSemanticBlocks(old, old.selection, projection, wholeFolds) : [];
-  if (!replaced || (wholeFolds && !old.selection.ranges.some(range =>
-    intersectsSemanticFold(old, range.from, range.to)))) return null;
+  const replaced = replacing ? selectedSemanticBlocks(old, old.selection, projection) : [];
+  if (!replaced) return null;
   const retainedBlanks = new Set<number>();
   // A zero-width address has no bytes to intersect. Map surviving
   // original blank lines with right affinity, matching neighbour
@@ -132,5 +131,5 @@ export function pastedBlockSelection(tr: Transaction,
   // Clipboard introduces source, never collapse presentation. Even
   // for a whole-fold replacement the inserted selection may not expand
   // into a retained or newly folded occurrence.
-  return selectionForBlocks(state, roots, roots[roots.length - 1]!, projection);
+  return selectionForBlocks(state, roots, roots[roots.length - 1]!, projection, false);
 }

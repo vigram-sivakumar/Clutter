@@ -64,17 +64,20 @@ export function semanticFoldMembers(state: EditorState, fold: FoldRange,
   return members;
 }
 
-/** Enumerate only native fold occurrences touching the proposed range.
- * Invalid/partial fold coverage is a refusal, not permission to edit
- * hidden source. The explicit whole-fold option is a temporary migration
- * boundary until every live command and replay consumer uses this proof.
+/** Enumerate native occurrences touching a proposed range. Restricted
+ * commands may require entirely unfolded source; ordinary semantic
+ * membership admits only complete, currently eligible native folds.
  */
-function foldsTouching(state: EditorState, from: number, to: number): FoldRange[] {
+export function foldsTouching(state: EditorState, from: number, to: number): FoldRange[] {
   const result: FoldRange[] = [];
   foldedRanges(state).between(from, Math.min(state.doc.length, to + 1), (a, b) => {
     if (a <= to && b > from) result.push({ from: a, to: b });
   });
   return result;
+}
+
+export function selectionTouchesFold(state: EditorState, selection = state.selection): boolean {
+  return selection.ranges.some(range => intersectsSemanticFold(state, range.from, range.to));
 }
 
 function admitsFoldCoverage(state: EditorState, from: number, to: number,
@@ -105,11 +108,11 @@ function outermostFoldGroup(groups: readonly (readonly SemanticBlockRange[])[],
 /**
  * Source-backed selection across an interval of logical hit targets.
  * The union may be disjoint when an unselected own surface intervenes.
- * The live default protects folds until complete mutation admission.
+ * Whole native fold coverage is resolved before selection is published.
  */
 export function semanticBlockSpan(
   state: EditorState, anchor: number, head: number,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false,
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true,
 ): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
@@ -130,7 +133,7 @@ export function semanticBlockSpan(
  * parent when there is none); down passes the entire subtree.
  * The root projection retains its existing flat traversal. */
 export function planSemanticNavigation(state: EditorState, direction: -1 | 1, extend: boolean,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): EditorSelection | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   const selected = selectedSemanticBlocks(state, state.selection, projection, wholeFolds);
   if (!blocks || !selected?.length) return null;
@@ -185,7 +188,7 @@ export function planSemanticNavigation(state: EditorState, direction: -1 | 1, ex
 
 /** Validate every native range, including non-contiguous selection. */
 export function selectedSemanticBlocks(state: EditorState, selection = state.selection,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticBlockRange[] | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): readonly SemanticBlockRange[] | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks) return null;
   const result: SemanticBlockRange[] = [];
@@ -221,7 +224,7 @@ export function contiguousMemberRuns<T>(units: readonly T[], includes: (unit: T)
  */
 export function selectionForBlocks(
   state: EditorState, members: readonly SemanticBlockRange[], head: SemanticBlockRange,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false,
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true,
 ): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   if (!blocks || !members.length) return null;

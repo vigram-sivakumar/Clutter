@@ -7,7 +7,7 @@ import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
-import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, semanticFoldMembers, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
+import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, semanticFoldMembers, selectionTouchesFold, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 import { blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
 import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
@@ -23,14 +23,14 @@ export type SemanticBlockOperation = 'delete' | 'duplicate';
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
 export function preservesUnselectedBlocks(tr: Transaction, projection: SelectionProjection = 'hierarchical',
-  wholeFolds = false): boolean {
+  wholeFolds = true): boolean {
   const previous = sourceBoundaryRoles(tr.startState)?.editable;
   const selected = selectedSemanticBlocks(tr.startState, tr.startState.selection, projection, wholeFolds);
   if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
   // A valid source partition alone cannot prove retained native folds.
-  // Reuse the final replacement proof before either ownership route;
-  // the live paste filter remains on the protected default for now.
-  if (wholeFolds && !preservesFoldsAfterReplacement(tr, tr.startState.selection, projection)) return false;
+  // Reuse the final replacement proof before either ownership route.
+  if (wholeFolds && (foldedRanges(tr.startState).size || foldedRanges(tr.state).size) &&
+      !preservesFoldsAfterReplacement(tr, tr.startState.selection, projection)) return false;
   if (projection === 'hierarchical' && selected.some(unit => !previous.includes(unit))) {
     return preservesUnselectedHierarchy(tr, selected);
   }
@@ -285,7 +285,9 @@ function planSelectedRegion(state: EditorState, operation: SemanticBlockOperatio
 export function planSelectedHierarchyEdit(state: EditorState, operation: SemanticBlockOperation,
   selection = state.selection) {
   if (state.readOnly) return null;
-  const selected = selectedSemanticBlocks(state, selection, 'hierarchical');
+  // Bounded duplication has not yet proved relocation of nested
+  // collapsed occurrences. Never fall back to a partial source edit.
+  const selected = selectedSemanticBlocks(state, selection, 'hierarchical', false);
   const scopes = sourceBlockScopes(state);
   const roles = sourceBoundaryRoles(state);
   if (!selected?.length || !scopes || !roles) return null;
@@ -547,15 +549,14 @@ function duplicateFoldRanges(state: EditorState, next: EditorState,
 
 /** Shared root logical sequence transaction. Table boundaries retain
  * their established route. Whole-fold operations use the same occurrence
- * reconstruction, terminal caret and numbering admission. Its explicit
- * selection argument is a preparation boundary, not a new dispatcher;
- * live semantic selection and history are still gated.
+ * reconstruction, terminal caret and numbering admission. Only a live
+ * semantic selection can request this source transaction.
  * Undefined retains ordinary non-table policy; null refuses the edit.
  */
-export function planRootSequenceOperation(state: EditorState, operation: SemanticBlockOperation,
-  sourceSelection = state.selection, wholeFolds = false): Transaction | null | undefined {
-  if (state.readOnly ||
-      (!wholeFolds && (!inSemanticBlockMode(state) || !sourceSelection.eq(state.selection)))) return null;
+export function planRootSequenceOperation(state: EditorState, operation: SemanticBlockOperation): Transaction | null | undefined {
+  if (state.readOnly || !inSemanticBlockMode(state)) return null;
+  const sourceSelection = state.selection;
+  const wholeFolds = selectionTouchesFold(state);
   const roles = sourceBoundaryRoles(state);
   if (!roles) return wholeFolds ? null : undefined;
   if (!wholeFolds && !roles.raw.some(unit => requiresStructuralSeparator(unit.kind))) return undefined;
@@ -635,9 +636,7 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   }
   const tr = state.update({
     changes: finalChanges, selection,
-    // Keep this preparation route inactive until the shared live mode
-    // and history consumers admit whole-fold selections.
-    effects: [setSemanticBlockMode.of(selecting && !wholeFolds), ...foldEffects,
+    effects: [setSemanticBlockMode.of(selecting), ...foldEffects,
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
     annotations: [isolateHistory.of('full'),
       ...rootSequenceNumberingAnnotations(state, roles.editable, expected, 'editable')],
@@ -660,7 +659,7 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
   }
   if (selecting) {
     const actual = selectedSemanticBlocks(tr.state, tr.newSelection, 'root', wholeFolds);
-    if (inSemanticBlockMode(tr.state) !== !wholeFolds || !actual || actual.length !== intendedIndices.length ||
+    if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
         actual.some((unit, index) => unit !== next.editable[intendedIndices[index]!])) return null;
   }
   return tr;
@@ -686,11 +685,24 @@ export function planSemanticBlockOperation(
   if (!roots) return null;
   // The admitted nested route must never fall through to a root-only
   // planner, even when a refused nested proposal includes root members.
-  if (selected.some(unit => !roots.includes(unit))) return planSelectedHierarchyTransaction(state, operation);
-  const logical = planRootSequenceOperation(state, operation);
-  if (logical !== undefined) return logical;
-  return planDeleteOrDuplicate(state, operation, false) ??
-    (operation === 'duplicate' ? planDeleteOrDuplicate(state, operation, true) : null);
+  const foldedSelection = selectionTouchesFold(state);
+  let candidate: Transaction | null;
+  if (selected.some(unit => !roots.includes(unit))) {
+    if (foldedSelection) return null;
+    candidate = planSelectedHierarchyTransaction(state, operation);
+  } else {
+    const logical = planRootSequenceOperation(state, operation);
+    candidate = logical !== undefined ? logical :
+      planDeleteOrDuplicate(state, operation, false) ??
+        (operation === 'duplicate' ? planDeleteOrDuplicate(state, operation, true) : null);
+  }
+  // A nonfolded selection must not silently change the eligibility or
+  // presentation of a different folded occurrence. Whole-root fold
+  // commands already prove their exact copy/removal in the planner.
+  if (candidate && !foldedSelection &&
+      (foldedRanges(state).size || foldedRanges(candidate.state).size) &&
+      !preservesFoldsAfterReplacement(candidate, state.selection, 'hierarchical')) return null;
+  return candidate;
 }
 
 function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplicate', structuralGap: boolean): Transaction | null {

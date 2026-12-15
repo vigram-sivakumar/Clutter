@@ -13,6 +13,8 @@ import { orderedListStructuralNormalization } from '../list/orderedListStructura
 import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
 import { getFoldRange } from '../fold/foldSemantics';
 import { pastedBlockSelection } from '../semanticBlockSelection/semanticPasteSelection';
+import { semanticBlockSelection } from '../semanticBlockSelection/semanticBlockSelection';
+import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 
@@ -276,10 +278,11 @@ describe('nested replacement source plan before live hierarchy activation', () =
 });
 
 
-describe('whole-fold root paste candidate through the existing writer', () => {
+describe('whole-fold root paste through the existing writer', () => {
   function folded(doc: string, lines: readonly number[], targets: readonly number[]) {
     let state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), history(), codeFolding(),
-      EditorState.allowMultipleSelections.of(true), orderedListStructuralNormalization(), structuralBlockNormalization()] });
+      EditorState.allowMultipleSelections.of(true), orderedListStructuralNormalization(), structuralBlockNormalization(),
+      semanticBlockSelection()] });
     expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
     for (const line of lines) {
       const fold = getFoldRange(state, state.doc.line(line));
@@ -292,16 +295,18 @@ describe('whole-fold root paste candidate through the existing writer', () => {
       expect(selection).not.toBeNull();
       return selection!.main;
     });
-    return state.update({ selection: EditorSelection.create(ranges, 0) }).state;
+    const active = state.update({ selection: EditorSelection.create(ranges, 0), effects: setSemanticBlockMode.of(true) }).state;
+    expect(inSemanticBlockMode(active)).toBe(true);
+    return active;
   }
 
   it('replaces one complete folded section with source and leaves unrelated collapse intact', () => {
     const doc = '# Keep\nHidden\n# Old\nBody\n# Next\nVisible';
     const old = folded(doc, [1, 3], [3]);
-    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false }, true);
+    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false });
     expect(tr?.newDoc.toString()).toBe('# Keep\nHidden\n# New\nText\n# Next\nVisible');
     expect(foldedRanges(tr!.state).size).toBe(1);
-    const inserted = pastedBlockSelection(tr!, 'root', true);
+    const inserted = pastedBlockSelection(tr!, 'root');
     expect(inserted && tr!.state.sliceDoc(inserted.main.from, inserted.main.to)).toBe('# New\nText');
     expect(undoDepth(tr!.state)).toBe(1);
     const view = new EditorView({ parent: document.body, state: old });
@@ -315,10 +320,10 @@ describe('whole-fold root paste candidate through the existing writer', () => {
 
   it('inserts once at the last selected folded run, not the main range', () => {
     const old = folded('# A\nA body\n# Keep\nKeep body\n# B\nB body\n# Next', [1, 3, 5], [1, 5]);
-    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false }, true);
+    const tr = planRootPaste(old, { at: old.selection.main, insert: '# New\nText', block: false });
     expect(tr?.newDoc.toString()).toBe('# Keep\nKeep body\n# New\nText\n# Next');
     expect(foldedRanges(tr!.state).size).toBe(1);
-    const inserted = pastedBlockSelection(tr!, 'root', true);
+    const inserted = pastedBlockSelection(tr!, 'root');
     expect(inserted && tr!.state.sliceDoc(inserted.main.from, inserted.main.to)).toBe('# New\nText');
     expect(undoDepth(tr!.state)).toBe(1);
   });
@@ -326,12 +331,22 @@ describe('whole-fold root paste candidate through the existing writer', () => {
   it('refuses partial or hostile replacement, including an unrelated fold cleared by a filter', () => {
     const doc = '# Keep\nHidden\n# Old\nBody\n# Next\nVisible';
     const old = folded(doc, [1, 3], [3]);
-    const partial = old.update({ selection: EditorSelection.single(old.doc.line(3).from, old.doc.line(3).to) }).state;
-    expect(planRootPaste(partial, { at: partial.selection.main, insert: '# New', block: false }, true)).toBeNull();
+    const partial = old.update({ selection: EditorSelection.single(old.doc.line(3).from, old.doc.line(3).to),
+      effects: setSemanticBlockMode.of(true) }).state;
+    expect(inSemanticBlockMode(partial)).toBe(false);
+    // A partial ordinary selection cannot request a folded semantic replacement.
+    expect(selectedSemanticBlocks(partial)).toBeNull();
+    const hidden = old.doc.line(4);
+    // Bypass only the selection filter to exercise the writer's
+    // independent refusal of a native hidden-source replacement.
+    const native = old.update({ selection: EditorSelection.single(hidden.from + 1, old.doc.line(3).from),
+      effects: setSemanticBlockMode.of(false), filter: false }).state;
+    expect(foldedRanges(native).size).toBe(foldedRanges(old).size);
+    expect(planRootPaste(native, { at: native.selection.main, insert: 'No', block: false })).toBeNull();
     const keep = getFoldRange(old, old.doc.line(1))!;
     const hostile = old.update({ effects: StateEffect.appendConfig.of(EditorState.transactionFilter.of(tr =>
       tr.isUserEvent('input.paste') ? [tr, { effects: unfoldEffect.of(keep), sequential: true }] : tr)) }).state;
-    expect(planRootPaste(hostile, { at: hostile.selection.main, insert: '# New\nText', block: false }, true)).toBeNull();
+    expect(planRootPaste(hostile, { at: hostile.selection.main, insert: '# New\nText', block: false })).toBeNull();
     expect(hostile.doc.toString()).toBe(doc);
     expect(foldedRanges(hostile).size).toBe(2);
     expect(undoDepth(hostile)).toBe(0);

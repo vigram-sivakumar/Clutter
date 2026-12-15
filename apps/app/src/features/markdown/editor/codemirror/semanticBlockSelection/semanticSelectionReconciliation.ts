@@ -69,8 +69,14 @@ interface Survivor {
  * Preserve range direction; if old ranges become adjacent after sync,
  * the run containing the surviving main head takes precedence. */
 export function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
-  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'hierarchical', wholeFolds = false): EditorSelection | null {
+  next: readonly SemanticBlockRange[], projection: SelectionProjection = 'hierarchical', wholeFolds = true): EditorSelection | null {
   const previous = tr.startState.selection;
+  // A passive fold command must never promote a previously expanded
+  // selection into a whole collapsed group. Preserve ordinary visible
+  // survivors exactly as before. If the selection already owned native
+  // folds, require the recorded whole-fold membership to survive.
+  wholeFolds = wholeFolds && previous.ranges.some(range =>
+    intersectsSemanticFold(tr.startState, range.from, range.to));
   const survivors: Survivor[] = [];
   const used = new Set<SemanticBlockRange>();
   for (const unit of old) {

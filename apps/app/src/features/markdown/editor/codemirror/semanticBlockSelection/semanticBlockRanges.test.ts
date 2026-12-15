@@ -211,12 +211,17 @@ describe('semantic block source ranges (portable candidate)', () => {
     const folded = state.update({
       effects: foldEffect.of({ from: state.doc.line(1).to, to: state.doc.line(4).to }),
     }).state;
-    expect(semanticBlockSpan(folded, 1, folded.doc.line(5).from)).toBeNull();
+    expect(semanticBlockSpan(folded, 1, folded.doc.line(5).from, 'root', false)).toBeNull();
+    // Use a provably malformed range rather than assuming this
+    // heading's actual native fold extent.
+    const invalid = state.update({ effects: foldEffect.of({ from: state.doc.line(1).to,
+      to: state.doc.line(2).from + 1 }) }).state;
+    expect(semanticBlockSpan(invalid, 1, invalid.doc.line(5).from)).toBeNull();
   });
 });
 
 
-describe('whole native fold source ownership (explicit migration admission)', () => {
+describe('whole native fold source ownership', () => {
   function collapse(state: EditorState, line: number) {
     const fold = getFoldRange(state, state.doc.line(line));
     expect(fold).not.toBeNull();
@@ -236,7 +241,8 @@ describe('whole native fold source ownership (explicit migration admission)', ()
     expect(selection?.main.from).toBe(from);
     expect(selection?.main.to).toBe(to);
     expect(selectedSemanticBlocks(state, selection!, 'root', true)).toEqual(members);
-    expect(semanticBlockSpan(state, from, from)).toBeNull(); // live migration gate
+    expect(semanticBlockSpan(state, from, from, 'root', false)).toBeNull();
+    expect(semanticBlockSpan(state, from, from)?.eq(selection!)).toBe(true);
     expect(selectedSemanticBlocks(state, EditorSelection.single(from, state.doc.line(2).to), 'root', true)).toBeNull();
     const hidden = doc.indexOf('Child body');
     expect(semanticBlockSpan(state, hidden, hidden, 'root', true)?.eq(selection!)).toBe(true);

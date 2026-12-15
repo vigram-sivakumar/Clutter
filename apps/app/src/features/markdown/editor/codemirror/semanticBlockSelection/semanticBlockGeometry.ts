@@ -68,7 +68,7 @@ export function semanticSurfaceBounds(view: EditorView, surface: SemanticSurface
  * existing complete paint; only an actual fold spanning several sibling
  * members coalesces their measured surfaces. No selection expansion. */
 export function semanticPaintSurfaces(state: EditorState,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticSurface[] {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): readonly SemanticSurface[] {
   const selected = selectedSemanticBlocks(state, state.selection, projection, wholeFolds);
   if (!selected) return [];
   if (!wholeFolds) return selected.map(unit => ({ first: unit, last: unit }));
@@ -99,7 +99,7 @@ export function semanticPaintSurfaces(state: EditorState,
  * the physical hierarchy projection.
  */
 export function semanticHitTargets(view: EditorView, low: number, high: number,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticBlockRange[] | null {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): readonly SemanticBlockRange[] | null {
   const state = view.state;
   const first = view.lineBlockAtHeight(low), last = view.lineBlockAtHeight(high);
   const intersects = (unit: SemanticBlockRange) => {

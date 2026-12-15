@@ -60,7 +60,7 @@ describe('semantic clipboard source ownership', () => {
   });
 });
 
-describe('whole-fold clipboard source admission (gated)', () => {
+describe('whole-fold clipboard source admission', () => {
   function folded(doc: string, lines: readonly number[]) {
     let state = EditorState.create({ doc,
       extensions: [markdownLanguageExtension({ emojiLists: true }), codeFolding()] });
@@ -81,7 +81,8 @@ describe('whole-fold clipboard source admission (gated)', () => {
     expect(selection).not.toBeNull();
     const reverse = EditorSelection.single(selection!.main.to, selection!.main.from);
     expect(serializeSemanticClipboardText(state, reverse, 'root', true)).toBe(section);
-    expect(serializeSemanticClipboardText(state, reverse)).toBeNull();
+    expect(serializeSemanticClipboardText(state, reverse, 'root', false)).toBeNull();
+    expect(serializeSemanticClipboardText(state, reverse)).toBe(doc.slice(reverse.main.from, reverse.main.to));
     expect(state.doc.toString()).toBe(doc);
     expect(foldedRanges(state).size).toBe(2);
   });

@@ -351,7 +351,7 @@ export function preservesIndentedSubtrees(state: EditorState, next: EditorState,
  */
 export function selectionAfterIndentation(old: EditorState, next: EditorState, mapping: ChangeDesc,
   selection = old.selection, projection: SelectionProjection = 'hierarchical'): EditorSelection | null {
-  const selected = selectedSemanticBlocks(old, selection, projection);
+  const selected = selectedSemanticBlocks(old, selection, projection, false);
   const candidates = logicalSemanticBlocks(next, projection);
   if (!selected || !candidates) return null;
   const byStart = new Map(candidates.map(unit => [unit.from, unit]));
@@ -372,7 +372,7 @@ export function selectionAfterIndentation(old: EditorState, next: EditorState, m
   if (ranges.some(range => !range)) return null;
   const result = EditorSelection.create(ranges.map(range => range!), selection.mainIndex);
   if (result.ranges.length !== selection.ranges.length || result.mainIndex !== selection.mainIndex) return null;
-  const actual = selectedSemanticBlocks(next, result, projection);
+  const actual = selectedSemanticBlocks(next, result, projection, false);
   return actual?.length === mapped.length && actual.every((unit, i) => unit === mapped[i]) ? result : null;
 }
 

@@ -44,7 +44,7 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction,
   if (!tr.docChanged || !ensureSyntaxTree(old, old.doc.length, 100) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
   const previous = sourceBoundaryRoles(old), next = sourceBoundaryRoles(tr.state);
-  const selected = selectedSemanticBlocks(old, old.selection, projection);
+  const selected = selectedSemanticBlocks(old, old.selection, projection, false);
   const targetUnits = logicalSemanticBlocks(old, projection);
   if (!previous || !next || !selected || !targetUnits) return null;
   const base = tr.annotation(ownedMutationTerminalBase);
@@ -169,7 +169,7 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction,
   });
   if (ranges.some(range => range === null)) return null;
   const selection = EditorSelection.create(ranges.map(range => range!), old.selection.mainIndex);
-  const actual = selectedSemanticBlocks(tr.state, selection, projection);
+  const actual = selectedSemanticBlocks(tr.state, selection, projection, false);
   return actual?.length === selected.length &&
     actual.every((unit, i) => unit === mapped.get(selected[i]!)) ? selection : null;
 }

@@ -1,5 +1,5 @@
 import { completionStatus } from '@codemirror/autocomplete';
-import { forceParsing, syntaxTree } from '@codemirror/language';
+import { foldedRanges, forceParsing, syntaxTree } from '@codemirror/language';
 import { resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Command, type KeyBinding } from '@codemirror/view';
@@ -11,7 +11,7 @@ import {
   allSemanticSelection, applySemanticSelection, dismissMediaSourceEditing, enterSemanticBlockMode,
   inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { planBoundaryBlankRemoval, planBoundaryMerge, planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planBoundaryMerge, planSemanticBlockOperation, preservesFoldsAfterReplacement, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { selectionAfterOwnedBlockMutation } from './ownedBlockMutation';
@@ -26,7 +26,7 @@ import { semanticFocusOwnership } from './semanticFocusOwnership';
 import { rootCaretAdmission } from './rootCaretAdmission';
 import { reconcileSemanticSelection, semanticReconciliationFocus, selectionAfterIncomingNormalization } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
-import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, foldsTouching, selectionTouchesFold, intersectsSemanticFold, type SemanticBlockRange } from './semanticBlockRanges';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -145,6 +145,10 @@ const progressiveSelectAll: Command = view => {
   const fence = ranges.length === 1 && logicalSemanticBlocks(state)?.find(block =>
     block.kind === 'FencedCode' && main.from >= block.from && main.to <= block.to);
   if (fence) {
+    if (intersectsSemanticFold(state, fence.from, fence.to)) {
+      applySemanticSelection(view, semanticBlockSpan(state, fence.from, fence.from), 'preserve');
+      return true;
+    }
     // Locate the real parser node (the canonical unit may also own
     // leading indentation). Reuse the existing Copy/Format resolver.
     let node = syntaxTree(state).resolveInner(Math.min(fence.from + 1, fence.to), 1);
@@ -330,7 +334,17 @@ function explicitRangePromotion(state: EditorState, selection: EditorSelection):
     // same fence. Crossing its edge or a concealed object/divider promotes a range.
     const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
       (range.from < block.from || range.to > block.to));
-    if (!crossesFence && !touched.some(block => renderedAtomic(state, block) ||
+    // A text selection ending at the visible opening edge does not
+    // touch hidden bytes. It retains ordinary native text ownership.
+    const folds = foldsTouching(state, range.from, range.to).filter(fold =>
+      range.from < fold.to && range.to > fold.from);
+    // Ordinary text gestures may cross a complete collapsed native
+    // range, not an arbitrary slice of its hidden source.
+    if (folds.some(fold => range.from > fold.from || range.to < fold.to)) {
+      promotes = true;
+      return null;
+    }
+    if (!folds.length && !crossesFence && !touched.some(block => renderedAtomic(state, block) ||
       isRenderedDivider(state, block.kind, block.from))) return range;
     promotes = true;
     // Resolve endpoints against the actual independent physical owner.
@@ -436,12 +450,32 @@ export function semanticBlockSelection(editable = true): Extension {
       if (tr.annotation(externalSync) === true) return tr;
       // Read-only roots share selection promotion, never mutation normalization.
       if (!editable || tr.startState.readOnly) return tr;
+      // The normal native editing path may address visible fold edges,
+      // not hidden bytes. Whole-fold replacement requires explicit
+      // semantic intent; trusted sync and native replay keep their
+      // existing authorities. Never infer intent from source changes.
+      if (tr.docChanged && !inSemanticBlockMode(tr.startState) &&
+          !tr.isUserEvent('undo') && !tr.isUserEvent('redo') &&
+          (tr.isUserEvent('input') || tr.isUserEvent('delete')) &&
+          foldedRanges(tr.startState).size) {
+        let hidden = false;
+        tr.changes.iterChangedRanges((from, to) => {
+          if (foldsTouching(tr.startState, from, to).some(fold =>
+            from === to ? fold.from < from && from < fold.to :
+              from < fold.to && to > fold.from)) hidden = true;
+        });
+        if (hidden) return [];
+      }
+      const protectsRetainedFolds = () =>
+        !(foldedRanges(tr.startState).size || foldedRanges(tr.state).size) ||
+        preservesFoldsAfterReplacement(tr, tr.startState.selection, 'hierarchical');
       // Incoming source repair may preserve selected members but must
       // never use the external-sync exemption or bypass native history.
       if (tr.isUserEvent('input.normalize.structure')) {
         const selection = selectionAfterIncomingNormalization(tr);
         if (selection === null) return [];
         if (selection === undefined) return tr;
+        if (!protectsRetainedFolds()) return [];
         return [tr, { selection, effects: [setSemanticBlockMode.of(true),
           semanticSelectionTransition.of({ before: tr.startState.selection, after: selection })],
           annotations: isolateHistory.of('full'), sequential: true }];
@@ -451,7 +485,7 @@ export function semanticBlockSelection(editable = true): Extension {
       // recognition or legacy mutation policy on invalid provenance.
       const ownedSelection = selectionAfterOwnedBlockMutation(tr);
       if (ownedSelection !== undefined) {
-        if (!inSemanticBlockMode(tr.startState) || !ownedSelection) return [];
+        if (!inSemanticBlockMode(tr.startState) || !ownedSelection || !protectsRetainedFolds()) return [];
         return [tr, { selection: ownedSelection, effects: [setSemanticBlockMode.of(true),
           semanticSelectionTransition.of({ before: tr.startState.selection, after: ownedSelection })],
           annotations: isolateHistory.of('full'), sequential: true }];
@@ -472,11 +506,15 @@ export function semanticBlockSelection(editable = true): Extension {
         const media = tr.effects.find(effect => effect.is(embedInsertionSelection));
         const sources = media?.is(embedInsertionSelection) && media.value
           ? media.value.members ?? [media.value] : null;
-        const selection = pastedBlockSelection(tr) ??
+        const inserted = pastedBlockSelection(tr) ??
           (sources ? selectionForAtomicSources(tr.state, sources) : null);
+        const selection = inserted && !selectionTouchesFold(tr.state, inserted) ? inserted : null;
         if (selection) return [tr, { selection, effects: [setSemanticBlockMode.of(true),
           semanticSelectionTransition.of({ before: replacing ? tr.startState.selection : null, after: selection })],
           annotations: isolateHistory.of('full'), sequential: true }];
+        // A whole-fold replacement must leave an exact newly inserted
+        // semantic selection. Refuse an ambiguous partial result.
+        if (replacing && selectionTouchesFold(tr.startState)) return [];
         if (replacing) return [tr, {
           selection: EditorSelection.create([tr.newSelection.main]),
           effects: [setSemanticBlockMode.of(false), semanticSelectionTransition.of({
@@ -507,6 +545,7 @@ export function semanticBlockSelection(editable = true): Extension {
         inSemanticBlockMode(tr.state);
       if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
           (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock') || bottomAppend || blockIndent)) {
+        if ((bottomAppend || blockIndent) && !protectsRetainedFolds()) return [];
         const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
         return [tr, { effects: semanticSelectionTransition.of({
           before: tr.startState.selection, after,
@@ -547,7 +586,7 @@ export function semanticBlockSelection(editable = true): Extension {
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
       // Unclaimed mutations retain the conservative compatibility policy
       // until their producer has migrated to explicit lifecycle admission.
-      if (unclaimedMutationPolicy(tr) === 'refuse') return [];
+      if (selectionTouchesFold(tr.startState) || unclaimedMutationPolicy(tr) === 'refuse') return [];
       return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
         ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
     }),

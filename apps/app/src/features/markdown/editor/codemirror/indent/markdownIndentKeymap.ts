@@ -144,7 +144,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     const seenLines = new Set<number>();
     const proposed: IndentationTarget[] = [];
     const semantic = inSemanticBlockMode(state);
-    const selected = semantic ? selectedSemanticBlocks(state) : null;
+    const selected = semantic ? selectedSemanticBlocks(state, state.selection, 'hierarchical', false) : null;
     if (semantic) {
       if (!selected?.length || selected.some(unit => !INDENT_SEMANTIC_KINDS.includes(unit.kind))) return true;
       // Compare the independently selected root types, not descendants.

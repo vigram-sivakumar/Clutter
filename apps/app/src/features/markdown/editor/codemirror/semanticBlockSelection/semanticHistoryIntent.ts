@@ -59,7 +59,7 @@ export function isSemanticHistoryReplay(tr: Transaction): boolean {
  * a missing/changed fold invalidates intent, never triggers restoration.
  * No separate fold history, effect or persisted presentation snapshot. */
 export function semanticHistoryProof(state: EditorState, selection: EditorSelection | null,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): readonly SemanticHistoryMember[] | undefined {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): readonly SemanticHistoryMember[] | undefined {
   if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
   const members = selectedSemanticBlocks(state, selection, projection, wholeFolds);
   if (!members) return undefined;
@@ -86,7 +86,7 @@ export function semanticHistoryProof(state: EditorState, selection: EditorSelect
 
 export function matchesSemanticHistoryProof(state: EditorState, selection: EditorSelection,
   expected: readonly SemanticHistoryMember[] | undefined, projection: SelectionProjection = 'hierarchical',
-  wholeFolds = false): boolean {
+  wholeFolds = true): boolean {
   if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
   const actual = semanticHistoryProof(state, selection, projection, wholeFolds);
   return !!actual && actual.length === expected.length &&
@@ -116,7 +116,7 @@ export type SemanticReplayIntent =
   | { readonly kind: 'semantic'; readonly selection: EditorSelection };
 
 export function semanticReplayIntent(tr: Transaction,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): SemanticReplayIntent {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): SemanticReplayIntent {
   const records = tr.effects.filter(effect => effect.is(semanticSelectionTransition));
   if (!records.length) return { kind: 'unrecorded' };
   if (records.length !== 1) return { kind: 'invalid' };
@@ -135,7 +135,7 @@ export function semanticReplayIntent(tr: Transaction,
  * semantic destination, admit it in the same state transition. Otherwise
  * the existing view reconciliation owner may restore the exact ranges. */
 export function admitsNativeSemanticReplay(tr: Transaction,
-  projection: SelectionProjection = 'hierarchical', wholeFolds = false): boolean {
+  projection: SelectionProjection = 'hierarchical', wholeFolds = true): boolean {
   const intent = semanticReplayIntent(tr, projection, wholeFolds);
   return intent.kind === 'semantic' && tr.newSelection.eq(intent.selection);
 }

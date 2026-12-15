@@ -22,7 +22,7 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
   kind: AtomicSourceBlockKind, effects: readonly StateEffect<unknown>[] = []): Transaction | null {
   if (state.readOnly || !inSemanticBlockMode(state) ||
       !ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const roles = sourceBoundaryRoles(state), selected = selectedSemanticBlocks(state);
+  const roles = sourceBoundaryRoles(state), selected = selectedSemanticBlocks(state, state.selection, 'hierarchical', false);
   const target = roles?.editable.find(unit => unit.kind === kind && blockOwnsMutationSource(state, unit, source, 'atomic'));
   // This targeted removal planner reconstructs a root sequence. Never
   // silently discard a separately selected child while removing a root

@@ -209,6 +209,36 @@ describe('semantic block selection production wiring', () => {
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['- Child']);
   });
 
+  it.each(['delete', 'duplicate', 'paste'] as const)('uses live whole-fold selection for %s and refuses invented collapse on history replay', operation => {
+    const section = '# Section\nBody';
+    const source = section + '\n# Next\nVisible';
+    const view = mount(source);
+    const fold = getFoldRange(view.state, view.state.doc.line(1))!;
+    expect(fold).not.toBeNull();
+    view.dispatch({ effects: foldEffect.of(fold) });
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(section);
+    expect(foldedRanges(view.state).size).toBe(1);
+    if (operation === 'paste') expect(insertRichMarkdown(view, [{ kind: 'markdown', text: '# New\nText' }])).toBe(true);
+    else expect(runSemanticBlockOperation(view, operation)).toBe(true);
+    const expected = operation === 'delete' ? '# Next\nVisible' :
+      operation === 'duplicate' ? section + '\n' + source : '# New\nText\n# Next\nVisible';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(foldedRanges(view.state).size).toBe(operation === 'duplicate' ? 2 : 0);
+    expect(inSemanticBlockMode(view.state)).toBe(operation !== 'delete');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    // Native undo may not restore a consumed fold. Selection is only
+    // restored if the existing native collapse is still exact.
+    const restored = foldedRanges(view.state).size === 1;
+    expect(inSemanticBlockMode(view.state)).toBe(restored);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    if (operation === 'duplicate' && foldedRanges(view.state).size !== 2)
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
   it('admits an exact proven disjoint selection before the replay reaches view listeners', () => {
     const doc = 'First\nSecond\nThird\nFourth';
     const view = mount(doc);
@@ -540,15 +570,15 @@ describe('atomic widget migration on the editable root', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('clears semantic intent before entering an exact noncanonical legacy object selection', () => {
-    const embed = '![[Nested]]', doc = 'Before\n\n- Parent\n  ' + embed + '\n\nAfter';
+  it('selects a genuinely independent nested embed without a legacy object lane', () => {
+    const embed = '![[Nested]]', doc = 'Before\n\n- Parent\n\n    ' + embed + '\n\nAfter';
     const view = mount(doc);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 1, 1))).toBe(true);
     const from = doc.indexOf(embed), to = from + embed.length;
     selectEmbedObject(view, from, to);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
-    expect(view.state.selection.main.empty).toBe(true);
-    expect(view.state.field(embedObjectSelectionField, false)).toEqual({ from, to });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['    ' + embed]);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -1568,7 +1598,11 @@ describe('empty page drag ownership', () => {
       expect(reverse?.main.head).toBe(0);
       expect(reverse?.main.anchor).toBe(view.state.doc.line(5).to);
     }
-    expect(blockSelectionForSweep(view, 4, 15)).toBeNull();
+    expect(blockSelectionForSweep(view, 4, 15, 'root', false)).toBeNull();
+    const selection = blockSelectionForSweep(view, 4, 15);
+    expect(selection?.main.to).toBe(view.state.doc.line(4).to);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
     expect(view.state.doc.toString()).toBe(doc);
     expect(foldedRanges(view.state).size).toBe(2);
     expect(undoDepth(view.state)).toBe(0);

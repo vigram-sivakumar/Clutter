@@ -11,7 +11,7 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks, planSemanticNavigation } from './semanticBlockRanges';
-import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, planRootSequenceOperation, preservesFoldsAfterReplacement, preservesUnselectedBlocks } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation, preservesFoldsAfterReplacement, preservesUnselectedBlocks } from './semanticBlockOperations';
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
@@ -128,11 +128,15 @@ describe('whole-fold root operations through the shared sequence transaction', (
     }
     return state;
   }
+  function command(state: EditorState, operation: 'delete' | 'duplicate', selection: EditorSelection) {
+    const active = state.update({ selection, effects: setSemanticBlockMode.of(true) }).state;
+    return planSemanticBlockOperation(active, operation);
+  }
   it('removes a complete collapsed section while retaining an unrelated collapsed occurrence', () => {
     const doc = '# Remove\nHidden\n# Keep\nRetained\n# Next\nVisible';
     const state = folded(doc, [1, 3]);
     const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
-    const tr = planRootSequenceOperation(state, 'delete', selection, true);
+    const tr = command(state, 'delete', selection);
     expect(tr).not.toBeNull();
     expect(tr?.newDoc.toString()).toBe('# Keep\nRetained\n# Next\nVisible');
     expect(tr?.newSelection.main.empty).toBe(true);
@@ -142,14 +146,14 @@ describe('whole-fold root operations through the shared sequence transaction', (
     foldedRanges(tr!.state).between(0, tr!.state.doc.length, (from, to) => { actual = { from, to }; });
     expect(actual).toEqual(kept);
     expect(undoDepth(tr!.state)).toBe(1);
-    expect(inSemanticBlockMode(state)).toBe(false); // live admission unchanged
+    expect(inSemanticBlockMode(state)).toBe(false); // the proposal does not dispatch
   });
 
   it('deletes a complete collapsed fence, not only its visible opening line', () => {
     const doc = 'Before\n```js\nconst a = 1;\n```\nAfter';
     const state = folded(doc, [2]);
     const selection = semanticBlockSpan(state, state.doc.line(2).from, state.doc.line(2).from, 'root', true)!;
-    const tr = planRootSequenceOperation(state, 'delete', selection, true);
+    const tr = command(state, 'delete', selection);
     expect(tr?.newDoc.toString()).toBe('Before\nAfter');
     expect(foldedRanges(tr!.state).size).toBe(0);
     expect(undoDepth(tr!.state)).toBe(1);
@@ -159,7 +163,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const doc = '# Keep\nHidden\n# Remove\nRemove body\n# Next';
     const state = folded(doc, [1, 3]);
     const partial = EditorSelection.single(state.doc.line(3).from, state.doc.line(3).to);
-    expect(planRootSequenceOperation(state, 'delete', partial, true)).toBeNull();
+    expect(command(state, 'delete', partial)).toBeNull();
     const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'root', true)!;
     const bad = state.update({ changes: { from: 0, to: state.doc.line(2).to + 1 },
       userEvent: 'delete.semanticBlock' });
@@ -179,7 +183,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const doc = '# Keep\nHidden\n# Boundary\nNew body\n# Next';
     const state = folded(doc, [1]);
     const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(3).from, 'root', true)!;
-    expect(planRootSequenceOperation(state, 'delete', selection, true)).toBeNull();
+    expect(command(state, 'delete', selection)).toBeNull();
     expect(foldedRanges(state).size).toBe(1);
   });
 
@@ -198,7 +202,8 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(tr.newDoc.toString()).toBe('# Keep\nHidden\n# New\nText\n# Next\nVisible');
     expect(foldedRanges(tr.state).size).toBe(1);
     expect(preservesUnselectedBlocks(tr, 'root', true)).toBe(true);
-    expect(preservesUnselectedBlocks(tr)).toBe(false);
+    expect(preservesUnselectedBlocks(tr, 'root', false)).toBe(false);
+    expect(preservesUnselectedBlocks(tr)).toBe(true);
 
     // The same final Markdown with different native presentation is
     // insufficient: do not unfold an unrelated occurrence or import
@@ -230,7 +235,8 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(proof?.flatMap(member => member.folds ?? [])).toEqual([
       getFoldRange(state, state.doc.line(1)), getFoldRange(state, state.doc.line(3)),
     ]);
-    expect(semanticHistoryProof(state, reverse)).toBeUndefined();
+    expect(semanticHistoryProof(state, reverse, 'root', false)).toBeUndefined();
+    expect(semanticHistoryProof(state, reverse)).toEqual(proof);
     expect(semanticHistoryProof(state, EditorSelection.single(0, state.doc.line(1).to), 'root', true)).toBeUndefined();
 
     const record = semanticSelectionTransition.of({ before: null, after: reverse, afterProof: proof });
@@ -239,8 +245,9 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const exact = replay(state);
     expect(semanticReplayIntent(exact, 'root', true)).toEqual({ kind: 'semantic', selection: reverse });
     expect(resolveSelectionLifecycle(false, exact, 'root', true)).toBe(true);
-    expect(resolveSelectionLifecycle(false, exact)).toBe(false);
-    expect(inSemanticBlockMode(exact.state)).toBe(false);
+    expect(resolveSelectionLifecycle(false, exact, 'root', false)).toBe(false);
+    expect(resolveSelectionLifecycle(false, exact)).toBe(true);
+    expect(inSemanticBlockMode(exact.state)).toBe(true);
     expect(foldedRanges(exact.state).size).toBe(2);
     const lost = state.update({ effects: unfoldEffect.of(getFoldRange(state, state.doc.line(3))!) }).state;
     expect(lost.doc.eq(state.doc)).toBe(true);
@@ -263,7 +270,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
     const proof = semanticHistoryProof(state, selection, 'root', true);
     expect(proof?.length).toBeGreaterThan(0);
-    const deletion = planRootSequenceOperation(state, 'delete', selection, true);
+    const deletion = command(state, 'delete', selection);
     expect(deletion).not.toBeNull();
     state = deletion!.state;
     expect(undoDepth(state)).toBe(1);
@@ -271,9 +278,9 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(state.doc.toString()).toBe(doc);
     expect(foldedRanges(state).size).toBe(1);
     expect(matchesSemanticHistoryProof(state, selection, proof, 'root', true)).toBe(false);
-    // The preparation route is intentionally not live semantic capture.
-    // Exercise its exact recorded side against the real native replay
-    // result; a missing fold must invalidate rather than invent state.
+    // This grammar-only fixture does not install the history capture
+    // extension. Exercise its exact recorded side against real replay;
+    // the mounted editor tests cover the live history owner.
     const replay = state.update({ selection, userEvent: 'undo', filter: false,
       effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof }) });
     expect(semanticReplayIntent(replay, 'root', true).kind).toBe('invalid');
@@ -310,7 +317,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const doc = section + '\n# Next\nVisible';
     const state = folded(doc, [1]);
     const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
-    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    const tr = command(state, 'duplicate', selection);
     expect(tr).not.toBeNull();
     expect(tr?.newDoc.toString()).toBe(section + '\n' + doc);
     expect(tr?.newSelection.main.from).toBe(section.length + 1);
@@ -322,7 +329,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     expect(actual).toEqual([getFoldRange(tr!.state, tr!.state.doc.line(1)),
       getFoldRange(tr!.state, tr!.state.doc.line(3))]);
     expect(undoDepth(tr!.state)).toBe(1);
-    expect(inSemanticBlockMode(tr!.state)).toBe(false); // gated until lifecycle migration
+    expect(inSemanticBlockMode(tr!.state)).toBe(true);
   });
 
   it('duplicates an enclosing section and its nested fold without importing an extra fold', () => {
@@ -330,7 +337,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const doc = section + '\n# Next\nVisible';
     const state = folded(doc, [3, 1]);
     const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
-    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    const tr = command(state, 'duplicate', selection);
     expect(tr?.newDoc.toString()).toBe(section + '\n' + doc);
     expect(foldedRanges(tr!.state).size).toBe(4);
     expect(tr?.newSelection.main.from).toBe(section.length + 1);
@@ -343,7 +350,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const fence = '```js\nconst a = 1;\n```';
     const state = folded(fence + '\nAfter', [1]);
     const selection = semanticBlockSpan(state, 0, 0, 'root', true)!;
-    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    const tr = command(state, 'duplicate', selection);
     expect(tr).not.toBeNull();
     expect(tr?.newDoc.toString()).toMatch(/^```js\nconst a = 1;\n```\n+```js\nconst a = 1;\n```\n+After$/);
     expect(tr?.state.sliceDoc(tr.newSelection.main.from, tr.newSelection.main.to)).toBe(fence);
@@ -356,7 +363,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const state = folded(doc, [2]);
     const selection = semanticBlockSpan(state, 0, state.doc.line(2).from, 'root', true)!;
     expect(selection.main.to).toBe(state.doc.line(3).to);
-    expect(planRootSequenceOperation(state, 'duplicate', selection, true)).toBeNull();
+    expect(command(state, 'duplicate', selection)).toBeNull();
     expect(state.doc.toString()).toBe(doc);
     expect(foldedRanges(state).size).toBe(1);
   });
@@ -366,7 +373,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const selection = semanticBlockSpan(state, state.doc.line(3).from, state.doc.line(4).to, 'root', true)!;
     // The copied boundary itself is still a heading, so the preceding
     // fold remains exactly eligible. A normal duplicate must work.
-    const tr = planRootSequenceOperation(state, 'duplicate', selection, true);
+    const tr = command(state, 'duplicate', selection);
     expect(tr?.newDoc.toString()).toBe('# Keep\nBody\n# Boundary\nAfter\n# Boundary\nAfter');
     expect(foldedRanges(tr!.state).size).toBe(1);
   });
@@ -377,7 +384,7 @@ describe('whole-fold root operations through the shared sequence transaction', (
     const a = semanticBlockSpan(state, 0, 0, 'root', true)!;
     const b = semanticBlockSpan(state, state.doc.line(5).from, state.doc.line(5).from, 'root', true)!;
     const selection = EditorSelection.create([a.main, b.main], 1);
-    expect(planRootSequenceOperation(state, 'delete', selection, true)).toBeNull();
+    expect(command(state, 'delete', selection)).toBeNull();
     expect(state.doc.toString()).toBe(doc);
     expect(foldedRanges(state).size).toBe(3);
   });
