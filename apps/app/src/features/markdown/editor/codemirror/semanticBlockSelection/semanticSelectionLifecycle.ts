@@ -1,12 +1,14 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { StateEffect, Transaction, type Transaction as EditorTransaction } from '@codemirror/state';
-import { selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
-import { admitsNativeSemanticReplay } from './semanticHistoryIntent';
+import { selectedSemanticBlocks, selectionForGesture, type SelectionProjection, type SemanticGesture } from './semanticBlockRanges';
+import { admitsNativeSemanticReplay, semanticSelectionTransition } from './semanticHistoryIntent';
 
 /** Intent only; native EditorSelection is the sole range store.
- * Keep the established effect identity/shape for existing producers and
- * native history replay. All state transitions are resolved below. */
-export const setSemanticBlockMode = StateEffect.define<boolean>();
+ * Boolean producers retain their established contract. The existing
+ * mode may additionally retain a proven logical gesture when native
+ * ancestor closure masks its endpoints; no independent state field. */
+export type SemanticModeIntent = boolean | SemanticGesture;
+export const setSemanticBlockMode = StateEffect.define<SemanticModeIntent>();
 
 export type SelectionLifecycleDecision = 'inactive' | 'enter' | 'preserve' | 'remap' | 'reconcile' | 'exit';
 
@@ -27,7 +29,7 @@ export function selectionLifecycleDecision(active: boolean, tr: EditorTransactio
   }
   let explicit: boolean | undefined;
   for (const effect of tr.effects) {
-    if (effect.is(setSemanticBlockMode)) explicit = effect.value;
+    if (effect.is(setSemanticBlockMode)) explicit = effect.value !== false;
   }
   if (explicit === false) return 'exit';
   if (explicit === true) return !active ? 'enter' : tr.docChanged ? 'remap' : 'preserve';
@@ -47,12 +49,31 @@ export function selectionLifecycleDecision(active: boolean, tr: EditorTransactio
 
 /** State field reducer. Canonical membership is still the final gate
  * for entry, remapping, effects-only updates and folding. */
-export function resolveSelectionLifecycle(active: boolean, tr: EditorTransaction,
-  projection: SelectionProjection = 'root'): boolean {
-  const decision = selectionLifecycleDecision(active, tr, projection);
-  if (decision === 'inactive' || decision === 'exit' || decision === 'reconcile') return false;
-  return !!ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
-    selectedSemanticBlocks(tr.state, tr.newSelection, projection) !== null;
+export function resolveSelectionLifecycle(active: SemanticModeIntent, tr: EditorTransaction,
+  projection: SelectionProjection = 'root'): SemanticModeIntent {
+  const decision = selectionLifecycleDecision(active !== false, tr, projection);
+  if (decision === 'inactive' || decision === 'exit' || decision === 'reconcile' ||
+      !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
+      !selectedSemanticBlocks(tr.state, tr.newSelection, projection)) return false;
+  if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
+    // The decision already validated the single record and exact
+    // native selection. Read its optional proven logical endpoints.
+    const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+    return record?.is(semanticSelectionTransition) ? record.value.afterGesture ?? true : false;
+  }
+  let explicit: SemanticModeIntent | undefined;
+  for (const effect of tr.effects) if (effect.is(setSemanticBlockMode)) explicit = effect.value;
+  if (typeof explicit === 'object') {
+    return projection === 'hierarchical' &&
+      selectionForGesture(tr.state, explicit, projection)?.eq(tr.newSelection) ? explicit : false;
+  }
+  // A new explicit selection supersedes the old gesture. A source
+  // mutation without a producer-proven new gesture also resets it:
+  // never blindly map a hit to a different occurrence. Native range
+  // selection remains admitted by the existing document command.
+  if (explicit === true || tr.docChanged || typeof active !== 'object') return true;
+  return projection === 'hierarchical' &&
+    selectionForGesture(tr.state, active, projection)?.eq(tr.newSelection) ? active : true;
 }
 
 export type UnclaimedMutationPolicy = 'refuse' | 'legacy-reconcile';

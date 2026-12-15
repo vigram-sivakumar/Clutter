@@ -9,7 +9,7 @@ import {
   allSemanticSelection, inSemanticBlockMode, nextSemanticSelection,
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks } from './semanticBlockRanges';
+import { contiguousMemberRuns, logicalSemanticBlocks, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, selectionForBlocks, selectionForGesture, planSemanticNavigation } from './semanticBlockRanges';
 import { planBoundaryBlankRemoval, planSelectedBlockSequence, planSelectedHierarchyEdit, planSelectedHierarchyTransaction, planSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticHistoryProof, matchesSemanticHistoryProof, semanticSelectionTransition, semanticReplayIntent } from './semanticHistoryIntent';
 import { survivingSelection } from './semanticSelectionReconciliation';
@@ -398,6 +398,76 @@ describe('shared hierarchy selection history and reconciliation proof', () => {
     const tr = state.update({ changes: { from: 2, to: state.doc.line(1).to, insert: 'Other' },
       annotations: externalSync.of(true), filter: false });
     expect(survivingSelection(tr, old, logicalSemanticBlocks(tr.state, 'hierarchical')!, 'hierarchical')).toBeNull();
+  });
+});
+
+describe('logical gesture intent without a second native selection', () => {
+  const source = '- Parent\n    - Child A\n    - Child B\n- Outside';
+  it('contracts to the original child after selecting the complete parent', () => {
+    const initial = parsed(source);
+    const parent = initial.doc.line(1).from;
+    const child = initial.doc.line(2).from;
+    const original = { anchor: child, head: child };
+    const childSelection = selectionForGesture(initial, original, 'hierarchical')!;
+    const entry = initial.update({ selection: childSelection, effects: setSemanticBlockMode.of(original) });
+    expect(resolveSelectionLifecycle(false, entry, 'hierarchical')).toEqual(original);
+    expect(resolveSelectionLifecycle(false, entry)).toBe(false);
+    const expanded = planSemanticNavigation(entry.state, -1, true, 'hierarchical', original)!;
+    expect(expanded.gesture).toEqual({ anchor: child, head: parent });
+    expect(expanded.selection.eq(semanticBlockSpan(initial, parent, parent, 'hierarchical')!)).toBe(true);
+    const tr = entry.state.update({ selection: expanded.selection, effects: setSemanticBlockMode.of(expanded.gesture) });
+    const intent = resolveSelectionLifecycle(original, tr, 'hierarchical');
+    expect(intent).toEqual(expanded.gesture);
+    const passive = tr.state.update({ selection: tr.state.selection });
+    expect(resolveSelectionLifecycle(expanded.gesture, passive, 'hierarchical')).toEqual(expanded.gesture);
+    const contracted = planSemanticNavigation(tr.state, 1, true, 'hierarchical', expanded.gesture)!;
+    expect(contracted.selection.eq(childSelection)).toBe(true);
+    expect(contracted.gesture).toEqual(original);
+    expect(tr.newDoc.toString()).toBe(source);
+  });
+
+  it('makes bare children reachable, skips identical ancestor coverage on extension and reverses across the anchor', () => {
+    const state = parsed(source);
+    const parent = state.doc.line(1).from, a = state.doc.line(2).from;
+    const b = state.doc.line(3).from, outside = state.doc.line(4).from;
+    const initial = { anchor: parent, head: parent };
+    const active = state.update({ selection: selectionForGesture(state, initial, 'hierarchical')! }).state;
+    expect(planSemanticNavigation(active, 1, false, 'hierarchical', initial)?.gesture).toEqual({ anchor: a, head: a });
+    const extended = planSemanticNavigation(active, 1, true, 'hierarchical', initial)!;
+    expect(extended.gesture).toEqual({ anchor: parent, head: outside });
+    const child = { anchor: b, head: b };
+    const childState = state.update({ selection: selectionForGesture(state, child, 'hierarchical')! }).state;
+    const up = planSemanticNavigation(childState, -1, true, 'hierarchical', child)!;
+    expect(up.gesture).toEqual({ anchor: b, head: a });
+    const upState = childState.update({ selection: up.selection }).state;
+    const whole = planSemanticNavigation(upState, -1, true, 'hierarchical', up.gesture)!;
+    expect(whole.gesture).toEqual({ anchor: b, head: parent });
+    const wholeState = upState.update({ selection: whole.selection }).state;
+    expect(planSemanticNavigation(wholeState, 1, true, 'hierarchical', whole.gesture)?.selection.eq(up.selection)).toBe(true);
+  });
+
+  it('rejects a stale or inconsistent gesture, resets on fresh selection, and replays exact proven endpoints', () => {
+    const state = parsed(source);
+    const parent = state.doc.line(1).from, child = state.doc.line(2).from;
+    const gesture = { anchor: child, head: parent };
+    const selection = selectionForGesture(state, gesture, 'hierarchical')!;
+    const active = state.update({ selection }).state;
+    expect(planSemanticNavigation(active, 1, true, 'hierarchical', { anchor: child, head: child })).toBeNull();
+    const fresh = active.update({ selection, effects: setSemanticBlockMode.of(true) });
+    expect(resolveSelectionLifecycle(gesture, fresh, 'hierarchical')).toBe(true);
+    const partial = active.update({ selection, effects: setSemanticBlockMode.of({ anchor: child + 1, head: parent }) });
+    expect(resolveSelectionLifecycle(gesture, partial, 'hierarchical')).toBe(false);
+    const changed = active.update({ changes: { from: active.doc.length, insert: ' edited' },
+      selection, effects: setSemanticBlockMode.of(true) });
+    expect(resolveSelectionLifecycle(gesture, changed, 'hierarchical')).toBe(true);
+    const proof = semanticHistoryProof(state, selection, 'hierarchical');
+    const replay = (afterGesture: typeof gesture) => state.update({ selection, userEvent: 'undo', filter: false,
+      effects: semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof, afterGesture }) });
+    const exact = replay(gesture);
+    expect(semanticReplayIntent(exact, 'hierarchical')).toEqual({ kind: 'semantic', selection, gesture });
+    expect(resolveSelectionLifecycle(false, exact, 'hierarchical')).toEqual(gesture);
+    expect(resolveSelectionLifecycle(false, exact)).toBe(false);
+    expect(semanticReplayIntent(replay({ anchor: child, head: child }), 'hierarchical').kind).toBe('invalid');
   });
 });
 

@@ -1,7 +1,7 @@
 import { invertedEffects, isolateHistory } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
-import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
+import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, semanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { repairRootTextCaret } from './rootCaretAdmission';
 import { isSafeDeletionCaret } from './semanticDeletionLanding';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -16,6 +16,7 @@ export { semanticSelectionTransition } from './semanticHistoryIntent';
 function invertTransition(value: SemanticHistoryTransition): SemanticHistoryTransition {
   return { before: value.after, after: value.before,
     beforeProof: value.afterProof, afterProof: value.beforeProof,
+    beforeGesture: value.afterGesture, afterGesture: value.beforeGesture,
     beforeRootCaret: value.afterRootCaret, afterRootCaret: value.beforeRootCaret,
     beforeInvalidated: value.afterInvalidated, afterInvalidated: value.beforeInvalidated };
 }
@@ -75,8 +76,12 @@ export const semanticBlockHistory = [
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
       isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;
     if (!before && !after && rootCaret === undefined) return [];
+    const beforeIntent = tr.startState.field(semanticBlockMode, false);
+    const afterIntent = tr.state.field(semanticBlockMode, false);
     const forward: SemanticHistoryTransition = {
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
+      ...(beforeProof && typeof beforeIntent === 'object' ? { beforeGesture: beforeIntent } : {}),
+      ...(afterProof && typeof afterIntent === 'object' ? { afterGesture: afterIntent } : {}),
       ...(rootCaret === undefined ? {} : { afterRootCaret: rootCaret }),
       ...(before && !beforeProof ? { beforeInvalidated: true } : {}),
       ...(after && !afterProof ? { afterInvalidated: true } : {}),
@@ -96,8 +101,11 @@ export const semanticBlockHistory = [
       return;
     }
     if (intent.kind === 'semantic') {
-      if (inSemanticBlockMode(update.state) && update.state.selection.eq(intent.selection)) return;
-      if (applySemanticSelection(update.view, intent.selection, 'preserve', false)) return;
+      const current = update.state.field(semanticBlockMode, false);
+      const sameGesture = intent.gesture ? typeof current === 'object' &&
+        current.anchor === intent.gesture.anchor && current.head === intent.gesture.head : current === true;
+      if (inSemanticBlockMode(update.state) && update.state.selection.eq(intent.selection) && sameGesture) return;
+      if (applySemanticSelection(update.view, intent.selection, 'preserve', false, [], intent.gesture)) return;
       clearInvalidReplay(update.view);
       return;
     }
