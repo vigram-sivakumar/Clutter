@@ -232,10 +232,11 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   return null;
 }
 
-/** Recognise a physical line within an editable root quote. This is a
- * grammar adapter: no separator count, source mutation or key policy.
- * A standalone quote has no preceding fragment to detach from. */
-export function rootQuoteExitLine(state: EditorState, position: number) {
+/** Recognise a physical line within an independently owned quote.
+ * This adapter identifies the actual source owner and enclosing list
+ * item, never infers nesting from indentation alone. A standalone
+ * quote has no preceding fragment to detach from. */
+export function quoteExitLine(state: EditorState, position: number) {
   const line = state.doc.lineAt(position);
   const prefix = quotePrefixOf(line.text);
   const blank = !line.text.slice(prefix.end).trim();
@@ -245,18 +246,54 @@ export function rootQuoteExitLine(state: EditorState, position: number) {
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return undefined;
   const previous = sourceBoundaryRoles(state);
-  const owner = previous?.raw[blockIndexAt(previous.raw, line.from)];
-  if (!previous || !owner || !isQuoteNodeName(owner.kind) || owner.from >= line.from) return undefined;
+  if (!previous) return undefined;
+  const physical = previous.raw[blockIndexAt(previous.raw, line.from)];
+  const scope = physical?.kind === 'ListItem' ? sourceScopeAt(state, line.from) : null;
+  const parent = scope?.parent ?? null;
+  const owner = parent ? scope!.range : physical;
+  if (!owner || !isQuoteNodeName(owner.kind) || owner.from >= line.from) return undefined;
   let quote = tree.resolveInner(line.from + /^[ \t]*/.exec(line.text)![0].length, 1);
-  while (quote.parent && quote.parent.name !== 'Document') quote = quote.parent;
-  if (!isQuoteNodeName(quote.name) || quote.parent?.name !== 'Document') return undefined;
+  while (quote.parent && !isQuoteNodeName(quote.name)) quote = quote.parent;
+  if (!isQuoteNodeName(quote.name) || state.doc.lineAt(quote.from).from !== owner.from ||
+      state.doc.lineAt(quote.to - 1).to !== owner.to) return undefined;
+  let raw = previous.raw, structural = previous.structural;
+  if (parent) {
+    const parentLine = state.doc.lineAt(parent.range.from);
+    const item = listItemAtMarker(state, parentLine.from + parentLine.text.length - parentLine.text.trimStart().length);
+    const scopes = sourceBlockScopes(state);
+    const gaps = nestedStructuralSeparators(state);
+    if (!item || !scopes || !gaps || quote.parent?.name !== 'ListItem' ||
+        quote.parent.from !== item.from || !lineOwnsListIndent(state, item, line)) return undefined;
+    const siblings = scopes.filter(candidate => candidate.parent === parent).map(candidate => candidate.range);
+    const index = siblings.indexOf(owner);
+    if (index < 0) return undefined;
+    const local: SemanticBlockRange[] = [owner];
+    const reserved = new Set<SemanticBlockRange>();
+    for (let i = index + 1; i < siblings.length; i++) {
+      const right = siblings[i]!, left = local[local.length - 1]!;
+      if (!sourceUnitsAdjacent(state, left, right)) break;
+      for (let n = state.doc.lineAt(left.to).number + 1; n < state.doc.lineAt(right.from).number; n++) {
+        const gap = gaps.get(state.doc.line(n).from);
+        if (!gap) return undefined;
+        local.push(gap);
+        reserved.add(gap);
+      }
+      local.push(right);
+      if (right.kind !== 'BlankLine') break;
+    }
+    // A trailing container-local writing line has no independent
+    // sibling role yet. Keep its existing continuation handling.
+    if (line.to === owner.to && !local.slice(1).some(unit => unit.kind !== 'BlankLine')) return undefined;
+    raw = local;
+    structural = reserved;
+  } else if (quote.parent?.name !== 'Document') return undefined;
   // Nonempty list/code/nested content retains its current editing owner.
   if (!blank && !quote.getChildren('Paragraph').some(node =>
     node.from <= position && node.to >= line.from + line.text.trimEnd().length)) return undefined;
-  return { line, prefix, blank, owner, previous, quote };
+  return { line, prefix, blank, owner, previous, quote, parent, raw, structural };
 }
 
-/** Admit the exact root marker removal produced by either empty-line
+/** Admit the exact marker removal produced by either empty-line
  * Enter or native Backspace. Other syntax adapters may prove their own
  * detach intent and use the same structural split below. No keyboard
  * event is allowed to independently manufacture a structural gap. */
@@ -273,15 +310,15 @@ export function planQuoteLineExit(old: EditorState, changes: ChangeSet, next: Ed
     exactDeletion = (from === markerFrom || from === line.from) && to === position && inserted.length === 0;
   });
   if (count !== 1 || !exactDeletion) return undefined;
-  const context = rootQuoteExitLine(old, position);
+  const context = quoteExitLine(old, position);
   if (!context) return undefined;
-  const { owner, previous, quote } = context;
+  const { owner, previous, quote, parent, raw, structural } = context;
   const facts = sourceLineBoundaries(old, quote);
   if (facts.joinedAfter.has(line.number - 1) || facts.joinedAfter.has(line.number)) return null;
   const content = next.doc.lineAt(line.from).text;
   if (content !== old.sliceDoc(line.from, deletedFrom) + line.text.slice(position - line.from)) return null;
   return planStructuralLineSplit(old, changes, next, previous, owner, line,
-    content.trim() ? 'Paragraph' : 'BlankLine', content);
+    content.trim() ? 'Paragraph' : 'BlankLine', content, parent, raw, structural);
 }
 
 /** A syntax-independent split of one previously owned, physical line.
@@ -294,33 +331,40 @@ export function planQuoteLineExit(old: EditorState, changes: ChangeSet, next: Ed
  * an unproven structural mutation. */
 function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: EditorState,
   previous: NonNullable<ReturnType<typeof sourceBoundaryRoles>>, owner: SemanticBlockRange,
-  line: { from: number; to: number }, kind: SemanticBlockRange['kind'], content: string): ChangeSet | null {
-  const index = previous.raw.indexOf(owner);
+  line: { from: number; to: number }, kind: SemanticBlockRange['kind'], content: string,
+  parent: SourceBlockScope | null, raw: readonly SemanticBlockRange[], structural: ReadonlySet<SemanticBlockRange>): ChangeSet | null {
+  const index = raw.indexOf(owner);
   if (index < 0 || owner.from >= line.from || owner.to < line.to) return null;
-  const side = structuralSeparatorSide(owner.kind, kind === 'BlankLine' ? undefined : kind, true);
+  const nested = parent !== null;
+  // A blank between surviving quote fragments or a following sibling
+  // needs a visible member as well as the preceding quote's gap.
+  const side = structuralSeparatorSide(owner.kind, kind === 'BlankLine' ? undefined : kind, true,
+    content, nested);
   if (side !== 'after') return null;
   const firstGap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, line.from, line.from);
   const specs = [...firstGap.changes];
   const affectedSeparators = new Set<SemanticBlockRange>();
+  const removedSeparators = new Set<SemanticBlockRange>();
   const hasSuffix = line.to < owner.to;
   if (!hasSuffix) {
     // The old quote's trailing separator may no longer be necessary.
     // Reconcile that same gap, retaining every intentional blank. If the
     // detached line is empty, it belongs to the preceding quote's new
     // writing gap; the old reserved member must not become an extra line.
-    const end = blankRunEnd(previous.raw, index + 1);
-    const blanks = previous.raw.slice(index + 1, end);
-    const following = previous.raw[end];
+    const end = blankRunEnd(raw, index + 1);
+    const blanks = raw.slice(index + 1, end);
+    const following = raw[end];
     const mapped = blanks.map(original => ({ original,
-      from: changes.mapPos(original.from, 1), to: changes.mapPos(original.to, -1) }));
-    const candidates = new Set(mapped.filter(item => previous.structural.has(item.original)));
+      from: changes.mapPos(original.from, 1), to: changes.mapPos(original.to, original.from === original.to ? 1 : -1) }));
+    const candidates = new Set(mapped.filter(item => structural.has(item.original)));
     candidates.forEach(item => affectedSeparators.add(item.original));
     const trailingSide = kind === 'BlankLine' ? null : structuralSeparatorSide(kind, following?.kind,
-      blanks.some(item => !previous.structural.has(item)),
-      following && old.sliceDoc(following.from, following.to));
+      !nested && blanks.some(item => !structural.has(item)),
+      following && old.sliceDoc(following.from, following.to), nested);
     const after = next.doc.lineAt(line.from).to + 1;
     const gap = planStructuralGapEdit(mapped, candidates, trailingSide, after,
       following ? changes.mapPos(following.from, 1) : next.doc.length);
+    gap.removed.forEach(item => removedSeparators.add(item.original));
     specs.push(...gap.changes);
   }
   const repair = next.changes(specs);
@@ -330,6 +374,57 @@ function planStructuralLineSplit(old: EditorState, changes: ChangeSet, next: Edi
   if (!final) return null;
   const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
   const composed = changes.compose(repair);
+  if (parent) {
+    const scopes = sourceBlockScopes(old), finalScopes = sourceBlockScopes(checked);
+    const beforeGaps = nestedStructuralSeparators(old), afterGaps = nestedStructuralSeparators(checked);
+    if (!scopes || !finalScopes || !beforeGaps || !afterGaps ||
+        !preservesProtectedTextJoins(old, checked, composed)) return null;
+    const byScope = new Map(finalScopes.map(scope => [scope.range.from, scope]));
+    const startOf = (unit: SemanticBlockRange) => composed.mapPos(unit.from, 1);
+    const endOf = (unit: SemanticBlockRange) => composed.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+    const parentFrom = startOf(parent.range);
+    const ancestors = new Set<SemanticBlockRange>();
+    for (let scope: SourceBlockScope | null = parent; scope; scope = scope.parent) ancestors.add(scope.range);
+    const matchesChild = (kind: SemanticBlockRange['kind'], from: number, to: number, source: string) => {
+      const actual = byScope.get(from);
+      return actual?.range.kind === kind && actual.range.to === to &&
+        actual.parent?.range.from === parentFrom && checked.sliceDoc(from, to) === source;
+    };
+    const target = repair.mapPos(line.from, 1);
+    const prefixEnd = composed.mapPos(line.from - 1, -1);
+    if (!matchesChild(owner.kind, startOf(owner), prefixEnd, old.sliceDoc(owner.from, line.from - 1)) ||
+        !matchesChild(kind, target, target + content.length, content)) return null;
+    if (hasSuffix && !matchesChild(owner.kind, composed.mapPos(line.to + 1, 1), endOf(owner),
+        old.sliceDoc(line.to + 1, owner.to))) return null;
+    const same = (unit: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+      actual !== undefined && actual.kind === unit.kind && actual.from === startOf(unit) &&
+      actual.to === endOf(unit) && (ancestors.has(unit) ||
+        checked.sliceDoc(actual.from, actual.to) === old.sliceDoc(unit.from, unit.to));
+    if (finalScopes.length !== scopes.length + (hasSuffix ? 2 : 1) ||
+        previous.raw.length !== final.raw.length) return null;
+    for (const scope of scopes) {
+      if (scope.range === owner) continue;
+      const actual = byScope.get(startOf(scope.range));
+      if (!same(scope.range, actual?.range) ||
+          (actual?.parent?.range.from ?? null) !== (scope.parent ? startOf(scope.parent.range) : null)) return null;
+    }
+    for (let i = 0; i < previous.raw.length; i++) {
+      const unit = previous.raw[i]!, actual = final.raw[i]!;
+      if (!same(unit, actual) || previous.structural.has(unit) !== final.structural.has(actual) ||
+          (previous.terminal === unit) !== (final.terminal === actual)) return null;
+    }
+    const insertions = specs.filter(spec => spec.insert === '\n');
+    if (afterGaps.size !== beforeGaps.size - removedSeparators.size + insertions.length) return null;
+    for (const gap of beforeGaps.values()) {
+      if (!removedSeparators.has(gap) && !same(gap, afterGaps.get(startOf(gap)))) return null;
+    }
+    for (const spec of insertions) {
+      const at = repair.mapPos(spec.from, -1);
+      const gap = afterGaps.get(at);
+      if (!gap || gap.from !== at || gap.to !== at) return null;
+    }
+    return repair;
+  }
   const matches = (kind: SemanticBlockRange['kind'], from: number, to: number, source: string,
     structural = false) => {
     const actual = byStart.get(from);

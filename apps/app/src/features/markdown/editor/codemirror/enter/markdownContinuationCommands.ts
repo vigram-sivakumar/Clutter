@@ -3,7 +3,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree, getIndentUnit, indentString, syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
-import { rootQuoteExitLine } from '../blockOwnership/blockInsertionBoundaries';
+import { quoteExitLine } from '../blockOwnership/blockInsertionBoundaries';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 
 /** Native Markdown continuation declines nonempty selections. Preserve
@@ -98,10 +98,24 @@ function hasAncestor(state: EditorState, pos: number, name: string): boolean {
   return false;
 }
 
+/** Request the smallest marker deletion for a proven quote continuation.
+ * Enter on an empty continuation and Backspace at its content boundary
+ * share this producer. The structural transaction filter alone owns
+ * the split and its required gap. Inapplicable contexts stay native. */
+export const removeQuoteContinuationMarker: StateCommand = ({ state, dispatch }) => {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
+  const exit = quoteExitLine(state, main.head);
+  if (!exit) return false;
+  const from = exit.line.from + /^[ \t]*/.exec(exit.line.text)![0].length;
+  dispatch(state.update({ changes: { from, to: main.head },
+    selection: EditorSelection.cursor(from), scrollIntoView: true, userEvent: 'delete' }));
+  return true;
+};
+
 /** Empty quote Enter requests the same marker removal as Backspace.
- * Root separation and existing blank ownership belong to structural
- * admission, not a keyboard command. Nested quote/list exits still
- * require their existing container-local prefix handling. */
+ * Independently owned root and nested quotes use structural admission.
+ * Remaining container-local exits retain their existing prefix handling. */
 export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch }) => {
   const context = emptyContinuationAt(state);
   if (
@@ -112,13 +126,7 @@ export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch 
     return false;
   }
 
-  const root = rootQuoteExitLine(state, context.pos);
-  if (root?.blank) {
-    const from = root.line.from + /^[ \t]*/.exec(root.line.text)![0].length;
-    dispatch(state.update({ changes: { from, to: context.pos },
-      selection: EditorSelection.cursor(from), scrollIntoView: true, userEvent: 'delete' }));
-    return true;
-  }
+  if (removeQuoteContinuationMarker({ state, dispatch })) return true;
 
   const lastMark = context.before.lastIndexOf('>');
   const previous = context.lineFrom > 0 ? state.doc.lineAt(context.lineFrom - 1) : null;

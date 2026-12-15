@@ -7,7 +7,7 @@ import { isStructuralSeparatorAt, nestedStructuralSeparatorAt } from '../blockOw
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
-import { continueSelectedQuoteText, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation } from './markdownContinuationCommands';
+import { continueSelectedQuoteText, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation, removeQuoteContinuationMarker } from './markdownContinuationCommands';
 import { continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
 import { deleteCharInSameLineChain, deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
@@ -74,6 +74,7 @@ export function markdownEnterKeymap(): Extension {
           deleteCharInSameLineChain(target) ||
           deleteBulletMarkerSeparator(target) ||
           deleteCompleteListItemSelection(target) ||
+          removeQuoteContinuationMarker(target) ||
           deleteMarkupBackwardOnMarkerLines(target),
       },
       {

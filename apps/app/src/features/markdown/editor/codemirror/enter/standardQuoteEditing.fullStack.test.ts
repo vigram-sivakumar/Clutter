@@ -717,6 +717,34 @@ describe('one structural line exit for Enter, Shift+Enter and Backspace', () => 
     });
 });
 
+describe('shared nested quote exit through the real editor', () => {
+  it.each([
+    ['- Parent\n    > First\n    > |\n\n    Text\n- Outside',
+      '- Parent\n    > First\n\n    |\n    Text\n- Outside'],
+    ['- Parent\n    > First\n    > |\n\n\n    Text\n- Outside',
+      '- Parent\n    > First\n\n    |\n\n    Text\n- Outside'],
+    ['- Parent\n    > First\n    > |\n    > Second\n- Outside',
+      '- Parent\n    > First\n\n    |\n    > Second\n- Outside'],
+  ] as const)('preserves the enclosing list, editable line and exact history: %s', (before, after) => {
+    for (const exit of [enter, backspace]) {
+      const view = mount(before);
+      view.focus();
+      const initial = view.state.selection;
+      const depth = undoDepth(view.state);
+      exit(view);
+      expect(show(view)).toBe(after);
+      expect(isStructuralSeparatorAt(view.state, view.state.selection.main.head)).toBe(false);
+      expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['ListItem', 'ListItem']);
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe(before);
+      expect(view.state.selection.eq(initial)).toBe(true);
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe(after);
+    }
+  });
+});
+
 describe('Backspace unformats one root quote line without lazy absorption', () => {
   it.each([
     ['middle of the quote', '> First\n> |Second\n> Third\n\nAfter', '> First\n\n|Second\n> Third\n\nAfter', 2],
