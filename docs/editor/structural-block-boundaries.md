@@ -436,3 +436,7 @@ Owner terminal summary for requested 4776b185: **4/4 passed**, 126 intentionally
 ### Remaining indentation and clipboard review — 15 December 2026
 
 Current source review identifies a composition gap between the existing wide-parent retry and common-delta complete-subtree admission. Retry now operates on the existing whole addressed subtree with identical additional delta, physical floor/ceiling, exact parsed scope and unchanged final proof; single-line and unrelated refusal paths remain. Added two wide-parent/ceiling command regressions and one mixed-depth ordered nested paste source/selection diagnostic; no clipboard runtime change. Prior blank/terminal/media/fold/hostile filter fixtures retained. Unexecuted source-reviewed candidate. External import reconciliation remains separately deferred. Final acceptance outstanding.
+
+### Consolidated development regression — 15 December 2026
+
+Owner report for requested 44298060: **379/380 passed**, 2/3 files passed, 23.45s total (21.11s tests). Clipboard and continuation suites pass unfiltered. Sole wide-parent fixture fails only at the last dedent expectation, after successful Tab, exact child hierarchy and original undo/redo. The existing destination numbering guard refuses growth from 1 to 100000 because a four-column child would detach; the irregular outer tail remains unchanged. Shift-Tab reverses hierarchy, not historical digit literals. Correct test to exact safe bytes and independent dedent history, no runtime change. Targeted retest pending; final gate still required.

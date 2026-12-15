@@ -1220,7 +1220,20 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.doc.toString()).toBe(expected);
         expect(view.state.selection.eq(moved)).toBe(true);
         expect(shiftTab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe(doc);
+        // Dedent is a new membership edit, not an undo. The destination
+        // would assign 100000 to B, but its four-column child cannot
+        // survive that digit growth. The existing width guard retains
+        // B's literal 1 and the irregular outer tail remains untouched.
+        const dedented = '99999. A\n1. B\n    - Child\n2. C';
+        expect(view.state.doc.toString()).toBe(dedented);
+        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        const afterDedent = view.state.selection;
+        expect(pressUndo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(view.state.selection.eq(moved)).toBe(true);
+        expect(pressRedo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(dedented);
+        expect(view.state.selection.eq(afterDedent)).toBe(true);
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
       });
 
