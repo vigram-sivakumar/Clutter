@@ -1226,6 +1226,66 @@ describe('indentation source integrity through the real editor', () => {
     expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
   });
 
+  it.each([false, true])('dedents a nonfinal child and carries the complete trailing sibling suffix (semantic=%s)', semantic => {
+    const prefix = 'Hello world!\n# Heading\nThis is a paragraph below the heading 1.\n1. Number one\n2. Number 2\n- Buller list created here\n- Second bullet list item';
+    const paragraph = 'This is another paragraph line';
+    const emoji = '🧅 Emoji list item created using Onion';
+    const quotes = ['> Quote block line 1', '> Line 2', '> Line 3'];
+    const original = prefix + '\n    ' + paragraph + '\n    ' + emoji + '\n' +
+      quotes.map(line => '        ' + line).join('\n') + '\n---';
+    const expected = prefix + '\n\n' + paragraph + '\n' + emoji + '\n' +
+      quotes.map(line => '    ' + line).join('\n') + '\n---';
+    const view = mount(original.replace(paragraph, paragraph + '|'));
+    view.focus();
+    if (semantic) {
+      const line = view.state.doc.lineAt(view.state.selection.main.head);
+      expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
+    }
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(expected);
+    const textAt = expected.indexOf(paragraph);
+    const emojiAt = expected.indexOf(emoji);
+    const quoteAt = expected.indexOf(quotes[0]!);
+    const proseScope = sourceScopeAt(view.state, textAt);
+    const emojiScope = sourceScopeAt(view.state, emojiAt);
+    const quoteScope = sourceScopeAt(view.state, quoteAt);
+    expect(proseScope?.range.kind).toBe('Paragraph');
+    expect(proseScope?.parent).toBe(null);
+    expect(emojiScope?.range.kind).toBe('ListItem');
+    expect(emojiScope?.parent).toBe(null);
+    expect(quoteScope?.range.kind).toBe('Blockquote');
+    expect(quoteScope?.parent).toBe(emojiScope);
+    expect(isStructuralSeparatorAt(view.state, textAt - 1)).toBe(true);
+    if (semantic) {
+      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([paragraph]);
+    } else expect(view.state.selection.main.head).toBe(textAt + paragraph.length);
+    const movedSelection = view.state.selection;
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(original);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(movedSelection)).toBe(true);
+    if (semantic) key(view, 'Escape', 27);
+    view.dispatch({ selection: EditorSelection.cursor(quoteAt + quotes[0]!.length) });
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(prefix + '\n\n' + paragraph + '\n' + emoji + '\n' +
+      quotes.join('\n') + '\n\n---');
+    expect(sourceScopeAt(view.state, view.state.doc.toString().indexOf(quotes[0]!))?.parent).toBe(null);
+  });
+
+  it('carries following siblings without shifting earlier or outside items', () => {
+    const before = '- Parent\n    Earlier\n    Exit|\n    - Child\n        > Quote\n- Outside';
+    const expected = '- Parent\n    Earlier\n\nExit|\n- Child\n    > Quote\n- Outside';
+    const view = mount(before);
+    view.focus();
+    key(view, 'Tab', 9, true);
+    expect(show(view)).toBe(expected);
+  });
+
   it('dedents a final genuine continuation and releases only the ambiguous lazy tail', () => {
     const original = '- Parent\n    Owned\nLazy prose\n    Last';
     const expected = '- Parent\n    Owned\n\nLazy prose\nLast';

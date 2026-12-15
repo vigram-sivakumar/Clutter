@@ -6,9 +6,10 @@ import { resolveLineIndentContext } from './markdownIndentContext';
 import { blockDefinition, blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
 import { genuineListParent, lazyQuoteTextOwner, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { leadingIndentColumns } from '@shared/markdownIndentation';
+import { listItemContentColumn } from '../list/listLineOwnership';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
-import { logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from '../semanticBlockSelection/semanticBlockRanges';
+import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from '../semanticBlockSelection/semanticBlockRanges';
 
 /** Source-only admission shared by explicit indentation and native
  * whitespace reductions. Producers retain their own arithmetic,
@@ -145,6 +146,101 @@ export function allowsIndentationDestination(state: EditorState, opening: Line, 
   // A root quote is not a quote nesting destination. Preserve the
   // distinct existing compatible quote coalescence inside a real list.
   return !(kind === 'Blockquote' && previous.range.kind === 'Blockquote' && !previous.parent);
+}
+
+interface DedentExit {
+  readonly parent: SourceBlockScope;
+  readonly roots: readonly SourceBlockScope[];
+}
+
+/** Complete the explicit exit of a child from a list. The following
+ * actual sibling suffix shares the same physical column reduction,
+ * not a guessed visual hierarchy. Earlier siblings and unrelated
+ * roots stay untouched. Existing parser, scope, numbering and gap
+ * owners prove the resulting transaction. Null refuses an incomplete
+ * or folded suffix; ordinary local whitespace reductions are unchanged. */
+export function planDedentExitSuffix(state: EditorState, targets: readonly IndentationTarget[]):
+  { targets: readonly IndentationTarget[]; exits: readonly DedentExit[] } | null {
+  if (!targets.length) return { targets, exits: [] };
+  const scopes = sourceBlockScopes(state);
+  if (!scopes) return null;
+  const edits = new Map(targets.map(target => [target.line.from, target]));
+  const exits: DedentExit[] = [];
+  const carried = new Set<number>();
+  for (const target of targets) {
+    const from = target.line.from;
+    if (carried.has(from)) continue;
+    const scope = sourceScopeAt(state, from);
+    const parent = scope?.parent;
+    if (!scope || scope.range.from !== from || !parent ||
+        parent.range.kind !== 'ListItem' ||
+        !['Paragraph', 'ListItem', 'Blockquote'].includes(scope.range.kind) ||
+        edits.has(parent.range.from)) continue;
+    const parentLine = state.doc.lineAt(parent.range.from);
+    const context = resolveLineIndentContext(state, parentLine);
+    const item = context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
+    const column = item && listItemContentColumn(state, item);
+    const before = leadingIndentColumns(target.line.text);
+    const after = leadingIndentColumns(target.edit.insert);
+    const reduction = before - after;
+    if (column === null || reduction <= 0 || after >= column) continue;
+    const roots = scopes.filter(member => member.parent === parent &&
+      member.range.from >= from && member.range.kind !== 'BlankLine');
+    if (roots.length < 2) continue;
+    if (roots[0] !== scope || roots[roots.length - 1]!.range.to !== parent.range.to) return null;
+    let last = from - 1;
+    for (const root of roots) {
+      if (intersectsSemanticFold(state, root.range.from, root.range.to)) return null;
+      // Only already-owned sibling scopes and actual whitespace may
+      // lie inside this exit. Never infer a move for detached lazy prose.
+      for (let pos = last + 1; pos < root.range.from;) {
+        const line = state.doc.lineAt(pos);
+        if (line.text.trim()) return null;
+        pos = line.to + 1;
+      }
+      for (let pos = root.range.from; pos <= root.range.to;) {
+        const line = state.doc.lineAt(pos);
+        if (line.text.trim()) {
+          const prefix = /^[ \t]*/.exec(line.text)![0];
+          const next = leadingIndentColumns(prefix) - reduction;
+          if (next < 0 || isStructuralSeparatorAt(state, line.from)) return null;
+          const edit = { from: line.from, to: line.from + prefix.length, insert: ' '.repeat(next) };
+          const existing = edits.get(line.from);
+          if (existing && (existing.edit.to !== edit.to || existing.edit.insert !== edit.insert)) return null;
+          if (!existing) edits.set(line.from, indentationTarget(state, edit));
+          carried.add(line.from);
+        }
+        pos = line.to + 1;
+      }
+      last = root.range.to;
+    }
+    exits.push({ parent, roots });
+  }
+  return { targets: [...edits.values()].sort((a, b) => a.line.from - b.line.from), exits };
+}
+
+/** A successful exit is not merely a same-kind reparse. The old
+ * container must actually end before the moved suffix, and all moved
+ * siblings must become peers at its former parent. Internal children
+ * retain their exact scope via the existing whole-subtree proof. */
+export function preservesDedentExits(state: EditorState, next: EditorState, mapping: ChangeDesc,
+  exits: readonly DedentExit[]): boolean {
+  return exits.every(({ parent, roots }) => {
+    const mapStart = (scope: SourceBlockScope) =>
+      mappedIndentLine(next, mapping, state.doc.lineAt(scope.range.from)).from;
+    const first = mapStart(roots[0]!);
+    const from = mapStart(parent);
+    const retained = sourceScopeAt(next, from);
+    const destination = parent.parent ? mapStart(parent.parent) : null;
+    if (retained?.range.kind !== 'ListItem' || retained.range.from !== from ||
+        retained.range.to >= first || (retained.parent?.range.from ?? null) !== destination) return false;
+    return roots.every(root => {
+      const start = mapStart(root);
+      const actual = sourceScopeAt(next, start);
+      return actual?.range.kind === root.range.kind && actual.range.from === start &&
+        (actual.parent?.range.from ?? null) === destination;
+    }) && preservesIndentedSubtrees(state, next, mapping, roots);
+  });
 }
 
 /** Map the content end, not the line start: structural reconciliation
@@ -485,6 +581,9 @@ export function admitsNativeWhitespaceReduction(old: EditorState, proposed: Edit
     return indentationTarget(old, { from: line.from, to: line.from + prefix.length,
       insert: /^[ \t]*/.exec(proposed.doc.line(n).text)![0] });
   });
-  return targets.every(target => admitsTarget(target, checked, mapping, -1)) &&
+  const exit = planDedentExitSuffix(old, targets);
+  return !!exit && exit.targets.length === targets.length &&
+    preservesDedentExits(old, checked, mapping, exit.exits) &&
+    targets.every(target => admitsTarget(target, checked, mapping, -1)) &&
     preservesAffectedSource(old, checked, mapping, planned, targets, -1);
 }

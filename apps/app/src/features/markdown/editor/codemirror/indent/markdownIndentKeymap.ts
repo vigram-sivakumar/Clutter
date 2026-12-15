@@ -23,7 +23,7 @@ import { snapRootSelection } from '../table/tableRootSelectionSnap';
 import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
 import { admitsTarget, allowsDirectIndentation, allowsIndentationDestination, indentationTarget, mappedIndentLine, preservesAffectedSource, preservesIndentedSubtrees, selectionAfterIndentation,
-  type IndentationTarget } from './markdownIndentAdmission';
+  planDedentExitSuffix, preservesDedentExits, type IndentationTarget } from './markdownIndentAdmission';
 
 /** Markdown-aware Tab/Shift-Tab. Arithmetic stays source-local and uses
  * the canonical four-space unit and five-level ceiling. Both directions
@@ -336,6 +336,13 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
 function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transaction) => void,
   targets: readonly IndentationTarget[], direction: 1 | -1, subtrees: readonly SourceBlockScope[]) {
   if (!targets.length) return;
+  // Resolve the complete affected exit before numbering and existing
+  // structural normalization. A refused suffix cannot fall back to a
+  // partial paragraph edit. Selection still belongs to the original
+  // caret/range, not the automatically carried siblings.
+  const exit = direction === -1 ? planDedentExitSuffix(state, targets) : { targets, exits: [] };
+  if (!exit) return;
+  targets = exit.targets;
   const edits = targets.map(target => target.edit);
   const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
   const changeSet = state.changes(allChanges);
@@ -352,7 +359,8 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (semantic && (!selection || !preview ||
       !targets.every(target => admitsTarget(target, preview, finalChanges, direction)) ||
       !preservesAffectedSource(state, preview, finalChanges, changeSet, targets, direction) ||
-      !preservesIndentedSubtrees(state, preview, finalChanges, subtrees))) return;
+      !preservesIndentedSubtrees(state, preview, finalChanges, subtrees) ||
+      !preservesDedentExits(state, preview, finalChanges, exit.exits))) return;
   const tr = semantic
     ? state.update({ changes: finalChanges, selection: selection!,
       effects: setSemanticBlockMode.of(true), annotations: isolateHistory.of('full'),
@@ -377,7 +385,8 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   // never widen an explicit selected range.
   const allowQuoteCoalescence = !semantic &&
     state.selection.ranges.length === 1 && state.selection.main.empty;
-  if (!preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees, allowQuoteCoalescence)) return;
+  if (!preservesIndentedSubtrees(state, tr.state, tr.changes, subtrees, allowQuoteCoalescence) ||
+      !preservesDedentExits(state, tr.state, tr.changes, exit.exits)) return;
   if (semantic) {
     const mapped = selectionAfterIndentation(state, tr.state, tr.changes);
     if (!mapped || !mapped.eq(selection!) || !tr.newSelection.eq(mapped) ||
