@@ -6,7 +6,7 @@ import { blockIndexAt, isStructuralSeparatorAt, sourceBoundaryRoles } from './so
 import { deletesProtectedCompletionMetadata, deletesProtectedFenceBodyNewline, deletesProtectedHeadingNewline, preservesProtectedTextJoins } from './sourceLineBoundaries';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { externalSync } from '../externalMarkdownSync';
 import { admitsNativeWhitespaceReduction, leadingWhitespaceReductions } from '../indent/markdownIndentAdmission';
 import { recordNativeReduction } from '../indent/nativeReductionCommit';

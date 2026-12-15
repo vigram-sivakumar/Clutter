@@ -3,7 +3,7 @@ import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
 import { planTableCreation } from '../table-engine/tableCreateSource';
 import { readTable, TableEngineError } from '../table-engine/tableModel';
 import { validatedRootEdit } from '../table-engine/tableTransaction';
-import { bookmark, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { bookmark, tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';

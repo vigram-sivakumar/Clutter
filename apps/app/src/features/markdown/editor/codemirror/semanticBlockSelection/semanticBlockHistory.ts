@@ -4,7 +4,7 @@ import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { repairRootTextCaret } from './rootCaretAdmission';
 import { isSafeDeletionCaret } from './semanticDeletionLanding';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
 import { explicitRootCaretLanding, semanticSelectionTransition, semanticHistoryProof, semanticReplayIntent, type SemanticHistoryTransition } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';

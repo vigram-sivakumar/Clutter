@@ -2,7 +2,7 @@ import { ChangeSet, EditorState, Transaction, type Extension } from '@codemirror
 import { ensureSyntaxTree, foldedRanges, syntaxTree } from '@codemirror/language';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { blockDefinition, blockIndexAt, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { planEmbedBlockBoundaries } from '../embed/embedBlockBoundaries';
 import { externalSync } from '../externalMarkdownSync';
 import { planListProseExits, planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';

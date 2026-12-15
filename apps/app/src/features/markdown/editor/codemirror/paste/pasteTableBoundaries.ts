@@ -4,7 +4,7 @@ import { blankRunEnd, requiresStructuralSeparator, sourceBoundaryRoles, structur
 import { planStructuralGapEdit } from '../blockOwnership/structuralGapReconciliation';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { pasteContextAt } from './pasteContext';
 import { externalSync } from '../externalMarkdownSync';
 

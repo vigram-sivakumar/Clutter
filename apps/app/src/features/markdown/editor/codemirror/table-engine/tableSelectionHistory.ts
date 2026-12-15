@@ -1,42 +1,11 @@
 import { invertedEffects } from '@codemirror/commands';
-import { EditorState, StateEffect, Transaction } from '@codemirror/state';
+import { EditorState, Transaction } from '@codemirror/state';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
 import { semanticBlockMode, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { type TableInteraction } from './tableInteraction';
+import { bookmark, tableSelectionTransition, type SelectionBookmark, type SelectionTransition } from './tableSelectionIntent';
 import { externalSync } from '../externalMarkdownSync';
 
-export interface SelectionBookmark {
-  readonly tableFrom: number;
-  readonly interaction: TableInteraction;
-}
-export interface SelectionTransition {
-  /** Creation owner is persisted with the root history event, not inferred from the live caret. */
-  readonly creation?: 'table' | 'semantic';
-  readonly before: SelectionBookmark | null;
-  readonly after: SelectionBookmark | null;
-  /** Exact table source on each side, captured by the native history owner. */
-  readonly beforeSource?: string;
-  readonly afterSource?: string;
-}
-
-/** A bookmark is view intent, not a second document or undo stack.
- * Editing is restored as caret-free cell selection, never as a live editor.
- */
-export function bookmark(tableFrom: number, interaction: TableInteraction): SelectionBookmark | null {
-  if (interaction.kind === 'none') return null;
-  return { tableFrom, interaction: interaction.kind === 'editing' ? { kind: 'cell', cell: interaction.cell } : interaction };
-}
-export const tableSelectionTransition = StateEffect.define<SelectionTransition>({
-  map(value, changes) {
-    // Selection-only transaction composition must preserve the exact
-    // bookmark effect required by validatedRootEdit. A real document
-    // mapping still remaps both endpoints through the existing owner.
-    if (changes.empty) return value;
-    const map = (mark: SelectionBookmark | null) => mark && ({ ...mark, tableFrom: changes.mapPos(mark.tableFrom, -1) });
-    return { ...value, before: map(value.before), after: map(value.after) };
-  },
-});
 /** A coordinate alone cannot prove that a history bookmark still belongs
  * to the restored table. Use the same top-level table projection as the
  * engine; no persistent table ID or second history store. */

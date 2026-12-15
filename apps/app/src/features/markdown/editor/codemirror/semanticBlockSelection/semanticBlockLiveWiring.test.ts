@@ -36,7 +36,8 @@ import { embedInsertionSelection, selectInsertedEmbeds } from '../embed/embedSel
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { blockEntryReveal } from '../caretReveal';
-import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { selectNewMarkdownTable, tableSelectionHistory } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { captureEditorHistory, createEditorView, syncMarkdownIntoView } from '../createEditorView';
 import { ambiguousSyncRange, externalSync } from '../externalMarkdownSync';

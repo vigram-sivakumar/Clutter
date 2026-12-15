@@ -37,7 +37,8 @@ import { insertCellLineBreak, logicalCellText, mapCellEditingChanges, projectCel
 import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
 import type { TableCommand } from './tableCommands';
-import { bookmark, restoredSelectionTransition, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
+import { restoredSelectionTransition } from './tableSelectionHistory';
+import { bookmark, tableSelectionTransition, type SelectionBookmark } from './tableSelectionIntent';
 import { axisBounds, axisInteraction, axisSelectionSpan, arrowInteraction, clampInteraction, extendInteraction, focusCell, isValidCell, noInteraction, resizeRangeInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, writeGrid, type Grid } from './tableClipboard';

@@ -240,6 +240,24 @@ describe('document block ownership layering', () => {
     expect(deletion).not.toContain('requiresTerminalEditableLine');
   });
 
+  it('keeps table bookmark intent independent of history execution and semantic admission', () => {
+    const intent = code('../table-engine/tableSelectionIntent.ts');
+    const history = code('../table-engine/tableSelectionHistory.ts');
+    expect(intent).toContain('export const tableSelectionTransition = StateEffect.define<SelectionTransition>');
+    expect(intent).not.toMatch(/semanticBlockMode|tableSelectionHistory|invertedEffects|StateField|transactionFilter|\.dispatch\(/);
+    expect(history).toContain("from './tableSelectionIntent'");
+    expect(history).not.toContain('StateEffect.define<SelectionTransition>');
+    for (const path of ['./structuralNormalization.ts', './tableExitLineAdmission.ts',
+      './nativeTerminalLineAdmission.ts', '../paste/pasteTerminalLineAdmission.ts',
+      '../paste/pasteTableBoundaries.ts', '../semanticBlockSelection/semanticBlockHistory.ts']) {
+      const source = code(path);
+      expect(source).toContain('table-engine/tableSelectionIntent');
+      expect(source).not.toContain('table-engine/tableSelectionHistory');
+    }
+    expect(code('../indent/nativeReductionCommit.ts')).toContain('blockOwnership/structuralNormalization');
+    expect(code('../table/tableRootSelectionSnap.ts')).toContain('indent/nativeReductionCommit');
+  });
+
   it('keeps one boundary blank removal owner with root and nested proof paths', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     // Both physical root and independently owned child blank removals

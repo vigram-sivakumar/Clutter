@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorState, Transaction } from '@codemirror/state';
 import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { affectsTerminalOwner, planTerminalEditableLine } from './terminalEditableLine';
 import { isParsedRootBlockKind, requiresTerminalEditableLine } from './sourceBlockPartition';
 

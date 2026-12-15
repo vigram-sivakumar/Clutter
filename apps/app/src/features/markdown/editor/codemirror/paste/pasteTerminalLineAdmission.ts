@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state';
 import { affectsTerminalOwner, planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { externalSync } from '../externalMarkdownSync';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { pasteContextAt } from './pasteContext';
 
 /** Native Markdown, rich text and resolved asset paste converge here,

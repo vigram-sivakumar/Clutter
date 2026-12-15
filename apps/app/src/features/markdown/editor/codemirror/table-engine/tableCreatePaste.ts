@@ -4,7 +4,7 @@ import { EditorState, type Transaction } from '@codemirror/state';
 import { modelsEqual, readTable, serializeTable, TableEngineError, type ParseMarkdown, type TableModel } from './tableModel';
 import type { Grid } from './tableClipboard';
 import { clipboardLimits } from '@shared/helpers/clipboardLimits';
-import { bookmark, tableSelectionTransition } from './tableSelectionHistory';
+import { bookmark, tableSelectionTransition } from './tableSelectionIntent';
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { semanticBlocks, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
