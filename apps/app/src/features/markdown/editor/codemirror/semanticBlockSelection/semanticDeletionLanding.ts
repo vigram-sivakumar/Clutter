@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type ChangeSet, type EditorState } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
-import { blockIndexAt, isAtomicSourceBlockKind, openTerminalFenceFrom, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isAtomicSourceBlockKind, openTerminalFenceFrom, sourceBoundaryRoles, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
 import { safeTextPosition } from './semanticBlockMode';
 import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
@@ -15,7 +15,9 @@ export function isSafeDeletionCaret(state: EditorState, position: number): boole
   const openFence = openTerminalFenceFrom(state);
   if (openFence !== null && position >= openFence) return false;
   const unit = roles.raw[blockIndexAt(roles.raw, position)];
-  return !!unit && !isAtomicSourceBlockKind(unit.kind) && !roles.structural.has(unit);
+  if (!unit || isAtomicSourceBlockKind(unit.kind) || roles.structural.has(unit)) return false;
+  const scope = unit.kind === 'ListItem' ? sourceScopeAt(state, position) : null;
+  return !scope || !isAtomicSourceBlockKind(scope.range.kind);
 }
 
 /** Plan source and caret together, before the command's ordinary filtered

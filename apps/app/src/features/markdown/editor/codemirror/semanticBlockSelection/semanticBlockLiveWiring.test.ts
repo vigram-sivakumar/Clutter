@@ -4726,13 +4726,31 @@ describe('nested reserved separators through the existing root owners', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it.each(['Backspace', 'Delete'])('protects an unmerged nested separator from %s', key => {
+  it.each(['Backspace', 'Delete'])('joins a compatible nested quote and prose through %s', key => {
     const view = mount(doc);
     view.focus();
     const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
     view.dispatch({ selection: { anchor: caret } });
     expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\n    > QuoteText\n- Outside');
+    expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.main.head).toBe(caret);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\n    > QuoteText\n- Outside');
+  });
+
+  it.each(['Backspace', 'Delete'])('protects an incompatible nested separator from %s', key => {
+    const incompatible = '- Parent\n    > Quote\n\n    # Heading\n- Outside';
+    const view = mount(incompatible);
+    view.focus();
+    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
+    view.dispatch({ selection: { anchor: caret } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(incompatible);
     expect(view.state.selection.main.head).toBe(caret);
     expect(undoDepth(view.state)).toBe(0);
   });

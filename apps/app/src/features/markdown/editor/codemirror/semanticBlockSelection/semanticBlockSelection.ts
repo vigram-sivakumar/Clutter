@@ -198,9 +198,30 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
           if (extra) {
             const tr = planBoundaryBlankRemoval(current, extra, target, currentBlank ? direction : direction === 1 ? -1 : 1);
             if (tr) view.dispatch(tr);
+          } else {
+            const left = direction < 0 ? neighbour : own;
+            const right = direction < 0 ? own : neighbour;
+            const merge = planBoundaryMerge(current, left, right, direction);
+            if (merge) view.dispatch(merge);
           }
         }
         return true;
+      }
+    }
+    // Compact nested sibling boundaries use the same merge planner.
+    // Keep native marker editing when this is not a compatible pair.
+    const ownScope = sourceScopeAt(current, main.head);
+    const nextScope = sourceScopeAt(current, adjacentEdge);
+    if (ownScope?.parent && nextScope?.parent === ownScope.parent && ownScope !== nextScope) {
+      const left = direction < 0 ? nextScope.range : ownScope.range;
+      const right = direction < 0 ? ownScope.range : nextScope.range;
+      if (left.to === current.doc.line(adjacent + (direction > 0 ? -1 : 0)).to &&
+          right.from === current.doc.line(adjacent + (direction < 0 ? 1 : 0)).from) {
+        const merge = planBoundaryMerge(current, left, right, direction);
+        if (merge !== undefined) {
+          if (merge) view.dispatch(merge);
+          return true;
+        }
       }
     }
     const block = blocks?.find(unit =>
