@@ -52,33 +52,14 @@ export function semanticBlockSpan(
     headBlock, projection);
 }
 
-/** Logical hit positions before ancestor closure widens native ranges.
- * These are gesture intent, not a second selection or source tree. */
-export interface SemanticGesture {
-  readonly anchor: number;
-  readonly head: number;
-}
-
-export function selectionForGesture(state: EditorState, gesture: SemanticGesture,
-  projection: SelectionProjection = 'root'): EditorSelection | null {
-  const blocks = logicalSemanticBlocks(state, projection);
-  if (!blocks) return null;
-  const anchor = blockAt(state, blocks, gesture.anchor, projection);
-  const head = blockAt(state, blocks, gesture.head, projection);
-  // A saved hit is a canonical block start, not an arbitrary caret
-  // which may accidentally resolve to an enclosing block after editing.
-  if (anchor?.from !== gesture.anchor || head?.from !== gesture.head) return null;
-  return semanticBlockSpan(state, gesture.anchor, gesture.head, projection);
-}
-
-/** The same logical traversal for root and hierarchical selection.
- * Keep a proven original hit when whole-parent coverage masks it.
- * Without gesture evidence, use the native main range's actual roots
- * (e.g. a new selection produced by an explicit document command).
- */
+/** Traverse complete selected units, never descend into an already
+ * selected subtree. The native main range is the only anchor/head
+ * authority: when a child expands to its parent, the parent is now
+ * the selected unit. Up selects the previous actual sibling (or the
+ * parent when there is none); down passes the entire subtree.
+ * The root projection retains its existing flat traversal. */
 export function planSemanticNavigation(state: EditorState, direction: -1 | 1, extend: boolean,
-  projection: SelectionProjection = 'root', gesture?: SemanticGesture):
-  { readonly selection: EditorSelection; readonly gesture: SemanticGesture } | null {
+  projection: SelectionProjection = 'root'): EditorSelection | null {
   const blocks = logicalSemanticBlocks(state, projection);
   const selected = selectedSemanticBlocks(state, state.selection, projection);
   if (!blocks || !selected?.length) return null;
@@ -87,23 +68,30 @@ export function planSemanticNavigation(state: EditorState, direction: -1 | 1, ex
   const last = selected.find(block => block.to === main.to);
   if (!first || !last) return null;
   const forward = main.head >= main.anchor;
-  if (gesture && !selectionForGesture(state, gesture, projection)?.eq(state.selection)) return null;
-  const anchor = gesture?.anchor ?? (forward ? first.from : last.from);
-  const head = gesture?.head ?? (forward ? last.from : first.from);
-  const index = blocks.findIndex(block => block.from === head);
+  const anchor = forward ? first : last;
+  const head = forward ? last : first;
+  const index = blocks.indexOf(head);
   if (index < 0) return null;
-  for (let i = index + direction; i >= 0 && i < blocks.length; i += direction) {
-    const next = blocks[i]!;
-    const intent = { anchor: extend ? anchor : next.from, head: next.from };
-    const selection = selectionForGesture(state, intent, projection);
-    if (!selection) return null; // protected/unknown destination; never skip a failed proof
-    // Moving the head within an already-owned subtree may be invisible.
-    // Skip only an identical proven coverage during extension, not a
-    // genuine contraction/reversal or a bare parent-to-child step.
-    if (projection === 'hierarchical' && extend && selection.eq(state.selection)) continue;
-    return { selection, gesture: intent };
+  let next: SemanticBlockRange | undefined;
+  if (projection === 'root') {
+    next = blocks[index + direction];
+  } else if (direction > 0) {
+    next = blocks.slice(index + 1).find(block => block.from > head.to);
+  } else {
+    const scopes = sourceBlockScopes(state);
+    const scope = scopes?.[index];
+    if (!scopes || !scope || scope.range !== head) return null;
+    // Preorder includes the previous sibling's descendants. Resolve
+    // the actual sibling, not its final child, as the upward stop.
+    for (let i = index - 1; i >= 0; i--) {
+      const candidate = scopes[i]!;
+      if (candidate.parent === scope.parent || candidate === scope.parent) {
+        next = candidate.range;
+        break;
+      }
+    }
   }
-  return null;
+  return next ? semanticBlockSpan(state, extend ? anchor.from : next.from, next.from, projection) : null;
 }
 
 /** Validate every native range, including non-contiguous selection. */
@@ -139,8 +127,8 @@ export function contiguousMemberRuns<T>(units: readonly T[], includes: (unit: T)
  * subsumes selected descendants. The native ranges join only across
  * admitted physical gaps; no unselected own source is included.
  * Direction and main range use the existing endpoint convention.
- * Logical gesture anchor/head may need distinct intent when ancestor
- * expansion masks the original hit; native ranges alone cannot prove it.
+ * Once a parent subsumes a child, only the selected parent remains;
+ * there is no saved child anchor to restore on keyboard contraction.
  */
 export function selectionForBlocks(
   state: EditorState, members: readonly SemanticBlockRange[], head: SemanticBlockRange,

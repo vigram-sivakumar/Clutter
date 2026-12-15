@@ -9,12 +9,12 @@ import { revealedMediaSourceAtSelection, setImageUiState } from '../image/imageU
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, intersectsSemanticFold, planSemanticNavigation, type SemanticGesture } from './semanticBlockRanges';
+import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, intersectsSemanticFold, planSemanticNavigation } from './semanticBlockRanges';
 
-import { resolveSelectionLifecycle, setSemanticBlockMode, type SemanticModeIntent } from './semanticSelectionLifecycle';
+import { resolveSelectionLifecycle, setSemanticBlockMode } from './semanticSelectionLifecycle';
 export { setSemanticBlockMode } from './semanticSelectionLifecycle';
 
-export const semanticBlockMode = StateField.define<SemanticModeIntent>({
+export const semanticBlockMode = StateField.define<boolean>({
   create: () => false,
   update: resolveSelectionLifecycle,
   provide: field => EditorView.editorAttributes.from(field, active => ({
@@ -24,7 +24,7 @@ export const semanticBlockMode = StateField.define<SemanticModeIntent>({
 });
 
 export function inSemanticBlockMode(state: EditorState): boolean {
-  return !!state.field(semanticBlockMode, false) && selectedSemanticBlocks(state) !== null;
+  return state.field(semanticBlockMode, false) === true && selectedSemanticBlocks(state) !== null;
 }
 
 /** Selection and scrolling are independent. Pointer selection, marquee,
@@ -33,24 +33,20 @@ export function inSemanticBlockMode(state: EditorState): boolean {
 type SemanticSelectionScroll = 'preserve' | 'reveal';
 
 export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scroll: SemanticSelectionScroll = 'preserve', recordSelectionHistory = true,
-  effects: readonly StateEffect<unknown>[] = [], gesture?: SemanticGesture): boolean {
+  effects: readonly StateEffect<unknown>[] = []): boolean {
   if (!selection || view.state.field(semanticBlockMode, false) === undefined || view.composing) return false;
   // Let the existing table/token selection filters inspect the exact
   // proposed selection before publishing it. Never enter semantic
   // mode with a different selection than the requested block span.
   const tr = view.state.update({
     selection,
-    effects: [...effects, setSemanticBlockMode.of(gesture ?? true)],
+    effects: [...effects, setSemanticBlockMode.of(true)],
     userEvent: 'select.semanticBlock',
     annotations: recordSelectionHistory && !view.state.readOnly ? undefined : Transaction.addToHistory.of(false),
     // Standalone CM6 surfaces retain their native scroll owner.
     scrollIntoView: scroll === 'reveal' && !findVerticalScrollOwner(view.dom),
   });
   if (!tr.state.selection.eq(selection) || !inSemanticBlockMode(tr.state)) return false;
-  if (gesture) {
-    const intent = tr.state.field(semanticBlockMode);
-    if (typeof intent !== 'object' || intent.anchor !== gesture.anchor || intent.head !== gesture.head) return false;
-  }
   view.dispatch(tr);
   const admitted = inSemanticBlockMode(view.state) && view.state.selection.eq(selection);
   if (admitted && scroll === 'reveal') revealSemanticHead(view);
@@ -123,9 +119,7 @@ export function nextSemanticSelection(
   state: EditorState, direction: -1 | 1, extend: boolean,
 ): EditorSelection | null {
   if (!inSemanticBlockMode(state)) return null;
-  // Root remains the live projection until all commands migrate.
-  // The shared planner also resolves a proven hierarchical gesture.
-  return planSemanticNavigation(state, direction, extend)?.selection ?? null;
+  return planSemanticNavigation(state, direction, extend);
 }
 
 export function allSemanticSelection(state: EditorState): EditorSelection | null {

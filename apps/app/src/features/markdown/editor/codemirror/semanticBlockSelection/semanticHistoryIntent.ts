@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
-import { selectedSemanticBlocks, selectionForGesture, type SelectionProjection, type SemanticGesture } from './semanticBlockRanges';
+import { selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
 import { sourceAncestorMarkers, type SourceAncestorMarker } from '../blockOwnership/sourceBlockPartition';
 
 export interface SemanticHistoryMember {
@@ -19,10 +19,6 @@ export interface SemanticHistoryTransition {
    * effects may assert ranges but cannot supply replay authority. */
   readonly beforeProof?: readonly SemanticHistoryMember[];
   readonly afterProof?: readonly SemanticHistoryMember[];
-  /** The existing native history effect carries only proven logical
-   * gesture endpoints in the corresponding source revision. */
-  readonly beforeGesture?: SemanticGesture;
-  readonly afterGesture?: SemanticGesture;
   /** Validated final caret of an explicit root command, in the
    * corresponding revision. CM6 derives the opposite history selection
    * by mapping the original range(s), which need not collapse to this
@@ -95,7 +91,7 @@ export type SemanticReplayIntent =
   | { readonly kind: 'unrecorded' }
   | { readonly kind: 'native'; readonly rootCaret?: number }
   | { readonly kind: 'invalid' }
-  | { readonly kind: 'semantic'; readonly selection: EditorSelection; readonly gesture?: SemanticGesture };
+  | { readonly kind: 'semantic'; readonly selection: EditorSelection };
 
 export function semanticReplayIntent(tr: Transaction,
   projection: SelectionProjection = 'root'): SemanticReplayIntent {
@@ -104,15 +100,13 @@ export function semanticReplayIntent(tr: Transaction,
   if (records.length !== 1) return { kind: 'invalid' };
   const record = records[0]!;
   if (!record.is(semanticSelectionTransition)) return { kind: 'invalid' };
-  const { after, afterProof, afterInvalidated, afterRootCaret, afterGesture } = record.value;
+  const { after, afterProof, afterInvalidated, afterRootCaret } = record.value;
   if (afterInvalidated) return { kind: 'invalid' };
-  if (!after) return afterProof === undefined && afterGesture === undefined
+  if (!after) return afterProof === undefined
     ? afterRootCaret === undefined ? { kind: 'native' } : { kind: 'native', rootCaret: afterRootCaret }
     : { kind: 'invalid' };
-  if (!matchesSemanticHistoryProof(tr.state, after, afterProof, projection) ||
-      (afterGesture && (projection !== 'hierarchical' ||
-        !selectionForGesture(tr.state, afterGesture, projection)?.eq(after)))) return { kind: 'invalid' };
-  return { kind: 'semantic', selection: after, ...(afterGesture ? { gesture: afterGesture } : {}) };
+  return matchesSemanticHistoryProof(tr.state, after, afterProof, projection)
+    ? { kind: 'semantic', selection: after } : { kind: 'invalid' };
 }
 
 /** Native replay already carries a selection. If it is exactly the proven
