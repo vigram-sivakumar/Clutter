@@ -416,3 +416,7 @@ The owner-provided quotation log confirmed only the corrected quotation test (be
 ### Parent marker-line readback — 15 December 2026
 
 Owner report at requested 31493cb1: 5 failed, 121 filtered, 3.73s. Four produced exact source/caret and parsed sibling ownership, failing only new raw child-container slice assertion (residual indent); undo/redo not yet reached. Ordered width growth still refused. Reconcile test with actual child marker and unchanged physical line; narrow proof to allow list container start movement solely within unchanged indentation, with exact mapped item markers/endpoints and syntax shape. Source hypothesis pending execution; no new policy or relaxed source/history assertions.
+
+### Parent marker-line verification passed — 15 December 2026
+
+Owner macOS terminal log confirms fast-forward 31493cb1c..dffe9e284 and targeted parent marker-line run: **5/5 passed**, 121 intentionally filtered (126), one file, 3.80s total, 653ms tests. Verified actual parent/child ownership, unchanged physical indentation and ordered 9->10 growth with sequential tail, original checked completion retained and fresh unchecked sibling, exact caret and history. Local full SHA/clean status not independently printed. All previous parent diagnostics resolved; two unfiltered affected continuation/Enter suites next. No production changes in this evidence checkpoint; final acceptance outstanding.
