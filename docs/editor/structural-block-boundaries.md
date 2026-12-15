@@ -428,3 +428,7 @@ Owner reports the two requested unfiltered continuation and Enter suites at a85d
 ### Full visible heading selection — 15 December 2026
 
 Owner approves ATX full-title replacement retaining the now-empty heading and blank above, and Setext full-title replacement removing the orphaned underline with two editable writing lines and caret on the second. Binding structure contract updated. Existing heading continuation adapter extended within root single-line title scope; exact filtered source/caret, paired delimiter, fold and history constraints retained. Four mounted differential rows added, unexecuted. No new parser or history owner; final acceptance pending.
+
+### Full visible heading selection verification passed — 15 December 2026
+
+Owner terminal summary for requested 4776b185: **4/4 passed**, 126 intentionally filtered (130), one file, 3.39s total (377ms tests). ATX and Setext complete title replacements pass exact source/caret and undo/redo in both selection directions and key variants. Local SHA/clean status not independently printed. Targeted decision closed; final full candidate gate remains outstanding. Documentation only.
