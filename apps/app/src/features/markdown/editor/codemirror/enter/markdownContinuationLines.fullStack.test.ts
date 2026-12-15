@@ -232,9 +232,14 @@ describe('selected visible marker-line text continuation (UX 16 and 21)', () => 
 
   it.each([
     ['bullet', '- A|bcD', '- A\n- |D'],
+    ['ordered', '3. A|bcD\n4. Next', '3. A\n4. |D\n5. Next'],
+    ['unchecked task', '- [ ] A|bcD', '- [ ] A\n- [ ] |D'],
     ['checked task', '- [x] A|bcD ' + date, '- [x] A ' + date + '\n- [ ] |D'],
     ['ordered checked task', '3. [x] A|bcD ' + date + '\n4. Next',
       '3. [x] A ' + date + '\n4. [ ] |D\n5. Next'],
+    ['content start', '- |bcD', '- \n- |D'],
+    ['content end', '- A|bc', '- A\n- |'],
+    ['all visible checked text', '- [x] |bc ' + date, '- [x] ' + date + '\n- [ ] |'],
   ])('replaces selected visible text on %s and retains marker and completion ownership', (_kind, before, after) => {
     for (const shift of [false, true]) {
       for (const reverse of [false, true]) {

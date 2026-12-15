@@ -6,7 +6,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand, type Transaction } from '@codemirror/state';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, separatorRangeAfter, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
-import { isRiskyRenumberRewrite, nestedContentSurvivesGrowth, nextOrderedMarker, renumberSequentialTail, type RenumberEdit } from '../list/orderedListRenumbering';
+import { isRiskyRenumberRewrite, nextOrderedMarker, type RenumberEdit } from '../list/orderedListRenumbering';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { isolateHistory } from '@codemirror/commands';
@@ -15,6 +15,42 @@ import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHist
 const continueMarkup = insertNewlineContinueMarkupCommand({
   nonTightLists: false,
 });
+
+/** Selected marker-line text shares the existing collapsed split owners.
+ * Bound the range to the actual marker line and complete owner. Each
+ * caller retains its own marker and completion-token admission checks;
+ * never split folded or ambiguously owned descendant source. */
+function selectedMarkerTextFits(state: EditorState, owner: SyntaxNode, contentStart: number): boolean {
+  const { from, to } = state.selection.main;
+  const line = state.doc.lineAt(contentStart);
+  return from >= contentStart && to <= line.to && to <= owner.to &&
+    owner.to <= line.to && !intersectsSemanticFold(state, line.from, line.to);
+}
+
+/** Prove a selected split against the actual filtered root transaction:
+ * the original and inserted markers are adjacent siblings in the same
+ * list, with exact source and a single admitted caret. No second
+ * selection, numbering, or history owner. */
+function provesSelectedMarkerSplit(tr: Transaction, changes: readonly RenumberEdit[],
+  selection: EditorSelection, original: SyntaxNode, freshFrom: number, freshText: string): boolean {
+  const old = tr.startState;
+  if (!tr.newDoc.eq(old.changes(changes).apply(old.doc)) || !tr.newSelection.eq(selection)) return false;
+  const tree = ensureSyntaxTree(tr.state, tr.newDoc.length, 100);
+  if (!tree) return false;
+  const markerAt = (at: number) => {
+    let item: SyntaxNode | null = tree.resolveInner(at, 1);
+    while (item && item.name !== 'ListItem') item = item.parent;
+    const mark = item && listItemMarker(item);
+    return mark?.from === at ? mark : null;
+  };
+  const retained = markerAt(original.from), fresh = markerAt(freshFrom);
+  const sibling = retained?.parent?.nextSibling;
+  return !!retained && !!fresh && retained.name === original.name &&
+    tr.state.sliceDoc(retained.from, retained.to) === old.sliceDoc(original.from, original.to) &&
+    fresh.name === original.name && tr.state.sliceDoc(fresh.from, fresh.to) === freshText &&
+    sibling?.name === 'ListItem' && sibling.from === fresh.parent?.from &&
+    sibling.to === fresh.parent?.to;
+}
 
 /** Continue the first visible marker of a parsed same-line chain,
  * rather than the innermost invisible level. Keep the original bytes
@@ -149,8 +185,9 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
  * never sees this as a membership change and is not, and should not
  * become, involved in producing this result.
  *
- * Guard, all required to fire:
- * 1. Single collapsed cursor (mirrors every sibling command's own guard).
+ * Collapsed content-start guard (selected visible text uses the same
+ * split and numbering plan with the additional exact sibling proof):
+ * 1. Single collapsed cursor.
  * 2. Cursor's nearest `ListItem` ancestor exists, and its `firstChild` is a
  *    `ListMark` matching `classifyMarkerText` (bullet or ordered; task
  *    items are separately excluded — this only inspects a `ListItem`'s own
@@ -173,18 +210,18 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
  * `changes` array/single dispatch, matching the one-atomic-transaction
  * guarantee every other list-editing fix in this codebase already
  * provides. Every other case (before the marker, mid-marker, mid-word,
- * end-of-line, empty item, non-list constructs) returns `false` and
- * reaches `continueMarkup` exactly as before.
+ * end-of-line, empty item, non-list constructs) retains the existing
+ * collapsed command routing. A single visible text selection replaces
+ * only its selected bytes, using the same marker plan and native history.
  */
 export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
-  if (selection.ranges.length !== 1 || !selection.main.empty) {
-    return false;
-  }
-
-  const pos = selection.main.head;
+  if (state.readOnly || selection.ranges.length !== 1) return false;
+  const selected = !selection.main.empty;
+  const pos = selection.main.from;
+  const end = selection.main.to;
   let listItem: SyntaxNode | null = null;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, selected ? 1 : -1); node; node = node.parent) {
     if (node.name === 'ListItem') {
       listItem = node;
       break;
@@ -218,7 +255,14 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
     return false;
   }
 
-  if (pos !== separatorTo) {
+  if (selected) {
+    // Task text is handled by the existing task split below, not by
+    // treating the outer list marker as the visible task boundary.
+    if (nextSibling?.name !== 'Paragraph' || state.doc.lineAt(marker.from).from !== line.from ||
+        pos < separatorTo || end > line.to || end > nextSibling.to || firstSameLineListMark(state, pos)) return false;
+    if (!selectedMarkerTextFits(state, listItem, separatorTo) ||
+        nextSibling.getChildren('TaskCompletionMetadata').length) return true;
+  } else if (pos !== separatorTo) {
     return false;
   }
 
@@ -230,46 +274,21 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
 
   const indent = state.sliceDoc(line.from, marker.from);
 
-  let insertMarkerText = markerText;
-  let tailShiftEdits: RenumberEdit[] = [];
-
-  if (markerKind === 'ordered') {
-    const digitMatch = /^(\d+)([.)])$/.exec(markerText);
-    if (digitMatch) {
-      const digits = digitMatch[1]!;
-      const delimiter = digitMatch[2]!;
-      const newDigits = String(Number(digits) + 1);
-      const digitFrom = marker.from;
-      const digitTo = marker.from + digits.length;
-      const widthDelta = newDigits.length - digits.length;
-      const oldContentColumn = countColumn(state.sliceDoc(line.from, pos), MARKDOWN_INDENT_COLUMNS);
-      // `nestedContentSurvivesGrowth` proves growth safe for this specific
-      // item's own content shape and actual indentation margin, regardless
-      // of what `isRiskyRenumberRewrite`'s own coarser, width-only
-      // heuristic would say — see that function's own doc comment. A
-      // genuine nested block *without* enough margin still falls through
-      // to the existing, unmodified `isRiskyRenumberRewrite` gate below.
-      const growthSafe =
-        nestedContentSurvivesGrowth(state, listItem, oldContentColumn, widthDelta) ||
-        !isRiskyRenumberRewrite(state, digitFrom, digitTo, newDigits.length);
-      if (growthSafe) {
-        insertMarkerText = newDigits + delimiter;
-        tailShiftEdits = renumberSequentialTail(state, listItem, 1);
-      }
-    }
-  }
-
+  const { insertMarkerText, tailShiftEdits } = nextOrderedMarker(
+    state, listItem, markerText, marker.from, separatorTo);
   const insert = state.lineBreak + indent + insertMarkerText + gap;
-  const changes = [{ from: pos, to: pos, insert }, ...tailShiftEdits].sort((a, b) => a.from - b.from);
-
-  dispatch(
-    state.update({
-      changes,
-      selection: EditorSelection.cursor(pos + insert.length),
-      scrollIntoView: true,
-      userEvent: 'input',
-    })
-  );
+  const changes = [{ from: pos, to: end, insert }, ...tailShiftEdits].sort((a, b) => a.from - b.from);
+  const landing = EditorSelection.single(pos + insert.length);
+  const tr = state.update({
+    changes,
+    selection: landing,
+    scrollIntoView: true,
+    userEvent: 'input',
+    ...(selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
+  });
+  if (selected && !provesSelectedMarkerSplit(tr, changes, landing, marker,
+      pos + state.lineBreak.length + indent.length, insertMarkerText)) return true;
+  dispatch(tr);
   return true;
 };
 
@@ -277,20 +296,20 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
  * at content-start. The same task split owns a checked marker-line's
  * trailing parsed completion token: move its syntax to the original
  * checked task, never to the new unchecked sibling (UX16). Reuse the
- * existing marker/numbering plan; ordinary tasks elsewhere remain on
- * the native continuation path. Empty tasks without visible content
- * retain their existing exit behavior; ambiguous metadata shapes are
+ * existing marker/numbering plan for both caret and single-line text
+ * replacement; other collapsed ordinary tasks remain native. Empty
+ * tasks without visible content retain their existing exit behavior;
+ * ambiguous metadata shapes are
  * not silently reassigned. The complete split is one root transaction.
  */
 export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
-  if (state.readOnly || selection.ranges.length !== 1 || !selection.main.empty) {
-    return false;
-  }
-
-  const pos = selection.main.head;
+  if (state.readOnly || selection.ranges.length !== 1) return false;
+  const selected = !selection.main.empty;
+  const pos = selection.main.from;
+  const end = selection.main.to;
   let listItem: SyntaxNode | null = null;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, selected ? 1 : -1); node; node = node.parent) {
     if (node.name === 'ListItem') {
       listItem = node;
       break;
@@ -309,10 +328,15 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
   const insideCheckbox = pos > taskMarker.from && pos <= taskMarker.to;
   const line = state.doc.lineAt(taskMarker.from);
   const atStart = insideCheckbox || pos === contentStart;
+  const parsedMetadata = taskMarker.parent?.getChildren('TaskCompletionMetadata') ?? [];
   const metadata = isTaskMarkerChecked(state.sliceDoc(taskMarker.from, taskMarker.to))
-    ? taskMarker.parent?.getChildren('TaskCompletionMetadata') ?? [] : [];
+    ? parsedMetadata : [];
   const ownsSplit = metadata.length > 0 && pos >= contentStart && pos <= line.to;
-  if (!atStart && !ownsSplit) return false;
+  if (selected) {
+    if (pos < contentStart || end > line.to || end > (taskMarker.parent?.to ?? line.to)) return false;
+    if (!selectedMarkerTextFits(state, listItem, contentStart) ||
+        parsedMetadata.length !== metadata.length) return true;
+  } else if (!atStart && !ownsSplit) return false;
 
   let splitAt = atStart ? contentStart : pos;
   let completion = '';
@@ -329,7 +353,7 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
     suffixFrom = token.from - separator.length;
     // Completion-only tasks and missing separators are not proven
     // visible-content splits. Do not turn their date into a new task.
-    if (suffixFrom <= contentStart || !separator) return true;
+    if (suffixFrom <= contentStart || !separator || (selected && end > suffixFrom)) return true;
     splitAt = Math.min(splitAt, suffixFrom);
     completion = state.sliceDoc(splitAt === contentStart ? token.from : suffixFrom, line.to);
   }
@@ -350,7 +374,7 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
       : { insertMarkerText: markerText, tailShiftEdits: [] as RenumberEdit[] };
 
   const insert = completion + state.lineBreak + indent + insertMarkerText + markerSeparator + '[ ] ';
-  const changes = [{ from: splitAt, to: completion && splitAt === suffixFrom ? line.to : splitAt, insert },
+  const changes = [{ from: splitAt, to: completion && splitAt === suffixFrom ? line.to : selected ? end : splitAt, insert },
     ...(completion && splitAt < suffixFrom ? [{ from: suffixFrom, to: line.to, insert: '' }] : []),
     ...tailShiftEdits].sort((a, b) => a.from - b.from);
   const caret = splitAt + insert.length;
@@ -363,9 +387,11 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
     // A metadata-preserving split can place the new caret beyond the
     // native mapping of the original visible content edge. Existing
     // root history captures the validated landing for replay.
-    ...(completion ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
+    ...(completion || selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
   });
-  if (completion) {
+  const freshFrom = caret - (insertMarkerText.length + markerSeparator.length + '[ ] '.length);
+  if (selected && !provesSelectedMarkerSplit(tr, changes, selectionAfter, marker, freshFrom, insertMarkerText)) return true;
+  if (completion || selected) {
     // Confirm the actual filtered transaction, not only the provisional
     // string. The retained marker owns the one original token, and the
     // new sibling has a real unchecked marker with no completion token.
@@ -379,13 +405,13 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
       return item && taskMarkerOfListItem(item, tr.state);
     };
     const retained = taskAt(marker.from);
-    const fresh = taskAt(caret - (insertMarkerText.length + markerSeparator.length + '[ ] '.length));
+    const fresh = taskAt(freshFrom);
     const dates = retained?.parent?.getChildren('TaskCompletionMetadata') ?? [];
     if (!retained || !fresh || retained.from !== taskMarker.from ||
         tr.state.sliceDoc(retained.from, retained.to) !== state.sliceDoc(taskMarker.from, taskMarker.to) ||
         tr.state.sliceDoc(fresh.from, fresh.to) !== '[ ]' || fresh.parent?.getChildren('TaskCompletionMetadata').length ||
-        dates.length !== 1 || tr.state.sliceDoc(dates[0]!.from, dates[0]!.to) !==
-          state.sliceDoc(metadata[0]!.from, metadata[0]!.to)) return true;
+        dates.length !== metadata.length || (completion && tr.state.sliceDoc(dates[0]!.from, dates[0]!.to) !==
+          state.sliceDoc(metadata[0]!.from, metadata[0]!.to))) return true;
   }
   dispatch(tr);
   return true;
