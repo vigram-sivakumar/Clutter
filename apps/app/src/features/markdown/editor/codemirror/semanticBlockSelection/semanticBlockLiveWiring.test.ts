@@ -3745,9 +3745,11 @@ describe('incoming structural normalization with semantic selection', () => {
   });
 
   // Actual list-exit repair, not legitimate lazy quote continuation.
-  // The first test above establishes the same repair independently.
-  const source = 'Keep\n\n- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C\n\nTail';
-  const normalized = 'Keep\n\n- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C\n\nTail';
+  // Keep the independent tail a compact ATX heading: an intervening
+  // blank before root prose changes its reserved role after list exit,
+  // which the list-exit proof conservatively refuses.
+  const source = 'Keep\n\n- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C\n# Tail';
+  const normalized = 'Keep\n\n- Smaller\n- Larger\n    Keep A\n\nOutside\n    Keep B\n    Keep C\n# Tail';
   const applyRepair = (view: EditorView) => view.dispatch({
     changes: planStructuralNormalization(view.state, null),
     userEvent: 'input.normalize.structure',
@@ -3755,13 +3757,13 @@ describe('incoming structural normalization with semantic selection', () => {
 
   it('keeps reverse disjoint members and restores their exact intent through native history', () => {
     const view = mount(source);
-    const tail = source.indexOf('Tail');
-    const before = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail, tail + 4)], 0);
+    const tail = source.indexOf('# Tail');
+    const before = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail, tail + '# Tail'.length)], 0);
     expect(applySemanticSelection(view, before)).toBe(true);
-    expect(planStructuralNormalization(view.state, null).empty).toBe(false);
+    expect(planStructuralNormalization(view.state, null).apply(view.state.doc).toString()).toBe(normalized);
     applyRepair(view);
     expect(view.state.doc.toString()).toBe(normalized);
-    const after = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail + 1, tail + 5)], 0);
+    const after = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail + 1, tail + 1 + '# Tail'.length)], 0);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.selection.eq(after)).toBe(true);
     expect(undoDepth(view.state)).toBe(1);
@@ -3793,8 +3795,10 @@ describe('incoming structural normalization with semantic selection', () => {
     const view = mount(source);
     const at = source.indexOf('- Larger');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to)))
+      .toEqual(['- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C']);
     const before = view.state.selection;
-    expect(planStructuralNormalization(view.state, null).empty).toBe(false);
+    expect(planStructuralNormalization(view.state, null).apply(view.state.doc).toString()).toBe(normalized);
     applyRepair(view);
     expect(view.state.doc.toString()).toBe(source);
     expect(inSemanticBlockMode(view.state)).toBe(true);
@@ -3820,7 +3824,7 @@ describe('incoming structural normalization with semantic selection', () => {
     const to = source.indexOf('Outside') + 'Outside'.length;
     view.dispatch({ effects: foldEffect.of({ from, to }) });
     expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
-    expect(planStructuralNormalization(view.state, null).empty).toBe(false);
+    expect(planStructuralNormalization(view.state, null).apply(view.state.doc).toString()).toBe(normalized);
     applyRepair(view);
     expect(view.state.doc.toString()).toBe(source);
     expect(undoDepth(view.state)).toBe(0);
