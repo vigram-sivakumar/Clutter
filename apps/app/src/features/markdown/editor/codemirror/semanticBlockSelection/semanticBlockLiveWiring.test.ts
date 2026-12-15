@@ -4755,6 +4755,22 @@ describe('native range endpoint admission and keyboard provenance', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it.each(['ArrowLeft', 'ArrowRight', 'Enter'])('consumes Shift+%s without changing whole-block selection, source or history', key => {
+    const view = mount('One\n\nTwo\n\nThree');
+    view.focus();
+    const selection = semanticBlockSpan(view.state, 0, 5)!;
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const before = view.state;
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key, shiftKey: true, bubbles: true, cancelable: true,
+    }), 'editor')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(before.selection)).toBe(true);
+    expect(view.state.doc.eq(before.doc)).toBe(true);
+    expect(undoDepth(view.state)).toBe(undoDepth(before));
+    expect(redoDepth(view.state)).toBe(redoDepth(before));
+  });
+
   it('does not infer keyboard intent from an ordinary programmatic select transaction', () => {
     const view = mount(doc);
     view.dispatch({ selection: { anchor: 1, head: from + 3 }, userEvent: 'select', scrollIntoView: true });

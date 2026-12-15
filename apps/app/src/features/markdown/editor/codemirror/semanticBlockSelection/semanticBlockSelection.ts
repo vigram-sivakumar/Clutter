@@ -287,6 +287,12 @@ const selectionBindings: readonly KeyBinding[] = [
   { key: 'ArrowDown', run: move(1, false) },
   { key: 'Shift-ArrowUp', run: move(-1, true) },
   { key: 'Shift-ArrowDown', run: move(1, true) },
+  // Whole-block selection has no horizontal extension or hard-break
+  // action. Consume these only while the root owns semantic input;
+  // ordinary text and the independent cell/grid handlers stay native.
+  { key: 'Shift-ArrowLeft', run: whenActive(() => true) },
+  { key: 'Shift-ArrowRight', run: whenActive(() => true) },
+  { key: 'Shift-Enter', run: whenActive(() => true) },
   { key: 'Shift-ArrowLeft', run: nativeExtend(selectCharLeft) },
   { key: 'Shift-ArrowRight', run: nativeExtend(selectCharRight) },
   { key: 'Shift-ArrowUp', run: nativeExtend(selectLineUp) },
@@ -296,8 +302,6 @@ const selectionBindings: readonly KeyBinding[] = [
 
 const mutationBindings: readonly KeyBinding[] = [
   { key: 'Enter', run: whenActive(view => enterText(view)) },
-  { key: 'Shift-Enter', run: whenActive(view =>
-    selectedSemanticBlocks(view.state)?.every(unit => unit.kind === 'Embed' || unit.kind === 'Image') ?? false) },
   { key: 'Backspace', run: deleteAtBlockBoundary(-1) },
   { key: 'Delete', run: deleteAtBlockBoundary(1) },
   { key: 'Mod-d', run: whenActive(view => runSemanticBlockOperation(view, 'duplicate')) },

@@ -505,6 +505,39 @@ describe('shared in-place mutation proof across actual source ownership', () => 
       { from: state.doc.line(3).to, insert: ' edited' }), 'hierarchical')).toBeNull();
   });
 
+  it('requires the actual child target even when a parent snapshot contains the same changed bytes', () => {
+    const doc = '- Parent\n    - Child\n    - Sibling\n- Outside';
+    const state = selectedChild(doc);
+    const child = state.doc.line(2);
+    const from = child.to - 'Child'.length;
+    const edit = { from, to: child.to, insert: 'Other' };
+    // Both snapshots can describe the resulting bytes and unchanged
+    // topology. Only the actual independent child owns this change.
+    const wrong = proposal(state, 1, edit, 'preserve-other-selection');
+    expect(selectionAfterOwnedBlockMutation(wrong, 'hierarchical')).toBeNull();
+    const actual = proposal(state, 2, edit);
+    const selected = selectionAfterOwnedBlockMutation(actual, 'hierarchical');
+    expect(selected).not.toBeNull();
+    expect(selectedSemanticBlocks(actual.state, selected!, 'hierarchical')?.map(unit =>
+      actual.state.sliceDoc(unit.from, unit.to))).toEqual(['    - Other']);
+    const insertion = proposal(state, 1, { from: child.to, insert: ' edited' }, 'preserve-other-selection');
+    expect(selectionAfterOwnedBlockMutation(insertion, 'hierarchical')).toBeNull();
+    // An edit starting in the parent cannot claim a complete child,
+    // even if it restores the same child source in the replacement.
+    const crossing = proposal(state, 1, { from: state.doc.line(1).to - 6, to: child.to,
+      insert: 'Former\n    - Child' }, 'preserve-other-selection');
+    expect(selectionAfterOwnedBlockMutation(crossing, 'hierarchical')).toBeNull();
+  });
+
+  it('admits an explicitly targeted child mutation while its selected ancestor retains complete coverage', () => {
+    const state = selectedChild('- Parent\n    - Child\n    - Sibling\n- Outside', 1);
+    const tr = proposal(state, 2, { from: state.doc.line(2).to, insert: ' edited' }, 'preserve-other-selection');
+    const selected = selectionAfterOwnedBlockMutation(tr, 'hierarchical');
+    expect(selected).not.toBeNull();
+    expect(selectedSemanticBlocks(tr.state, selected!, 'hierarchical')?.map(unit =>
+      tr.state.sliceDoc(unit.from, unit.to))).toEqual(['- Parent\n    - Child edited\n    - Sibling']);
+  });
+
   it('refuses new descendants, reparenting, out-of-target bytes and overlapping target intents', () => {
     const state = selectedChild('- Parent\n    - Child\n    - Sibling\n- Outside');
     const line = state.doc.line(2);

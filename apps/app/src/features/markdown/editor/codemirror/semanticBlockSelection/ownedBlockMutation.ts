@@ -1,6 +1,6 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { Annotation, EditorSelection, type ChangeSet, type EditorState, type Transaction } from '@codemirror/state';
-import { nestedStructuralSeparators, sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { nestedStructuralSeparators, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { atomicBlockOwnsSource, intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from './semanticBlockRanges';
 
@@ -91,15 +91,26 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction,
   }
   let outside = false;
   changes.iterChangedRanges((from, to) => {
-    if (!intents.some(intent => from >= intent.before.from && to <= intent.before.to)) outside = true;
+    if (!intents.some(intent => from >= intent.before.from && to <= intent.before.to)) {
+      outside = true;
+      return;
+    }
+    if (projection !== 'hierarchical') return;
+    // A parent's complete source snapshot includes independent child
+    // bytes. It is not provenance for an edit in that child. Resolve the
+    // actual owner of the change, including zero-width insertion, and
+    // forbid a range that crosses another independent scope's start.
+    const owner = sourceScopeAt(old, from)?.range;
+    const target = owner && targets.get(owner);
+    if (!owner || !target || from < target.intent.before.from || to > target.intent.before.to ||
+        targetUnits.some(unit => unit.from > from && unit.from < to && unit.to <= owner.to)) outside = true;
   });
   if (outside) return null;
   const mapped = new Map<SemanticBlockRange, SemanticBlockRange>();
   // An edited child changes its ancestor's bytes without replacing
-  // that ancestor. A parent-targeted model edit (e.g. a task marker)
-  // can likewise change a descendant. The exact edit is already
-  // bounded by its validated intent above. Prove the mapped extent
-  // and kind of every related scope; preserve every untouched byte.
+  // that ancestor. Only an actual target or its containing ancestors
+  // may change source. Other scopes, including descendants of a
+  // parent-targeted edit, must retain exact bytes and mapped extent.
   // This does not authorize a new child, reparenting or gap change.
   const proveMember = (before: SemanticBlockRange, after: SemanticBlockRange): boolean => {
     const mutation = targets.get(before);
@@ -111,9 +122,7 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction,
         after.to === changes.mapPos(before.to, 1);
     }
     const affected = projection === 'hierarchical' && changes.touchesRange(before.from, before.to) &&
-      [...targets.keys()].some(unit =>
-        (before.from <= unit.from && before.to >= unit.to) ||
-        (unit.from <= before.from && unit.to >= before.to));
+      [...targets.keys()].some(unit => before.from <= unit.from && before.to >= unit.to);
     return affected
       ? after.from === changes.mapPos(before.from, -1) && after.to === changes.mapPos(before.to, 1)
       : after.from === changes.mapPos(before.from, 1) &&
