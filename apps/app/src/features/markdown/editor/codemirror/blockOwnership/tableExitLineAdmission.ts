@@ -1,4 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
+import { isAtxHeadingNode, isSetextHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorState, type ChangeSet, type Text } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { planNewlyReservedCodeWritingLine, planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
@@ -49,6 +51,35 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
       tr.isUserEvent('delete.table') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return tr;
 
+  // Native single-newline deletion is not a compatible marked-block
+  // join. Protect a parsed Setext pair (including multiline title
+  // content) and ATX closing delimiters even if the boundary command
+  // delegated to the native keymap. Explicit proved boundary merges,
+  // nonempty selections and direct marker editing retain their owners.
+  if ((tr.isUserEvent('delete.forward') || tr.isUserEvent('delete.backward')) &&
+      old.selection.ranges.length === 1 && old.selection.main.empty &&
+      old.doc.lines === tr.newDoc.lines + 1) {
+    let count = 0, edge = -1;
+    tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+      count++;
+      if (to === from + 1 && !inserted.length && old.sliceDoc(from, to) === '\n') edge = from;
+    });
+    if (count === 1 && edge >= 0) {
+      const left = old.doc.lineAt(edge), right = old.doc.lineAt(edge + 1);
+      const tree = ensureSyntaxTree(old, right.to, 100);
+      const headingAt = (line: typeof left) => {
+        const start = line.from + line.text.length - line.text.trimStart().length;
+        for (let node: SyntaxNode | null = tree?.resolveInner(start, 1) ?? null; node; node = node.parent) {
+          if (isAtxHeadingNode(node.name) || isSetextHeadingNode(node.name)) return node;
+        }
+        return null;
+      };
+      const a = headingAt(left), b = headingAt(right);
+      if ((a && isSetextHeadingNode(a.name)) || (b && isSetextHeadingNode(b.name)) ||
+          (a && isAtxHeadingNode(a.name) && (a.getChildren('HeaderMark').length > 1 ||
+            /[ \t]+#+[ \t]*$/.test(left.text)))) return [];
+    }
+  }
   const reductions = tr.isUserEvent('delete') ? leadingWhitespaceReductions(old, tr.changes, tr.newDoc) : null;
   const nativeReduction = reductions && !tr.isUserEvent('delete.dedent.markdown') ? reductions : null;
   const previous = reductions && ensureSyntaxTree(old, old.doc.length, 100) ? sourceBoundaryRoles(old) : null;

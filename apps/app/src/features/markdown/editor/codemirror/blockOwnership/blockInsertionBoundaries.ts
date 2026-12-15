@@ -2,6 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
+import { leadingIndentColumns } from '@shared/markdownIndentation';
 import { listItemAtMarker, listItemMarker, taskContentBoundaryAfter } from './listMarkerSource';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import type { SyntaxNode } from '@lezer/common';
@@ -533,7 +534,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       const node = exactOwner();
       const marker = node?.firstChild;
       if (!node || marker?.name !== 'HeaderMark' || marker.from !== markerFrom ||
-          node.getChildren('HeaderMark').length !== 1) return null;
+          node.getChildren('HeaderMark').length !== 1 ||
+          /[ \t]+#+[ \t]*$/.test(line.text.slice(marker.to - line.from))) return null;
       const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
       return contentFrom < to ? { node, contentFrom, task: false } : null;
     }
@@ -991,6 +993,79 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
     const unit = previous.raw[blockIndexAt(previous.raw, edit.from)];
     if (!unit || edit.to > unit.to) return undefined;
     touched.add(unit);
+  }
+
+  // A complete root quote can become the final independent child of
+  // a preceding list item. Its old outgoing root separator then
+  // belongs to a different pair of root owners. Release only that
+  // previously reserved member when the new pair requires none.
+  // This is the same structural gap reconciliation, not a second
+  // indentation command or a new source ownership rule.
+  if (indentationChanged && touched.size === 1) {
+    const unit = [...touched][0]!;
+    if (unit.kind === 'Blockquote') {
+      const index = previous.raw.indexOf(unit);
+      const left = previous.raw[blankRunStart(previous.raw, index) - 1];
+      const end = blankRunEnd(previous.raw, index + 1);
+      const following = previous.raw[end];
+      const oldBlanks = previous.raw.slice(index + 1, end);
+      const reserved = oldBlanks.filter(blank => previous.structural.has(blank));
+      const from = changes.mapPos(unit.from, -1), to = changes.mapPos(unit.to, 1);
+      const quote = sourceScopeAt(next, from), parent = quote?.parent;
+      let increased = old.doc.lines === next.doc.lines;
+      let delta: number | undefined;
+      for (let n = old.doc.lineAt(unit.from).number; increased && n <= old.doc.lineAt(unit.to).number; n++) {
+        const a = old.doc.line(n).text, b = next.doc.line(n).text;
+        const difference = leadingIndentColumns(b) - leadingIndentColumns(a);
+        if (difference <= 0 || (delta !== undefined && difference !== delta) ||
+            a.trimStart() !== b.trimStart()) increased = false;
+        delta = difference;
+      }
+      if (increased && left?.kind === 'ListItem' && following &&
+          reserved.length === 1 && quote?.range.kind === unit.kind &&
+          quote.range.from === from && quote.range.to === to &&
+          parent?.range.kind === 'ListItem' && !parent.parent &&
+          parent.range.from === changes.mapPos(left.from, -1) && parent.range.to === to &&
+          !structuralSeparatorSide(parent.range.kind, following.kind, false, old.sliceDoc(following.from, following.to))) {
+        const mappedBlanks = oldBlanks.map(original => ({
+          from: changes.mapPos(original.from, -1), to: changes.mapPos(original.to, 1), original,
+        }));
+        const candidate = mappedBlanks.find(blank => blank.original === reserved[0])!;
+        const blank = proposed.raw.find(raw => raw.kind === 'BlankLine' &&
+          raw.from === candidate.from && raw.to === candidate.to);
+        if (blank && !proposed.structural.has(blank) &&
+            next.sliceDoc(blank.from, blank.to) === old.sliceDoc(reserved[0]!.from, reserved[0]!.to)) {
+          const gap = planStructuralGapEdit(mappedBlanks, new Set([candidate]), null, to + 1,
+            changes.mapPos(following.from, -1));
+          const repair = next.changes(gap.changes);
+          const checked = next.update({ changes: repair, filter: false }).state;
+          if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
+          const final = sourceBoundaryRoles(checked);
+          const scopes = sourceBlockScopes(next), after = sourceBlockScopes(checked);
+          const oldNested = nestedStructuralSeparators(next), newNested = nestedStructuralSeparators(checked);
+          if (!final || !scopes || !after || !oldNested || !newNested ||
+              !preservesProtectedTextJoins(next, checked, repair)) return null;
+          const same = (before: SemanticBlockRange, actual: SemanticBlockRange | undefined) =>
+            !!actual && actual.kind === before.kind &&
+            actual.from === repair.mapPos(before.from, 1) &&
+            actual.to === repair.mapPos(before.to, before.from === before.to ? 1 : -1) &&
+            checked.sliceDoc(actual.from, actual.to) === next.sliceDoc(before.from, before.to);
+          const raw = proposed.raw.filter(unit => unit !== blank);
+          const kept = scopes.filter(scope => scope.range !== blank);
+          if (raw.length !== final.raw.length || raw.some((unit, i) =>
+              !same(unit, final.raw[i]) ||
+              proposed.structural.has(unit) !== final.structural.has(final.raw[i]!) ||
+              (proposed.terminal === unit) !== (final.terminal === final.raw[i])) ||
+              kept.length !== after.length || kept.some((scope, i) =>
+                !same(scope.range, after[i]?.range) ||
+                (after[i]?.parent?.range.from ?? null) !==
+                  (scope.parent ? repair.mapPos(scope.parent.range.from, 1) : null)) ||
+              oldNested.size !== newNested.size || [...oldNested.values()].some(unit =>
+                !same(unit, newNested.get(repair.mapPos(unit.from, 1))))) return null;
+          return repair;
+        }
+      }
+    }
   }
 
   const insertions = new Set<number>();

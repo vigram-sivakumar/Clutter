@@ -1196,14 +1196,16 @@ describe('whole multiline quote indentation through the real editor', () => {
     const view = mount(before);
     view.focus();
     key(view, 'Tab', 9);
-    // The structural owner may reconcile the reserved gap. The
-    // intentional editable blank and independent quote must survive.
-    expect(view.state.doc.toString().startsWith('- Parent\n    > First\n    > Second')).toBe(true);
-    expect(view.state.doc.toString().endsWith('\n\n> Outside')).toBe(true);
-    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('    > Second');
+    // Only the old root quote's reserved separator is obsolete.
+    // The intentional blank and independent quote survive exactly.
+    expect(show(view)).toBe('- Parent\n    > First\n    > Second|\n\n> Outside');
     expect(blocks(view)).toEqual(['BulletList', 'Blockquote']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('- Parent\n    > First\n    > Second|\n\n> Outside');
   });
 });
 
