@@ -953,7 +953,29 @@ describe('deliberate quote prefix exit uses shared structural separation', () =>
     expect(show(view)).toBe('> This is line three but a\n\n|dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
     expect(blocks(view)).toEqual(['Blockquote', 'Paragraph', 'Blockquote', 'Paragraph']);
     backspace(view);
-    expect(show(view)).toBe('> This is line three but a|dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
+    const joined = '> This is line three but a|dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph';
+    expect(show(view)).toBe(joined);
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe('> This is line three but a\n\n|dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(joined);
+  });
+
+  it.each([
+    ['> First\n\n|Second\n> Third', '> First|Second\n> Third'],
+    ['> First|\n\nSecond\n> Third', '> First|Second\n> Third'],
+    ['> First\n\n|Second\n\n> Third', '> First|Second\n\n\n> Third'],
+  ] as const)('reconciles the complete compact quote run without appropriating a real blank: %s', (before, after) => {
+    const view = mount(before);
+    view.focus();
+    (before.startsWith('> First|') ? del : backspace)(view);
+    expect(show(view)).toBe(after);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(after);
   });
 
   it('keeps the first-line marker removal native in a multiline quote', () => {
@@ -968,7 +990,7 @@ describe('deliberate quote prefix exit uses shared structural separation', () =>
     const view = mount('> First\n' + middle + '\n> Third');
     view.focus();
     backspace(view);
-    expect(view.state.doc.toString()).toBe('> First\n\nSecond\n> Third');
+    expect(show(view)).toBe('> First\n\n|Second\n> Third');
     expect(blocks(view)).toEqual(['Blockquote', 'Paragraph', 'Blockquote']);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe('> First\n' + middle + '\n> Third');

@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { EditorState, type ChangeSet } from '@codemirror/state';
+import { EditorSelection, EditorState, type ChangeSet } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { planNewlyReservedCodeWritingLine, planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { blockIndexAt, isStructuralSeparatorAt, sourceBoundaryRoles } from './sourceBlockPartition';
@@ -77,7 +77,7 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     const repair = writingLineRepair !== undefined ? writingLineRepair : quoteRepair === undefined
       ? planStructuralTypeTransition(old, tr.changes, tr.state, {
         inferIndentedCode: !tr.isUserEvent('input.indent') && !reductions,
-      }) : quoteRepair;
+      }) : quoteRepair === null ? null : quoteRepair.changes;
     if (repair === undefined) {
       if (!preservesReduction()) return [];
       return nativeReduction ? [tr, { annotations: recordNativeReduction(tr, nativeReduction) }] : tr;
@@ -88,7 +88,8 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     repair.iterChangedRanges((from, to) => {
       if (intersectsSemanticFold(old, inverse.mapPos(from, -1), inverse.mapPos(to, 1))) folded = true;
     });
-    return folded ? [] : [tr, { changes: repair, selection: tr.newSelection.map(repair, 1),
+    return folded ? [] : [tr, { changes: repair,
+      selection: quoteRepair ? EditorSelection.single(quoteRepair.caret) : tr.newSelection.map(repair, 1),
       annotations: [
         ...(quoteRepair === undefined ? [] : [isolateHistory.of('full'), explicitRootCaretLanding.of(true)]),
         ...(nativeReduction ? [recordNativeReduction(tr, nativeReduction, repair)] : []),

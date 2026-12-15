@@ -77,10 +77,18 @@ export const semanticBlockHistory = [
       tr.annotation(isolateHistory) === 'full' &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
       isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;
+    // Reconstruction of equivalent blank runs can map the original
+    // caret to a different surviving blank on the next undo. Record
+    // both safe collapsed endpoints of an isolated boundary command.
+    // Selected source and ordinary native edits keep CM6's ranges.
+    const beforeRootCaret = boundaryDeletion && rootCaret !== undefined &&
+      isSafeDeletionCaret(tr.startState, tr.startState.selection.main.head)
+      ? tr.startState.selection.main.head : undefined;
     if (!before && !after && rootCaret === undefined) return [];
     const forward: SemanticHistoryTransition = {
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
       ...(rootCaret === undefined ? {} : { afterRootCaret: rootCaret }),
+      ...(beforeRootCaret === undefined ? {} : { beforeRootCaret }),
       ...(before && !beforeProof ? { beforeInvalidated: true } : {}),
       ...(after && !afterProof ? { afterInvalidated: true } : {}),
     };
