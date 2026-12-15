@@ -39,6 +39,10 @@ const lineRoot = { ...root, directIndent: 'line' } as const;
 const derived = { source: 'derived' } as const;
 const flushRoot = { ...root, rootPrefix: 'block' } as const;
 
+// An actual native rule made of contiguous dashes can compete with
+// Setext heading syntax. Share its spelling across both directions.
+const isContiguousDashRule = (source: string) => /^ {0,3}-{3,}[ \t]*$/.test(source);
+
 /** Preserve the exact shared grammar names in the type, without copying
  * their lists or accepting arbitrary parser nodes. */
 function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
@@ -58,10 +62,11 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
   ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false,
-    // Custom divider parsers interrupt a leaf through their shared grammar.
-    // Native HorizontalRule retains the contextual dash/Setext concern.
+    // Custom rules and unambiguous native thematic breaks interrupt a
+    // leaf. Retain contiguous-dash/Setext and unknown-spelling protection.
     after: (following, source) => !isAtxHeadingNode(following) && following !== 'FencedCode' &&
-      !(isDividerNode(following) && following !== 'HorizontalRule') &&
+      !(isDividerNode(following) && (following !== 'HorizontalRule' ||
+        (source !== undefined && !isContiguousDashRule(source.replace(/^[ \t]+/, ''))))) &&
       // The installed list interruption extension matches physical flush-left
       // markers only. Do not infer that indented/nested markers behave alike.
       !(following === 'ListItem' && source !== undefined &&
@@ -78,7 +83,7 @@ export const BLOCK_DEFINITIONS = {
   // grammar to remain a rule, rather than a Setext heading.
   HorizontalRule: { ...flushRoot, separator: { before: true, after: false,
     beforeFrom: ['Paragraph', 'Embed', 'Image'],
-    beforeSource: (source: string) => /^ {0,3}-{3,}[ \t]*$/.test(source) } },
+    beforeSource: isContiguousDashRule } },
   Embed: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
   Image: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
   BlankLine: { ...derived, directIndent: 'line' },

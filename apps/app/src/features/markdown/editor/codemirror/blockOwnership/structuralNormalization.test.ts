@@ -158,7 +158,10 @@ describe('shared structural normalization', () => {
     ['~---~', 'WavyHorizontalRule'],
     ['=---=', 'DoubleHorizontalRule'],
     ['.---.', 'DottedHorizontalRule'],
-  ] as const)('keeps custom divider ownership and literal blanks in the actual list container: %s', (divider, kind) => {
+    ['***', 'HorizontalRule'],
+    ['___', 'HorizontalRule'],
+    ['- - -', 'HorizontalRule'],
+  ] as const)('keeps unambiguous divider ownership and literal blanks in the actual list container: %s', (divider, kind) => {
     for (const gap of ['\n', '\n\n', '\n \t\n\n']) {
       const source = '- Parent\n    > Quote' + gap + '    ' + divider + '\n- Outside';
       const before = parsed(source);

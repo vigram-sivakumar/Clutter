@@ -903,12 +903,15 @@ describe('editable quote separation through the real root keymap', () => {
 });
 
 
-describe('custom divider after a quote through the real editor', () => {
+describe('unambiguous divider after a quote through the real editor', () => {
   it.each([
     ['---Label---', 'LabeledHorizontalRule'],
     ['~---~', 'WavyHorizontalRule'],
     ['=---=', 'DoubleHorizontalRule'],
     ['.---.', 'DottedHorizontalRule'],
+    ['***', 'HorizontalRule'],
+    ['___', 'HorizontalRule'],
+    ['- - -', 'HorizontalRule'],
   ] as const)('keeps a completed divider compact on the quote writing line: %s', (divider, kind) => {
     const view = mount('> Quote|');
     view.focus();

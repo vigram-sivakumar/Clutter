@@ -113,6 +113,18 @@ describe('directional structural separator requirements', () => {
     expect(structuralSeparatorSide('Table', undefined)).toBeNull();
   });
 
+  it('retires only the unambiguous native divider gap after a quote', () => {
+    for (const source of ['***', '___', '- - -', '* * *', '_ _ _']) {
+      expect(structuralSeparatorSide('Blockquote', 'HorizontalRule', source)).toBeNull();
+      expect(structuralSeparatorSide('Blockquote', 'HorizontalRule', '    ' + source, true)).toBeNull();
+    }
+    expect(structuralSeparatorSide('Blockquote', 'HorizontalRule')).toBe('after');
+    for (const source of ['---', '-----', '  ---', '    ---']) {
+      expect(structuralSeparatorSide('Blockquote', 'HorizontalRule', source)).toBe('after');
+    }
+    expect(structuralSeparatorSide('Table', 'HorizontalRule', '***')).toBe('after');
+  });
+
   it('uses the actual physical list spelling rather than assuming every ListItem interrupts a quote', () => {
     for (const source of ['-', '- Item', '+ Item', '* Item', '1. Item', '2. Item',
       '99) Item', '- [ ] Task', '- [x] Task', '- Item\n    Child']) {
@@ -306,7 +318,12 @@ describe('editable quote structural boundaries', () => {
     ['=---Label---=', 'DoubleHorizontalRule'],
     ['.---.', 'DottedHorizontalRule'],
     ['.---Label---.', 'DottedHorizontalRule'],
-  ] as const)('keeps an independent custom divider and every existing blank after a quote: %s', (source, kind) => {
+    ['***', 'HorizontalRule'],
+    ['___', 'HorizontalRule'],
+    ['- - -', 'HorizontalRule'],
+    ['* * *', 'HorizontalRule'],
+    ['_ _ _', 'HorizontalRule'],
+  ] as const)('keeps an unambiguous independent divider and every existing blank after a quote: %s', (source, kind) => {
     for (const count of [1, 2, 3]) {
       const text = '> Quote' + '\n'.repeat(count) + source;
       const state = parsed(text);
@@ -704,6 +721,25 @@ describe('contextual list exits', () => {
 });
 
 describe('contextual divider separation', () => {
+  it('reconciles native divider spelling changes after a quote without consuming an intentional blank', () => {
+    const transition = (source: string, replacement: string) => {
+      const old = parsed(source);
+      const changes = old.changes({ from: old.doc.line(old.doc.lines).from, to: old.doc.length, insert: replacement });
+      const next = old.update({ changes, filter: false }).state;
+      const repair = planStructuralTypeTransition(old, changes, next);
+      expect(repair).toBeTruthy();
+      const final = next.update({ changes: repair!, filter: false }).state;
+      expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
+      expect(sourceBoundaryRoles(final)?.raw.filter(unit => unit.kind !== 'BlankLine').map(unit => unit.kind))
+        .toEqual(['Blockquote', 'HorizontalRule']);
+      return final;
+    };
+    expect(transition('> Quote\n\n---', '***').doc.toString()).toBe('> Quote\n***');
+    expect(transition('> Quote\n***', '---').doc.toString()).toBe('> Quote\n\n---');
+    expect(transition('> Quote\n\n***', '---').doc.toString()).toBe('> Quote\n\n\n---');
+    expect(transition('> Quote\n\n\n---', '___').doc.toString()).toBe('> Quote\n\n___');
+  });
+
   it('keeps a proven dash divider independent when the preceding quote becomes prose', () => {
     const old = parsed('> Quote\n\n---');
     const changes = old.changes({ from: 0, to: 2 });
