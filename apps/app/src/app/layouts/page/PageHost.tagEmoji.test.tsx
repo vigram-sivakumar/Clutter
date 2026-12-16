@@ -19,7 +19,7 @@ import { PageBuilder } from '@core/vault/ingest/PageBuilder';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { Page } from '@core/vault/models/Page';
-import { writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+import { writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 
 /**
  * A tag's emoji changed while its notes are open — in the sidebar's Change icon, which goes through

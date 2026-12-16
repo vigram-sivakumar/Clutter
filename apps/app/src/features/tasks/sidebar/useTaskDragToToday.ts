@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import { createDragAutoScroller, usePointerDrag, type PointerDragSession } from '@shared/interaction';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { toISODate } from '@shared/time/helpers/toISODate';
 import type { DropFeedbackShape } from '@components/drag-ghost/DropFeedback';
 import { classifyDueDate } from '../helpers/taskDueDate';
 import type { TaskActions } from '../helpers/createTaskActions';

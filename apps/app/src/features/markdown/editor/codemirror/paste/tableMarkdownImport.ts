@@ -1,6 +1,6 @@
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { readTable, TableEngineError } from '../table-engine/tableModel';
-import { clipboardLimits } from '@shared/helpers/clipboardLimits';
+import { readTable, TableEngineError } from '../table/engine/tableModel';
+import { clipboardLimits } from '@shared/clipboard/clipboardLimits';
 
 /** Count explicit unescaped delimiters for import admission only.
  * The reconstructed candidate must still pass the actual grammar. */

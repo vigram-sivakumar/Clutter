@@ -20,7 +20,7 @@ import { FrontmatterSerializer } from '@core/vault/ingest/FrontmatterSerializer'
 import type { Folder } from '@core/vault/models/Folder';
 import type { Page } from '@core/vault/models/Page';
 import { ToastProvider } from '@components/toast/ToastProvider';
-import { archivePageWithUndo } from '@features/notes/helpers/archiveWithUndo';
+import { archivePageWithUndo } from '@features/notes/commands/archiveWithUndo';
 
 /**
  * The archive toast names what was archived — checked through the real AppLayout composition, by the same

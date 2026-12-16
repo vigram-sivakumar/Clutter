@@ -1,5 +1,5 @@
 import { Switch } from '@components/switch/Switch';
-import { usePreserveBulletStyle, writePreserveBulletStyle } from '@shared/helpers/preserveBulletStylePreference';
+import { usePreserveBulletStyle, writePreserveBulletStyle } from '@shared/preferences/preserveBulletStylePreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function PreserveBulletStyleSetting() {

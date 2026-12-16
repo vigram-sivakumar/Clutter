@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { createStoredPreference } from '@shared/helpers/storedPreference';
+import { createStoredPreference } from '@shared/preferences/storedPreference';
 import type { StartupBehavior } from '@core/application/Application';
 
 const STORAGE_KEY = 'clutter-startup-behavior';

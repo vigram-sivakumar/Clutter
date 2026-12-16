@@ -9,13 +9,13 @@ import {
   hasInitializedLaunchAtLogin,
   LAUNCH_AT_LOGIN_STATUS_CHANGED_EVENT,
   markLaunchAtLoginInitialized,
-} from '@shared/helpers/launchAtLoginPreference';
+} from '@shared/preferences/launchAtLoginPreference';
 import { App } from './App';
 import { installResizeDiagnostics } from './devResizeDiagnostics';
 import { installNativeContextMenuPolicy } from './suppressNativeContextMenu';
-import { installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
-import { installTableHeaderSync } from '@shared/helpers/tableHeaderPreference';
-import { installPreserveBulletStyleSync } from '@shared/helpers/preserveBulletStylePreference';
+import { installMarkdownItalicFontSync } from '@shared/preferences/markdownItalicFontPreference';
+import { installTableHeaderSync } from '@shared/preferences/tableHeaderPreference';
+import { installPreserveBulletStyleSync } from '@shared/preferences/preserveBulletStylePreference';
 
 import '../design-system/tokens.css';
 import '../design-system/theme.css';
@@ -71,10 +71,10 @@ installNativeContextMenuPolicy();
 // measured. installResizeDiagnostics() itself no-ops outside dev builds.
 installResizeDiagnostics();
 
-// TEMPORARY — autocomplete design lab (src/app/devLab/). Remove this block
+// TEMPORARY — autocomplete design lab (src/app/dev-lab/). Remove this block
 // and that folder when the design is done. Dev builds only.
 if (import.meta.env.DEV) {
-  void import('./devLab/mountDevLab').then((m) => m.mountDevLab());
+  void import('./dev-lab/mountDevLab').then((m) => m.mountDevLab());
 }
 
 const root = document.getElementById('root');

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
-import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
-import { invalidEmbedMenuOpener } from '../mediaPresentation/invalidEmbedMenu';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
+import { removeEmbedAtWidget } from '../media-presentation/embedRemovalRange';
+import { invalidEmbedMenuOpener } from '../media-presentation/invalidEmbedMenu';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, StateEffect } from '@codemirror/state';
-import { getUrlPasteEntries, urlPasteChoiceField } from '../link/urlPaste/urlPasteChoiceState';
-import { planUrlPasteImage } from '../link/urlPaste/urlPasteImage';
+import { getUrlPasteEntries, urlPasteChoiceField } from '../link/url-paste/urlPasteChoiceState';
+import { planUrlPasteImage } from '../link/url-paste/urlPasteImage';
 import { EditorView } from '@codemirror/view';
 import { history, isolateHistory, redo, undo } from '@codemirror/commands';
 
@@ -1249,7 +1249,7 @@ describe('Global media/embed block-flow contract — every ImageWidget root carr
   }
 
   it('.cm-media-block itself is display: block in the stylesheet — the one shared rule every media widget opts into', () => {
-    const css = readFileSync(join(__dirname, '..', 'mediaPresentation', 'embedLayout.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '..', 'media-presentation', 'embedLayout.css'), 'utf8');
     const match = css.match(/\.cm-media-block\s*\{([^}]*)\}/);
     expect(match, '.cm-media-block rule not found').not.toBeNull();
     expect(match![1]).toMatch(/display\s*:\s*block\s*;/);
@@ -1483,7 +1483,7 @@ describe('Broken image fallback', () => {
     // .cm-scroller into horizontal-scroll mode, shifting the whole editor.
     // `calc(100% - 1px)` is sub-pixel-imperceptible but eliminates the
     // overflow at its source.
-    const css = readFileSync(join(__dirname, '..', 'mediaPresentation', 'invalidEmbedCard.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '..', 'media-presentation', 'invalidEmbedCard.css'), 'utf8');
     const match = css.match(/\.cm-editor\s+\.cm-invalid-embed\s*\{([^}]*)\}/);
     expect(match, '.cm-invalid-embed rule not found').not.toBeNull();
     // `(?<!max-)` is load-bearing, not decorative — regression test for a

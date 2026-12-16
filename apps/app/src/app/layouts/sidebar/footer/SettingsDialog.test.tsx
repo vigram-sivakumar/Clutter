@@ -9,7 +9,7 @@ import { SettingsDialog } from './SettingsDialog';
 import { LEGAL_LINKS } from '@core/legalLinks';
 
 const openExternalUrl = vi.hoisted(() => vi.fn<(url: string) => Promise<void>>());
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
 import { SettingsDialogStateProvider } from '@features/settings/SettingsDialogState';
 import type { SpaceAvatarValue } from '@components/space-avatar/SpaceAvatar';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';

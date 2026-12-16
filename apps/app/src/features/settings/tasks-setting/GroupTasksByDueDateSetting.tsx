@@ -2,7 +2,7 @@ import { Switch } from '@components/switch/Switch';
 import {
   useGroupTasksByDueDate,
   writeGroupTasksByDueDate,
-} from '@shared/helpers/groupTasksByDueDatePreference';
+} from '@shared/preferences/groupTasksByDueDatePreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function GroupTasksByDueDateSetting() {

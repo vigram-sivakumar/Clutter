@@ -3,17 +3,17 @@ import { syntaxTree } from '@codemirror/language';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { sourceBlockScopes, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
-import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
+import { sourceBlockScopes, sourceScopeAt, type SourceBlockScope } from '../block-ownership/sourceBlockPartition';
+import { listItemAtMarker } from '../block-ownership/listMarkerSource';
 import { lineOwnsListIndent, listItemContentColumn } from '../list/listLineOwnership';
 import { EditorView } from '@codemirror/view';
 
 import { pasteContextAt } from './pasteContext';
-import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { planSemanticBlockOperation } from '../semanticBlockSelection/semanticBlockOperations';
-import { selectedSemanticBlocks, type SelectionProjection } from '../semanticBlockSelection/semanticBlockRanges';
-import { preservesClipboardText, recordClipboardText } from '@shared/helpers/clipboardProvenance';
+import { describeClipboardText, traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { planSemanticBlockOperation } from '../semantic-block-selection/semanticBlockOperations';
+import { selectedSemanticBlocks, type SelectionProjection } from '../semantic-block-selection/semanticBlockRanges';
+import { preservesClipboardText, recordClipboardText } from '@shared/clipboard/clipboardProvenance';
 import { selectedTextCut } from './selectedTextCut';
 
 import { normalizeExternalPaste } from './clipboardMarkdown';

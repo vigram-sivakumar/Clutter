@@ -1,7 +1,7 @@
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
+import { toISODate } from '@shared/time/helpers/toISODate';
 
 /**
  * Whether `path` is the Daily Note for today, on the user's local calendar: its file name is its date

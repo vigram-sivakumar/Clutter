@@ -17,10 +17,10 @@ import { createEditorView } from '../createEditorView';
 import { createMarkdownProofState, markdownLanguageExtension } from '../markdownLanguage';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
-import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
-import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
-import { applySemanticSelection, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { semanticReplayIntent } from '../semantic-block-selection/semanticHistoryIntent';
+import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles, sourceScopeAt } from '../block-ownership/sourceBlockPartition';
+import { applySemanticSelection, inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { semanticBlockSpan, selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 
 /**

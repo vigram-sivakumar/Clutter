@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { Application } from '@core/application/Application';
 import type { SaveFailureKind, SaveFailureStatus } from '@core/application/page/PageOperations';
-import { AtomicNotCommittedError } from '@core/vault/atomicWrite/atomicWriteErrors';
+import { AtomicNotCommittedError } from '@core/vault/atomic-write/atomicWriteErrors';
 import { AppStatusProvider, useAppStatus } from './AppStatus';
 
 const fail = vi.fn();

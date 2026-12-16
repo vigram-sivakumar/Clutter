@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { getImageUiState } from '../image/imageUiState';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

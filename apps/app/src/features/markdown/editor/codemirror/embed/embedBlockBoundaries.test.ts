@@ -5,7 +5,7 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import type { SyntaxNode } from '@lezer/common';
 import * as languageSupport from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { structuralBlockNormalization, normalizeStructuralInsertion, planStructuralNormalization } from '../blockOwnership/structuralNormalization';
+import { structuralBlockNormalization, normalizeStructuralInsertion, planStructuralNormalization } from '../block-ownership/structuralNormalization';
 
 // ESM namespace properties are immutable. Preserve the real language
 // module and intercept only the budgeted query in the controlled test.

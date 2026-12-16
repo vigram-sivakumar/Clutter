@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-vi.mock('@shared/helpers/openExternalUrl', () => ({
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({
   openExternalUrl: vi.fn(),
 }));
 
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { createInlineLivePreviewParticipants } from '../highlight/inlineLivePreviewParticipants';
 import { inlineLivePreviewRegion } from '../highlight/inlineLivePreviewRegion';
 import { markdownLanguageExtension } from '../markdownLanguage';

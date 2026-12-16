@@ -2,7 +2,7 @@ import { Switch } from '@components/switch/Switch';
 import {
   useShowTemplateSuggestions,
   writeShowTemplateSuggestions,
-} from '@shared/helpers/showTemplateSuggestionsPreference';
+} from '@shared/preferences/showTemplateSuggestionsPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowTemplateSuggestionsSetting() {

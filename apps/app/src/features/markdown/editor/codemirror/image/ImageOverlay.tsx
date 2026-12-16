@@ -8,7 +8,7 @@ import { Overlay } from '@components/overlay/Overlay';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 import { ImageOverlayMoreActions } from './ImageOverlayMoreActions';
-import type { RemoteImageActions } from '@features/notes/helpers/buildAssetMenuHandlers';
+import type { RemoteImageActions } from '@features/notes/commands/buildAssetMenuHandlers';
 
 import './ImageOverlay.css';
 

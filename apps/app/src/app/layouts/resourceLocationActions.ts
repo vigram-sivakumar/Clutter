@@ -1,7 +1,7 @@
 import type { Vault } from '@core/vault/models/Vault';
-import { downloadResource } from '@shared/helpers/downloadResource';
-import { createLocationActions } from '@features/notes/helpers/createLocationActions';
-import type { CopyNotifier } from '@shared/helpers/copyWithFeedback';
+import { downloadResource } from '@shared/downloads/downloadResource';
+import { createLocationActions } from '@features/notes/commands/createLocationActions';
+import type { CopyNotifier } from '@shared/clipboard/copyWithFeedback';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 /**

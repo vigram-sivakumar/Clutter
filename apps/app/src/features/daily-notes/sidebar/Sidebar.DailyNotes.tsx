@@ -1,8 +1,8 @@
-import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
+import { useTagDisplayStyle } from '@shared/preferences/TagDisplayStyleContext';
 import { useContext } from 'react';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useRef, useState } from 'react';
-import { View } from '@app/layouts/sidebar/View/Sidebar.View';
+import { View } from '@app/layouts/sidebar/view/Sidebar.View';
 import { DailyNotesShortcuts } from '@features/daily-notes/shortcuts/DailyNotesShortcuts';
 import type { Vault } from '@core/vault/models';
 import type { VaultQuery } from '@core/vault/queries/VaultQuery';
@@ -13,14 +13,14 @@ import type { FolderOperations } from '@core/application/folder/FolderOperations
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { DailyNotesSidebarState } from '@core/application/daily-notes/DailyNotesSidebarState';
-import { createTagResolver } from '@app/layouts/page/resolveTag';
-import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/page/resolveWikiLink';
-import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
-import { revealInFinder } from '@shared/helpers/revealInFinder';
-import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemplateProvider';
-import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
+import { createTagResolver } from '@app/layouts/page/resolvers/resolveTag';
+import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/page/resolvers/resolveWikiLink';
+import { createPageEmbedResolver } from '@app/layouts/page/resolvers/resolvePageEmbed';
+import { revealInFinder } from '@shared/native-interaction/revealInFinder';
+import { useRequestCreateTemplate } from '@app/layouts/create-template/CreateTemplateProvider';
+import { copyWithFeedback } from '@shared/clipboard/copyWithFeedback';
 import { useToast } from '@components/toast/ToastProvider';
-import { archivePageWithUndo } from '@features/notes/helpers/archiveWithUndo';
+import { archivePageWithUndo } from '@features/notes/commands/archiveWithUndo';
 import {
   getLocationPathRepresentations,
   pickLocationPathRepresentation,

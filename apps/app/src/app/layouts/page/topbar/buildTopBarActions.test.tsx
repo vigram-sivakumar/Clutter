@@ -43,10 +43,10 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
 // own suite mocks native-adjacent dependencies.
 const revealInFinderMock = vi.fn();
 const copyTextToClipboardMock = vi.fn();
-vi.mock('@shared/helpers/revealInFinder', () => ({
+vi.mock('@shared/native-interaction/revealInFinder', () => ({
   revealInFinder: (path: string) => revealInFinderMock(path),
 }));
-vi.mock('@shared/helpers/copyTextToClipboard', () => ({
+vi.mock('@shared/clipboard/copyTextToClipboard', () => ({
   copyTextToClipboard: (value: string) => copyTextToClipboardMock(value),
 }));
 

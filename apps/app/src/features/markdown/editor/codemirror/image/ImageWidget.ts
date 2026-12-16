@@ -1,8 +1,8 @@
-import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
+import { attachMediaContextMenu } from '../media-presentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
-import { createBlockControlButton, createEmbedControls } from '../mediaPresentation/createBlockControlButton';
-import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
+import { createBlockControlButton, createEmbedControls } from '../media-presentation/createBlockControlButton';
+import { MORE_ICON } from '../media-presentation/embedControlIcons';
 import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { loadImageElement } from '@shared/image/loadImageElement';
 import { imageQualityRegistry, isHigherImageQuality } from '@shared/image/imageQualityRegistry';
@@ -12,9 +12,9 @@ import type { EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
 
 import './ImageWidget.css';
-import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
-import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { removeEmbedAtWidget } from '../media-presentation/embedRemovalRange';
+import { renderInvalidEmbedCard } from '../media-presentation/invalidEmbedCard';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
 import {
   findEnclosingImageNode,
   getImageUiState,
@@ -31,14 +31,14 @@ import {
   hasPendingDimensionTransitions,
   measureBox,
   type ResizeObserverHolder,
-} from '../mediaPresentation/mediaLayoutStyle';
-import type { ImagePresentation } from '../mediaPresentation/mediaPresentationModel';
+} from '../media-presentation/mediaLayoutStyle';
+import type { ImagePresentation } from '../media-presentation/mediaPresentationModel';
 import { attachImageResizeHandle } from './imageResizeHandle';
-import { cancelMediaResize, isMediaResizeActive } from '../mediaPresentation/mediaResizeGesture';
-import { selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
+import { cancelMediaResize, isMediaResizeActive } from '../media-presentation/mediaResizeGesture';
+import { selectAtomicBlock, semanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { atomicBlockForSource } from '../semantic-block-selection/semanticBlockRanges';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
-import { completeMediaViewingGesture, trackMediaViewingClick } from '../mediaPresentation/mediaViewingSelection';
+import { completeMediaViewingGesture, trackMediaViewingClick } from '../media-presentation/mediaViewingSelection';
 
 // Temporary icons only (per this change's own scope) — plain inline SVG
 // following TaskCheckboxWidget.ts's exact established convention for
@@ -467,7 +467,7 @@ export class ImageWidget extends WidgetType {
   override toDOM(view: EditorView): HTMLElement {
     const container = document.createElement('div');
     // `cm-media-block` — the shared global media/embed block-flow
-    // contract (`mediaPresentation/embedLayout.css`) every media widget
+    // contract (`media-presentation/embedLayout.css`) every media widget
     // opts into: this element must always occupy its own block position
     // in the document flow, regardless of its own width or a broken/
     // working state, never sharing a line with surrounding Markdown text.

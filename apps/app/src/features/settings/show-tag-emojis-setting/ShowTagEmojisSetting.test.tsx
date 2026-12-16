@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+import { readShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 import { Settings } from '../Settings';
 import { ShowTagEmojisSetting } from './ShowTagEmojisSetting';
 

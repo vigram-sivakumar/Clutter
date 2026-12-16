@@ -4,7 +4,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView, layer, RectangleMarker } from '@codemirror/view';
 
 import { docRelativeBase } from '../editorGeometry';
-import { fencedCodeVisualBounds } from '../fencedCode/fencedCodeBlockGeometry';
+import { fencedCodeVisualBounds } from '../fenced-code/fencedCodeBlockGeometry';
 import { findFold } from '../fold/foldSemantics';
 
 /**
@@ -68,7 +68,7 @@ import { findFold } from '../fold/foldSemantics';
  * naive `.top` read from it is the *widget's* top, not the line's —
  * reproduced directly (a 12px overshoot above the opening-fence line,
  * exactly matching a leading separator's own height) before `textBlock()`
- * (`fencedCode/fencedCodeBlockGeometry.ts` — extracted there once
+ * (`fenced-code/fencedCodeBlockGeometry.ts` — extracted there once
  * `fencedCodeHoverMouseHandlers.ts` needed the identical geometry for a
  * different purpose) was added to resolve past it via the documented
  * `BlockInfo.type` array contract. With that fix, the rectangle's `top`

@@ -5,7 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { findAllTables } from '../table/tableGeometry';
+import { findAllTables } from '../table/integration/tableGeometry';
 import { blockSeparatorDecoration } from './blockSeparatorDecoration';
 import { SEPARATOR } from './separatorScope';
 

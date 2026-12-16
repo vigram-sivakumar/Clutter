@@ -1,7 +1,7 @@
 import { toastButtonAction } from '@components/toast/toastButtonAction';
 import type { Application } from '@core/application/Application';
 import type { ToastApi } from '@components/toast/ToastProvider';
-import { buildNoteFolderMoveActions } from '@features/notes/helpers/buildMoveDropActions';
+import { buildNoteFolderMoveActions } from '@features/notes/commands/buildMoveDropActions';
 import { forgetInLevelOrder } from '@features/notes/sidebar/sidebarOrderActions';
 
 export type SelectionBatchAction = 'archive' | 'restore' | 'delete' | 'move' | 'favorite' | 'unfavorite';

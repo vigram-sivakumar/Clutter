@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { writeWeekStart } from '@shared/helpers/time/weekStart';
-import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
-import { writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { writeWeekStart } from '@shared/time/weekStart';
+import { setSystemLocaleOverride } from '@shared/time/dateLocale';
+import { writeDateFormatChoice } from '@shared/time/dateFormatPreference';
 import { getDateSuggestions } from './dateSuggestion';
 
 // Friday, 2026-10-23.

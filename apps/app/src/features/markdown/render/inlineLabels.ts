@@ -1,4 +1,4 @@
-import { formatDateReferenceDisplay, isValidDateReference, serializeDateReference } from '@shared/helpers/time/dateReference';
+import { formatDateReferenceDisplay, isValidDateReference, serializeDateReference } from '@shared/time/dateReference';
 import { fallbackWikiLinkResolution, type ResolveWikiLink } from '../editor/codemirror/wikilink/wikiLinkResolution';
 import { fallbackTagResolution, type ResolveTag } from '../editor/codemirror/tag/tagResolution';
 import type { ResolvePageEmbed } from './blocks/pageEmbedResolution';

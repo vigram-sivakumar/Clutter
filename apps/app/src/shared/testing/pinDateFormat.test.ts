@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readDateFormatChoice, writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { readDateFormatChoice, writeDateFormatChoice } from '@shared/time/dateFormatPreference';
 import { applyPinnedDateFormat, pinDateFormat } from './pinDateFormat';
 
 const KEY = 'clutter-date-format';

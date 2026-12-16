@@ -56,11 +56,11 @@ test('reports unique value edges, layer counts, SCCs and self-imports', () => {
 
 test('guards exact native persistence command references and permits the existing inspection probe', () => {
   const p = 'apps/app/src/';
-  assert.deepEqual(guardedNativeCommandReference(p + 'core/vault/atomicWrite/NativeAtomicVaultWriter.ts', 'atomic_write_file'), { command: 'atomic_write_file', allowed: true });
-  assert.equal(guardedNativeCommandReference(p + 'core/vault/atomicWrite/createAtomicWriteStack.ts', 'atomic_inspect_write').allowed, true);
-  assert.equal(guardedNativeCommandReference(p + 'core/vault/atomicWrite/createAtomicWriteStack.ts', 'atomic_write_file').allowed, false);
+  assert.deepEqual(guardedNativeCommandReference(p + 'core/vault/atomic-write/NativeAtomicVaultWriter.ts', 'atomic_write_file'), { command: 'atomic_write_file', allowed: true });
+  assert.equal(guardedNativeCommandReference(p + 'core/vault/atomic-write/createAtomicWriteStack.ts', 'atomic_inspect_write').allowed, true);
+  assert.equal(guardedNativeCommandReference(p + 'core/vault/atomic-write/createAtomicWriteStack.ts', 'atomic_write_file').allowed, false);
   assert.equal(guardedNativeCommandReference(p + 'features/notes/editor.ts', 'write_file_no_clobber').allowed, false);
-  assert.equal(guardedNativeCommandReference(p + 'shared/helpers/nativeExport.ts', 'export_write_file').allowed, true);
+  assert.equal(guardedNativeCommandReference(p + 'shared/native-interaction/nativeExport.ts', 'export_write_file').allowed, true);
   assert.equal(guardedNativeCommandReference(p + 'features/notes/editor.ts', 'frontend_ready'), null);
   assert.equal(guardedNativeCommandReference('packages/automation/test.ts', 'atomic_write_file'), null);
   assert.equal(guardedNativeCommandReference(p + 'features/notes/editor.ts', 'constructor'), null);
@@ -115,5 +115,5 @@ test('finds literal paste registrations including renamed arguments, shorthand a
   assert.deepEqual(entries.map(entry => entry.name), ['domEventHandlers','domEventHandlers','domEventHandlers','addEventListener','onPasteCapture']);
   assert.equal(entries.every(entry => !entry.allowed), true);
   assert.deepEqual(inspectSourceOwnership(p + 'paste/pasteRouting.ts', file).map(entry => entry.allowed), [true,true,true,false,false]);
-  assert.deepEqual(inspectSourceOwnership(p + 'table-engine/tableProjection.ts', file).map(entry => entry.allowed), [false,false,false,true,false]);
+  assert.deepEqual(inspectSourceOwnership(p + 'table/engine/tableProjection.ts', file).map(entry => entry.allowed), [false,false,false,true,false]);
 });

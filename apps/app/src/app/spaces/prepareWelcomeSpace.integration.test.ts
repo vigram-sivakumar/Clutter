@@ -16,8 +16,8 @@ import {
   type WelcomeRig,
 } from '../../core/application/welcome-content/welcomeContentTestRig';
 import { UuidGenerator } from '../../core/shared/identity/UuidGenerator';
-import { AtomicWriteFileSystem } from '../../core/vault/atomicWrite/AtomicWriteFileSystem';
-import { AtomicNotCommittedError } from '../../core/vault/atomicWrite/atomicWriteErrors';
+import { AtomicWriteFileSystem } from '../../core/vault/atomic-write/AtomicWriteFileSystem';
+import { AtomicNotCommittedError } from '../../core/vault/atomic-write/atomicWriteErrors';
 import { FrontmatterParser } from '../../core/vault/ingest/FrontmatterParser';
 import { VaultBuilder } from '../../core/vault/ingest/VaultBuilder';
 import { VaultScanner } from '../../core/vault/ingest/VaultScanner';

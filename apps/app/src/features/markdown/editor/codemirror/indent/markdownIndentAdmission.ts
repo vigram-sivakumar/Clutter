@@ -3,13 +3,13 @@ import { countColumn, EditorSelection, type ChangeDesc, type ChangeSet, type Edi
 import type { SyntaxNode } from '@lezer/common';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { resolveLineIndentContext } from './markdownIndentContext';
-import { blockDefinition, blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
-import { genuineListParent, lazyQuoteTextOwner, preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
+import { blockDefinition, blockIndexAt, isParsedRootBlockKind, isStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../block-ownership/sourceBlockPartition';
+import { genuineListParent, lazyQuoteTextOwner, preservesProtectedTextJoins } from '../block-ownership/sourceLineBoundaries';
 import { leadingIndentColumns } from '@shared/markdownIndentation';
 import { listItemContentColumn } from '../list/listLineOwnership';
-import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
-import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from '../semanticBlockSelection/semanticBlockRanges';
+import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker } from '../block-ownership/listMarkerSource';
+import { isStandaloneEmbed } from '../block-ownership/standaloneMediaSource';
+import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SelectionProjection } from '../semantic-block-selection/semanticBlockRanges';
 
 /** Source-only admission shared by explicit indentation and native
  * whitespace reductions. Producers retain their own arithmetic,

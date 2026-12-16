@@ -1,5 +1,5 @@
-import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
-import type { ClipboardRejection } from '@shared/helpers/clipboardLimits';
+import { traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
+import type { ClipboardRejection } from '@shared/clipboard/clipboardLimits';
 
 export interface ClipboardFeedback {
   /** Selection cannot safely accept this operation. */

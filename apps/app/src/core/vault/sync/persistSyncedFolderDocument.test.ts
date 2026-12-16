@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AtomicWriteFileSystem } from '../atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../atomic-write/AtomicWriteFileSystem';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
 import type { Folder } from '../models/Folder';
 import { InMemoryAtomicVaultWriter } from '../testing/InMemoryAtomicVaultWriter';

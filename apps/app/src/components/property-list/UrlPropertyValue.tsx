@@ -3,12 +3,12 @@ import type { MouseEvent } from 'react';
 
 import { Button } from '@components/button/Button';
 import { Input } from '@components/input/Input';
-import { copyTextToClipboard } from '@shared/helpers/copyTextToClipboard';
+import { copyTextToClipboard } from '@shared/clipboard/copyTextToClipboard';
 import { useToast } from '@components/toast/ToastProvider';
 import {
   openExternalUrl,
   resolveNavigationUrl,
-} from '@shared/helpers/openExternalUrl';
+} from '@shared/native-interaction/openExternalUrl';
 import { isWebUrl } from '@core/vault/ingest/frontmatter/customFrontmatter';
 import { parseWebUrl } from '@shared/helpers/parseWebUrl';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';

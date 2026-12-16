@@ -6,7 +6,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { isBlockSpacingParticipant } from './blockSpacingParticipants';
 import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
-import { nestedStructuralSeparators, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { nestedStructuralSeparators, sourceBoundaryRoles } from '../block-ownership/sourceBlockPartition';
 import { quoteBarIndent, quoteBarOffsetPx, quoteBarOwner, sameQuoteBarOwner, type QuoteBarIndent } from './quotePresentation';
 
 /**

@@ -3,7 +3,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { tableCellForRange } from '@core/presentation/tableCellContext';
-import { projectableTableSnapshot, type TableSnapshot } from '../table-engine/tableModel';
+import { projectableTableSnapshot, type TableSnapshot } from '../table/engine/tableModel';
 
 export interface RevealCell { readonly tableFrom: number; readonly row: number; readonly col: number; }
 type Range = { readonly from: number; readonly to: number };

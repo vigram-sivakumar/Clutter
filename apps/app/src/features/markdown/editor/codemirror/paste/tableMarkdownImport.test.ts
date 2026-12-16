@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { readTable } from '../table-engine/tableModel';
+import { readTable } from '../table/engine/tableModel';
 
 const header = '| Pushed | corrected |  |\n| --- | --- | --- |\n| Pushed | corrected |  |';
 const prefix = 'Restore the required test import 2c95a365 Pass EditorView through the measurement request';

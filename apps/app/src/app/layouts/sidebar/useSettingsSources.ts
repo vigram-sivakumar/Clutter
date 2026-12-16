@@ -4,7 +4,7 @@ import { buildNoteLocationFolders } from '@features/notes/helpers/buildNoteLocat
 import type { SpaceSettingsSource } from '@features/settings/space-settings/SpaceSettingsSource';
 import type { NoteLocationSource } from '@features/settings/default-note-location-setting/DefaultNoteLocationSetting';
 import type { TemplatesSource } from '@features/settings/preferred-templates/PreferredTemplates';
-import { createTemplate } from '@features/notes/helpers/createTemplate';
+import { createTemplate } from '@features/notes/commands/createTemplate';
 import type { PreferredTemplatesContext } from '@core/application/templates/PreferredTemplatesStore';
 import { sortTemplatesByRecentUse } from '@features/notes/helpers/templateSuggestions';
 import { toTemplateEntries } from '@features/collection/page/toCollectionPageModel';

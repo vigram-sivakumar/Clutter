@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import type { Application } from '@core/application/Application';
-import { discardLegacyAutoDeleteArchived, readLegacyCoverPosition } from '@shared/helpers/legacyAppSettings';
+import { discardLegacyAutoDeleteArchived, readLegacyCoverPosition } from '@shared/preferences/legacyAppSettings';
 
 /**
  * Carries the two settings that used to be app-wide into the open Space, once per Space (policy: legacyAppSettings.ts).

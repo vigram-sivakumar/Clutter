@@ -4,8 +4,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readApplyTemplateCover } from '@shared/helpers/applyTemplateCoverPreference';
-import { readApplyTemplateIcon } from '@shared/helpers/applyTemplateIconPreference';
+import { readApplyTemplateCover } from '@shared/preferences/applyTemplateCoverPreference';
+import { readApplyTemplateIcon } from '@shared/preferences/applyTemplateIconPreference';
 import { Settings } from '../Settings';
 
 beforeEach(() => {

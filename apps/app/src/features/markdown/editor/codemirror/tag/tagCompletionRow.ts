@@ -1,5 +1,5 @@
-import { COMPLETION_ICONS } from '../completionPopup/completionIcons';
-import type { RowCompletion } from '../completionPopup/completionRow';
+import { COMPLETION_ICONS } from '../completion-popup/completionIcons';
+import type { RowCompletion } from '../completion-popup/completionRow';
 
 /** How a Tag suggestion reads in the popup: the tag icon and the tag's name (the icon says "tag", so no `#`). */
 export function tagRow(name: string): RowCompletion['row'] {

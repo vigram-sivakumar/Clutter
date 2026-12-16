@@ -5,7 +5,7 @@
    title's truncation and colour (`.pdf-viewer__title`), and the page-indicator's
    text styling (`.pdf-viewer__page-indicator`) are reused from `PdfViewer.css`.
    Embed title metrics share the note/invalid embed header typography in
-   `mediaPresentation/invalidEmbedCard.css`; the standalone viewer keeps its
+   `media-presentation/invalidEmbedCard.css`; the standalone viewer keeps its
    own toolbar metrics. This file owns the embed-specific layout.
 
    `.cm-invalid-embed` (broken/unresolved state) uses the shared

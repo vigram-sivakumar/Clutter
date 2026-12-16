@@ -3,7 +3,7 @@ import {
   readDefaultTaskLocation,
   subscribeDefaultTaskLocation,
   writeDefaultTaskLocation,
-} from '@shared/helpers/defaultTaskLocationPreference';
+} from '@shared/preferences/defaultTaskLocationPreference';
 import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 const OPTIONS = [

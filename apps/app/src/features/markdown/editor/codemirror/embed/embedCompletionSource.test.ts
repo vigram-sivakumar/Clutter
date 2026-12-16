@@ -10,7 +10,7 @@ import { embedCompletionSource } from './embedCompletionSource';
 import { embedObjectSelectionField } from './embedObjectSelection';
 import { wikiLinkCompletionSource } from '../wikilink/wikiLinkCompletionSource';
 import type { GetEmbedSuggestions } from './embedSuggestion';
-import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
+import type { GetHeadingSuggestions } from '../completion-popup/headingCompletion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 
 function mountView(doc: string): EditorView {

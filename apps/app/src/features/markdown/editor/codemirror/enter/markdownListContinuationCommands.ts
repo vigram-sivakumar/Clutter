@@ -7,13 +7,13 @@ import { listItemContentColumn } from '../list/listLineOwnership';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, EditorState, type ChangeSet, type StateCommand, type Transaction } from '@codemirror/state';
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
-import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
+import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, taskContentBoundaryAfter } from '../block-ownership/listMarkerSource';
 import { listItemLiteralNumber } from '../list/orderedListRenumbering';
 import { planNumberedChanges } from '../list/orderedListStructuralNormalization';
 import { taskMarkerOfListItem, taskCompletionRemovalRanges, taskCompletionSuffixStart } from '../task/taskEngagement';
-import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { intersectsSemanticFold } from '../semantic-block-selection/semanticBlockRanges';
 import { isolateHistory } from '@codemirror/commands';
-import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHistoryIntent';
+import { explicitRootCaretLanding } from '../semantic-block-selection/semanticHistoryIntent';
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
   nonTightLists: false,

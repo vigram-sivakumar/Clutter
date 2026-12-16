@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { undo, redo, undoDepth } from '@codemirror/commands';
-import { sourceBoundaryRoles } from './blockOwnership/sourceBlockPartition';
+import { sourceBoundaryRoles } from './block-ownership/sourceBlockPartition';
 import type { EditorView } from '@codemirror/view';
 import { parser as commonMarkParser, Table } from '@lezer/markdown';
 import { TreeFragment } from '@lezer/common';

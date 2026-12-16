@@ -1,8 +1,8 @@
-import { addDays, addYearsClamped } from '@shared/helpers/time';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
-import { startOfWeek, type WeekStart } from '@shared/helpers/time/weekStart';
+import { addDays, addYearsClamped } from '@shared/time';
+import { toDate } from '@shared/time/helpers/toDate';
+import { toISODate } from '@shared/time/helpers/toISODate';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
+import { startOfWeek, type WeekStart } from '@shared/time/weekStart';
 import type { CalendarMode } from '../models/CalendarMode';
 import { moveCalendar } from './moveCalendar';
 

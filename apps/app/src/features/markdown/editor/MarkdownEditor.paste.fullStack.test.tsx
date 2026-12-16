@@ -12,9 +12,9 @@ import { classifyPaste, type PasteStrategy } from './codemirror/paste/pasteClass
 import { markdownLanguageExtension } from './codemirror/markdownLanguage';
 import { __clearAllCachedEditorHistoryForTests, clearCachedEditorSession } from './codemirror/editorHistoryCache';
 import type { PasteAssets } from './codemirror/paste/assetPaste';
-import { findAllTables } from './codemirror/table/tableGeometry';
-import { tableCellEditor } from './codemirror/table-engine/tableCellEditor';
-import { EXCEL_HTML, GOOGLE_SHEETS_HTML, BROWSER_TABLE_HTML, WORD_TABLE_HTML } from './codemirror/table/tableClipboardFixtures';
+import { findAllTables } from './codemirror/table/integration/tableGeometry';
+import { tableCellEditor } from './codemirror/table/engine/tableCellEditor';
+import { EXCEL_HTML, GOOGLE_SHEETS_HTML, BROWSER_TABLE_HTML, WORD_TABLE_HTML } from './codemirror/table/integration/tableClipboardFixtures';
 
 /**
  * CHARACTERIZATION of the paste pipeline as the app runs it: a real `<MarkdownEditor>` (so the real

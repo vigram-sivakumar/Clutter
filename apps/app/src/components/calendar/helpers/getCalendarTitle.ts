@@ -1,4 +1,4 @@
-import { formatDate } from '@shared/helpers/time';
+import { formatDate } from '@shared/time';
 
 /**
  * Returns the calendar title.

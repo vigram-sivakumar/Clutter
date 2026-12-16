@@ -1,8 +1,8 @@
 import { WidgetType } from '@codemirror/view';
 
-import { formatDateReferenceDisplay, isValidDateReference } from '@shared/helpers/time/dateReference';
-import { readDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
-import { getSystemLocale } from '@shared/helpers/time/dateLocale';
+import { formatDateReferenceDisplay, isValidDateReference } from '@shared/time/dateReference';
+import { readDateFormatChoice } from '@shared/time/dateFormatPreference';
+import { getSystemLocale } from '@shared/time/dateLocale';
 
 import type { DateResolution } from './dateResolution';
 

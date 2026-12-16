@@ -5,7 +5,7 @@ import { CoverAttribution } from '@components/cover-attribution/CoverAttribution
 import { coverAttributionFor } from '@core/integrations/unsplash/unsplashAttribution';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import { COPY_URL_LABEL } from '@core/presentation/resourceActionLabels';
 import { ResourceContextMenu, type ContextMenuPoint } from '../body/ResourceContextMenu';
 import type { ResourceTopBarActionsProps } from '../topbar/ResourceTopBarActions';

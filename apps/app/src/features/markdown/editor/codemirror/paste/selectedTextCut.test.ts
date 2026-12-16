@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, undoDepth } from '@codemirror/commands';
-import { clearClipboardTextEvidence, matchingClipboardTextKind, recordClipboardText } from '@shared/helpers/clipboardProvenance';
+import { clearClipboardTextEvidence, matchingClipboardTextKind, recordClipboardText } from '@shared/clipboard/clipboardProvenance';
 import { selectedTextCut } from './selectedTextCut';
 
 const views: EditorView[] = [];

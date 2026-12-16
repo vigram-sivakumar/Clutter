@@ -55,7 +55,7 @@ export const METADATA_TOKEN_PATTERN = /@([a-zA-Z]+):(\S+)/g;
  *
  * Shape-matched only, not calendar-validated — same parse-vs-validate
  * split the editor's `Date` node uses (`isValidCalendarDate`,
- * `shared/helpers/time`): an invalid-but-shaped date like `@2026-13-45`
+ * `shared/time`): an invalid-but-shaped date like `@2026-13-45`
  * still gets captured as `dueDate` here, exactly as `@due:` already
  * captures its value with zero validation today. Not a new leniency this
  * change introduces — a pre-existing property of this extractor.

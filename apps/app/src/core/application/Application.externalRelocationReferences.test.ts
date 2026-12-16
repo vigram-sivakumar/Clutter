@@ -12,7 +12,7 @@ import { DailyNoteService } from './daily-notes/DailyNoteService';
 import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { VaultBuilder, VaultScanner } from '../vault/ingest';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { AtomicWriteFileSystem } from '../vault/atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../vault/atomic-write/AtomicWriteFileSystem';
 import { InMemoryAtomicVaultWriter } from '../vault/testing/InMemoryAtomicVaultWriter';
 import type { VaultFileSystem } from '../vault/providers/VaultFileSystem';
 import { BrowserFileSystemWatcher } from '../vault/providers/BrowserFileSystemWatcher';

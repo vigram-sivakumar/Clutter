@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { getSystemLocale } from '@shared/helpers/time/dateLocale';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
+import { getSystemLocale } from '@shared/time/dateLocale';
+import { toDate } from '@shared/time/helpers/toDate';
 import type { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import type { CalendarDate as CalendarDateModel } from '../../models/CalendarDate';
 import './Date.css';

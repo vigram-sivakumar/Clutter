@@ -11,9 +11,9 @@
 
 import { encodeWikiLinkTableSource, scanWikiLink } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { modelsEqual, readTable, serializeTable, TableEngineError, type TableModel } from '../table-engine/tableModel';
+import { modelsEqual, readTable, serializeTable, TableEngineError, type TableModel } from '../table/engine/tableModel';
 import { rectangular } from './clipboardGrid';
-import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { clipboardLimits, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
 
 export type HtmlPiece =
   | { readonly kind: 'markdown'; readonly text: string }

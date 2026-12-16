@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { COMPLETION_ICONS } from '../completionPopup/completionIcons';
+import { COMPLETION_ICONS } from '../completion-popup/completionIcons';
 import { embedResourceRow } from '../embed/embedCompletionRow';
 import { wikiLinkRow } from './wikiLinkCompletionRow';
 import type { WikiLinkSuggestion } from './wikiLinkSuggestion';

@@ -12,8 +12,8 @@ import {
   isIndentedPastColumn,
   resolveLineIndentContext,
 } from '../indent/markdownIndentContext';
-import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
-import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { ownedListEndLine } from '../block-ownership/sourceLineBoundaries';
+import { blockIndexAt, semanticBlocks } from '../block-ownership/sourceBlockPartition';
 import { isPresentedQuoteNode } from './quotePresentation';
 
 /**

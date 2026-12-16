@@ -1,6 +1,6 @@
 import type { ResolveDate } from './date/dateResolution';
-import type { OnOpenFencedCodeMenu } from './fencedCode/FencedCodeActionsButtonWidget';
-import type { OnOpenUrlPasteMenu } from './link/urlPaste/UrlPasteAnchorWidget';
+import type { OnOpenFencedCodeMenu } from './fenced-code/FencedCodeActionsButtonWidget';
+import type { OnOpenUrlPasteMenu } from './link/url-paste/UrlPasteAnchorWidget';
 import type { OnImageClick, OnOpenImageMenu } from './image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick } from './pdf/PdfEmbedWidget';
 import type { ResolveImageSrc } from './image/imageSrcResolution';
@@ -12,10 +12,10 @@ import type { ResolveEmbedImage } from './embed/embedImageResolution';
 import type { ResolveEmbedPdf } from './pdf/embedPdfResolution';
 import type { ResolvePageEmbed } from '../../render/blocks/pageEmbedResolution';
 import type { GetEmbedSuggestions } from './embed/embedSuggestion';
-import type { GetHeadingSuggestions } from './completionPopup/headingCompletion';
+import type { GetHeadingSuggestions } from './completion-popup/headingCompletion';
 import type { NoteEmbedAncestry } from './embed/noteEmbedAncestry';
 import type { OnOpenNoteEmbedMenu, FoldStatePersistence } from './embed/NoteEmbedWidget';
-import type { OnTableHandleMenuChange } from './table/tableHandleMenuSync';
+import type { OnTableHandleMenuChange } from './table/integration/tableHandleMenuSync';
 import type { PasteAssets } from './paste/assetPaste';
 
 /** Live resolver getters and document rendering/interaction configuration.

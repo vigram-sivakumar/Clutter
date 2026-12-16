@@ -14,6 +14,6 @@ grep -qE '^\s*atomicWrites: true,' src/core/featureFlags.ts \
 if grep -q 'VITE_ATOMIC_WRITES' src/core/featureFlags.ts; then
   echo "FAIL: an environment variable can switch atomic saves off (src/core/featureFlags.ts)" >&2; exit 1
 fi
-../../node_modules/.bin/vitest run src/core/vault/atomicWrite/AtomicWriteContract.test.ts src/core/vault/atomicWrite/AtomicWriteFileSystem.test.ts >/dev/null \
+../../node_modules/.bin/vitest run src/core/vault/atomic-write/AtomicWriteContract.test.ts src/core/vault/atomic-write/AtomicWriteFileSystem.test.ts >/dev/null \
   || { echo "FAIL: the atomic-writer contract tests do not pass" >&2; exit 1; }
 echo "ok: atomic saves are on in the Rust and interface halves, with no switch and no fallback"

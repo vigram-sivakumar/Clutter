@@ -24,7 +24,7 @@ import { FolderCreator } from '../folder/FolderCreator';
 import { DailyNoteService } from '../daily-notes/DailyNoteService';
 import type { Folder } from '../../vault/models/Folder';
 import { NavigationRouter } from '../navigation/NavigationRouter';
-import { createNoteFromTemplate } from '@features/notes/helpers/createNoteFromTemplate';
+import { createNoteFromTemplate } from '@features/notes/commands/createNoteFromTemplate';
 
 const ROOT = '/vault';
 

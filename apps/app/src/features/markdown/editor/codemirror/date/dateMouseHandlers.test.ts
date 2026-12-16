@@ -6,7 +6,7 @@ import { EditorView } from '@codemirror/view';
 import { createInlineLivePreviewParticipants } from '../highlight/inlineLivePreviewParticipants';
 import { inlineLivePreviewRegion } from '../highlight/inlineLivePreviewRegion';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { handleRenderedTokenPress } from '../semanticToken/tokenMouseHandlers';
+import { handleRenderedTokenPress } from '../semantic-token/tokenMouseHandlers';
 import { getDateActivation } from './dateActivation';
 import { findAtRestDateAt } from './dateEngagement';
 import { handleDateClick } from './dateMouseHandlers';

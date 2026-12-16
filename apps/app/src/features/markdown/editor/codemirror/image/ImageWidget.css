@@ -7,7 +7,7 @@
  * lives in. Genuinely shared rules this widget also depends on
  * (`.cm-media-block`, `.cm-media-resize-handle`, the base
  * `.cm-media-controls` positioning/reveal, the read-only mutating-hide
- * rule) live in `mediaPresentation/embedLayout.css` instead — see that
+ * rule) live in `media-presentation/embedLayout.css` instead — see that
  * file's own doc comment.
  */
 
@@ -37,7 +37,7 @@
    sizing algorithm already respects `max-width` as its outer bound.
 
    **`display` is deliberately NOT declared here — see `.cm-media-block`'s
-   own doc comment in `mediaPresentation/embedLayout.css`.** This rule used to declare
+   own doc comment in `media-presentation/embedLayout.css`.** This rule used to declare
    `display: inline-flex; vertical-align: top;` directly (2026-09-03
    widget-buffer spacing fix: an inline-level box avoids CM6's own
    `cm-widgetBuffer` cursor-anchor `<img>` siblings each ballooning onto
@@ -46,7 +46,7 @@
    narrow/custom-width image share its line with adjacent Markdown text
    whenever there was horizontal room (a real reported layout bug) — the
    global media/embed block-flow contract (`.cm-media-block`,
-   `mediaPresentation/embedLayout.css`) requires `display: block`
+   `media-presentation/embedLayout.css`) requires `display: block`
    unconditionally instead, and separately re-solves the widget-buffer
    ballooning this reintroduces (`.cm-widgetBuffer`'s own rule alongside
    `.cm-media-block` there). `vertical-align` is dropped for the same reason:
@@ -123,7 +123,7 @@ box's resolved width — never computed in code.
 
 `calc(100% - 1px)`, not a literal `100%` — the identical caret-overflow
 bug `.cm-invalid-embed` has its own full account of in
-`mediaPresentation/invalidEmbedCard.css`
+`media-presentation/invalidEmbedCard.css`
 (same root cause, confirmed the same way: a working Fill image reported
 the identical "editor shifts ~1-2px when the caret lands next to it"
 symptom). Any container in this file styled to the full available width
@@ -386,7 +386,7 @@ body.cm-image-resizing-nesw .cm-image-container .tok-image {
 /* Item 5 (2026-09-02 UX baseline): "the entire controls area remains
    visible" while this image's own options menu is open. Needed as its
    own rule, not covered by the shared :hover/:focus-within reveal
-   (`mediaPresentation/embedLayout.css`) — ImageOptionsMenu is a React
+   (`media-presentation/embedLayout.css`) — ImageOptionsMenu is a React
    Overlay mounted outside this container's own DOM subtree (Overlay's
    usual portal-style rendering), so once the pointer/keyboard focus moves
    into the open menu, neither pseudo-class still matches here.
@@ -398,7 +398,7 @@ body.cm-image-resizing-nesw .cm-image-container .tok-image {
    (the menu's own Overlay anchor going stale). A broken/invalid embed has
    no menu to open at all, so `.cm-invalid-embed__controls` never actually
    matches this selector — listed on the shared rule in
-   `mediaPresentation/embedLayout.css` for the reveal mechanism only, not
+   `media-presentation/embedLayout.css` for the reveal mechanism only, not
    needed here. */
 .cm-editor .cm-image-container:is([data-menu-open='true'], [data-move-picker-open='true']) > .cm-media-controls {
   opacity: 1;

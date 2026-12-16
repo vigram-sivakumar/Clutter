@@ -6,7 +6,7 @@ import { RoundIconButton } from '@components/button/RoundIconButton';
 import { useOverlay } from '@components/overlay/hooks/useOverlay';
 import { useRejectShakeField } from '@components/property-list/useRejectShake';
 import { TaskDatePicker } from '@features/tasks/sidebar/TaskDatePicker';
-import type { ISODate } from '@shared/helpers/time/types';
+import type { ISODate } from '@shared/time/types';
 import { formatTaskDueDate } from '@features/tasks/helpers/formatTaskDueDate';
 
 import './NewTaskContent.css';

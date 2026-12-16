@@ -1,5 +1,5 @@
 import './Weekdays.css';
-import { weekdayNames, type WeekStart } from '@shared/helpers/time/weekStart';
+import { weekdayNames, type WeekStart } from '@shared/time/weekStart';
 
 interface CalendarWeekdaysProps {
   weekStart?: WeekStart;

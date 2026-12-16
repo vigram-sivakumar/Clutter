@@ -63,7 +63,7 @@ describe('application typography usage contract', () => {
     expect(fontSizes('components/menu/MenuItem.css', '.entry.menu__item')).toEqual(['var(--text-ui-control)']);
     expect(fontSizes('components/picker-list/PickerList.css', '.entry.picker-list__item')).toEqual(['var(--text-ui-control)']);
     expect(fontSizes('components/picker-list/PickerList.css', '.entry.picker-list__create-row')).toEqual(['var(--text-ui-control)']);
-    expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('features/markdown/editor/codemirror/completion-popup/completionRow.css', '.completion-row')).toEqual(['var(--text-ui-control)']);
   });
 
   it('owns both pill typography and height in exactly two variants, including during editing', () => {
@@ -127,7 +127,7 @@ describe('application typography usage contract', () => {
     }
     expect(read('app/layouts/page/header/Page.Title.css')).toContain('font-size: var(--text-md-title)');
     expect(read('features/markdown/editor/MarkdownEditor.css')).toContain('font-size: var(--text-md-body)');
-    expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row__emoji')).toEqual(['var(--icon-emoji-inline)']);
+    expect(fontSizes('features/markdown/editor/codemirror/completion-popup/completionRow.css', '.completion-row__emoji')).toEqual(['var(--icon-emoji-inline)']);
   });
 });
 
@@ -173,7 +173,7 @@ describe('application line-height roles', () => {
       ['components/entry/SearchEntry.css', '.search-entry__excerpt', 'caption'],
       ['components/picker-list/PickerList.css', '.entry.picker-list__item', 'control'],
       ['components/property-list/PropertyList.css', '.property-list', 'body'],
-      ['features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row', 'control'],
+      ['features/markdown/editor/codemirror/completion-popup/completionRow.css', '.completion-row', 'control'],
       ['features/settings/settings-page/SettingsPage.css', '.settings-page__title', 'title'],
     ];
     for (const [path, selector, role] of rules) {
@@ -187,11 +187,11 @@ describe('application line-height roles', () => {
     expect(read('components/property-list/Pill.css')).toContain('line-height: var(--lh-ui-body);');
     expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-height);');
     expect(read('components/picker-list/PickerList.css')).toContain('--picker-list-asset-height: 44px;');
-    expect(read('features/markdown/editor/codemirror/completionPopup/completionRow.css')).toContain('height: var(--lh-ui-control);');
+    expect(read('features/markdown/editor/codemirror/completion-popup/completionRow.css')).toContain('height: var(--lh-ui-control);');
   });
 
   it('uses paired UI roles in shell, recovery, cover picker and shortcut surfaces', () => {
-    for (const path of ["app/StartupFrame.css","app/devLab/DevLab.css","app/layouts/app-layout/status/RecoveryDialog.css","app/layouts/page/PageBanner.css","app/layouts/page/breadcrumb/Breadcrumb.css","app/layouts/page/cover/image-picker/ImagePicker.Asset.css","app/layouts/page/cover/image-picker/ImagePicker.Link.css","app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css","app/layouts/page/cover/image-picker/ImagePicker.css","app/layouts/page/header/Page.Description.css","app/layouts/page/topbar/SaveFailureNotice.css","app/shortcuts/ShortcutsDialog.css"]) {
+    for (const path of ["app/StartupFrame.css","app/dev-lab/DevLab.css","app/layouts/app-layout/status/RecoveryDialog.css","app/layouts/page/PageBanner.css","app/layouts/page/breadcrumb/Breadcrumb.css","app/layouts/page/cover/image-picker/ImagePicker.Asset.css","app/layouts/page/cover/image-picker/ImagePicker.Link.css","app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css","app/layouts/page/cover/image-picker/ImagePicker.css","app/layouts/page/header/Page.Description.css","app/layouts/page/topbar/SaveFailureNotice.css","app/shortcuts/ShortcutsDialog.css"]) {
       for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|caption)\);/)?.[1];
         if (!role) continue;
@@ -222,7 +222,7 @@ describe('application line-height roles', () => {
   });
 
   it('uses paired UI roles in collection tables, search, PDF chrome and feature dialogs', () => {
-    for (const path of ["features/collection/components/table/CollectionTable.css","features/collection/components/table/cells/CollectionTableCell.css","features/daily-notes/sidebar/DailyNotesList.css","features/markdown/editor/codemirror/fencedCode/FencedCodeActionsMenu.css","features/notes/shortcuts/NewFolderContent.css","features/pdf/PdfViewer.css","features/search/SearchOverlay.css","features/settings/settings-group/SettingsGroup.css","features/settings/space-page/SpacePage.css","features/settings/support-page/SupportPage.css","features/tags/shortcuts/NewTagContent.css","features/tasks/shortcuts/NewTaskContent.css","features/tasks/sidebar/Task.css"]) {
+    for (const path of ["features/collection/components/table/CollectionTable.css","features/collection/components/table/cells/CollectionTableCell.css","features/daily-notes/sidebar/DailyNotesList.css","features/markdown/editor/codemirror/fenced-code/FencedCodeActionsMenu.css","features/notes/shortcuts/NewFolderContent.css","features/pdf/PdfViewer.css","features/search/SearchOverlay.css","features/settings/settings-group/SettingsGroup.css","features/settings/space-page/SpacePage.css","features/settings/support-page/SupportPage.css","features/tags/shortcuts/NewTagContent.css","features/tasks/shortcuts/NewTaskContent.css","features/tasks/sidebar/Task.css"]) {
       for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|caption)\);/)?.[1];
         if (!role) continue;
@@ -245,7 +245,7 @@ describe('document line-height authority', () => {
     expect(editor).toContain('height: var(--lh-md-body);');
     expect(editor).toContain('padding: calc(var(--lh-md-body) / 2) 0;');
     expect(read('app/layouts/page/reference/Reference.css')).toContain('max-height: calc(var(--lh-md-body) * 6);');
-    const tablePath = 'features/markdown/editor/codemirror/table/tableWidget.css';
+    const tablePath = 'features/markdown/editor/codemirror/table/integration/tableWidget.css';
     const table = read(tablePath);
     expect(table).toContain('min-height: var(--lh-md-body);');
     // Check each typography owner, including the inert intrinsic-size probe,
@@ -267,7 +267,7 @@ describe('document line-height authority', () => {
         [...declarations.matchAll(/(?:^|;)\s*line-height\s*:\s*([^;]+);/g)].map(([, value]) => value?.trim())),
         selector).toEqual(['var(--lh-md-body)']);
     }
-    expect(read('features/markdown/editor/codemirror/table/tableDragGhost.css')).toContain('line-height: var(--lh-md-body);');
+    expect(read('features/markdown/editor/codemirror/table/integration/tableDragGhost.css')).toContain('line-height: var(--lh-md-body);');
     expect(read('features/collection/components/note/preview/NotePageCanvas.css')).toContain('line-height: var(--lh-md-body);');
     const remaining: string[] = [];
     for (const path of sourceFiles(src)) {
@@ -282,7 +282,7 @@ describe('canonical document typography consumers', () => {
   const preview = 'features/collection/components/note/preview/NotePageCanvas.css';
 
   it('shares document-body title and UI-body path metrics across embed headers', () => {
-    const header = 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
+    const header = 'features/markdown/editor/codemirror/media-presentation/invalidEmbedCard.css';
     const rules = [...cssRules(header)];
     for (const selector of [
       '.cm-editor .cm-invalid-embed__title',
@@ -308,7 +308,7 @@ describe('canonical document typography consumers', () => {
 
   it('uses body text in all document content projections and caption for supporting labels', () => {
     const bodyRules = [
-      ['features/markdown/editor/codemirror/table/tableDragGhost.css', '.cm-table-drag-ghost-cell'],
+      ['features/markdown/editor/codemirror/table/integration/tableDragGhost.css', '.cm-table-drag-ghost-cell'],
       [preview, '.note-page-canvas .markdown-blocks__table th'],
       [preview, '.note-page-canvas .markdown-blocks__table td'],
       ['app/layouts/page/reference/Reference.css', '.reference-entry__body'],
@@ -335,7 +335,7 @@ describe('canonical document typography consumers', () => {
     expect(input.find(({ selectors }) => selectors.trim() === '.input__field::placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
     const utilities = [...cssRules('design-system/styles/utilities.css')];
     expect(utilities.find(({ selectors }) => selectors.trim() === '.placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
-    const property = [...cssRules('app/layouts/page/AddPropertyRow.css')];
+    const property = [...cssRules('app/layouts/page/properties/AddPropertyRow.css')];
     expect(property.find(({ selectors }) => selectors.trim() === '.property-list__new-row .property-list__placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
   });
 
@@ -499,8 +499,8 @@ describe('welcome screen supporting copy', () => {
 describe('contained block surfaces and independent selection feedback', () => {
   const editor = 'features/markdown/editor/MarkdownEditor.css';
   const note = 'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css';
-  const invalid = 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
-  const media = 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css';
+  const invalid = 'features/markdown/editor/codemirror/media-presentation/invalidEmbedCard.css';
+  const media = 'features/markdown/editor/codemirror/media-presentation/embedLayout.css';
 
   function declarationsFor(path: string, selector: string): string {
     const rules = [...cssRules(path)].filter((rule) =>
@@ -558,10 +558,10 @@ describe('contained block surfaces and independent selection feedback', () => {
 
 describe('stable editor header and inline badge geometry', () => {
   const editor = 'features/markdown/editor/MarkdownEditor.css';
-  const layout = 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css';
+  const layout = 'features/markdown/editor/codemirror/media-presentation/embedLayout.css';
 
   it('reserves invalid action space and changes only visibility on hover or focus', () => {
-    const rules = [...cssRules('features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css')]
+    const rules = [...cssRules('features/markdown/editor/codemirror/media-presentation/MediaFloatingControls.css')]
       .map(({ selectors, declarations }) => ({ selectors: selectors.replace(/\/\*[\s\S]*?\*\//g, ''), declarations }));
     const base = rules.find(({ selectors }) => selectors.trim() === '.cm-embed-controls');
     expect(base?.declarations).toContain('flex: 0 0 auto;');
@@ -645,23 +645,23 @@ describe('shared Markdown block radius', () => {
     for (const path of [
       'MarkdownEditor.css',
       'codemirror/embed/NoteEmbedWidget.css',
-      'codemirror/mediaPresentation/invalidEmbedCard.css',
+      'codemirror/media-presentation/invalidEmbedCard.css',
       'codemirror/image/ImageWidget.css',
       'codemirror/pdf/PdfEmbedWidget.css',
     ]) {
       expect(read(base + path), path).toContain('border-radius: var(--md-block-radius);');
     }
-    const selection = read(base + 'codemirror/table/tableSelectionOverlay.css');
+    const selection = read(base + 'codemirror/table/integration/tableSelectionOverlay.css');
     expect(selection).toContain('border: 2px solid var(--border-accent);');
     expect(selection).toContain('border-radius: var(--md-block-radius-xs);');
-    expect(read(base + 'codemirror/table/tableDragGhost.css')).toContain('border-radius: max(0px, calc(var(--md-block-radius-xs) - 2px));');
-    const table = read(base + 'codemirror/table/tableWidget.css');
+    expect(read(base + 'codemirror/table/integration/tableDragGhost.css')).toContain('border-radius: max(0px, calc(var(--md-block-radius-xs) - 2px));');
+    const table = read(base + 'codemirror/table/integration/tableWidget.css');
     expect(table).toContain('border-radius: var(--md-block-radius-xs);');
     expect(read(base + 'codemirror/blockRangeSelection.css')).toMatch(/\.cm-table-inner::after\s*\{[^}]*border-radius: calc\(var\(--md-block-radius-xs\) \+ var\(--md-block-object-selection-inline\)\) \/ calc\(var\(--md-block-radius-xs\) \+ var\(--md-block-selection-block\)\);/);
     for (const corner of ['start-start', 'start-end', 'end-start', 'end-end']) {
       expect(table).toContain('border-' + corner + '-radius: max(0px, calc(var(--md-block-radius-xs) - var(--cm-table-border-thickness)));');
     }
-    const outer = [...cssRules(base + 'codemirror/table/tableWidget.css')].find(rule => rule.selectors.trim() === '.cm-editor .cm-table-wrapper table' && rule.declarations.includes('border-collapse: separate;'));
+    const outer = [...cssRules(base + 'codemirror/table/integration/tableWidget.css')].find(rule => rule.selectors.trim() === '.cm-editor .cm-table-wrapper table' && rule.declarations.includes('border-collapse: separate;'));
     expect(outer?.declarations).not.toMatch(/(?:^|;)\s*overflow(?:-[xy])?\s*:/);
     expect(read(base + 'codemirror/blockRangeSelection.css')).toContain('border-radius: inherit;');
   });
@@ -669,7 +669,7 @@ describe('shared Markdown block radius', () => {
 
 describe('semantic block surface geometry', () => {
   const base = 'features/markdown/editor/codemirror/';
-  const paint = base + 'semanticBlockSelection/semanticBlockPaint.css';
+  const paint = base + 'semantic-block-selection/semanticBlockPaint.css';
   const object = base + 'blockRangeSelection.css';
 
   it('replaces the resting note, invalid and PDF card fill while semantic selection owns the halo', () => {
@@ -709,10 +709,10 @@ describe('semantic block surface geometry', () => {
       expect(rule?.selectors).not.toContain('[data-media-width-default]');
       expect(rule?.declarations).toContain('inset-inline-' + side + ': calc(var(--space-2) - var(--md-local-card-surface-' + side + '));');
     }
-    const handles = [...cssRules(base + 'mediaPresentation/embedLayout.css')].find(
+    const handles = [...cssRules(base + 'media-presentation/embedLayout.css')].find(
       ({ selectors }) => selectors.trim() === '.cm-editor .cm-media-resize-handle');
     expect(handles?.declarations).toContain('z-index: 6;');
-    const controls = [...cssRules(base + 'mediaPresentation/MediaFloatingControls.css')].find(
+    const controls = [...cssRules(base + 'media-presentation/MediaFloatingControls.css')].find(
       ({ selectors }) => selectors.includes('.cm-embed-controls') && selectors.includes('.cm-pdf-embed-pagination'));
     expect(controls?.declarations.trim()).toBe('z-index: 6;');
     const pagination = [...cssRules(base + 'pdf/PdfEmbedWidget.css')].find(

@@ -1,9 +1,9 @@
 import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
-import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from './codemirror/mediaPresentation/invalidEmbedMenu';
-import { InvalidEmbedMoreActions } from './codemirror/mediaPresentation/InvalidEmbedMoreActions';
-import { inSemanticBlockMode, leaveSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
-import { selectedSemanticBlocks } from './codemirror/semanticBlockSelection/semanticBlockRanges';
+import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from './codemirror/media-presentation/invalidEmbedMenu';
+import { InvalidEmbedMoreActions } from './codemirror/media-presentation/InvalidEmbedMoreActions';
+import { inSemanticBlockMode, leaveSemanticBlockMode } from './codemirror/semantic-block-selection/semanticBlockMode';
+import { selectedSemanticBlocks } from './codemirror/semantic-block-selection/semanticBlockRanges';
 import { scrollViewportBounds, physicalScrollBounds, centeredRevealDelta, selectedCellRevealDelta } from '@shared/interaction';
 import { useDeferredMountFocus } from '@shared/interaction/useDeferredMountFocus';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -38,58 +38,58 @@ import { editorBottomClick, focusEditorAtPoint } from './codemirror/editorBottom
 import { focusEditorIfNeeded } from './codemirror/editorFocus';
 import { editorExitUp } from './codemirror/editorExitUp';
 import { unfoldToReveal } from './codemirror/fold/unfoldToReveal';
-import { tableCellEditor } from './codemirror/table-engine/tableCellEditor';
-import type { TableCommand } from './codemirror/table-engine/tableCommands';
-import { attachTableOutsideClickHandling } from './codemirror/table/tableOutsideClick';
-import type { TableColumnAlignment } from './codemirror/table/tableAlignment';
-import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/TableHandleMenu';
-import { axisSelectionSpan } from './codemirror/table-engine/tableInteraction';
-import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/tableHandleMenuSync';
+import { tableCellEditor } from './codemirror/table/engine/tableCellEditor';
+import type { TableCommand } from './codemirror/table/engine/tableCommands';
+import { attachTableOutsideClickHandling } from './codemirror/table/integration/tableOutsideClick';
+import type { TableColumnAlignment } from './codemirror/table/integration/tableAlignment';
+import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/integration/TableHandleMenu';
+import { axisSelectionSpan } from './codemirror/table/engine/tableInteraction';
+import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/integration/tableHandleMenuSync';
 import { isolateHistory } from '@codemirror/commands';
-import { planStructuralNormalization } from './codemirror/blockOwnership/structuralNormalization';
-import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
+import { planStructuralNormalization } from './codemirror/block-ownership/structuralNormalization';
+import { removeEmbedAtWidget } from './codemirror/media-presentation/embedRemovalRange';
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { revealCellElement } from './codemirror/highlight/revealTableCell';
-import { InlineMediaActionsMenu } from './codemirror/mediaPresentation/InlineMediaActionsMenu';
-import { useBlockResourceMove } from './codemirror/mediaPresentation/useBlockResourceMove';
-import { lockedMediaAccess, refreshLockedMediaControls, type LockedMediaTarget } from './codemirror/mediaPresentation/mediaContextMenu';
+import { InlineMediaActionsMenu } from './codemirror/media-presentation/InlineMediaActionsMenu';
+import { useBlockResourceMove } from './codemirror/media-presentation/useBlockResourceMove';
+import { lockedMediaAccess, refreshLockedMediaControls, type LockedMediaTarget } from './codemirror/media-presentation/mediaContextMenu';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './codemirror/image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick, OpenPdfMenuParams } from './codemirror/pdf/PdfEmbedWidget';
 import { NoteEmbedMoreActions } from './codemirror/embed/NoteEmbedMoreActions';
 import type { OnOpenNoteEmbedMenu, OpenNoteEmbedMenuParams } from './codemirror/embed/NoteEmbedWidget';
-import { FencedCodeActionsMenu } from './codemirror/fencedCode/FencedCodeActionsMenu';
-import { UrlPasteMenu, type UrlPasteMenuAnchor } from './codemirror/link/urlPaste/UrlPasteMenu';
+import { FencedCodeActionsMenu } from './codemirror/fenced-code/FencedCodeActionsMenu';
+import { UrlPasteMenu, type UrlPasteMenuAnchor } from './codemirror/link/url-paste/UrlPasteMenu';
 import { useLinkContextMenu } from './codemirror/link/useLinkContextMenu';
-import type { OnOpenUrlPasteMenu } from './codemirror/link/urlPaste/UrlPasteAnchorWidget';
-import { clearUrlPasteEntry, findUrlPasteEntryById } from './codemirror/link/urlPaste/urlPasteChoiceState';
-import { planUrlPasteImage } from './codemirror/link/urlPaste/urlPasteImage';
-import type { OnOpenFencedCodeMenu, OpenFencedCodeMenuParams } from './codemirror/fencedCode/FencedCodeActionsButtonWidget';
+import type { OnOpenUrlPasteMenu } from './codemirror/link/url-paste/UrlPasteAnchorWidget';
+import { clearUrlPasteEntry, findUrlPasteEntryById } from './codemirror/link/url-paste/urlPasteChoiceState';
+import { planUrlPasteImage } from './codemirror/link/url-paste/urlPasteImage';
+import type { OnOpenFencedCodeMenu, OpenFencedCodeMenuParams } from './codemirror/fenced-code/FencedCodeActionsButtonWidget';
 import {
   resolveFencedCodeInfoRange,
   resolveFencedCodeText,
   resolveFencedCodeTextRange,
   resolveFencedCodeOpeningLine,
-} from './codemirror/fencedCode/fencedCodeInfoRange';
-import { resolveFileExtension } from './codemirror/fencedCode/fencedCodeFileExtension';
-import { formatCode, resolveFormatterParser } from './codemirror/fencedCode/codeFormatting';
+} from './codemirror/fenced-code/fencedCodeInfoRange';
+import { resolveFileExtension } from './codemirror/fenced-code/fencedCodeFileExtension';
+import { formatCode, resolveFormatterParser } from './codemirror/fenced-code/codeFormatting';
 import { getImageUiState, setImageUiState, type ImageDisplayMode } from './codemirror/image/imageUiState';
-import { commitMediaPresentation, liveMediaActionSource, commitNoteEmbedToWikiLink, toggleMediaSource } from './codemirror/mediaPresentation/mediaPresentationCommit';
-import { commitFencedCodeEdit, liveFencedCodeActionSource, commitFencedCodeRemoval } from './codemirror/fencedCode/fencedCodeActionCommit';
+import { commitMediaPresentation, liveMediaActionSource, commitNoteEmbedToWikiLink, toggleMediaSource } from './codemirror/media-presentation/mediaPresentationCommit';
+import { commitFencedCodeEdit, liveFencedCodeActionSource, commitFencedCodeRemoval } from './codemirror/fenced-code/fencedCodeActionCommit';
 import {
   getImagePresentation,
   computeImagePresentationUpdate,
   getPdfPresentation,
   computePdfPresentationUpdate,
-} from './codemirror/mediaPresentation/mediaPresentationUpdate';
+} from './codemirror/media-presentation/mediaPresentationUpdate';
 import {
   DEFAULT_IMAGE_PRESENTATION,
   resolveFitSizeOnSwitch,
   type ImagePresentation,
   type MediaAlignment,
-} from './codemirror/mediaPresentation/mediaPresentationModel';
-import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
+} from './codemirror/media-presentation/mediaPresentationModel';
+import { copyWithFeedback } from '@shared/clipboard/copyWithFeedback';
 import { useToast } from '@components/toast/ToastProvider';
-import { downloadTextFile } from '@shared/helpers/downloadTextFile';
+import { downloadTextFile } from '@shared/downloads/downloadTextFile';
 import type {
   MarkdownEditorHandle,
   MarkdownEditorProps,
@@ -121,7 +121,7 @@ export type {
   EmbedPageSuggestion,
   EmbedTargetSuggestion,
 } from './codemirror/embed/embedSuggestion';
-export type { GetHeadingSuggestions, HeadingSuggestion } from './codemirror/completionPopup/headingCompletion';
+export type { GetHeadingSuggestions, HeadingSuggestion } from './codemirror/completion-popup/headingCompletion';
 export type {
   ResolveEmbedImage,
   EmbedImageResolution,
@@ -134,10 +134,10 @@ export type { OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';
 export type { ResolveImageResource } from './codemirror/image/imageResourceResolution';
 export type { ResolveImageSrc, ImageSrcResolution } from './codemirror/image/imageSrcResolution';
 import { refreshEditorPresentation, refreshInlinePresentation } from './codemirror/highlight/refreshEditorPresentation';
-import { subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
-import { subscribeLocalDay } from '@shared/helpers/time/subscribeLocalDay';
-import { subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
-import { subscribeSystemLocale } from '@shared/helpers/time/dateLocale';
+import { subscribeDateFormatChoice } from '@shared/time/dateFormatPreference';
+import { subscribeLocalDay } from '@shared/time/subscribeLocalDay';
+import { subscribeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
+import { subscribeSystemLocale } from '@shared/time/dateLocale';
 import './editorSurfaceStyles';
 
 /** Keep the widget-owned DOM anchor stable while its React menu is open. */

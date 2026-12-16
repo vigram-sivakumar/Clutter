@@ -1,5 +1,5 @@
-import { isPast, isToday } from '@shared/helpers/time';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
+import { isPast, isToday } from '@shared/time';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
 
 /**
  * Where a task's explicit due date sits relative to today — the ONE interpretation of a due date

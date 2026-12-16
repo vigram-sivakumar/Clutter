@@ -16,7 +16,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { isListItemNode, getListMarkRange, type ListMarkRange } from '../blockOwnership/listMarkerSource';
+import { isListItemNode, getListMarkRange, type ListMarkRange } from '../block-ownership/listMarkerSource';
 
 /**
  * Live Preview rendering for **bullet** (`-`, `*`, `+`) **and ordered**

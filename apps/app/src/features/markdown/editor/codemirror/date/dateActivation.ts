@@ -1,6 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 
-import { isValidDateReference } from '@shared/helpers/time/dateReference';
+import { isValidDateReference } from '@shared/time/dateReference';
 
 import type { DateNodeRange } from './dateEngagement';
 import { fallbackDateResolution, type ResolveDate } from './dateResolution';
@@ -9,7 +9,7 @@ import { scanDate } from '../../../../../core/vault/ingest/grammar/dateScanner';
 /**
  * Scans a Date node's raw text and resolves it, exposing only the
  * `activate()` callback the generic hop/click/keyboard mechanism
- * (`semanticToken/tokenMouseHandlers.ts`, `semanticToken/tokenKeymap.ts`)
+ * (`semantic-token/tokenMouseHandlers.ts`, `semantic-token/tokenKeymap.ts`)
  * needs — shared by `dateMouseHandlers.ts` and `dateKeymap.ts`, mirroring
  * `wikiLinkActivation.ts`/`tagActivation.ts`. Returns `null` when the node
  * can't be re-scanned (only possible if the buffer changed out from under

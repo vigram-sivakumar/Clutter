@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider } from '@components/toast/ToastProvider';
 import { Settings } from '../Settings';
-import { writeDateFormatChoice, readDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { writeDateFormatChoice, readDateFormatChoice } from '@shared/time/dateFormatPreference';
 import { writeStartupBehavior } from '../startup-setting/startupPreference';
 import type { ResetSettingsOutcome } from './resetSettingsToDefaults';
 

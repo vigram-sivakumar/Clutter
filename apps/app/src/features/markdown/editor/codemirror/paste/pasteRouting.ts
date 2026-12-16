@@ -1,15 +1,15 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { tableCellEditor } from '../table/engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { reportClipboardRejection } from './clipboardFeedback';
 import { classifyPaste } from './pasteClassification';
 import { insertRichMarkdown, insertRootPaste, planTextStructuralPaste } from './rootPasteTransaction';
-import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
 import { assetPasteLifetime } from './assetPasteLifetime';
 import { normalizeRootClipboardInput } from './externalPaste';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 
 /** The root document owns ordinary paste. Table cell and range events
  * are consumed by the engine's projection before they reach this handler.

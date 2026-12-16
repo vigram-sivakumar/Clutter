@@ -10,7 +10,7 @@ import { FrontmatterParser } from '../ingest/FrontmatterParser';
 import { PageRebuilder } from '../ingest/PageRebuilder';
 import { PageBuilder } from '../ingest/PageBuilder';
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
-import { AtomicExternalChangeError, AtomicNotCommittedError } from '../atomicWrite/atomicWriteErrors';
+import { AtomicExternalChangeError, AtomicNotCommittedError } from '../atomic-write/atomicWriteErrors';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
 import type { Page } from '../models/Page';
 import type { Folder } from '../models/Folder';

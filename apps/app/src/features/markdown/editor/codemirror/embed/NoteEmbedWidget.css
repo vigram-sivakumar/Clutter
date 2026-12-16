@@ -2,7 +2,7 @@
  * Inline Markdown note embed (`![[Page]]`, `NoteEmbedWidget.ts`): a header (collapse caret, icon, title and
  * path, Edit source / More actions) above a nested read-only editor. The header buttons reuse the shared
  * `.cm-media-control` chrome; this file only adds the row they sit in. The read-only mutating-control hide
- * (`.cm-note-embed-control--mutating`) lives in `mediaPresentation/embedLayout.css`.
+ * (`.cm-note-embed-control--mutating`) lives in `media-presentation/embedLayout.css`.
  *
  * Never put `margin` on a CM6-managed line or block element here (CLAUDE.md): use `padding`.
  * A nested embed is one inside another note embed (`.cm-note-embed--nested`, from the embed ancestry), never merely one in
@@ -135,7 +135,7 @@
   color: var(--foreground-tertiary);
 }
 
-/* Title and path layout comes from the invalid card's rules (`mediaPresentation/invalidEmbedCard.css`) so the
+/* Title and path layout comes from the invalid card's rules (`media-presentation/invalidEmbedCard.css`) so the
  * two states cannot drift. Here: the group takes the free space, and the title truncates. */
 .cm-note-embed__text {
   flex: 1 1 auto;

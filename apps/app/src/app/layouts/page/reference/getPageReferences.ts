@@ -6,7 +6,7 @@ import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import type { BodySnapshot, SourcedTask, EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
 import { canPreviewReference, extractReferenceLine } from './extractReferenceLine';
 import { tableCellForRange } from '@core/presentation/tableCellContext';
 import { tagParser } from '@core/vault/ingest/tag/tagParser';

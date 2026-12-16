@@ -1,8 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Transaction } from '@codemirror/state';
-import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
-import { deletesProtectedCompletionMetadata } from '../blockOwnership/sourceLineBoundaries';
+import { selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { createSelectedTextBlockTransaction } from '../semantic-block-selection/ownedBlockTransaction';
+import { deletesProtectedCompletionMetadata } from '../block-ownership/sourceLineBoundaries';
 
 /** Whole-block formatting is separate from wrapping native text ranges.
  * Only one-line paragraphs are eligible. Never wrap blank lines, block

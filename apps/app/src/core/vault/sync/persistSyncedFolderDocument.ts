@@ -4,7 +4,7 @@ import type { VaultFileSystem } from '../providers/VaultFileSystem';
 import { FolderBuilder } from '../ingest/FolderBuilder';
 import { FrontmatterParser } from '../ingest/FrontmatterParser';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
-import { AtomicNotCommittedError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
+import { AtomicNotCommittedError, isWriteConflict } from '../atomic-write/atomicWriteErrors';
 
 export interface PersistSyncedFolderDocumentDeps {
   readonly fileSystem: VaultFileSystem;

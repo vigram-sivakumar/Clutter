@@ -1,7 +1,7 @@
 import { normalizeIconPatch } from './iconPatch';
 import { assertNoteCreationAllowed, isTaskInboxPath } from '../../vault/initialize/ReservedResources';
 import { NameTakenError } from '../NameTakenError';
-import { AtomicExternalChangeError, classifySaveFailure, classifyWriteRefusal, isRetryableSaveFailure, type SaveFailureKind, type WriteRefusal } from '../../vault/atomicWrite/atomicWriteErrors';
+import { AtomicExternalChangeError, classifySaveFailure, classifyWriteRefusal, isRetryableSaveFailure, type SaveFailureKind, type WriteRefusal } from '../../vault/atomic-write/atomicWriteErrors';
 import type {
   CreateFromSourceOutcome,
   ShippedPageSource,
@@ -377,7 +377,7 @@ export class PageOperations {
      * `DocumentSession`/`currentRevision`. Exists so this class can shape
      * what actually reaches disk without depending on the concrete
      * implementation (table-column normalization,
-     * `features/markdown/editor/codemirror/table/tableColumnNormalization.ts`)
+     * `features/markdown/editor/codemirror/table/integration/tableColumnNormalization.test.ts`)
      * — that module depends on CM6/Lezer, which belongs to the editor/UI
      * layer, not the Application layer this class lives in; `PageOperations`
      * only ever sees the abstract `(markdown: string) => string` shape.

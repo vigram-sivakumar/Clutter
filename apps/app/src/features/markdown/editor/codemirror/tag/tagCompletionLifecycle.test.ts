@@ -6,7 +6,7 @@ import { acceptCompletion, completionStatus, currentCompletions } from '@codemir
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { semanticCompletion } from '../completion';
-import { renderCompletionRow } from '../completionPopup/completionRow';
+import { renderCompletionRow } from '../completion-popup/completionRow';
 import type { GetTagSuggestions } from './tagSuggestion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 

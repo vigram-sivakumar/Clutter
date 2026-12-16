@@ -7,8 +7,8 @@ import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceKind } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceKind } from '@core/presentation/resource-actions/resourceActionTypes';
 import { folderEntry, noteEntry } from '@features/collection/testing/collectionEntry';
 
 import { CollectionBody } from './CollectionBody';

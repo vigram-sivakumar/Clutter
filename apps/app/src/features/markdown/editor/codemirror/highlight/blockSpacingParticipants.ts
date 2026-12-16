@@ -1,5 +1,5 @@
 import type { EditorState } from '@codemirror/state';
-import { allowsEmbedBlockPresentation } from '../mediaPresentation/embedBlockPresentation';
+import { allowsEmbedBlockPresentation } from '../media-presentation/embedBlockPresentation';
 import { embedAsWikiLinkPresentation } from '../wikilink/wikiLinkDecorations';
 
 /**

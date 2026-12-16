@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readShowAssetsInFolders, writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
+import { readShowAssetsInFolders, writeShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
 import { Settings } from '../Settings';
 import { SettingsSidebar } from '../settings-sidebar/SettingsSidebar';
 import { ShowAssetsInFoldersSetting } from './ShowAssetsInFoldersSetting';

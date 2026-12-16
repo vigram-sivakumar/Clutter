@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { history, undoDepth } from '@codemirror/commands';
 import { buildEditorExtensions } from '../buildEditorExtensions';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { autocompletion } from '@codemirror/autocomplete';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -17,7 +17,7 @@ import type { EmbedImageResolution, ResolveEmbedImage } from '../embed/embedImag
 import type { GetEmbedSuggestions } from '../embed/embedSuggestion';
 import type { EmbedPdfResolution, ResolveEmbedPdf } from './embedPdfResolution';
 import type { OnOpenPdfMenu, OnPdfEmbedClick } from './PdfEmbedWidget';
-import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from '../mediaPresentation/invalidEmbedMenu';
+import { invalidEmbedMenuOpener, type InvalidEmbedMenuRequest } from '../media-presentation/invalidEmbedMenu';
 
 // Same PDF.js mocking shape PdfPageCanvas.test.tsx/PdfViewer.test.tsx
 // already establish — this suite is about the Embed lifecycle wiring

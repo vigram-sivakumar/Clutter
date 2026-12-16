@@ -30,8 +30,8 @@ import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
-import { writeShowTemplateSuggestions } from '@shared/helpers/showTemplateSuggestionsPreference';
-import { createTemplate } from '@features/notes/helpers/createTemplate';
+import { writeShowTemplateSuggestions } from '@shared/preferences/showTemplateSuggestionsPreference';
+import { createTemplate } from '@features/notes/commands/createTemplate';
 import type { Page } from '@core/vault/models/Page';
 
 // A vault path becomes a loadable URL through Tauri's convertFileSrc, which jsdom has no runtime for.

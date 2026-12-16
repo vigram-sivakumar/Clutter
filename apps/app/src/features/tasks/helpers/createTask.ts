@@ -4,12 +4,12 @@ import type { TaskOperations } from '@core/application/task/TaskOperations';
 import { splitDueDate } from '@core/vault/ingest/grammar/taskLineScanner';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { taskInboxPath } from '@core/vault/initialize/ReservedResources';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
+import { toDate } from '@shared/time/helpers/toDate';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
 import {
   readDefaultTaskLocation,
   type DefaultTaskLocation,
-} from '@shared/helpers/defaultTaskLocationPreference';
+} from '@shared/preferences/defaultTaskLocationPreference';
 
 /** One global creation workflow; the caller may override the preference for Inbox's contextual New action. */
 export async function createTask(

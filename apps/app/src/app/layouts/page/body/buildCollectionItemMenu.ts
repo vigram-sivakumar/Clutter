@@ -2,8 +2,8 @@ import { buildSelectionBatchItem } from './selectionBatchFeedback';
 import type { Application } from '@core/application/Application';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 
-import { buildMenuFromDefinitions, buildAssetActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { RESOURCE_ACTIONS } from '@core/presentation/resourceActions/resourceActionDefinitions';
+import { buildMenuFromDefinitions, buildAssetActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import { RESOURCE_ACTIONS } from '@core/presentation/resource-actions/resourceActionDefinitions';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import { PAGE_DELETE_CONFIRMATION_MESSAGE } from '@features/notes/helpers/folderActionConfirmation';
 import type { Asset } from '@core/vault/models/Asset';
@@ -14,11 +14,11 @@ import {
   buildAssetMenuHandlers,
   buildLocalMediaAssetActionMenu,
   type AssetMenuActions,
-} from '@features/notes/helpers/buildAssetMenuHandlers';
+} from '@features/notes/commands/buildAssetMenuHandlers';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
 import { buildMoveDestinationItems } from '@features/notes/helpers/buildMoveDestinationItems';
-import { createFolderInZone } from '@features/notes/helpers/createFolderInZone';
+import { createFolderInZone } from '@features/notes/commands/createFolderInZone';
 import { buildTagLineMenu } from '@features/tags/helpers/buildTagLineMenu';
 import { buildResourceContextMenu } from '../topbar/buildTopBarActions';
 import { buildResourceMenuOptions, type ResourceMenuOps } from '../topbar/buildResourceMenuOptions';

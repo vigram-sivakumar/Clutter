@@ -6,8 +6,8 @@ import { EmptyEntry } from '@components/entry/EmptyEntry';
 import { FavoritesSection } from '@app/layouts/sidebar/section/FavoritesSection';
 import { Tag } from '../sidebar/Tag';
 import { TagContextEntry } from '../sidebar/TagContextEntry';
-import { REVEAL_IN_CLUTTER } from '@core/presentation/resourceActions/resourceActionDefinitions';
-import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { REVEAL_IN_CLUTTER } from '@core/presentation/resource-actions/resourceActionDefinitions';
+import { buildMenuFromDefinitions, buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import { buildTagMenuHandlers } from './buildTagMenuHandlers';
 import { groupTagsByFavorite } from './groupTagsByFavorite';
 import {

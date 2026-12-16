@@ -1,4 +1,4 @@
-import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
+import type { TokenNodeRange } from '../semantic-token/tokenEngagement';
 
 export type LinkNodeRange = TokenNodeRange;
 

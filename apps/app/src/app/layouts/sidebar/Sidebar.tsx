@@ -4,7 +4,7 @@ import { tasksForView } from '@features/tasks/helpers/tasksForView';
 import { useWorkspace } from '@app/hooks/useWorkspace';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
+import { useFolderItemLimit } from '@shared/preferences/folderItemLimitPreference';
 import { collectionViewKeyForSidebarLevel } from '@core/application/collection/collectionViewKey';
 import {
   forgetInLevelOrder,
@@ -12,7 +12,7 @@ import {
   setLevelSort,
 } from '@features/notes/sidebar/sidebarOrderActions';
 import type { TaskExpansionKey } from '@features/tasks/helpers/groupTasks';
-import { useTaskItemLimit } from '@shared/helpers/taskItemLimitPreference';
+import { useTaskItemLimit } from '@shared/preferences/taskItemLimitPreference';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { TaskDisplayConfig } from '@features/tasks/helpers/groupTasks';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
@@ -21,7 +21,7 @@ import {
   shiftDailyNoteDate,
   todayAsDailyNoteDate,
 } from '@features/daily-notes/helpers/shiftDailyNoteDate';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
+import { toDate } from '@shared/time/helpers/toDate';
 import './Sidebar.css';
 import { Tabs, Tab, tabPanelProps } from '@components/tabs/Tabs';
 import { AppIcon } from '@shared/icon';
@@ -40,7 +40,7 @@ import { Footer } from './footer/Footer';
 import { useNativeFileMenu } from './useNativeFileMenu';
 import { useShortcutHandlers } from '@app/shortcuts/ShortcutsProvider';
 import { useNativeEditMenu } from './useNativeEditMenu';
-import { createLocationActions } from '@features/notes/helpers/createLocationActions';
+import { createLocationActions } from '@features/notes/commands/createLocationActions';
 import { useSpaces } from '@app/spaces/SpacesContext';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
 import { RowContextMenuEnabled } from '@components/entry/EntryMenuContext';
@@ -49,18 +49,18 @@ import { EditTaskDialog } from '@features/tasks/shortcuts/EditTaskDialog';
 import { useTaskEditSurface } from '@features/tasks/shortcuts/useTaskEditSurface';
 import { NewTagDialog } from '@features/tags/shortcuts/NewTagDialog';
 import { NewFolderDialog } from '@features/notes/shortcuts/NewFolderDialog';
-import { createAndOpenFolder } from '@features/notes/helpers/createAndOpenFolder';
-import { createNote } from '@features/notes/helpers/createNote';
-import { createTemplate } from '@features/notes/helpers/createTemplate';
+import { createAndOpenFolder } from '@features/notes/commands/createAndOpenFolder';
+import { createNote } from '@features/notes/commands/createNote';
+import { createTemplate } from '@features/notes/commands/createTemplate';
 import {
   reportUpload,
   uploadAssets,
-} from '@features/notes/helpers/uploadAssets';
+} from '@features/notes/commands/uploadAssets';
 import { useToast } from '@components/toast/ToastProvider';
 import { createTask } from '@features/tasks/helpers/createTask';
 import { testIds } from '@shared/testing/selectors';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
-import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ClutterRevealTarget } from '@core/presentation/resource-actions/resourceActionTypes';
 import type { SidebarTab } from '@core/application/workspace/WorkspaceSessionStore';
 
 interface SidebarProps {

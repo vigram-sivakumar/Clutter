@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceActionContext } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceActionContext } from '@core/presentation/resource-actions/resourceActionTypes';
 import { renderTopBarActions } from './topBarRegistry';
 
 const leafIds = (menu: ReturnType<typeof buildResourceActionMenu>) =>

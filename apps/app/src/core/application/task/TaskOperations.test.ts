@@ -1411,7 +1411,7 @@ describe('Tidy up adds only task lines to user Markdown', () => {
 
 
 it('recovers privately when an open Daily Note was normalized during its save', async () => {
-  const { formatTablesForTest } = await import('../../../features/markdown/editor/codemirror/table-engine/tableFormatTestFixtures');
+  const { formatTablesForTest } = await import('../../../features/markdown/editor/codemirror/table/engine/tableFormatTestFixtures');
   const raw = '- [ ] Move exactly once @2026-11-20';
   const source = { ...buildPage('inbox-source', raw), path: `${ROOT}/.clutter/inbox.md` };
   const env = setup(source, undefined, formatTablesForTest);

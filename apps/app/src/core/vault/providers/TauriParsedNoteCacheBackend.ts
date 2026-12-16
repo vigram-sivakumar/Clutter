@@ -3,7 +3,7 @@ import type {
   ParsedNoteCacheBackend,
   ParsedNoteCacheReadResult,
   ParsedNoteCacheWriteStatus,
-} from '../persistence/parsedNoteCache/ParsedNoteCacheBackend';
+} from '../persistence/parsed-note-cache/ParsedNoteCacheBackend';
 
 /** Native cache store (src-tauri/src/parse_cache.rs): application cache dir, atomic writes. */
 export class TauriParsedNoteCacheBackend implements ParsedNoteCacheBackend {

@@ -13,7 +13,7 @@ import type { TagResolution } from './tagResolution';
  * independent of how it's currently displayed. Still a real `WidgetType`
  * — not a no-decoration/`null` skip — specifically so this participates in
  * the existing `semanticTokenDecorations`/`EditorView.atomicRanges`
- * coupling (`semanticToken/tokenDecorations.ts`) the same way every other
+ * coupling (`semantic-token/tokenDecorations.ts`) the same way every other
  * at-rest semantic token does: atomicity there is derived entirely from
  * whether a widget decoration exists, so a `null` render would silently
  * lose whole-token atomic deletion, not just the visual replacement.

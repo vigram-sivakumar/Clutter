@@ -1,12 +1,12 @@
 import type { EditorState } from '@codemirror/state';
-import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
-import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { captureClipboard } from '@shared/clipboard/clipboardSnapshot';
+import { describeClipboard, traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
 import { representationsFromSnapshot } from './clipboardRepresentations';
 import { chooseDocumentRepresentation, type RepresentationDecision } from './clipboardRepresentationPolicy';
 import { type PasteContext, pasteContextAt } from './pasteContext';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { directImagePasteDestination } from '../link/urlPaste/urlPasteImage';
-import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { directImagePasteDestination } from '../link/url-paste/urlPasteImage';
+import { matchingClipboardTextKind } from '@shared/clipboard/clipboardProvenance';
 
 export type { AssetPasteInput, PasteStrategy, SkippedFiles } from './clipboardRepresentationPolicy';
 

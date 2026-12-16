@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AtomicNotCommittedError } from '../../vault/atomicWrite/atomicWriteErrors';
+import { AtomicNotCommittedError } from '../../vault/atomic-write/atomicWriteErrors';
 import { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
 import { SpaceProfileStore } from './SpaceProfileStore';
 

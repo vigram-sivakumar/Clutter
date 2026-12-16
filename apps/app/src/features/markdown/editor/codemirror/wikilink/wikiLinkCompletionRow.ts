@@ -1,11 +1,11 @@
 import { formatDailyNoteTitle } from '@core/presentation/formatDailyNoteTitle';
-import { isToday } from '@shared/helpers/time';
+import { isToday } from '@shared/time';
 import { systemIconSvg } from '@shared/icon';
 
-import { assetCompletionRow } from '../completionPopup/assetCompletionRow';
-import { COMPLETION_ICONS } from '../completionPopup/completionIcons';
-import { withReferencePath, type CompletionRowSpec, type RowCompletion } from '../completionPopup/completionRow';
-import { COMPLETION_SECTIONS } from '../completionPopup/completionSections';
+import { assetCompletionRow } from '../completion-popup/assetCompletionRow';
+import { COMPLETION_ICONS } from '../completion-popup/completionIcons';
+import { withReferencePath, type CompletionRowSpec, type RowCompletion } from '../completion-popup/completionRow';
+import { COMPLETION_SECTIONS } from '../completion-popup/completionSections';
 import type { WikiLinkSuggestion } from './wikiLinkSuggestion';
 
 /**

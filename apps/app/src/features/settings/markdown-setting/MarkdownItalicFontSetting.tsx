@@ -1,5 +1,5 @@
 import { Switch } from '@components/switch/Switch';
-import { useMarkdownItalicFont, writeMarkdownItalicFont } from '@shared/helpers/markdownItalicFontPreference';
+import { useMarkdownItalicFont, writeMarkdownItalicFont } from '@shared/preferences/markdownItalicFontPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function MarkdownItalicFontSetting() {

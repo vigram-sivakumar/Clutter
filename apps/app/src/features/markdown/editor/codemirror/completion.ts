@@ -2,19 +2,19 @@ import { autocompletion, type CompletionSource } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state';
 import type { WikiLinkSourceContext } from '@core/vault/ingest/grammar/wikiLinkScanner';
 
-import { completionTabKeymap } from './completionPopup/completionAcceptance';
+import { completionTabKeymap } from './completion-popup/completionAcceptance';
 import { findWikiLinkAt } from './wikilink/wikiLinkEngagement';
 import { findEmbedAt } from './embed/embedEngagement';
-import { completionSectionLimit, limitCompletionSections } from './completionPopup/completionSectionLimit';
-import { completionNotice } from './completionPopup/completionNotice';
-import { completionScrollFade } from './completionPopup/completionScrollFade';
-import { renderCompletionRow } from './completionPopup/completionRow';
-import { completionTooltipSpaceExtension } from './completionPopup/completionTooltipSpace';
-import { completionPopupTheme } from './completionPopup/completionPopupTheme';
+import { completionSectionLimit, limitCompletionSections } from './completion-popup/completionSectionLimit';
+import { completionNotice } from './completion-popup/completionNotice';
+import { completionScrollFade } from './completion-popup/completionScrollFade';
+import { renderCompletionRow } from './completion-popup/completionRow';
+import { completionTooltipSpaceExtension } from './completion-popup/completionTooltipSpace';
+import { completionPopupTheme } from './completion-popup/completionPopupTheme';
 import { dateCompletionSource } from './date/dateCompletionSource';
 import { embedCompletionSource } from './embed/embedCompletionSource';
 import type { GetEmbedSuggestions } from './embed/embedSuggestion';
-import type { GetHeadingSuggestions } from './completionPopup/headingCompletion';
+import type { GetHeadingSuggestions } from './completion-popup/headingCompletion';
 import { tagCompletionSource } from './tag/tagCompletionSource';
 import type { ResolveTag } from './tag/tagResolution';
 import type { GetTagSuggestions } from './tag/tagSuggestion';
@@ -53,7 +53,7 @@ function outsideReference(source: CompletionSource): CompletionSource {
  * more entry to `override`, its completions carrying a `row` (see below) —
  * never a new `autocompletion()` call, and never a change to this file's shape.
  *
- * Every kind's rows are drawn by the one `renderCompletionRow` (`completionPopup/`): a source maps
+ * Every kind's rows are drawn by the one `renderCompletionRow` (`completion-popup/`): a source maps
  * its suggestions to a row spec, it never renders DOM or styles of its own, so all five kinds
  * (`[[`, `![[`, `![[Page#`, `#`, `@`) look, space and select like `PickerList`'s rows. The one
  * `completionPopupTheme()` skins the popup itself.

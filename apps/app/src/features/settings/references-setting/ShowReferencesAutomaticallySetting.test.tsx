@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
+import { readShowReferencesAutomatically } from '@shared/preferences/showReferencesAutomaticallyPreference';
 import { Settings } from '../Settings';
 import { ShowReferencesAutomaticallySetting } from './ShowReferencesAutomaticallySetting';
 

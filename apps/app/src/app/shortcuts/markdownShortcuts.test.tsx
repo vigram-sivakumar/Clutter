@@ -12,7 +12,7 @@ import { EditorView } from '@codemirror/view';
 
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
-import { findAllTables, getNavigableRows, getRowCellBounds } from '@features/markdown/editor/codemirror/table/tableGeometry';
+import { findAllTables, getNavigableRows, getRowCellBounds } from '@features/markdown/editor/codemirror/table/integration/tableGeometry';
 import { MARKDOWN_SHORTCUT_GROUPS } from './markdownShortcuts';
 import type { ShortcutKeySpec } from './shortcuts';
 

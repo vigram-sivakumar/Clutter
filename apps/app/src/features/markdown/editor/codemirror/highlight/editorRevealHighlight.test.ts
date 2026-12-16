@@ -6,7 +6,7 @@ import { EditorView } from '@codemirror/view';
 import { clearRevealHighlight, editorRevealHighlight, getRevealState, setRevealHighlight } from './editorRevealHighlight';
 import { mergeRevealSurfaceBounds } from './revealSurfaceGeometry';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { tableWidgetDecoration } from '../table/tableWidgetField';
+import { tableWidgetDecoration } from '../table/integration/tableWidgetField';
 
 function mountView(doc: string): EditorView {
   const parent = document.createElement('div');

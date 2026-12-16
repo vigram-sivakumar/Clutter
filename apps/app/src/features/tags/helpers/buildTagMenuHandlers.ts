@@ -1,4 +1,4 @@
-import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ResourceActionHandlers } from '@core/presentation/resource-actions/resourceActionTypes';
 import type { TagRowActions } from './renderTags';
 
 /**

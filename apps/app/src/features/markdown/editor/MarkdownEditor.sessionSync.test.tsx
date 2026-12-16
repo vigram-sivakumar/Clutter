@@ -21,8 +21,8 @@ import { DocumentTransaction } from '@core/engine/DocumentTransaction';
 
 import { MarkdownEditor } from './MarkdownEditor';
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
-import { applySemanticSelection, inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
-import { semanticBlockSpan, selectedSemanticBlocks } from './codemirror/semanticBlockSelection/semanticBlockRanges';
+import { applySemanticSelection, inSemanticBlockMode } from './codemirror/semantic-block-selection/semanticBlockMode';
+import { semanticBlockSpan, selectedSemanticBlocks } from './codemirror/semantic-block-selection/semanticBlockRanges';
 
 /**
  * The editor as PageHost drives it, with the real DocumentSession: the host reads the session's text

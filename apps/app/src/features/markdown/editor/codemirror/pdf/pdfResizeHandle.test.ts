@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';

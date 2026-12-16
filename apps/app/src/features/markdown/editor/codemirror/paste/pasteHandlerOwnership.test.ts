@@ -36,7 +36,7 @@ describe('paste handler ownership', () => {
     const router = files.find((file) => file.path === 'codemirror/paste/pasteRouting.ts')!;
 
     expect(router.code.match(new RegExp(PASTE_HANDLER.source, 'g'))).toHaveLength(1);
-    const projection = files.find(file => file.path === 'codemirror/table-engine/tableProjection.ts')!.code;
+    const projection = files.find(file => file.path === 'codemirror/table/engine/tableProjection.ts')!.code;
     expect(projection).toContain("root.addEventListener('paste', clipboard, true)");
     expect(router.code).not.toContain('cellPasteRouting');
   });
@@ -57,12 +57,12 @@ describe('paste handler ownership', () => {
     expect(owners).toEqual([
       'codemirror/paste/clipboardRepresentations.ts',
       'codemirror/paste/pasteClassification.ts',
-      'codemirror/table-engine/tableCellEditor.ts',
+      'codemirror/table/engine/tableCellEditor.ts',
     ]);
-    const grid = files.find(file => file.path === 'codemirror/table-engine/tableClipboard.ts')!.code;
+    const grid = files.find(file => file.path === 'codemirror/table/engine/tableClipboard.ts')!.code;
     expect(grid).not.toMatch(/\b(?:readGrid|readScalarCell|readClipboardGrid|readHtmlGrid|decodeClipboardRepresentations)\b/);
     const root = files.find(file => file.path === 'codemirror/paste/pasteClassification.ts')!.code;
-    const cell = files.find(file => file.path === 'codemirror/table-engine/tableCellEditor.ts')!.code;
+    const cell = files.find(file => file.path === 'codemirror/table/engine/tableCellEditor.ts')!.code;
     expect(root).toContain('chooseDocumentRepresentation(');
     expect(cell).toContain('chooseCellRepresentation(');
   });
@@ -71,10 +71,10 @@ describe('paste handler ownership', () => {
     const grid = files.find(file => file.path === 'codemirror/paste/clipboardGrid.ts')!.code;
     expect(grid).not.toContain('clipboardTextTables');
     expect(grid).not.toContain('@codemirror/view');
-    const output = files.find(file => file.path === 'codemirror/table-engine/tableClipboard.ts')!.code;
+    const output = files.find(file => file.path === 'codemirror/table/engine/tableClipboard.ts')!.code;
     expect(output).toContain('clipboardGrid');
     expect(output).not.toContain('clipboardTextTables');
-    const cell = files.find(file => file.path === 'codemirror/table-engine/tableCellEditor.ts')!.code;
+    const cell = files.find(file => file.path === 'codemirror/table/engine/tableCellEditor.ts')!.code;
     expect(cell).not.toContain("from '../paste/rootPasteTransaction'");
     for (const path of ['codemirror/paste/rootPasteTransaction.ts', 'codemirror/paste/selectedTextCut.ts']) {
       expect(files.find(file => file.path === path)!.code).toMatch(/from ['"][^'"]*clipboardTransaction['"]/);
@@ -101,14 +101,14 @@ describe('paste handler ownership', () => {
   it('keeps clipboard refusal feedback independent of asset resolution', () => {
     const feedback = files.find(file => file.path === 'codemirror/paste/clipboardFeedback.ts')!.code;
     expect(feedback).not.toMatch(/assetPaste|@codemirror\/view/);
-    for (const path of ['codemirror/paste/pasteRouting.ts', 'codemirror/table-engine/tableCellEditor.ts']) {
+    for (const path of ['codemirror/paste/pasteRouting.ts', 'codemirror/table/engine/tableCellEditor.ts']) {
       const code = files.find(file => file.path === path)!.code;
       expect(code).toMatch(/import \{ reportClipboardRejection \} from ['"][^'"]*clipboardFeedback['"]/);
     }
   });
 
   it('execution strategies consume decoded content, never reread clipboard data', () => {
-    for (const path of ['codemirror/table-engine/tableCreatePaste.ts', 'codemirror/paste/assetPaste.ts']) {
+    for (const path of ['codemirror/table/engine/tableCreatePaste.ts', 'codemirror/paste/assetPaste.ts']) {
       const code = files.find((file) => file.path === path)!.code;
 
       expect(code).not.toMatch(/readClipboard(?:Table|Grid)\(/);

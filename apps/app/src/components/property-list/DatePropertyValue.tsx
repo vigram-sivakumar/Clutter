@@ -4,7 +4,7 @@ import type { FocusEvent, KeyboardEvent } from 'react';
 import { Input } from '@components/input/Input';
 import { DatePickerOverlay, focusDatePickerCalendar } from '@components/date-picker/DatePicker';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';
-import { parseDateInput } from '@shared/helpers/time/parseDateInput';
+import { parseDateInput } from '@shared/time/parseDateInput';
 
 import type { PropertyEditability } from './PropertyList.types';
 import { PropertyValueCell } from './PropertyValueCell';

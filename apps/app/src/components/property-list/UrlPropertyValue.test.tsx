@@ -13,14 +13,14 @@ import { UrlPropertyValue, parseUrlPropertyInput } from './UrlPropertyValue';
 
 const openExternalUrl = vi.fn<(url: string) => Promise<void>>(async () => {});
 
-vi.mock('@shared/helpers/openExternalUrl', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@shared/helpers/openExternalUrl')>();
+vi.mock('@shared/native-interaction/openExternalUrl', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@shared/native-interaction/openExternalUrl')>();
   return { ...actual, openExternalUrl: (url: string) => openExternalUrl(url) };
 });
 
 const copyTextToClipboard = vi.fn<(text: string) => Promise<void>>(async () => {});
 
-vi.mock('@shared/helpers/copyTextToClipboard', () => ({
+vi.mock('@shared/clipboard/copyTextToClipboard', () => ({
   copyTextToClipboard: (text: string) => copyTextToClipboard(text),
 }));
 

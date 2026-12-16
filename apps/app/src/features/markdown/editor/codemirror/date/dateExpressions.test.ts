@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { WeekStart } from '@shared/helpers/time/weekStart';
-import { startOfWeek } from '@shared/helpers/time/weekStart';
+import type { WeekStart } from '@shared/time/weekStart';
+import { startOfWeek } from '@shared/time/weekStart';
 import { parseWeekday, resolveDateExpression, resolveDayOfMonth, type DateExpressionContext } from './dateExpressions';
 
 // Thursday, 2026-08-20.

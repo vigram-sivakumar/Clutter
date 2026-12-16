@@ -7,7 +7,7 @@ import { DailyNotesShortcuts } from './DailyNotesShortcuts';
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { toISODate } from '@shared/time/helpers/toISODate';
 import type { Page } from '@core/vault/models/Page';
 
 afterEach(() => {

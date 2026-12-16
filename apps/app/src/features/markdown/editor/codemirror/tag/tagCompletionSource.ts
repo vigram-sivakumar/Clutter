@@ -1,9 +1,9 @@
 import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete';
 
 import { serializeTagName } from '@core/vault/models/Tag';
-import type { RowCompletion } from '../completionPopup/completionRow';
-import { COMPLETION_SECTIONS } from '../completionPopup/completionSections';
-import { trailingSpaceChange } from '../completionPopup/trailingSpace';
+import type { RowCompletion } from '../completion-popup/completionRow';
+import { COMPLETION_SECTIONS } from '../completion-popup/completionSections';
+import { trailingSpaceChange } from '../completion-popup/trailingSpace';
 import { tagCreateRow, tagRow } from './tagCompletionRow';
 import { extractTagTriggerQuery } from './tagTrigger';
 import type { GetTagSuggestions } from './tagSuggestion';

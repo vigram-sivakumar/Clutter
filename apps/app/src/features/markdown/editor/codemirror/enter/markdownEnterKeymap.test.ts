@@ -8,8 +8,8 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { structuralExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { structuralExitLineAdmission } from '../block-ownership/tableExitLineAdmission';
+import { sourceBoundaryRoles } from '../block-ownership/sourceBlockPartition';
 import { markdownEnterCommand } from './markdownEnterKeymap';
 
 /**

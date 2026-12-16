@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   readFolderItemLimitChoice,
   writeFolderItemLimitChoice,
-} from '@shared/helpers/folderItemLimitPreference';
+} from '@shared/preferences/folderItemLimitPreference';
 import { Settings } from '../Settings';
 import { FolderItemsSetting } from './FolderItemsSetting';
 

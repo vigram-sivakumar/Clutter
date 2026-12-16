@@ -18,8 +18,8 @@ import { orderedListStructuralNormalization, planNumberedChanges } from '../list
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { INDENT_UNIT_STRING } from './markdownIndentContext';
 import { markdownIndentLess, markdownIndentMore } from './markdownIndentKeymap';
-import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
-import { sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
+import { preservesProtectedTextJoins } from '../block-ownership/sourceLineBoundaries';
+import { sourceScopeAt } from '../block-ownership/sourceBlockPartition';
 
 const mountedViews: EditorView[] = [];
 

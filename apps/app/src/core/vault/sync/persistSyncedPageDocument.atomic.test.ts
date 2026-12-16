@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AtomicWriteFileSystem } from '../atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../atomic-write/AtomicWriteFileSystem';
 import { FrontmatterParser } from '../ingest/FrontmatterParser';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
 import { PageBuilder } from '../ingest/PageBuilder';

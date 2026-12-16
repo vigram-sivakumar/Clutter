@@ -4,7 +4,7 @@ import {
   type CoverAttribution as CoverAttributionData,
 } from '@core/integrations/unsplash/unsplashAttribution';
 import { AppIcon } from '@shared/icon';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import './CoverAttribution.css';
 
 export interface CoverAttributionProps {

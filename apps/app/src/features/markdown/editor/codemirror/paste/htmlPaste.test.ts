@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PasteAssets } from './assetPaste';
 import { pasteRouting } from './pasteRouting';
-import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { tableSelectionHistory } from '../table-engine/tableSelectionHistory';
+import { tableCellEditor } from '../table/engine/tableCellEditor';
+import { tableSelectionHistory } from '../table/engine/tableSelectionHistory';
 import { decodeClipboardHtml, decodeDataImage, hasRichHtml, htmlToPieces } from './htmlToMarkdown';
 
 // 1x1 transparent PNG, and a different one (so "same bytes" and "different bytes" are both real).

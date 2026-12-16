@@ -30,7 +30,7 @@ vi.mock('@core/integrations/unsplash/UnsplashApi', () => ({
   getPhoto: getPhotoMock,
   trackPhotoDownload: vi.fn().mockResolvedValue(true),
 }));
-vi.mock('@shared/helpers/openExternalUrl', () => ({
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({
   openExternalUrl: vi.fn(),
 }));
 

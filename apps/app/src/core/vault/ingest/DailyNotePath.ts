@@ -1,4 +1,4 @@
-import type { ISODate } from '@shared/helpers/time/types';
+import type { ISODate } from '@shared/time/types';
 
 /**
  * Converts dates into Clutter's Daily Notes filesystem convention.

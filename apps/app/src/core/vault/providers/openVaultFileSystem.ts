@@ -1,6 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { isAtomicWritesEnabled } from '../../featureFlags';
-import { createAtomicWriteStack } from '../atomicWrite/createAtomicWriteStack';
+import { createAtomicWriteStack } from '../atomic-write/createAtomicWriteStack';
 import { LocalVaultProvider } from './LocalFileSystem';
 import type { VaultFileSystem } from './VaultFileSystem';
 

@@ -2,12 +2,12 @@ import { closeCompletion, startCompletion, type CompletionResult, type Completio
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
-import { isTabCompletion } from '../completionPopup/completionAcceptance';
-import { trailingSpaceChange } from '../completionPopup/trailingSpace';
+import { headingCompletionResult, type GetHeadingSuggestions } from '../completion-popup/headingCompletion';
+import { isTabCompletion } from '../completion-popup/completionAcceptance';
+import { trailingSpaceChange } from '../completion-popup/trailingSpace';
 import { findWikiLinkAt } from './wikiLinkEngagement';
-import { withCompletionNotice } from '../completionPopup/completionNotice';
-import { referencePathVisibility } from '../completionPopup/completionRow';
+import { withCompletionNotice } from '../completion-popup/completionNotice';
+import { referencePathVisibility } from '../completion-popup/completionRow';
 import { wikiLinkRow, type WikiLinkCompletion } from './wikiLinkCompletionRow';
 import { serializeWikiLink } from './wikiLinkSerialize';
 import { scanWikiLinkSource, splitAtFirstUnescapedPipe, type WikiLinkSourceContext } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
@@ -36,7 +36,7 @@ type InsertText = (path: string, alias: string | null) => string;
 
 /**
  * Writes `insert` over `[from, to)` and places the cursor according to the acceptance key — the one insert both a
- * note suggestion and a heading suggestion (`[[Page#Heading]]`, completionPopup/headingCompletion.ts) use.
+ * note suggestion and a heading suggestion (`[[Page#Heading]]`, completion-popup/headingCompletion.ts) use.
  */
 function applyWikiLinkInsert(view: EditorView, insert: string, from: number, to: number, sourceContext: WikiLinkSourceContext): boolean {
   // Reactivating completion inside an ALREADY-CLOSED reference (see

@@ -1,5 +1,5 @@
 import { Switch } from '@components/switch/Switch';
-import { useShowTagEmojis, writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+import { useShowTagEmojis, writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowTagEmojisSetting() {

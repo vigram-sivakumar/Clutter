@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import { folderEntry } from '@features/collection/testing/collectionEntry';
 import { AssetsCollectionBody } from './AssetsCollectionBody';
 import type { CollectionLayout } from '@core/properties/collectionViewConfig';

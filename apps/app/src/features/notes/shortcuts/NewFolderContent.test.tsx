@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { NewFolderContent } from './NewFolderContent';
-import { CREATE_TEMPLATE_LABELS } from '../helpers/createTemplateFromPage';
+import { CREATE_TEMPLATE_LABELS } from '../commands/createTemplateFromPage';
 
 const openDialog = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openDialog }));

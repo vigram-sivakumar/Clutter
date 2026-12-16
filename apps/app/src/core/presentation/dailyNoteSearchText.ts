@@ -1,7 +1,7 @@
-import { formatAbsoluteDate } from '@shared/helpers/time/dateDisplay';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
-import { getSystemLocale } from '@shared/helpers/time/dateLocale';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
+import { formatAbsoluteDate } from '@shared/time/dateDisplay';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
+import { getSystemLocale } from '@shared/time/dateLocale';
+import { toDate } from '@shared/time/helpers/toDate';
 import { formatDailyNoteTitle } from './formatDailyNoteTitle';
 
 

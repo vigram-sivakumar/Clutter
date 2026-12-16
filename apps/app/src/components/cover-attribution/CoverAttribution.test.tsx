@@ -4,10 +4,10 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { CoverAttribution, coverAttributionLabel } from './CoverAttribution';
 
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
 
 afterEach(() => {
   cleanup();

@@ -97,15 +97,15 @@ export function summarizeAppDependencies(records) {
 // in production source, including injected call arguments and command maps.
 // An unrelated string equal to a guarded command is deliberately reviewable.
 const vault = 'core/vault/';
-const atomic = vault + 'atomicWrite/NativeAtomicVaultWriter.ts';
+const atomic = vault + 'atomic-write/NativeAtomicVaultWriter.ts';
 const fs = vault + 'providers/LocalFileSystem.ts';
 const cache = vault + 'providers/TauriParsedNoteCacheBackend.ts';
 const recovery = 'core/recovery/TauriRecoveryStorage.ts';
 const space = vault + 'providers/spaceFolders.ts';
-const exportOwner = 'shared/helpers/nativeExport.ts';
+const exportOwner = 'shared/native-interaction/nativeExport.ts';
 const protectedOwners = {
   atomic_write_file: [atomic],
-  atomic_inspect_write: [atomic, vault + 'atomicWrite/createAtomicWriteStack.ts'],
+  atomic_inspect_write: [atomic, vault + 'atomic-write/createAtomicWriteStack.ts'],
   atomic_confirm_durability: [atomic],
   initialize_space: [vault + 'initialize/initializeSpace.ts'],
   move_file_no_clobber: [fs],
@@ -225,7 +225,7 @@ export function inspectSourceOwnership(path, file) {
         }
       }
       if (name === 'addEventListener' && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === 'paste') {
-        record(node, 'editor-paste-registration', 'addEventListener', relative === editor + 'codemirror/table-engine/tableProjection.ts');
+        record(node, 'editor-paste-registration', 'addEventListener', relative === editor + 'codemirror/table/engine/tableProjection.ts');
       }
     }
     if (inEditor && ts.isJsxAttribute(node) && ['onPaste', 'onPasteCapture'].includes(staticName(node.name))) {

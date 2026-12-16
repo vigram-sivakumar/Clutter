@@ -1,5 +1,5 @@
 import { Switch } from '@components/switch/Switch';
-import { useApplyTemplateCover, writeApplyTemplateCover } from '@shared/helpers/applyTemplateCoverPreference';
+import { useApplyTemplateCover, writeApplyTemplateCover } from '@shared/preferences/applyTemplateCoverPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ApplyTemplateCoverSetting() {

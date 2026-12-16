@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
 import { settleUnsplashThumbnails } from './testing/settleUnsplashThumbnails';
 import { listEditorialPhotos, searchPhotos, trackPhotoDownload } from '@core/integrations/unsplash/UnsplashApi';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 
 vi.mock('@core/integrations/unsplash/UnsplashApi', () => ({
   UNSPLASH_SHUFFLE_MAX_PAGE: 11,
@@ -14,7 +14,7 @@ vi.mock('@core/integrations/unsplash/UnsplashApi', () => ({
   searchPhotos: vi.fn(),
   trackPhotoDownload: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@shared/helpers/openExternalUrl', () => ({
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({
   openExternalUrl: vi.fn(),
 }));
 

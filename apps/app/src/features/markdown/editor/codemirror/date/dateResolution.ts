@@ -6,7 +6,7 @@
  * Narrower than either: there is no `displayLabel` here at all, and no
  * `status`. Unlike WikiLink/Tag, a Date's display label
  * (`formatDateDisplay`) and its validity (`isValidCalendarDate`) are both pure,
- * Vault-independent computations — `shared/helpers/time` needs no
+ * Vault-independent computations — `shared/time` needs no
  * injection, so `DateWidget` computes them directly rather than routing
  * them through this boundary for no reason. The *only* thing that
  * genuinely needs app-layer injection is `activate()`, since opening the

@@ -1,7 +1,7 @@
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { handleTokenClick, tokenMouseHandlers, type TokenMouseOptions } from '../semanticToken/tokenMouseHandlers';
+import { handleTokenClick, tokenMouseHandlers, type TokenMouseOptions } from '../semantic-token/tokenMouseHandlers';
 import { getUrlActivation } from './urlActivation';
 import { isUrlNode } from './urlEngagement';
 

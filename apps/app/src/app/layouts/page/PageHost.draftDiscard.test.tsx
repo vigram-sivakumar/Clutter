@@ -17,7 +17,7 @@ import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
-import { createNote } from '@features/notes/helpers/createNote';
+import { createNote } from '@features/notes/commands/createNote';
 
 /**
  * An empty new-note draft is discarded the moment the user leaves it, through the real UI: the sidebar's New

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,9 +10,9 @@ import { history, undo, redo } from '@codemirror/commands';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageLivePreview } from './imageLivePreview';
 import { imageQualityRegistry } from '@shared/image/imageQualityRegistry';
-import { cancelPendingDimensionTransitions, flipDimensionTransition } from '../mediaPresentation/mediaLayoutStyle';
+import { cancelPendingDimensionTransitions, flipDimensionTransition } from '../media-presentation/mediaLayoutStyle';
 import { getImageUiState, presentationOnlyEdit, setImageUiState, type ImageDisplayMode } from './imageUiState';
-import { getImagePresentation, computeImagePresentationUpdate } from '../mediaPresentation/mediaPresentationUpdate';
+import { getImagePresentation, computeImagePresentationUpdate } from '../media-presentation/mediaPresentationUpdate';
 
 /**
  * Regression coverage for the presentation-update flicker fix: switching

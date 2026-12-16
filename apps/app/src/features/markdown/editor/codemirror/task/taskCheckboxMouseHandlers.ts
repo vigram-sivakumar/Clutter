@@ -1,13 +1,13 @@
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { handleTokenClick, tokenMouseHandlers } from '../semanticToken/tokenMouseHandlers';
+import { handleTokenClick, tokenMouseHandlers } from '../semantic-token/tokenMouseHandlers';
 import { getTaskCheckboxActivation } from './taskCheckboxActivation';
 import { isTaskMarkerNode } from './taskEngagement';
 
 /**
  * Task-specific entry point onto the generic click mechanism
- * (`semanticToken/tokenMouseHandlers.ts`) — kept as its own named export
+ * (`semantic-token/tokenMouseHandlers.ts`) — kept as its own named export
  * since it's exercised directly in tests, same rationale as
  * `handleTagClick`/`handleWikiLinkClick`: jsdom has no `posAtCoords`
  * geometry, so tests call this with an explicit position instead of

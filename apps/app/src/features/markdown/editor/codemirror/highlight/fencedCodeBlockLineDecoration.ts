@@ -10,9 +10,9 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
-import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
+import { isFencedCodeEngaged } from '../fenced-code/fencedCodeInfoRange';
 
 /**
  * Line-level presentation of a fenced code block via Decoration.line:

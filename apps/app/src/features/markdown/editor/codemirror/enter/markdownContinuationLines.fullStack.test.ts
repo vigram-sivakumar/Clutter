@@ -13,8 +13,8 @@ import type { EditorView } from '@codemirror/view';
 
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
-import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
-import { listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
+import { isStructuralSeparatorAt } from '../block-ownership/sourceBlockPartition';
+import { listItemAtMarker, listItemMarker } from '../block-ownership/listMarkerSource';
 import { taskCompletionRemovalRanges, taskMarkerOnLine } from '../task/taskEngagement';
 
 /**

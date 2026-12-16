@@ -1,5 +1,5 @@
 import { Switch } from '@components/switch/Switch';
-import { useShowAssetsInFolders, writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
+import { useShowAssetsInFolders, writeShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowAssetsInFoldersSetting() {

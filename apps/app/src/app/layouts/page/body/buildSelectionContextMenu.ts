@@ -1,4 +1,4 @@
-import { buildSelectionActionMenu, SELECTION_ITEM_ACTION_IDS } from '@core/presentation/resourceActions/buildSelectionActionMenu';
+import { buildSelectionActionMenu, SELECTION_ITEM_ACTION_IDS } from '@core/presentation/resource-actions/buildSelectionActionMenu';
 import type { ToastApi } from '@components/toast/ToastProvider';
 import { runSelectionBatch, type SelectionBatchAction } from './selectionBatchFeedback';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';

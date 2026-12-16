@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import type { EditorState, Extension, Transaction } from '@codemirror/state';
-import { writeClipboardEventText } from '@shared/helpers/clipboardEventWrite';
-import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { writeClipboardEventText } from '@shared/clipboard/clipboardEventWrite';
+import { traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
 import { dispatchClipboardTransaction } from './clipboardTransaction';
 
 type Serialize = (text: string, state: EditorState) => string | null;

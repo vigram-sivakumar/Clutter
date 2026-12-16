@@ -1,13 +1,13 @@
 import type { EditorView } from '@codemirror/view';
 
-import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
+import { computeImagePresentationUpdate, getImagePresentation } from '../media-presentation/mediaPresentationUpdate';
 import {
   cancelPendingDimensionTransitions,
   clampMediaWidth,
   measureBox,
-} from '../mediaPresentation/mediaLayoutStyle';
-import { commitMediaPresentation } from '../mediaPresentation/mediaPresentationCommit';
-import { attachMediaResizeGesture } from '../mediaPresentation/mediaResizeGesture';
+} from '../media-presentation/mediaLayoutStyle';
+import { commitMediaPresentation } from '../media-presentation/mediaPresentationCommit';
+import { attachMediaResizeGesture } from '../media-presentation/mediaResizeGesture';
 
 /**
  * Custom pointer-driven resize, replacing the browser's native CSS

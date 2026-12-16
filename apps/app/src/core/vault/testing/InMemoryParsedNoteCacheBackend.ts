@@ -3,7 +3,7 @@ import {
   type ParsedNoteCacheBackend,
   type ParsedNoteCacheReadResult,
   type ParsedNoteCacheWriteStatus,
-} from '../persistence/parsedNoteCache/ParsedNoteCacheBackend';
+} from '../persistence/parsed-note-cache/ParsedNoteCacheBackend';
 
 /**
  * In-memory stand-in for the native cache store, for tests and the web

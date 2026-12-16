@@ -1,10 +1,10 @@
 import { focusEditorIfNeeded } from '../editorFocus';
-import { inSemanticBlockMode, semanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { isSemanticHistoryReplay } from '../semanticBlockSelection/semanticHistoryIntent';
+import { inSemanticBlockMode, semanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { isSemanticHistoryReplay } from '../semantic-block-selection/semanticHistoryIntent';
 import { syntaxTree } from '@codemirror/language';
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
-import { exactMediaDeletionRanges, exactMediaSelectionMembers, isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
-import { atomicBlockForSource, intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { isStandaloneEmbed } from '../block-ownership/standaloneMediaSource';
+import { exactMediaDeletionRanges, exactMediaSelectionMembers, isExactMediaSourceRange } from '../media-presentation/embedRemovalRange';
+import { atomicBlockForSource, intersectsSemanticFold } from '../semantic-block-selection/semanticBlockRanges';
 import { embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';
 import { findEmbedAt } from './embedEngagement';
 import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';

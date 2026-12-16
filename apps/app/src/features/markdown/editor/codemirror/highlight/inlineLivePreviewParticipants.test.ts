@@ -4,7 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { isDelimitedMarkConstruct } from '../semanticToken/tokenEngagement';
+import { isDelimitedMarkConstruct } from '../semantic-token/tokenEngagement';
 import { collectActiveInlineClasses } from './inlineLivePreviewParticipants';
 
 /**

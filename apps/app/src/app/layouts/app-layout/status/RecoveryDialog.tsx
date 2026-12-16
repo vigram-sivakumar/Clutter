@@ -5,7 +5,7 @@ import { RoundIconButton } from '@components/button/RoundIconButton';
 import { AppIcon } from '@shared/icon';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { SettingsGroup } from '@features/settings/settings-group/SettingsGroup';
-import { formatDateTimeDisplay } from '@shared/helpers/time/dateDisplay';
+import { formatDateTimeDisplay } from '@shared/time/dateDisplay';
 import type { RecoveryCandidate } from '@core/application/recovery/RecoveryOperations';
 import './RecoveryDialog.css';
 

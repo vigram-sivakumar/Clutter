@@ -12,8 +12,8 @@ import type { SyntaxNode } from '@lezer/common';
 
 import { scanImage } from './imageScanner';
 import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
-import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
+import { isStandaloneEmbed } from '../block-ownership/standaloneMediaSource';
+import { getImagePresentation } from '../media-presentation/mediaPresentationUpdate';
 
 /**
  * Per-`Image`-node UI state — whether its raw Markdown source is currently
@@ -726,7 +726,7 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
     // Walks the **old** document's syntax tree (`tr.startState`), windowed
     // narrowly around each of this transaction's own changed ranges (via
     // `iterChangedRanges`, the same narrow-window discipline `findTokenAt`
-    // in `semanticToken/tokenEngagement.ts` already established for
+    // in `semantic-token/tokenEngagement.ts` already established for
     // exactly this kind of hot-path query) — never the *new* document.
     // This is what makes it coordinate-safe by construction, not merely
     // coordinate-correct by careful arithmetic: every position involved —
@@ -859,7 +859,7 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
  * `between`'s coarser overlap semantics to have found the right entry.
  *
  * `to`, when given, seeds a not-yet-toggled node's `displayMode` from its
- * *persisted* mode (`mediaPresentation/mediaPresentationUpdate.ts`'s
+ * *persisted* mode (`media-presentation/mediaPresentationUpdate.ts`'s
  * `getImagePresentation`) instead of this field's own hardcoded `'fill'`
  * default — added for the resize milestone, once mode became something
  * `MarkdownEditor.tsx`'s `handleSelectImageDisplayMode` actually writes to

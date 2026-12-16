@@ -1,13 +1,13 @@
 import type { EditorState, Line } from '@codemirror/state';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
+import { taskContentBoundaryAfter } from '../block-ownership/listMarkerSource';
 import type { SyntaxNode } from '@lezer/common';
 
 import {
   findAtRestTokenAt,
   findTokenAt,
   type TokenNodeRange,
-} from '../semanticToken/tokenEngagement';
+} from '../semantic-token/tokenEngagement';
 
 export type TaskMarkerNodeRange = TokenNodeRange;
 

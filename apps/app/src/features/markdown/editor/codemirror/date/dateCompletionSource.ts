@@ -1,9 +1,9 @@
 import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete';
 
-import { trailingSpaceChange } from '../completionPopup/trailingSpace';
+import { trailingSpaceChange } from '../completion-popup/trailingSpace';
 import { dateRow, type DateCompletion } from './dateCompletionRow';
 import { extractDateTriggerQuery } from './dateTrigger';
-import { serializeDateReference } from '@shared/helpers/time/dateReference';
+import { serializeDateReference } from '@shared/time/dateReference';
 import { getDateSuggestions, suggestionReference, type DateSuggestion } from './dateSuggestion';
 
 function toCompletion(suggestion: DateSuggestion, boost: number): DateCompletion {

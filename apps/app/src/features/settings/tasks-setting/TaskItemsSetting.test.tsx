@@ -4,8 +4,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readTaskItemLimitChoice } from '@shared/helpers/taskItemLimitPreference';
-import { readGroupTasksByDueDate } from '@shared/helpers/groupTasksByDueDatePreference';
+import { readTaskItemLimitChoice } from '@shared/preferences/taskItemLimitPreference';
+import { readGroupTasksByDueDate } from '@shared/preferences/groupTasksByDueDatePreference';
 import { Settings } from '../Settings';
 import { TaskItemsSetting } from './TaskItemsSetting';
 

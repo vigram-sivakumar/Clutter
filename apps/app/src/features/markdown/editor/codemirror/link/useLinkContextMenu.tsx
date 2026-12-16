@@ -8,12 +8,12 @@ import {
 } from '@components/menu/OverflowMenu';
 import { Overlay } from '@components/overlay/Overlay';
 import { useToast } from '@components/toast/ToastProvider';
-import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { copyWithFeedback } from '@shared/clipboard/copyWithFeedback';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 
-import { isWithinTokenBounds } from '../semanticToken/tokenMouseHandlers';
+import { isWithinTokenBounds } from '../semantic-token/tokenMouseHandlers';
 import { editorLinkAt, type EditorLink } from './linkContextMenu';
-import { projectedLinkAt } from '../table/renderInlineMarkdown';
+import { projectedLinkAt } from '../table/integration/renderInlineMarkdown';
 
 const items: OverflowMenuItemConfig[] = [
   { id: 'copy-url', label: 'Copy URL', icon: 'link' },

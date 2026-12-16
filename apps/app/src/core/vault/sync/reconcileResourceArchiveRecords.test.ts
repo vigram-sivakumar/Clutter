@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AtomicWriteFileSystem } from '../atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../atomic-write/AtomicWriteFileSystem';
 import { DocumentRegistry } from '../../engine/DocumentRegistry';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
 import { KnowledgeGraph } from '../models/graph/KnowledgeGraph';

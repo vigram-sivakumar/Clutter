@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { InlineMediaActionsMenu } from '../mediaPresentation/InlineMediaActionsMenu';
-import { useBlockResourceMove } from '../mediaPresentation/useBlockResourceMove';
+import { InlineMediaActionsMenu } from '../media-presentation/InlineMediaActionsMenu';
+import { useBlockResourceMove } from '../media-presentation/useBlockResourceMove';
 import type { BlockMenuAnchor } from '@components/menu/BlockMenuOverlay';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 

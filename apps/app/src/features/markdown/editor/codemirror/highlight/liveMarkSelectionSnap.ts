@@ -5,7 +5,7 @@ import type { SyntaxNode } from '@lezer/common';
 import {
   type TokenNodePredicate,
   type TokenNodeRange,
-} from '../semanticToken/tokenEngagement';
+} from '../semantic-token/tokenEngagement';
 import { isMarkEngaged, type MarkEngagementMode, type MarkRangeSelector } from './liveMarkEngagement';
 
 /**
@@ -22,14 +22,14 @@ import { isMarkEngaged, type MarkEngagementMode, type MarkRangeSelector } from '
  * whichever side has real, rendered DOM content — i.e. the *near* edge of
  * the collapsed range, never the far one. `posAtCoords` then hands CM6 that
  * near-edge position verbatim, and `isTokenEngaged`
- * (`semanticToken/tokenEngagement.ts`) correctly-but-unhelpfully treats it
+ * (`semantic-token/tokenEngagement.ts`) correctly-but-unhelpfully treats it
  * as "inside the construct," revealing markers CM6 had no reason to reveal.
  *
  * This is a pure DOM hit-testing artifact of zero-width `Decoration.replace`
  * ranges specifically — WikiLink doesn't share it (confirmed by the same
  * direct-click reproduction): its at-rest widget renders real, non-zero
  * pixels, so a click at its edge is an ordinary unambiguous DOM boundary.
- * That's also why this is a *sibling* to `semanticToken/tokenSelectionSnap.ts`
+ * That's also why this is a *sibling* to `semantic-token/tokenSelectionSnap.ts`
  * rather than a reuse of it — `tokenSelectionSnap` treats an entire at-rest
  * node as one opaque, snap-anywhere-inside atomic unit (correct for a
  * single-glyph widget with no meaningful "middle"), which would wrongly

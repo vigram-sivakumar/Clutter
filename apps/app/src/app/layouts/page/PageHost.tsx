@@ -1,7 +1,7 @@
 import { useMisplacedContentToast } from './useMisplacedContentToast';
 import { toastButtonAction } from '@components/toast/toastButtonAction';
 import { ASSETS_NOTE_CREATION_MESSAGE, AssetsNoteCreationError } from '@core/vault/initialize/ReservedResources';
-import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
+import { useTagDisplayStyle } from '@shared/preferences/TagDisplayStyleContext';
 import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
 import { Button } from '@components/button/Button';
 import { tabPanelProps } from '@components/tabs/Tabs';
@@ -26,7 +26,7 @@ import {
   getPageDisplayLabel,
   toPageDisplayLabelInput,
 } from '@core/presentation/getPageDisplayLabel';
-import { resolvePageIdentityIcon } from '@app/layouts/page/resolvePageIdentityIcon';
+import { resolvePageIdentityIcon } from '@app/layouts/page/resolvers/resolvePageIdentityIcon';
 
 import { useActivePage } from '@app/hooks/useActivePage';
 import { useReferencesDisplayStore } from '@app/hooks/useReferencesDisplayStore';
@@ -40,8 +40,8 @@ import {
 } from '@core/presentation/buildBreadcrumbs';
 import { isPageTitleEditable } from '@core/presentation/isPageTitleEditable';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
-import { formatAbsoluteDate } from '@shared/helpers/time';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
+import { formatAbsoluteDate } from '@shared/time';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
 import {
   getPageTitlePlaceholder,
   getFolderTitlePlaceholder,
@@ -50,11 +50,11 @@ import {
   buildTopBarActions,
   buildDraftTopBarActions,
 } from '@app/layouts/page/topbar/buildTopBarActions';
-import { duplicateAndOpenPage } from '@features/notes/helpers/duplicateAndOpenPage';
-import { createAssetMoveActions } from '@features/notes/helpers/createAssetMoveActions';
+import { duplicateAndOpenPage } from '@features/notes/commands/duplicateAndOpenPage';
+import { createAssetMoveActions } from '@features/notes/commands/createAssetMoveActions';
 import { createNoteForTag } from '@features/tags/helpers/createNoteForTag';
-import { createAndOpenFolder } from '@features/notes/helpers/createAndOpenFolder';
-import { createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
+import { createAndOpenFolder } from '@features/notes/commands/createAndOpenFolder';
+import { createResourceIconUpload } from '@features/notes/commands/ResourceIconUploadContext';
 import { NewFolderDialog } from '@features/notes/shortcuts/NewFolderDialog';
 import { ASSETS_DIRECTORY_NAME } from '@core/vault/initialize/ensureAssetsDirectory';
 import type { Asset } from '@core/vault/models/Asset';
@@ -63,14 +63,14 @@ import {
   deleteAllArchived,
   deleteAllFailureMessage,
   hasArchivedItems,
-} from '@features/notes/helpers/deleteAllArchived';
-import { createNoteFromTemplate } from '@features/notes/helpers/createNoteFromTemplate';
-import { createTemplate } from '@features/notes/helpers/createTemplate';
+} from '@features/notes/commands/deleteAllArchived';
+import { createNoteFromTemplate } from '@features/notes/commands/createNoteFromTemplate';
+import { createTemplate } from '@features/notes/commands/createTemplate';
 import {
   applyTemplateToNote,
   metadataPatchStillApplicable,
   type ExistingNoteMetadata,
-} from '@features/notes/helpers/applyTemplateToNote';
+} from '@features/notes/commands/applyTemplateToNote';
 import type { MetadataHistoryChange } from '@features/markdown/editor/codemirror/metadataHistoryStep';
 import {
   isTodaysDailyNotePath,
@@ -79,7 +79,7 @@ import {
   sortTemplatesByRecentUse,
 } from '@features/notes/helpers/templateSuggestions';
 import type { PageType } from '@core/vault/models/Page';
-import { CurrentNoteTemplateSuggestions } from '@app/layouts/page/CurrentNoteTemplateSuggestions';
+import { CurrentNoteTemplateSuggestions } from '@app/layouts/page/suggestions/CurrentNoteTemplateSuggestions';
 import { levelEntries } from '@features/notes/sidebar/sidebarSort';
 import { setLevelSort } from '@features/notes/sidebar/sidebarOrderActions';
 import { resolveDefaultTemplateId } from '@features/notes/helpers/resolveDefaultTemplateId';
@@ -87,7 +87,7 @@ import {
   importAssetSources,
   reportUpload,
   uploadAssets,
-} from '@features/notes/helpers/uploadAssets';
+} from '@features/notes/commands/uploadAssets';
 import {
   buildResourceMenuOptions,
   type ResourceMenuOps,
@@ -114,30 +114,30 @@ import {
 } from '@core/presentation/systemPresentation';
 import type { SystemLocationId } from '@core/presentation/systemPresentation';
 import { Page, type PageFocusHandle } from '@app/layouts/page/Page';
-import { createDateResolver } from '@app/layouts/page/resolveDate';
+import { createDateResolver } from '@app/layouts/page/resolvers/resolveDate';
 import { DailyNoteNavControls } from '@features/daily-notes/controls/DailyNoteNavControls';
 import type { NotePreviewResolvers } from '@features/collection/components/note/notePreviewResolvers';
-import { createTagResolver } from '@app/layouts/page/resolveTag';
+import { createTagResolver } from '@app/layouts/page/resolvers/resolveTag';
 import {
   createWikiLinkResolver,
   openSystemFolderThrough,
-} from '@app/layouts/page/resolveWikiLink';
+} from '@app/layouts/page/resolvers/resolveWikiLink';
 import { openPageAtHeading } from '@app/layouts/page/headingReveal';
-import { createWikiLinkSuggester } from '@app/layouts/page/wikiLinkSuggestions';
+import { createWikiLinkSuggester } from '@app/layouts/page/suggestions/wikiLinkSuggestions';
 import { spaceName } from '@app/spaces/spaceRegistry';
-import { createReferencedPage } from './resolveWikiLink';
-import { createEmbedSuggester } from '@app/layouts/page/embedSuggestions';
-import { createHeadingSuggester } from '@app/layouts/page/headingSuggestions';
-import { createEmbedImageResolver } from '@app/layouts/page/resolveEmbedImage';
-import { createEmbedPdfResolver } from '@app/layouts/page/resolveEmbedPdf';
-import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
-import { resolveResourceEmbed } from '@app/layouts/page/resolveResourceEmbed';
-import { createImageSrcResolver } from '@app/layouts/page/resolveImageSrc';
-import { createImageResourceResolver } from '@app/layouts/page/resolveImageResource';
-import { createTagSuggester } from '@app/layouts/page/tagSuggestions';
-import { AddPropertyRow } from './AddPropertyRow';
-import { getAddableSystemProperties } from './addableProperties';
-import { useCustomPropertyDrafts } from './useCustomPropertyDrafts';
+import { createReferencedPage } from './resolvers/resolveWikiLink';
+import { createEmbedSuggester } from '@app/layouts/page/suggestions/embedSuggestions';
+import { createHeadingSuggester } from '@app/layouts/page/suggestions/headingSuggestions';
+import { createEmbedImageResolver } from '@app/layouts/page/resolvers/resolveEmbedImage';
+import { createEmbedPdfResolver } from '@app/layouts/page/resolvers/resolveEmbedPdf';
+import { createPageEmbedResolver } from '@app/layouts/page/resolvers/resolvePageEmbed';
+import { resolveResourceEmbed } from '@app/layouts/page/resolvers/resolveResourceEmbed';
+import { createImageSrcResolver } from '@app/layouts/page/resolvers/resolveImageSrc';
+import { createImageResourceResolver } from '@app/layouts/page/resolvers/resolveImageResource';
+import { createTagSuggester } from '@app/layouts/page/suggestions/tagSuggestions';
+import { AddPropertyRow } from './properties/AddPropertyRow';
+import { getAddableSystemProperties } from './properties/addableProperties';
+import { useCustomPropertyDrafts } from './properties/useCustomPropertyDrafts';
 import { emptyCustomProperty } from '@core/vault/ingest/frontmatter/customFrontmatter';
 import { resolvePageMetadata } from '@core/vault/ingest/resolvePageMetadata';
 import type { PageMetadata } from '@core/vault/models/PageMetadata';
@@ -146,19 +146,19 @@ import { useToast } from '@components/toast/ToastProvider';
 import { acceptRename, showNameTaken } from '@components/toast/showNameTaken';
 import type { CoverSelectionActions } from './cover/createCoverSelectionActions';
 import { reportTagBatch } from '@features/tags/helpers/tagBatchFeedback';
-import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ClutterRevealTarget } from '@core/presentation/resource-actions/resourceActionTypes';
 import { isAssetRevealDestination, type AssetLibraryReveal } from '@app/layouts/ClutterLocationReveal';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
-import { createLocationActions } from '@features/notes/helpers/createLocationActions';
+import { createLocationActions } from '@features/notes/commands/createLocationActions';
 import { openTaskWithReveal } from '@features/tasks/helpers/openTaskWithReveal';
-import { createArchiveActions } from '@features/notes/helpers/archiveWithUndo';
-import { reportMoveFailure } from '@features/notes/helpers/reportMoveFailure';
+import { createArchiveActions } from '@features/notes/commands/archiveWithUndo';
+import { reportMoveFailure } from '@features/notes/commands/reportMoveFailure';
 import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';
 import { Dialog } from '@components/dialog/Dialog';
 import type { PropertiesControl } from './header/propertiesControl';
-import { derivePropertiesSectionState } from './propertiesSectionState';
-import { createAliasSuggester } from '@app/layouts/page/aliasSuggestions';
-import { downloadRemoteImage } from '@shared/helpers/downloadRemoteImage';
+import { derivePropertiesSectionState } from './properties/propertiesSectionState';
+import { createAliasSuggester } from '@app/layouts/page/suggestions/aliasSuggestions';
+import { downloadRemoteImage } from '@shared/downloads/downloadRemoteImage';
 import {
   getCollectionPageTitleProps,
   createTagCollectionRenameHandler,
@@ -167,9 +167,9 @@ import {
   createTagCollectionDeleteHandler,
   TAG_DELETE_CONFIRMATION_MESSAGE,
   getTagDeleteConfirmationTitle,
-} from '@app/layouts/page/tagCollectionDelete';
-import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemplateProvider';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+} from '@features/tags/commands/tagCollectionDelete';
+import { useRequestCreateTemplate } from '@app/layouts/create-template/CreateTemplateProvider';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import { ResourceTopBarActions } from '@app/layouts/page/topbar/ResourceTopBarActions';
 import { MarkdownBody } from '@app/layouts/page/body/MarkdownBody';
 import type { ResolveWikiLinkPreview } from '@app/layouts/page/body/WikiLinkHoverPreview';
@@ -216,13 +216,13 @@ import {
   toCollectionViewConfig,
 } from '@core/presentation/collection/resolveCollectionView';
 import { ArchiveCollectionBody } from '@app/layouts/page/body/ArchiveCollectionBody';
-import { buildMoveDropActions, buildNoteFolderMoveActions } from '@features/notes/helpers/buildMoveDropActions';
+import { buildMoveDropActions, buildNoteFolderMoveActions } from '@features/notes/commands/buildMoveDropActions';
 import { settleMove } from '@features/notes/sidebar/executeDrop';
 import { RestoreNeedsDestinationError } from '@core/vault/persistence/PagePersistenceCoordinator';
 import type { RestoreDestinationRequest } from '@app/layouts/page/restoreDestination';
 import type { PageBannerConfig } from './PageBanner';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import { formatAbsoluteDate as formatArchivedAbsoluteDate } from '@shared/helpers/time/dateDisplay';
+import { toISODate } from '@shared/time/helpers/toISODate';
+import { formatAbsoluteDate as formatArchivedAbsoluteDate } from '@shared/time/dateDisplay';
 import { AssetsCollectionBody } from '@app/layouts/page/body/AssetsCollectionBody';
 import {
   TasksCollectionBody,
@@ -243,10 +243,10 @@ import {
   type MarkdownEditorHandle,
 } from '@features/markdown/editor/MarkdownEditor';
 import { toEditorReveal, type PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
-import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
-import { useShowTemplateSuggestions } from '@shared/helpers/showTemplateSuggestionsPreference';
+import { useShowReferencesAutomatically } from '@shared/preferences/showReferencesAutomaticallyPreference';
+import { useShowTemplateSuggestions } from '@shared/preferences/showTemplateSuggestionsPreference';
 import { PropertyList } from '@components/property-list/PropertyList';
-import { buildPageProperties } from './buildPageProperties';
+import { buildPageProperties } from './properties/buildPageProperties';
 import { isDailyNotesCollectionPagesEnabled } from '@core/featureFlags';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import {

@@ -3,7 +3,7 @@ import {
   readTaskItemLimitChoice,
   subscribeTaskItemLimitChoice,
   writeTaskItemLimitChoice,
-} from '@shared/helpers/taskItemLimitPreference';
+} from '@shared/preferences/taskItemLimitPreference';
 import { ItemLimitSetting } from '../item-limit-setting/ItemLimitSetting';
 
 export function TaskItemsSetting() {

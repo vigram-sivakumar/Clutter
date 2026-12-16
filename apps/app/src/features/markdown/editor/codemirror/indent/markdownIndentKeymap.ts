@@ -15,13 +15,13 @@ import { lineOwnsListIndent } from '../list/listLineOwnership';
 import { planNumberedChanges } from '../list/orderedListStructuralNormalization';
 import { createMarkdownProofState, reviseMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
-import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { intersectsSemanticFold, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { blockDefinition, isStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../blockOwnership/sourceBlockPartition';
-import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } from '../blockOwnership/structuralNormalization';
-import { snapRootSelection } from '../table/tableRootSelectionSnap';
-import { planRootCaretRepair } from '../semanticBlockSelection/rootCaretAdmission';
-import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
+import { inSemanticBlockMode, setSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { intersectsSemanticFold, selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { blockDefinition, isStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../block-ownership/sourceBlockPartition';
+import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } from '../block-ownership/structuralNormalization';
+import { snapRootSelection } from '../table/integration/tableRootSelectionSnap';
+import { planRootCaretRepair } from '../semantic-block-selection/rootCaretAdmission';
+import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../block-ownership/listMarkerSource';
 import { admitsTarget, admitsIndentationRevision, allowsDirectIndentation, allowsIndentationDestination, indentationTarget, mappedIndentLine, preservesIndentedSubtrees, selectionAfterIndentation,
   planDedentExitSuffix, type IndentationTarget } from './markdownIndentAdmission';
 

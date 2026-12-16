@@ -26,9 +26,9 @@ import {
 } from '@codemirror/view';
 
 import { cspNonceExtension } from './cspNonce';
-import { inSemanticBlockMode, semanticExitPosition } from './semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticExitPosition } from './semantic-block-selection/semanticBlockMode';
 import { editorTheme } from './editorTheme';
-import { fencedCodeHoverMouseHandlers } from './fencedCode/fencedCodeHoverMouseHandlers';
+import { fencedCodeHoverMouseHandlers } from './fenced-code/fencedCodeHoverMouseHandlers';
 import { editorRootDefaultKeymap } from './editorDefaultKeymap';
 import { foldAwareArrowKeymap } from './fold/foldAwareArrowKeymap';
 import { foldSemanticsKeymap } from './fold/foldSemanticsKeymap';

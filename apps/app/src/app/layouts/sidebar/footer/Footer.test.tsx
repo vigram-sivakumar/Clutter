@@ -13,7 +13,7 @@ import { SettingsDialogStateProvider } from '@features/settings/SettingsDialogSt
 import type { SpaceAvatarValue } from '@components/space-avatar/SpaceAvatar';
 
 const openExternalUrl = vi.hoisted(() => vi.fn<(url: string) => Promise<void>>());
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
 
 class ResizeObserverMock {
   observe = vi.fn();

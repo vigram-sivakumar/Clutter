@@ -3,8 +3,8 @@ import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { inSemanticBlockMode, safeTextPosition, semanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
-import { intersectsSemanticFold } from './semanticBlockSelection/semanticBlockRanges';
+import { inSemanticBlockMode, safeTextPosition, semanticBlockMode } from './semantic-block-selection/semanticBlockMode';
+import { intersectsSemanticFold } from './semantic-block-selection/semanticBlockRanges';
 
 /** The last rendered document block, not the editor's potentially padded
  * content box. CM6 block coordinates are relative to documentTop. */

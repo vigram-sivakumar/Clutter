@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDateDisplay } from '@shared/helpers/time/dateDisplay';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { formatDateDisplay } from '@shared/time/dateDisplay';
+import { toISODate } from '@shared/time/helpers/toISODate';
 
 import { dateRow } from './dateCompletionRow';
 

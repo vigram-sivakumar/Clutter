@@ -2,8 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { decodeClipboardRepresentations } from './clipboardRepresentations';
 import { chooseCellRepresentation, chooseDocumentRepresentation } from './clipboardRepresentationPolicy';
-import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
-import { clearClipboardTextEvidence, recordClipboardText } from '@shared/helpers/clipboardProvenance';
+import { CLUTTER_TABLE_MIME } from '@shared/clipboard/clipboardSnapshot';
+import { clearClipboardTextEvidence, recordClipboardText } from '@shared/clipboard/clipboardProvenance';
 
 function input(values: Record<string, string>) {
   return decodeClipboardRepresentations({ getData: type => values[type] ?? '' });

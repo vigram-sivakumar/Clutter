@@ -8,9 +8,9 @@ import { MoveDestinationPicker } from '@components/move-destination-picker/MoveD
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
-import { buildAssetActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildAssetActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import '@components/button/ButtonGroup.css';
-import { buildAssetMenuHandlers, buildImageAssetMenu, buildRemoteImageMenuHandlers, type RemoteImageActions } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildImageAssetMenu, buildRemoteImageMenuHandlers, type RemoteImageActions } from '@features/notes/commands/buildAssetMenuHandlers';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 export interface ImageOverlayMoreActionsProps {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
-import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
+import { removeEmbedAtWidget } from '../media-presentation/embedRemovalRange';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -9,19 +9,19 @@ import { history, redo, undo } from '@codemirror/commands';
 import { acceptCompletion, autocompletion, completionStatus } from '@codemirror/autocomplete';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { tableWidgetDecoration } from '../table/tableWidgetField';
-import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
+import { tableWidgetDecoration } from '../table/integration/tableWidgetField';
+import { computeImagePresentationUpdate, getImagePresentation } from '../media-presentation/mediaPresentationUpdate';
 import { getImageUiState, presentationOnlyEdit, setImageUiState } from '../image/imageUiState';
-import { findAllTables } from '../table/tableGeometry';
+import { findAllTables } from '../table/integration/tableGeometry';
 import { embedLivePreview } from './embedLivePreview';
-import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
+import { structuralBlockNormalization } from '../block-ownership/structuralNormalization';
 import { blockRangeSelection } from '../blockRangeSelection';
 import { embedCompletionSource } from './embedCompletionSource';
 import { embedAutocomplete } from './embedAutocomplete';
 import { pasteRouting } from '../paste/pasteRouting';
-import { semanticBlockSelection } from '../semanticBlockSelection/semanticBlockSelection';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { semanticBlockSelection } from '../semantic-block-selection/semanticBlockSelection';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
 import { embedObjectSelectionField } from './embedObjectSelection';
 import { StateEffect } from '@codemirror/state';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from '../image/ImageWidget';

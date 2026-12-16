@@ -11,7 +11,7 @@ import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
 import { InMemoryParsedNoteCacheBackend } from '../vault/testing/InMemoryParsedNoteCacheBackend';
 import { browserCoverImageUrlResolver } from '../vault/providers/BrowserCoverImageUrlResolver';
-import { ParsedNoteCache } from '../vault/persistence/parsedNoteCache';
+import { ParsedNoteCache } from '../vault/persistence/parsed-note-cache';
 import { VaultScanner } from '../vault/ingest';
 
 // Same Platform boundary mock as the other Application tests.

@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import { AtomicWriteFileSystem } from '../../vault/atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../../vault/atomic-write/AtomicWriteFileSystem';
 import { InMemoryAtomicVaultWriter } from '../../vault/testing/InMemoryAtomicVaultWriter';
 import type { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AtomicNotCommittedError } from '../../vault/atomicWrite/atomicWriteErrors';
+import { AtomicNotCommittedError } from '../../vault/atomic-write/atomicWriteErrors';
 import { FrontmatterParser } from '../../vault/ingest/FrontmatterParser';
 import type { VaultFileSystem } from '../../vault/providers/VaultFileSystem';
 import { WelcomeContentService, type WelcomeContentServiceDeps } from './WelcomeContentService';

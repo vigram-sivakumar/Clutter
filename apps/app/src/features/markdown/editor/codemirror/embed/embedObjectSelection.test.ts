@@ -7,7 +7,7 @@ import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageUiStateField } from '../image/imageUiState';
-import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
+import { structuralBlockNormalization } from '../block-ownership/structuralNormalization';
 
 import {
   embedObjectSelectionField,

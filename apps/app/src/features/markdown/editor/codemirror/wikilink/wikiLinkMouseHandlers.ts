@@ -1,7 +1,7 @@
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { handleTokenClick, tokenMouseHandlers, type TokenMouseOptions } from '../semanticToken/tokenMouseHandlers';
+import { handleTokenClick, tokenMouseHandlers, type TokenMouseOptions } from '../semantic-token/tokenMouseHandlers';
 import { getWikiLinkActivation } from './wikiLinkActivation';
 import { isWikiLinkNode } from './wikiLinkEngagement';
 import type { WikiLinkSourceContext } from '@core/vault/ingest/grammar/wikiLinkScanner';
@@ -9,7 +9,7 @@ import type { ResolveWikiLink } from './wikiLinkResolution';
 
 /**
  * WikiLink-specific entry point onto the generic click/Alt-click
- * mechanism (`semanticToken/tokenMouseHandlers.ts`) — kept as its own
+ * mechanism (`semantic-token/tokenMouseHandlers.ts`) — kept as its own
  * named export since it's exercised directly in tests (see that module's
  * doc comment for why: jsdom has no `posAtCoords` geometry).
  */

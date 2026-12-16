@@ -5,11 +5,11 @@ import { EditorView, runScopeHandlers } from '@codemirror/view';
 
 import { emptyLeadingLineDeletion } from './emptyLeadingLineDeletion';
 import { markdownLanguageExtension } from './markdownLanguage';
-import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/tableDeletionSelection';
-import { findAllTables } from './table/tableGeometry';
-import { tableRootSelectionSnap } from './table/tableRootSelectionSnap';
-import { tableCellEditor } from './table-engine/tableCellEditor';
-import { tableWidgetDecoration } from './table/tableWidgetField';
+import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/integration/tableDeletionSelection';
+import { findAllTables } from './table/integration/tableGeometry';
+import { tableRootSelectionSnap } from './table/integration/tableRootSelectionSnap';
+import { tableCellEditor } from './table/engine/tableCellEditor';
+import { tableWidgetDecoration } from './table/integration/tableWidgetField';
 
 /**
  * General editor behavior: Backspace on an empty first line should behave

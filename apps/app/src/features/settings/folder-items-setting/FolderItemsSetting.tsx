@@ -3,7 +3,7 @@ import {
   readFolderItemLimitChoice,
   subscribeFolderItemLimitChoice,
   writeFolderItemLimitChoice,
-} from '@shared/helpers/folderItemLimitPreference';
+} from '@shared/preferences/folderItemLimitPreference';
 import { ItemLimitSetting } from '../item-limit-setting/ItemLimitSetting';
 
 export function FolderItemsSetting() {

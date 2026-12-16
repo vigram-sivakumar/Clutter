@@ -4,8 +4,8 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceKind } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceKind } from '@core/presentation/resource-actions/resourceActionTypes';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import { localAsset } from '@core/vault/testing/localAsset';
 import { folderEntry, noteEntry } from '@features/collection/testing/collectionEntry';

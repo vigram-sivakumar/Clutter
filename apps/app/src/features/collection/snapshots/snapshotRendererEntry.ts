@@ -10,10 +10,10 @@ import { SnapshotRenderSurface, inspectSnapshotMedia, snapshotExpectsForeground 
 import { snapshotCaptureHeight } from './snapshotGeometry';
 import { installSnapshotFrameClock } from './snapshotFrameClock';
 import { createSnapshotResolvers, type SnapshotRenderJob } from './SnapshotRenderJob';
-import { readMarkdownItalicFont, writeMarkdownItalicFont, installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
-import { readTableHeaderRow, writeTableHeaderRow, readTableHeaderColumn, writeTableHeaderColumn, installTableHeaderSync } from '@shared/helpers/tableHeaderPreference';
-import { readPreserveBulletStyle, writePreserveBulletStyle, installPreserveBulletStyleSync } from '@shared/helpers/preserveBulletStylePreference';
-import { readDateFormatChoice, writeDateFormatChoice, DATE_FORMAT_CHOICES } from '@shared/helpers/time/dateFormatPreference';
+import { readMarkdownItalicFont, writeMarkdownItalicFont, installMarkdownItalicFontSync } from '@shared/preferences/markdownItalicFontPreference';
+import { readTableHeaderRow, writeTableHeaderRow, readTableHeaderColumn, writeTableHeaderColumn, installTableHeaderSync } from '@shared/preferences/tableHeaderPreference';
+import { readPreserveBulletStyle, writePreserveBulletStyle, installPreserveBulletStyleSync } from '@shared/preferences/preserveBulletStylePreference';
+import { readDateFormatChoice, writeDateFormatChoice, DATE_FORMAT_CHOICES } from '@shared/time/dateFormatPreference';
 
 // The marker is installed by the dedicated native builder, not by normal
 // app bootstrap. The native bridge independently checks the data store.

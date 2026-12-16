@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import type { Tree } from '@lezer/common';
 
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 
 import type { LinkNodeRange } from './linkEngagement';
 

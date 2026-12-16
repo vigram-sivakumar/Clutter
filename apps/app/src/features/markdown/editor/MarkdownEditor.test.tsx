@@ -11,9 +11,9 @@ import { MarkdownEditor, type MarkdownEditorHandle } from './MarkdownEditor';
 import { DeferMountFocusContext } from '@shared/interaction/useDeferredMountFocus';
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
 import type { ResolveEmbedImage } from './codemirror/embed/embedImageResolution';
-import { getImagePresentation } from './codemirror/mediaPresentation/mediaPresentationUpdate';
+import { getImagePresentation } from './codemirror/media-presentation/mediaPresentationUpdate';
 import { getImageUiState } from './codemirror/image/imageUiState';
-import { inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from './codemirror/semantic-block-selection/semanticBlockMode';
 import { FoldStateStore } from '@core/application/editor/FoldStateStore';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
 

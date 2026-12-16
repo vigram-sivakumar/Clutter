@@ -6,7 +6,7 @@ import type { Application } from '@core/application/Application';
 import { SpaceProfileStore } from '@core/application/space/SpaceProfileStore';
 import { flushWorkspaceStateWrites } from '@core/vault/initialize/workspaceStateFile';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { LEGACY_AUTO_DELETE_ARCHIVED_KEY, LEGACY_COVER_POSITION_KEY } from '@shared/helpers/legacyAppSettings';
+import { LEGACY_AUTO_DELETE_ARCHIVED_KEY, LEGACY_COVER_POSITION_KEY } from '@shared/preferences/legacyAppSettings';
 import { migrateLegacyAppSettings } from './useSpaceSettingsMigration';
 
 const ROOT = '/space';

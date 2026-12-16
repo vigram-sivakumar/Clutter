@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
-import { downloadResource } from '@shared/helpers/downloadResource';
+import { downloadResource } from '@shared/downloads/downloadResource';
 import { Application } from '@core/application/Application';
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
@@ -20,7 +20,7 @@ import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { Page } from '@core/vault/models/Page';
 import type { Folder } from '@core/vault/models/Folder';
-import { writeShowAssetsInFolders, readShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
+import { writeShowAssetsInFolders, readShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
 
 /**
  * End-to-end regression coverage for the Expand → PdfOverlay wiring bug:
@@ -45,7 +45,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: (path: string) => `app://${path}`,
 }));
 
-vi.mock('@shared/helpers/downloadResource', () => ({ downloadResource: vi.fn(async () => {}) }));
+vi.mock('@shared/downloads/downloadResource', () => ({ downloadResource: vi.fn(async () => {}) }));
 
 // Same PDF.js mocking shape embedLivePreview.pdf.test.ts/PdfViewer.test.tsx
 // already establish — this suite is about the Expand→PdfOverlay wiring,

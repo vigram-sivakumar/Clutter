@@ -1,9 +1,9 @@
 import type { CalendarDate } from '../models/CalendarDate';
 
-import { isSame, isToday } from '@shared/helpers/time';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import { startOfWeek, type WeekStart } from '@shared/helpers/time/weekStart';
+import { isSame, isToday } from '@shared/time';
+import { toDate } from '@shared/time/helpers/toDate';
+import { toISODate } from '@shared/time/helpers/toISODate';
+import { startOfWeek, type WeekStart } from '@shared/time/weekStart';
 
 /**
  * Returns the calendar cells for a month.

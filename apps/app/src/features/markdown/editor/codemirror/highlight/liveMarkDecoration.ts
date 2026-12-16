@@ -9,7 +9,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 
-import type { TokenNodePredicate } from '../semanticToken/tokenEngagement';
+import type { TokenNodePredicate } from '../semantic-token/tokenEngagement';
 import { isMarkEngaged, type MarkRange, type MarkRangeSelector, type MarkEngagementMode } from './liveMarkEngagement';
 import { liveMarkSelectionSnap } from './liveMarkSelectionSnap';
 import { engagementPresentationChanged } from '../sourceMarkerPresentation';
@@ -39,14 +39,14 @@ import { engagementPresentationChanged } from '../sourceMarkerPresentation';
  * — no widget, nothing rendered, and critically no DOM text node left
  * behind for the browser to hit-test against — rather than styling it
  * invisible. Deliberately **not** registered in `EditorView.atomicRanges`:
- * that's reserved for at-rest semantic tokens (`semanticToken/tokenDecorations.ts`),
+ * that's reserved for at-rest semantic tokens (`semantic-token/tokenDecorations.ts`),
  * where atomic whole-range deletion is the desired behavior; an ordinary
  * hidden formatting marker must stay individually deletable, matching the
  * same validated distinction that document already draws.
  *
  * Engagement (whether a construct's markers should currently render) is
  * the exact same selection-containment query every semantic inline
- * construct already uses (`isTokenEngaged`, `semanticToken/tokenEngagement.ts`)
+ * construct already uses (`isTokenEngaged`, `semantic-token/tokenEngagement.ts`)
  * — node granularity, not `.cm-activeLine` line granularity. A single
  * line can hold more than one marked-up span (`*a* and *b*`), so only the
  * one the selection is actually in or adjacent to should reveal.

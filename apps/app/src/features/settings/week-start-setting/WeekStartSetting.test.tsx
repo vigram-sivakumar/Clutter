@@ -11,7 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Calendar } from '@components/calendar/components/calendar/Calendar';
-import { readWeekStart } from '@shared/helpers/time/weekStart';
+import { readWeekStart } from '@shared/time/weekStart';
 import { WeekStartSetting } from './WeekStartSetting';
 
 const KEY = 'clutter-week-start';

@@ -26,8 +26,8 @@ import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import type { Page } from '@core/vault/models/Page';
-import { writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
-import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
+import { writeDateFormatChoice } from '@shared/time/dateFormatPreference';
+import { setSystemLocaleOverride } from '@shared/time/dateLocale';
 
 /**
  * The Date format preference and the system language, changed while the app is open: the dates already on

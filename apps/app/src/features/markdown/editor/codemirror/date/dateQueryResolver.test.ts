@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import type { DateFormatChoice } from '@shared/time/dateFormatPreference';
 import { resolveDateQuery } from './dateQueryResolver';
 
 // Which Date format the labels are written in for the test in hand. Most of these are about the Full date wording
 // ("20 March 2027"); the time ones are about the Relative words ("Today 1:00 am"), so they say so.
 const preference = vi.hoisted(() => ({ format: 'full' as DateFormatChoice }));
-vi.mock('@shared/helpers/time/dateFormatPreference', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/helpers/time/dateFormatPreference')>()),
+vi.mock('@shared/time/dateFormatPreference', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/time/dateFormatPreference')>()),
   readDateFormatChoice: () => preference.format,
 }));
 beforeEach(() => {

@@ -4,7 +4,7 @@ import {
   readDateFormatChoice,
   writeDateFormatChoice,
   type DateFormatChoice,
-} from '@shared/helpers/time/dateFormatPreference';
+} from '@shared/time/dateFormatPreference';
 
 /**
  * Pins the Date format to `format` and returns what puts back what was there before: the preference that was in

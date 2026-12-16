@@ -3,22 +3,22 @@ import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import { findEmbedAt } from './embedEngagement';
-import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+import { normalizeStructuralInsertion } from '../block-ownership/structuralNormalization';
+import { isStandaloneEmbed } from '../block-ownership/standaloneMediaSource';
 import { wikiLinkRow } from '../wikilink/wikiLinkCompletionRow';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
 import { serializeEmbed } from './embedSerialize';
 import { splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
-import { withCompletionNotice } from '../completionPopup/completionNotice';
-import { referencePathVisibility } from '../completionPopup/completionRow';
-import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
-import { isTabCompletion } from '../completionPopup/completionAcceptance';
+import { withCompletionNotice } from '../completion-popup/completionNotice';
+import { referencePathVisibility } from '../completion-popup/completionRow';
+import { headingCompletionResult, type GetHeadingSuggestions } from '../completion-popup/headingCompletion';
+import { isTabCompletion } from '../completion-popup/completionAcceptance';
 import { getImageUiState, setImageUiState, embedCompletionPresentation } from '../image/imageUiState';
 import { insertedEmbedEffects } from './insertedEmbedEffects';
-import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { semanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { planTerminalEditableLine } from '../block-ownership/terminalEditableLine';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { sourceBoundaryRoles } from '../block-ownership/sourceBlockPartition';
 import { syncEmbedObjectSelection } from './embedObjectSelection';
 import type { EmbedTargetSuggestion, GetEmbedSuggestions } from './embedSuggestion';
 
@@ -222,7 +222,7 @@ function buildResult(
  * resource targets to headings within that one already-typed page — never a
  * second `CompletionSource`/trigger/`autocompletion()` registration, just a
  * content-based branch inside this same source. That branch is the one
- * shared `headingCompletionResult` (completionPopup/headingCompletion.ts),
+ * shared `headingCompletionResult` (completion-popup/headingCompletion.ts),
  * the same one `[[Page#` uses; only how the finished target is inserted
  * (`applyEmbedInsert`) is Embed's own.
  */

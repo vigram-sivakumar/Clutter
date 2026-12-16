@@ -1,11 +1,11 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Transaction } from '@codemirror/state';
-import { blankRunStart, blankRunEnd, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
-import { planStructuralTypeTransition } from '../blockOwnership/blockInsertionBoundaries';
-import { planStructuralGapEdit } from '../blockOwnership/structuralGapReconciliation';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
+import { blankRunStart, blankRunEnd, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from '../block-ownership/sourceBlockPartition';
+import { planStructuralTypeTransition } from '../block-ownership/blockInsertionBoundaries';
+import { planStructuralGapEdit } from '../block-ownership/structuralGapReconciliation';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { tableSelectionTransition } from '../table/engine/tableSelectionIntent';
 import { pasteContextAt } from './pasteContext';
 import { externalSync } from '../externalMarkdownSync';
 

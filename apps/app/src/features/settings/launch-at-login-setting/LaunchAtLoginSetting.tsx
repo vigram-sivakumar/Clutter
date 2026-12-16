@@ -6,7 +6,7 @@ import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import {
   LAUNCH_AT_LOGIN_STATUS_CHANGED_EVENT,
   markLaunchAtLoginInitialized,
-} from '@shared/helpers/launchAtLoginPreference';
+} from '@shared/preferences/launchAtLoginPreference';
 
 type LaunchAtLoginStatus =
   | 'enabled'

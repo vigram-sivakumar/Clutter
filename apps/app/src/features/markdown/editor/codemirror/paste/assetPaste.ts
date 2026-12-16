@@ -2,10 +2,10 @@ import type { EditorView } from '@codemirror/view';
 import { serializeEmbed } from '../embed/embedSerialize';
 import { insertRootPaste } from './rootPasteTransaction';
 import { captureAssetPasteTarget, type AssetPasteRefusal } from './assetPasteLifetime';
-import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
-import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
+import { clipboardLimits, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
 
-import { findEnclosingTable } from '../table/tableGeometry';
+import { findEnclosingTable } from '../table/integration/tableGeometry';
 import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 import type { AssetPasteInput } from './clipboardRepresentationPolicy';

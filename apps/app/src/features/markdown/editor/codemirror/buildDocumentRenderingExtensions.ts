@@ -21,7 +21,7 @@ import { horizontalRuleDecoration } from './hr/horizontalRuleDecoration';
 import { imageLivePreview } from './image/imageLivePreview';
 import type { EmbedLivePreviewOptions } from './embed/embedLivePreview';
 import { embedAsWikiLinkPresentation } from './wikilink/wikiLinkDecorations';
-import { fencedCodeHighlighting } from './fencedCode/fencedCodeHighlighting';
+import { fencedCodeHighlighting } from './fenced-code/fencedCodeHighlighting';
 import { markdownLanguageExtension } from './markdownLanguage';
 import { blockRangeSelection } from './blockRangeSelection';
 

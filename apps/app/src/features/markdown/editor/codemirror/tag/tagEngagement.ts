@@ -5,7 +5,7 @@ import {
   findTokenAt,
   isTokenEngaged,
   type TokenNodeRange,
-} from '../semanticToken/tokenEngagement';
+} from '../semantic-token/tokenEngagement';
 
 export type TagNodeRange = TokenNodeRange;
 
@@ -15,7 +15,7 @@ export const isTagNode = (nodeName: string): boolean => nodeName === 'Tag';
 /**
  * Engagement is derived from selection containment alone, never stored
  * state (docs/decisions/editor-decision-log.md) — see
- * `semanticToken/tokenEngagement.ts` for the shared mechanism this
+ * `semantic-token/tokenEngagement.ts` for the shared mechanism this
  * delegates to.
  */
 export function isEngaged(state: EditorState, node: TagNodeRange): boolean {

@@ -1,5 +1,5 @@
-import { formatDateDisplay } from '@shared/helpers/time';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
+import { formatDateDisplay } from '@shared/time';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
 
 /**
  * A Daily Note's title — the one way every surface writes it: the page header, lists, the Archive, breadcrumbs,

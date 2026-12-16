@@ -1,8 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { ownedListEndLine } from '../block-ownership/sourceLineBoundaries';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**

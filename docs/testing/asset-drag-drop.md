@@ -44,7 +44,7 @@ Implementation/configuration:
 - `apps/app/src/app/layouts/page/Page.tsx`
 - `apps/app/src/app/layouts/page/PageHost.tsx`
 - `apps/app/src/app/layouts/page/body/AssetsCollectionBody.tsx`
-- `apps/app/src/features/notes/helpers/uploadAssets.ts`
+- `apps/app/src/features/notes/commands/uploadAssets.ts`
 - `apps/app/src/core/application/Application.ts`
 - `apps/app/src/core/vault/asset/importAsset.ts`
 
@@ -52,7 +52,7 @@ Tests:
 
 - `apps/app/src/shared/hooks/useFileDropTarget.test.tsx`
 - `apps/app/src/app/layouts/page/PageHost.archivedControls.test.tsx`
-- `apps/app/src/features/notes/helpers/uploadAssets.test.ts`
+- `apps/app/src/features/notes/commands/uploadAssets.test.ts`
 - `apps/app/src/core/vault/asset/importAssetBytes.test.ts`
 
 Documentation: this file.

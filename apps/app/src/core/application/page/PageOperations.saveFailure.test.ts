@@ -34,7 +34,7 @@ import {
   AtomicExternalChangeError,
   AtomicNotCommittedError,
   AtomicUncertainError,
-} from '../../vault/atomicWrite/atomicWriteErrors';
+} from '../../vault/atomic-write/atomicWriteErrors';
 
 const ROOT = '/vault';
 const ARCHIVE_FOLDER_ID = 'folder-archive';

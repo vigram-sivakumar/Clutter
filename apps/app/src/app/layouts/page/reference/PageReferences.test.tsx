@@ -24,7 +24,7 @@ import type { Page } from '@core/vault/models/Page';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { TaskOperations } from '@core/application/task/TaskOperations';
 import { ReferencesDisplayStore } from '@core/application/references/ReferencesDisplayStore';
-import { writeShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
+import { writeShowReferencesAutomatically } from '@shared/preferences/showReferencesAutomaticallyPreference';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
 
 import * as buildEditorExtensionsModule from '@features/markdown/editor/codemirror/buildEditorExtensions';
@@ -36,7 +36,7 @@ import { getPageReferences } from './getPageReferences';
 import { referenceTestState } from '@core/application/page/testing/referenceTestSupport';
 import { countPageReferences, isReferencesDisplayed } from './referencesDisplay';
 import { useReferencesDisplayStore } from '@app/hooks/useReferencesDisplayStore';
-import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
+import { useShowReferencesAutomatically } from '@shared/preferences/showReferencesAutomaticallyPreference';
 
 // Test host mirrors PageHost's projection and preference wiring. Existing tests
 // continue to exercise the real section, graph invalidation and store callbacks.

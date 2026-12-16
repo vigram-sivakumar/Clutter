@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readShowTemplateSuggestions } from '@shared/helpers/showTemplateSuggestionsPreference';
+import { readShowTemplateSuggestions } from '@shared/preferences/showTemplateSuggestionsPreference';
 import { Settings } from '../Settings';
 import { ShowTemplateSuggestionsSetting } from './ShowTemplateSuggestionsSetting';
 

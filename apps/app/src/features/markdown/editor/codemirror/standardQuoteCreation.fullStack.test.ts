@@ -13,7 +13,7 @@ import { EditorView } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from './buildEditorExtensions';
 import { createEditorView } from './createEditorView';
 import { markdownLanguageExtension } from './markdownLanguage';
-import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from './semantic-block-selection/semanticBlockMode';
 
 /** Standard Markdown quote creation through the real editor stack. Carets are written as `|`. */
 const REQUIRED: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {

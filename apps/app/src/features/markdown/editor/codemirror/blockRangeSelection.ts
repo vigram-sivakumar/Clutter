@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import { Facet, type EditorState, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { isTokenEngaged } from './semanticToken/tokenEngagement';
+import { isTokenEngaged } from './semantic-token/tokenEngagement';
 import type { ImageUiState } from './image/imageUiState';
 import './blockRangeSelection.css';
 

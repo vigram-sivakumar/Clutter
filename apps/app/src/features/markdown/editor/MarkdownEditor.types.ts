@@ -1,13 +1,13 @@
-import type { LockedMediaAccess } from './codemirror/mediaPresentation/mediaContextMenu';
+import type { LockedMediaAccess } from './codemirror/media-presentation/mediaContextMenu';
 import type { PasteAssets } from './codemirror/paste/assetPaste';
 import type { MetadataHistoryChange, MetadataHistoryStep } from './codemirror/metadataHistoryStep';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
-import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ClutterRevealTarget } from '@core/presentation/resource-actions/resourceActionTypes';
 import type { ImageOverlayImage } from './codemirror/image/ImageOverlay';
 
 import type { ResolveDate } from './codemirror/date/dateResolution';
 import type { GetEmbedSuggestions } from './codemirror/embed/embedSuggestion';
-import type { GetHeadingSuggestions } from './codemirror/completionPopup/headingCompletion';
+import type { GetHeadingSuggestions } from './codemirror/completion-popup/headingCompletion';
 import type { ResolveEmbedImage } from './codemirror/embed/embedImageResolution';
 import type { ResolveEmbedPdf } from './codemirror/pdf/embedPdfResolution';
 import type { OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';

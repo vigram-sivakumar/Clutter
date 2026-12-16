@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
 import { getImageUiState } from '../image/imageUiState';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { undoDepth } from '@codemirror/commands';
-import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
+import { copyWithFeedback } from '@shared/clipboard/copyWithFeedback';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
@@ -16,7 +16,7 @@ import type { EmbedPdfResolution, ResolveEmbedPdf } from './embedPdfResolution';
 // occurrence Remove and file access separation (product rule: embed-level actions
 // never touch the source resource), not pdfjs-dist's real rendering
 // pipeline.
-vi.mock('@shared/helpers/copyWithFeedback', () => ({ copyWithFeedback: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('@shared/clipboard/copyWithFeedback', () => ({ copyWithFeedback: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker.mjs' }));
 
 vi.mock('pdfjs-dist', () => ({

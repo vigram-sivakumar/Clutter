@@ -1,7 +1,7 @@
-import { formatDateReferenceDisplay } from '@shared/helpers/time/dateReference';
+import { formatDateReferenceDisplay } from '@shared/time/dateReference';
 
-import { COMPLETION_ICONS } from '../completionPopup/completionIcons';
-import type { RowCompletion } from '../completionPopup/completionRow';
+import { COMPLETION_ICONS } from '../completion-popup/completionIcons';
+import type { RowCompletion } from '../completion-popup/completionRow';
 import { suggestionReference, type DateSuggestion } from './dateSuggestion';
 
 /**

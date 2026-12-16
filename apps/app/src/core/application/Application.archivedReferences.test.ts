@@ -7,9 +7,9 @@ import { DailyNoteService } from './daily-notes/DailyNoteService';
 import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { VaultBuilder, VaultScanner } from '../vault/ingest';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { createWikiLinkResolver } from '../../app/layouts/page/resolveWikiLink';
-import { createPageEmbedResolver } from '../../app/layouts/page/resolvePageEmbed';
-import { resolveResourceEmbed } from '../../app/layouts/page/resolveResourceEmbed';
+import { createWikiLinkResolver } from '../../app/layouts/page/resolvers/resolveWikiLink';
+import { createPageEmbedResolver } from '../../app/layouts/page/resolvers/resolvePageEmbed';
+import { resolveResourceEmbed } from '../../app/layouts/page/resolvers/resolveResourceEmbed';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),

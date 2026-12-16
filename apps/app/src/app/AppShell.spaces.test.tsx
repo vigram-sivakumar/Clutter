@@ -171,7 +171,7 @@ import { AppShell } from './AppShell';
 import { probeSpaceFolder } from '../core/vault/providers/probeSpaceFolder';
 import { VaultRootMissingError } from '../core/vault/providers/VaultRootMissingError';
 import { ToastProvider } from '@components/toast/ToastProvider';
-import { AtomicNotCommittedError } from '../core/vault/atomicWrite/atomicWriteErrors';
+import { AtomicNotCommittedError } from '../core/vault/atomic-write/atomicWriteErrors';
 import {
   needsReselectOpenedSpaceMessage,
   SpaceFilesystemRefusedError,

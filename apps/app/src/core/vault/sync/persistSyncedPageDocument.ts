@@ -6,7 +6,7 @@ import { FrontmatterParser } from '../ingest/FrontmatterParser';
 import { PageRebuilder } from '../ingest/PageRebuilder';
 import { readPageFileTimes } from '../ingest/readResourceMetadata';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
-import { AtomicNotCommittedError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
+import { AtomicNotCommittedError, isWriteConflict } from '../atomic-write/atomicWriteErrors';
 import { writeParseRebuildReplace } from '../persistence/writeParseRebuildReplace';
 
 export interface PersistSyncedPageDocumentDeps {

@@ -4,7 +4,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
-import { listItemMarker } from '../blockOwnership/listMarkerSource';
+import { listItemMarker } from '../block-ownership/listMarkerSource';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /** Editing and display share the grammar's four-column unit. Source

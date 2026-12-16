@@ -36,8 +36,8 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
   convertFileSrc: (path: string) => `asset://localhost${path}`,
 }));
-vi.mock('@shared/helpers/downloadRemoteImage', () => ({ downloadRemoteImage }));
-vi.mock('@shared/helpers/downloadResource', () => ({ downloadResource }));
+vi.mock('@shared/downloads/downloadRemoteImage', () => ({ downloadRemoteImage }));
+vi.mock('@shared/downloads/downloadResource', () => ({ downloadResource }));
 vi.mock('@shared/helpers/waitForImage', () => ({ waitForImage: vi.fn(async () => true) }));
 vi.mock('@core/vault/providers/fetchRemoteAsset', () => ({ fetchRemoteAsset }));
 

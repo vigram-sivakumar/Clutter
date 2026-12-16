@@ -13,7 +13,7 @@ import {
 import {
   FencedCodeActionsButtonWidget,
   type OnOpenFencedCodeMenu,
-} from '../fencedCode/FencedCodeActionsButtonWidget';
+} from '../fenced-code/FencedCodeActionsButtonWidget';
 
 /**
  * Inserts the "More actions" trigger button alongside Copy and Format —

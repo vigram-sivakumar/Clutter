@@ -1,5 +1,5 @@
 import { wikiLinkRow } from '../wikilink/wikiLinkCompletionRow';
-import type { RowCompletion } from '../completionPopup/completionRow';
+import type { RowCompletion } from '../completion-popup/completionRow';
 import type { EmbedPageSuggestion, EmbedResourceSuggestion, EmbedSuggestion } from './embedSuggestion';
 
 /** Embed retains its own acceptance payload, not a second visual model. */

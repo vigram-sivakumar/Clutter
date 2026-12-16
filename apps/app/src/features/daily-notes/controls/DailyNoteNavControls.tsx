@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { ISODate } from '@shared/helpers/time/types';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import type { ISODate } from '@shared/time/types';
+import { toDate } from '@shared/time/helpers/toDate';
+import { toISODate } from '@shared/time/helpers/toISODate';
 import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
 import { Overlay } from '@components/overlay/Overlay';

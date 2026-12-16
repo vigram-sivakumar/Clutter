@@ -15,8 +15,8 @@ import {
   type PropertyValues,
 } from '@core/properties/collectionProperties';
 import { formatFileSize } from '@shared/helpers/fileSize';
-import { formatDateDisplay, formatRelativeTimestamp } from '@shared/helpers/time/dateDisplay';
-import type { ISODate } from '@shared/helpers/time/types';
+import { formatDateDisplay, formatRelativeTimestamp } from '@shared/time/dateDisplay';
+import type { ISODate } from '@shared/time/types';
 
 /**
  * Formats a persisted timestamp (a full ISO instant, e.g. `2026-07-08T14:03:00.000Z`) for the

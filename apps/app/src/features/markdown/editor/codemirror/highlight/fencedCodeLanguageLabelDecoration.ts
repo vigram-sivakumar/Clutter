@@ -9,10 +9,10 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 
-import { friendlyLanguageLabel } from '../fencedCode/fencedCodeLanguageLabel';
-import { FencedCodeLanguageLabelWidget } from '../fencedCode/FencedCodeLanguageLabelWidget';
-import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
-import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { friendlyLanguageLabel } from '../fenced-code/fencedCodeLanguageLabel';
+import { FencedCodeLanguageLabelWidget } from '../fenced-code/FencedCodeLanguageLabelWidget';
+import { isFencedCodeEngaged } from '../fenced-code/fencedCodeInfoRange';
+import { semanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { engagementPresentationChanged } from '../sourceMarkerPresentation';
 
 /**

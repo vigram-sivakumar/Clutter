@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AtomicWriteFileSystem } from '../atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../atomic-write/AtomicWriteFileSystem';
 import { InMemoryAtomicVaultWriter } from '../testing/InMemoryAtomicVaultWriter';
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
 import { mergeAndWriteWorkspaceStateFile } from './workspaceStateFile';

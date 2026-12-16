@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Application } from '@core/application/Application';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import { folderEntry, noteEntry } from '@features/collection/testing/collectionEntry';
 

@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readMarkdownItalicFont } from '@shared/helpers/markdownItalicFontPreference';
+import { readMarkdownItalicFont } from '@shared/preferences/markdownItalicFontPreference';
 import { Settings } from '../Settings';
 import { MarkdownItalicFontSetting } from './MarkdownItalicFontSetting';
 

@@ -1,11 +1,11 @@
-import { captureClipboard, CLUTTER_TABLE_MIME, type ClipboardSnapshot } from '@shared/helpers/clipboardSnapshot';
+import { captureClipboard, CLUTTER_TABLE_MIME, type ClipboardSnapshot } from '@shared/clipboard/clipboardSnapshot';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
-import { TableEngineError } from '../table-engine/tableModel';
+import { TableEngineError } from '../table/engine/tableModel';
 import { externalCell, readStandaloneTsv, readStandaloneMarkdownTable } from './clipboardTextTables';
 import { rectangular } from './clipboardGrid';
 import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
 import { isBlockMarkdown } from './clipboardMarkdown';
-import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { clipboardLimits, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
 
 export interface ClipboardGrid {
   readonly source: 'internal' | 'html' | 'text' | 'markdown';

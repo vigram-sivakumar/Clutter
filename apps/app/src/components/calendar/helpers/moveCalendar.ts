@@ -1,6 +1,6 @@
-import { addMonthsClamped, addWeeks } from '@shared/helpers/time';
+import { addMonthsClamped, addWeeks } from '@shared/time';
 import type { CalendarMode } from '../models/CalendarMode';
-import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
+import { isValidCalendarDate } from '@shared/time/helpers/isValidCalendarDate';
 
 /**
  * Moves the calendar

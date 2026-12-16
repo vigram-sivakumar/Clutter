@@ -1,7 +1,7 @@
 import './Week.css';
 import { CalendarDate } from '../date/Date';
 import type { CalendarDate as CalendarDateModel } from '../../models/CalendarDate';
-import type { ISODate } from '@shared/helpers/time';
+import type { ISODate } from '@shared/time';
 import type { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 
 interface CalendarWeekProps {

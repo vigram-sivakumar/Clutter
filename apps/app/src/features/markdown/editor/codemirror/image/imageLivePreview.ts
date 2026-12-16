@@ -1,4 +1,4 @@
-import { mediaResizeLifetime } from '../mediaPresentation/mediaResizeGesture';
+import { mediaResizeLifetime } from '../media-presentation/mediaResizeGesture';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {
@@ -11,7 +11,7 @@ import {
 } from '@codemirror/view';
 
 import { concealedMediaProjection, pendingMediaSource } from '../blockRangeSelection';
-import { mediaDecorationInvalidation } from '../mediaPresentation/mediaDecorationInvalidation';
+import { mediaDecorationInvalidation } from '../media-presentation/mediaDecorationInvalidation';
 import {
   ImageWidget,
   type CurrentImageSource,
@@ -21,7 +21,7 @@ import {
 } from './ImageWidget';
 import { getImageMarkerRanges, scanImage } from './imageScanner';
 import { findEnclosingImageNode, getImageUiState, imageUiStateField } from './imageUiState';
-import { resolveImagePresentation } from '../mediaPresentation/mediaPresentationModel';
+import { resolveImagePresentation } from '../media-presentation/mediaPresentationModel';
 import type { ResolveImageSrc } from './imageSrcResolution';
 
 /**

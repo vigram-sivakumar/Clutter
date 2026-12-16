@@ -14,7 +14,7 @@ import { FrontmatterSerializer } from '../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import { VaultBuilder, VaultScanner } from '../vault/ingest';
-import { ParsedNoteCache, sha256Hex } from '../vault/persistence/parsedNoteCache/ParsedNoteCache';
+import { ParsedNoteCache, sha256Hex } from '../vault/persistence/parsed-note-cache/ParsedNoteCache';
 import { InMemoryParsedNoteCacheBackend } from '../vault/testing/InMemoryParsedNoteCacheBackend';
 
 vi.mock('@tauri-apps/api/core', () => ({

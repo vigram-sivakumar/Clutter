@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
-import { resolveNavigationUrl } from '@shared/helpers/openExternalUrl';
+import { resolveNavigationUrl } from '@shared/native-interaction/openExternalUrl';
 
 import { decodeLinkDestination } from '../../../render/inlineSpan';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';

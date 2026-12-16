@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * Static boundary check, made a literal test assertion rather than a
  * stated-but-unenforced convention (docs/decisions/editor-decision-log.md,
  * "Editor/persistence boundary"): no file under codemirror/wikilink/ (or
- * its sibling codemirror/semanticToken/, extracted per §11 — the shared
+ * its sibling codemirror/semantic-token/, extracted per §11 — the shared
  * mechanism is even more strictly obligated to stay kind-agnostic, since
  * it has no resolution boundary of its own to hide behind) may import
  * Vault/VaultQuery/EffectivePageState/PageOperations, or reach into
@@ -43,7 +43,7 @@ function stripComments(source: string): string {
 }
 
 const wikilinkDir = dirname(fileURLToPath(import.meta.url));
-const semanticTokenDir = join(wikilinkDir, '..', 'semanticToken');
+const semanticTokenDir = join(wikilinkDir, '..', 'semantic-token');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
@@ -78,7 +78,7 @@ describe('Shared semantic-token mechanism boundary: no Vault/application-layer i
     // — its at-rest-widget/atomicRanges mechanism moved into
     // inlineLivePreviewRegion.ts/inlineLivePreviewParticipants.ts, which
     // this boundary check doesn't cover (they live under codemirror/highlight/,
-    // not codemirror/semanticToken/, and are already free of Vault imports
+    // not codemirror/semantic-token/, and are already free of Vault imports
     // by construction — they only ever see EditorState/SyntaxNodeRef).
     // The semantic selection-snap extension was retired in Phase 3A;
     // selection remains owned by CodeMirror. Keep the dynamic boundary

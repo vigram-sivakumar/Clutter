@@ -5,7 +5,7 @@ import {
 } from './ReservedResources';
 import type { VaultFileSystem } from '../providers/VaultFileSystem';
 import { VaultRootMissingError } from '../providers/VaultRootMissingError';
-import { isWriteConflict } from '../atomicWrite/atomicWriteErrors';
+import { isWriteConflict } from '../atomic-write/atomicWriteErrors';
 
 /**
  * Reads `.clutter/workspace.json`'s raw text, tolerant of a missing file

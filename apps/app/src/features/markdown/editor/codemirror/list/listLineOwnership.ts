@@ -1,7 +1,7 @@
 import { MARKDOWN_INDENT_COLUMNS, leadingIndentColumns } from '@shared/markdownIndentation';
 import { countColumn, type EditorState, type Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
+import { listItemMarker, separatorRangeAfter } from '../block-ownership/listMarkerSource';
 
 /** The actual parsed list item's content column, in Markdown tab
  * stops. Shared by physical list ownership and clipboard adaptation;

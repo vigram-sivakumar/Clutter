@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AtomicWriteFileSystem } from '../../vault/atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../../vault/atomic-write/AtomicWriteFileSystem';
 import { InMemoryAtomicVaultWriter } from '../../vault/testing/InMemoryAtomicVaultWriter';
 import type { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
 import { PagePersistenceCoordinator } from '../../vault/persistence/PagePersistenceCoordinator';

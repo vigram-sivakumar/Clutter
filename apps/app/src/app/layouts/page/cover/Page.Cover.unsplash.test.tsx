@@ -14,7 +14,7 @@ vi.mock('@core/integrations/unsplash/UnsplashApi', () => ({
   searchPhotos: vi.fn(),
   trackPhotoDownload: vi.fn().mockResolvedValue(true),
 }));
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
 
 class ResizeObserverMock {
   observe = vi.fn();

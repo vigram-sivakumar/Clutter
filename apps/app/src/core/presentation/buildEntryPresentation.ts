@@ -1,5 +1,5 @@
 import type { Folder } from '@core/vault/models/Folder';
-import { isToday } from '@shared/helpers/time';
+import { isToday } from '@shared/time';
 import {
   getPageDisplayLabel,
   getPageDisplayLabelStyle,

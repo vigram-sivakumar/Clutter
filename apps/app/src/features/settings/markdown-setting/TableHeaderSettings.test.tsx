@@ -8,7 +8,7 @@ import {
   readTableHeaderRow, readTableHeaderColumn, writeTableHeaderRow,
   writeTableHeaderColumn, installTableHeaderSync, subscribeTableHeaderRow,
   subscribeTableHeaderColumn,
-} from '@shared/helpers/tableHeaderPreference';
+} from '@shared/preferences/tableHeaderPreference';
 import { resetAppPreferences } from '../reset-settings/resetAppPreferences';
 import { Settings } from '../Settings';
 
@@ -102,8 +102,8 @@ describe('table header preferences', () => {
     fixture.innerHTML = '<div class="cm-editor"><div class="cm-table-wrapper"><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>C</td><td>D</td></tr></tbody></table></div></div><div class="note-page-canvas"><table class="markdown-blocks__table"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>C</td><td>D</td></tr></tbody></table></div><div class="cm-table-drag-ghost-cell cm-table-drag-ghost-cell--header cm-table-drag-ghost-cell--first-column">A</div><div class="cm-table-drag-ghost-cell cm-table-drag-ghost-cell--header">B</div><div class="cm-table-drag-ghost-cell cm-table-drag-ghost-cell--first-column">C</div><div class="cm-table-drag-ghost-cell">D</div>';
     document.body.append(fixture);
     const paths = [
-      'markdown/editor/codemirror/table/tableWidget.css',
-      'markdown/editor/codemirror/table/tableDragGhost.css',
+      'markdown/editor/codemirror/table/integration/tableWidget.css',
+      'markdown/editor/codemirror/table/integration/tableDragGhost.css',
       'collection/components/note/preview/NotePageCanvas.css',
     ];
     try {

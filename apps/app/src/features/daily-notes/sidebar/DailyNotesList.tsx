@@ -1,4 +1,4 @@
-import { useResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
+import { useResourceIconUpload } from '@features/notes/commands/ResourceIconUploadContext';
 import { projectDailyNoteSelection } from '@features/markdown/render/projectInlineText';
 import {
   forwardRef,
@@ -19,21 +19,21 @@ import type { MembershipSelector } from '@core/application/membership/Membership
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 import { hasModalOverlay } from '@components/overlay/hooks/useEscape';
-import { formatDate, isCurrentYear, isToday } from '@shared/helpers/time';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import type { ISODate } from '@shared/helpers/time/types';
+import { formatDate, isCurrentYear, isToday } from '@shared/time';
+import { toISODate } from '@shared/time/helpers/toISODate';
+import type { ISODate } from '@shared/time/types';
 import {
   getDailyNotePreviewLabel,
   getPageDisplayLabelStyle,
 } from '@core/presentation/getPageDisplayLabel';
 
 import { DailyNote } from './DailyNote';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { buildPageSharedMenuHandlers } from '@features/notes/helpers/buildPageMenuHandlers';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import { buildPageSharedMenuHandlers } from '@features/notes/commands/buildPageMenuHandlers';
 import { Entry } from '@components/entry/Entry';
 import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
-import { useShowDailyNoteEmoji } from '@shared/helpers/showDailyNoteEmojiPreference';
+import { useShowDailyNoteEmoji } from '@shared/preferences/showDailyNoteEmojiPreference';
 import type {
   ResolveTag,
   ResolveWikiLink,

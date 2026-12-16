@@ -6,7 +6,7 @@ import { renderDate } from '../date/dateDecorations';
 import { isOverdueTaskDueDate, TASK_OVERDUE_CLASS } from '../task/taskOverduePresentation';
 import { bracketedLabelMarks } from '../../../render/inlineSpan';
 import type { ResolveDate } from '../date/dateResolution';
-import { isConstructEngaged, isDelimitedMarkConstruct } from '../semanticToken/tokenEngagement';
+import { isConstructEngaged, isDelimitedMarkConstruct } from '../semantic-token/tokenEngagement';
 import { renderTag } from '../tag/tagDecorations';
 import type { ResolveTag } from '../tag/tagResolution';
 import type { ResolveWikiLink } from '../wikilink/wikiLinkResolution';

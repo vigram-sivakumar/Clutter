@@ -1,9 +1,9 @@
-import { TableEngineError, TableGridLimitError, serializeTable, readTable, modelsEqual, type TableModel, type TableSnapshot } from '../table-engine/tableModel';
+import { TableEngineError, TableGridLimitError, serializeTable, readTable, modelsEqual, type TableModel, type TableSnapshot } from '../table/engine/tableModel';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { rectangular } from './clipboardGrid';
 
-import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { clipboardLimits, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
 
 const MAX_CELLS = clipboardLimits.gridCells;
 const MAX_RECOVERY_LINES = clipboardLimits.recoveryLines;

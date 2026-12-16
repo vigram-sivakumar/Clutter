@@ -1,0 +1,43 @@
+import type { EditorView } from '@codemirror/view';
+
+import { tableCellEditor } from '../engine/tableCellEditor';
+
+export type TableHandleMenuSelection =
+  | { readonly kind: 'row'; readonly tableFrom: number; readonly rowIndex: number; readonly rangeEnd?: number }
+  | { readonly kind: 'column'; readonly tableFrom: number; readonly columnIndex: number; readonly rangeEnd?: number };
+
+export interface OpenTableHandleMenuParams {
+  readonly selection: TableHandleMenuSelection;
+}
+
+/** Resolve the physical handle from the current TableSelection and live editor DOM. */
+export function resolveTableHandleMenuAnchor(
+  view: EditorView | null,
+  requestedSelection: TableHandleMenuSelection | null
+): HTMLElement | null {
+  if (!view || !requestedSelection || !view.dom.isConnected) {
+    return null;
+  }
+
+  const engineWidget = view.dom.querySelector(`[data-table-engine-cells="true"][data-table-from="${requestedSelection.tableFrom}"]`);
+  if (!engineWidget) return null;
+  const currentSelection = view.plugin(tableCellEditor)?.currentAxisSelection() ?? null;
+  if (!currentSelection || !view.plugin(tableCellEditor)?.matchesAxis(requestedSelection)) {
+    return null;
+  }
+
+  const anchor = engineWidget.querySelector<HTMLElement>(
+    `.cm-table-scroll > .cm-table-selection-overlay[data-axis="${requestedSelection.kind}"] > .cm-table-axis-active-handle`
+  );
+  return anchor?.isConnected && view.dom.contains(anchor) ? anchor : null;
+}
+
+/**
+ * `null` closes the menu — a single callback rather than a separate
+ * open/close pair, mirroring the single `TableSelection | null` field it
+ * tracks: there is exactly one "current table handle menu state," same as
+ * there is exactly one current `TableSelection`.
+ */
+export type OnTableHandleMenuChange = (params: OpenTableHandleMenuParams | null) => void;
+
+export const TABLE_HANDLE_MENU_CLASS = 'cm-table-handle-menu';

@@ -1,4 +1,4 @@
-import { downloadRemoteBytes } from '@shared/helpers/downloadRemoteBytes';
+import { downloadRemoteBytes } from '@shared/downloads/downloadRemoteBytes';
 import { MAX_REMOTE_ASSET_BYTES, type FetchedRemoteAsset } from '../asset/importRemoteAsset';
 
 /** Downloads remote asset bytes before the vault validates the type and saves them. */

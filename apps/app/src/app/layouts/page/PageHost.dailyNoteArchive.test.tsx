@@ -19,7 +19,7 @@ import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { FrontmatterSerializer } from '@core/vault/ingest/FrontmatterSerializer';
 import { formatDailyNoteTitle } from '@core/presentation/formatDailyNoteTitle';
-import { formatAbsoluteDate } from '@shared/helpers/time/dateDisplay';
+import { formatAbsoluteDate } from '@shared/time/dateDisplay';
 import type { Folder } from '@core/vault/models/Folder';
 import type { Page } from '@core/vault/models/Page';
 import { ToastProvider } from '@components/toast/ToastProvider';

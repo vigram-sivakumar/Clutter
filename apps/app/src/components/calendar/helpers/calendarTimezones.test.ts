@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { formatDateDisplay } from '@shared/helpers/time/dateDisplay';
-import type { DateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { formatDateDisplay } from '@shared/time/dateDisplay';
+import type { DateFormatChoice } from '@shared/time/dateFormatPreference';
 import { getMonth } from './getMonth';
 import { getWeek } from './getWeek';
 

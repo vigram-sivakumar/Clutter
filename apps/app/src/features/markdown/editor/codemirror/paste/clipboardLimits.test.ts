@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { clipboardLimits, clipboardWithinLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
-import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
+import { clipboardLimits, clipboardWithinLimits, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
+import { captureClipboard } from '@shared/clipboard/clipboardSnapshot';
 import { decodeClipboardRepresentations } from './clipboardRepresentations';
 import { chooseDocumentRepresentation, chooseCellRepresentation } from './clipboardRepresentationPolicy';
 import { decodeClipboardHtml } from './htmlToMarkdown';

@@ -2,7 +2,7 @@ import { Switch } from '@components/switch/Switch';
 import {
   useShowReferencesAutomatically,
   writeShowReferencesAutomatically,
-} from '@shared/helpers/showReferencesAutomaticallyPreference';
+} from '@shared/preferences/showReferencesAutomaticallyPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowReferencesAutomaticallySetting() {

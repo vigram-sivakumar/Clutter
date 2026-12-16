@@ -10,7 +10,7 @@ import { version } from '../../../package.json';
 import { ToastProvider } from '@components/toast/ToastProvider';
 
 const openExternalUrl = vi.hoisted(() => vi.fn<(url: string) => Promise<void>>());
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
 
 beforeEach(() => {
   localStorage.clear();

@@ -1,9 +1,9 @@
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
-import { planTableCreation } from '../table-engine/tableCreateSource';
-import { readTable, TableEngineError } from '../table-engine/tableModel';
-import { validatedRootEdit } from '../table-engine/tableTransaction';
-import { bookmark, tableSelectionTransition } from '../table-engine/tableSelectionIntent';
+import { semanticBlocks } from '../block-ownership/sourceBlockPartition';
+import { planTableCreation } from '../table/engine/tableCreateSource';
+import { readTable, TableEngineError } from '../table/engine/tableModel';
+import { validatedRootEdit } from '../table/engine/tableTransaction';
+import { bookmark, tableSelectionTransition } from '../table/engine/tableSelectionIntent';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -13,7 +13,7 @@ import {
   getNavigableRows,
   getRowCellBounds,
   startOfCellContent,
-} from '../table/tableGeometry';
+} from '../table/integration/tableGeometry';
 
 /** `|-|` with no spaces inside the cell — Space on a line containing only this (± outer whitespace) creates a table. */
 const TRIGGER_TIGHT = /^\s*\|-\|\s*$/;

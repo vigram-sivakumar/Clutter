@@ -34,7 +34,7 @@ import { PageBuilder } from '@core/vault/ingest/PageBuilder';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { Page } from '@core/vault/models/Page';
-import { createTemplate } from '@features/notes/helpers/createTemplate';
+import { createTemplate } from '@features/notes/commands/createTemplate';
 import { __clearAllCachedEditorHistoryForTests } from '@features/markdown/editor/codemirror/editorHistoryCache';
 import { ToastProvider } from '@components/toast/ToastProvider';
 

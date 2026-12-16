@@ -7,12 +7,12 @@ import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, syntaxTree } f
 import { getFoldRange } from '../fold/foldSemantics';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers/clipboardProvenance';
+import { recordClipboardText, clearClipboardTextEvidence } from '@shared/clipboard/clipboardProvenance';
 
 afterEach(clearClipboardTextEvidence);
 
 import { externalPasteNormalization, serializeSemanticClipboardText } from './externalPaste';
-import { semanticBlockSpan } from '../semanticBlockSelection/semanticBlockRanges';
+import { semanticBlockSpan } from '../semantic-block-selection/semanticBlockRanges';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 
 describe('semantic clipboard source ownership', () => {

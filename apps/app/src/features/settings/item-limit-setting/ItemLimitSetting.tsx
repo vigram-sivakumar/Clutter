@@ -1,4 +1,4 @@
-import type { FolderItemLimitChoice } from '@shared/helpers/folderItemLimitPreference';
+import type { FolderItemLimitChoice } from '@shared/preferences/folderItemLimitPreference';
 import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 const OPTIONS: readonly { value: FolderItemLimitChoice; label: string }[] = [

@@ -8,7 +8,7 @@ import { EditorView } from '@codemirror/view';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { foldToggleDecoration } from '../fold/foldToggleDecoration';
 import { fencedCodeActionsButtonDecoration } from './fencedCodeActionsButtonDecoration';
-import type { OnOpenFencedCodeMenu } from '../fencedCode/FencedCodeActionsButtonWidget';
+import type { OnOpenFencedCodeMenu } from '../fenced-code/FencedCodeActionsButtonWidget';
 
 function mountView(doc: string, onOpen?: OnOpenFencedCodeMenu, extraExtensions: Extension[] = []): EditorView {
   const parent = document.createElement('div');

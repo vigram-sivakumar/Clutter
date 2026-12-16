@@ -1,4 +1,4 @@
-import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ClutterRevealTarget } from '@core/presentation/resource-actions/resourceActionTypes';
 import type { Application } from '@core/application/Application';
 import type { ActiveView } from '@core/workspace/Workspace';
 import { planTreeReveal } from '@features/notes/sidebar/treeVisibility';

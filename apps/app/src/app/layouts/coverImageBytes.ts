@@ -2,7 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { readFile } from '@tauri-apps/plugin-fs';
 
 import { fetchRemoteAsset } from '@core/vault/providers/fetchRemoteAsset';
-import type { ImageBytes } from '@shared/helpers/copyImageToClipboard';
+import type { ImageBytes } from '@shared/clipboard/copyImageToClipboard';
 import { isRemoteImageReference } from './page/ImageFileActionsContext';
 
 /**

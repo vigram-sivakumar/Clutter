@@ -1,5 +1,5 @@
-import { mediaResizeLifetime } from '../mediaPresentation/mediaResizeGesture';
-import { mediaDecorationInvalidation } from '../mediaPresentation/mediaDecorationInvalidation';
+import { mediaResizeLifetime } from '../media-presentation/mediaResizeGesture';
+import { mediaDecorationInvalidation } from '../media-presentation/mediaDecorationInvalidation';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {
@@ -19,12 +19,12 @@ import {
   type GetCurrentImageSource,
 } from '../image/ImageWidget';
 import { getImageUiState, hasImageUiStateEntry, imageUiStateField } from '../image/imageUiState';
-import { resolveEmbedAliasFields } from '../mediaPresentation/mediaPresentationUpdate';
-import { resolveImagePresentation, resolvePdfPresentation } from '../mediaPresentation/mediaPresentationModel';
+import { resolveEmbedAliasFields } from '../media-presentation/mediaPresentationUpdate';
+import { resolveImagePresentation, resolvePdfPresentation } from '../media-presentation/mediaPresentationModel';
 import { getEmbedMarkerRanges, scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
 import { findEmbedAt } from './embedEngagement';
 import { concealedMediaProjection, pendingMediaSource } from '../blockRangeSelection';
-import { allowsEmbedBlockPresentation } from '../mediaPresentation/embedBlockPresentation';
+import { allowsEmbedBlockPresentation } from '../media-presentation/embedBlockPresentation';
 import { embedCompletionHistory } from './insertedEmbedEffects';
 import {
   embedObjectSelectionField,
@@ -32,7 +32,7 @@ import {
 } from './embedObjectSelection';
 import type { ResolveEmbedImage } from './embedImageResolution';
 import { classifyEmbedTargetExtension } from './embedTargetKind';
-import { UnknownEmbedWidget } from '../mediaPresentation/UnknownEmbedWidget';
+import { UnknownEmbedWidget } from '../media-presentation/UnknownEmbedWidget';
 import { PdfEmbedWidget, type GetCurrentPdfSource, type OnOpenPdfMenu, type OnPdfEmbedClick } from '../pdf/PdfEmbedWidget';
 import type { ResolveEmbedPdf } from '../pdf/embedPdfResolution';
 import { createPdfDocumentCache, type PdfDocumentCache } from '../pdf/pdfDocumentCache';

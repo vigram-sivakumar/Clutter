@@ -16,7 +16,7 @@ import { EditorView } from '@codemirror/view';
 import { DocumentTransaction } from '@core/engine/DocumentTransaction';
 
 import { AppLayout } from '../app-layout/AppLayout';
-import { writeShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
+import { writeShowReferencesAutomatically } from '@shared/preferences/showReferencesAutomaticallyPreference';
 import { Application } from '@core/application/Application';
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
@@ -30,7 +30,7 @@ import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { FolderBuilder } from '@core/vault/ingest/FolderBuilder';
-import { createTemplate } from '@features/notes/helpers/createTemplate';
+import { createTemplate } from '@features/notes/commands/createTemplate';
 import type { Page } from '@core/vault/models/Page';
 
 /**

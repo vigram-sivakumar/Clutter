@@ -1,4 +1,4 @@
-import { AtomicExternalChangeError, AtomicNotCommittedError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
+import { AtomicExternalChangeError, AtomicNotCommittedError, isWriteConflict } from '../atomic-write/atomicWriteErrors';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
 import type { Page, PageSource } from '../models/Page';
 import type { PageMetadata } from '../models/PageMetadata';

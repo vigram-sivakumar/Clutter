@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { recognizeTsvAt, readStandaloneTsv, standaloneMarkdownTable, readStandaloneMarkdownTable } from './clipboardTextTables';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { readTable } from '../table-engine/tableModel';
+import { readTable } from '../table/engine/tableModel';
 
 const tsv = 'Pushed\tcorrected\t\nPushed\tcorrected\t\ncorrected\tmeasurement request\n\nthis is also here\t\n\tAnother line\t';
 const markdown = '| Pushed | corrected |  |\n| --- | --- | --- |\n| Pushed | corrected |  |\n| corrected | measurement request\n\nthis is also here |  |\n|  | Another line |  |';

@@ -3,10 +3,10 @@ import { enclosingFold } from './fold/foldSemantics';
 import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
-import { isStructuralSeparatorAt, sourceScopeAt } from './blockOwnership/sourceBlockPartition';
-import { isStandaloneEmbed } from './blockOwnership/standaloneMediaSource';
+import { isStructuralSeparatorAt, sourceScopeAt } from './block-ownership/sourceBlockPartition';
+import { isStandaloneEmbed } from './block-ownership/standaloneMediaSource';
 import { embedObjectSelectionField } from './embed/embedObjectSelection';
-import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from './semantic-block-selection/semanticBlockMode';
 import { isRenderedDivider } from './hr/horizontalRuleDecoration';
 
 import { atVisualLineEdge, captureCaretHandoff, landCaretHandoff, type CaretDirection, type CaretHandoff } from './caretHandoff';

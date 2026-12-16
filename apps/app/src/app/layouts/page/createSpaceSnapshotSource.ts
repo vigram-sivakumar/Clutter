@@ -6,12 +6,12 @@ import { readLocalSnapshotMedia } from '@features/collection/snapshots/snapshotM
 import { stageNativeSnapshotMedia } from '@features/collection/snapshots/nativeSnapshotMedia';
 import { readSnapshotBuildIdentity, readSnapshotEnvironment, subscribeSnapshotEnvironment } from '@features/collection/snapshots/snapshotEnvironment';
 import { createEffectiveSnapshotSource } from './snapshotEffectiveSource';
-import { createWikiLinkResolver } from './resolveWikiLink';
-import { createPageEmbedResolver } from './resolvePageEmbed';
-import { createEmbedImageResolver } from './resolveEmbedImage';
-import { createEmbedPdfResolver } from './resolveEmbedPdf';
-import { createImageSrcResolver } from './resolveImageSrc';
-import { createTagResolver } from './resolveTag';
+import { createWikiLinkResolver } from './resolvers/resolveWikiLink';
+import { createPageEmbedResolver } from './resolvers/resolvePageEmbed';
+import { createEmbedImageResolver } from './resolvers/resolveEmbedImage';
+import { createEmbedPdfResolver } from './resolvers/resolveEmbedPdf';
+import { createImageSrcResolver } from './resolvers/resolveImageSrc';
+import { createTagResolver } from './resolvers/resolveTag';
 
 /** Composition only: use the same resolution factories as PageHost. No
  * duplicate source store, parser, watch or navigation activation. The

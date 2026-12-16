@@ -147,12 +147,12 @@ function setup(page: Page, fileSystem?: VaultFileSystem, normalizeMarkdownForSav
 }
 
 
-import { AtomicWriteFileSystem } from '../../vault/atomicWrite/AtomicWriteFileSystem';
-import { DurabilityTracker } from '../../vault/atomicWrite/DurabilityTracker';
+import { AtomicWriteFileSystem } from '../../vault/atomic-write/AtomicWriteFileSystem';
+import { DurabilityTracker } from '../../vault/atomic-write/DurabilityTracker';
 import { InMemoryAtomicVaultWriter } from '../../vault/testing/InMemoryAtomicVaultWriter';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
 import { DocumentTransaction } from '../../engine/DocumentTransaction';
-import type { InspectionResult } from '../../vault/atomicWrite/AtomicWriteContract';
+import type { InspectionResult } from '../../vault/atomic-write/AtomicWriteContract';
 
 /**
  * ADR-063, decision 13, end to end over the in-memory simulation: the user's edit goes through the real

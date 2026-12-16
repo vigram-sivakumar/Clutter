@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
-import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
+import type { DateFormatChoice } from '@shared/time/dateFormatPreference';
+import { setSystemLocaleOverride } from '@shared/time/dateLocale';
 import { formatTaskDueDate, formatTaskDueDateLong, formatTaskDueTime } from './formatTaskDueDate';
 
 // Which Date format the formatter reads for the test in hand. The long label is about how a date is written in a
 // specific format, so each test says which one; none leans on the global default.
 const preference = vi.hoisted(() => ({ format: 'full' as DateFormatChoice }));
-vi.mock('@shared/helpers/time/dateFormatPreference', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/helpers/time/dateFormatPreference')>()),
+vi.mock('@shared/time/dateFormatPreference', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/time/dateFormatPreference')>()),
   readDateFormatChoice: () => preference.format,
 }));
 

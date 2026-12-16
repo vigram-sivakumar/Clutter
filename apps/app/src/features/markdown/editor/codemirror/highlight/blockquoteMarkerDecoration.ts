@@ -14,7 +14,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
-import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
+import type { TokenNodeRange } from '../semantic-token/tokenEngagement';
 import { isPhysicalLineEngaged } from './liveMarkEngagement';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import { isPresentedQuoteNode, presentedQuoteAt } from './quotePresentation';

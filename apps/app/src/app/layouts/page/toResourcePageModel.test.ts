@@ -4,7 +4,7 @@ import { DocumentSession } from '@core/engine/DocumentSession';
 import { DocumentTransaction } from '@core/engine/DocumentTransaction';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
 import type { Page } from '@core/vault/models/Page';
-import { formatDateDisplay } from '@shared/helpers/time';
+import { formatDateDisplay } from '@shared/time';
 
 function buildPage(overrides: {
   path?: string;

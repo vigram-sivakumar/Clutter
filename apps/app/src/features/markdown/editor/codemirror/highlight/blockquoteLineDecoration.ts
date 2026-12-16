@@ -14,7 +14,7 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 import { isPresentedQuoteNode, presentedQuoteAt, quoteBarIndent, quoteBarOffsetPx, quoteBarOwner, sameQuoteBarOwner } from './quotePresentation';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { lazyQuoteTextOwner } from '../blockOwnership/sourceLineBoundaries';
+import { lazyQuoteTextOwner } from '../block-ownership/sourceLineBoundaries';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 
 /**

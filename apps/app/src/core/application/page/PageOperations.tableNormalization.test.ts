@@ -24,8 +24,8 @@ import { DailyNoteService } from '../daily-notes/DailyNoteService';
 import type { Page } from '../../vault/models/Page';
 import type { Folder } from '../../vault/models/Folder';
 import type { VaultFileSystem } from '../../vault/providers/VaultFileSystem';
-import { formatTablesForTest } from '../../../features/markdown/editor/codemirror/table-engine/tableFormatTestFixtures';
-import { markdownForTableSave } from '../../../features/markdown/editor/codemirror/table-engine/tableSavePolicy';
+import { formatTablesForTest } from '../../../features/markdown/editor/codemirror/table/engine/tableFormatTestFixtures';
+import { markdownForTableSave } from '../../../features/markdown/editor/codemirror/table/engine/tableSavePolicy';
 
 /** Thin `writeFile` call-counter, wrapping `InMemoryVaultFileSystem` — the same purpose `GatedVaultFileSystem` serves in `PageOperations.requestSave.test.ts`, minus the hold/release machinery this file doesn't need. */
 class CountingVaultFileSystem implements VaultFileSystem {

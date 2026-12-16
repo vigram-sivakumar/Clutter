@@ -1,5 +1,5 @@
 import { StateEffect, type SelectionRange } from '@codemirror/state';
-import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from './semantic-block-selection/semanticBlockMode';
 import { EditorView } from '@codemirror/view';
 import { findVerticalScrollAncestor } from './selectionDragScroll';
 import { scrollViewportBounds, physicalScrollBounds, scrollViewportInsets,

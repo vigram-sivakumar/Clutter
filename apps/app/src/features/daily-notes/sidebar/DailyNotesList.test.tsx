@@ -31,8 +31,8 @@ import { VaultQuery } from '@core/vault/queries/VaultQuery';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { Workspace } from '@core/workspace/Workspace';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import { writeShowDailyNoteEmoji } from '@shared/helpers/showDailyNoteEmojiPreference';
+import { toISODate } from '@shared/time/helpers/toISODate';
+import { writeShowDailyNoteEmoji } from '@shared/preferences/showDailyNoteEmojiPreference';
 import type { Folder } from '@core/vault/models/Folder';
 import type { Page } from '@core/vault/models/Page';
 

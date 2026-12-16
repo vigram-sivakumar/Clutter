@@ -1,5 +1,5 @@
 import type { SnapshotResolvers } from './SnapshotRenderSurface';
-import type { DateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import type { DateFormatChoice } from '@shared/time/dateFormatPreference';
 
 type Resolver<K extends keyof SnapshotResolvers> = NonNullable<ReturnType<NonNullable<SnapshotResolvers[K]>>>;
 type WithoutAction<T> = T extends unknown ? Omit<T, 'activate'> : never;

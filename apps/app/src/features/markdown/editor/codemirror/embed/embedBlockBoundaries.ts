@@ -7,11 +7,11 @@ import { scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner
 import type { EmbedObjectRange } from './embedObjectSelection';
 import { scanImage } from '../image/imageScanner';
 import { lineOwnsListIndent, firstNonWhitespaceOffset } from '../list/listLineOwnership';
-import { listItemMarker, isListItemNode } from '../blockOwnership/listMarkerSource';
+import { listItemMarker, isListItemNode } from '../block-ownership/listMarkerSource';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+import { isStandaloneEmbed } from '../block-ownership/standaloneMediaSource';
 
 type LinePolicy =
   | { kind: 'prose' }

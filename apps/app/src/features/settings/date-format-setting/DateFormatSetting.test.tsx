@@ -10,13 +10,13 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { formatDateFormatExample } from '@shared/helpers/time/dateDisplay';
-import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
+import { formatDateFormatExample } from '@shared/time/dateDisplay';
+import { setSystemLocaleOverride } from '@shared/time/dateLocale';
 
 import {
   readDateFormatChoice,
   writeDateFormatChoice,
-} from '@shared/helpers/time/dateFormatPreference';
+} from '@shared/time/dateFormatPreference';
 import { DateFormatSetting } from './DateFormatSetting';
 
 const KEY = 'clutter-date-format';

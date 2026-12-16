@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-import { readDateFormatChoice, subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
-import { getSystemLocale, subscribeSystemLocale } from '@shared/helpers/time/dateLocale';
+import { readDateFormatChoice, subscribeDateFormatChoice } from '@shared/time/dateFormatPreference';
+import { getSystemLocale, subscribeSystemLocale } from '@shared/time/dateLocale';
 
 function subscribe(listener: () => void): () => void {
   const unsubscribeFormat = subscribeDateFormatChoice(listener);

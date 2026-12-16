@@ -1,5 +1,5 @@
-import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
-import { singleLineClipboardText } from '@shared/helpers/clipboardTargetText';
+import { describeClipboardText, traceClipboard } from '@shared/clipboard/clipboardDiagnostics';
+import { singleLineClipboardText } from '@shared/clipboard/clipboardTargetText';
 import { useDeferredMountFocus } from '@shared/interaction/useDeferredMountFocus';
 import { isSequentialFocusEntry, trackInputModality } from '@shared/interaction/inputModality';
 import {

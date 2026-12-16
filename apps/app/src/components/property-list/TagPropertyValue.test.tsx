@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { PropertyList } from './PropertyList';
 import { TagPropertyValue, parseTagInput } from './TagPropertyValue';
-import { writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+import { writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 
 // Overlay (the suggestion popover) positions itself with a ResizeObserver,
 // which jsdom lacks — same local stub as Overlay.test.tsx.

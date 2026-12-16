@@ -11,8 +11,8 @@ import {
   getNavigableRows,
   getRowCellBounds,
   resolveLogicalCell,
-} from '../table/tableGeometry';
-import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
+} from '../table/integration/tableGeometry';
+import { tableRootSelectionSnap } from '../table/integration/tableRootSelectionSnap';
 import { markdownEnterCommand } from './markdownEnterKeymap';
 import {
   buildTableShortcutMarkdown,

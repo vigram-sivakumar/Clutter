@@ -1,5 +1,5 @@
-import { TableEngineError } from '../table-engine/tableModel';
-import { clipboardLimits } from '@shared/helpers/clipboardLimits';
+import { TableEngineError } from '../table/engine/tableModel';
+import { clipboardLimits } from '@shared/clipboard/clipboardLimits';
 
 const MAX_CELLS = clipboardLimits.gridCells;
 

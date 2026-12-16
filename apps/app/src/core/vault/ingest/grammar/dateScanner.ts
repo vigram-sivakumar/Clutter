@@ -5,7 +5,7 @@
  * Shape-only: `[A-Za-z0-9]`-bounded `\d{4}-\d{2}-\d{2}` after `@`, preceded
  * by whitespace or start of content. Deliberately does NOT validate
  * calendar correctness (`2026-13-45` still matches) — that's a separate,
- * later concern (`isValidCalendarDate`, `shared/helpers/time`), per the
+ * later concern (`isValidCalendarDate`, `shared/time`), per the
  * parse-vs-validate distinction already established for `@due:`-style
  * property values (docs/archive/legacy/editor-research/clutter-editor-shared-semantic-inline-model.md).
  * Falling all the way through to plain text for a shape-valid-but-

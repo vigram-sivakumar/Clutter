@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { EditorView } from '@codemirror/view';
 import { history, undo, redo, isolateHistory } from '@codemirror/commands';
 import { CompletionContext, completionStatus, currentCompletions, startCompletion, type CompletionResult } from '@codemirror/autocomplete';
 import { semanticCompletionExtensions } from '../completion';
-import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
+import { structuralBlockNormalization } from '../block-ownership/structuralNormalization';
 import { embedCompletionSource } from './embedCompletionSource';
 import { foldable, foldEffect, foldState, forceParsing } from '@codemirror/language';
 
@@ -749,7 +749,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     const nestedControls = body.querySelector('.cm-note-embed__controls')!;
     expect(nestedControls.matches(selector)).toBe(true);
     expect(header.querySelector('.cm-note-embed__controls')!.matches(selector)).toBe(false);
-    const shared = readFileSync(join(__dirname, '../mediaPresentation/MediaFloatingControls.css'), 'utf8');
+    const shared = readFileSync(join(__dirname, '../media-presentation/MediaFloatingControls.css'), 'utf8');
     expect(shared).toContain(".cm-note-embed:is(:hover, :focus-within, [data-menu-open='true']) > .cm-note-embed__header > .cm-embed-controls");
     expect(header.querySelector('.cm-note-embed__controls')!.classList.contains('cm-embed-controls')).toBe(true);
 
@@ -1261,7 +1261,7 @@ describe('hover presentation stays separate from collapsed/expanded title typogr
   // transition (an instant show/hide) removes the per-frame boundary
   // recomposite entirely, the same fix that resolved `::before`'s jitter.
   it('.cm-note-embed__controls never transitions opacity (instant reveal, no group-opacity layer churn against the title)', () => {
-    const css = readFileSync(join(__dirname, '../mediaPresentation/MediaFloatingControls.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '../media-presentation/MediaFloatingControls.css'), 'utf8');
     const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
     const controlsMatch = cssWithoutComments.match(/\.cm-embed-controls\s*\{([^}]*)\}/);
@@ -1282,7 +1282,7 @@ describe('hover presentation stays separate from collapsed/expanded title typogr
   // `font-size` transition was.
   it('.cm-media-control/.cm-invalid-embed__control never transition opacity — only background/color actually change on hover', () => {
     const css = readFileSync(
-      join(__dirname, '../mediaPresentation/MediaFloatingControls.css'),
+      join(__dirname, '../media-presentation/MediaFloatingControls.css'),
       'utf8'
     );
     const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');

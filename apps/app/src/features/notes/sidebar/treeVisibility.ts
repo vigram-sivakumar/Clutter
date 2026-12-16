@@ -2,7 +2,7 @@ import type { MembershipSelector } from '@core/application/membership/Membership
 import type { Workspace } from '@core/workspace/Workspace';
 import type { Vault } from '@core/vault/models/Vault';
 import type { VaultQuery } from '@core/vault/queries/VaultQuery';
-import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ClutterRevealTarget } from '@core/presentation/resource-actions/resourceActionTypes';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { SidebarSort } from '@core/properties/sidebarSort';
 import { levelEntries, type LevelEntry } from './sidebarSort';

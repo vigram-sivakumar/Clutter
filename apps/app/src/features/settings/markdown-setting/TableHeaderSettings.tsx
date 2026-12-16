@@ -3,7 +3,7 @@ import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import {
   useTableHeaderRow, useTableHeaderColumn,
   writeTableHeaderRow, writeTableHeaderColumn,
-} from '@shared/helpers/tableHeaderPreference';
+} from '@shared/preferences/tableHeaderPreference';
 
 export function TableHeaderSettings() {
   const row = useTableHeaderRow();

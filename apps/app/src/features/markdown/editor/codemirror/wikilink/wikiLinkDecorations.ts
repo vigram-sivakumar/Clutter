@@ -1,6 +1,6 @@
 import type { WidgetType } from '@codemirror/view';
 import { Facet } from '@codemirror/state';
-import { resolveEmbedAliasFields } from '../mediaPresentation/mediaPresentationUpdate';
+import { resolveEmbedAliasFields } from '../media-presentation/mediaPresentationUpdate';
 
 import { scanWikiLink, type WikiLinkSourceContext } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { fallbackWikiLinkResolution, type ResolveWikiLink } from './wikiLinkResolution';

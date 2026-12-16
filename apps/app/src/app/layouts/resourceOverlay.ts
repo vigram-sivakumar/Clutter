@@ -1,5 +1,5 @@
 import type { Vault } from '@core/vault/models/Vault';
-import { resourceContentKey } from './page/resolveResourceEmbed';
+import { resourceContentKey } from './page/resolvers/resolveResourceEmbed';
 import type { ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 
 /**

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getWeek } from './getWeek';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { toISODate } from '@shared/time/helpers/toISODate';
 
 describe('getWeek', () => {
   beforeEach(() => {

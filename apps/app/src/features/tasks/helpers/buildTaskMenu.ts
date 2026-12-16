@@ -1,7 +1,7 @@
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceActionSurface } from '@core/presentation/resourceActions/resourceActionSurfaces';
-import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceActionSurface } from '@core/presentation/resource-actions/resourceActionSurfaces';
+import type { ResourceActionHandlers } from '@core/presentation/resource-actions/resourceActionTypes';
 import { formatTaskDueDate } from './formatTaskDueDate';
 
 /**

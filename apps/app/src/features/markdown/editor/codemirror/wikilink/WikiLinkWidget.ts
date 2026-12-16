@@ -3,7 +3,7 @@ import { WidgetType } from '@codemirror/view';
 import { systemIconSvg, type SystemIcon } from '@shared/icon';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 
-import { PAGE_IDENTITY_ICON_BY_KIND, type PageIdentityIconKind } from '../mediaPresentation/pageIdentityIcons';
+import { PAGE_IDENTITY_ICON_BY_KIND, type PageIdentityIconKind } from '../media-presentation/pageIdentityIcons';
 
 import type { WikiLinkResolution } from './wikiLinkResolution';
 

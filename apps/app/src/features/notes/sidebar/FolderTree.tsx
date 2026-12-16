@@ -1,9 +1,9 @@
-import { useResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
+import { useResourceIconUpload } from '@features/notes/commands/ResourceIconUploadContext';
 import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // React
 import { Fragment } from 'react/jsx-runtime';
-import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
-import { useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
+import { useFolderItemLimit } from '@shared/preferences/folderItemLimitPreference';
+import { useShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
 import { useRef, useSyncExternalStore } from 'react';
 // Components
 import { Folder as FolderEntry } from './Folder';
@@ -12,13 +12,13 @@ import { Note as NoteEntry } from './Note';
 import { Resource as ResourceEntry } from './Resource';
 import { ShowMoreEntry } from '@components/entry/ShowMoreEntry';
 import type { MovePickerZone } from '@core/vault/initialize/ReservedResources';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { buildPageMenuHandlers } from '../helpers/buildPageMenuHandlers';
-import { applyFolderSortSelection, buildFolderMenuHandlers } from '../helpers/buildFolderMenuHandlers';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import { buildPageMenuHandlers } from '../commands/buildPageMenuHandlers';
+import { applyFolderSortSelection, buildFolderMenuHandlers } from '../commands/buildFolderMenuHandlers';
 import { projectTree, treeSelectionId, treeItemId, treeCapId, type TreeLevelItem, type TreeProjection } from './treeVisibility';
 import type { ItemSelection } from '@components/selection/useItemSelection';
 import type { SidebarSort } from '@core/properties/sidebarSort';
-import { buildAssetMenuHandlers } from '../helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers } from '../commands/buildAssetMenuHandlers';
 import { testIds } from '@shared/testing/selectors';
 import { usePointerDrag } from '@shared/interaction';
 import { DragGhost } from '@components/drag-ghost/DragGhost';

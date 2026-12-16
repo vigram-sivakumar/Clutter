@@ -22,7 +22,7 @@ import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { shiftDailyNoteDate, todayAsDailyNoteDate } from '@features/daily-notes/helpers/shiftDailyNoteDate';
-import { toDate } from '@shared/helpers/time/helpers/toDate';
+import { toDate } from '@shared/time/helpers/toDate';
 import { ShortcutsProvider } from './ShortcutsProvider';
 
 vi.mock('@tauri-apps/api/core', () => ({

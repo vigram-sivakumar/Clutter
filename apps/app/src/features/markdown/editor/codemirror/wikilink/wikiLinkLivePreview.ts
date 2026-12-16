@@ -10,7 +10,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { collectActiveInlineClasses } from '../highlight/inlineLivePreviewParticipants';
-import { isConstructEngaged } from '../semanticToken/tokenEngagement';
+import { isConstructEngaged } from '../semantic-token/tokenEngagement';
 import { embedAsWikiLinkPresentation, getWikiLinkMarkerRanges, renderEmbedAsWikiLink, renderWikiLink } from './wikiLinkDecorations';
 import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
 import type { ResolveWikiLink } from './wikiLinkResolution';

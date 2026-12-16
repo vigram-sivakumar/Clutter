@@ -7,7 +7,7 @@
  *   1. Syntax-highlighting colors — the language content itself (keywords,
  *      strings, comments) inside a fenced code block. Source of truth is VS
  *      Code's own built-in Dark+/Light+ default themes, not this app's brand
- *      palette. Consumed by `fencedCode/fencedCodeHighlighting.ts`'s
+ *      palette. Consumed by `fenced-code/fencedCodeHighlighting.ts`'s
  *      `HighlightStyle`.
  *   2. Code-surface tokens — the chrome *around* that content: a fenced
  *      block's own background/border/language-label, its line-number
@@ -48,7 +48,7 @@
  * text-decoration/font-style, no color) that are Markdown-tree concerns,
  * not code syntax, and don't fire inside a nested JS/Python parse tree in
  * practice; deliberately not ported here — see
- * `fencedCode/fencedCodeHighlighting.ts` for where the new spec list lives.
+ * `fenced-code/fencedCodeHighlighting.ts` for where the new spec list lives.
  *
  * Code-surface coverage is deliberately narrow, not exhaustive: blockquote,
  * table, and other generic Markdown-structural widgets stay on theme.css's

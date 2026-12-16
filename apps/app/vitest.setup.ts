@@ -1,4 +1,4 @@
-import { setSystemLocaleOverride } from './src/shared/helpers/time/dateLocale';
+import { setSystemLocaleOverride } from './src/shared/time/dateLocale';
 
 /**
  * Shared jsdom polyfills for every test file, registered once via
@@ -56,7 +56,7 @@ if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
 }
 
 /**
- * Date labels follow the system locale (`shared/helpers/time/dateLocale.ts`), which would otherwise be
+ * Date labels follow the system locale (`shared/time/dateLocale.ts`), which would otherwise be
  * whatever the machine running the tests uses. Pinned for every test; a test that is about a locale passes
  * its own (`{ locale }` to a formatter, or `setSystemLocaleOverride`).
  */

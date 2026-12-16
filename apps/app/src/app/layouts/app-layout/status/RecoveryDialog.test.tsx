@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { RecoveryCandidate } from '@core/application/recovery/RecoveryOperations';
-import { formatDateTimeDisplay } from '@shared/helpers/time/dateDisplay';
+import { formatDateTimeDisplay } from '@shared/time/dateDisplay';
 import { RecoveryDialog } from './RecoveryDialog';
 
 class ResizeObserverMock {

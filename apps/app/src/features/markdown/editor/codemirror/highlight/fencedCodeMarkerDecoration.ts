@@ -2,8 +2,8 @@ import type { Extension } from '@codemirror/state';
 
 import { liveMarkDecoration } from './liveMarkDecoration';
 import type { MarkRangeSelector } from './liveMarkEngagement';
-import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
-import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { isFencedCodeEngaged } from '../fenced-code/fencedCodeInfoRange';
+import { semanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 
 /**
  * Live Preview marker hiding for fenced code blocks (` ``` `/`~~~`),
@@ -16,7 +16,7 @@ import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
  * `CodeMark` ranges are concealed here, exactly mirroring heading's own
  * "hide only `HeaderMark`, leave the inline title content alone" split.
  * `CodeInfo` (the language string) and `CodeText` (the code body, already
- * getting nested-language syntax highlighting per `fencedCode/`) are never
+ * getting nested-language syntax highlighting per `fenced-code/`) are never
  * touched by this decoration — presentation for those (a language label,
  * container styling) is explicitly a later, separate phase.
  *

@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
 import { useToast } from '@components/toast/ToastProvider';
 import { LEGAL_LINKS, isPublicHttpsUrl } from '@core/legalLinks';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { AppIcon } from '@shared/icon';
 import { getSystemLocationPresentation } from '@core/presentation/systemPresentation';
 import { Entry } from '@components/entry/Entry';

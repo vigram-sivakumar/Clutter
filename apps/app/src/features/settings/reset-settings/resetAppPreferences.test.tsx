@@ -4,13 +4,13 @@ import {
   DEFAULT_TABLE_HEADER_ROW, DEFAULT_TABLE_HEADER_COLUMN,
   readTableHeaderRow, readTableHeaderColumn,
   writeTableHeaderRow, writeTableHeaderColumn,
-} from '@shared/helpers/tableHeaderPreference';
+} from '@shared/preferences/tableHeaderPreference';
 
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetThemeStoreForTests, useTheme } from '@design-system/useTheme';
-import { DEFAULT_WEEK_START, readWeekStart, useWeekStart, writeWeekStart } from '@shared/helpers/time/weekStart';
+import { DEFAULT_WEEK_START, readWeekStart, useWeekStart, writeWeekStart } from '@shared/time/weekStart';
 import {
   DEFAULT_HEADER_SEPARATOR_MODE,
   DEFAULT_HEADER_SEPARATOR_STYLE,
@@ -20,72 +20,72 @@ import {
   writeHeaderSeparatorMode,
   writeHeaderSeparatorStyle,
 } from '@app/layouts/page/headerSeparator';
-import { LEGACY_AUTO_DELETE_ARCHIVED_KEY, LEGACY_COVER_POSITION_KEY } from '@shared/helpers/legacyAppSettings';
+import { LEGACY_AUTO_DELETE_ARCHIVED_KEY, LEGACY_COVER_POSITION_KEY } from '@shared/preferences/legacyAppSettings';
 import {
   DEFAULT_APPLY_TEMPLATE_COVER,
   readApplyTemplateCover,
   writeApplyTemplateCover,
-} from '@shared/helpers/applyTemplateCoverPreference';
+} from '@shared/preferences/applyTemplateCoverPreference';
 import {
   DEFAULT_APPLY_TEMPLATE_ICON,
   readApplyTemplateIcon,
   writeApplyTemplateIcon,
-} from '@shared/helpers/applyTemplateIconPreference';
+} from '@shared/preferences/applyTemplateIconPreference';
 import {
   DEFAULT_FOLDER_ITEM_LIMIT_CHOICE,
   readFolderItemLimitChoice,
   subscribeFolderItemLimitChoice,
   writeFolderItemLimitChoice,
-} from '@shared/helpers/folderItemLimitPreference';
+} from '@shared/preferences/folderItemLimitPreference';
 import {
   DEFAULT_GROUP_TASKS_BY_DUE_DATE,
   readGroupTasksByDueDate,
   writeGroupTasksByDueDate,
-} from '@shared/helpers/groupTasksByDueDatePreference';
+} from '@shared/preferences/groupTasksByDueDatePreference';
 import {
   DEFAULT_SHOW_ASSETS_IN_FOLDERS,
   readShowAssetsInFolders,
   writeShowAssetsInFolders,
-} from '@shared/helpers/showAssetsInFoldersPreference';
+} from '@shared/preferences/showAssetsInFoldersPreference';
 import {
   DEFAULT_SHOW_DAILY_NOTE_EMOJI,
   readShowDailyNoteEmoji,
   writeShowDailyNoteEmoji,
-} from '@shared/helpers/showDailyNoteEmojiPreference';
+} from '@shared/preferences/showDailyNoteEmojiPreference';
 import {
   DEFAULT_SHOW_REFERENCES_AUTOMATICALLY,
   readShowReferencesAutomatically,
   subscribeShowReferencesAutomatically,
   writeShowReferencesAutomatically,
-} from '@shared/helpers/showReferencesAutomaticallyPreference';
+} from '@shared/preferences/showReferencesAutomaticallyPreference';
 import {
   DEFAULT_SHOW_TEMPLATE_SUGGESTIONS,
   readShowTemplateSuggestions,
   writeShowTemplateSuggestions,
-} from '@shared/helpers/showTemplateSuggestionsPreference';
+} from '@shared/preferences/showTemplateSuggestionsPreference';
 import {
   DEFAULT_MARKDOWN_ITALIC_FONT,
   readMarkdownItalicFont,
   writeMarkdownItalicFont,
-} from '@shared/helpers/markdownItalicFontPreference';
-import { DEFAULT_SHOW_TAG_EMOJIS, readShowTagEmojis, writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+} from '@shared/preferences/markdownItalicFontPreference';
+import { DEFAULT_SHOW_TAG_EMOJIS, readShowTagEmojis, writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 import {
   DEFAULT_TASK_ITEM_LIMIT_CHOICE,
   readTaskItemLimitChoice,
   subscribeTaskItemLimitChoice,
   writeTaskItemLimitChoice,
-} from '@shared/helpers/taskItemLimitPreference';
+} from '@shared/preferences/taskItemLimitPreference';
 import {
   DEFAULT_DATE_FORMAT_CHOICE,
   readDateFormatChoice,
   writeDateFormatChoice,
-} from '@shared/helpers/time/dateFormatPreference';
+} from '@shared/time/dateFormatPreference';
 import { DEFAULT_STARTUP_BEHAVIOR, readStartupBehavior, writeStartupBehavior } from '../startup-setting/startupPreference';
 import {
   DEFAULT_PRESERVE_BULLET_STYLE,
   readPreserveBulletStyle,
   writePreserveBulletStyle,
-} from '@shared/helpers/preserveBulletStylePreference';
+} from '@shared/preferences/preserveBulletStylePreference';
 import { resetAppPreferences } from './resetAppPreferences';
 
 let systemDark = false;

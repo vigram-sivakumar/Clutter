@@ -10,7 +10,7 @@ import { getFolderDisplayLabel } from '@core/presentation/getFolderDisplayLabel'
 import { dailyNoteSearchText } from '@core/presentation/dailyNoteSearchText';
 import { formatDailyNoteTitle } from '@core/presentation/formatDailyNoteTitle';
 import { getPageIcon } from '@core/presentation/getPageIcon';
-import { isToday } from '@shared/helpers/time';
+import { isToday } from '@shared/time';
 
 /**
  * The note list for "pick a note to give a cover to": one flat, selectable

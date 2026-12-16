@@ -3,7 +3,7 @@ import { Annotation, ChangeSet, EditorState, type Extension, type Transaction } 
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { externalSync } from '../externalMarkdownSync';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { sourceBlockScopes } from '../blockOwnership/sourceBlockPartition';
+import { sourceBlockScopes } from '../block-ownership/sourceBlockPartition';
 import { listItemLiteralNumber, type RenumberEdit } from './orderedListRenumbering';
 
 /** Find actual ordered containers affected by a source edit, not by

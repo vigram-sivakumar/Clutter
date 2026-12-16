@@ -11,8 +11,8 @@ import type { EffectivePageState } from '@core/application/page/EffectivePageSta
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 import type { PageOperations } from '@core/application/page/PageOperations';
 
-import { createPageEmbedResolver } from './resolvePageEmbed';
-import { createWikiLinkResolver } from './resolveWikiLink';
+import { createPageEmbedResolver } from './resolvers/resolvePageEmbed';
+import { createWikiLinkResolver } from './resolvers/resolveWikiLink';
 
 const ROOT = '/vault';
 

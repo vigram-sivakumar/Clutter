@@ -4,14 +4,14 @@ import type { Folder } from '@core/vault/models/Folder';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { CountBadge } from '@components/count-badge/CountBadge';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceActionSurface } from '@core/presentation/resourceActions/resourceActionSurfaces';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceActionSurface } from '@core/presentation/resource-actions/resourceActionSurfaces';
 import {
   buildArchiveTopBarMenu,
   DELETE_ALL_ARCHIVED_CONFIRMATION,
 } from '@features/notes/topbar/archiveTopBarMenu.config';
-import { createLocationActions } from '@features/notes/helpers/createLocationActions';
-import type { CopyNotifier } from '@shared/helpers/copyWithFeedback';
+import { createLocationActions } from '@features/notes/commands/createLocationActions';
+import type { CopyNotifier } from '@shared/clipboard/copyWithFeedback';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 
 import { renderTopBarActions, topBarActionProps, type TopBarActionsOptions } from './topBarRegistry';

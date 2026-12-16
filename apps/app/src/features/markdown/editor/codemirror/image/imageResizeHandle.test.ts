@@ -351,7 +351,7 @@ describe('a resize composes end-to-end with the existing Fill/Fit mode-switch pa
   async function selectMode(view: EditorView, pos: number, to: number, mode: 'fill' | 'fit'): Promise<void> {
     const { getImageUiState, setImageUiState, presentationOnlyEdit } = await import('./imageUiState');
     const { getImagePresentation, computeImagePresentationUpdate } = await import(
-      '../mediaPresentation/mediaPresentationUpdate'
+      '../media-presentation/mediaPresentationUpdate'
     );
     const ui = getImageUiState(view.state, pos, to);
     const current = getImagePresentation(view.state, to);

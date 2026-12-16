@@ -7,8 +7,8 @@ import { BlockType, EditorView } from '@codemirror/view';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { blockSeparatorDecoration } from './blockSeparatorDecoration';
 import { SEPARATOR } from './separatorScope';
-import { semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { semanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { sourceBoundaryRoles } from '../block-ownership/sourceBlockPartition';
 
 const mountedViews = new Map<EditorView, HTMLElement>();
 

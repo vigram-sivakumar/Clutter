@@ -1016,7 +1016,7 @@ mod tests {
 
     // ---- the wire format, held to the same text as the TypeScript contract ------------------------------
 
-    /// `src/core/vault/atomicWrite/NativeAtomicVaultWriter.test.ts` parses these exact documents.
+    /// `src/core/vault/atomic-write/NativeAtomicVaultWriter.test.ts` parses these exact documents.
     #[test]
     fn wire_format_of_write_results_matches_the_typescript_contract() {
         let confirmed = WriteResultDto::Committed {

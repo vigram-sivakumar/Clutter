@@ -1,7 +1,7 @@
 import { Button } from '@components/button/Button';
 import { useToast } from '@components/toast/ToastProvider';
 import { AppIcon } from '@shared/icon';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { SettingsGroup } from '../settings-group/SettingsGroup';

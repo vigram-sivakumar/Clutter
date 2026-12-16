@@ -1,9 +1,9 @@
 import { useContext } from 'react';
-import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
+import { useTagDisplayStyle } from '@shared/preferences/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useState } from 'react';
 
-import { View } from '@app/layouts/sidebar/View/Sidebar.View';
+import { View } from '@app/layouts/sidebar/view/Sidebar.View';
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
 import type { TagOperations } from '@core/application/tags/TagOperations';
 import type { PageOperations } from '@core/application/page/PageOperations';
@@ -17,14 +17,14 @@ import type { Workspace } from '@core/workspace/Workspace';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
 import { createNoteForTag } from '@features/tags/helpers/createNoteForTag';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
-import { createTagResolver } from '@app/layouts/page/resolveTag';
+import { createTagResolver } from '@app/layouts/page/resolvers/resolveTag';
 import {
   createWikiLinkResolver,
   openSystemFolderThrough,
-} from '@app/layouts/page/resolveWikiLink';
-import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
-import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemplateProvider';
-import { buildNoteRowActions } from '@features/notes/helpers/buildNoteRowActions';
+} from '@app/layouts/page/resolvers/resolveWikiLink';
+import { createPageEmbedResolver } from '@app/layouts/page/resolvers/resolvePageEmbed';
+import { useRequestCreateTemplate } from '@app/layouts/create-template/CreateTemplateProvider';
+import { buildNoteRowActions } from '@features/notes/commands/buildNoteRowActions';
 import { normalizeTagName, serializeTagName } from '@core/vault/models/Tag';
 import { TagsShortcuts } from '@features/tags/shortcuts/TagsShortcuts';
 import { projectTagSections, renderTags } from '../helpers/renderTags';
@@ -42,7 +42,7 @@ import {
   createTagCollectionDeleteHandler,
   TAG_DELETE_CONFIRMATION_MESSAGE,
   getTagDeleteConfirmationTitle,
-} from '@app/layouts/page/tagCollectionDelete';
+} from '@features/tags/commands/tagCollectionDelete';
 import { Dialog } from '@components/dialog/Dialog';
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';

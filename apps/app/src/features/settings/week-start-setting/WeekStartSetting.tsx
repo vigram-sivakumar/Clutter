@@ -2,7 +2,7 @@ import { Switch } from '@components/switch/Switch';
 import {
   useWeekStart,
   writeWeekStart,
-} from '@shared/helpers/time/weekStart';
+} from '@shared/time/weekStart';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function WeekStartSetting() {

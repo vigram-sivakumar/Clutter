@@ -13,10 +13,10 @@ import { undoDepth } from '@codemirror/commands';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor } from '../../MarkdownEditor';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 
-vi.mock('@shared/helpers/openExternalUrl', async (original) => ({
-  ...(await original<typeof import('@shared/helpers/openExternalUrl')>()),
+vi.mock('@shared/native-interaction/openExternalUrl', async (original) => ({
+  ...(await original<typeof import('@shared/native-interaction/openExternalUrl')>()),
   openExternalUrl: vi.fn().mockResolvedValue(undefined),
 }));
 

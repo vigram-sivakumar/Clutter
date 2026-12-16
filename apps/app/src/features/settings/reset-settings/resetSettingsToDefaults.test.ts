@@ -8,8 +8,8 @@ import { PreferredTemplatesStore } from '@core/application/templates/PreferredTe
 import { flushWorkspaceStateWrites } from '@core/vault/initialize/workspaceStateFile';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
 import { migrateLegacyAppSettings } from '@app/hooks/useSpaceSettingsMigration';
-import { LEGACY_COVER_POSITION_KEY } from '@shared/helpers/legacyAppSettings';
-import { readDateFormatChoice, writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { LEGACY_COVER_POSITION_KEY } from '@shared/preferences/legacyAppSettings';
+import { readDateFormatChoice, writeDateFormatChoice } from '@shared/time/dateFormatPreference';
 import { readStartupBehavior, writeStartupBehavior } from '../startup-setting/startupPreference';
 import { resetSettingsToDefaults } from './resetSettingsToDefaults';
 

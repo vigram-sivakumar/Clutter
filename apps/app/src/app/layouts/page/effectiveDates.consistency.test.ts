@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPageProperties } from './buildPageProperties';
+import { buildPageProperties } from './properties/buildPageProperties';
 import { toNoteValues } from '@features/collection/page/toCollectionPageModel';
 import { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { Vault } from '@core/vault/models/Vault';

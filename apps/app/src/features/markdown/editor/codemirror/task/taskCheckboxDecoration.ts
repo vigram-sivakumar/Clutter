@@ -10,7 +10,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 
-import { isTokenEngaged } from '../semanticToken/tokenEngagement';
+import { isTokenEngaged } from '../semantic-token/tokenEngagement';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from './taskEngagement';
 import { TaskCheckboxWidget } from './TaskCheckboxWidget';
 import { engagementPresentationChanged } from '../sourceMarkerPresentation';

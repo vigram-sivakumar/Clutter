@@ -15,7 +15,7 @@ import { PageFactory } from '@core/application/page/PageFactory';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { VaultResource } from '@core/vault/models/VaultResource';
-import { writeFolderItemLimitChoice } from '@shared/helpers/folderItemLimitPreference';
+import { writeFolderItemLimitChoice } from '@shared/preferences/folderItemLimitPreference';
 import { SpaceProfileStore } from '@core/application/space/SpaceProfileStore';
 import type { Folder } from '@core/vault/models/Folder';
 

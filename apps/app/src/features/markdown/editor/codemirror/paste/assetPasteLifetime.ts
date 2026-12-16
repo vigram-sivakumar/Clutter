@@ -1,5 +1,5 @@
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 
 export type AssetPasteRefusal = 'closed' | 'readOnly' | 'targetChanged' | 'rejected';
 

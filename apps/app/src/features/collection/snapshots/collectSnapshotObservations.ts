@@ -6,7 +6,7 @@ import { scanTag } from '@core/vault/ingest/tag/tagScanner';
 import { scanImage } from '@features/markdown/editor/codemirror/image/imageScanner';
 import { classifyEmbedTargetExtension } from '@features/markdown/editor/codemirror/embed/embedTargetKind';
 import { checkNoteEmbedAncestry, DEFAULT_MAX_EMBED_DEPTH, type NoteEmbedAncestry } from '@features/markdown/editor/codemirror/embed/noteEmbedAncestry';
-import { projectableTableSnapshot } from '@features/markdown/editor/codemirror/table-engine/tableModel';
+import { projectableTableSnapshot } from '@features/markdown/editor/codemirror/table/engine/tableModel';
 import type { SnapshotResolvers } from './SnapshotRenderSurface';
 import type { SnapshotRenderJob } from './SnapshotRenderJob';
 

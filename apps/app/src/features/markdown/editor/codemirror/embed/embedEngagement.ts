@@ -5,7 +5,7 @@ import {
   findTokenAt,
   isTokenEngaged,
   type TokenNodeRange,
-} from '../semanticToken/tokenEngagement';
+} from '../semantic-token/tokenEngagement';
 
 export type EmbedNodeRange = TokenNodeRange;
 

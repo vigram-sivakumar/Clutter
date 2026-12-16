@@ -7,7 +7,7 @@ import { fallbackWikiLinkResolution, type ResolveWikiLink } from './wikiLinkReso
 /**
  * Scans a WikiLink node's raw text and resolves it, exposing only the
  * `activate()` callback the generic hop/click/keyboard mechanism
- * (`semanticToken/tokenMouseHandlers.ts`, `semanticToken/tokenKeymap.ts`)
+ * (`semantic-token/tokenMouseHandlers.ts`, `semantic-token/tokenKeymap.ts`)
  * needs — shared by `wikiLinkMouseHandlers.ts` and `wikiLinkKeymap.ts` so
  * the scan-then-resolve step exists in exactly one place rather than
  * duplicated per interaction mechanism. Returns `null` when the node

@@ -6,8 +6,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Tag } from './Tag';
-import { writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 
 class ResizeObserverMock {
   observe = vi.fn();

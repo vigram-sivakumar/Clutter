@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readPreserveBulletStyle } from '@shared/helpers/preserveBulletStylePreference';
+import { readPreserveBulletStyle } from '@shared/preferences/preserveBulletStylePreference';
 import { PreserveBulletStyleSetting } from './PreserveBulletStyleSetting';
 
 beforeEach(() => localStorage.clear());

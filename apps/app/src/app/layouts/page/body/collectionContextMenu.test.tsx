@@ -5,8 +5,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceActionContext, ResourceKind } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceActionContext, ResourceKind } from '@core/presentation/resource-actions/resourceActionTypes';
 import { folderEntry, noteEntry } from '@features/collection/testing/collectionEntry';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 

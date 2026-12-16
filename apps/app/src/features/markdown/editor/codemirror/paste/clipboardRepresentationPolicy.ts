@@ -1,9 +1,9 @@
 import type { ClipboardGrid, ClipboardRepresentations } from './clipboardRepresentations';
-import { TableEngineError } from '../table-engine/tableModel';
+import { TableEngineError } from '../table/engine/tableModel';
 import type { HtmlPiece } from './htmlToMarkdown';
 import type { PasteContext } from './pasteContext';
-import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
-import { clipboardWithinLimits, hasUnsupportedOnlyRepresentation, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { matchingClipboardTextKind } from '@shared/clipboard/clipboardProvenance';
+import { clipboardWithinLimits, hasUnsupportedOnlyRepresentation, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
 
 const SUPPORTED_TYPE = /^(?:image\/(?:png|jpeg|gif|webp|svg\+xml)|application\/pdf)$/i;
 

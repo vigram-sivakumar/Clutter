@@ -5,8 +5,8 @@ import type { SyntaxNode } from '@lezer/common';
 import { EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
 import type { Command } from '@codemirror/view';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
-import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
-import { firstSameLineListMark, isListContinuationLine, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
+import { ownedListEndLine } from '../block-ownership/sourceLineBoundaries';
+import { firstSameLineListMark, isListContinuationLine, listMarkAt, taskContentBoundaryAfter } from '../block-ownership/listMarkerSource';
 import { planNumberedChanges } from '../list/orderedListStructuralNormalization';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 

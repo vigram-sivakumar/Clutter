@@ -47,7 +47,7 @@ describe('shared foreground colour contract', () => {
     expect(group).not.toMatch(/--surface-brand|--foreground-on-brand/);
     expect(group).toMatch(/\.button-group--raised\s*\{[^}]*border-radius:\s*var\(--group-radius\);[^}]*padding:\s*var\(--group-padding\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
     expect(collection).not.toContain('var(--ring-outer)');
-    expect(read('features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css')).not.toContain('var(--ring-outer)');
+    expect(read('features/markdown/editor/codemirror/media-presentation/MediaFloatingControls.css')).not.toContain('var(--ring-outer)');
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-tertiary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--border-inset-strong\);/);
@@ -206,7 +206,7 @@ describe('shared surface colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--filled\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) 98%,\s*rgb\(var\(--state-base\)\) 2%\s*\)/);
     expect(read('components/alert/Alert.css')).toContain('background: var(--surface-raised);');
     expect(read('components/shortcut-key/ShortcutKey.css')).toContain('background: var(--surface-layer);');
-    expect(read('features/markdown/editor/codemirror/table/tableWidget.css')).toMatch(
+    expect(read('features/markdown/editor/codemirror/table/integration/tableWidget.css')).toMatch(
       /\.cm-table-quick-add:hover,\s*\.cm-editor \.cm-table-quick-add:focus-visible\s*\{[^}]*background:\s*var\(--surface-hover\)/,
     );
   });
@@ -263,18 +263,18 @@ describe('shared border colour contract', () => {
     expect(base).toMatch(/button\.clutter-interactive:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) button\.clutter-interactive:focus\s*\{[^}]*outline:\s*2px solid var\(--border-strong\);[^}]*outline-offset:\s*2px;/);
     expect(read('components/entry/Entry.css')).toMatch(/\.entry:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.entry:focus,\s*:where\(html\[data-overlay-input='keyboard'\]\) \.entry\[data-entry-row-navigation\]:focus\s*\{[^}]*outline:\s*2px solid var\(--border-accent\);[^}]*outline-offset:\s*2px;/);
     expect(read('components/caret/Caret.css')).toMatch(/\.caret-slot\s*\{[^}]*border-radius:\s*var\(--radius-sm\);/);
-    const sidebarView = read('app/layouts/sidebar/View/Sidebar.View.css');
+    const sidebarView = read('app/layouts/sidebar/view/Sidebar.View.css');
     expect(sidebarView).toMatch(/\.view\s*\{[^}]*gap:\s*var\(--space-12\);/);
     expect(sidebarView).toMatch(/\.view--content\s*\{[^}]*overflow-y:\s*auto;[^}]*padding-top:\s*var\(--space-4\);/);
     expect(read('components/emoji-tray/EmojiTray.css')).toMatch(/\.emoji-tray__item:focus-visible,\s*:where\(html\[data-overlay-input='keyboard'\] \.overlay\) \.emoji-tray__item:focus\s*\{[^}]*outline-offset:\s*-2px;/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--inside\s*\{[^}]*border:\s*1\.5px solid var\(--border-accent\)/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--insert\s*\{[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\)/);
-    for (const path of ['features/collection/selection/marquee.css', 'features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css']) {
+    for (const path of ['features/collection/selection/marquee.css', 'features/markdown/editor/codemirror/semantic-block-selection/semanticBlockPaint.css']) {
       const css = read(path);
       expect(css).toContain('border: 1px solid color-mix(in srgb, var(--border-accent) 35%, transparent);');
       expect(css).toContain('background: var(--surface-selected-accent);');
     }
-    expect(read('features/markdown/editor/codemirror/table/tableSelectionOverlay.css')).toContain('border: 2px solid var(--border-accent)');
+    expect(read('features/markdown/editor/codemirror/table/integration/tableSelectionOverlay.css')).toContain('border: 2px solid var(--border-accent)');
     expect(read('design-system/styles/base.css')).toContain('outline: 2px solid var(--border-accent);');
     expect(read('design-system/styles/base.css')).toContain('outline-offset: 2px;');
     expect(read('features/collection/components/media/CollectionMedia.css')).not.toContain('inset 0 0 0 1px var(--border-accent)');
@@ -327,7 +327,7 @@ describe('shared accent foreground contract', () => {
   it('uses a white checked switch thumb and the on-brand foreground for table handles and checkbox glyphs', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('components/switch/Switch.css')).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--neutral-0\)/);
-    const handles = read('features/markdown/editor/codemirror/table/tableHandleOverlay.css');
+    const handles = read('features/markdown/editor/codemirror/table/integration/tableHandleOverlay.css');
     expect(handles).toMatch(/\.cm-table-column-handle,\s*\.cm-table-row-handle\s*\{\s*background:\s*var\(--table-handle-resting-accent, var\(--brand-300\)\);/);
     const themeCss = read('design-system/theme.css');
     expect(themeCss).not.toContain('--accent-muted:');
@@ -499,7 +499,7 @@ describe('shared highlight colour contract', () => {
       'components/entry/Entry.css',
       'features/markdown/editor/MarkdownEditor.css',
       'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css',
-      'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css',
+      'features/markdown/editor/codemirror/media-presentation/invalidEmbedCard.css',
     ]) {
       expect(readFileSync(join(src, path), 'utf8')).toContain('background-color: var(--surface-selected-accent);');
     }
@@ -602,7 +602,7 @@ describe('shared media resize handle colour contract', () => {
   });
 
   it('shares the secondary foreground for both media corners without changing handle geometry', () => {
-    const shared = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css'), 'utf8');
+    const shared = readFileSync(join(src, 'features/markdown/editor/codemirror/media-presentation/embedLayout.css'), 'utf8');
     const image = readFileSync(join(src, 'features/markdown/editor/codemirror/image/ImageWidget.css'), 'utf8');
     for (const [corner, side] of [['right', 'end'], ['left', 'start']]) {
       const rule = shared.match(new RegExp('\\.cm-editor \\.cm-media-resize-handle--corner-' + corner + '\\s*\\{([^}]+)\\}'))?.[1];
@@ -633,7 +633,7 @@ describe('shared horizontal rule and embed surface contract', () => {
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
     const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
     const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
-    const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
+    const table = read('features/markdown/editor/codemirror/table/integration/tableWidget.css');
     expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(pdf).toMatch(/background:\s*var\(--surface-raised\);/);
@@ -653,7 +653,7 @@ describe('shared horizontal rule and embed surface contract', () => {
 
   it('keeps nested resolved notes flat and uses one raised invalid placeholder at every depth', () => {
     const note = readFileSync(join(src, 'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css'), 'utf8');
-    const invalid = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css'), 'utf8');
+    const invalid = readFileSync(join(src, 'features/markdown/editor/codemirror/media-presentation/invalidEmbedCard.css'), 'utf8');
     expect(note).toMatch(/\.cm-note-embed\.cm-note-embed--nested::before\s*\{[^}]*background-color:\s*transparent;[^}]*box-shadow:\s*none/);
     expect(note).toMatch(/\.cm-note-embed--nested\.cm-note-embed--collapsed::before\s*\{[^}]*background:\s*none;[^}]*box-shadow:\s*none/);
     const invalidRule = invalid.match(/\.cm-editor \.cm-invalid-embed::before\s*\{([^}]+)\}/)?.[1];
@@ -909,7 +909,7 @@ describe('document-range selection surface contract', () => {
     expect(editorTheme).toMatch(/'\.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
     expect(editorTheme).toMatch(/'&\.cm-focused > \.cm-scroller > \.cm-selectionLayer \.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
     const media = read('features/markdown/editor/codemirror/blockRangeSelection.css');
-    const blocks = read('features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css');
+    const blocks = read('features/markdown/editor/codemirror/semantic-block-selection/semanticBlockPaint.css');
     expect(media).toMatch(/background:\s*var\(--surface-selected-accent\);\s*opacity:\s*1;/);
     expect(blocks).toMatch(/\.cm-semantic-block-bg::before\s*\{[^}]*background:\s*var\(--surface-selected-accent\);/);
     expect(media).not.toContain('var(--surface-selection)');
@@ -1071,7 +1071,7 @@ describe('raised surface elevation and finish', () => {
     expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\)/);
     const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
     expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
-    for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {
+    for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/integration/tableDragGhost.css']) {
       const css = readFileSync(join(src, path), 'utf8');
       expect(css).toContain('var(--shadow-lg)');
       expect(css).not.toMatch(/var\(--ring-/);
@@ -1094,7 +1094,7 @@ describe('simplified raised surface boundaries', () => {
       ['components/date-picker/DatePicker.css', 'md'],
       ['components/picker-list/PickerList.css', 'md'],
       ['components/property-list/PropertyList.css', 'sm'],
-      ['features/markdown/editor/codemirror/completionPopup/completionPopupTheme.ts', 'md'],
+      ['features/markdown/editor/codemirror/completion-popup/completionPopupTheme.ts', 'md'],
       ['features/collection/components/entry/CollectionEntry.css', 'sm'],
     ] as const;
     for (const [path, elevation] of expected) {
@@ -1130,7 +1130,7 @@ describe('flat and elevated surface roles', () => {
     // The mixed editor stylesheet also owns flat inline-code and nested-code boundaries.
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
     expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
-    for (const path of ['embed/NoteEmbedWidget.css', 'pdf/PdfEmbedWidget.css', 'mediaPresentation/invalidEmbedCard.css']) {
+    for (const path of ['embed/NoteEmbedWidget.css', 'pdf/PdfEmbedWidget.css', 'media-presentation/invalidEmbedCard.css']) {
       expect(readFileSync(join(src, 'features/markdown/editor/codemirror', path), 'utf8')).not.toMatch(/var\(--ring-(?:inner-[\w-]+|outer)\)/);
     }
     for (const path of [
@@ -1141,9 +1141,9 @@ describe('flat and elevated surface roles', () => {
       const css = readFileSync(join(src, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(css).not.toMatch(/box-shadow\s*:|var\(--border-inset-|var\(--ring-/);
     }
-    const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css'), 'utf8');
+    const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/media-presentation/MediaFloatingControls.css'), 'utf8');
     const group = readFileSync(join(src, 'components/button/ButtonGroup.css'), 'utf8');
-    const factory = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/createBlockControlButton.ts'), 'utf8');
+    const factory = readFileSync(join(src, 'features/markdown/editor/codemirror/media-presentation/createBlockControlButton.ts'), 'utf8');
     expect(factory).toContain("controls.classList.add('button-group--raised', 'cm-embed-controls'");
     expect(group).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-sm)');
     expect(controls).not.toMatch(/box-shadow\s*:|var\(--ring-/);

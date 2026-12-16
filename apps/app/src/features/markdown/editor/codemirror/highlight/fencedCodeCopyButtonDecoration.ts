@@ -12,7 +12,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
-import { FencedCodeCopyButtonWidget } from '../fencedCode/FencedCodeCopyButtonWidget';
+import { FencedCodeCopyButtonWidget } from '../fenced-code/FencedCodeCopyButtonWidget';
 
 /**
  * Inserts (never replaces) a Copy-to-clipboard control at the end of a

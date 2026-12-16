@@ -14,7 +14,7 @@ import {
 } from '@core/integrations/unsplash/editorialCache';
 import type { UnsplashPhoto } from '@core/integrations/unsplash/UnsplashPhoto';
 import { unsplashCoverUrl } from '@core/integrations/unsplash/unsplashAttribution';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { AppIcon } from '@shared/icon';
 import { Spinner } from '@shared/spinner/Spinner';
 import { isComposingKey } from '@shared/interaction/keyboardEvent';

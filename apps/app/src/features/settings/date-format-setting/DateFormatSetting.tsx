@@ -4,8 +4,8 @@ import {
   subscribeDateFormatChoice,
   writeDateFormatChoice,
   type DateFormatChoice,
-} from '@shared/helpers/time/dateFormatPreference';
-import { formatDateFormatExample } from '@shared/helpers/time/dateDisplay';
+} from '@shared/time/dateFormatPreference';
+import { formatDateFormatExample } from '@shared/time/dateDisplay';
 import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 interface DateFormatOption {

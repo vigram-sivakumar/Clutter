@@ -2,7 +2,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree, language, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState, type ChangeSet } from '@codemirror/state';
 
-import { fencedCodeLanguageDescriptions } from './fencedCode/fencedCodeLanguages';
+import { fencedCodeLanguageDescriptions } from './fenced-code/fencedCodeLanguages';
 import { markdownGrammarExtensions, tableCellMarkdownGrammar } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
 
 /**
@@ -30,7 +30,7 @@ import { markdownGrammarExtensions, tableCellMarkdownGrammar } from '../../../..
  *   validation of the §11 stop-gate review's "two-kind proof, not one"
  *   plan (docs/archive/legacy/editor-research/clutter-editor-semantic-tokens-audit.md):
  *   a second concrete semantic-token kind, built entirely on the same
- *   generic `semanticToken/*` mechanism WikiLink already proved out, with
+ *   generic `semantic-token/*` mechanism WikiLink already proved out, with
  *   zero changes to that mechanism itself.
  * - `dateSyntax` registers the `Date` node — the first `@`-family
  *   construct (`@YYYY-MM-DD`). Context-free by construction: this parser
@@ -48,8 +48,8 @@ import { markdownGrammarExtensions, tableCellMarkdownGrammar } from '../../../..
  * `codeLanguages: fencedCodeLanguageDescriptions` is `@codemirror/lang-markdown`'s
  * own native option for resolving a fenced code block's info string to a
  * nested language parser (via `@lezer/markdown`'s `parseCode`) — see
- * `fencedCode/fencedCodeLanguages.ts` for the registered set and
- * `fencedCode/fencedCodeHighlighting.ts` (wired separately, in
+ * `fenced-code/fencedCodeLanguages.ts` for the registered set and
+ * `fenced-code/fencedCodeHighlighting.ts` (wired separately, in
  * `buildEditorExtensions.ts`) for how the resulting nested trees get
  * highlighted without recoloring Markdown's own tags.
  */

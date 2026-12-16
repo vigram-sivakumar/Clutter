@@ -1,6 +1,6 @@
-import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
+import { attachMediaContextMenu } from '../media-presentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
-import { createBlockControlButton, createEmbedControls } from '../mediaPresentation/createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from '../media-presentation/createBlockControlButton';
 import { markBlockRange } from '../blockRangeSelection';
 import type { EditorState } from '@codemirror/state';
 import { WidgetType, EditorView } from '@codemirror/view';
@@ -23,18 +23,18 @@ import { releasePdfCanvas, renderPdfPage, type RenderPdfPageHandle } from '@feat
 import { getAvailableViewerWidth } from '@features/pdf/pdfFitWidth';
 import { computeFitScale } from '@features/pdf/pdfZoom';
 
-import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
+import { removeEmbedAtWidget } from '../media-presentation/embedRemovalRange';
 import { getImageUiState, setImageUiState, type ImageUiState } from '../image/imageUiState';
-import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
-import { toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
-import { EXPAND_ICON, MORE_ICON } from '../mediaPresentation/embedControlIcons';
+import { renderInvalidEmbedCard } from '../media-presentation/invalidEmbedCard';
+import { toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
+import { EXPAND_ICON, MORE_ICON } from '../media-presentation/embedControlIcons';
 import type { PdfDocumentCache } from './pdfDocumentCache';
-import { applyMediaAlignment, applyMediaWidth, disconnectMediaWidthObserver, type ResizeObserverHolder } from '../mediaPresentation/mediaLayoutStyle';
-import type { PdfPresentation } from '../mediaPresentation/mediaPresentationModel';
+import { applyMediaAlignment, applyMediaWidth, disconnectMediaWidthObserver, type ResizeObserverHolder } from '../media-presentation/mediaLayoutStyle';
+import type { PdfPresentation } from '../media-presentation/mediaPresentationModel';
 import { attachPdfResizeHandle } from './pdfResizeHandle';
-import { cancelMediaResize } from '../mediaPresentation/mediaResizeGesture';
+import { cancelMediaResize } from '../media-presentation/mediaResizeGesture';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
-import { completeMediaViewingGesture, trackMediaViewingClick } from '../mediaPresentation/mediaViewingSelection';
+import { completeMediaViewingGesture, trackMediaViewingClick } from '../media-presentation/mediaViewingSelection';
 
 import './PdfEmbedWidget.css';
 
@@ -47,9 +47,9 @@ import './PdfEmbedWidget.css';
 // `image.svg` (ImageWidget.ts's own `IMAGE_ICON`): a failed PDF embed is
 // still a PDF, not an image, so its broken-state icon stays a PDF glyph
 // rather than borrowing the image family's. EXPAND_ICON/
-// MORE_ICON now live in `../mediaPresentation/embedControlIcons.ts`,
+// MORE_ICON now live in `../media-presentation/embedControlIcons.ts`,
 // shared with `NoteEmbedWidget.ts`'s own Expand/More actions controls; the
-// Remove/Edit icons live in `../mediaPresentation/invalidEmbedCard.ts`,
+// Remove/Edit icons live in `../media-presentation/invalidEmbedCard.ts`,
 // shared with `ImageWidget.ts`'s own equivalents — none of these three are
 // media-specific.
 
@@ -261,7 +261,7 @@ export class PdfEmbedWidget extends WidgetType {
   override toDOM(view: EditorView): HTMLElement {
     const container = document.createElement('div');
     // `cm-media-block` — see `ImageWidget.ts`'s own `toDOM` doc comment
-    // and `mediaPresentation/embedLayout.css`'s own doc comment for the
+    // and `media-presentation/embedLayout.css`'s own doc comment for the
     // shared global media/embed block-flow contract this class enforces.
     // Deliberately the ONLY class added before branching below —
     // `cm-pdf-embed` is added only inside `renderWorking`, never here: a

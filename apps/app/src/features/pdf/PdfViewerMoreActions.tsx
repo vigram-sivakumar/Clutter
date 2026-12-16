@@ -5,9 +5,9 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
-import { buildAssetMenuHandlers, buildLocalMediaAssetActionMenu } from '@features/notes/helpers/buildAssetMenuHandlers';
+import { buildAssetMenuHandlers, buildLocalMediaAssetActionMenu } from '@features/notes/commands/buildAssetMenuHandlers';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
-import { buildAssetActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildAssetActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 
 export interface PdfViewerMoreActionsProps {
   readonly resourceId: string;

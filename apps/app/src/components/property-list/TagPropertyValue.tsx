@@ -1,4 +1,4 @@
-import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
+import { useTagDisplayStyle } from '@shared/preferences/TagDisplayStyleContext';
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
@@ -6,7 +6,7 @@ import { allowsInputCommand } from '@shared/interaction/keyboardEvent';
 import { MenuItem } from '@components/menu/MenuItem';
 import { formatTagDisplayLabel, normalizeTagName, serializeTagName } from '@core/vault/models/Tag';
 import { isValidTagName } from '@core/vault/ingest/tag/tagScanner';
-import { useShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+import { useShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 import type { GetTagSuggestions } from '@features/markdown/editor/codemirror/tag/tagSuggestion';
 
 import type { PropertyEditability } from './PropertyList.types';

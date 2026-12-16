@@ -4,9 +4,9 @@ import { EditorState } from '@codemirror/state';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { computeListItemDescendantRange } from './listItemDescendantRange';
-import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
-import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
-import { genuineListParent, ownedListSourceRange } from '../blockOwnership/sourceLineBoundaries';
+import { semanticBlocks } from '../block-ownership/sourceBlockPartition';
+import { listItemAtMarker } from '../block-ownership/listMarkerSource';
+import { genuineListParent, ownedListSourceRange } from '../block-ownership/sourceLineBoundaries';
 import { pasteContextAt } from '../paste/pasteContext';
 
 function stateFor(doc: string): EditorState {

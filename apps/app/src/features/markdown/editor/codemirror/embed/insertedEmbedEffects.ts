@@ -5,12 +5,12 @@ import type { EditorState, StateEffect } from '@codemirror/state';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState, getImageUiState, embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';
 import { embedObjectSelectionField } from './embedObjectSelection';
 import { selectInsertedEmbeds, type EmbedObjectRange } from './embedSelectionIntent';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { isStandaloneEmbed } from '../block-ownership/standaloneMediaSource';
 import { scanImage } from '../image/imageScanner';
 import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
-import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
+import { getImagePresentation } from '../media-presentation/mediaPresentationUpdate';
 
 /** One insertion policy for autocomplete and completed media producers. Only complete parsed media qualify;
  * literal syntax in code or other non-embed contexts must not acquire an invisible selection.

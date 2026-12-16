@@ -3,13 +3,13 @@ import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree, getIndentUnit, indentString, syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
-import { quoteExitLine } from '../blockOwnership/blockInsertionBoundaries';
+import { quoteExitLine } from '../block-ownership/blockInsertionBoundaries';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isHeadingNode, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
-import { hasAtxClosingDelimiter } from '../blockOwnership/sourceLineBoundaries';
-import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
-import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
-import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHistoryIntent';
+import { hasAtxClosingDelimiter } from '../block-ownership/sourceLineBoundaries';
+import { isStructuralSeparatorAt } from '../block-ownership/sourceBlockPartition';
+import { intersectsSemanticFold } from '../semantic-block-selection/semanticBlockRanges';
+import { explicitRootCaretLanding } from '../semantic-block-selection/semanticHistoryIntent';
 
 /** Native Enter already splits ordinary ATX text and creates prose at
  * its end. Adapt only the visible start/empty marker and the paired

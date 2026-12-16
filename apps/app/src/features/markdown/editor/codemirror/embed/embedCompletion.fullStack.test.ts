@@ -6,9 +6,9 @@ import type { EditorView } from '@codemirror/view';
 
 import { buildSwitchableEditorExtensions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
-import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
+import { completionPopupDOM } from '../completion-popup/completionTooltipSpace';
 import { embedObjectSelectionField } from './embedObjectSelection';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 
 const wiki = '[[Backlog/Bugs#Heading 3]]';
 const page = { kind: 'page' as const, path: 'Backlog/Bugs', title: 'Bugs', breadcrumb: 'Backlog' };

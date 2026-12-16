@@ -1,11 +1,11 @@
 import { toastButtonAction } from '@components/toast/toastButtonAction';
-import { ResourceIconUploadContext, createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
-import { TagDisplayStyleContext } from '@shared/helpers/TagDisplayStyleContext';
+import { ResourceIconUploadContext, createResourceIconUpload } from '@features/notes/commands/ResourceIconUploadContext';
+import { TagDisplayStyleContext } from '@shared/preferences/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { AppStatusProvider } from './status/AppStatus';
 import './AppLayout.css';
-import { CreateTemplateProvider } from '@app/layouts/createTemplate/CreateTemplateProvider';
+import { CreateTemplateProvider } from '@app/layouts/create-template/CreateTemplateProvider';
 import { Sidebar } from '../sidebar/Sidebar';
 import { PageHost } from '../page/PageHost';
 import { CoverSuppressedContext } from '../page/CoverSuppressedContext';
@@ -30,18 +30,18 @@ import { useWorkspace } from '@app/hooks/useWorkspace';
 import { TauriDragStrip } from '@components/tauri-drag-strip/TauriDragStrip';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
 import { buildMoveDestinationItems } from '@features/notes/helpers/buildMoveDestinationItems';
-import { createAssetMoveActions } from '@features/notes/helpers/createAssetMoveActions';
-import { copyImageWithFeedback } from '@shared/helpers/copyImageToClipboard';
-import { copyWithFeedback } from '@shared/helpers/copyWithFeedback';
-import { downloadRemoteImage } from '@shared/helpers/downloadRemoteImage';
+import { createAssetMoveActions } from '@features/notes/commands/createAssetMoveActions';
+import { copyImageWithFeedback } from '@shared/clipboard/copyImageToClipboard';
+import { copyWithFeedback } from '@shared/clipboard/copyWithFeedback';
+import { downloadRemoteImage } from '@shared/downloads/downloadRemoteImage';
 import { loadCoverImageBytes } from '../coverImageBytes';
-import { downloadResource } from '@shared/helpers/downloadResource';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { downloadResource } from '@shared/downloads/downloadResource';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { createResourceLocationActions } from '@app/layouts/resourceLocationActions';
 import { resolveOpenImage, resolveOpenPdf, type ResourceOverlayState } from '@app/layouts/resourceOverlay';
 import { ImageOverlay, type ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 import { useToast } from '@components/toast/ToastProvider';
-import { archiveResourceWithUndo } from '@features/notes/helpers/archiveWithUndo';
+import { archiveResourceWithUndo } from '@features/notes/commands/archiveWithUndo';
 import { saveToVaultFeedback } from '@features/notes/helpers/saveToVaultFeedback';
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { Dialog } from '@components/dialog/Dialog';
@@ -59,7 +59,7 @@ import {
   isRemoteImageReference,
   type ImageFileActions,
 } from '@app/layouts/page/ImageFileActionsContext';
-import type { RemoteImageActions } from '@features/notes/helpers/buildAssetMenuHandlers';
+import type { RemoteImageActions } from '@features/notes/commands/buildAssetMenuHandlers';
 import { PdfOverlay } from '@features/pdf/PdfOverlay';
 import {
   DEFAULT_TASK_DISPLAY_CONFIG,
@@ -70,9 +70,9 @@ import {
 import { resolveTasksTab, type TasksTabValue } from '@features/tasks/page/TasksTabs';
 import type { PersistedTasksViewConfig } from '@core/application/task/TasksViewConfigStore';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
-import type { ClutterRevealTarget } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ClutterRevealTarget } from '@core/presentation/resource-actions/resourceActionTypes';
 import { isAssetRevealDestination, resolveClutterLocation, type ClutterLocationReveal } from '../ClutterLocationReveal';
-import { readShowAssetsInFolders, useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
+import { readShowAssetsInFolders, useShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
 
 /**
  * Resolves persisted task-collection display fields, retaining legacy

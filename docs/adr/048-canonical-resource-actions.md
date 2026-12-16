@@ -10,7 +10,7 @@ Every resource (Note, Daily Note, Folder, Asset, Tag, Task) exposes actions on s
 
 ## Decision
 
-A small presentation layer, `core/presentation/resourceActions/`:
+A small presentation layer, `core/presentation/resource-actions/`:
 
 - **Canonical definitions** per resource kind: `id` (also the handler key), label, icon, semantic **group**, **order** within the group, `availability(context)` (`enabled` | `unavailable` | `hidden`). Definitions are data; domain behavior stays in `PageOperations` / `FolderOperations` / `ResourceOperations` / `TagOperations` / `TaskOperations`, which are not touched.
 - **Fixed group order:** `identity` → `organize` → `view` → `location` → `lifecycle` → `destructive`. Move is in `organize`.

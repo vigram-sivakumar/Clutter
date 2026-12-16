@@ -17,7 +17,7 @@ The goal is one clear rule per kind of artifact — not a mix of historical patt
 | Config           | `*.config.ts`          | `notesShortcuts.config.ts`                        |
 | Model / type     | `PascalCase.ts`        | `CollectionPageModel.ts`                          |
 | Helper           | `camelCase.ts`         | `findTodayNote.ts`, `getFavoriteItems.ts`         |
-| Feature folder   | `kebab-case`           | `daily-notes/`                                    |
+| Source folder    | `kebab-case`           | `daily-notes/`                                    |
 | Layout namespace | `Parent.Child.tsx`     | `Page.TopBar.tsx`                                 |
 | CSS (component)  | Match component name   | `Page.css`, `Button.css`                          |
 
@@ -113,8 +113,9 @@ features/
 └── search/
 ```
 
-- Use **kebab-case** for multi-word feature folder names.
-- Use **lowercase single word** for single-word features.
+- Use **kebab-case** for every multi-word internal source-code folder name, regardless of architectural layer.
+- Use **lowercase single word** for single-word source folders.
+- Preserve user-visible content paths, generated native permission records, external/tool-defined asset paths, deliberate test fixture conventions such as `__golden__/`, and historical references.
 
 Do not use `features/*/navigation/` for sidebar shortcut rows — that collides with application navigation (`NavigationService`). Use `shortcuts/` instead (see section 6).
 
@@ -133,11 +134,11 @@ feature/
 ├── topbar/         # top bar actions and menu configs
 ├── helpers/        # pure data helpers (group, filter, query)
 ├── calendar/       # feature-specific sub-capabilities (e.g. daily-notes)
-├── commands/       # feature-specific commands (future)
+├── commands/       # feature-specific commands
 └── editor/         # e.g. markdown/editor/
 ```
 
-Not every feature has every folder. That is fine. The rule is: **when a folder exists, it means the same thing everywhere.**
+Not every feature has every folder. That is fine. The rule is: **when a folder exists, it means the same thing everywhere.** Keep feature-specific commands with their feature, colocate their tests, and organise shared utilities by actual responsibility (for example `shared/preferences/`, `shared/clipboard/`, `shared/downloads/`, `shared/native-interaction/` and `shared/time/`). A `helpers/` folder is for narrow pure helpers, not an alternative home for feature actions or state owners. Preserve architectural ownership across location-only changes. Historical decision and verification ledgers retain the paths used at their recorded revisions; current crosswalks link to the current locations.
 
 | Folder | Meaning |
 |---|---|

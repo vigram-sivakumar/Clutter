@@ -2,7 +2,7 @@ import { Button } from '@components/button/Button';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { useToast } from '@components/toast/ToastProvider';
 import { LEGAL_LINKS, isPublicHttpsUrl } from '@core/legalLinks';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
+import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { GetSupportPage } from '../get-support-page/GetSupportPage';
 import { version } from '../../../../package.json';

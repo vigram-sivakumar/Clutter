@@ -1,14 +1,14 @@
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { handleTokenClick, tokenMouseHandlers, type TokenMouseOptions } from '../semanticToken/tokenMouseHandlers';
+import { handleTokenClick, tokenMouseHandlers, type TokenMouseOptions } from '../semantic-token/tokenMouseHandlers';
 import { getTagActivation } from './tagActivation';
 import { isTagNode } from './tagEngagement';
 import type { ResolveTag } from './tagResolution';
 
 /**
  * Tag-specific entry point onto the generic click/Alt-click mechanism
- * (`semanticToken/tokenMouseHandlers.ts`) — kept as its own named export
+ * (`semantic-token/tokenMouseHandlers.ts`) — kept as its own named export
  * since it's exercised directly in tests, mirroring
  * `wikiLinkMouseHandlers.ts`'s `handleWikiLinkClick`.
  */

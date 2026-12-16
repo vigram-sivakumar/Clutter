@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultTaskLocationSetting } from './DefaultTaskLocationSetting';
-import { readDefaultTaskLocation } from '@shared/helpers/defaultTaskLocationPreference';
+import { readDefaultTaskLocation } from '@shared/preferences/defaultTaskLocationPreference';
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal(

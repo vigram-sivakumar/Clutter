@@ -1,9 +1,9 @@
 import type { EditorView } from '@codemirror/view';
 
-import { computePdfPresentationUpdate, getPdfPresentation } from '../mediaPresentation/mediaPresentationUpdate';
-import { clampMediaWidth, measureBox } from '../mediaPresentation/mediaLayoutStyle';
-import { commitMediaPresentation } from '../mediaPresentation/mediaPresentationCommit';
-import { attachMediaResizeGesture } from '../mediaPresentation/mediaResizeGesture';
+import { computePdfPresentationUpdate, getPdfPresentation } from '../media-presentation/mediaPresentationUpdate';
+import { clampMediaWidth, measureBox } from '../media-presentation/mediaLayoutStyle';
+import { commitMediaPresentation } from '../media-presentation/mediaPresentationCommit';
+import { attachMediaResizeGesture } from '../media-presentation/mediaResizeGesture';
 
 /**
  * Custom pointer-driven resize for the inline PDF embed

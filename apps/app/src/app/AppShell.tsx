@@ -12,7 +12,7 @@ import {
 } from '../core/application/Application';
 import { readStartupBehavior } from '../features/settings/startup-setting/startupPreference';
 import { VaultRootMissingError } from '../core/vault/providers/VaultRootMissingError';
-import { markdownForTableSave } from '../features/markdown/editor/codemirror/table-engine/tableSavePolicy';
+import { markdownForTableSave } from '../features/markdown/editor/codemirror/table/engine/tableSavePolicy';
 
 import { useToast } from '../components/toast/ToastProvider';
 import {

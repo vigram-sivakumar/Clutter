@@ -5,7 +5,7 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { IconPicker } from '@components/icon-picker/IconPicker';
 import { useChangeIconTrigger } from '@components/change-icon-picker/useChangeIconTrigger';
 import { AppIcon } from '@shared/icon';
-import { formatDate } from '@shared/helpers/time';
+import { formatDate } from '@shared/time';
 import './DailyNote.css';
 
 interface DailyNoteProps extends Omit<EntryProps, 'children'> {

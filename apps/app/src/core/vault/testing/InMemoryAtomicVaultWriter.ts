@@ -7,7 +7,7 @@ import type {
   InspectQuery,
   NotCommittedReason,
   WriteAttempt,
-} from '../atomicWrite/AtomicWriteContract';
+} from '../atomic-write/AtomicWriteContract';
 import type { InMemoryVaultFileSystem } from './InMemoryVaultFileSystem';
 
 /** What the next write does instead of behaving normally (a test hook; consumed once, in order). */

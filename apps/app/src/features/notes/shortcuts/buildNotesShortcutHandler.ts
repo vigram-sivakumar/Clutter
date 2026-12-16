@@ -2,7 +2,7 @@ import type { NavigationRouter } from '@core/application/navigation/NavigationRo
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 import type { PageOperations } from '@core/application/page/PageOperations';
 
-import { createNote } from '../helpers/createNote';
+import { createNote } from '../commands/createNote';
 import type { NotesShortcutId } from './notesShortcuts.config';
 
 export function buildNotesShortcutHandler(

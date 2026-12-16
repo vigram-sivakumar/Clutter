@@ -4,7 +4,7 @@ import {
   AtomicExternalChangeError,
   AtomicNotCommittedError,
   AtomicUncertainError,
-} from '@core/vault/atomicWrite/atomicWriteErrors';
+} from '@core/vault/atomic-write/atomicWriteErrors';
 import {
   announcesProfileFailure,
   copyFailureMessage,

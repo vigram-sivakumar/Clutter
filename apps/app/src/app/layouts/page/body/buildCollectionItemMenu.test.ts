@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildAssetActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
+import { buildAssetActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
 import type { Asset } from '@core/vault/models/Asset';
 import {
   buildImageAssetMenu,
   buildRemoteImageMenuHandlers,
   buildLocalMediaAssetActionMenu,
   buildAssetMenuHandlers,
-} from '@features/notes/helpers/buildAssetMenuHandlers';
+} from '@features/notes/commands/buildAssetMenuHandlers';
 
 import { buildAssetItemMenu } from './buildCollectionItemMenu';
 

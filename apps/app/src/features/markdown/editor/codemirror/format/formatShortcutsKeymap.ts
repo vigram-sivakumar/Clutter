@@ -1,9 +1,9 @@
 import { EditorSelection } from '@codemirror/state';
 import type { Extension, StateCommand } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { planSelectedParagraphFormatting } from './semanticParagraphFormatting';
-import { deletesProtectedCompletionMetadata } from '../blockOwnership/sourceLineBoundaries';
+import { deletesProtectedCompletionMetadata } from '../block-ownership/sourceLineBoundaries';
 
 /**
  * Cmd/Ctrl-B/-I/-E — wraps the selection in the corresponding Markdown

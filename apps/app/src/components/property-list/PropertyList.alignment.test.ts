@@ -7,7 +7,7 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const css = (path: string) => readFileSync(join(SRC, path), 'utf8');
 
 it('aligns the medium footer button with the existing small icon slot using design tokens', () => {
-  const footer = css('app/layouts/page/AddPropertyRow.css');
+  const footer = css('app/layouts/page/properties/AddPropertyRow.css');
   const list = css('components/property-list/PropertyList.css');
   expect(footer).toContain('margin-inline-start: calc((var(--icon-wrapper) - var(--height-md)) / 2)');
   expect(footer).not.toMatch(/margin-left\s*:/);

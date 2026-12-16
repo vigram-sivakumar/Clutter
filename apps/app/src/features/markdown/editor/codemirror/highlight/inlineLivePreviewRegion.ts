@@ -10,7 +10,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 
-import { isConstructEngaged } from '../semanticToken/tokenEngagement';
+import { isConstructEngaged } from '../semantic-token/tokenEngagement';
 import { createInlineLivePreviewParticipants, revealedMarkNodeRanges, type ParticipantRenderer, type ParticipantResolvers } from './inlineLivePreviewParticipants';
 import { refreshInlinePresentation } from './refreshEditorPresentation';
 import { engagementPresentationChanged } from '../sourceMarkerPresentation';
@@ -20,7 +20,7 @@ import { tagMouseHandlers } from '../tag/tagMouseHandlers';
 import { dateMouseHandlers } from '../date/dateMouseHandlers';
 import { linkMouseHandlers } from '../link/linkMouseHandlers';
 import { urlMouseHandlers } from '../link/urlMouseHandlers';
-import type { TokenMouseOptions } from '../semanticToken/tokenMouseHandlers';
+import type { TokenMouseOptions } from '../semantic-token/tokenMouseHandlers';
 
 /**
  * Heading content classing (`tok-heading1`-`tok-heading6`), folded into

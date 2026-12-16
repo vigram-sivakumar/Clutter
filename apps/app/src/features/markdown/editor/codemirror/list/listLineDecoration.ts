@@ -14,13 +14,13 @@ import type { SyntaxNode } from '@lezer/common';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import { firstNonWhitespaceOffset } from './listLineOwnership';
-import { genuineListOwner } from '../blockOwnership/sourceLineBoundaries';
-import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { genuineListOwner } from '../block-ownership/sourceLineBoundaries';
+import { blockIndexAt, semanticBlocks } from '../block-ownership/sourceBlockPartition';
 import {
   classifyMarkerNode,
   listItemMarker,
   separatorRangeAfter,
-} from '../blockOwnership/listMarkerSource';
+} from '../block-ownership/listMarkerSource';
 import {
   getFixedListMarkerWidthPx,
   getOrderedMarkerFootprintPx,

@@ -5,8 +5,8 @@ import { BlockMenuOverlay, type BlockMenuAnchor } from '@components/menu/BlockMe
 import { OverflowMenuBody } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { REMOVE_BLOCK_ACTION, CONVERT_NOTE_EMBED_ACTION, editSourceAction } from '../blockActionItems';
-import { buildMenuFromDefinitions } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import { REVEAL_IN_CLUTTER, revealInFinder } from '@core/presentation/resourceActions/resourceActionDefinitions';
+import { buildMenuFromDefinitions } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import { REVEAL_IN_CLUTTER, revealInFinder } from '@core/presentation/resource-actions/resourceActionDefinitions';
 
 export type NoteEmbedMoreActionsAnchor = BlockMenuAnchor;
 

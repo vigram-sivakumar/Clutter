@@ -8,15 +8,15 @@ import { planRootPaste, insertRichMarkdown, planEmptyFormattedPaste, planTextStr
 import { dispatchClipboardTransaction } from './clipboardTransaction';
 import { pasteRouting } from './pasteRouting';
 import { externalPasteNormalization } from './externalPaste';
-import { structuralBlockNormalization } from '../blockOwnership/structuralNormalization';
+import { structuralBlockNormalization } from '../block-ownership/structuralNormalization';
 import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
 import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
 import { getFoldRange } from '../fold/foldSemantics';
-import { pastedBlockSelection } from '../semanticBlockSelection/semanticPasteSelection';
-import { semanticBlockSelection } from '../semanticBlockSelection/semanticBlockSelection';
-import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { semanticBlockSpan, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { pastedBlockSelection } from '../semantic-block-selection/semanticPasteSelection';
+import { semanticBlockSelection } from '../semantic-block-selection/semanticBlockSelection';
+import { inSemanticBlockMode, setSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { semanticBlockSpan, selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { planLogicalBlockSequence } from '../block-ownership/logicalBlockSequence';
 
 const views: EditorView[] = [];
 afterEach(() => { for (const view of views.splice(0)) view.destroy(); });

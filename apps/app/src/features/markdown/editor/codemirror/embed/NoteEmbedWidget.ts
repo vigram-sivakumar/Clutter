@@ -1,7 +1,7 @@
-import { attachMediaContextMenu } from '../mediaPresentation/mediaContextMenu';
+import { attachMediaContextMenu } from '../media-presentation/mediaContextMenu';
 import type { MenuPoint } from '@components/menu/MenuAnchor';
 import { createEditorWidgetButton } from '../editorFocus';
-import { createBlockControlButton, createEmbedControls } from '../mediaPresentation/createBlockControlButton';
+import { createBlockControlButton, createEmbedControls } from '../media-presentation/createBlockControlButton';
 import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
@@ -15,12 +15,12 @@ import { resumeNestedPresentation } from '../highlight/refreshEditorPresentation
 import { CARET_DOWN_ICON, CARET_RIGHT_ICON } from '../fold/FoldToggleWidget';
 import { setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { selectEmbedObject } from './embedObjectSelection';
-import { MORE_ICON } from '../mediaPresentation/embedControlIcons';
-import { renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
+import { MORE_ICON } from '../media-presentation/embedControlIcons';
+import { renderInvalidEmbedCard } from '../media-presentation/invalidEmbedCard';
 import { formatReferenceTarget } from '@core/presentation/referenceLabels';
-import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
-import { commitNoteEmbedToWikiLink, toggleMediaSource } from '../mediaPresentation/mediaPresentationCommit';
-import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
+import { removeEmbedAtWidget } from '../media-presentation/embedRemovalRange';
+import { commitNoteEmbedToWikiLink, toggleMediaSource } from '../media-presentation/mediaPresentationCommit';
+import { PAGE_IDENTITY_ICON_BY_KIND } from '../media-presentation/pageIdentityIcons';
 import type { PageEmbedResolution } from '../../../render/blocks/pageEmbedResolution';
 import { systemIconSvg } from '@shared/icon/systemIconSvg';
 import type { NoteEmbedAncestryCheck } from './noteEmbedAncestry';
@@ -291,7 +291,7 @@ const nestedViews = new WeakMap<HTMLElement, { view: EditorView; previewResize?:
  * exactly Image/PDF's own established mechanism, reused verbatim, not
  * reimplemented: `editButton`/`moreActionsButton` get the
  * `.cm-note-embed-control--mutating` marker class, and
- * `mediaPresentation/embedLayout.css`'s existing
+ * `media-presentation/embedLayout.css`'s existing
  * `.cm-content[contenteditable='false']` rule (already hiding
  * `.cm-media-controls`/`.cm-pdf-control--mutating`/
  * `.cm-invalid-embed__controls`) hides this marker too — see that CSS
@@ -415,7 +415,7 @@ export class NoteEmbedWidget extends WidgetType {
   override toDOM(view: EditorView): HTMLElement {
     const container = document.createElement('div');
     // `cm-media-block` — see `ImageWidget.ts`'s own `toDOM` doc comment
-    // and `mediaPresentation/embedLayout.css`'s own doc comment for the
+    // and `media-presentation/embedLayout.css`'s own doc comment for the
     // shared global media/embed block-flow contract this class enforces.
     // Deliberately the ONLY class added before branching below —
     // `cm-note-embed` is added only inside the working-state branch,

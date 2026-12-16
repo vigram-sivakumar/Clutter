@@ -5,7 +5,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type PluginValu
 import { DividerLabelWidget, type DividerKind } from './DividerLabelWidget';
 import { dividerLabelForNode, isDividerNode } from '../../../../../core/vault/ingest/grammar/dividerLabelMatch';
 import { isPhysicalLineEngaged } from '../highlight/liveMarkEngagement';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 
 /**
  * Live Preview rendering for horizontal rules: native CommonMark `---`/

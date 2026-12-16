@@ -1,6 +1,6 @@
 import type { FC, SVGProps } from 'react';
-import { formatDate } from '@shared/helpers/time/';
-import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { formatDate } from '@shared/time/';
+import { toISODate } from '@shared/time/helpers/toISODate';
 
 export type CalendarTodayIconProps = SVGProps<SVGSVGElement> & {
   /** Local calendar day to show (defaults to today). */

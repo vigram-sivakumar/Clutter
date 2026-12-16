@@ -20,7 +20,7 @@ import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { Page } from '@core/vault/models/Page';
 import type { Folder } from '@core/vault/models/Folder';
 import { FrontmatterSerializer } from '@core/vault/ingest/FrontmatterSerializer';
-import { inSemanticBlockMode } from '@features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode } from '@features/markdown/editor/codemirror/semantic-block-selection/semanticBlockMode';
 
 /**
  * The inline PDF embed's More actions menu: its Position section (Left / Center) rewrites

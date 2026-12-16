@@ -1,9 +1,9 @@
 import type { EditorView } from '@codemirror/view';
 
 import { findTaskMarkerAt, type TaskMarkerNodeRange } from './taskEngagement';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { logicalSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceBlockEdit';
+import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
+import { logicalSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
+import { commitInPlaceBlockEdit } from '../semantic-block-selection/commitInPlaceBlockEdit';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 
 /**

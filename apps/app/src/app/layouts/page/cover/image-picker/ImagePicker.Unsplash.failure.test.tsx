@@ -8,7 +8,7 @@ import { DEFAULT_UNSPLASH_PROXY_URL } from '@core/integrations/unsplash/Unsplash
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
 import { settleUnsplashThumbnails } from './testing/settleUnsplashThumbnails';
 
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
 
 // The real UnsplashApi over a stubbed network — the selection must not depend on tracking succeeding.
 const raw = {

@@ -2,7 +2,7 @@ import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recognizeTsvAt } from './clipboardTextTables';
-import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { clipboardLimits, ClipboardResourceError } from '@shared/clipboard/clipboardLimits';
 
 /** Pure clipboard Markdown normalization; independent of view and event ownership. */
 const normalizeNewlines = (text: string): string => text.replace(/\r\n?/g, '\n');

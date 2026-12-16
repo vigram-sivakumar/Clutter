@@ -13,7 +13,7 @@ vi.mock('@core/integrations/unsplash/UnsplashApi', () => ({
   searchPhotos: vi.fn(),
   trackPhotoDownload: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
+vi.mock('@shared/native-interaction/openExternalUrl', () => ({ openExternalUrl: vi.fn() }));
 
 // A thumbnail that does not load is replaced by a placeholder, so a broken-image icon is never left.
 

@@ -1,4 +1,4 @@
-import { isToday } from '@shared/helpers/time';
+import { isToday } from '@shared/time';
 import type { Page } from '@core/vault/models';
 
 export function findTodayNote(dailyNotes: Page[]): Page | null {

@@ -1,6 +1,6 @@
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceActionHandlers } from '@core/presentation/resource-actions/resourceActionTypes';
 
 /**
  * The right-click menu of a tag's matching line — in the Tags sidebar (`TagContextEntry`) and the Tag

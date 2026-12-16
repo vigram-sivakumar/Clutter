@@ -7,7 +7,7 @@ import type { Page, PageType } from '@core/vault/models/Page';
 import {
   DATE_FORMAT_CHOICES,
   writeDateFormatChoice,
-} from '@shared/helpers/time/dateFormatPreference';
+} from '@shared/time/dateFormatPreference';
 import { buildCoverNoteItems } from '@features/notes/helpers/buildCoverNoteItems';
 import { embedPageRow } from '@features/markdown/editor/codemirror/embed/embedCompletionRow';
 import { wikiLinkRow } from '@features/markdown/editor/codemirror/wikilink/wikiLinkCompletionRow';

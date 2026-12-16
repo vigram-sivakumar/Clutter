@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import { paintInlineMarkdown } from '@features/markdown/editor/codemirror/table/renderInlineMarkdown';
+import { paintInlineMarkdown } from '@features/markdown/editor/codemirror/table/integration/renderInlineMarkdown';
 import { embedAsWikiLinkPresentation } from '@features/markdown/editor/codemirror/wikilink/wikiLinkDecorations';
 import { refreshInlinePresentation } from '@features/markdown/editor/codemirror/highlight/refreshEditorPresentation';
 

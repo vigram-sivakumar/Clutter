@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { COMPLETION_ICONS } from '../completionPopup/completionIcons';
-import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
-import { writeDateFormatChoice, type DateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+import { COMPLETION_ICONS } from '../completion-popup/completionIcons';
+import { setSystemLocaleOverride } from '@shared/time/dateLocale';
+import { writeDateFormatChoice, type DateFormatChoice } from '@shared/time/dateFormatPreference';
 import { dateRow } from './dateCompletionRow';
 import { getDateSuggestions, type DateSuggestion } from './dateSuggestion';
 import iconRegistryClock from '@shared/icon/svg/clock.svg?raw';

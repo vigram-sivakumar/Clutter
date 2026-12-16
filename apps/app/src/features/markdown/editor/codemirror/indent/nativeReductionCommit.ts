@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { Annotation, ChangeSet, Transaction, type EditorSelection, type EditorState } from '@codemirror/state';
-import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
+import { planStructuralNormalization } from '../block-ownership/structuralNormalization';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { admitsNativeWhitespaceReduction } from './markdownIndentAdmission';
 

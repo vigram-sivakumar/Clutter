@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
-import type { ResourceActionContext, ResourceKind } from '@core/presentation/resourceActions/resourceActionTypes';
+import { buildResourceActionMenu } from '@core/presentation/resource-actions/buildResourceActionMenu';
+import type { ResourceActionContext, ResourceKind } from '@core/presentation/resource-actions/resourceActionTypes';
 
 import type { ResourceTopBarActionsProps } from '../topbar/ResourceTopBarActions';
 import { buildSelectionContextMenu } from './buildSelectionContextMenu';

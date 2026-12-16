@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { writeWeekStart } from '@shared/helpers/time/weekStart';
-import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
-import { writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
-import { serializeDateReference } from '@shared/helpers/time/dateReference';
+import { writeWeekStart } from '@shared/time/weekStart';
+import { setSystemLocaleOverride } from '@shared/time/dateLocale';
+import { writeDateFormatChoice } from '@shared/time/dateFormatPreference';
+import { serializeDateReference } from '@shared/time/dateReference';
 import { dateRow } from './dateCompletionRow';
 import { getDateSuggestions, suggestionReference } from './dateSuggestion';
 

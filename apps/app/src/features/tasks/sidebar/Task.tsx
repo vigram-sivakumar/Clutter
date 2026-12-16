@@ -6,7 +6,7 @@ import {
   type OverflowMenuItemConfig,
 } from '@components/menu/OverflowMenu';
 import { buildTaskMenu } from '../helpers/buildTaskMenu';
-import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
+import type { ResourceActionHandlers } from '@core/presentation/resource-actions/resourceActionTypes';
 import { TaskDatePicker } from './TaskDatePicker';
 import './Task.css';
 

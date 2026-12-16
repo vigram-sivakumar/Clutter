@@ -2,8 +2,8 @@ import './Month.css';
 
 import type { CalendarDate as CalendarDateModel } from '../../models/CalendarDate';
 import { CalendarWeek } from '../week/Week';
-import { isToday } from '@shared/helpers/time';
-import type { ISODate } from '@shared/helpers/time';
+import { isToday } from '@shared/time';
+import type { ISODate } from '@shared/time';
 import type { useRovingNavigation } from '@shared/interaction/useRovingNavigation';
 
 interface CalendarMonthProps {

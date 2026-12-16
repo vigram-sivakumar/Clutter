@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FolderTree } from './FolderTree';
 import { projectTree, type TreeVisibility } from './treeVisibility';
-import { writeFolderItemLimitChoice } from '@shared/helpers/folderItemLimitPreference';
-import { writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
+import { writeFolderItemLimitChoice } from '@shared/preferences/folderItemLimitPreference';
+import { writeShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
 import { PageOperations } from '@core/application/page/PageOperations';
 import { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { PagePersistenceCoordinator } from '@core/vault/persistence/PagePersistenceCoordinator';

@@ -1,5 +1,5 @@
 import { Switch } from '@components/switch/Switch';
-import { useApplyTemplateIcon, writeApplyTemplateIcon } from '@shared/helpers/applyTemplateIconPreference';
+import { useApplyTemplateIcon, writeApplyTemplateIcon } from '@shared/preferences/applyTemplateIconPreference';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ApplyTemplateIconSetting() {

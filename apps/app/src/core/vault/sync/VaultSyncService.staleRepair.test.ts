@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AtomicWriteFileSystem } from '../atomicWrite/AtomicWriteFileSystem';
+import { AtomicWriteFileSystem } from '../atomic-write/AtomicWriteFileSystem';
 import { InMemoryAtomicVaultWriter } from '../testing/InMemoryAtomicVaultWriter';
 import { VaultSyncService } from './VaultSyncService';
 import { Vault } from '../models/Vault';

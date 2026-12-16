@@ -1,31 +1,31 @@
 import {
   DEFAULT_TABLE_HEADER_ROW, DEFAULT_TABLE_HEADER_COLUMN,
   writeTableHeaderRow, writeTableHeaderColumn,
-} from '@shared/helpers/tableHeaderPreference';
-import { DEFAULT_TASK_LOCATION, writeDefaultTaskLocation } from '@shared/helpers/defaultTaskLocationPreference';
+} from '@shared/preferences/tableHeaderPreference';
+import { DEFAULT_TASK_LOCATION, writeDefaultTaskLocation } from '@shared/preferences/defaultTaskLocationPreference';
 import { resetThemePreference } from '@design-system/useTheme';
-import { resetWeekStart } from '@shared/helpers/time/weekStart';
+import { resetWeekStart } from '@shared/time/weekStart';
 import { resetHeaderSeparator } from '@app/layouts/page/headerSeparator';
-import { clearLegacyAppSettings } from '@shared/helpers/legacyAppSettings';
-import { DEFAULT_APPLY_TEMPLATE_COVER, writeApplyTemplateCover } from '@shared/helpers/applyTemplateCoverPreference';
-import { DEFAULT_APPLY_TEMPLATE_ICON, writeApplyTemplateIcon } from '@shared/helpers/applyTemplateIconPreference';
-import { DEFAULT_FOLDER_ITEM_LIMIT_CHOICE, writeFolderItemLimitChoice } from '@shared/helpers/folderItemLimitPreference';
-import { DEFAULT_GROUP_TASKS_BY_DUE_DATE, writeGroupTasksByDueDate } from '@shared/helpers/groupTasksByDueDatePreference';
-import { DEFAULT_SHOW_ASSETS_IN_FOLDERS, writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
-import { DEFAULT_SHOW_DAILY_NOTE_EMOJI, writeShowDailyNoteEmoji } from '@shared/helpers/showDailyNoteEmojiPreference';
+import { clearLegacyAppSettings } from '@shared/preferences/legacyAppSettings';
+import { DEFAULT_APPLY_TEMPLATE_COVER, writeApplyTemplateCover } from '@shared/preferences/applyTemplateCoverPreference';
+import { DEFAULT_APPLY_TEMPLATE_ICON, writeApplyTemplateIcon } from '@shared/preferences/applyTemplateIconPreference';
+import { DEFAULT_FOLDER_ITEM_LIMIT_CHOICE, writeFolderItemLimitChoice } from '@shared/preferences/folderItemLimitPreference';
+import { DEFAULT_GROUP_TASKS_BY_DUE_DATE, writeGroupTasksByDueDate } from '@shared/preferences/groupTasksByDueDatePreference';
+import { DEFAULT_SHOW_ASSETS_IN_FOLDERS, writeShowAssetsInFolders } from '@shared/preferences/showAssetsInFoldersPreference';
+import { DEFAULT_SHOW_DAILY_NOTE_EMOJI, writeShowDailyNoteEmoji } from '@shared/preferences/showDailyNoteEmojiPreference';
 import {
   DEFAULT_SHOW_REFERENCES_AUTOMATICALLY,
   writeShowReferencesAutomatically,
-} from '@shared/helpers/showReferencesAutomaticallyPreference';
+} from '@shared/preferences/showReferencesAutomaticallyPreference';
 import {
   DEFAULT_SHOW_TEMPLATE_SUGGESTIONS,
   writeShowTemplateSuggestions,
-} from '@shared/helpers/showTemplateSuggestionsPreference';
-import { DEFAULT_MARKDOWN_ITALIC_FONT, writeMarkdownItalicFont } from '@shared/helpers/markdownItalicFontPreference';
-import { DEFAULT_PRESERVE_BULLET_STYLE, writePreserveBulletStyle } from '@shared/helpers/preserveBulletStylePreference';
-import { DEFAULT_SHOW_TAG_EMOJIS, writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
-import { DEFAULT_TASK_ITEM_LIMIT_CHOICE, writeTaskItemLimitChoice } from '@shared/helpers/taskItemLimitPreference';
-import { DEFAULT_DATE_FORMAT_CHOICE, writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
+} from '@shared/preferences/showTemplateSuggestionsPreference';
+import { DEFAULT_MARKDOWN_ITALIC_FONT, writeMarkdownItalicFont } from '@shared/preferences/markdownItalicFontPreference';
+import { DEFAULT_PRESERVE_BULLET_STYLE, writePreserveBulletStyle } from '@shared/preferences/preserveBulletStylePreference';
+import { DEFAULT_SHOW_TAG_EMOJIS, writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
+import { DEFAULT_TASK_ITEM_LIMIT_CHOICE, writeTaskItemLimitChoice } from '@shared/preferences/taskItemLimitPreference';
+import { DEFAULT_DATE_FORMAT_CHOICE, writeDateFormatChoice } from '@shared/time/dateFormatPreference';
 import { resetStartupBehavior } from '../startup-setting/startupPreference';
 
 /**

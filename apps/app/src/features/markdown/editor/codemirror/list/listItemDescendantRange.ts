@@ -1,8 +1,8 @@
 import type { EditorState, Line } from '@codemirror/state';
 
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
-import { ownedListSourceRange } from '../blockOwnership/sourceLineBoundaries';
-import { listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
+import { ownedListSourceRange } from '../block-ownership/sourceLineBoundaries';
+import { listItemAtMarker, listItemMarker } from '../block-ownership/listMarkerSource';
 
 /**
  * Shared structural boundary for list editing. CommonMark lazy continuation

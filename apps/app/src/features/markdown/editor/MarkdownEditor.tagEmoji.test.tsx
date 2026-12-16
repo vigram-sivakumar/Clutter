@@ -7,7 +7,7 @@ import { EditorView } from '@codemirror/view';
 import { MarkdownEditor } from './MarkdownEditor';
 import type { ResolveTag } from './codemirror/tag/tagResolution';
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
-import { readShowTagEmojis, writeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
+import { readShowTagEmojis, writeShowTagEmojis } from '@shared/preferences/showTagEmojisPreference';
 
 /**
  * The Show tag emojis setting reaches an OPEN editor: changing it rebuilds the inline decorations, so tag references

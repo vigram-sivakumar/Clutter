@@ -11,7 +11,7 @@ import { completionReactivation } from '../completionLifecycle';
 import { findWikiLinkAt } from './wikiLinkEngagement';
 import { serializeWikiLink } from './wikiLinkSerialize';
 import type { WikiLinkSourceContext } from '@core/vault/ingest/grammar/wikiLinkScanner';
-import type { HeadingCompletion } from '../completionPopup/headingCompletion';
+import type { HeadingCompletion } from '../completion-popup/headingCompletion';
 import type { WikiLinkCompletion } from './wikiLinkCompletionRow';
 import {
   WIKILINK_TRIGGER_PATTERN,

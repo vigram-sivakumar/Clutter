@@ -62,7 +62,7 @@ describe('page body layout', () => {
     expect(pageFade).toContain("content: ''");
     expect(pageFade).toContain('height: var(--page-bottom-fade-height)');
     expect(pageFade).toContain('pointer-events: none');
-    const sidebarFade = rule(read('../../sidebar/View/Sidebar.View.css'), '.view::before');
+    const sidebarFade = rule(read('../../sidebar/view/Sidebar.View.css'), '.view::before');
     expect(pageFade).toContain('background: var(--surface-primary)');
     expect(sidebarFade).toContain('background: var(--surface-secondary)');
     for (const fade of [pageFade, sidebarFade]) {

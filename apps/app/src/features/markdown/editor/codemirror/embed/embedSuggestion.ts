@@ -1,4 +1,4 @@
-import type { HeadingSuggestion } from '../completionPopup/headingCompletion';
+import type { HeadingSuggestion } from '../completion-popup/headingCompletion';
 import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion, WikiLinkCreateSuggestion, WikiLinkFolderSuggestion, ReferenceSuggestionList } from '../wikilink/wikiLinkSuggestion';
 
 /**

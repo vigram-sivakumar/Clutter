@@ -7,7 +7,7 @@ import { scanTag } from '@core/vault/ingest/tag/tagScanner';
 /**
  * Scans a Tag node's raw text and resolves it, exposing only the
  * `activate()` callback the generic hop/click/keyboard mechanism
- * (`semanticToken/tokenMouseHandlers.ts`, `semanticToken/tokenKeymap.ts`)
+ * (`semantic-token/tokenMouseHandlers.ts`, `semantic-token/tokenKeymap.ts`)
  * needs — shared by `tagMouseHandlers.ts` and `tagKeymap.ts` so the
  * scan-then-resolve step exists in exactly one place, mirroring
  * `wikiLinkActivation.ts`. Returns `null` when the node can't be
