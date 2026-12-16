@@ -54,7 +54,9 @@ describe('document block ownership layering', () => {
       '../highlight/separatorScope.ts', '../embed/embedBlockBoundaries.ts']) {
       expect(code(path)).toContain('isListContainerNode(');
     }
-    expect(code('./structuralBlockPolicy.ts')).toContain('...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot)');
+    expect(code('./structuralBlockPolicy.ts')).toContain('...ordinaryRoots(DIVIDER_NODE_NAMES, { ...flushRoot, separator: { before: true, after: false } }');
+    expect(code('./structuralBlockPolicy.ts')).not.toContain('beforeSource');
+    expect(code('./structuralBlockPolicy.ts')).not.toContain('isContiguousDashRule');
     expect(code('../highlight/separatorScope.ts')).toContain('isDividerNode(node.name)');
     expect(code('../hr/horizontalRuleDecoration.ts')).toContain('dividerLabelForNode(');
     expect(code('../highlight/blockSpacingParticipants.ts')).toContain('allowsEmbedBlockPresentation(state, node)');

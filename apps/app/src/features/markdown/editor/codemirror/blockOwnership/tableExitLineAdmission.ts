@@ -80,6 +80,7 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     const repair = writingLineRepair !== undefined ? writingLineRepair : quoteRepair === undefined
       ? planStructuralTypeTransition(old, tr.changes, tr.state, {
         inferIndentedCode: !tr.isUserEvent('input.indent') && !reductions,
+        preferDividerCreation: tr.isUserEvent('input.type') || tr.isUserEvent('input.paste') || tr.isUserEvent('input.complete'),
       }) : quoteRepair === null ? null : quoteRepair.changes;
     if (repair === undefined) {
       if (!preservesReduction()) return [];
@@ -103,7 +104,11 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
   const ownerFrom = composed.mapPos(plan.owner.from, 1);
   const ownerTo = composed.mapPos(plan.owner.to, -1);
   const inverse = tr.changes.invertedDesc;
-  if (intersectsSemanticFold(old, inverse.mapPos(plan.change.from, -1), inverse.mapPos(plan.change.to, 1))) return [];
+  let folded = false;
+  repair.iterChangedRanges((from, to) => {
+    if (intersectsSemanticFold(old, inverse.mapPos(from, -1), inverse.mapPos(to, 1))) folded = true;
+  });
+  if (folded) return [];
   // Validate the exact previous boundary owner against a source-only
   // scratch transaction. Refuse an ambiguous or extended owner; preserve
   // all other source bytes.

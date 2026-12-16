@@ -2,6 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planNewlyReservedCodeWritingLine, planStructuralBoundaryMerge } from './blockInsertionBoundaries';
 
@@ -140,32 +141,23 @@ describe('directional structural separator requirements', () => {
 
   it.each(neighbours)('preserves existing separator requirements for %s', kind => {
     const after = kind === 'Table' || kind === 'Blockquote';
-    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock' || kind === 'HorizontalRule');
-    expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock' || kind === 'HorizontalRule');
+    const before = kind === 'Table' || kind === 'CodeBlock' || (kind !== undefined && isDividerNode(kind));
+    expect(requiresStructuralSeparator(kind)).toBe(after || before);
+    expect(requiresStructuralSeparator(kind, 'before')).toBe(before);
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
     expect(structuralSeparatorSide(kind, undefined)).toBeNull();
   });
 
-  it('uses actual source spelling and proven nested context without an EOF flag', () => {
-    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '---')).toBe('before');
-    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '- - -')).toBeNull();
-    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '***')).toBeNull();
-    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '    ---')).toBeNull();
-    expect(structuralSeparatorSide('Paragraph', 'HorizontalRule', '    ---', true)).toBe('before');
-    expect(structuralSeparatorSide('Blockquote', undefined)).toBeNull();
-    expect(structuralSeparatorSide('Table', undefined)).toBeNull();
-  });
-
-  it('retires only the unambiguous native divider gap after a quote', () => {
-    for (const source of ['***', '___', '- - -', '* * *', '_ _ _']) {
-      expect(structuralSeparatorSide('Blockquote', 'HorizontalRule', source)).toBeNull();
-      expect(structuralSeparatorSide('Blockquote', 'HorizontalRule', '    ' + source, true)).toBeNull();
+  it('uses one leading requirement for every actual divider, independent of spelling', () => {
+    for (const kind of kinds.filter(isDividerNode)) {
+      for (const before of kinds) {
+        const side = before === 'Table' || before === 'Blockquote' ? 'after' : 'before';
+        expect(structuralSeparatorSide(before, kind)).toBe(side);
+        expect(structuralSeparatorSide(before, kind, '    ***')).toBe(side);
+      }
+      expect(structuralSeparatorSide(undefined, kind)).toBeNull();
+      expect(structuralSeparatorSide(kind, undefined)).toBeNull();
     }
-    expect(structuralSeparatorSide('Blockquote', 'HorizontalRule')).toBe('after');
-    for (const source of ['---', '-----', '  ---', '    ---']) {
-      expect(structuralSeparatorSide('Blockquote', 'HorizontalRule', source)).toBe('after');
-    }
-    expect(structuralSeparatorSide('Table', 'HorizontalRule', '***')).toBe('after');
   });
 
   it('uses the actual physical list spelling rather than assuming every ListItem interrupts a quote', () => {
@@ -176,7 +168,6 @@ describe('directional structural separator requirements', () => {
     expect(structuralSeparatorSide('Blockquote', 'ListItem')).toBe('after');
     for (const source of ['  - Item', '    2. Item', '    - [ ] Task']) {
       expect(structuralSeparatorSide('Blockquote', 'ListItem', source)).toBe('after');
-      expect(structuralSeparatorSide('Blockquote', 'ListItem', source, true)).toBe('after');
     }
     expect(structuralSeparatorSide('Table', 'ListItem', '- Item')).toBe('after');
   });
@@ -186,9 +177,9 @@ describe('directional structural separator requirements', () => {
       for (const after of neighbours) {
         const expected = before === undefined || after === undefined ? null
           : before === 'Table' || (before === 'Blockquote' &&
-            !after.startsWith('ATXHeading') && after !== 'FencedCode' &&
-            !['LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule'].includes(after)) ? 'after'
-          : after === 'Table' || (after === 'CodeBlock' && ['Paragraph', 'Embed', 'Image'].includes(before)) ? 'before' : null;
+            !after.startsWith('ATXHeading') && after !== 'FencedCode') ? 'after'
+          : after === 'Table' || isDividerNode(after) ||
+            (after === 'CodeBlock' && ['Paragraph', 'Embed', 'Image'].includes(before)) ? 'before' : null;
         expect(structuralSeparatorSide(before, after)).toBe(expected);
       }
     }
@@ -366,7 +357,7 @@ describe('editable quote structural boundaries', () => {
     ['- - -', 'HorizontalRule'],
     ['* * *', 'HorizontalRule'],
     ['_ _ _', 'HorizontalRule'],
-  ] as const)('keeps an unambiguous independent divider and every existing blank after a quote: %s', (source, kind) => {
+  ] as const)('reserves one gap for every independent divider after a quote: %s', (source, kind) => {
     for (const count of [1, 2, 3]) {
       const text = '> Quote' + '\n'.repeat(count) + source;
       const state = parsed(text);
@@ -374,14 +365,18 @@ describe('editable quote structural boundaries', () => {
         [unit.kind, state.sliceDoc(unit.from, unit.to)])).toEqual([
         ['Blockquote', '> Quote'], [kind, source],
       ]);
-      expect(sourceBoundaryRoles(state)?.editable.filter(unit => unit.kind === 'BlankLine')).toHaveLength(count - 1);
-      expect(structuralLines(state)).toEqual([]);
-      expect(planStructuralNormalization(state, null).empty).toBe(true);
+      expect(sourceBoundaryRoles(state)?.editable.filter(unit => unit.kind === 'BlankLine')).toHaveLength(Math.max(0, count - 2));
+      expect(structuralLines(state)).toEqual(count > 1 ? [2] : []);
+      expect(planStructuralNormalization(state, null).apply(state.doc).toString())
+        .toBe('> Quote' + '\n'.repeat(Math.max(2, count)) + source);
       expect(state.doc.toString()).toBe(text);
     }
     const writing = parsed('> Quote\n');
     const fill = writing.changes({ from: writing.doc.length, insert: source });
-    expect(planStructuralExitLineEdit(writing, fill, fill.apply(writing.doc))).toBeNull();
+    const gap = planStructuralExitLineEdit(writing, fill, fill.apply(writing.doc));
+    expect(gap).toBeTruthy();
+    expect(writing.update({ changes: fill, filter: false }).state.changes(gap!.change)
+      .apply(fill.apply(writing.doc)).toString()).toBe('> Quote\n\n' + source);
   });
 
   it.each(['>'])('reserves only an interior separator for %s, preserving source and all trailing blanks', marker => {
@@ -449,7 +444,7 @@ describe('quote writing-line separator lifecycle', () => {
     return { final, plan };
   }
 
-  it.each(['# Heading', '- Item', '2. Item', '- [ ] Task', '***', '~---~', '~~~\ncode\n~~~'])
+  it.each(['# Heading', '- Item', '2. Item', '- [ ] Task', '~~~\ncode\n~~~'])
     ('does not accumulate a former separator on repeated fill/clear before %s', following => {
       const original = '> Quote\n\n' + following;
       for (let cycle = 0, source = original; cycle < 4; cycle++) {
@@ -464,7 +459,7 @@ describe('quote writing-line separator lifecycle', () => {
       }
     });
 
-  it.each(['# Heading', '2. Item', '***', '~---~'])
+  it.each(['# Heading', '2. Item'])
     ('releases a former reserved member when an editable line becomes an interrupting block: %s', insert => {
       const result = edit('> Quote\n \t\n\nText', 3, insert);
       expect(result.plan).toBeTruthy();
@@ -472,11 +467,20 @@ describe('quote writing-line separator lifecycle', () => {
       expect(structuralLines(result.final)).toEqual([]);
     });
 
+  it.each(['---', '***', '~---~'])('reconciles both old reservations when clearing text between a quote and %s', following => {
+    const source = '> Quote\n\nText\n\n' + following;
+    const result = edit(source, 3, '');
+    expect(result.plan).toBeTruthy();
+    expect(result.final.doc.toString()).toBe('> Quote\n\n\n' + following);
+    expect(structuralLines(result.final)).toEqual([2]);
+    expect(result.final.doc.line(3).text).toBe('');
+  });
+
   it('preserves additional editable whitespace and does not release a still-required separator', () => {
     const result = edit('> Quote\n\nText\n \t\n# Heading', 3, '');
     expect(result.final.doc.toString()).toBe('> Quote\n\n \t\n# Heading');
     expect(structuralLines(result.final)).toEqual([]);
-    for (const following of ['Other text', '> Other quote', '---']) {
+    for (const following of ['Other text', '> Other quote']) {
       const source = '> Quote\n\nText\n\n' + following;
       const result = edit(source, 3, '');
       expect(result.plan).toBeNull();
@@ -812,24 +816,62 @@ describe('contextual list exits', () => {
   });
 });
 
-describe('contextual divider separation', () => {
-  it('reconciles native divider spelling changes after a quote without consuming an intentional blank', () => {
-    const transition = (source: string, replacement: string) => {
-      const old = parsed(source);
-      const changes = old.changes({ from: old.doc.line(old.doc.lines).from, to: old.doc.length, insert: replacement });
-      const next = old.update({ changes, filter: false }).state;
-      const repair = planStructuralTypeTransition(old, changes, next);
-      expect(repair).toBeTruthy();
-      const final = next.update({ changes: repair!, filter: false }).state;
-      expect(ensureSyntaxTree(final, final.doc.length, 1000)).not.toBeNull();
-      expect(sourceBoundaryRoles(final)?.raw.filter(unit => unit.kind !== 'BlankLine').map(unit => unit.kind))
-        .toEqual(['Blockquote', 'HorizontalRule']);
-      return final;
-    };
-    expect(transition('> Quote\n\n---', '***').doc.toString()).toBe('> Quote\n***');
-    expect(transition('> Quote\n***', '---').doc.toString()).toBe('> Quote\n\n---');
-    expect(transition('> Quote\n\n***', '---').doc.toString()).toBe('> Quote\n\n\n---');
-    expect(transition('> Quote\n\n\n---', '___').doc.toString()).toBe('> Quote\n\n___');
+describe('uniform divider separation', () => {
+  it.each(['> Quote', 'Text', '# Heading'])('retains the same reservation across spelling changes after %s', before => {
+    for (const [raw, replacement] of [['---', '***'], ['***', '---'], ['~---~', '---'], ['---Label---', '=---=']]) {
+      for (const gap of ['\n\n', '\n \t\n\n']) {
+        const source = before + gap + raw;
+        const old = parsed(source);
+        const changes = old.changes({ from: old.doc.line(old.doc.lines).from, to: old.doc.length, insert: replacement });
+        const next = old.update({ changes, filter: false }).state;
+        const repair = planStructuralTypeTransition(old, changes, next);
+        expect(repair).toBeUndefined();
+        expect(next.doc.toString()).toBe(before + gap + replacement);
+        expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+        expect(structuralLines(next)).toHaveLength(1);
+      }
+    }
+  });
+
+  it.each(['Text\n', 'Text\n-', 'Text\n--'])('admits only the explicitly completed dash rule: %j', source => {
+    const old = parsed(source).update({ selection: { anchor: source.length }, filter: false }).state;
+    const changes = old.changes({ from: source.length, insert: '-'.repeat(3 - old.doc.line(2).text.length) });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    const repair = planStructuralTypeTransition(old, changes, next, { preferDividerCreation: true });
+    expect(repair).toBeTruthy();
+    expect(next.update({ changes: repair!, filter: false }).newDoc.toString()).toBe('Text\n\n---');
+  });
+
+  it.each(['---', '***', '~---~', '=---=', '.---.', '---Label---'])('clears a divider and releases only its obsolete leading separator: %s', divider => {
+    const source = 'Text\n\n' + divider + '\nAfter';
+    const old = parsed(source);
+    const line = old.doc.line(3);
+    const changes = old.changes({ from: line.from, to: line.to });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralExitLineEdit(old, changes, next.doc);
+    expect(repair).toBeTruthy();
+    const checked = next.update({ changes: repair!.change, filter: false }).state;
+    expect(checked.doc.toString()).toBe('Text\n\nAfter');
+    expect(structuralLines(checked)).toEqual([]);
+  });
+
+  it('repairs a compact existing divider edited into a contiguous dash rule', () => {
+    const old = parsed('Text\n***');
+    const changes = old.changes({ from: old.doc.line(2).from, to: old.doc.length, insert: '---' });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    expect(next.update({ changes: repair!, filter: false }).newDoc.toString()).toBe('Text\n\n---');
+  });
+
+  it('does not refuse a raw short-dash edit merely to release a physical gap', () => {
+    const old = parsed('Text\n\n---');
+    const changes = old.changes({ from: old.doc.length - 1, to: old.doc.length });
+    const next = old.update({ changes, filter: false }).state;
+    expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
+    expect(sourceBoundaryRoles(next)?.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Paragraph']);
+    expect(structuralLines(next)).toEqual([]);
   });
 
   it('keeps a proven dash divider independent when the preceding quote becomes prose', () => {
@@ -842,47 +884,38 @@ describe('contextual divider separation', () => {
     expect(structuralLines(next)).toEqual([2]);
   });
 
-  it.each(['---', '    code'])('reconciles a changed contextual requirement when only the predecessor changes (%s)', following => {
-    const source = '# Heading\n \t\n' + following;
-    const old = parsed(source);
-    const changes = old.changes({ from: 0, to: 2 });
-    const next = old.update({ changes, filter: false }).state;
-    const repair = planStructuralTypeTransition(old, changes, next);
-    expect(repair).toBeTruthy();
-    const after = next.update({ changes: repair!, filter: false }).state;
-    expect(after.doc.toString()).toBe('Heading\n \t\n\n' + following);
-    expect(structuralLines(after)).toEqual([3]);
-    const reverse = after.changes({ from: 0, insert: '# ' });
-    const restored = after.update({ changes: reverse, filter: false }).state;
-    const remove = planStructuralTypeTransition(after, reverse, restored);
-    expect(remove).toBeTruthy();
-    expect(restored.update({ changes: remove!, filter: false }).newDoc.toString()).toBe(source);
-  });
-
-  it('reconciles a changed divider requirement even when its canonical kind is unchanged', () => {
-    function change(source: string, replacement: string) {
+  it('retains the divider gap when only its predecessor changes; code stays contextual', () => {
+    for (const following of ['---', '***', '~---~', '    code']) {
+      const source = '# Heading\n \t\n' + following;
       const old = parsed(source);
-      const changes = old.changes({ from: old.doc.line(old.doc.lines).from, to: old.doc.length, insert: replacement });
+      const changes = old.changes({ from: 0, to: 2 });
       const next = old.update({ changes, filter: false }).state;
       const repair = planStructuralTypeTransition(old, changes, next);
-      expect(repair).toBeTruthy();
-      return next.update({ changes: repair!, filter: false }).state;
+      if (following !== '    code') {
+        expect(repair).toBeUndefined();
+        expect(structuralLines(next)).toEqual([2]);
+      } else {
+        expect(repair).toBeTruthy();
+        const after = next.update({ changes: repair!, filter: false }).state;
+        expect(after.doc.toString()).toBe('Heading\n \t\n\n' + following);
+        expect(structuralLines(after)).toEqual([3]);
+        const reverse = after.changes({ from: 0, insert: '# ' });
+        const restored = after.update({ changes: reverse, filter: false }).state;
+        const remove = planStructuralTypeTransition(after, reverse, restored);
+        expect(remove).toBeTruthy();
+        expect(restored.update({ changes: remove!, filter: false }).newDoc.toString()).toBe(source);
+      }
     }
-    expect(change('Text\n\n---', '***').doc.toString()).toBe('Text\n***');
-    expect(change('Text\n***', '---').doc.toString()).toBe('Text\n\n---');
-    expect(change('Text\n~---~', '---').doc.toString()).toBe('Text\n\n---');
-    const preserved = change('Text\n\n***', '---');
-    expect(preserved.doc.toString()).toBe('Text\n\n\n---');
-    expect(ensureSyntaxTree(preserved, preserved.doc.length, 1000)).not.toBeNull();
-    expect(structuralLines(preserved)).toEqual([3]);
   });
 
-  it('does not reclassify a Setext heading or reserve optional gaps around other rule spellings', () => {
-    expect(sourceBoundaryRoles(parsed('Text\n---'))!.editable.map(unit => unit.kind)).toEqual(['SetextHeading2']);
-    for (const raw of ['***', '___', '- - -', '~---~', '---Label---']) {
-      expect(structuralLines(parsed('Text\n\n' + raw))).toEqual([]);
+  it('preserves actual Setext headings and one hidden leading gap for all recognised divider variants', () => {
+    const heading = parsed('Text\n---');
+    expect(sourceBoundaryRoles(heading)!.editable.map(unit => unit.kind)).toEqual(['SetextHeading2']);
+    expect(planStructuralNormalization(heading, null).empty).toBe(true);
+    for (const raw of ['---', '***', '___', '- - -', '~---~', '---Label---', '=---=', '.---.']) {
+      expect(structuralLines(parsed('Text\n\n' + raw))).toEqual([2]);
+      expect(structuralLines(parsed('# Heading\n\n' + raw))).toEqual([2]);
+      expect(structuralLines(parsed(raw + '\n\nText'))).toEqual([]);
     }
-    expect(structuralLines(parsed('Text\n\n---'))).toEqual([2]);
-    expect(structuralLines(parsed('# Heading\n\n---'))).toEqual([]);
   });
 });

@@ -618,7 +618,7 @@ describe('atomic widget migration on the editable root', () => {
     ['    ![[Nested]]', 'Embed'],
   ] as const)('arms only the independently owned nested object in both directions: %s', (object, kind) => {
     for (const key of ['Backspace', 'Delete']) {
-      const doc = '- Parent\n    # Before\n' + object + '\n    # After\n\nEnd';
+      const doc = '- Parent\n    # Before\n' + (kind === 'HorizontalRule' ? '\n' : '') + object + '\n    # After\n\nEnd';
       const view = mount(doc);
       const child = sourceBlockScopes(view.state)?.find(scope =>
         scope.parent && scope.range.kind === kind && view.state.sliceDoc(scope.range.from, scope.range.to) === object);
@@ -2036,11 +2036,11 @@ describe('shared two-step deletion for canonical blocks', () => {
   });
   it.each(['---', '***', '___', '~---~', '=---=', '.---.', '--- Chapter ---'])(
     'selects a rendered divider from either external boundary before deleting it (%s)', divider => {
-      const doc = '# Before\n' + divider + '\n# After';
+      const doc = '# Before\n\n' + divider + '\n# After';
       for (const key of ['Backspace', 'Delete']) {
         const view = mount(doc);
         const from = doc.indexOf(divider), to = from + divider.length;
-        view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : from - 1 } });
+        view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : '# Before'.length } });
         expect(press(view, key)).toBe(true);
         expect(inSemanticBlockMode(view.state)).toBe(true);
         expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(divider);
@@ -2057,11 +2057,11 @@ describe('shared two-step deletion for canonical blocks', () => {
       }
     });
   it('removes an editable blank beside a divider and retains semantic selection in one history event', () => {
-    const doc = '# Before\n\n***\n# After';
+    const doc = '# Before\n\n\n***\n# After';
     const view = mount(doc);
-    view.dispatch({ selection: { anchor: doc.indexOf('***') - 1 } });
+    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
     expect(press(view, 'Delete')).toBe(true);
-    expect(view.state.doc.toString()).toBe('# Before\n***\n# After');
+    expect(view.state.doc.toString()).toBe('# Before\n\n***\n# After');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('***');
     expect(undoDepth(view.state)).toBe(1);
@@ -2072,7 +2072,7 @@ describe('shared two-step deletion for canonical blocks', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
   it('retains rendered divider paint during native range promotion and reversal', () => {
-    const doc = '# Before\n***\n# After';
+    const doc = '# Before\n\n***\n# After';
     const view = mount(doc);
     const at = doc.indexOf('***');
     view.dispatch({ selection: { anchor: 2 } });
@@ -2090,12 +2090,12 @@ describe('shared two-step deletion for canonical blocks', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
   it('inserts a fresh writing line after a single selected divider', () => {
-    const doc = '# Before\n***\n# After';
+    const doc = '# Before\n\n***\n# After';
     const view = mount(doc);
     const at = doc.indexOf('***');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
     expect(press(view, 'Enter')).toBe(true);
-    expect(view.state.doc.toString()).toBe('# Before\n***\n\n# After');
+    expect(view.state.doc.toString()).toBe('# Before\n\n***\n\n# After');
     expect(view.state.selection.main.head).toBe(at + 4);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(undoDepth(view.state)).toBe(1);
@@ -2735,7 +2735,7 @@ describe('normal caret navigation across rendered blocks', () => {
 
   it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])(
     'skips a rendered divider without changing source or history (%s)', key => {
-      const doc = '# Before\n---\n# After';
+      const doc = '# Before\n\n---\n# After';
       const view = mount(doc);
       const forward = key === 'ArrowRight' || key === 'ArrowDown';
       const vertical = key === 'ArrowDown' || key === 'ArrowUp';
@@ -2754,8 +2754,52 @@ describe('normal caret navigation across rendered blocks', () => {
       expect(view.state.doc.toString()).toBe(doc);
       expect(undoDepth(view.state)).toBe(0);
     });
+  it.each(['---', '***', '___', '- - -', '~---~', '=---=', '.---.', '---Label---', '~---Label---~'])
+    ('Backspace at the engaged source start joins %s into preceding editable prose', divider => {
+      const doc = 'Before\n\n' + divider + '\nAfter';
+      const view = mount(doc);
+      const at = view.state.doc.line(3).from;
+      view.dispatch({ selection: { anchor: at } });
+      expect(view.state.selection.main.head).toBe(at);
+      expect(press(view, 'Backspace')).toBe(true);
+      expect(view.state.doc.toString()).toBe('Before' + divider + '\nAfter');
+      expect(view.state.selection.main.head).toBe('Before'.length);
+      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.main.head).toBe(at);
+      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('Before' + divider + '\nAfter');
+    });
+
+  it('removes an intentional editable blank first, then joins the engaged divider', () => {
+    const doc = 'Before\n\n\n---\nAfter';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: view.state.doc.line(4).from } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n---\nAfter');
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before---\nAfter');
+  });
+
+  it('uses the same literal divider join for proven nested siblings', () => {
+    const doc = '- Parent\n    # Before\n\n    ~---~\n    # After';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: view.state.doc.line(4).from } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe('- Parent\n    # Before~---~\n    # After');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
   it('retains ordinary source editing inside an engaged divider and does not treat Setext as a divider', () => {
-    const divider = mount('# Before\n***\n# After');
+    const divider = mount('# Before\n\n***\n# After');
     const pos = divider.state.doc.line(2).from + 1;
     divider.dispatch({ selection: { anchor: pos } });
     expect(press(divider, 'ArrowRight')).toBe(false);
@@ -3874,19 +3918,21 @@ describe('clipboard structural quote boundaries', () => {
       expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
       view.dispatch({ changes: { from: at, to: at + 4, insert },
         selection: { anchor: at + insert.length }, userEvent: 'input.paste' });
-      expect(view.state.doc.toString()).toBe('> Quote\n' + insert);
-      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
+      const divider = insert === '***' || insert === '~---~';
+      const expected = '> Quote' + (divider ? '\n\n' : '\n') + insert;
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(divider ? 1 : 0);
       expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([insert]);
       expect(undo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(source);
       expect(redo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('> Quote\n' + insert);
+      expect(view.state.doc.toString()).toBe(expected);
       view.dispatch({ ...view.state.replaceSelection('Text'), userEvent: 'input.paste' });
       expect(view.state.doc.toString()).toBe(source);
       expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
       expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
       expect(undo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('> Quote\n' + insert);
+      expect(view.state.doc.toString()).toBe(expected);
     });
 
   it('preserves intentional whitespace when replacing prose beside a quote', () => {

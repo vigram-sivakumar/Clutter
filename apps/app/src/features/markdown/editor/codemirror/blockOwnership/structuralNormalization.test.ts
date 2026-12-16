@@ -161,13 +161,14 @@ describe('shared structural normalization', () => {
     ['***', 'HorizontalRule'],
     ['___', 'HorizontalRule'],
     ['- - -', 'HorizontalRule'],
-  ] as const)('keeps unambiguous divider ownership and literal blanks in the actual list container: %s', (divider, kind) => {
+  ] as const)('reserves one divider gap in the actual list container and preserves extra blanks: %s', (divider, kind) => {
     for (const gap of ['\n', '\n\n', '\n \t\n\n']) {
       const source = '- Parent\n    > Quote' + gap + '    ' + divider + '\n- Outside';
       const before = parsed(source);
       expect(ensureSyntaxTree(before, before.doc.length, 1000)).not.toBeNull();
       const after = normalized(source);
-      expect(after.doc.toString()).toBe(source);
+      const expected = gap === '\n' ? source.replace('> Quote\n', '> Quote\n\n') : source;
+      expect(after.doc.toString()).toBe(expected);
       const scopes = sourceBlockScopes(after)!;
       const content = scopes.filter(scope => scope.range.kind !== 'BlankLine');
       expect(content.map(scope => scope.range.kind)).toEqual(['ListItem', 'Blockquote', kind, 'ListItem']);
@@ -176,11 +177,11 @@ describe('shared structural normalization', () => {
       expect(content[3]!.parent).toBeNull();
       expect(after.sliceDoc(content[1]!.range.from, content[1]!.range.to)).toBe('    > Quote');
       expect(after.sliceDoc(content[2]!.range.from, content[2]!.range.to)).toBe('    ' + divider);
-      expect(scopes.filter(scope => scope.range.kind === 'BlankLine')).toHaveLength(gap.split('\n').length - 2);
-      expect(partition.nestedStructuralSeparators(after)?.size).toBe(0);
+      expect(scopes.filter(scope => scope.range.kind === 'BlankLine')).toHaveLength(Math.max(0, gap.split('\n').length - 3));
+      expect(partition.nestedStructuralSeparators(after)?.size).toBe(1);
       const line = after.doc.lineAt(content[1]!.range.to);
       const edit = after.update({ changes: { from: line.to, insert: '!' }, userEvent: 'input.type' });
-      expect(edit.newDoc.toString()).toBe(source.replace('> Quote', '> Quote!'));
+      expect(edit.newDoc.toString()).toBe(expected.replace('> Quote', '> Quote!'));
     }
   });
 

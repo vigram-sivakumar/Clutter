@@ -1,4 +1,4 @@
-import { DIVIDER_NODE_NAMES, isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
+import { DIVIDER_NODE_NAMES } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { HEADING_NODE_NAMES, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { isFlushLeftListMarkerLine } from '@core/vault/ingest/grammar/listMarkerParagraphInterrupt';
 
@@ -9,8 +9,6 @@ type StructuralSeparatorRequirement = Readonly<{
   after: boolean | ((following: string, source?: string) => boolean);
   /** Some leading separators are required only after a particular source kind. */
   beforeFrom?: readonly string[];
-  /** Some grammars require separation only for a particular source spelling. */
-  beforeSource?: (source: string) => boolean;
 }>;
 
 export interface StructuralBlockDefinition {
@@ -39,10 +37,6 @@ const lineRoot = { ...root, directIndent: 'line' } as const;
 const derived = { source: 'derived' } as const;
 const flushRoot = { ...root, rootPrefix: 'block' } as const;
 
-// An actual native rule made of contiguous dashes can compete with
-// Setext heading syntax. Share its spelling across both directions.
-const isContiguousDashRule = (source: string) => /^ {0,3}-{3,}[ \t]*$/.test(source);
-
 /** Preserve the exact shared grammar names in the type, without copying
  * their lists or accepting arbitrary parser nodes. */
 function ordinaryRoots<K extends string, D extends StructuralBlockDefinition>(
@@ -59,14 +53,12 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['HTMLBlock', 'LinkReference'] as const, root),
   Paragraph: { ...lineRoot, textMerge: true, indentDestination: true },
   ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true, indentDestination: true } as const),
-  ...ordinaryRoots(DIVIDER_NODE_NAMES, flushRoot),
+  ...ordinaryRoots(DIVIDER_NODE_NAMES, { ...flushRoot, separator: { before: true, after: false } } as const),
   ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false,
-    // Custom rules and unambiguous native thematic breaks interrupt a
-    // leaf. Retain contiguous-dash/Setext and unknown-spelling protection.
+    // Dividers all require one leading gap. The ordinary trailing quote
+    // requirement takes precedence when both neighbours require it.
     after: (following, source) => !isAtxHeadingNode(following) && following !== 'FencedCode' &&
-      !(isDividerNode(following) && (following !== 'HorizontalRule' ||
-        (source !== undefined && !isContiguousDashRule(source.replace(/^[ \t]+/, ''))))) &&
       // The installed list interruption extension matches physical flush-left
       // markers only. Do not infer that indented/nested markers behave alike.
       !(following === 'ListItem' && source !== undefined &&
@@ -79,11 +71,6 @@ export const BLOCK_DEFINITIONS = {
   // standalone media that are parsed within that grammar.
   CodeBlock: { ...lineRoot, separator: { before: true, after: false,
     beforeFrom: ['Paragraph', 'Embed', 'Image'] } },
-  // A parsed contiguous-dash rule needs separation from paragraph
-  // grammar to remain a rule, rather than a Setext heading.
-  HorizontalRule: { ...flushRoot, separator: { before: true, after: false,
-    beforeFrom: ['Paragraph', 'Embed', 'Image'],
-    beforeSource: isContiguousDashRule } },
   Embed: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
   Image: { ...derived, rootPrefix: 'block', atomic: true, replacement: true, terminalWritingLine: true },
   BlankLine: { ...derived, directIndent: 'line' },

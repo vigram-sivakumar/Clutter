@@ -959,7 +959,49 @@ describe('editable quote separation through the real root keymap', () => {
 });
 
 
-describe('unambiguous divider after a quote through the real editor', () => {
+describe('divider creation through the real editor', () => {
+  it('creates a dash divider at the third dash instead of committing a Setext heading', () => {
+    const view = mount('Before\n|');
+    view.focus();
+    type(view, '---');
+    expect(show(view)).toBe('Before\n\n---|');
+    expect(blocks(view)).toEqual(['Paragraph', 'HorizontalRule']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(undo(view)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe('Before\n\n---|');
+  });
+
+  it.each(['***', '___', '~---~', '=---=', '.---.', '---Label---'])
+    ('inserts a single leading gap when creating %s on an existing editable writing line', divider => {
+      const view = mount('Before\n\n|');
+      view.focus();
+      const at = view.state.selection.main.head;
+      view.dispatch({ changes: { from: at, insert: divider },
+        selection: EditorSelection.cursor(at + divider.length), userEvent: 'input.type' });
+      expect(show(view)).toBe('Before\n\n\n' + divider + '|');
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+      expect(undo(view)).toBe(true);
+      expect(show(view)).toBe('Before\n\n|');
+      expect(redo(view)).toBe(true);
+      expect(show(view)).toBe('Before\n\n\n' + divider + '|');
+    });
+
+  it('retains an imported Setext heading and literal code content', () => {
+    const heading = mount('Tit|le\n---');
+    heading.focus();
+    type(heading, '!');
+    expect(show(heading)).toBe('Tit!|le\n---');
+    expect(blocks(heading)).toEqual(['SetextHeading2']);
+    const code = mount('~~~\n|\n~~~');
+    code.focus();
+    type(code, '---');
+    expect(show(code)).toBe('~~~\n---|\n~~~');
+    expect(blocks(code)).toEqual(['FencedCode']);
+  });
+});
+
+describe('uniform divider gap after a quote through the real editor', () => {
   it.each([
     ['---Label---', 'LabeledHorizontalRule'],
     ['~---~', 'WavyHorizontalRule'],
@@ -968,7 +1010,7 @@ describe('unambiguous divider after a quote through the real editor', () => {
     ['***', 'HorizontalRule'],
     ['___', 'HorizontalRule'],
     ['- - -', 'HorizontalRule'],
-  ] as const)('keeps a completed divider compact on the quote writing line: %s', (divider, kind) => {
+  ] as const)('reserves a completed divider on the quote writing line: %s', (divider, kind) => {
     const view = mount('> Quote|');
     view.focus();
     enter(view);
@@ -978,23 +1020,23 @@ describe('unambiguous divider after a quote through the real editor', () => {
     const at = before.main.head;
     view.dispatch({ changes: { from: at, insert: divider },
       selection: EditorSelection.cursor(at + divider.length), userEvent: 'input.type' });
-    expect(show(view)).toBe('> Quote\n' + divider + '|');
+    expect(show(view)).toBe('> Quote\n\n' + divider + '|');
     expect(blocks(view)).toEqual(['Blockquote', kind]);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe('> Quote\n|');
     expect(view.state.selection.eq(before)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe('> Quote\n' + divider + '|');
+    expect(show(view)).toBe('> Quote\n\n' + divider + '|');
   });
 
-  it.each(['~---~', '=---=', '.---.'])('releases a provisional prose gap when incremental typing completes %s', divider => {
+  it.each(['~---~', '=---=', '.---.'])('retains a provisional prose gap when incremental typing completes %s', divider => {
     const view = mount('> Quote\n|');
     view.focus();
     type(view, divider);
-    expect(show(view)).toBe('> Quote\n' + divider + '|');
+    expect(show(view)).toBe('> Quote\n\n' + divider + '|');
     expect(quoteLineCount(view)).toBe(1);
-    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
   });
 });
 
@@ -1065,7 +1107,7 @@ describe('ordinary quote EOF editing', () => {
 });
 
 describe('interior quote writing-line editing', () => {
-  it.each(['# Heading', '- Item', '***', '~---~'])('does not grow a gap across repeated typing and Backspace before %s', following => {
+  it.each(['# Heading', '- Item'])('does not grow a gap across repeated typing and Backspace before %s', following => {
     const original = '> Quote\n|\n' + following;
     const view = mount(original);
     view.focus();
@@ -1081,6 +1123,20 @@ describe('interior quote writing-line editing', () => {
     expect(show(view)).toBe('> Quote\n\nX|\n' + following);
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(original);
+  });
+
+  it.each(['---', '***', '~---~'])('does not accumulate gaps when filling and clearing an editable line before %s', following => {
+    const original = '> Quote\n\n|\n' + following;
+    const view = mount(original);
+    view.focus();
+    for (let cycle = 0; cycle < 3; cycle++) {
+      type(view, 'X');
+      expect(show(view)).toBe('> Quote\n\nX|\n\n' + following);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(2);
+      backspace(view);
+      expect(show(view)).toBe(original);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    }
   });
 
   it('releases a reserved gap on filling an editable line with an interrupting heading', () => {

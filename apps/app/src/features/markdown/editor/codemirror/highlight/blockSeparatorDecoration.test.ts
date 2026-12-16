@@ -686,14 +686,14 @@ describe('blockSeparatorDecoration — horizontal rules', () => {
 
   it('gives a rule directly between two paragraphs the horizontal-rule height on both sides', () => {
     const view = mountView('A\n\n***\n\nB');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, rule, rule, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([rule, rule, SEPARATOR.normal]);
     destroyView(view);
   });
 
   it('covers the wavy, double, dotted and labeled variants', () => {
     for (const hr of ['~---~', '=---=', '.---.', '---Label---', '~---Label---~']) {
       const view = mountView(`before\n\n${hr}\n\nafter`);
-      expect(separatorHeights(view), hr).toEqual([SEPARATOR.normal, rule, rule, SEPARATOR.normal]);
+      expect(separatorHeights(view), hr).toEqual([rule, rule, SEPARATOR.normal]);
       destroyView(view);
     }
   });

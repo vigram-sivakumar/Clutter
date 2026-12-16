@@ -391,7 +391,7 @@ export function planLogicalBlockSequence(state: EditorState,
     const right = desired[i];
     const editable = desired.slice(start, i);
     const side = structuralSeparatorSide(left?.kind, right?.kind,
-      right && text(right), roles.nested);
+      right && text(right));
     const old = left ? gaps.get(left) : undefined;
     const samePair = old !== undefined && old.after === right;
     const unchanged = samePair && old!.blanks.length === editable.length &&

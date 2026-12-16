@@ -238,26 +238,20 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
  * requirement wins when both neighbours require a separator. Document-edge
  * blanks are editable. */
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
-  afterKind: CanonicalBlockKind | undefined, afterSource?: string,
-  nestedSiblings = false): StructuralSeparatorSide | null {
+  afterKind: CanonicalBlockKind | undefined, afterSource?: string): StructuralSeparatorSide | null {
   if (beforeKind === undefined || afterKind === undefined) return null;
   const after = blockDefinition(beforeKind)?.separator?.after;
   // Trailing requirements may depend on the physical spelling (the
   // shared list interruption predicate is deliberately flush-left).
   if (typeof after === 'function' ? after(afterKind, afterSource) : after) return 'after';
-  // Actual same-parent sibling identity has already been established.
-  // Its inherited container prefix is not part of a local leading marker.
-  if (nestedSiblings) afterSource = afterSource?.replace(/^[ \t]+/, '');
   const requirement = blockDefinition(afterKind)?.separator;
-  return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind)) &&
-    (!requirement.beforeSource || (afterSource !== undefined && requirement.beforeSource(afterSource)))
+  return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind))
     ? 'before' : null;
 }
 
 /** The same directional reservation rule for physically proven sibling
  * sequences. A nested region has no independent terminal writing role. */
-function classifyStructuralGaps(state: EditorState, raw: readonly SemanticBlockRange[],
-  nestedSiblings = false): ReadonlySet<SemanticBlockRange> {
+function classifyStructuralGaps(state: EditorState, raw: readonly SemanticBlockRange[]): ReadonlySet<SemanticBlockRange> {
   const structural = new Set<SemanticBlockRange>();
   for (let i = 0; i < raw.length;) {
     if (raw[i]!.kind !== 'BlankLine') {
@@ -269,7 +263,7 @@ function classifyStructuralGaps(state: EditorState, raw: readonly SemanticBlockR
     const before = raw[start - 1];
     const after = raw[i];
     const side = structuralSeparatorSide(before?.kind, after?.kind,
-      after && state.sliceDoc(after.from, after.to), nestedSiblings);
+      after && state.sliceDoc(after.from, after.to));
     if (side === 'after') structural.add(raw[start]!);
     else if (side === 'before') structural.add(raw[i - 1]!);
   }
@@ -461,7 +455,7 @@ function sourceScopeProjection(state: EditorState): SourceScopeProjection | null
   for (const [parent, siblings] of children) {
     const raw: SemanticBlockRange[] = [];
     const addGaps = () => {
-      const reserved = classifyStructuralGaps(state, raw, true);
+      const reserved = classifyStructuralGaps(state, raw);
       for (const range of raw) {
         if (range.kind !== 'BlankLine') continue;
         if (reserved.has(range)) structural.set(range.from, range);
