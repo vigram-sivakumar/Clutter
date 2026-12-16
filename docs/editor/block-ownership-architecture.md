@@ -1,5 +1,7 @@
 # Document block ownership — architecture ledger
 
+**Owner-approved 2026-12-16 — ordered numbering migration:** [Structure §3](markdown-structure-and-integrity.md#3-indentation--dedentation) supersedes literal-start, membership-only and tail-shift arithmetic. The existing root numbering owner and its explicit bounded planners must share the same final-parsed-group 1..N rule, without a new parser, durable model, history or selection owner. Retain actual occurrence placement, ancestor and final ownership proofs; numbering of a retained sibling must not expand a pasted selection. This is an approved target, not evidence of completed runtime migration.
+
 **Historical checkpoint note — 2026-12-15T19:27:05+05:30:** prior custom emoji-list ownership requirements are superseded by [the retirement decision](markdown-structure-and-integrity.md). Native list ownership remains binding.
 
 **Owner-approved amendment (2026-12-14):** [structure contract §6.1](markdown-structure-and-integrity.md#61-logical-selection-and-structural-command-scope--owner-approved-amendment) retires Cmd/Ctrl-click independent block toggles and native pointer-added cursor gestures. Historical descriptions of that input route are superseded; preserve internal source-proven range projection and replay, not an alternative multi-selection UI.
