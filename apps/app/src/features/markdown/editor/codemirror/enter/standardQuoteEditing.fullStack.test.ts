@@ -768,7 +768,11 @@ describe('editable quote separation through the real root keymap', () => {
     '- [ ] First|\n- [x] @2026-12-15',
     '- [ ] First @2026-12-15|\n- [x] Second',
     '- [ ] First @2026-12-1|\n- [x] 5',
-    'First|\n1. [x] Email a@b.example',
+    'First|\n1. [x] Task @due:2026-12-15',
+    'First|\n+ [x] Task @completed:old',
+    '1. [ ] First @due:2026-12-15|\n2. [x] Second',
+    '* [ ] First @comple|\n* [x] ted:2026-12-15',
+    '- [ ] First|\n1. [x] Second `literal @2026-12-15`',
     'First|\n- [x] Task @completed:old',
     'First|\n- [x] Task `@completed:2026-12-14`',
     '- [ ] First|\nSecond @due:2026-12-15',
@@ -831,6 +835,36 @@ describe('editable quote separation through the real root keymap', () => {
       expect(task.dueDateRange.from).toBe(line.text.indexOf('@' + due));
     }
     if (dates.some(date => date.includes('T09:30'))) expect(task?.task.dueTime).toBe('09:30');
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(expected);
+  });
+
+  it.each([
+    ['First|\n1. [x] Email a@b.example', 'First|Email a@b.example', del],
+    ['First\n|1. [x] Email a@b.example @completed:2026-12-14',
+      'First|Email a@b.example', backspace],
+    ['1. [ ] Email a@b.example text|\n2. [x] Follow @team @completed:2026-12-14\n3. Third',
+      '1. [ ] Email a@b.example text|Follow @team\n2. Third', del],
+    ['* [x] First @person text @completed:2026-12-13\n|* [ ] Email a@b.example',
+      '* [x] First @person text|Email a@b.example @completed:2026-12-13', backspace],
+    ['+ [ ] First|\n+ [x] Email a@b.example @owner:team @completed:2026-12-14',
+      '+ [ ] First|Email a@b.example @owner:team', del],
+    ['First|\n* [x] `literal @name`', 'First|`literal @name`', del],
+    ['- [ ] First|\n1. [x] Email a@b.example @completed:2026-12-14',
+      '- [ ] First|Email a@b.example', del],
+    ['- Parent\n    + [ ] First|\n    + [x] Email a@b.example\n- Outside',
+      '- Parent\n    + [ ] First|Email a@b.example\n- Outside', del],
+    ['+ [x] Email a@b.example text| @completed:2026-12-13\nSecond @team',
+      '+ [x] Email a@b.example text|Second @team @completed:2026-12-13', del],
+  ] as const)('treats ordinary @ text as content in a task join: %s', (before, expected, command) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    command(view);
+    expect(show(view)).toBe(expected);
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(before);

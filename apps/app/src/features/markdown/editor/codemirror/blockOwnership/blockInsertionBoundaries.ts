@@ -1083,21 +1083,10 @@ function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes
     }
   }
 
-  // Some parsed task markers (ordered, * and +) are not recognised
-  // by the ingestion scanner. Recognised Date nodes are ordinary
-  // visible content for these too; retain the guard for other @
-  // occurrences rather than inventing new extraction semantics.
-  const hasOtherAt = (line: typeof leftLine, ranges: { from: number; to: number }[]) => {
-    let cursor = line.from;
-    for (const range of ranges.filter(r => r.from >= line.from && r.to <= line.to)) {
-      if (line.text.slice(cursor - line.from, range.from - line.from).includes('@')) return true;
-      cursor = range.to;
-    }
-    return line.text.slice(cursor - line.from).includes('@');
-  };
-  return !(destinationTask && !before && hasOtherAt(leftLine, oldReferences)) &&
-    !(incomingTask && !incoming && hasOtherAt(rightLine, oldReferences)) &&
-    !(destinationTask && !after && hasOtherAt(mergedLine, newReferences));
+  // Ordinary @ text is content, not evidence of task metadata. The
+  // exact recognised-token and parsed-reference checks above apply
+  // even when ingestion does not recognise the list marker.
+  return true;
 }
 
 /** A line-local insertion completing the third contiguous dash can
