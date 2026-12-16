@@ -324,7 +324,9 @@ describe('document block ownership layering', () => {
     // Carried descendants share the opening's destination admission;
     // independent physical targets still require direct eligibility.
     expect(indent).toContain('direction === -1 || allowsIndentationDestination(state, opening, scope.range.kind)');
-    expect(indent).toContain('if (item && !semantic && !seenLines.has(child.from)) break;');
+    expect(indent).toContain('range.empty && state.doc.lineAt(range.from).from === from');
+    expect(indent).toContain('if (item && !semantic && !caretAddressesParent && !seenLines.has(child.from)) break;');
+    expect(indent).toContain('item && !lineOwnsListIndent(state, item, child)');
     expect(indent).toContain('carriedLines.set(member, eligible)');
     expect(indent).toContain('carriedLines.get(from) === false');
     expect(indent).toMatch(/if \(!carriedLines\.has\(from\)\) \{\s*if \(!allowsDirectIndentation\(state, target\)\) continue;/);

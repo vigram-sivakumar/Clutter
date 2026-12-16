@@ -122,6 +122,44 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.doc.toString()).toBe(doc);
       });
 
+    it.each(['- Parent', '1. Parent', '- [ ] Parent'])
+      ('admits a newly owned continuation without shifting already-indented stationary prose (%s)', marker => {
+        const doc = marker + '\nIndependent paragraph\n    Another paragraph';
+        const view = mountView(doc, doc.indexOf('Independent'));
+        view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+        const scope = (n: number) => sourceScopeAt(view.state, view.state.doc.line(n).from);
+        expect(scope(2)?.parent).toBeNull();
+        expect(scope(3)?.parent).toBeNull();
+        const selection = view.state.selection;
+        const expected = marker + '\n    Independent paragraph\n    Another paragraph';
+        expect(tab(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(scope(2)?.parent?.range.from).toBe(0);
+        expect(scope(3)?.parent?.range.from).toBe(0);
+        expect(scope(2)?.range.kind).toBe('Paragraph');
+        expect(scope(3)?.range.kind).toBe('Paragraph');
+        const moved = view.state.selection;
+        expect(pressUndo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(doc);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(scope(3)?.parent).toBeNull();
+        expect(pressRedo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(view.state.selection.eq(moved)).toBe(true);
+      });
+
+    it('indents ordinary prose without creating a paragraph-to-paragraph hierarchy', () => {
+      const doc = 'First paragraph\nSecond paragraph\n    Third paragraph';
+      const view = mountView(doc, doc.indexOf('Second'));
+      expect(tab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('First paragraph\n    Second paragraph\n    Third paragraph');
+      for (let n = 1; n <= view.state.doc.lines; n++) {
+        const scope = sourceScopeAt(view.state, view.state.doc.line(n).from);
+        expect(scope?.range.kind).toBe('Paragraph');
+        expect(scope?.parent).toBeNull();
+      }
+    });
+
     it('Tab progression 0,4,8,12,16,20, then plateaus at the 5-level ceiling', () => {
       const view = mountView('Parent\nparagraph', 'Parent\n'.length);
       const seen: string[] = [lastLine(view)];
@@ -370,9 +408,8 @@ describe('markdownIndentKeymap', () => {
     });
   });
 
-  // Structure contract §3: ordinary list caret edits are source-local.
-  // Complete explicitly addressed list ranges retain the common-delta
-  // proof, without inferring selection of unaddressed descendants.
+  // Structure contract §3: marker carets carry genuine owned scope,
+  // not a lazy parser envelope. Explicit whole ranges use the same proof.
   describe('native list-line editing and explicitly addressed whole ranges', () => {
     it('Case A — Tab on Parent, the first item: nothing to nest under, so nothing changes, and Child is untouched', () => {
       const doc = '- Parent\n  - Child';
@@ -439,9 +476,32 @@ describe('markdownIndentKeymap', () => {
       expect(view.state.doc.toString()).toBe(doc);
     });
 
-    it('does not move an explicitly selected whole range if a descendant is at the ceiling', () => {
+    it('moves genuine descendants from the marker caret without shifting a detached suffix', () => {
+      const doc = '- Zero\n- Parent\n    First\n    Second\nDetached\n    Still detached\n- Outside';
+      const view = mountView(doc, doc.indexOf('Parent'));
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const selection = view.state.selection;
+      expect(tab(view)).toBe(true);
+      const expected = '- Zero\n    - Parent\n        First\n        Second\nDetached\n    Still detached\n- Outside';
+      expect(view.state.doc.toString()).toBe(expected);
+      const scope = (n: number) => sourceScopeAt(view.state, view.state.doc.line(n).from);
+      expect(scope(3)?.parent?.range.from).toBe(view.state.doc.line(2).from);
+      expect(scope(4)?.parent?.range.from).toBe(view.state.doc.line(2).from);
+      expect(scope(5)?.parent).toBeNull();
+      expect(scope(6)?.parent).toBeNull();
+      expect(pressUndo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(pressRedo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(shiftTab(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+    });
+
+    it.each([false, true])('does not move a genuine parent when a descendant is at the ceiling (native range=%s)', range => {
       const doc = CHAIN + '                - Parent\n                    - Child';
-      const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.length]]);
+      const view = range ? mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.length]]) :
+        mountView(doc, doc.indexOf('Parent'));
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       const selection = view.state.selection;
       expect(tab(view)).toBe(true);
@@ -957,9 +1017,10 @@ describe('markdownIndentKeymap', () => {
       expect(pressUndo(view)).toBe(false);
     });
 
-    it('carries a protected heading only in an explicitly addressed whole parent range', () => {
+    it.each([false, true])('carries a protected heading only with its genuinely owned parent (native range=%s)', range => {
       const doc = '- Previous\n- Parent\n\n    # Heading\n- Outside';
-      const view = mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.indexOf('\n- Outside')]]);
+      const view = range ? mountViewWithSelection(doc, [[doc.indexOf('Parent'), doc.indexOf('\n- Outside')]]) :
+        mountView(doc, doc.indexOf('Parent'));
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
       const expected = '- Previous\n    - Parent\n\n        # Heading\n- Outside';
@@ -1298,9 +1359,9 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.selection.eq(after)).toBe(true);
       });
 
-      it('refuses a marker-only wide step if it would turn an unselected list marker into code', () => {
+      it('refuses a partial native text range wide step if it would turn an unselected list marker into code', () => {
         const doc = '99999. A\n2. B\n    - Child\n3. C';
-        const view = mountView(doc, doc.indexOf('2. B'));
+        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('2. B') + '2. B'.length]]);
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const selection = view.state.selection;
         expect(tab(view)).toBe(true);
@@ -1310,9 +1371,10 @@ describe('markdownIndentKeymap', () => {
         expect(pressUndo(view)).toBe(false);
       });
 
-      it('moves an explicitly selected complete parent across the wide gap and reverses', () => {
+      it.each([false, true])('moves the complete genuine parent across the wide gap and reverses (native range=%s)', range => {
         const doc = '99999. A\n2. B\n    - Child\n3. C';
-        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
+        const view = range ? mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]) :
+          mountView(doc, doc.indexOf('2. B'));
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const selection = view.state.selection;
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
@@ -1345,9 +1407,10 @@ describe('markdownIndentKeymap', () => {
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
       });
 
-      it('refuses a wide step for an explicitly selected range if a descendant exceeds the ceiling', () => {
+      it.each([false, true])('refuses a wide step for a genuine parent if a descendant exceeds the ceiling (native range=%s)', range => {
         const doc = '99999. A\n2. B\n    - Child\n        - Grandchild\n            - Deep\n                - Limit\n3. C';
-        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
+        const view = range ? mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]) :
+          mountView(doc, doc.indexOf('2. B'));
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const before = view.state.selection;
         expect(listNestingDepths(view)).toEqual([0, 0, 1, 2, 3, 4, 0]);

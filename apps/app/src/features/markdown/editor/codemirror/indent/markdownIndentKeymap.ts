@@ -227,11 +227,11 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       }
     }
 
-    // Ordinary list indentation addresses native physical lines only.
-    // A fully addressed list range may use the existing complete-scope
-    // proof; only semantic selection and whole quotes can carry lines
-    // outside a native text range. Do not infer movement from a list's
-    // conservative contiguous source envelope.
+    // A caret on a list marker addresses its genuinely owned subtree,
+    // as does an explicit semantic parent. A native nonempty text range
+    // keeps its addressed lines unless it includes the complete scope.
+    // Quotes retain their whole-owner rule. Never carry detached prose
+    // merely because a protected contiguous list extent includes it.
     const subtrees: SourceBlockScope[] = [];
     const carriedLines = new Map<number, boolean>();
     for (const from of [...seenLines].sort((a, b) => a - b)) {
@@ -249,15 +249,17 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       if (!quote && scope.range.to <= opening.to) continue;
       const item = !quote && context.kind === 'list' ? listItemAtMarker(state, context.markerFrom) : null;
       if ((!quote && !item) || intersectsSemanticFold(state, scope.range.from, scope.range.to)) return true;
+      const caretAddressesParent = !semantic && state.selection.ranges.some(range =>
+        range.empty && state.doc.lineAt(range.from).from === from);
       const members: number[] = [];
       let pos = scope.range.from;
       for (; pos <= scope.range.to;) {
         const child = state.doc.lineAt(pos);
         if (child.text.trim()) {
-          // Native selection, not parser ancestry, addresses a list's
-          // physical lines. Keep the complete-scope proof only when
-          // every member is explicitly addressed and genuinely owned.
-          if (item && !semantic && !seenLines.has(child.from)) break;
+          // Whole caret/semantic parents carry only genuine members.
+          // A protected ambiguous extent is not permission to move lazy
+          // prose. Native text ranges otherwise keep their exact intent.
+          if (item && !semantic && !caretAddressesParent && !seenLines.has(child.from)) break;
           if (item && !lineOwnsListIndent(state, item, child)) {
             if (semantic) return true;
             break;
@@ -346,7 +348,8 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   targets: readonly IndentationTarget[], direction: 1 | -1, subtrees: readonly SourceBlockScope[]) {
   if (!targets.length) return;
   const semantic = inSemanticBlockMode(state);
-  const lineLocalLists = !semantic && targets.some(target => target.context.kind === 'list');
+  const lineLocalLists = !semantic && targets.some(target => target.context.kind === 'list' &&
+    !subtrees.some(scope => target.line.from >= scope.range.from && target.line.from <= scope.range.to));
   // Keep the approved prose/quote and semantic suffix exits, but an
   // ordinary list marker dedent must not address unselected siblings.
   const exit = direction === -1 ? planDedentExitSuffix(state, targets, semantic) : { targets, exits: [] };

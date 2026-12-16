@@ -338,7 +338,16 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
   if (!previous || !final || !preservesProtectedTextJoins(state, next, mapping)) return false;
   const expected = planned.apply(state.doc);
   if (expected.lines !== state.doc.lines) return false;
-  const selected = new Set(targets.map(target => target.line.from));
+  const selected = new Map(targets.map(target => [target.line.from, target]));
+  // An addressed prose prefix can make an existing list's contiguous
+  // ownership reach already-indented, stationary prose. Record only
+  // actual parent transitions of earlier addressed lines while proving
+  // the source in order. This is local admission evidence, not hierarchy.
+  const acquiredProseParents = new Map<number, Set<number | null>>();
+  const mappedParentStart = (line: Line, owner: SyntaxNode) => {
+    const parent = genuineListParent(state, line, owner);
+    return parent ? mappedIndentLine(next, mapping, parent).from : null;
+  };
   const dedentedCode = new Set(targets.flatMap(target =>
     direction === -1 && target.owner?.kind === 'CodeBlock' ? [ownerKey(target.owner.node)] : []));
   const seen = new Set<number>();
@@ -359,7 +368,21 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
     }
     if (seen.has(mapped.from) || reserved || mapped.text !== expected.line(n).text) return false;
     seen.add(mapped.from);
-    if (selected.has(line.from) || !line.text.trim()) continue;
+    if (!line.text.trim()) continue;
+    const target = selected.get(line.from);
+    if (target) {
+      if (direction === 1 && target.context.kind !== 'list' && target.owner?.kind === 'Paragraph') {
+        const after = indentationOwner(next, mapped);
+        const parent = after?.kind === 'Paragraph' && genuineListParent(next, mapped, after.node);
+        const oldParent = mappedParentStart(line, target.owner.node);
+        if (parent && parent.from !== oldParent) {
+          const acquired = acquiredProseParents.get(parent.from) ?? new Set<number | null>();
+          acquired.add(oldParent);
+          acquiredProseParents.set(parent.from, acquired);
+        }
+      }
+      continue;
+    }
 
     const beforeContext = resolveLineIndentContext(state, line);
     const afterContext = resolveLineIndentContext(next, mapped);
@@ -389,10 +412,11 @@ export function preservesAffectedSource(state: EditorState, next: EditorState, m
     // the prose to preserve it. Other edit scopes retain their proof.
     if (afterContext.kind === 'list') return false;
     if (before.kind !== 'Paragraph' || !lineLocalLists) {
-      const parent = genuineListParent(state, line, before.node);
-      const nextParent = genuineListParent(next, mapped, after.node);
-      if ((parent ? mappedIndentLine(next, mapping, parent).from : null) !==
-          (nextParent?.from ?? null)) return false;
+      const parent = mappedParentStart(line, before.node);
+      const nextParent = genuineListParent(next, mapped, after.node)?.from ?? null;
+      if (parent !== nextParent &&
+          !(before.kind === 'Paragraph' && nextParent !== null &&
+            acquiredProseParents.get(nextParent)?.has(parent))) return false;
     }
     if (before.kind !== 'Paragraph' && originalUnit?.kind !== actualUnit?.kind) return false;
 

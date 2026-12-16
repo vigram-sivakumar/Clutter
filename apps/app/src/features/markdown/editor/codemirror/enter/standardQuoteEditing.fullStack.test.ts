@@ -1592,6 +1592,67 @@ describe('indentation source integrity through the real editor', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 
+  it.each([false, true])('reacquires genuinely indented prose without rewriting it or creating paragraph hierarchy (semantic=%s)', semantic => {
+    const doc = '1. First item\n2. Second item\nIndependent paragraph\n    Another paragraph';
+    const view = mount(doc.replace('Independent', 'Independent|'));
+    view.focus();
+    const scope = (n: number) => sourceScopeAt(view.state, view.state.doc.line(n).from);
+    const line = view.state.doc.line(3);
+    if (semantic) expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
+    expect(scope(3)?.parent).toBeNull();
+    expect(scope(4)?.parent).toBeNull();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    const expected = doc.replace('\nIndependent', '\n    Independent');
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.doc.line(4).text).toBe('    Another paragraph');
+    expect(scope(3)?.parent?.range.from).toBe(view.state.doc.line(2).from);
+    expect(scope(4)?.parent?.range.from).toBe(view.state.doc.line(2).from);
+    expect(scope(3)?.range.kind).toBe('Paragraph');
+    expect(scope(4)?.range.kind).toBe('Paragraph');
+    if (semantic) expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to)))
+      .toEqual(['    Independent paragraph']);
+    else expect(show(view)).toBe(expected.replace('Independent', 'Independent|'));
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    const after = view.state.selection;
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(scope(4)?.parent).toBeNull();
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(after)).toBe(true);
+  });
+
+  it('indents the second ordered marker with both genuinely owned paragraphs and reverses', () => {
+    const doc = '1. First item\n2. Second item\n    Indented paragraph\n    Another paragraph';
+    const view = mount(doc.replace('Second', 'Second|'));
+    view.focus();
+    const selection = view.state.selection;
+    const depth = undoDepth(view.state);
+    key(view, 'Tab', 9);
+    const expected = '1. First item\n    1. Second item\n        Indented paragraph\n        Another paragraph';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(show(view)).toBe(expected.replace('Second', 'Second|'));
+    const scope = (n: number) => sourceScopeAt(view.state, view.state.doc.line(n).from);
+    expect(scope(3)?.parent?.range.from).toBe(view.state.doc.line(2).from);
+    expect(scope(4)?.parent?.range.from).toBe(view.state.doc.line(2).from);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    const after = view.state.selection;
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(after)).toBe(true);
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+  });
+
   it('indents only the reported fourth ordered marker, preserving both prose lines and history', () => {
     const doc = '# Heading\nThis is a paragraph below the heading 1.\nxNumber one\n' +
       '1. Buller list created here\n2. Buller list created here\n3. Number 2\n4. Buller list created here\n' +
