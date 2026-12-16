@@ -323,7 +323,9 @@ describe('document block ownership layering', () => {
     expect(code('./sourceBlockPartition.ts')).not.toMatch(/afterTo|afterTargetSource/);
     expect(policy).toContain("rootPrefix?: 'block' | 'outer-pipe'");
     expect(normalization).toContain('blockDefinition(unit.kind)?.rootPrefix');
-    expect(normalization).toContain('planAffectedRootPrefixes(afterMedia, changed.compose(isolated))');
+    expect(normalization).toContain('planAffectedRootPrefixes(afterMedia, changed.compose(media))');
+    expect(normalization).toContain('planRemovedParentPromotion(tr, affectedRootPrefixes) ??');
+    expect(normalization).toContain('preservesIndentedSubtrees(old, checked, planned, roots)');
     expect(normalization).toContain('createMarkdownProofState(state, cleanup)');
     expect(normalization).toContain('changed && options.affectedRootPrefixes');
     expect(normalization.split('EditorState.transactionFilter.of(')).toHaveLength(2);

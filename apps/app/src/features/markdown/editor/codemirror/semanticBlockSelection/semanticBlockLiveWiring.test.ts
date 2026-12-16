@@ -5933,3 +5933,94 @@ describe('terminal source admission for native text drop', () => {
     expect(view.state.doc.toString()).toBe(input);
   });
 });
+
+describe('native text deletion of complete list parents', () => {
+  const source = '1. First\n2. Second\n3. Removed\n    1. Removed child\n        1. Grandchild\n4. Last';
+  it.each([
+    ['delete.cut', false, false], ['delete.selection', true, false],
+    ['delete.backward', false, true], ['delete.forward', true, true],
+  ] as const)('promotes surviving original descendants without adopting the preceding item (%s reverse %s newline %s)', (userEvent, reverse, newline) => {
+    const view = mount(source);
+    const from = view.state.doc.line(3).from;
+    const to = view.state.doc.line(4).to + (newline ? 1 : 0);
+    const selection = EditorSelection.single(reverse ? to : from, reverse ? from : to);
+    view.dispatch({ selection, filter: false });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    view.dispatch({ changes: { from, to }, selection: { anchor: from }, userEvent });
+    const expected = '1. First\n2. Second\n' + (newline ? '' : '\n') + '3. Grandchild\n4. Last';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(from);
+    const items = sourceBlockScopes(view.state)!.filter(scope => scope.range.kind === 'ListItem');
+    expect(items).toHaveLength(4);
+    expect(items.every(item => item.parent === null)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe(from);
+  });
+
+  it('copies just the selected Markdown through the native clipboard path before promotion', () => {
+    const view = mount(source);
+    view.focus();
+    const from = view.state.doc.line(3).from, to = view.state.doc.line(4).to;
+    view.dispatch({ selection: { anchor: from, head: to }, filter: false });
+    const event = new Event('cut', { bubbles: true, cancelable: true });
+    const setData = vi.fn();
+    Object.defineProperty(event, 'clipboardData', { value: { setData, clearData: vi.fn() } });
+    view.contentDOM.dispatchEvent(event);
+    expect(setData).toHaveBeenCalledWith('text/plain', source.slice(from, to));
+    expect(view.state.doc.toString()).toBe('1. First\n2. Second\n\n3. Grandchild\n4. Last');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  it.each([
+    ['1. Parent\n    1. Removed\n        1. Grandchild\n            - Deep\n    2. Existing\n2. Tail', 2, false,
+      '1. Parent\n\n    1. Grandchild\n        - Deep\n    2. Existing\n2. Tail', '    1. Grandchild', '1. Parent'],
+    ['- Before\n- Remove\n    - First\n        - Child\n    - Second\n- After', 2, true,
+      '- Before\n- First\n    - Child\n- Second\n- After', '- First', null],
+    ['- Before\n- Remove\n    Continuation\n- After', 2, false,
+      '- Before\n\nContinuation\n- After', 'Continuation', null],
+    ['- Remove\n    > Quote\n    > More\n- After', 1, true,
+      '> Quote\n> More\n- After', '> Quote', null],
+  ] as const)('preserves the old surviving ancestor and relative subtree source (%s)', (doc, n, newline, expected, promoted, originalParent) => {
+    const view = mount(doc);
+    const line = view.state.doc.line(n);
+    const from = line.from, to = line.to + (newline ? 1 : 0);
+    view.dispatch({ selection: { anchor: from, head: to }, filter: false });
+    view.dispatch({ changes: { from, to }, selection: { anchor: from }, userEvent: 'delete.cut' });
+    expect(view.state.doc.toString()).toBe(expected);
+    const start = expected.indexOf(promoted);
+    const root = sourceBlockScopes(view.state)!.find(scope => scope.range.from === start);
+    expect(root).toBeDefined();
+    expect(root?.parent?.range.from ?? null).toBe(originalParent === null ? null : expected.indexOf(originalParent));
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it.each([
+    ['- Parent\n    - Child\n- After', 0, 5, 'delete.selection', '', 'ent\n    - Child\n- After'],
+    ['- Parent\n    - Child\n- After', 2, 5, 'delete.selection', '', '- ent\n    - Child\n- After'],
+    ['- Parent\n    - Child\n- After', 0, 8, 'input.type', '- New', '- New\n    - Child\n- After'],
+    ['- Parent\n    - Child\n- After', 0, 21, 'delete.cut', '', '- After'],
+    ['- Before\n- Remove\n\t- Kept\n- After', 9, 17, 'delete.cut', '', '- Before\n\n\t- Kept\n- After'],
+    ['~~~\n- Parent\n    - Literal\n~~~', 4, 12, 'delete.selection', '', '~~~\n\n    - Literal\n~~~'],
+  ] as const)('keeps ordinary raw edits and ambiguous/literal source on their existing path (%s)', (doc, from, to, userEvent, insert, expected) => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: from, head: to }, filter: false });
+    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent });
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+});

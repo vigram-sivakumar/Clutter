@@ -1,11 +1,16 @@
 import { ChangeSet, EditorState, Transaction, type Extension } from '@codemirror/state';
 import { ensureSyntaxTree, foldedRanges, syntaxTree } from '@codemirror/language';
 import { createMarkdownProofState } from '../markdownLanguage';
-import { blockDefinition, blockIndexAt, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
+import { blockDefinition, blockIndexAt, sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange, type SourceBlockScope } from './sourceBlockPartition';
 import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
 import { planEmbedBlockBoundaries } from '../embed/embedBlockBoundaries';
 import { externalSync } from '../externalMarkdownSync';
 import { planRequiredStructuralSeparators, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { leadingIndentColumns } from '@shared/markdownIndentation';
+import { mappedIndentLine, preservesIndentedSubtrees } from '../indent/markdownIndentAdmission';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 
 /** Only an actually recognised, affected root may lose redundant
  * horizontal prefix bytes. The static capability is not permission
@@ -162,6 +167,114 @@ export function normalizeStructuralInsertion(state: EditorState, changes: Change
   return { provisional, boundaries, changes: changes.compose(boundaries) };
 }
 
+/** Native selection deletion is still source-local. Only a wholly
+ * removed, previously proven list parent can justify carrying its
+ * surviving roots. A failed promotion delegates to unchanged native
+ * normalization; explicit indentation admission is not a deletion veto.
+ * The result includes the ordinary structural repair, before the shared
+ * final ordered-list pass. */
+function planRemovedParentPromotion(tr: Transaction, affectedRootPrefixes: boolean): ChangeSet | undefined {
+  const old = tr.startState, next = tr.state, range = old.selection.main;
+  if (!(tr.isUserEvent('delete.cut') || tr.isUserEvent('delete.selection') ||
+        tr.isUserEvent('delete.backward') || tr.isUserEvent('delete.forward') ||
+        tr.annotation(Transaction.userEvent) === 'delete') ||
+      old.selection.ranges.length !== 1 || range.empty || !tr.newSelection.main.empty ||
+      tr.newSelection.ranges.length !== 1 || inSemanticBlockMode(old) ||
+      tr.effects.some(effect => effect.is(tableSelectionTransition))) return undefined;
+  const { from, to } = range;
+  // Whole physical lines, not a partially erased marker, title or
+  // selected replacement. A trailing newline is optional.
+  const first = old.doc.lineAt(from), last = old.doc.lineAt(to);
+  if (from !== first.from || (to !== last.from && to !== last.to)) return undefined;
+  let count = 0, exact = false;
+  tr.changes.iterChanges((a, b, _c, _d, inserted) => {
+    count++;
+    exact = a === from && b === to && inserted.length === 0;
+  });
+  if (count !== 1 || !exact) return undefined;
+  // Most complete-line text deletions never touch a parsed list.
+  // Avoid the complete ownership projection on those native paths.
+  const tree = ensureSyntaxTree(old, to, 100);
+  let touchesList = false;
+  tree?.iterate({ from, to, enter(node) { if (node.name === 'ListItem') touchesList = true; } });
+  if (!touchesList || !ensureSyntaxTree(old, old.doc.length, 100)) return undefined;
+  const scopes = sourceBlockScopes(old)?.filter(scope => scope.range.kind !== 'BlankLine');
+  if (!scopes) return undefined;
+  const removed = new Set<SourceBlockScope>();
+  const retained: SourceBlockScope[] = [];
+  for (const scope of scopes) {
+    const line = old.doc.lineAt(scope.range.from);
+    if (line.from >= from && line.to <= to && line.from < to) {
+      // A partially deleted non-list block is not an orphan repair.
+      if (scope.range.kind === 'ListItem') removed.add(scope);
+      else if (scope.range.to > to) return undefined;
+    } else retained.push(scope);
+  }
+  const roots = retained.filter(scope => scope.parent && removed.has(scope.parent));
+  if (!roots.length) return undefined;
+  const destination = (scope: SourceBlockScope) => {
+    let parent = scope.parent;
+    while (parent && removed.has(parent)) parent = parent.parent;
+    return parent;
+  };
+  const edits: { from: number; to: number }[] = [];
+  const expectedLines = new Map<number, string>();
+  for (const root of roots) {
+    if (root.range.from < to || intersectsSemanticFold(old, root.range.from, root.range.to)) return undefined;
+    // Do not infer edits to literal code or table transport. The
+    // selected native deletion remains available in these cases.
+    if (scopes.some(scope => scope.range.from >= root.range.from && scope.range.to <= root.range.to &&
+        ['CodeBlock', 'FencedCode', 'Table'].includes(scope.range.kind))) return undefined;
+    let outer = root.parent!;
+    while (outer.parent && removed.has(outer.parent)) outer = outer.parent;
+    const reduction = leadingIndentColumns(old.doc.lineAt(root.range.from).text) -
+      leadingIndentColumns(old.doc.lineAt(outer.range.from).text);
+    if (reduction <= 0) return undefined;
+    const prefix = ' '.repeat(reduction);
+    for (let n = old.doc.lineAt(root.range.from).number; n <= old.doc.lineAt(root.range.to).number; n++) {
+      const line = old.doc.line(n);
+      if (!line.text.trim()) continue; // preserve intentional blank source
+      const mapped = mappedIndentLine(next, tr.changes, line);
+      // Preserve literal remaining prefix bytes as well as columns.
+      // In particular a mixed/tab prefix may not silently realign.
+      if (mapped.text !== line.text || !line.text.startsWith(prefix) ||
+          leadingIndentColumns(line.text.slice(reduction)) !== leadingIndentColumns(line.text) - reduction)
+        return undefined;
+      edits.push({ from: mapped.from, to: mapped.from + reduction });
+      expectedLines.set(n, line.text.slice(reduction));
+    }
+  }
+  if (!edits.length) return undefined;
+  const promotion = next.changes(edits);
+  const promoted = next.update({ changes: promotion, filter: false }).state;
+  const composed = tr.changes.compose(promotion);
+  const gaps = planStructuralNormalization(promoted, composed, undefined, { affectedRootPrefixes });
+  const repair = promotion.compose(gaps), planned = tr.changes.compose(repair);
+  const checked = createMarkdownProofState(old, planned);
+  if (!checked || !preservesIndentedSubtrees(old, checked, planned, roots)) return undefined;
+  // All surviving independently owned source must keep its kind and
+  // original parent, skipping only the removed ancestor chain. This
+  // also detects accidental adoption of the roots by an earlier item.
+  const actual = sourceBlockScopes(checked)?.filter(scope => scope.range.kind !== 'BlankLine');
+  if (!actual || actual.length !== retained.length) return undefined;
+  const byStart = new Map(actual.map(scope => [scope.range.from, scope]));
+  const mappedStart = (scope: SourceBlockScope) => mappedIndentLine(checked, planned, old.doc.lineAt(scope.range.from)).from;
+  for (const scope of retained) {
+    const member = byStart.get(mappedStart(scope)), parent = destination(scope);
+    if (!member || member.range.kind !== scope.range.kind ||
+        (member.parent?.range.from ?? null) !== (parent ? mappedStart(parent) : null)) return undefined;
+    if ((scope.range.to < from || scope.range.from >= to) &&
+        member.range.to !== mappedIndentLine(checked, planned, old.doc.lineAt(scope.range.to)).to) return undefined;
+  }
+  for (const [n, expected] of expectedLines) {
+    if (mappedIndentLine(checked, planned, old.doc.line(n)).text !== expected) return undefined;
+  }
+  // Do not make an optional promotion reject the native operation
+  // because a newly exposed numbering width cannot be safely applied.
+  if (planStructuralOrderedListNormalization(old, planned, checked) === null) return undefined;
+  return repair;
+}
+
 /** Native typing, text paste, formatting and deletion use the shared plan in one root CM6
  * transaction. Initial state construction stays pure; no filter for external sync, undo/redo or
  * in-progress IME composition. Explicit insertion producers already plan
@@ -189,7 +302,8 @@ export function structuralBlockNormalization(): Extension {
       (tr.isUserEvent('input.type') || tr.isUserEvent('input.complete') || tr.isUserEvent('input.paste') ||
         tr.isUserEvent('delete.backward') || tr.isUserEvent('delete.forward') ||
         tr.annotation(Transaction.userEvent) === 'delete');
-    const changes = planStructuralNormalization(tr.state, tr.changes, spaceExit, { affectedRootPrefixes });
+    const changes = planRemovedParentPromotion(tr, affectedRootPrefixes) ??
+      planStructuralNormalization(tr.state, tr.changes, spaceExit, { affectedRootPrefixes });
     return changes.empty ? tr : [tr, { changes, sequential: true }];
   });
 }
