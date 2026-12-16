@@ -929,7 +929,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   if (destination.task || incoming?.task) {
     if (!preservesTaskMergeMetadata(state, checked, changes, left, right, mergedEnd,
         destination.task, incoming?.task ?? null, destination.task ? destination.contentTo : undefined,
-        removedCompletion)) return null;
+        removedCompletion, contentFrom, edit.from)) return null;
   } else if (deletesProtectedCompletionMetadata(state, changes, checked)) return null;
   if (nested) {
     const nextScopes = sourceBlockScopes(checked);
@@ -991,33 +991,21 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
 /** Use the ingestion grammar's own token and due-date precedence,
  * not an editor-specific task metadata recogniser. The merge's exact
  * source proof already establishes that visible content bytes survive.
- * Only parsed incoming completion occurrences may disappear; retained
- * metadata must keep its exact identity and interpretation. */
+ * Only parsed incoming completion occurrences may disappear. Visible
+ * Date references carry through the join as content; the retained task's
+ * existing due date still wins under the ingestion grammar. */
 function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes: ChangeSet,
   left: SemanticBlockRange, right: SemanticBlockRange, mergedEnd: number,
   destinationTask: string | null, incomingTask: string | null, suffix: number | undefined,
-  removed: ReturnType<typeof taskCompletionRemovalRanges>): boolean {
+  removed: ReturnType<typeof taskCompletionRemovalRanges>, incomingFrom: number, joinFrom: number): boolean {
   const leftLine = old.doc.lineAt(left.from), rightLine = old.doc.lineAt(right.from);
   const mergedLine = next.doc.lineAt(left.from);
   if (leftLine.to !== left.to || rightLine.to !== right.to || mergedLine.to !== mergedEnd) return false;
   const before = scanTaskLineWithDueDateRange(leftLine.text);
   const incoming = scanTaskLineWithDueDateRange(rightLine.text);
   const after = scanTaskLineWithDueDateRange(mergedLine.text);
-  if (incomingTask && incoming?.task.dueDate !== undefined) return false;
   const mapRetained = (pos: number, assoc: -1 | 1) => suffix !== undefined && pos >= suffix
     ? pos + mergedEnd - left.to : changes.mapPos(pos, assoc);
-  if (destinationTask && !!before !== !!after) return false;
-  if (destinationTask && before && after) {
-    const a = before.task, b = after.task;
-    if (a.completed !== b.completed || a.completedAt !== b.completedAt ||
-        a.dueDate !== b.dueDate || a.dueTime !== b.dueTime) return false;
-    // Preserve the selected bare-date occurrence, not merely its value:
-    // two identical dates may carry different source positions.
-    const due = before.dueDateRange, actual = after.dueDateRange;
-    if (!!due !== !!actual || (due && actual &&
-        (changes.mapPos(leftLine.from + due.from, 1) !== mergedLine.from + actual.from ||
-         changes.mapPos(leftLine.from + due.to, -1) !== mergedLine.from + actual.to))) return false;
-  }
 
   // Exact token identities also catch greedy legacy metadata captures
   // that might swallow appended text while a later duplicate overrides
@@ -1036,27 +1024,69 @@ function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes
     actual[i]!.from !== mapRetained(token.from, 1) ||
     actual[i]!.to !== mapRetained(token.to, -1) || actual[i]!.text !== token.text)) return false;
 
-  // Actual concealed occurrences must survive except the consumed
-  // task's own exact dates. Unrelated source tokens still need proof.
-  const completion = (state: EditorState, from: number, to: number) => {
-    const ranges: { from: number; to: number }[] = [];
+  // Read actual inline occurrences once from each revision. Only the
+  // consumed task's concealed completion tokens may disappear. The
+  // incoming visible dates use the exact join text mapping, including
+  // any removed completion ranges, not the collapsed replacement edge.
+  const references = (state: EditorState, from: number, to: number) => {
+    const ranges: { from: number; to: number; name: string }[] = [];
     const tree = ensureSyntaxTree(state, state.doc.length, 100);
     if (!tree) return null;
     tree.iterate({ from, to, enter(node) {
-      if (node.name === 'TaskCompletionMetadata') ranges.push({ from: node.from, to: node.to });
+      if (node.name === 'TaskCompletionMetadata' || node.name === 'Date') {
+        ranges.push({ from: node.from, to: node.to, name: node.name });
+      }
     } });
     return ranges;
   };
-  const oldCompletion = completion(old, left.from, right.to);
-  const newCompletion = completion(next, left.from, mergedEnd);
-  if (!oldCompletion || !newCompletion) return false;
+  const oldReferences = references(old, left.from, right.to);
+  const newReferences = references(next, left.from, mergedEnd);
+  if (!oldReferences || !newReferences) return false;
+  const oldCompletion = oldReferences.filter(token => token.name === 'TaskCompletionMetadata');
+  const newCompletion = newReferences.filter(token => token.name === 'TaskCompletionMetadata');
   const retained = oldCompletion.filter(token => !consumed(token));
   if (retained.length !== newCompletion.length || retained.some((token, i) =>
     newCompletion[i]!.from !== mapRetained(token.from, 1) ||
     newCompletion[i]!.to !== mapRetained(token.to, -1))) return false;
+
+  const incomingDates = oldReferences.filter(token => token.name === 'Date' &&
+    token.from >= incomingFrom && token.to <= right.to);
+  const mapIncoming = (pos: number) => joinFrom + pos - incomingFrom -
+    removed.reduce((length, range) => length + (range.to <= pos ? range.to - range.from : 0), 0);
+  const mappedDates = incomingDates.map(date => ({ from: mapIncoming(date.from), to: mapIncoming(date.to) }));
+  const sameRange = (a: { from: number; to: number }, b: { from: number; to: number }) =>
+    a.from === b.from && a.to === b.to;
+  if (mappedDates.some(date => !newReferences.some(token => token.name === 'Date' && sameRange(token, date)))) return false;
+  // Only a real visible Date reference can supersede the old incoming
+  // due-date refusal. A scanner-only match in literal source does not.
+  const incomingDue = incomingTask ? incoming?.dueDateRange : undefined;
+  if (incomingDue && !incomingDates.some(date => date.from === rightLine.from + incomingDue.from &&
+      date.to === rightLine.from + incomingDue.to)) return false;
+
+  if (destinationTask && !!before !== !!after) return false;
+  if (destinationTask && before && after) {
+    const a = before.task, b = after.task;
+    if (a.completed !== b.completed || a.completedAt !== b.completedAt) return false;
+    const due = before.dueDateRange, actual = after.dueDateRange;
+    if (a.dueDate !== undefined) {
+      // Preserve the retained due-date occurrence, not merely its
+      // value: identical dates may occur at different source positions.
+      if (a.dueDate !== b.dueDate || a.dueTime !== b.dueTime || !!due !== !!actual ||
+          (due && actual && (changes.mapPos(leftLine.from + due.from, 1) !== mergedLine.from + actual.from ||
+            changes.mapPos(leftLine.from + due.to, -1) !== mergedLine.from + actual.to))) return false;
+    } else if (b.dueDate !== undefined && (!actual || !mappedDates.some(date =>
+      date.from === mergedLine.from + actual.from && date.to === mergedLine.from + actual.to))) {
+      // An undated retained task may acquire a real incoming visible
+      // date through the unchanged first-bare-date scanner rule, never
+      // a date manufactured by concatenating unrelated raw text.
+      return false;
+    }
+  }
+
   // Some parsed task markers (ordered, * and +) are not recognised
-  // by the ingestion scanner. Keep its existing conservative guard
-  // for every other @ occurrence, rather than invent due semantics.
+  // by the ingestion scanner. Recognised Date nodes are ordinary
+  // visible content for these too; retain the guard for other @
+  // occurrences rather than inventing new extraction semantics.
   const hasOtherAt = (line: typeof leftLine, ranges: { from: number; to: number }[]) => {
     let cursor = line.from;
     for (const range of ranges.filter(r => r.from >= line.from && r.to <= line.to)) {
@@ -1065,9 +1095,9 @@ function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes
     }
     return line.text.slice(cursor - line.from).includes('@');
   };
-  return !(destinationTask && !before && hasOtherAt(leftLine, oldCompletion)) &&
-    !(incomingTask && !incoming && hasOtherAt(rightLine, oldCompletion)) &&
-    !(destinationTask && !after && hasOtherAt(mergedLine, newCompletion));
+  return !(destinationTask && !before && hasOtherAt(leftLine, oldReferences)) &&
+    !(incomingTask && !incoming && hasOtherAt(rightLine, oldReferences)) &&
+    !(destinationTask && !after && hasOtherAt(mergedLine, newReferences));
 }
 
 /** A line-local insertion completing the third contiguous dash can

@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo, undoDepth } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
+import { scanTaskLineWithDueDateRange } from '@core/vault/ingest/grammar/taskLineScanner';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
@@ -760,12 +761,16 @@ describe('editable quote separation through the real root keymap', () => {
     'First|\nSecond\n===',
     '- Parent\n    - Child|\nSecond',
     'First|\n- Parent\n    - Child',
-    'First|\n- [ ] Task @2026-12-15',
     'First|\n- [ ] Task @due:2026-12-15',
-    'First|\n- [x] Task @2026-12-15 @completed:2026-12-14',
+    '- [ ] First|\n- [x] Second @due:2026-12-15 @completed:2026-12-14',
+    'First|\n- [x] Task `literal @2026-12-15`',
+    'First|\n- [x] @2026-12-15',
+    '- [ ] First|\n- [x] @2026-12-15',
+    '- [ ] First @2026-12-15|\n- [x] Second',
+    '- [ ] First @2026-12-1|\n- [x] 5',
+    'First|\n1. [x] Email a@b.example',
     'First|\n- [x] Task @completed:old',
     'First|\n- [x] Task `@completed:2026-12-14`',
-    '- [ ] First|\nSecond @2026-12-15',
     '- [ ] First|\nSecond @due:2026-12-15',
     '- [x] First @completed:old @completed:new|\nSecond',
     '- [ ] First @due:2026-12-15|\nSecond',
@@ -775,6 +780,62 @@ describe('editable quote separation through the real root keymap', () => {
     del(view);
     expect(show(view)).toBe(before);
     expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([
+    ['First|\n- [ ] Task @2026-12-15', 'First|Task @2026-12-15', del, ['@2026-12-15'], undefined],
+    ['First\n|- [x] Task @2026-12-15 @completed:2026-12-14',
+      'First|Task @2026-12-15', backspace, ['@2026-12-15'], undefined],
+    ['First|\n- [x] Task @2026-12-15 @completed:2026-12-14',
+      'First|Task @2026-12-15', del, ['@2026-12-15'], undefined],
+    ['- [x] Earlier @completed:2026-12-16\n- [x] Another task @completed:2026-12-13\n|- [x] Third one @2026-12-16 @completed:2026-12-14',
+      '- [x] Earlier @completed:2026-12-16\n- [x] Another task|Third one @2026-12-16 @completed:2026-12-13', backspace, ['@2026-12-16'], '2026-12-16'],
+    ['- [x] First| @completed:2026-12-13\n- [x] Second @2026-12-16T09:30 @completed:2026-12-14',
+      '- [x] First|Second @2026-12-16T09:30 @completed:2026-12-13', del, ['@2026-12-16T09:30'], '2026-12-16'],
+    ['- [ ] First|\nSecond @2026-12-15',
+      '- [ ] First|Second @2026-12-15', del, ['@2026-12-15'], '2026-12-15'],
+    ['- [ ] First @2026-12-13 text|\n- [x] Second @2026-12-16 @completed:2026-12-14',
+      '- [ ] First @2026-12-13 text|Second @2026-12-16', del, ['@2026-12-13', '@2026-12-16'], '2026-12-13'],
+    ['- [ ] First @2026-12-15 text\n|- [x] Second @2026-12-15 @completed:2026-12-14',
+      '- [ ] First @2026-12-15 text|Second @2026-12-15', backspace, ['@2026-12-15', '@2026-12-15'], '2026-12-15'],
+    ['- [ ] First|\n- [x] Second @completed:2026-12-14 @2026-12-16 more @completed:2026-12-15',
+      '- [ ] First|Second @2026-12-16 more', del, ['@2026-12-16'], '2026-12-16'],
+    ['- [ ] First @due:2026-12-13 text|\n- [x] Second @2026-12-16 @completed:2026-12-14',
+      '- [ ] First @due:2026-12-13 text|Second @2026-12-16', del, ['@2026-12-16'], '2026-12-13'],
+    ['1. [x] First @completed:2026-12-13\n|2. [x] Second @2026-12-16 @completed:2026-12-14\n3. Third',
+      '1. [x] First|Second @2026-12-16 @completed:2026-12-13\n2. Third', backspace, ['@2026-12-16'], undefined],
+    ['- Parent\n    - [x] First| @completed:2026-12-13\n    - [x] Second @2026-12-16 @completed:2026-12-14\n- Outside',
+      '- Parent\n    - [x] First|Second @2026-12-16 @completed:2026-12-13\n- Outside', del, ['@2026-12-16'], '2026-12-16'],
+    ['First|\n+ [x] Second @2026-12-16 @completed:2026-12-14',
+      'First|Second @2026-12-16', del, ['@2026-12-16'], undefined],
+    ['* [ ] First|\n* [x] Second @2026-12-16 @completed:2026-12-14',
+      '* [ ] First|Second @2026-12-16', del, ['@2026-12-16'], undefined],
+  ] as const)('preserves visible dates in a task join and retains native history: %s', (before, expected, command, dates, due) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    command(view);
+    expect(show(view)).toBe(expected);
+    const parsed = ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    expect(parsed).not.toBeNull();
+    const dateSources: string[] = [];
+    parsed!.iterate({ enter(node) {
+      if (node.name === 'Date') dateSources.push(view.state.sliceDoc(node.from, node.to));
+    } });
+    expect(dateSources).toEqual(dates);
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    const task = scanTaskLineWithDueDateRange(line.text);
+    expect(task?.task.dueDate).toBe(due);
+    if (due && task?.dueDateRange) {
+      // In a due-date tie, the already retained first date still wins.
+      expect(task.dueDateRange.from).toBe(line.text.indexOf('@' + due));
+    }
+    if (dates.some(date => date.includes('T09:30'))) expect(task?.task.dueTime).toBe('09:30');
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(show(view)).toBe(expected);
   });
 
   it.each(['Backspace', 'Delete'] as const)('fills the final empty quoted line with %s and preserves every earlier marker', command => {
