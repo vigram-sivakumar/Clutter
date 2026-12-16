@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { ChangeSet, EditorState } from '@codemirror/state';
-import { sourceBoundaryRoles, requiresTerminalEditableLine, openTerminalFenceFrom, type SemanticBlockRange } from './sourceBlockPartition';
+import { blockIndexAt, sourceBoundaryRoles, requiresTerminalEditableLine, openTerminalFenceFrom, type SemanticBlockRange } from './sourceBlockPartition';
 
 /** The partition is the sole authority for the reserved writing line. */
 export function requiredTerminalEditableLine(state: EditorState): SemanticBlockRange | null {
@@ -41,7 +41,7 @@ export function planTerminalEditableLine(state: EditorState, changes: ChangeSet)
 }
 
 /** Legacy files acquire the missing line when an explicit in-place
- * mutation touches their terminal atomic owner, not on open, passive
+ * mutation touches their terminal writing-line owner, not on open, passive
  * presentation, unrelated text formatting or a no-op. Undefined is
  * outside this migration; null is a refused source repair. */
 export function planTerminalOwnerEdit(state: EditorState, changes: ChangeSet) {
@@ -57,7 +57,7 @@ export function planTerminalOwnerEdit(state: EditorState, changes: ChangeSet) {
 }
 
 /** Decide whether an ordinary edit creates, changes or exposes the
- * terminal atom, rather than merely shifting an untouched legacy EOF.
+ * terminal owner, rather than merely shifting an untouched legacy EOF.
  * Both positions and source bytes must agree to call it untouched.
  * If the old partition is unavailable, only a direct destination touch
  * is evidence; never normalize an unrelated legacy note on a guess. */
@@ -80,4 +80,27 @@ export function affectsTerminalOwner(old: EditorState, next: EditorState, change
     if (from <= terminal.to && to >= terminal.from) touches = true;
   });
   return touches;
+}
+
+/** A native selection deleting the suffix *after* an unchanged whole
+ * writing-line owner is root deletion, not editing that owner's source.
+ * Its exact original occurrence and final owner prove that distinction. */
+export function deletesSuffixAfterTerminalOwner(old: EditorState, next: EditorState, changes: ChangeSet): boolean {
+  const { main, ranges } = old.selection;
+  if (ranges.length !== 1 || main.empty || main.to !== old.doc.length) return false;
+  let count = 0, suffix = false;
+  changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    count++;
+    suffix = from === main.from && to === main.to && inserted.length === 0;
+  });
+  if (count !== 1 || !suffix || !ensureSyntaxTree(old, old.doc.length, 100) ||
+      !ensureSyntaxTree(next, next.doc.length, 100)) return false;
+  const before = sourceBoundaryRoles(old), after = sourceBoundaryRoles(next);
+  if (!before || !after) return false;
+  const original = before.raw[blockIndexAt(before.raw, main.from)];
+  const last = after.raw[after.raw.length - 1];
+  return !!original && !!last && requiresTerminalEditableLine(last.kind) &&
+    original.kind === last.kind && original.from === last.from &&
+    original.to === main.from && last.to === next.doc.length &&
+    old.sliceDoc(original.from, original.to) === next.sliceDoc(last.from, last.to);
 }

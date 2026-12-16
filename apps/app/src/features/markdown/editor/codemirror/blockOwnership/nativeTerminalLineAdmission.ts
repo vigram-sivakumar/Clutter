@@ -1,9 +1,9 @@
 import { syntaxTree } from '@codemirror/language';
-import { EditorState, Transaction } from '@codemirror/state';
+import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableSelectionTransition } from '../table-engine/tableSelectionIntent';
-import { affectsTerminalOwner, planTerminalEditableLine } from './terminalEditableLine';
+import { affectsTerminalOwner, deletesSuffixAfterTerminalOwner, planTerminalEditableLine } from './terminalEditableLine';
 import { isParsedRootBlockKind, requiresTerminalEditableLine } from './sourceBlockPartition';
 
 /** Native text edits and external text drop. Explicit paste, semantic, widget and table
@@ -25,7 +25,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   const lastLine = tr.newDoc.line(tr.newDoc.lines);
   if (!lastLine.text.trim()) return tr;
   // Ordinary typing away from EOF must not synchronously parse an entire
-  // note merely because a legacy terminal atom exists. Include the
+  // note merely because a legacy terminal owner exists. Include the
   // preceding line, whose syntax may change standalone ownership.
   const nearEnd = tr.newDoc.line(Math.max(1, lastLine.number - 1)).from;
   const oldTail = syntaxTree(old).topNode.lastChild;
@@ -51,9 +51,12 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   if (!terminal) return [];
   if (!terminal.addedTrailingLine) return tr;
   if (terminal.preview.doc.eq(old.doc)) return [];
-  // Keep the producer's caret at the original coordinate: typing an
-  // embed/fence can deliberately retain raw editing intent. Appending
-  // at EOF does not move any existing occurrence or effect address.
+  // Preserve the raw source caret for typing and in-place edits.
+  // A proved selection deleting the entire suffix below an unchanged
+  // owner instead lands on the real writing line already planned.
+  const selection = tr.isUserEvent('delete') && tr.newSelection.ranges.length === 1 &&
+    tr.newSelection.main.empty && deletesSuffixAfterTerminalOwner(old, tr.state, tr.changes)
+    ? EditorSelection.cursor(terminal.preview.doc.length) : tr.newSelection;
   return [tr, { changes: { from: tr.newDoc.length, insert: '\n' },
-    selection: tr.newSelection, sequential: true }];
+    selection, sequential: true }];
 });

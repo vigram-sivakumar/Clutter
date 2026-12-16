@@ -2800,7 +2800,7 @@ describe('normal caret navigation across rendered blocks', () => {
 
   it('retains ordinary source editing inside an engaged divider and does not treat Setext as a divider', () => {
     const divider = mount('# Before\n\n***\n# After');
-    const pos = divider.state.doc.line(2).from + 1;
+    const pos = divider.state.doc.line(3).from + 1;
     divider.dispatch({ selection: { anchor: pos } });
     expect(press(divider, 'ArrowRight')).toBe(false);
     expect(divider.state.selection.main.head).toBe(pos);
@@ -3919,7 +3919,7 @@ describe('clipboard structural quote boundaries', () => {
       view.dispatch({ changes: { from: at, to: at + 4, insert },
         selection: { anchor: at + insert.length }, userEvent: 'input.paste' });
       const divider = insert === '***' || insert === '~---~';
-      const expected = '> Quote' + (divider ? '\n\n' : '\n') + insert;
+      const expected = '> Quote' + (divider ? '\n\n' : '\n') + insert + (divider ? '\n' : '');
       expect(view.state.doc.toString()).toBe(expected);
       expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(divider ? 1 : 0);
       expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([insert]);
@@ -3928,7 +3928,7 @@ describe('clipboard structural quote boundaries', () => {
       expect(redo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(expected);
       view.dispatch({ ...view.state.replaceSelection('Text'), userEvent: 'input.paste' });
-      expect(view.state.doc.toString()).toBe(source);
+      expect(view.state.doc.toString()).toBe(source + (divider ? '\n' : ''));
       expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
       expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
       expect(undo(view)).toBe(true);
@@ -4848,7 +4848,9 @@ describe('final lifecycle ownership audit', () => {
 });
 
 describe('editable root landing after semantic deletion', () => {
+  const dividers = ['---', '***', '___', '- - -', '~---~', '=---=', '.---.', '---Label---'];
   const sources = [
+    ...dividers,
     '![[Missing]]',
     '![[image.png]]',
     '![[file.pdf]]',
@@ -4859,7 +4861,8 @@ describe('editable root landing after semantic deletion', () => {
   ];
   it.each(sources)('preserves %s with a real editable trailing line and one history event', block => {
     const table = block.startsWith('|');
-    const doc = 'Before' + (table ? '\n\n' : '\n') + block + (table ? '\n\n' : '\n') + 'After';
+    const doc = 'Before' + (table || dividers.includes(block) ? '\n\n' : '\n') + block +
+      (table ? '\n\n' : '\n') + 'After';
     const view = mount(doc);
     const units = sourceBoundaryRoles(view.state)!.selectable;
     const members = units.filter(unit => unit.from !== doc.indexOf(block));
@@ -4897,6 +4900,27 @@ describe('editable root landing after semantic deletion', () => {
     }
   });
 
+  it.each(dividers)('lands on the terminal writing line when only content below %s is selected', divider => {
+    const prefix = 'Before\n\n' + divider;
+    const doc = prefix + '\nAfter\nLast';
+    const view = mount(doc);
+    const units = sourceBoundaryRoles(view.state)!.selectable;
+    const suffix = units.filter(unit => unit.from > prefix.length);
+    expect(applySemanticSelection(view, selectionForBlocks(view.state, suffix, suffix[suffix.length - 1]!))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(prefix + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(sourceBoundaryRoles(view.state)?.terminal?.from).toBe(view.state.doc.length);
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(prefix + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+
   it.each(['Backspace', 'Delete', 'cut'])('uses the same safe landing for %s', action => {
     const block = '![[Missing]]';
     const doc = 'Before\n' + block + '\nAfter';
@@ -4932,11 +4956,12 @@ describe('editable root landing after semantic deletion', () => {
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
   });
 
-  it('reuses an existing EOF blank without accumulating another', () => {
-    const view = mount('Before\n![[Missing]]\n');
+  it.each(['![[Missing]]', '---', '~---~'])('reuses an existing EOF blank without accumulating another (%s)', atom => {
+    const gap = atom === '![[Missing]]' ? '\n' : '\n\n';
+    const view = mount('Before' + gap + atom + '\n');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
     expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
-    expect(view.state.doc.toString()).toBe('![[Missing]]\n');
+    expect(view.state.doc.toString()).toBe(atom + '\n');
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
   });
 
@@ -5090,6 +5115,7 @@ describe('terminal line in root paste and table creation', () => {
   const atoms = [
     '![[Missing]]', '![[file.pdf]]', '![alt](https://example.test/a.png)',
     '```js\ncode\n```', '| A | B |\n| --- | --- |\n| x | y |',
+    '---', '***', '___', '- - -', '~---~', '=---=', '.---.', '---Label---',
   ];
   it.each(atoms)('native paste adds an unselected editable line after %s', atom => {
     const view = mount('');
@@ -5123,7 +5149,7 @@ describe('terminal line in root paste and table creation', () => {
   });
 
   it('reuses an existing pasted trailing line and does not close an unfinished fence', () => {
-    for (const source of ['![[Missing]]\n', '![[Missing]]\n\n', '```js\ncode']) {
+    for (const source of ['![[Missing]]\n', '![[Missing]]\n\n', '---\n', '~---~\n\n', '```js\ncode']) {
       const view = mount('');
       view.dispatch({ changes: { from: 0, insert: source },
         selection: { anchor: source.length }, userEvent: 'input.paste' });
@@ -5146,19 +5172,28 @@ describe('terminal line in root paste and table creation', () => {
 });
 
 describe('native and direct removal terminal line admission', () => {
-  it.each(['delete.cut', 'delete.selection'])('repairs a native suffix deletion in the same transaction (%s)', userEvent => {
-    const atom = '![[Missing]]', source = atom + '\nAfter';
-    const view = mount(source);
-    const from = atom.length;
-    view.dispatch({ selection: { anchor: from, head: source.length }, filter: false });
-    view.dispatch({ changes: { from, to: source.length }, selection: { anchor: from }, userEvent });
-    expect(view.state.doc.toString()).toBe(atom + '\n');
-    expect(undoDepth(view.state)).toBe(1);
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(source);
+  it.each(['![[Missing]]', '![alt](https://example.test/a.png)', '| A | B |\n| --- | --- |\n| x | y |',
+    '---', '***', '___', '- - -', '~---~', '=---=', '.---.', '---Label---'])
+    ('repairs a native suffix deletion after %s in the same transaction', atom => {
+    for (const userEvent of ['delete.cut', 'delete.selection']) {
+      const source = atom + (atom.startsWith('|') ? '\n\n' : '\n') + 'After';
+      const view = mount(source);
+      const from = atom.length;
+      view.dispatch({ selection: { anchor: from, head: source.length }, filter: false });
+      view.dispatch({ changes: { from, to: source.length }, selection: { anchor: from }, userEvent });
+      expect(view.state.doc.toString()).toBe(atom + '\n');
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+      expect(sourceBoundaryRoles(view.state)?.terminal?.from).toBe(view.state.doc.length);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(redo(view)).toBe(true);
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    }
   });
 
   it.each([
+    ['---', '-'],
     ['![[Missing]', ']'],
     ['![alt](https://example.test/a.png', ')'],
     ['```js\ncode\n``', '`'],
@@ -5177,8 +5212,18 @@ describe('native and direct removal terminal line admission', () => {
     expect(view.state.doc.toString()).toBe(before + typed + '\n');
   });
 
-  it('refuses a native deletion of just the required terminal newline', () => {
-    const atom = '![[Missing]]';
+  it('retains source caret when native suffix removal also edits the divider itself', () => {
+    const before = '----\nAfter';
+    const view = mount(before);
+    view.dispatch({ selection: { anchor: 3, head: before.length }, filter: false });
+    view.dispatch({ changes: { from: 3, to: before.length },
+      selection: { anchor: 3 }, userEvent: 'delete.selection' });
+    expect(view.state.doc.toString()).toBe('---\n');
+    expect(view.state.selection.main.head).toBe(3);
+    expect(sourceBoundaryRoles(view.state)?.terminal?.from).toBe(4);
+  });
+
+  it.each(['![[Missing]]', '---', '~---~'])('refuses native deletion of the required terminal newline after %s', atom => {
     const view = mount(atom + '\n');
     view.dispatch({ changes: { from: atom.length, to: atom.length + 1 },
       selection: { anchor: atom.length }, userEvent: 'delete.backward' });

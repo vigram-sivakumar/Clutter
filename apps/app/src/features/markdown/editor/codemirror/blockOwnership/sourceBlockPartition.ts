@@ -286,7 +286,7 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
   if (cached) return cached;
   const structural = classifyStructuralGaps(state, raw);
   // Reserve exactly the final blank of a trailing blank run after a
-  // completed atomic block. Earlier blanks remain ordinary content.
+  // completed writing-line owner. Earlier blanks remain ordinary content.
   // Derive from source every time the canonical partition changes:
   // typing/pasting text into the final line naturally releases the role.
   const last = raw[raw.length - 1];

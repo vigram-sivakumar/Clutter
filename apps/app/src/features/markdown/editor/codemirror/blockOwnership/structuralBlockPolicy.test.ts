@@ -11,7 +11,7 @@ describe('static block capabilities', () => {
   const textMerge = ['Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'ListItem'];
   const atoms = ['Embed', 'Image', 'Table', 'FencedCode'];
   const replacements = ['Embed', 'Image', 'Table'];
-  const terminal = ['Embed', 'Image', 'Table', 'FencedCode'];
+  const terminal = ['Embed', 'Image', 'Table', 'FencedCode', ...DIVIDER_NODE_NAMES];
   const separated = ['Table', 'Blockquote', 'CodeBlock', ...DIVIDER_NODE_NAMES];
 
   it('preserves every existing canonical kind and independent capability', () => {

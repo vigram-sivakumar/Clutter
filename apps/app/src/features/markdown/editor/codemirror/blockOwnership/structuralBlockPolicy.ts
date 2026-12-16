@@ -53,7 +53,8 @@ export const BLOCK_DEFINITIONS = {
   ...ordinaryRoots(['HTMLBlock', 'LinkReference'] as const, root),
   Paragraph: { ...lineRoot, textMerge: true, indentDestination: true },
   ...ordinaryRoots(HEADING_NODE_NAMES, { ...flushRoot, textMerge: true, indentDestination: true } as const),
-  ...ordinaryRoots(DIVIDER_NODE_NAMES, { ...flushRoot, separator: { before: true, after: false } } as const),
+  ...ordinaryRoots(DIVIDER_NODE_NAMES, { ...flushRoot, terminalWritingLine: true,
+    separator: { before: true, after: false } } as const),
   ListItem: { ...lineRoot, textMerge: true, indentDestination: true },
   Blockquote: { ...lineRoot, separator: { before: false,
     // Dividers all require one leading gap. The ordinary trailing quote

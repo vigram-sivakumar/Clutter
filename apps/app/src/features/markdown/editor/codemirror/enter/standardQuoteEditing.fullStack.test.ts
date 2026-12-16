@@ -964,12 +964,12 @@ describe('divider creation through the real editor', () => {
     const view = mount('Before\n|');
     view.focus();
     type(view, '---');
-    expect(show(view)).toBe('Before\n\n---|');
+    expect(show(view)).toBe('Before\n\n---|\n');
     expect(blocks(view)).toEqual(['Paragraph', 'HorizontalRule']);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(undo(view)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe('Before\n\n---|');
+    expect(show(view)).toBe('Before\n\n---|\n');
   });
 
   it.each(['***', '___', '~---~', '=---=', '.---.', '---Label---'])
@@ -979,12 +979,12 @@ describe('divider creation through the real editor', () => {
       const at = view.state.selection.main.head;
       view.dispatch({ changes: { from: at, insert: divider },
         selection: EditorSelection.cursor(at + divider.length), userEvent: 'input.type' });
-      expect(show(view)).toBe('Before\n\n\n' + divider + '|');
+      expect(show(view)).toBe('Before\n\n\n' + divider + '|\n');
       expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
       expect(undo(view)).toBe(true);
       expect(show(view)).toBe('Before\n\n|');
       expect(redo(view)).toBe(true);
-      expect(show(view)).toBe('Before\n\n\n' + divider + '|');
+      expect(show(view)).toBe('Before\n\n\n' + divider + '|\n');
     });
 
   it('retains an imported Setext heading and literal code content', () => {
@@ -1020,21 +1020,21 @@ describe('uniform divider gap after a quote through the real editor', () => {
     const at = before.main.head;
     view.dispatch({ changes: { from: at, insert: divider },
       selection: EditorSelection.cursor(at + divider.length), userEvent: 'input.type' });
-    expect(show(view)).toBe('> Quote\n\n' + divider + '|');
+    expect(show(view)).toBe('> Quote\n\n' + divider + '|\n');
     expect(blocks(view)).toEqual(['Blockquote', kind]);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe('> Quote\n|');
     expect(view.state.selection.eq(before)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe('> Quote\n\n' + divider + '|');
+    expect(show(view)).toBe('> Quote\n\n' + divider + '|\n');
   });
 
   it.each(['~---~', '=---=', '.---.'])('retains a provisional prose gap when incremental typing completes %s', divider => {
     const view = mount('> Quote\n|');
     view.focus();
     type(view, divider);
-    expect(show(view)).toBe('> Quote\n\n' + divider + '|');
+    expect(show(view)).toBe('> Quote\n\n' + divider + '|\n');
     expect(quoteLineCount(view)).toBe(1);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
   });

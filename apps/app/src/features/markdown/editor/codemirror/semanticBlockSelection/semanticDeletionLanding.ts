@@ -1,23 +1,27 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type ChangeSet, type EditorState } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
+import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { blockIndexAt, isAtomicSourceBlockKind, openTerminalFenceFrom, sourceBoundaryRoles, sourceScopeAt } from '../blockOwnership/sourceBlockPartition';
 import { safeTextPosition } from './semanticBlockMode';
 import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 /** Post-deletion entry is root text, not a deliberate nested/code entry.
- * Unlike general caret dismissal, even revealed atomic source is excluded. */
-export function isSafeDeletionCaret(state: EditorState, position: number): boolean {
+ * Unlike general caret dismissal, even revealed atomic source is excluded.
+ * Only the existing explicit boundary-blank edit can retain an engaged
+ * divider's native source position. Ordinary deletion landing cannot. */
+export function isSafeDeletionCaret(state: EditorState, position: number,
+  retainDividerSource = false): boolean {
   if (!ensureSyntaxTree(state, state.doc.length, 100)) return false;
   const roles = sourceBoundaryRoles(state);
   if (!roles || !safeTextPosition(state, position)) return false;
   if (!state.doc.length) return position === 0;
   const openFence = openTerminalFenceFrom(state);
   if (openFence !== null && position >= openFence) return false;
-  const unit = roles.raw[blockIndexAt(roles.raw, position)];
-  if (!unit || isAtomicSourceBlockKind(unit.kind) || roles.structural.has(unit)) return false;
-  const scope = unit.kind === 'ListItem' ? sourceScopeAt(state, position) : null;
-  return !scope || !isAtomicSourceBlockKind(scope.range.kind);
+  const root = roles.raw[blockIndexAt(roles.raw, position)];
+  if (!root || roles.structural.has(root)) return false;
+  const unit = root.kind === 'ListItem' ? sourceScopeAt(state, position)?.range ?? root : root;
+  return !isAtomicSourceBlockKind(unit.kind) && (retainDividerSource || !isDividerNode(unit.kind));
 }
 
 /** Plan source and caret together, before the command's ordinary filtered

@@ -54,7 +54,7 @@ describe('document block ownership layering', () => {
       '../highlight/separatorScope.ts', '../embed/embedBlockBoundaries.ts']) {
       expect(code(path)).toContain('isListContainerNode(');
     }
-    expect(code('./structuralBlockPolicy.ts')).toContain('...ordinaryRoots(DIVIDER_NODE_NAMES, { ...flushRoot, separator: { before: true, after: false } }');
+    expect(code('./structuralBlockPolicy.ts')).toContain('...ordinaryRoots(DIVIDER_NODE_NAMES, { ...flushRoot, terminalWritingLine: true,');
     expect(code('./structuralBlockPolicy.ts')).not.toContain('beforeSource');
     expect(code('./structuralBlockPolicy.ts')).not.toContain('isContiguousDashRule');
     expect(code('../highlight/separatorScope.ts')).toContain('isDividerNode(node.name)');
@@ -244,6 +244,8 @@ describe('document block ownership layering', () => {
     expect(code('./sourceBlockPartition.ts')).toContain('blankRunStart(raw, raw.length)');
     const deletion = code('../semanticBlockSelection/semanticDeletionLanding.ts');
     expect(deletion).toContain('isAtomicSourceBlockKind(unit.kind)');
+    expect(deletion).toContain('retainDividerSource || !isDividerNode(unit.kind)');
+    expect(code('./nativeTerminalLineAdmission.ts')).toContain('deletesSuffixAfterTerminalOwner(old, tr.state, tr.changes)');
     expect(deletion).not.toContain('requiresTerminalEditableLine');
   });
 

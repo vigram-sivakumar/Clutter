@@ -17,6 +17,7 @@ import { listItemLiteralNumber } from '../list/orderedListRenumbering';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
+import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
@@ -116,6 +117,9 @@ export function planBoundaryBlankRemoval(
   const roles = sourceBoundaryRoles(state);
   const original = roles?.raw;
   const selectTarget = isAtomicSourceBlockKind(block.kind) || isRenderedDivider(state, block.kind, block.from);
+  // Retain the source caret only when this existing blank-removal
+  // command is editing an already engaged divider, not selecting it.
+  const retainDividerSource = !selectTarget && isDividerNode(block.kind);
   // Removing the last editable blank between compatible quote siblings
   // also releases their now-obsolete reserved separator. Reuse the
   // boundary merge proof rather than rebuilding two independent blocks.
@@ -165,7 +169,7 @@ export function planBoundaryBlankRemoval(
         !tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state) !== selectTarget ||
         validImageUiRelocations(tr).length !== plan.relocations.length ||
         !matchesNativeFolds(tr.state, plan.expectedFolds)) return null;
-    if (!selectTarget) return isSafeDeletionCaret(tr.state, selection.main.head) ? tr : null;
+    if (!selectTarget) return isSafeDeletionCaret(tr.state, selection.main.head, retainDividerSource) ? tr : null;
     const actual = selectedSemanticBlocks(tr.state);
     const finalScope = sourceScopeAt(tr.state, placement.from);
     // The bounded sequence already proved the ancestor and sibling
@@ -238,7 +242,7 @@ export function planBoundaryBlankRemoval(
   const next = structural ? sourceBoundaryRoles(tr.state)?.editable : semanticBlocks(tr.state);
   if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   if (!next || !matchesBlockSequence(state, expected, tr.state, next)) return null;
-  if (!selectTarget) return isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr : null;
+  if (!selectTarget) return isSafeDeletionCaret(tr.state, tr.newSelection.main.head, retainDividerSource) ? tr : null;
   const actual = selectedSemanticBlocks(tr.state);
   return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
 }
