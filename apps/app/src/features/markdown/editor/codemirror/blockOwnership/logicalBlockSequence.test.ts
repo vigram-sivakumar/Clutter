@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { sourceBlockScopes, sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
-import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { planBoundedLogicalSequences, planLogicalBlockSequence, provesBoundedLogicalSequences, provesNestedLogicalSequence } from './logicalBlockSequence';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
@@ -299,7 +299,7 @@ describe('exact ordered-list normalization of bounded nested sequences', () => {
     const provisional = parsed(changes.apply(state.doc).toString());
     expect(provesNestedLogicalSequence(state, provisional, siblings, plan)).toBe(true);
     expect(provisional.doc.toString()).toBe('- Parent\n    1. One\n    2. Two\n    1. Four\n- Outside');
-    const digits = planSequenceOrderedListNormalization(state, changes, provisional, siblings, plan.placements)!;
+    const digits = planStructuralOrderedListNormalization(state, changes, provisional)!;
     expect(digits).toHaveLength(1);
     const numbered = parsed(provisional.changes(digits).apply(provisional.doc).toString());
     expect(numbered.doc.toString()).toBe('- Parent\n    1. One\n    2. Two\n    3. Four\n- Outside');
@@ -335,28 +335,28 @@ describe('same-list structural occurrence numbering', () => {
     expect(plan).not.toBeNull();
     const changes = state.changes(plan.change!);
     const provisional = parsed(changes.apply(state.doc).toString());
-    const digits = planSequenceOrderedListNormalization(state, changes, provisional, siblings, plan.placements);
+    const digits = planStructuralOrderedListNormalization(state, changes, provisional);
     expect(digits).not.toBeNull();
     const numbered = parsed(provisional.changes(digits!).apply(provisional.doc).toString());
     expect(numbered.doc.toString()).toBe(expected);
     expect(provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')).toBe(true);
   }
 
-  it('reorders by occurrence while retaining the list start', () => {
-    check(source, [1, 0, 2], '- Parent\n\n    5. Orange\n    6. Apple\n    7. Banana\n- Outside');
+  it('reorders by occurrence using final ordinals', () => {
+    check(source, [1, 0, 2], '- Parent\n\n    1. Orange\n    2. Apple\n    3. Banana\n- Outside');
   });
 
   it('duplicates an exact occurrence and shifts its subsequent sequential siblings', () => {
-    check(source, [0, 1, 1, 2], '- Parent\n\n    5. Apple\n    6. Orange\n    7. Orange\n    8. Banana\n- Outside');
+    check(source, [0, 1, 1, 2], '- Parent\n\n    1. Apple\n    2. Orange\n    3. Orange\n    4. Banana\n- Outside');
   });
 
   it('closes a deleted occurrence without renumbering unrelated lists', () => {
-    check(source, [0, 2], '- Parent\n\n    5. Apple\n    6. Banana\n- Outside');
+    check(source, [0, 2], '- Parent\n\n    1. Apple\n    2. Banana\n- Outside');
   });
 
-  it('does not convert deliberately irregular numbers into a sequential list', () => {
+  it('normalizes deliberately irregular markers by final occurrence', () => {
     check(source.replace('6. Orange', '12. Orange'), [1, 0, 2],
-      '- Parent\n\n    12. Orange\n    5. Apple\n    7. Banana\n- Outside');
+      '- Parent\n\n    1. Orange\n    2. Apple\n    3. Banana\n- Outside');
   });
 });
 
@@ -408,9 +408,9 @@ describe('composed bounded hierarchy admission', () => {
     const result = planBoundedLogicalSequences(state, sequences)!;
     expect(result).not.toBeNull();
     const next = parsed(result.changes.apply(state.doc).toString());
-    expect(next.doc.toString()).toBe('- A\n\n    5. First\n    6. First\n    7. Last\n- B\n\n    8. First\n    9. First\n    10. Last\n- Outside');
+    expect(next.doc.toString()).toBe('- A\n\n    1. First\n    2. First\n    3. Last\n- B\n\n    1. First\n    2. First\n    3. Last\n- Outside');
     expect(result.placements.map(place => next.sliceDoc(place.from, place.to))).toEqual([
-      '    5. First', '    6. First', '    7. Last', '    8. First', '    9. First', '    10. Last',
+      '    1. First', '    2. First', '    3. Last', '    1. First', '    2. First', '    3. Last',
     ]);
     expect(provesBoundedLogicalSequences(state, next, sequences, 'numbered')).toBe(true);
   });

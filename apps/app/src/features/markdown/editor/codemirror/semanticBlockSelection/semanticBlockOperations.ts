@@ -11,7 +11,7 @@ import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedS
 import { allowsTextBoundaryMerge, blockIndexAt, blankRunStart, blankRunEnd, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, sourceUnitsAdjacent, structuralSeparatorSide, nestedStructuralSeparators } from '../blockOwnership/sourceBlockPartition';
 import { pasteInsertedRanges } from './semanticPasteSelection';
 import { matchesBlockIdentity, matchesBlockSequence, planBoundedLogicalSequences, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
-import { boundedSequenceNumberingAnnotations, rootSequenceNumberingAnnotations, planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { boundedSequenceNumberingAnnotations, planStructuralOrderedListNormalization, structuralNumberingSource } from '../list/orderedListStructuralNormalization';
 import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
 import { listItemLiteralNumber } from '../list/orderedListRenumbering';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
@@ -44,10 +44,11 @@ export function preservesUnselectedBlocks(tr: Transaction, projection: Selection
   if (!next) return false;
   const removed = new Set(selected.map(block => block.from));
   const byStart = new Map(next.map(unit => [unit.from, unit]));
+  const { mapOld } = structuralNumberingSource(tr);
   return previous.every(block => {
     if (removed.has(block.from)) return true;
-    const from = tr.changes.mapPos(block.from, 1);
-    const to = tr.changes.mapPos(block.to, block.from === block.to ? 1 : -1);
+    const from = mapOld(block.from, 1, -1);
+    const to = mapOld(block.to, block.from === block.to ? 1 : -1);
     const candidate = byStart.get(from);
     return !!candidate && candidate.to === to && matchesBlockIdentity(tr.startState, block, tr.state, candidate);
   });
@@ -57,9 +58,8 @@ export function preservesUnselectedBlocks(tr: Transaction, projection: Selection
  * own source and mapped identity, while allowing replacement of the
  * selected descendants. Untouched children retain their exact scope
  * and parent; no byte edits outside selected source except physical
- * separator newlines. This deliberately refuses an unproved numeric
- * rewrite of an unselected ancestor until exact numbering provenance
- * is supplied by the composed destination planner.
+ * separator newlines and exact proved numbering edits. Retain the
+ * stronger unchanged own-line proof for unselected ancestors.
  */
 function preservesUnselectedHierarchy(tr: Transaction, selected: readonly SemanticBlockRange[]): boolean {
   if (!pasteInsertedRanges(tr, true)) return false;
@@ -75,18 +75,20 @@ function preservesUnselectedHierarchy(tr: Transaction, selected: readonly Semant
   }
   if (selected.some(unit => !removed.has(unit.from))) return false;
   const byStart = new Map(after.map(scope => [scope.range.from, scope]));
-  const start = (unit: SemanticBlockRange) => tr.changes.mapPos(unit.from, ancestors.has(unit.from) ? -1 : 1);
+  const { source, mapOld, mapNew } = structuralNumberingSource(tr);
+  const primaryDoc = source.apply(tr.startState.doc);
+  const start = (unit: SemanticBlockRange) => mapOld(unit.from, ancestors.has(unit.from) ? -1 : 1, -1);
   // The earlier-run planner removes its following newline. Prove the
   // actual deletion (not merely a mapped coincidentally shorter owner)
   // before accounting for the affected ancestor's preceding boundary.
   const earlier = tr.startState.selection.ranges.slice(0, -1);
   const shortened = new Map<number, number>();
-  tr.changes.iterChanges((fromA, toA, fromB, toB) => {
+  source.iterChanges((fromA, toA, fromB, toB) => {
     if (fromB !== toB || !earlier.some(range => range.from === fromA && range.to + 1 === toA) ||
         tr.startState.sliceDoc(toA - 1, toA) !== '\n') return;
     for (const scope of before) {
       if (ancestors.has(scope.range.from) && scope.range.to + 1 === toA &&
-          scope.range.from < fromA) shortened.set(scope.range.from, fromB - 1);
+          scope.range.from < fromA) shortened.set(scope.range.from, mapNew(fromB - 1, 1));
     }
   });
   return before.every(scope => {
@@ -95,14 +97,20 @@ function preservesUnselectedHierarchy(tr: Transaction, selected: readonly Semant
     const ancestor = ancestors.has(unit.from);
     const candidate = byStart.get(start(unit));
     const end = shortened.get(unit.from) ??
-      tr.changes.mapPos(unit.to, ancestor || unit.from === unit.to ? 1 : -1);
+      mapOld(unit.to, ancestor || unit.from === unit.to ? 1 : -1);
     if (!candidate || candidate.range.kind !== unit.kind || candidate.range.to !== end ||
         (candidate.parent?.range.from ?? null) !== (scope.parent ? start(scope.parent.range) : null)) return false;
     if (!ancestor) return matchesBlockIdentity(tr.startState, unit, tr.state, candidate.range);
     const oldLine = tr.startState.doc.lineAt(unit.from);
     const newLine = tr.state.doc.lineAt(candidate.range.from);
-    return oldLine.text === newLine.text &&
-      tr.changes.mapPos(oldLine.to, -1) === newLine.to;
+    // The retained ancestor's own source must be exact in the primary
+    // edit. Only the numbering owner's certified marker digits may
+    // subsequently differ in the final source.
+    const primaryFrom = source.mapPos(oldLine.from, -1);
+    const primaryTo = source.mapPos(oldLine.to, -1);
+    return primaryDoc.sliceString(primaryFrom, primaryTo) === oldLine.text &&
+      mapOld(oldLine.from, -1, -1) === newLine.from &&
+      mapOld(oldLine.to, -1) === newLine.to;
   });
 }
 
@@ -296,7 +304,7 @@ function commitBoundaryMerge(state: EditorState, left: SemanticBlockRange, right
  * width changes, nested gaps and protected multiline syntax. */
 function planConsumedItemNumbering(state: EditorState, provisional: EditorState,
   changes: ReturnType<EditorState['changes']>, removed: SemanticBlockRange) {
-  const edits = planSequenceOrderedListNormalization(state, changes, provisional, [removed], []);
+  const edits = planStructuralOrderedListNormalization(state, changes, provisional);
   if (!edits) return null;
   const numbering = provisional.changes(edits);
   if (numbering.empty) return { changes, numbering };
@@ -837,8 +845,7 @@ export function planRootSequenceOperation(state: EditorState, operation: Semanti
     changes: finalChanges, selection,
     effects: [setSemanticBlockMode.of(selecting), ...foldEffects,
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
-    annotations: [isolateHistory.of('full'),
-      ...rootSequenceNumberingAnnotations(state, roles.editable, expected, 'editable')],
+    annotations: isolateHistory.of('full'),
     userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
     scrollIntoView: true,
   });
@@ -998,7 +1005,7 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
     changes: finalChanges, selection,
     // Keep the newly created copies selected, including disjoint runs.
     effects: setSemanticBlockMode.of(operation === 'duplicate'),
-    annotations: [isolateHistory.of('full'), ...rootSequenceNumberingAnnotations(state, original, expected, 'raw')],
+    annotations: isolateHistory.of('full'),
     userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
     scrollIntoView: true,
   });

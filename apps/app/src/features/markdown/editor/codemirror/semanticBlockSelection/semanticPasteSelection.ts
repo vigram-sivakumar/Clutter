@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorSelection, Transaction } from '@codemirror/state';
 import { inSemanticBlockMode } from './semanticBlockMode';
+import { structuralNumberingSource } from '../list/orderedListStructuralNormalization';
 import { logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange, type SelectionProjection } from './semanticBlockRanges';
 
 /** Shared paste source provenance. The nested replacement proof
@@ -15,7 +16,10 @@ export function pasteInsertedRanges(tr: Transaction, protectOwnSource = false) {
     const text = old.sliceDoc(from, to);
     return protectOwnSource ? /[^\n]/.test(text) : !!text.trim();
   };
-  tr.changes.iterChanges((fromA, toA, from, to) => {
+  const { source, mapNew } = structuralNumberingSource(tr);
+  source.iterChanges((fromA, toA, fromB, toB) => {
+    // Do not select a retained sibling's automatic digit rewrite.
+    const from = mapNew(fromB, -1), to = mapNew(toB, -1);
     // Composing separator repair with replacement can coalesce adjacent
     // changes into a single old-source range. Check the bytes outside
     // the original selections, not whether one range contains the entire

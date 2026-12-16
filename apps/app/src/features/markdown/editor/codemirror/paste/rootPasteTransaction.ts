@@ -8,7 +8,7 @@ import { completeSourceMembers, sourceBlockScopes, sourceBoundaryRoles, sourceSc
 import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
 import { listItemContentColumn } from '../list/listLineOwnership';
-import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { planStructuralOrderedListNormalization, structuralNumberingSource } from '../list/orderedListStructuralNormalization';
 import { matchesBlockIdentity, planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeStructuralInsertion } from '../blockOwnership/structuralNormalization';
@@ -168,7 +168,9 @@ export function planNestedPasteSource(state: EditorState, at: RootPastePlan['at'
   // Additional nested gap repair must still be explicitly admitted.
   const provisional = createMarkdownProofState(state, raw);
   if (!provisional) return null;
-  const digits = provisional.changes(planStructuralOrderedListNormalization(state, raw));
+  const edits = planStructuralOrderedListNormalization(state, raw, provisional);
+  if (!edits) return null;
+  const digits = provisional.changes(edits);
   const mapping = raw.compose(digits);
   const proof = digits.empty ? provisional : createMarkdownProofState(state, mapping);
   const actual = proof && sourceBlockScopes(proof);
@@ -289,6 +291,7 @@ function provesRootPasteReplacement(state: EditorState, tr: Transaction, replace
   const next = sourceBoundaryRoles(tr.state)?.editable;
   if (!previous || !next) return false;
   const index = previous.indexOf(replaced);
+  const { mapOld } = structuralNumberingSource(tr);
   const count = incoming.length + Number(!!left) + Number(!!right);
   if (index < 0 || next.length !== previous.length - 1 + count) return false;
   for (let i = 0; i < previous.length; i++) {
@@ -296,8 +299,8 @@ function provesRootPasteReplacement(state: EditorState, tr: Transaction, replace
     const old = previous[i]!;
     const actual = next[i < index ? i : i + count - 1]!;
     if (!matchesBlockIdentity(state, old, tr.state, actual) ||
-        tr.changes.mapPos(old.from, 1) !== actual.from ||
-        tr.changes.mapPos(old.to, old.from === old.to ? 1 : -1) !== actual.to) return false;
+        mapOld(old.from, 1, -1) !== actual.from ||
+        mapOld(old.to, old.from === old.to ? 1 : -1) !== actual.to) return false;
   }
   const matchesFragment = (unit: SemanticBlockRange, text: string) =>
     unit.kind === 'Paragraph' && tr.state.sliceDoc(unit.from, unit.to) === text;

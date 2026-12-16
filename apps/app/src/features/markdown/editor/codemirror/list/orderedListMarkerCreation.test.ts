@@ -7,7 +7,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { markdownEnterKeymap } from '../enter/markdownEnterKeymap';
 import { markdownIndentMore, markdownIndentLess } from '../indent/markdownIndentKeymap';
-import { insertOrderedListMarkerSeparator } from './orderedListMarkerCreation';
+import { orderedListStructuralNormalization } from './orderedListStructuralNormalization';
 
 /**
  * `|` marks the cursor; `_` stands for a trailing space (otherwise
@@ -21,7 +21,7 @@ function parse(source: string): EditorState {
   return EditorState.create({
     doc: text,
     selection: EditorSelection.cursor(pos),
-    extensions: [markdownLanguageExtension(), markdownEnterKeymap(), history()],
+    extensions: [markdownLanguageExtension(), markdownEnterKeymap(), orderedListStructuralNormalization(), history()],
   });
 }
 
@@ -32,22 +32,9 @@ function render(state: EditorState): string {
 }
 
 function pressSpace(state: EditorState): EditorState {
-  let result = state;
-  const dispatch = (tr: { state: EditorState }) => {
-    result = tr.state;
-  };
-  const handled = insertOrderedListMarkerSeparator({ state, dispatch });
-  // Space always "handles" every keystroke it doesn't decline for
-  // (declining falls through to ordinary character insertion elsewhere in
-  // the real keymap chain) - for tests that need the un-declined default
-  // behavior, insert the space manually instead of calling this helper.
-  if (!handled) {
-    result = state.update({
-      changes: { from: state.selection.main.head, to: state.selection.main.head, insert: ' ' },
-      selection: { anchor: state.selection.main.head + 1 },
-    }).state;
-  }
-  return result;
+  const pos = state.selection.main.head;
+  return state.update({ changes: { from: pos, insert: ' ' },
+    selection: { anchor: pos + 1 }, userEvent: 'input.type' }).state;
 }
 
 function hasNode(state: EditorState, name: string): boolean {
@@ -56,7 +43,7 @@ function hasNode(state: EditorState, name: string): boolean {
   return found;
 }
 
-describe('insertOrderedListMarkerSeparator — normalization on marker creation', () => {
+describe('native marker input — shared ordered-list numbering', () => {
   describe('isolated new list (Paragraph-interrupt case)', () => {
     it.each([
       ['1.', '1'],
@@ -94,68 +81,53 @@ describe('insertOrderedListMarkerSeparator — normalization on marker creation'
       expect(render(after)).toBe('1. One\n2. Two\n3. |');
     });
 
-    it('"5. One\\n6. Two\\n99." normalizes to 7 (baseline = last sibling, not global sequence)', () => {
+    it('"5. One\\n6. Two\\n99." normalizes the affected list to 1, 2, 3', () => {
       const state = parse('5. One\n6. Two\n99.|');
       const after = pressSpace(state);
-      expect(render(after)).toBe('5. One\n6. Two\n7. |');
+      expect(render(after)).toBe('1. One\n2. Two\n3. |');
     });
   });
 
   describe('joining an existing irregular list', () => {
-    it('"1. One\\n5. Two\\n99." normalizes to 6, not 1 and not preserved 99', () => {
+    it('"1. One\\n5. Two\\n99." normalizes the whole affected list', () => {
       const state = parse('1. One\n5. Two\n99.|');
       const after = pressSpace(state);
-      expect(render(after)).toBe('1. One\n5. Two\n6. |');
+      expect(render(after)).toBe('1. One\n2. Two\n3. |');
     });
   });
 
-  describe('manual number edits remain unrestricted', () => {
-    it('editing an existing item\'s digit run (3 -> 99) is an ordinary text edit, untouched by this command', () => {
+  describe('ordinary numeric edits retain canonical numbering', () => {
+    it('editing an existing item\'s digit run (3 -> 99) is canonicalized by the same transaction owner', () => {
       const doc = '1. One\n2. Two\n3. Three';
-      const state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), markdownEnterKeymap()] });
+      const state = EditorState.create({ doc, extensions: [markdownLanguageExtension(), markdownEnterKeymap(), orderedListStructuralNormalization()] });
       const threePos = doc.indexOf('3. Three');
       const after = state.update({ changes: { from: threePos, to: threePos + 1, insert: '99' } }).state;
-      expect(after.doc.toString()).toBe('1. One\n2. Two\n99. Three');
+      expect(after.doc.toString()).toBe(doc);
       expect(hasNode(after, 'OrderedList')).toBe(true);
     });
 
-    it('the command itself declines (returns false) for a Space press inside existing content', () => {
-      const state = parse('1. One\n2. Two\n3. Th|ree');
-      let handled = false;
-      insertOrderedListMarkerSeparator({
-        state,
-        dispatch: () => {
-          handled = true;
-        },
-      });
-      expect(handled).toBe(false);
+    it('Space inside existing content remains ordinary text', () => {
+      expect(render(pressSpace(parse('1. One\n2. Two\n3. Th|ree')))).toBe('1. One\n2. Two\n3. Th |ree');
     });
 
-    it('the command declines for a Space press after a marker that already has content', () => {
-      const state = parse('1. One|');
-      let handled = false;
-      insertOrderedListMarkerSeparator({
-        state,
-        dispatch: () => {
-          handled = true;
-        },
-      });
-      expect(handled).toBe(false);
+    it('Space at an existing item end stays editable', () => {
+      expect(render(pressSpace(parse('1. One|')))).toBe('1. One |');
     });
   });
 
   describe('bullets are untouched', () => {
-    it.each(['-', '*', '+'])('bullet marker %s: command declines, falls through to ordinary Space', (marker) => {
-      const state = parse(`Paragraph\n${marker}|`);
-      let handled = false;
-      insertOrderedListMarkerSeparator({
-        state,
-        dispatch: () => {
-          handled = true;
-        },
-      });
-      expect(handled).toBe(false);
+    it.each(['-', '*', '+'])('bullet marker %s: ordinary Space', marker => {
+      expect(render(pressSpace(parse(`Paragraph\n${marker}|`)))).toBe(`Paragraph\n${marker} |`);
     });
+  });
+
+  it('typing the delimiter for a new ordered marker normalizes immediately', () => {
+    const state = parse('1. One\n2. Two\n8|');
+    const pos = state.selection.main.head;
+    const result = state.update({ changes: { from: pos, insert: '.' },
+      selection: { anchor: pos + 1 }, userEvent: 'input.type' }).state;
+    expect(render(result)).toBe('1. One\n2. Two\n3.|');
+    expect(render(pressSpace(result))).toBe('1. One\n2. Two\n3. |');
   });
 
   describe('typing content after normalization', () => {

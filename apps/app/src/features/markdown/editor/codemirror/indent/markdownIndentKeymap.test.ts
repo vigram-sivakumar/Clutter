@@ -14,7 +14,7 @@ import {
 } from '@codemirror/commands';
 
 import { createMarkdownProofState, markdownLanguageExtension } from '../markdownLanguage';
-import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
+import { orderedListStructuralNormalization, planNumberedChanges } from '../list/orderedListStructuralNormalization';
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { INDENT_UNIT_STRING } from './markdownIndentContext';
 import { markdownIndentLess, markdownIndentMore } from './markdownIndentKeymap';
@@ -1208,20 +1208,9 @@ describe('markdownIndentKeymap', () => {
     });
   });
 
-  /**
-   * Product decision (2026-08-30): Tab/Shift-Tab's own indentation
-   * arithmetic (`lineIndentChange`, tested exhaustively above) stays
-   * completely flat and unmodified — every test in this block presses
-   * real Tab/Shift-Tab and asserts on the *resulting document*, never on
-   * how much a line indented, which is never itself under test here.
-   * `planOrderedListNormalization` (`../list/orderedListTabNormalization.ts`)
-   * is the thing being verified: after the flat whitespace edit, did the
-   * provisional tree show a genuine `OrderedList` membership change for a
-   * touched line, and if so, was numbering normalized correctly for both
-   * the list it left (source) and the list it joined (destination)?
-   * docs/editor/list-item-contract.md §16/§20 records the full design
-   * and mechanism evidence this suite exercises end-to-end.
-   */
+  /** Real indentation commands use the shared final parsed-list plan.
+   * Check both numbering and structural ownership rather than the
+   * historical membership-only planner. */
   describe('ordered-list numbering normalization (2026-08-30, Tab/Shift-Tab triggered)', () => {
     describe('single-item Tab: new destination list starts at 1', () => {
       it('"1. A/2. B/3. C", Tab B once: content column 3 is reached in one 4-space press, so B nests under A as "1." and C closes the source gap to "2." immediately', () => {
@@ -1267,7 +1256,7 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.doc.toString()).toBe('1. A\n    1. Existing\n    2. B\n2. C');
       });
 
-      it('joining after an irregularly-numbered anchor continues from ITS OWN number, not from 1', () => {
+      it('joining after an irregularly-numbered anchor canonicalizes the affected groups', () => {
         // "5. Existing" is a top-level sibling of "1. A" in the same list
         // (§16.1: numeric value is irrelevant to list membership) — B
         // nests under Existing specifically (the immediately preceding
@@ -1277,7 +1266,7 @@ describe('markdownIndentKeymap', () => {
         const doc = '1. A\n5. Existing\n2. B\n3. C';
         const view = mountView(doc, doc.indexOf('2. B'));
         expect(tab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe('1. A\n5. Existing\n    1. B\n2. C');
+        expect(view.state.doc.toString()).toBe('1. A\n2. Existing\n    1. B\n3. C');
       });
     });
 
@@ -1329,59 +1318,64 @@ describe('markdownIndentKeymap', () => {
       });
     });
 
-    describe('irregular numbering: never "repaired," only ever closed at a genuine sequential run', () => {
-      it('"1. A/5. B/9. C": Tab-nesting B under A leaves the OUTER run\'s own gaps exactly as authored (9 stays 9, not sequential to 5)', () => {
+    describe('irregular numbering: each affected final group starts at one', () => {
+      it('"1. A/5. B/9. C": Tab-nesting B under A canonicalizes both actual groups', () => {
         const doc = '1. A\n5. B\n9. C';
         const view = mountView(doc, doc.indexOf('5. B'));
         expect(tab(view)).toBe(true);
-        // B departs; "9." is not `5 + 1`, so the source-side walk stops
-        // immediately and never touches it — matches `renumberSequentialTail`'s
-        // own "stop at the first non-sequential sibling" policy exactly.
-        expect(view.state.doc.toString()).toBe('1. A\n    1. B\n9. C');
+        // Both final actual groups start at one.
+        expect(view.state.doc.toString()).toBe('1. A\n    1. B\n2. C');
       });
     });
 
     describe('wide ordered markers skip only invalid intermediate levels', () => {
+      const prefix = Array.from({ length: 99 }, (_, i) => `${i + 1}. Previous\n`).join('');
+      function depthTail(view: EditorView) {
+        const depths = listNestingDepths(view);
+        expect(depths.slice(0, 99)).toEqual(Array(99).fill(0));
+        return depths.slice(99);
+      }
+
       it('skips a four-space gap in one atomic Tab and retains a real ordered marker', () => {
-        const doc = '99999. A\n2. B';
-        const view = mountView(doc, doc.indexOf('2. B'));
+        const doc = prefix + '100. A\n101. B';
+        const view = mountView(doc, doc.indexOf('101. B'));
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const selection = view.state.selection;
         expect(tab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe('99999. A\n        1. B');
-        expect(listNestingDepths(view)).toEqual([0, 1]);
+        expect(view.state.doc.toString()).toBe(prefix + '100. A\n        1. B');
+        expect(depthTail(view)).toEqual([0, 1]);
         const after = view.state.selection;
         expect(pressUndo(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(doc);
         expect(view.state.selection.eq(selection)).toBe(true);
         expect(pressRedo(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe('99999. A\n        1. B');
+        expect(view.state.doc.toString()).toBe(prefix + '100. A\n        1. B');
         expect(view.state.selection.eq(after)).toBe(true);
       });
 
       it('refuses a partial native text range wide step if it would turn an unselected list marker into code', () => {
-        const doc = '99999. A\n2. B\n    - Child\n3. C';
-        const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('2. B') + '2. B'.length]]);
+        const doc = prefix + '100. A\n101. B\n     - Child\n102. C';
+        const view = mountViewWithSelection(doc, [[doc.indexOf('101. B'), doc.indexOf('101. B') + '101. B'.length]]);
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const selection = view.state.selection;
         expect(tab(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(doc);
         expect(view.state.selection.eq(selection)).toBe(true);
-        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        expect(depthTail(view)).toEqual([0, 0, 1, 0]);
         expect(pressUndo(view)).toBe(false);
       });
 
       it.each([false, true])('moves the complete genuine parent across the wide gap and reverses (native range=%s)', range => {
-        const doc = '99999. A\n2. B\n    - Child\n3. C';
-        const view = range ? mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]) :
-          mountView(doc, doc.indexOf('2. B'));
+        const doc = prefix + '100. A\n101. B\n     - Child\n102. C';
+        const view = range ? mountViewWithSelection(doc, [[doc.indexOf('101. B'), doc.indexOf('\n102. C')]]) :
+          mountView(doc, doc.indexOf('101. B'));
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const selection = view.state.selection;
-        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        expect(depthTail(view)).toEqual([0, 0, 1, 0]);
         expect(tab(view)).toBe(true);
-        const expected = '99999. A\n        1. B\n            - Child\n2. C';
+        const expected = prefix + '100. A\n        1. B\n             - Child\n101. C';
         expect(view.state.doc.toString()).toBe(expected);
-        expect(listNestingDepths(view)).toEqual([0, 1, 2, 0]);
+        expect(depthTail(view)).toEqual([0, 1, 2, 0]);
         const moved = view.state.selection;
         expect(pressUndo(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(doc);
@@ -1390,13 +1384,9 @@ describe('markdownIndentKeymap', () => {
         expect(view.state.doc.toString()).toBe(expected);
         expect(view.state.selection.eq(moved)).toBe(true);
         expect(shiftTab(view)).toBe(true);
-        // Dedent is a new membership edit, not an undo. The destination
-        // would assign 100000 to B, but its four-column child cannot
-        // survive that digit growth. The existing width guard retains
-        // B's literal 1 and the irregular outer tail remains untouched.
-        const dedented = '99999. A\n1. B\n    - Child\n2. C';
+        const dedented = prefix + '100. A\n101. B\n     - Child\n102. C';
         expect(view.state.doc.toString()).toBe(dedented);
-        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        expect(depthTail(view)).toEqual([0, 0, 1, 0]);
         const afterDedent = view.state.selection;
         expect(pressUndo(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(expected);
@@ -1404,16 +1394,16 @@ describe('markdownIndentKeymap', () => {
         expect(pressRedo(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(dedented);
         expect(view.state.selection.eq(afterDedent)).toBe(true);
-        expect(listNestingDepths(view)).toEqual([0, 0, 1, 0]);
+        expect(depthTail(view)).toEqual([0, 0, 1, 0]);
       });
 
       it.each([false, true])('refuses a wide step for a genuine parent if a descendant exceeds the ceiling (native range=%s)', range => {
-        const doc = '99999. A\n2. B\n    - Child\n        - Grandchild\n            - Deep\n                - Limit\n3. C';
-        const view = range ? mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]) :
-          mountView(doc, doc.indexOf('2. B'));
+        const doc = prefix + '100. A\n101. B\n     - Child\n         - Grandchild\n             - Deep\n                 - Limit\n102. C';
+        const view = range ? mountViewWithSelection(doc, [[doc.indexOf('101. B'), doc.indexOf('\n102. C')]]) :
+          mountView(doc, doc.indexOf('101. B'));
         view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
         const before = view.state.selection;
-        expect(listNestingDepths(view)).toEqual([0, 0, 1, 2, 3, 4, 0]);
+        expect(depthTail(view)).toEqual([0, 0, 1, 2, 3, 4, 0]);
         expect(tab(view)).toBe(true);
         expect(view.state.doc.toString()).toBe(doc);
         expect(view.state.selection.eq(before)).toBe(true);
@@ -1421,29 +1411,29 @@ describe('markdownIndentKeymap', () => {
       });
 
       it('joins the existing destination and closes the actual source-side numbering gap', () => {
-        const doc = '99999. A\n        1. Existing\n2. B\n3. C';
-        const view = mountView(doc, doc.indexOf('2. B'));
+        const doc = prefix + '100. A\n        1. Existing\n101. B\n102. C';
+        const view = mountView(doc, doc.indexOf('101. B'));
         expect(tab(view)).toBe(true);
-        expect(view.state.doc.toString()).toBe('99999. A\n        1. Existing\n        2. B\n2. C');
-        expect(listNestingDepths(view)).toEqual([0, 1, 1, 0]);
+        expect(view.state.doc.toString()).toBe(prefix + '100. A\n        1. Existing\n        2. B\n101. C');
+        expect(depthTail(view)).toEqual([0, 1, 1, 0]);
       });
 
       it('can leave a wide ordered parent without stopping in its invalid gap', () => {
-        const doc = '99999. A\n        1. B';
+        const doc = prefix + '100. A\n        1. B';
         const view = mountView(doc, doc.indexOf('1. B'));
         expect(shiftTab(view)).toBe(true);
         expect(lastLine(view)).toMatch(/^\d+\. B$/);
-        expect(listNestingDepths(view)).toEqual([0, 0]);
+        expect(depthTail(view)).toEqual([0, 0]);
       });
 
       it('continues through valid levels to the unchanged ceiling with a three-digit parent', () => {
-        const doc = '100. a\n        1. b\n            1. c\n                1. d\n101. item';
+        const doc = prefix + '100. a\n        1. b\n            1. c\n                1. d\n101. item';
         const view = mountView(doc, doc.indexOf('101. item'));
         const seen = [0];
         for (let i = 0; i < 6; i++) {
           expect(tab(view)).toBe(true);
           seen.push(/^ */.exec(lastLine(view))![0].length);
-          expect(listNestingDepths(view)).toHaveLength(5);
+          expect(depthTail(view)).toHaveLength(5);
         }
         expect(seen).toEqual([0, 8, 12, 16, 20, 20, 20]);
       });
@@ -1468,7 +1458,7 @@ describe('markdownIndentKeymap', () => {
       });
     });
 
-    describe('marker-width growth safety: reuses isRiskyRenumberRewrite, never corrupts a multi-line item\'s own nested content', () => {
+    describe('marker-width source proof: never corrupts a multi-line item\'s own nested content', () => {
       it('moves an explicitly selected complete ordered subtree, keeping nested numbering', () => {
         const doc = '1. A\n2. B\n    8. Eight\n    9. NineOwner\n       1. NestedUnderNine\n3. C';
         const view = mountViewWithSelection(doc, [[doc.indexOf('2. B'), doc.indexOf('\n3. C')]]);
@@ -1502,8 +1492,9 @@ describe('markdownIndentKeymap', () => {
         expect(listNestingDepths(view)).toEqual([0, 1, 1, 0]);
         const whitespace = [2, 3].map(n => ({ from: before.doc.line(n).from,
           to: before.doc.line(n).from + INDENT_UNIT_STRING.length, insert: '' }));
-        const numbers = planOrderedListNormalization(before, whitespace);
-        const proposal = createMarkdownProofState(before, before.changes([...whitespace, ...numbers]));
+        const numbered = planNumberedChanges(before, before.changes(whitespace));
+        expect(numbered).not.toBeNull();
+        const proposal = numbered && createMarkdownProofState(before, numbered.changes);
         // The ordinary range edit may change parser ancestry, but the
         // stationary marker-like prose must stay prose and retain bytes.
         expect(proposal?.doc.toString()).toBe('1. A\n2. B\n3. NestedOwner\n       1. Nested\n4. C');
@@ -1550,20 +1541,22 @@ describe('markdownIndentKeymap', () => {
       });
     });
 
-    describe('manual number edits remain completely unrestricted -- normalization only ever runs from Tab/Shift-Tab', () => {
-      it('typing over a digit directly never triggers the normalizer, even though it changes marker width', () => {
+    describe('native numeric edits share the root numbering owner', () => {
+      it('typing over a digit canonicalizes the affected list', () => {
         const doc = '1. A\n2. B\n3. C';
         const view = mountView(doc, 0);
+        view.dispatch({ effects: StateEffect.appendConfig.of(orderedListStructuralNormalization()) });
         const nine = doc.indexOf('2');
         view.dispatch({ changes: { from: nine, to: nine + 1, insert: '99' } });
-        expect(view.state.doc.toString()).toBe('1. A\n99. B\n3. C');
+        expect(view.state.doc.toString()).toBe(doc);
       });
 
-      it('Backspace deleting a digit mid-marker is untouched by this module (separate, pre-existing code path)', () => {
+      it('deleting a digit from an imported list canonicalizes the remaining group', () => {
         const doc = '10. A\n11. B';
         const view = mountView(doc, doc.indexOf('10. A') + 1);
+        view.dispatch({ effects: StateEffect.appendConfig.of(orderedListStructuralNormalization()) });
         view.dispatch({ changes: { from: 1, to: 2, insert: '' } });
-        expect(view.state.doc.toString()).toBe('1. A\n11. B');
+        expect(view.state.doc.toString()).toBe('1. A\n2. B');
       });
     });
 

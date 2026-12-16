@@ -17,10 +17,8 @@ import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { deleteBulletMarkerSeparator, deleteCompleteListItemSelection } from '../enter/markdownListDeletionCommands';
 import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { insertOrderedListMarkerSeparator } from './orderedListMarkerCreation';
-import { listItemWithMarkerAt, orderedListParent, planMovedOrderedListNormalization } from './orderedListTabNormalization';
 import {
-  nearestOrderedListStructural,
+  planNumberedChanges,
   orderedListStructuralNormalization,
   planStructuralOrderedListNormalization,
 } from './orderedListStructuralNormalization';
@@ -29,8 +27,7 @@ import {
  * The real editor's own extension composition (`MarkdownEditor.tsx`) —
  * every test below drives real production `StateCommand`s against a
  * state carrying this exact stack, so a command's own internal
- * `.update()` calls (e.g. `orderedListTabNormalization.ts`'s provisional
- * reparse, or upstream `continueMarkup`'s own dispatch) exercise the same
+ * `.update()` calls for explicit source plans and native transactions exercise the same
  * recursive-filter composition the real app does — not a reduced,
  * filter-free stand-in.
  */
@@ -52,7 +49,7 @@ function runCommand(command: StateCommand, state: EditorState): EditorState {
     throw new Error('command declined');
   }
   if (!dispatched) {
-    throw new Error('command handled but dispatched nothing');
+    return state;
   }
   return (dispatched as Transaction).state;
 }
@@ -88,7 +85,8 @@ function pressShiftTab(state: EditorState): EditorState {
   return runCommand(markdownIndentLess, state);
 }
 function pressSpace(state: EditorState): EditorState {
-  return runCommand(insertOrderedListMarkerSeparator, state);
+  const pos = state.selection.main.head;
+  return state.update({ changes: { from: pos, insert: ' ' }, selection: { anchor: pos + 1 }, userEvent: 'input.type' }).state;
 }
 
 /** Applies a raw `{from,to,insert}` edit through the real dispatch/filter chain — the way a selection-delete or a paste ultimately reaches the document. */
@@ -264,17 +262,61 @@ describe('orderedListStructuralNormalization — production regression suite', (
     });
   });
 
+  describe('canonical ordinals for affected actual groups', () => {
+    for (const gap of ['\n', '\n\n']) {
+      it('replaces a pasted third item without keeping its original number (' + JSON.stringify(gap) + ')', () => {
+        const doc = ['1. Text', '2. Text', '3. Old', '4. Text'].join(gap);
+        const from = doc.indexOf('3. Old');
+        const state = makeState(doc, from);
+        const pasted = state.update({ changes: { from, to: from + '3. Old'.length, insert: '8. Text' },
+          selection: EditorSelection.cursor(from + '8. Text'.length), userEvent: 'input.paste' }).state;
+        expect(pasted.doc.toString()).toBe(['1. Text', '2. Text', '3. Text', '4. Text'].join(gap));
+        expect(pasted.selection.main.head).toBe(from + '3. Text'.length);
+        const undone = runCommand(undo, pasted);
+        expect(undone.doc.toString()).toBe(doc);
+        expect(runCommand(redo, undone).doc.toString()).toBe(pasted.doc.toString());
+      });
+    }
+
+    it('normalizes a newly pasted independent group from one, preserving delimiter', () => {
+      const doc = 'Intro\n\n';
+      const state = makeState(doc, doc.length);
+      const pasted = state.update({ changes: { from: doc.length, insert: '8) First\n14) Second' },
+        userEvent: 'input.paste' }).state;
+      expect(pasted.doc.toString()).toBe(doc + '1) First\n2) Second');
+    });
+
+    it('uses independent ordinals for an edited nested group and its containing list', () => {
+      const doc = '8. Parent\n    5. Child\n    9. Other child\n9. Sibling';
+      const at = doc.indexOf('Child') + 'Child'.length;
+      const state = makeState(doc, at);
+      const changed = state.update({ changes: { from: at, insert: '!' }, userEvent: 'input.type' });
+      expect(changed.newDoc.toString()).toBe('1. Parent\n    1. Child!\n    2. Other child\n2. Sibling');
+      expect(undoDepth(changed.state)).toBe(1);
+      expect(runCommand(undo, changed.state).doc.toString()).toBe(doc);
+    });
+
+    it('normalizes an actual edited group without changing unrelated source or literal code', () => {
+      const doc = '1. One\n2. Two\n\n# Heading\n\n8. Other\n9. Unedited\n\n```\n8. Literal\n```';
+      const from = doc.indexOf('2.');
+      const state = makeState(doc, from);
+      const updated = state.update({ changes: { from, to: from + 1, insert: '7' },
+        userEvent: 'input.type' }).state;
+      expect(updated.doc.toString()).toBe(doc);
+    });
+  });
+
   describe('irregular existing numbering', () => {
-    it('destination baseline preserved, not globally resequenced', () => {
+    it('affected destination starts at one and includes the entire joined group', () => {
       const doc = '1. A\n5. B\n\nPara\n\n99. C\n100. D';
       const pos = doc.indexOf('\n\nPara');
       const state = pressBackspace(makeState(doc, pos + 1));
-      expect(state.doc.toString()).toBe('1. A\n5. B\nPara\n\n6. C\n7. D');
+      expect(state.doc.toString()).toBe('1. A\n2. B\nPara\n\n3. C\n4. D');
     });
   });
 
   describe('manual digit edits near structural candidates', () => {
-    it('a manual digit edit produces zero renumbering even with an unrelated structural candidate present', () => {
+    it('a direct repair leaves an unrelated group untouched', () => {
       const doc = '1. One\n99. Two\n3. Three\n\nParagraph\n\n7. Four';
       const digitFrom = doc.indexOf('99');
       const state = rawEdit(makeState(doc, digitFrom), { from: digitFrom, to: digitFrom + 2, insert: '2' });
@@ -291,50 +333,29 @@ describe('orderedListStructuralNormalization — production regression suite', (
   });
 
   describe('Tab/Shift-Tab immediately after normalization', () => {
-    it('the shared planner produces identical source in original and provisional coordinates', () => {
-      const doc = '1. A\n2. B\n3. C';
-      const markerFrom = doc.indexOf('3. C');
-      const state = makeState(doc, markerFrom);
-      const item = listItemWithMarkerAt(state, markerFrom)!;
-      const list = orderedListParent(item)!;
-      expect(item).not.toBeNull();
-      expect(list).not.toBeNull();
-      const candidate = { originalMarkerFrom: markerFrom, originalListItem: item, originalOrderedList: list };
-      const indent = { from: markerFrom, insert: '    ' };
-      const changes = state.changes(indent);
-      const original = planMovedOrderedListNormalization(state, changes, [candidate], 'original');
-      const provisional = planMovedOrderedListNormalization(state, changes, [candidate], 'provisional');
-      expect(original).not.toHaveLength(0);
-      expect(provisional).not.toHaveLength(0);
-      const together = state.changes([indent, ...original]).apply(state.doc);
-      const sequential = changes.apply(state.doc);
-      const followup = EditorState.create({ doc: sequential }).changes(provisional).apply(sequential);
-      expect(together.toString()).toBe('1. A\n2. B\n    1. C');
-      expect(followup.toString()).toBe(together.toString());
-    });
-
-    it('does not renumber a command-owned indentation plan a second time', () => {
-      // Probe routing with a raw intent: these deliberately unnormalised
-      // bytes would be rewritten by the generic membership planner.
+    it('the explicit source plan and native filter produce the same final numbered source', () => {
       const doc = '1. A\n2. B\n3. C';
       const at = doc.indexOf('3. C');
-      for (const event of ['input.indent.markdown', 'input.indent.markdown.block']) {
+      const state = makeState(doc, at);
+      const changes = state.changes({ from: at, insert: '    ' });
+      const planned = planNumberedChanges(state, changes);
+      expect(planned).not.toBeNull();
+      const expected = '1. A\n2. B\n    1. C';
+      expect(planned!.changes.apply(state.doc).toString()).toBe(expected);
+      expect(state.update({ changes }).newDoc.toString()).toBe(expected);
+    });
+
+    it('event labels cannot bypass actual numbering; a proved canonical plan is idempotent', () => {
+      const doc = '1. A\n2. B\n3. C';
+      const at = doc.indexOf('3. C');
+      const expected = '1. A\n2. B\n    1. C';
+      for (const event of ['input.indent', 'input.indent.markdown', 'input.indent.markdown.block']) {
         const state = makeState(doc, at);
         const tr = state.update({ changes: { from: at, insert: '    ' }, userEvent: event });
-        expect(tr.newDoc.toString()).toBe('1. A\n2. B\n    3. C');
-      }
-      const nested = '1. A\n2. B\n    1. C';
-      const from = nested.indexOf('    1. C');
-      for (const event of ['delete.dedent.markdown', 'delete.dedent.markdown.block']) {
-        const state = makeState(nested, from);
-        const tr = state.update({ changes: { from, to: from + 4 }, userEvent: event });
-        expect(tr.newDoc.toString()).toBe('1. A\n2. B\n1. C');
-      }
-      // Ordinary edits, including CM6's generic indent event, retain
-      // membership-based normalization.
-      for (const event of [undefined, 'input.indent']) {
-        const ordinary = makeState(doc, at).update({ changes: { from: at, insert: '    ' }, userEvent: event });
-        expect(ordinary.newDoc.toString()).toBe('1. A\n2. B\n    1. C');
+        expect(tr.newDoc.toString()).toBe(expected);
+        const nested = makeState(expected, expected.indexOf('    1. C'));
+        expect(nested.update({ changes: { from: nested.selection.main.head, to: nested.selection.main.head + 4 },
+          userEvent: 'delete.dedent.markdown' }).newDoc.toString()).toBe(doc);
       }
     });
 
@@ -397,16 +418,14 @@ describe('orderedListStructuralNormalization — production regression suite', (
       expect(state.doc.toString()).toContain('10. Ten');
     });
 
-    it('a multi-line joined item declines the risky 9->10 rewrite to avoid corrupting nested content', () => {
-      const doc =
-        '1. A\n2. B\n3. C\n4. D\n5. E\n6. F\n7. G\n8. H\n9. I\n\nParagraph\n\n1. Ten\n    1. Nested child';
+    it('a zero-margin nested child refuses the entire joining edit instead of retaining an irregular number', () => {
+      const doc = '1. A\n2. B\n3. C\n4. D\n5. E\n6. F\n7. G\n8. H\n9. I\n\nParagraph\n\n1. Ten\n   1. Nested child';
       const pos = doc.indexOf('\n\nParagraph');
-      const state = pressBackspace(makeState(doc, pos + 1));
-      // The risky rewrite is declined: the joined item keeps its own
-      // literal "1." rather than growing to "10." and breaking the
-      // nested child's own indentation alignment.
-      expect(state.doc.toString()).toContain('1. Ten\n    1. Nested child');
-      expect(state.doc.toString()).not.toContain('10. Ten');
+      const before = makeState(doc, pos + 1);
+      const after = pressBackspace(before);
+      expect(after.doc.toString()).toBe(doc);
+      expect(after.selection.eq(before.selection)).toBe(true);
+      expect(undoDepth(after)).toBe(0);
     });
   });
 
@@ -451,13 +470,12 @@ describe('orderedListStructuralNormalization — production regression suite', (
     });
   });
 
-  describe('candidate discovery: no fixed hop count', () => {
-    it('nearestOrderedListStructural and enclosingOrderedLists are exported and reusable directly', () => {
+  describe('affected actual list discovery', () => {
+    it('finds both actual lists when a distant boundary edit joins them', () => {
       const doc = '1. One\n2. Two\n\nParagraph\n\n1. Four';
-      const state = makeState(doc, 0);
-      const pos = doc.indexOf('\n\nParagraph');
-      expect(nearestOrderedListStructural(state, pos, -1)).not.toBeNull();
-      expect(nearestOrderedListStructural(state, pos, 1)).not.toBeNull();
+      const at = doc.indexOf('\n\nParagraph');
+      expect(rawEdit(makeState(doc, at), { from: at, to: at + 1 }).doc.toString())
+        .toBe('1. One\n2. Two\nParagraph\n\n3. Four');
     });
 
     it('a plain non-list edit produces zero candidates (cheap no-op)', () => {

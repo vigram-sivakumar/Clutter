@@ -499,23 +499,13 @@ function listShape(state: EditorState): Array<{ marker: string; depth: number }>
   return shape;
 }
 
-/**
- * Backspace deleting an empty ordered-list item closes the numbering gap
- * (2026-08-30) — matching Enter's own symmetric behavior on the same
- * empty item (CM6's upstream `renumberList(inner.item, doc, changes, -2)`
- * in its own "exit an empty list item" branch, confirmed by direct
- * source inspection of `@codemirror/lang-markdown@6.5.2`). Reported by
- * the user directly: `1. Text / 2. Text` → Enter after `1. Text` → `1.
- * Text / 2. / 3. Text` → Enter on the empty `2.` renumbers `3.` to `2.`,
- * but Backspace on the same empty `2.` left `3.` unchanged. This
- * describe block is the permanent regression coverage for the fix
- * (`renumberAfterEmptyItemDeletion` in `markdownEnterKeymap.ts`), which
- * reimplements upstream's exact walk using only public tree APIs and
- * filters every rewrite through the same `isRiskyRenumberRewrite` guard
- * §15 built for Enter — see that function's own doc comment for the
- * full reasoning.
- */
-describe('renumberAfterEmptyItemDeletion: Backspace on an empty ordered-list item closes the numbering gap, matching Enter', () => {
+/** Backspace and Enter share actual final-list numbering. Width fixtures
+ * include genuine preceding items rather than arbitrary custom starts. */
+function precedingOrderedItems(count: number) {
+  return Array.from({ length: count }, (_, i) => `${i + 1}. Previous\n`).join('');
+}
+
+describe('Backspace on an empty ordered-list item closes the numbering gap, matching Enter', () => {
   it('REGRESSION (the exact reported scenario): 1. Text / 2. / 3. Text, Backspace on empty 2 -> 1. Text / 2. Text', () => {
     const { rendered } = backspace('1. Text\n2. |\n3. Text');
     expect(rendered.replace('|', '')).toBe('1. Text\n\n2. Text');
@@ -535,13 +525,13 @@ describe('renumberAfterEmptyItemDeletion: Backspace on an empty ordered-list ite
   });
 
   it('8. / 9. / 10. -> delete empty 9 -> 8. / 9. (single-digit-width shrink, safe)', () => {
-    const { rendered } = backspace('8. A\n9. |\n10. C');
-    expect(rendered.replace('|', '')).toBe('8. A\n\n9. C');
+    const { rendered } = backspace(precedingOrderedItems(7) + '8. A\n9. |\n10. C');
+    expect(rendered.replace('|', '')).toBe(precedingOrderedItems(7) + '8. A\n\n9. C');
   });
 
   it('99. / 100. / 101. -> delete empty 100 -> 99. / 100.', () => {
-    const { rendered } = backspace('99. A\n100. |\n101. C');
-    expect(rendered.replace('|', '')).toBe('99. A\n\n100. C');
+    const { rendered } = backspace(precedingOrderedItems(98) + '99. A\n100. |\n101. C');
+    expect(rendered.replace('|', '')).toBe(precedingOrderedItems(98) + '99. A\n\n100. C');
   });
 
   it('paren delimiter: 1) / 2) / 3) -> delete empty 2) -> 1) / 2)', () => {
@@ -557,9 +547,9 @@ describe('renumberAfterEmptyItemDeletion: Backspace on an empty ordered-list ite
     // container the deleted item actually belongs to.
   });
 
-  it('irregular numbering (1. / 5. / 9.) is preserved, never normalized: delete empty 5 -> 9 stays 9', () => {
+  it('irregular numbering is canonicalized when deleting the empty middle member', () => {
     const { rendered } = backspace('1. A\n5. |\n9. C');
-    expect(rendered.replace('|', '')).toBe('1. A\n\n9. C');
+    expect(rendered.replace('|', '')).toBe('1. A\n\n2. C');
   });
 
   it('a long sequential run: every item after the deleted one shifts down by exactly one', () => {
@@ -568,10 +558,11 @@ describe('renumberAfterEmptyItemDeletion: Backspace on an empty ordered-list ite
   });
 
   it('width-boundary shrink does not corrupt a nested child re-parented onto the renamed item', () => {
-    const doc = '8. A\n9. |\n10. C\n    1. NestedChild';
+    const doc = precedingOrderedItems(7) + '8. A\n9. |\n10. C\n    1. NestedChild';
     const { state } = pressBackspace(parse(doc));
-    expect(state.doc.toString()).toBe('8. A\n\n9. C\n    1. NestedChild');
+    expect(state.doc.toString()).toBe(precedingOrderedItems(7) + '8. A\n\n9. C\n    1. NestedChild');
     expect(listShape(state)).toEqual([
+      ...Array.from({ length: 7 }, (_, i) => ({ marker: `${i + 1}.`, depth: 0 })),
       { marker: '8.', depth: 0 },
       { marker: '9.', depth: 0 },
       { marker: '1.', depth: 1 }, // still validly nested, not swallowed
@@ -580,7 +571,7 @@ describe('renumberAfterEmptyItemDeletion: Backspace on an empty ordered-list ite
 
   it('leading-zero padding is lost on renumbering, matching Enter\'s own already-documented lossy behavior (not a new inconsistency)', () => {
     const { rendered } = backspace('007. A\n008. |\n009. C');
-    expect(rendered.replace('|', '')).toBe('007. A\n\n8. C');
+    expect(rendered.replace('|', '')).toBe('1. A\n\n2. C');
   });
 
   it('GUARD PROOF: a large-magnitude padded shrink on a multi-line item is declined, protecting its own descendant content', () => {
@@ -593,10 +584,11 @@ describe('renumberAfterEmptyItemDeletion: Backspace on an empty ordered-list ite
     // beforehand.
     const doc = '1. A\n2. |\n000003. C\n        1. NestedChild';
     const { state } = pressBackspace(parse(doc));
-    // The risky rewrite is declined — "000003." stays exactly as it was.
-    expect(state.doc.toString()).toBe('1. A\n\n000003. C\n        1. NestedChild');
+    // Refuse the whole deletion when canonical numbering would detach a child.
+    expect(state.doc.toString()).toBe(doc);
     expect(listShape(state)).toEqual([
       { marker: '1.', depth: 0 },
+      { marker: '2.', depth: 0 },
       { marker: '000003.', depth: 0 },
       { marker: '1.', depth: 1 }, // still validly nested — the decline protected it
     ]);
@@ -738,29 +730,29 @@ describe('deleteCompleteListItemSelection: non-collapsed selection spanning whol
     expect(state.doc.toString()).toBe('1) A\n2) C');
   });
 
-  it('irregular numbering preserved: 1./5./9., delete whole "5." item -> 1./9. untouched', () => {
+  it('irregular numbering normalized after whole-item deletion', () => {
     const before = selectRange('1. A\n5. B\n9. C', '5. B', '9. C');
     const { state } = runBackspaceChain(before);
-    expect(state.doc.toString()).toBe('1. A\n9. C');
+    expect(state.doc.toString()).toBe('1. A\n2. C');
   });
 
   it('9->10 shrink boundary: 8./9./10., delete whole "9." item -> 8./9. (single-digit-width shrink, safe)', () => {
-    const before = selectRange('8. A\n9. B\n10. C', '9. B', '10. C');
+    const before = selectRange(precedingOrderedItems(7) + '8. A\n9. B\n10. C', '9. B', '10. C');
     const { state } = runBackspaceChain(before);
-    expect(state.doc.toString()).toBe('8. A\n9. C');
+    expect(state.doc.toString()).toBe(precedingOrderedItems(7) + '8. A\n9. C');
   });
 
   it('99->100 boundary: delete whole "100." item -> 99./100.', () => {
-    const before = selectRange('99. A\n100. B\n101. C', '100. B', '101. C');
+    const before = selectRange(precedingOrderedItems(98) + '99. A\n100. B\n101. C', '100. B', '101. C');
     const { state } = runBackspaceChain(before);
-    expect(state.doc.toString()).toBe('99. A\n100. C');
+    expect(state.doc.toString()).toBe(precedingOrderedItems(98) + '99. A\n100. C');
   });
 
   it('nested list under the SURVIVING sibling is preserved (not the deleted one)', () => {
-    const doc = '8. A\n9. B\n10. C\n    1. NestedChild';
+    const doc = precedingOrderedItems(7) + '8. A\n9. B\n10. C\n    1. NestedChild';
     const before = selectRange(doc, '9. B', '10. C');
     const { state } = runBackspaceChain(before);
-    expect(state.doc.toString()).toBe('8. A\n9. C\n    1. NestedChild');
+    expect(state.doc.toString()).toBe(precedingOrderedItems(7) + '8. A\n9. C\n    1. NestedChild');
     const shapes: Array<{ marker: string; depth: number }> = [];
     syntaxTree(state).iterate({
       enter: (node) => {
@@ -773,6 +765,7 @@ describe('deleteCompleteListItemSelection: non-collapsed selection spanning whol
       },
     });
     expect(shapes).toEqual([
+      ...Array.from({ length: 7 }, (_, i) => ({ marker: `${i + 1}.`, depth: 0 })),
       { marker: '8.', depth: 0 },
       { marker: '9.', depth: 0 },
       { marker: '1.', depth: 1 },
@@ -783,8 +776,9 @@ describe('deleteCompleteListItemSelection: non-collapsed selection spanning whol
     const doc = '1. A\n2. B\n000003. C\n        1. NestedChild';
     const before = selectRange(doc, '2. B', '000003. C');
     const { state } = runBackspaceChain(before);
-    // The risky rewrite is declined -- "000003." stays exactly as it was.
-    expect(state.doc.toString()).toBe('1. A\n000003. C\n        1. NestedChild');
+    // No partial deletion or irregular result.
+    expect(state.doc.toString()).toBe(doc);
+    expect(state.selection.eq(before.selection)).toBe(true);
   });
 
   it('deleting an item that OWNS a nested list removes the whole subtree, no orphan left behind', () => {

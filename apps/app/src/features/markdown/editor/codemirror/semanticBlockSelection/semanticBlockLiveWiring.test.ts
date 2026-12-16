@@ -3082,8 +3082,8 @@ describe('empty block clipboard', () => {
 
 describe('shared semantic edit history', () => {
   it.each([
-    ['duplicate', '5. Apple\n6. Orange\n7. Orange\n8. Banana', '7. Orange'],
-    ['delete', '5. Apple\n6. Banana', null],
+    ['duplicate', '1. Apple\n2. Orange\n3. Orange\n4. Banana', '3. Orange'],
+    ['delete', '1. Apple\n2. Banana', null],
   ] as const)('normalizes exact ordered occurrences on %s in one native history event', (operation, expected, selected) => {
     const doc = '5. Apple\n6. Orange\n7. Banana';
     const view = mount(doc);
@@ -3107,12 +3107,13 @@ describe('shared semantic edit history', () => {
   });
 
   it('maps the copied selection through a marker digit-width change', () => {
-    const doc = '8. Apple\n9. Orange\n10. Banana';
+    const prefix = Array.from({ length: 7 }, (_, i) => `${i + 1}. Previous\n`).join('');
+    const doc = prefix + '8. Apple\n9. Orange\n10. Banana';
     const view = mount(doc);
-    const line = view.state.doc.line(2);
+    const line = view.state.doc.line(9);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
     expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
-    expect(view.state.doc.toString()).toBe('8. Apple\n9. Orange\n10. Orange\n11. Banana');
+    expect(view.state.doc.toString()).toBe(prefix + '8. Apple\n9. Orange\n10. Orange\n11. Banana');
     expect(selectedSemanticBlocks(view.state)?.map(unit =>
       view.state.sliceDoc(unit.from, unit.to))).toEqual(['10. Orange']);
     expect(undo(view)).toBe(true);
@@ -3123,9 +3124,10 @@ describe('shared semantic edit history', () => {
   });
 
   it('refuses a numbered copy whose digit growth can detach its descendants', () => {
-    const doc = '9. Parent\n   - Child\n10. Outside';
+    const prefix = Array.from({ length: 8 }, (_, i) => `${i + 1}. Previous\n`).join('');
+    const doc = prefix + '9. Parent\n   - Child\n10. Outside';
     const view = mount(doc);
-    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, prefix.length, prefix.length))).toBe(true);
     const before = view.state.selection;
     expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
@@ -3140,9 +3142,9 @@ describe('shared semantic edit history', () => {
     const line = view.state.doc.line(3);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
     expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
-    expect(view.state.doc.toString()).toBe('5. Apple\n6. Orange\n7. Banana\n8. Banana\n\n' + table + '\n\nAfter');
+    expect(view.state.doc.toString()).toBe('1. Apple\n2. Orange\n3. Banana\n4. Banana\n\n' + table + '\n\nAfter');
     expect(selectedSemanticBlocks(view.state)?.map(unit =>
-      view.state.sliceDoc(unit.from, unit.to))).toEqual(['8. Banana']);
+      view.state.sliceDoc(unit.from, unit.to))).toEqual(['4. Banana']);
   });
 
   it('duplicates disjoint reverse ranges locally and restores their exact occurrence selection', () => {
@@ -3246,6 +3248,45 @@ describe('unified root paste selection', () => {
       expect(inSemanticBlockMode(view.state)).toBe(false);
       expect(view.state.selection.main.empty).toBe(true);
     }
+  });
+
+  it.each(['\n', '\n\n'])('canonicalizes a copied third item in an existing list (%j)', gap => {
+    const doc = ['1. Text', '2. Text', '3. Old', '4. Text'].join(gap);
+    const view = mount(doc);
+    const from = doc.indexOf('3. Old');
+    const to = from + '3. Old'.length;
+    view.dispatch({ selection: EditorSelection.range(from, to) });
+    const before = view.state.selection;
+    view.dispatch({ changes: { from, to, insert: '8. Text' },
+      selection: { anchor: from + '8. Text'.length }, userEvent: 'input.paste' });
+    const expected = ['1. Text', '2. Text', '3. Text', '4. Text'].join(gap);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(undoDepth(view.state)).toBe(1);
+    const after = view.state.selection;
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(after)).toBe(true);
+  });
+
+  it('selects only the pasted ordered items, not a renumbered retained sibling', () => {
+    const doc = '1. One\n2. Old\n3. Tail';
+    const view = mount(doc);
+    const at = view.state.doc.line(2).from;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    const before = view.state.selection;
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: '8. First\n9. Second' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe('1. One\n2. First\n3. Second\n4. Tail');
+    const selected = () => selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to));
+    expect(selected()).toEqual(['2. First', '3. Second']);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(selected()).toEqual(['2. First', '3. Second']);
   });
 
   it('replaces an independent child through the existing rich paste writer and replays its exact scope', () => {

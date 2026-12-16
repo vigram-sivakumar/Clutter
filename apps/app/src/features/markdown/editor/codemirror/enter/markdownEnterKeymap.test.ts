@@ -81,6 +81,23 @@ function pressEnterTimes(source: string, times: number, rootAdmission = false): 
   return steps;
 }
 
+function precedingItems(count: number, indent = '', delimiter = '.') {
+  return Array.from({ length: count }, (_, i) => `${indent}${i + 1}${delimiter} Previous\n`).join('');
+}
+
+/** Expand only explicit width-boundary fixtures with the actual preceding
+ * canonical members, and verify their exact retained bytes on every press. */
+function widthEnterTimes(source: string, times: number, first: number, indent = '', delimiter = '.') {
+  const at = source.indexOf(`${indent}${first}${delimiter}`);
+  expect(at).toBeGreaterThanOrEqual(0);
+  const prefix = precedingItems(first - 1, indent, delimiter);
+  const before = source.slice(0, at);
+  return pressEnterTimes(before + prefix + source.slice(at), times).map(result => {
+    expect(result.startsWith(before + prefix)).toBe(true);
+    return before + result.slice(before.length + prefix.length);
+  });
+}
+
 function handlerFor(source: string): Handler {
   return pressEnter(parse(source)).handledBy;
 }
@@ -428,7 +445,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('ordered content-start split with a wider marker: "10. |Text"', () => {
-      expect(pressEnterTimes('10. |Text', 1)).toEqual(['10._\n11. |Text']);
+      expect(widthEnterTimes('10. |Text', 1, 10)).toEqual(['10._\n11. |Text']);
     });
 
     it('paren-style ordered content-start split: "1) |Text"', () => {
@@ -462,21 +479,21 @@ describe('markdownEnterCommand', () => {
     });
 
     it('splitting a middle item shifts every subsequent sequential sibling, not just the immediate next one', () => {
-      expect(pressEnterTimes('7. Seven\n8. Eight\n9. |Nine', 1)).toEqual([
+      expect(widthEnterTimes('7. Seven\n8. Eight\n9. |Nine', 1, 7)).toEqual([
         '7. Seven\n8. Eight\n9._\n10. |Nine',
       ]);
     });
 
     it('multi-digit marker: "10. Ten\\n11. Eleven\\n12. |Twelve"', () => {
-      expect(pressEnterTimes('10. Ten\n11. Eleven\n12. |Twelve', 1)).toEqual([
+      expect(widthEnterTimes('10. Ten\n11. Eleven\n12. |Twelve', 1, 10)).toEqual([
         '10. Ten\n11. Eleven\n12._\n13. |Twelve',
       ]);
     });
 
     it('paren delimiter shifts and preserves the delimiter through repeated presses', () => {
       expect(pressEnterTimes('3) |Three', 2)).toEqual([
-        '3)_\n4) |Three',
-        '3)_\n4)_\n5) |Three',
+        '1)_\n2) |Three',
+        '1)_\n2)_\n3) |Three',
       ]);
     });
 
@@ -486,20 +503,15 @@ describe('markdownEnterCommand', () => {
       ]);
     });
 
-    it('manual/irregular numbering: the split point shifts, but an unrelated earlier manual number is never touched', () => {
-      // "99" is never renumbered toward "2" — this command has no notion
-      // of "the list should be sequential"; it only ever shifts the split
-      // point's own literal and its own already-sequential tail, exactly
-      // like every other renumberSequentialTail call site in this
-      // codebase.
+    it('normalizes an irregular earlier marker while splitting an actual group', () => {
       expect(pressEnterTimes('1. One\n99. Two\n100. |Three', 1)).toEqual([
-        '1. One\n99. Two\n100._\n101. |Three',
+        '1. One\n2. Two\n3._\n4. |Three',
       ]);
     });
 
-    it('manual/irregular numbering: a later, still-sequential tail after the split point still shifts', () => {
+    it('normalizes an irregular split point and every following sibling', () => {
       expect(pressEnterTimes('1. One\n99. |Two\n100. Three', 1)).toEqual([
-        '1. One\n99._\n100. |Two\n101. Three',
+        '1. One\n2._\n3. |Two\n4. Three',
       ]);
     });
 
@@ -511,7 +523,7 @@ describe('markdownEnterCommand', () => {
       // nestedContentSurvivesGrowth describe block below for the full
       // margin/zero-margin regression matrix.
       expect(
-        pressEnterTimes('9. |Nine\n    1. Nested child', 1)
+        widthEnterTimes('9. |Nine\n    1. Nested child', 1, 9, '', '.')
       ).toEqual(['9._\n10. |Nine\n    1. Nested child']);
     });
 
@@ -555,13 +567,13 @@ describe('markdownEnterCommand', () => {
 
   describe('content-start split on a multi-line lazy-continuation item: nestedContentSurvivesGrowth (2026-08-31)', () => {
     it('a wrapped multi-line paragraph item still grows 9 -> 10 correctly (not the risky-rewrite fallback)', () => {
-      expect(pressEnterTimes('9. |Nine\n    wrapped continuation', 1)).toEqual([
+      expect(widthEnterTimes('9. |Nine\n    wrapped continuation', 1, 9, '', '.')).toEqual([
         '9._\n10. |Nine\n    wrapped continuation',
       ]);
     });
 
     it('repeated Enter on the wrapped multi-line item continues the sequence, never repeating a literal', () => {
-      expect(pressEnterTimes('9. |Nine\n    wrapped continuation', 3)).toEqual([
+      expect(widthEnterTimes('9. |Nine\n    wrapped continuation', 3, 9, '', '.')).toEqual([
         '9._\n10. |Nine\n    wrapped continuation',
         '9._\n10._\n11. |Nine\n    wrapped continuation',
         '9._\n10._\n11._\n12. |Nine\n    wrapped continuation',
@@ -569,53 +581,53 @@ describe('markdownEnterCommand', () => {
     });
 
     it('99 -> 100 width transition with wrapped continuation content', () => {
-      expect(pressEnterTimes('99. |Ninety\n     wrapped continuation', 1)).toEqual([
+      expect(widthEnterTimes('99. |Ninety\n     wrapped continuation', 1, 99, '', '.')).toEqual([
         '99._\n100. |Ninety\n     wrapped continuation',
       ]);
     });
 
     it('999 -> 1000 width transition with wrapped continuation content', () => {
-      expect(pressEnterTimes('999. |NineNine\n      wrapped continuation', 1)).toEqual([
+      expect(widthEnterTimes('999. |NineNine\n      wrapped continuation', 1, 999, '', '.')).toEqual([
         '999._\n1000. |NineNine\n      wrapped continuation',
       ]);
     });
 
-    it('lazy continuation at zero indentation margin (exactly the old content column) still grows safely', () => {
-      expect(pressEnterTimes('9. |Nine\n   zero margin continuation', 1)).toEqual([
-        '9._\n10. |Nine\n   zero margin continuation',
+    it('refuses growth that detaches the zero-margin physically owned continuation', () => {
+      expect(widthEnterTimes('9. |Nine\n   zero margin continuation', 1, 9, '', '.')).toEqual([
+        '9. |Nine\n   zero margin continuation',
       ]);
     });
 
     it('lazy continuation with an indentation margin still grows safely', () => {
-      expect(pressEnterTimes('9. |Nine\n       wide margin continuation', 1)).toEqual([
+      expect(widthEnterTimes('9. |Nine\n       wide margin continuation', 1, 9, '', '.')).toEqual([
         '9._\n10. |Nine\n       wide margin continuation',
       ]);
     });
 
-    it('a genuine nested ordered-list child still falls back to the conservative (duplicate-literal) behavior', () => {
-      expect(pressEnterTimes('9. |Nine\n   1. Child', 1)).toEqual(['9._\n9. |Nine\n   1. Child']);
+    it('a genuine nested ordered-list child still refuses the unsafe whole edit', () => {
+      expect(widthEnterTimes('9. |Nine\n   1. Child', 1, 9, '', '.')).toEqual(['9. |Nine\n   1. Child']);
     });
 
-    it('a genuine nested bullet-list child still falls back to the conservative (duplicate-literal) behavior', () => {
-      expect(pressEnterTimes('9. |Nine\n   - Child', 1)).toEqual(['9._\n9. |Nine\n   - Child']);
+    it('a genuine nested bullet-list child still refuses the unsafe whole edit', () => {
+      expect(widthEnterTimes('9. |Nine\n   - Child', 1, 9, '', '.')).toEqual(['9. |Nine\n   - Child']);
     });
 
     it('nested (4-space) list-item depth: wrapped continuation still grows correctly', () => {
       expect(
-        pressEnterTimes('1. Parent\n    9. |Nine\n        wrapped continuation', 1)
+        widthEnterTimes('1. Parent\n    9. |Nine\n        wrapped continuation', 1, 9, '    ', '.')
       ).toEqual(['1. Parent\n    9._\n    10. |Nine\n        wrapped continuation']);
     });
 
     it('paren-style delimiter with wrapped continuation content', () => {
-      expect(pressEnterTimes('9) |Nine\n    wrapped continuation', 1)).toEqual([
+      expect(widthEnterTimes('9) |Nine\n    wrapped continuation', 1, 9, '', ')')).toEqual([
         '9)_\n10) |Nine\n    wrapped continuation',
       ]);
     });
 
-    it('irregular numbering elsewhere in the list is untouched, but a still-sequential tail after the split point still shifts', () => {
+    it('irregular markers are canonicalized with wrapped continuation', () => {
       expect(
         pressEnterTimes('1. One\n99. |Two\n    wrapped continuation\n100. Three', 1)
-      ).toEqual(['1. One\n99._\n100. |Two\n    wrapped continuation\n101. Three']);
+      ).toEqual(['1. One\n2._\n3. |Two\n    wrapped continuation\n4. Three']);
     });
 
     it('bullet markers with wrapped continuation content remain completely unaffected', () => {
@@ -625,7 +637,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('is one atomic undo step for the lazy-continuation growth path', () => {
-      const doc = '9. Nine\n    wrapped continuation';
+      const doc = precedingItems(8) + '9. Nine\n    wrapped continuation';
       const pos = doc.indexOf('Nine');
       const state = EditorState.create({
         doc,
@@ -641,7 +653,7 @@ describe('markdownEnterCommand', () => {
       const after = (dispatched as Transaction).state;
 
       expect(undoDepth(after)).toBe(1);
-      expect(after.doc.toString()).toBe('9. \n10. Nine\n    wrapped continuation');
+      expect(after.doc.toString()).toBe(precedingItems(8) + '9. \n10. Nine\n    wrapped continuation');
 
       let undone = after;
       undo({ state: undone, dispatch: (tr) => { undone = tr.state; } });
@@ -655,54 +667,51 @@ describe('markdownEnterCommand', () => {
 
   describe('content-start split with a genuine nested block child: margin-based nestedContentSurvivesGrowth (2026-08-31)', () => {
     it('the exact reported case: a nested ordered list with sufficient (1-column) margin grows correctly', () => {
-      expect(pressEnterTimes('7.\n8.\n9. |One\n    1. Two', 1)).toEqual([
+      expect(widthEnterTimes('7.\n8.\n9. |One\n    1. Two', 1, 7, '', '.')).toEqual([
         '7.\n8.\n9._\n10. |One\n    1. Two',
       ]);
     });
 
-    it('zero-margin nested ordered list falls back to the conservative (duplicate-literal) behavior', () => {
-      expect(pressEnterTimes('9. |One\n   1. Two', 1)).toEqual(['9._\n9. |One\n   1. Two']);
+    it('zero-margin nested ordered list refuses the unsafe whole edit', () => {
+      expect(widthEnterTimes('9. |One\n   1. Two', 1, 9, '', '.')).toEqual(['9. |One\n   1. Two']);
     });
 
-    it('zero-margin nested bullet list falls back to the conservative (duplicate-literal) behavior', () => {
-      expect(pressEnterTimes('9. |One\n   - Two', 1)).toEqual(['9._\n9. |One\n   - Two']);
+    it('zero-margin nested bullet list refuses the unsafe whole edit', () => {
+      expect(widthEnterTimes('9. |One\n   - Two', 1, 9, '', '.')).toEqual(['9. |One\n   - Two']);
     });
 
     it('99 -> 100 with a sufficiently-margined nested ordered list', () => {
-      expect(pressEnterTimes('99. |One\n     1. Two', 1)).toEqual(['99._\n100. |One\n     1. Two']);
+      expect(widthEnterTimes('99. |One\n     1. Two', 1, 99, '', '.')).toEqual(['99._\n100. |One\n     1. Two']);
     });
 
     it('999 -> 1000 with a sufficiently-margined nested ordered list', () => {
-      expect(pressEnterTimes('999. |One\n      1. Two', 1)).toEqual([
+      expect(widthEnterTimes('999. |One\n      1. Two', 1, 999, '', '.')).toEqual([
         '999._\n1000. |One\n      1. Two',
       ]);
     });
 
     it('nested outer depth: 4-space (one chained level)', () => {
-      expect(pressEnterTimes('1. Parent\n    9. |One\n        1. Two', 1)).toEqual([
+      expect(widthEnterTimes('1. Parent\n    9. |One\n        1. Two', 1, 9, '    ', '.')).toEqual([
         '1. Parent\n    9._\n    10. |One\n        1. Two',
       ]);
     });
 
     it('nested outer depth: 8-space (two chained levels)', () => {
       expect(
-        pressEnterTimes('1. Parent\n    1. Mid\n        9. |One\n            1. Two', 1)
+        widthEnterTimes('1. Parent\n    1. Mid\n        9. |One\n            1. Two', 1, 9, '        ', '.')
       ).toEqual(['1. Parent\n    1. Mid\n        9._\n        10. |One\n            1. Two']);
     });
 
     it('nested outer depth: 12-space (three chained levels)', () => {
       expect(
-        pressEnterTimes(
-          '1. Parent\n    1. Mid\n        1. Mid2\n            9. |One\n                1. Two',
-          1
-        )
+        widthEnterTimes('1. Parent\n    1. Mid\n        1. Mid2\n            9. |One\n                1. Two', 1, 9, '            ', '.')
       ).toEqual([
         '1. Parent\n    1. Mid\n        1. Mid2\n            9._\n            10. |One\n                1. Two',
       ]);
     });
 
     it('repeated Enter continues the sequence past the width-crossing boundary, nested content stays correctly attached throughout', () => {
-      expect(pressEnterTimes('9. |One\n    1. Two', 3)).toEqual([
+      expect(widthEnterTimes('9. |One\n    1. Two', 3, 9, '', '.')).toEqual([
         '9._\n10. |One\n    1. Two',
         '9._\n10._\n11. |One\n    1. Two',
         '9._\n10._\n11._\n12. |One\n    1. Two',
@@ -710,17 +719,17 @@ describe('markdownEnterCommand', () => {
     });
 
     it('paren delimiter with a sufficiently-margined nested ordered list', () => {
-      expect(pressEnterTimes('9) |One\n    1) Two', 1)).toEqual(['9)_\n10) |One\n    1) Two']);
+      expect(widthEnterTimes('9) |One\n    1) Two', 1, 9, '', ')')).toEqual(['9)_\n10) |One\n    1) Two']);
     });
 
-    it('irregular numbering: the split point grows, nested content stays attached, and a still-sequential tail after it shifts', () => {
+    it('irregular numbering: final ordinals preserve the nested content', () => {
       expect(pressEnterTimes('1. One\n9. |Two\n    1. Nested\n10. Three', 1)).toEqual([
-        '1. One\n9._\n10. |Two\n    1. Nested\n11. Three',
+        '1. One\n2._\n3. |Two\n    1. Nested\n4. Three',
       ]);
     });
 
     it('is one atomic undo step for the nested-block-with-sufficient-margin growth path', () => {
-      const doc = '9. One\n    1. Two';
+      const doc = precedingItems(8) + '9. One\n    1. Two';
       const pos = doc.indexOf('One');
       const state = EditorState.create({
         doc,
@@ -736,7 +745,7 @@ describe('markdownEnterCommand', () => {
       const after = (dispatched as Transaction).state;
 
       expect(undoDepth(after)).toBe(1);
-      expect(after.doc.toString()).toBe('9. \n10. One\n    1. Two');
+      expect(after.doc.toString()).toBe(precedingItems(8) + '9. \n10. One\n    1. Two');
 
       let undone = after;
       undo({ state: undone, dispatch: (tr) => { undone = tr.state; } });
@@ -809,7 +818,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('the exact reported shape: item 6 unchanged, item 7 still reads "7."', () => {
-      const before = '6. Four\nThis a paragraph that breaks the list|\n7. here';
+      const before = precedingItems(5) + '6. Four\nThis a paragraph that breaks the list|\n7. here';
       const after = pressEnterTimes(before, 1)[0]!;
       expect(after).toContain('6. Four');
       expect(after).toContain('7. here');
@@ -819,7 +828,7 @@ describe('markdownEnterCommand', () => {
     it('a genuine new item (Enter at the end of a real marker line) still renumbers the tail correctly - fix does not over-suppress', () => {
       // "8. One" is a real ListItem's own marker line; Enter here inserts
       // a real new "9. " item and must still shift what was "9." to "10."
-      const before = '7. here\n8. One|\n9. Numer';
+      const before = precedingItems(6) + '7. here\n8. One|\n9. Numer';
       const after = pressEnterTimes(before, 1)[0]!;
       expect(after).toContain('9. ');
       expect(after).toContain('10. Numer');
@@ -837,7 +846,7 @@ describe('markdownEnterCommand', () => {
     });
 
     it('trailing whitespace before the cursor (non-zero-width main edit) is still caught', () => {
-      const before = '6. Four\nThis a paragraph that breaks the list   |\n7. here';
+      const before = precedingItems(5) + '6. Four\nThis a paragraph that breaks the list   |\n7. here';
       const after = pressEnterTimes(before, 1)[0]!;
       expect(after).toContain('7. here');
       expect(after).not.toContain('8. here');

@@ -7,7 +7,7 @@ import type { Command } from '@codemirror/view';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
 import { firstSameLineListMark, isListContinuationLine, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
-import { renumberSequentialTail } from '../list/orderedListRenumbering';
+import { planNumberedChanges } from '../list/orderedListStructuralNormalization';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 
 /**
@@ -95,28 +95,6 @@ import { taskMarkerOfListItem } from '../task/taskEngagement';
  * `false` and reaches `deleteMarkupBackward` exactly as before.
  */
 
-/**
- * Closes the numbering gap left behind when Backspace deletes one or more
- * empty/whole ordered-list item(s) — matching CM6's own upstream behavior
- * for the *symmetric* case (Enter on an empty item, which already calls
- * `renumberList(inner.item, doc, changes, -2)`). Delegates directly to
- * `renumberSequentialTail` (`../list/orderedListRenumbering`, shared with
- * Tab/Shift-Tab's own numbering normalizer): the departed item(s)' own
- * *last* member seeds the sequential-run check, and every kept sibling
- * shifts down by exactly the departed count (`shift = -deletedItems.length`)
- * — the negative-shift instance of that shared function's general
- * "anchor plus signed shift" shape. See that module for the full
- * reasoning (irregular-sequence preservation, width-safety gating, zero-
- * padding loss); docs/editor/list-item-contract.md §15/§19/§20 records
- * the original evidence this call site's own behavior is unchanged from.
- */
-function renumberAfterEmptyItemDeletion(
-  state: EditorState,
-  deletedItems: readonly SyntaxNode[]
-) {
-  return renumberSequentialTail(state, deletedItems[deletedItems.length - 1]!, -deletedItems.length);
-}
-
 export const deleteBulletMarkerSeparator: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
   if (selection.ranges.length !== 1 || !selection.main.empty) {
@@ -172,21 +150,13 @@ export const deleteBulletMarkerSeparator: StateCommand = ({ state, dispatch }) =
   // existing empty-item removal wholesale.
   const from = !content || isEmptyTask ? marker.from : marker.to;
 
-  // Empty-item deletion in an OrderedList: close the numbering gap left
-  // behind, matching Enter's own symmetric behavior on the same empty
-  // item (see `renumberAfterEmptyItemDeletion`'s own doc comment). The
-  // non-empty (separator-only) branch is deliberately unaffected — only
-  // removing an item can leave a gap to close. Applies identically to an
-  // empty ordered *task* item (`isEmptyTask`), for the same reason.
-  const renumbers =
-    (!content || isEmptyTask) && listParentName === 'OrderedList' && listItem
-      ? renumberAfterEmptyItemDeletion(state, [listItem])
-      : [];
+  const numbered = planNumberedChanges(state, state.changes({ from, to: boundary }));
+  if (!numbered) return true;
 
   dispatch(
     state.update({
-      changes: [{ from, to: boundary }, ...renumbers],
-      selection: EditorSelection.cursor(from),
+      changes: numbered.changes,
+      selection: EditorSelection.cursor(numbered.changes.mapPos(from, -1)),
       scrollIntoView: true,
       userEvent: 'delete',
     })
@@ -329,15 +299,8 @@ function exactListItemSelectionRun(
  * spanning into a different construct, multi-range) returns `false` and
  * reaches the same fallback chain as before this command existed.
  *
- * One atomic transaction: the item-range deletion and every renumbering
- * rewrite for the surviving siblings after it are dispatched together
- * (`renumberAfterEmptyItemDeletion`, reused unchanged in shape from the
- * collapsed-cursor fix, just given the *whole* deleted run so it can
- * shift survivors down by the run's own length rather than a hardcoded
- * one) — a single undo step restores the pre-deletion document exactly,
- * the same guarantee already verified for the collapsed-cursor case.
- * Bullet runs never renumber (no digits), matching every other call site
- * in this file.
+ * The shared canonical numbering plan composes the deletion and all
+ * affected list numbers in the same root history event.
  */
 export const deleteCompleteListItemSelection: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
@@ -351,15 +314,13 @@ export const deleteCompleteListItemSelection: StateCommand = ({ state, dispatch 
     return false;
   }
 
-  const renumbers =
-    run.listParentName === 'OrderedList'
-      ? renumberAfterEmptyItemDeletion(state, run.items)
-      : [];
+  const numbered = planNumberedChanges(state, state.changes({ from, to }));
+  if (!numbered) return true;
 
   dispatch(
     state.update({
-      changes: [{ from, to }, ...renumbers],
-      selection: EditorSelection.cursor(from),
+      changes: numbered.changes,
+      selection: EditorSelection.cursor(numbered.changes.mapPos(from, -1)),
       scrollIntoView: true,
       userEvent: 'delete',
     })

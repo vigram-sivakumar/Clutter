@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, type EditorState } from '@codemirror/state';
-import { planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { blockIndexAt, blankRunEnd, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceBlockScopes, sourceBoundaryRoles, sourceScopeAt, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 import { reconcileStructuralGap } from './structuralGapReconciliation';
@@ -132,10 +132,10 @@ export function provesBoundedLogicalSequences(state: EditorState, next: EditorSt
   sequences: readonly BoundedLogicalSequence[], stage: 'planned' | 'numbered' = 'planned'): boolean {
   const composed = composeBoundedRegions(state, sequences);
   if (!composed) return false;
-  const { changes, originals, placements } = composed;
+  const { changes } = composed;
   const provisional = stage === 'numbered' ? createMarkdownProofState(state, changes) : null;
   if (stage === 'numbered' && !provisional) return false;
-  const edits = provisional ? planSequenceOrderedListNormalization(state, changes, provisional, originals, placements) : [];
+  const edits = provisional ? planStructuralOrderedListNormalization(state, changes, provisional) : [];
   return edits !== null && provesComposedHierarchy(state, next, composed, ChangeSet.of(edits, changes.newLength));
 }
 
@@ -267,7 +267,7 @@ export function planBoundedLogicalSequences(state: EditorState, sequences: reado
   const { changes, originals, placements } = composed;
   const provisional = createMarkdownProofState(state, changes);
   if (!provisional || !provesComposedHierarchy(state, provisional, composed, ChangeSet.empty(changes.newLength))) return null;
-  const edits = planSequenceOrderedListNormalization(state, changes, provisional, originals, placements);
+  const edits = planStructuralOrderedListNormalization(state, changes, provisional);
   if (!edits) return null;
   const numbering = provisional.changes(edits);
   const finalChanges = changes.compose(numbering);
@@ -426,7 +426,7 @@ export function planLogicalBlockSequence(state: EditorState,
     const next = createMarkdownProofState(state, state.changes(plan.change));
     if (!next || !provesNestedLogicalSequence(state, next, siblings, plan)) return null;
     const changes = state.changes(plan.change);
-    const digits = planSequenceOrderedListNormalization(state, changes, next, siblings, plan.placements);
+    const digits = planStructuralOrderedListNormalization(state, changes, next);
     if (!digits) return null;
     if (!digits.length) return plan;
     const numbering = next.changes(digits);

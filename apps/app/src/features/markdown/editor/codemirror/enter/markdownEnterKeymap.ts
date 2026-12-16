@@ -4,7 +4,6 @@ import { EditorSelection, Prec, type Extension, type StateCommand } from '@codem
 import { keymap } from '@codemirror/view';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 import { isStructuralSeparatorAt, nestedStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
-import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
 import { continueHeadingText, continueSelectedQuoteText, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation, removeQuoteContinuationMarker } from './markdownContinuationCommands';
@@ -87,8 +86,7 @@ export function markdownEnterKeymap(): Extension {
         // A composing Space belongs to native IME text input, not a
         // Markdown marker/table activation.
         run: (target) =>
-          !target.composing && (insertOrderedListMarkerSeparator(target) ||
-          insertTaskMarkerOnSpace(target) ||
+          !target.composing && (insertTaskMarkerOnSpace(target) ||
           insertTableOnShortcutSpace(target)),
       },
     ])

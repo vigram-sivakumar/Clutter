@@ -12,7 +12,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
 
 import { lineOwnsListIndent } from '../list/listLineOwnership';
-import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
+import { planNumberedChanges } from '../list/orderedListStructuralNormalization';
 import { createMarkdownProofState, reviseMarkdownProofState } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, MAX_INDENT_COLUMNS, computeIndentChange, resolveLineIndentContext } from './markdownIndentContext';
 import { inSemanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
@@ -356,8 +356,9 @@ function dispatchAdmittedIndentation(state: EditorState, dispatch: (tr: Transact
   if (!exit) return;
   targets = exit.targets;
   const edits = targets.map(target => target.edit);
-  const allChanges = [...edits, ...planOrderedListNormalization(state, edits)];
-  const changeSet = state.changes(allChanges);
+  const numbered = planNumberedChanges(state, state.changes(edits));
+  if (!numbered) return;
+  const changeSet = numbered.changes;
   const sourcePlan = { planned: changeSet, targets, direction, subtrees, exits: exit.exits,
     lineLocalLists };
   const userEvent = direction === 1 ? 'input.indent.markdown' : 'delete.dedent.markdown';

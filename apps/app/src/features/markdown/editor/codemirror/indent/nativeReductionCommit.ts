@@ -63,7 +63,8 @@ export function validatesNativeReductionCommit(tr: Transaction): boolean {
   const normalizedChanges = intent.proposed.compose(structural);
   const normalized = normalization.empty ? repaired : revision(old, normalizedChanges);
   if (!normalized) return false;
-  const edits = planStructuralOrderedListNormalization(old, normalizedChanges);
+  const edits = planStructuralOrderedListNormalization(old, normalizedChanges, normalized);
+  if (!edits) return false;
   const numbering = normalized.changes(edits);
   const finalChanges = normalizedChanges.compose(numbering);
   if (JSON.stringify(finalChanges.toJSON()) !== JSON.stringify(tr.changes.toJSON())) return false;

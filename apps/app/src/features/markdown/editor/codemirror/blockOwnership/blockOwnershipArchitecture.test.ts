@@ -302,14 +302,14 @@ describe('document block ownership layering', () => {
     expect(operations).not.toContain('function blockIdentity(');
     expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('matchesLogicalBlockPlacement(state, tr.state, place, unit)');
     expect(sequence).toContain('provesNestedLogicalSequence(state, next, siblings, plan)');
-    expect(sequence).toContain('planSequenceOrderedListNormalization(state, changes, provisional,');
+    expect(sequence).toContain('planStructuralOrderedListNormalization(state, changes, provisional)');
     expect(sequence).toContain('provesBoundedLogicalSequences(state, next, [{ siblings, plan }], stage)');
     expect(sequence).toContain('const changes = state.changes(regions.map(region => region.change))');
     expect(sequence).not.toContain('function planLogicalSequenceNumbering(');
-    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('planStructuralOrderedListNormalization(state, changes)');
-    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('isRiskyRenumberRewrite(provisional, edit.from,');
-    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('numberingForRootSequence(tr.startState, tr.changes, intent)');
-    expect(operations.split('rootSequenceNumberingAnnotations(')).toHaveLength(3);
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('planStructuralOrderedListNormalization(state, source)');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('preservesNumberingStructure(provisional, final, digits, edits)');
+    expect(code('../list/orderedListStructuralNormalization.ts')).toContain('planStructuralOrderedListNormalization(tr.startState, tr.changes, tr.state)');
+    expect(operations).not.toContain('rootSequenceNumberingAnnotations(');
     expect(sequence).toContain("provesNestedLogicalSequence(state, numbered, siblings, plan, 'numbered')");
   });
 
@@ -449,7 +449,7 @@ describe('document block ownership layering', () => {
     }
     for (const path of ['../enter/markdownListContinuationCommands.ts', '../enter/markdownListDeletionCommands.ts',
       '../indent/markdownIndentContext.ts', '../list/listItemDescendantRange.ts',
-      '../list/orderedListMarkerCreation.ts', '../embed/embedBlockBoundaries.ts', '../list/listLineDecoration.ts']) {
+      '../embed/embedBlockBoundaries.ts', '../list/listLineDecoration.ts']) {
       expect(code(path)).toContain('blockOwnership/listMarkerSource');
       expect(code(path)).not.toContain('listMarkerDecoration');
     }
@@ -466,7 +466,9 @@ describe('document block ownership layering', () => {
       '../list/listLineDecoration.ts', './sourceLineBoundaries.ts', '../../../render/inlineSpan.ts']) {
       expect(code(path)).not.toMatch(/hardBreakEditingContext|hardBreakEditingCommands|hardBreakMarkerDecoration|parsedHardBreak|isPendingBreak|pendingBreakLineNumber|continueHardBreak|deleteAroundHardBreak|keepBackslashLast/);
     }
-    expect(code('../list/orderedListRenumbering.ts')).toContain('export function nextOrderedMarker(');
+    expect(code('../list/orderedListRenumbering.ts')).not.toMatch(/nextOrderedMarker|renumberSequentialTail|isRiskyRenumberRewrite/);
+    expect(existsSync(new URL('../list/orderedListTabNormalization.ts', import.meta.url))).toBe(false);
+    expect(existsSync(new URL('../list/orderedListMarkerCreation.ts', import.meta.url))).toBe(false);
     expect(code('../enter/markdownListContinuationCommands.ts')).not.toContain('function nextOrderedMarker(');
   });
 
