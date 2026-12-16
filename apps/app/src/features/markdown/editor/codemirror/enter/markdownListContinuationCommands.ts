@@ -2,6 +2,7 @@ import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree, indentUnit, language, syntaxTree } from '@codemirror/language';
 import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
+import { METADATA_TOKEN_PATTERN } from '@core/vault/ingest/grammar/taskLineScanner';
 import { listItemContentColumn } from '../list/listLineOwnership';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, EditorState, type ChangeSet, type StateCommand, type Transaction } from '@codemirror/state';
@@ -9,7 +10,7 @@ import { MARKDOWN_INDENT_COLUMNS } from '@shared/markdownIndentation';
 import { classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { listItemLiteralNumber } from '../list/orderedListRenumbering';
 import { planNumberedChanges } from '../list/orderedListStructuralNormalization';
-import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
+import { taskMarkerOfListItem, taskCompletionRemovalRanges, taskCompletionSuffixStart } from '../task/taskEngagement';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { isolateHistory } from '@codemirror/commands';
 import { explicitRootCaretLanding } from '../semanticBlockSelection/semanticHistoryIntent';
@@ -300,16 +301,54 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
   return true;
 };
 
+/** Plan only the task-owned concealed bytes which would otherwise
+ * cross the split or be removed by its selection. Keep earlier tokens
+ * in place. The shared range owner supplies each syntax separator and
+ * the contiguous trailing suffix (including its existing whitespace).
+ * No raw @-text recognition or second task metadata grammar. */
+function planTaskCompletionSplit(state: EditorState, contentStart: number, lineEnd: number,
+  from: number, to: number, metadata: ReturnType<typeof taskCompletionRemovalRanges>,
+  suffixStart: number | undefined) {
+  const spans: { from: number; to: number }[] = metadata
+    .filter(range => suffixStart === undefined || range.from < suffixStart);
+  if (suffixStart !== undefined) {
+    spans.push({ from: suffixStart, to: lineEnd });
+    // The entire trailing concealed suffix is the visible end edge.
+    from = Math.min(from, suffixStart);
+  }
+  // A range endpoint inside a concealed occurrence represents that
+  // occurrence's visible edge, not permission to split its spelling.
+  for (const span of spans) {
+    if (span.from < from && from < span.to) from = span.from;
+  }
+  to = Math.max(from, to);
+  const removals: { from: number; to: number; insert: string }[] = [];
+  let completion = '';
+  for (const span of spans) {
+    if (span.to <= from) continue;
+    const raw = state.sliceDoc(span.from, span.to);
+    // At content-start the existing checkbox separator suffices. At
+    // any other edge keep the actual separator, supplying one only
+    // when the relocated token would otherwise have no syntax boundary.
+    completion += !completion && from === contentStart
+      ? raw.replace(/^[ \t]*/, '')
+      : /^[ \t]/.test(raw) ? raw : ' ' + raw;
+    // Extend the primary replacement over any touched concealed span,
+    // including one exactly adjacent to the selection. Later spans
+    // are removed separately, leaving all intervening visible bytes.
+    if (span.from <= to) to = Math.max(to, span.to);
+    else removals.push({ from: span.from, to: span.to, insert: '' });
+  }
+  return { from, to, completion, removals };
+}
+
 /** Preserve the original task checkbox and its separator when splitting
- * at content-start. The same task split owns a checked marker-line's
- * trailing parsed completion token: move its syntax to the original
- * checked task, never to the new unchecked sibling (UX16). Reuse the
- * existing marker/numbering plan for both caret and single-line text
- * replacement; other collapsed ordinary tasks remain native. Empty
- * tasks without visible content retain their existing exit behavior;
- * ambiguous metadata shapes are
- * not silently reassigned. The complete split is one root transaction.
- */
+ * at content-start. A task with owned concealed completion metadata
+ * uses this same split at any marker-line content edge, regardless of
+ * token count, placement, checkbox state or visible content length.
+ * Keep the original marker's metadata, not the new unchecked sibling's.
+ * Empty tasks without metadata and other ordinary collapsed tasks
+ * retain native continuation. One root transaction and history event. */
 export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
   if (state.readOnly || selection.ranges.length !== 1) return false;
@@ -323,84 +362,68 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
       break;
     }
   }
-  if (!listItem) {
-    return false;
-  }
+  if (!listItem) return false;
 
   const taskMarker = taskMarkerOfListItem(listItem, state);
-  if (!taskMarker) {
-    return false;
-  }
+  if (!taskMarker) return false;
 
   const contentStart = taskContentBoundaryAfter(state, taskMarker);
   const insideCheckbox = pos > taskMarker.from && pos <= taskMarker.to;
   const line = state.doc.lineAt(taskMarker.from);
   const atStart = insideCheckbox || pos === contentStart;
-  const parsedMetadata = taskMarker.parent?.getChildren('TaskCompletionMetadata') ?? [];
-  const metadata = isTaskMarkerChecked(state.sliceDoc(taskMarker.from, taskMarker.to))
-    ? parsedMetadata : [];
-  const ownsSplit = metadata.length > 0 && pos >= contentStart && pos <= line.to;
+  if (!atStart && (pos < contentStart || pos > line.to)) return false;
+  if (line.text.includes('@completed:') && !ensureSyntaxTree(state, line.to, 100)) return true;
+  const metadata = taskCompletionRemovalRanges(state, taskMarker);
+  const hasMetadata = metadata.length > 0;
   if (selected) {
-    if (pos < contentStart || end > line.to || end > (taskMarker.parent?.to ?? line.to)) return false;
-    if (!selectedMarkerTextFits(state, listItem, contentStart) ||
-        parsedMetadata.length !== metadata.length) return true;
-  } else if (!atStart && !ownsSplit) return false;
+    if (pos < contentStart || end > line.to) return false;
+    const taskEnd = taskMarker.parent!.to;
+    if (hasMetadata) {
+      // The parser may end before physical trailing whitespace. It is
+      // still the same editable row, not a reason to fall through to a
+      // native replacement that could erase concealed source.
+      if (end > taskEnd && !/^[ \t]*$/.test(state.sliceDoc(taskEnd, end))) return true;
+    } else {
+      if (end > taskEnd) return false;
+      if (!selectedMarkerTextFits(state, listItem, contentStart)) return true;
+    }
+  } else if (!atStart && !hasMetadata) return false;
+  if (hasMetadata && intersectsSemanticFold(state, line.from, listItem.to)) return true;
 
-  let splitAt = atStart ? contentStart : pos;
-  let completion = '';
-  let suffixFrom = line.to;
-  if (metadata.length) {
-    // A single trailing parsed token with a real separator can move
-    // without reinterpreting ordinary inline text or other task data.
-    const token = metadata[0]!;
-    if (metadata.length !== 1 || token.from < contentStart || token.to > line.to ||
-        !/^[ \t]*$/.test(state.sliceDoc(token.to, line.to)) ||
-        intersectsSemanticFold(state, line.from, listItem.to) ||
-        (pos > token.from && pos < token.to)) return true;
-    const separator = /[ \t]*$/.exec(state.sliceDoc(contentStart, token.from))![0];
-    suffixFrom = token.from - separator.length;
-    // Completion-only tasks and missing separators are not proven
-    // visible-content splits. Do not turn their date into a new task.
-    if (suffixFrom <= contentStart || !separator || (selected && end > suffixFrom)) return true;
-    splitAt = Math.min(splitAt, suffixFrom);
-    completion = state.sliceDoc(splitAt === contentStart ? token.from : suffixFrom, line.to);
-  }
-  if (!/\S/.test(state.doc.sliceString(contentStart, line.to))) {
-    // Empty task: defer to continueMarkup's own established list-exit behavior.
+  if (!hasMetadata && !/\S/.test(state.sliceDoc(contentStart, line.to))) {
+    // Truly empty task: defer to the established native list exit.
     return false;
   }
+  const splitAt = atStart ? contentStart : pos;
+  const split = planTaskCompletionSplit(state, contentStart, line.to,
+    splitAt, selected ? end : splitAt, metadata, hasMetadata ? taskCompletionSuffixStart(state, taskMarker) : undefined);
 
   const marker = listItem.firstChild!; // validated by taskMarkerOfListItem
   const markerText = state.sliceDoc(marker.from, marker.to);
   const indent = state.sliceDoc(line.from, marker.from);
   const markerSeparator = state.sliceDoc(marker.to, taskMarker.from);
-  const insert = completion + state.lineBreak + indent + markerText + markerSeparator + '[ ] ';
-  const source = state.changes([{ from: splitAt, to: completion && splitAt === suffixFrom ? line.to : selected ? end : splitAt, insert },
-    ...(completion && splitAt < suffixFrom ? [{ from: suffixFrom, to: line.to, insert: '' }] : [])]);
+  const insert = split.completion + state.lineBreak + indent + markerText + markerSeparator + '[ ] ';
+  const source = state.changes([{ from: split.from, to: split.to, insert }, ...split.removals]);
   const numbered = planNumberedChanges(state, source);
   if (!numbered) return true;
   const { changes, digits } = numbered;
-  const caret = splitAt + insert.length;
+  const caret = split.from + insert.length;
   const selectionAfter = EditorSelection.single(digits.mapPos(caret, 1));
   const tr = state.update({
     changes,
     selection: selectionAfter,
     scrollIntoView: true,
     userEvent: 'input',
-    // A metadata-preserving split can place the new caret beyond the
-    // native mapping of the original visible content edge. Existing
-    // root history captures the validated landing for replay.
-    ...(completion || selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
+    ...(hasMetadata || selected ? { annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)] } : {}),
   });
   const freshFrom = digits.mapPos(caret - (markerText.length + markerSeparator.length + '[ ] '.length), -1);
-  if ((selected || (completion && listItem.to > line.to)) &&
+  if ((selected || hasMetadata) &&
       !provesSelectedMarkerSplit(tr, changes, selectionAfter, marker, freshFrom)) return true;
-  if (completion || selected) {
-    // Confirm the actual filtered transaction, not only the provisional
-    // string. The retained marker owns the one original token, and the
-    // new sibling has a real unchecked marker with no completion token.
-    if (!tr.newDoc.eq(changes.apply(state.doc)) ||
-        !tr.newSelection.eq(selectionAfter)) return true;
+  if (hasMetadata || selected) {
+    // Verify actual sibling markers and every exact owned token, in
+    // original order. A relocated occurrence must still parse; no
+    // completion token may be manufactured or assigned to the fresh
+    // task. The normal numbering, child, fold and caret proofs stand.
     const tree = ensureSyntaxTree(tr.state, tr.newDoc.length, 100);
     if (!tree) return true;
     const taskAt = (markerFrom: number) => {
@@ -410,12 +433,32 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
     };
     const retained = taskAt(changes.mapPos(marker.from, -1));
     const fresh = taskAt(freshFrom);
-    const dates = retained?.parent?.getChildren('TaskCompletionMetadata') ?? [];
     if (!retained || !fresh || retained.from !== changes.mapPos(taskMarker.from, 1) ||
         tr.state.sliceDoc(retained.from, retained.to) !== state.sliceDoc(taskMarker.from, taskMarker.to) ||
-        tr.state.sliceDoc(fresh.from, fresh.to) !== '[ ]' || fresh.parent?.getChildren('TaskCompletionMetadata').length ||
-        dates.length !== metadata.length || (completion && tr.state.sliceDoc(dates[0]!.from, dates[0]!.to) !==
-          state.sliceDoc(metadata[0]!.from, metadata[0]!.to))) return true;
+        tr.state.sliceDoc(fresh.from, fresh.to) !== '[ ]') return true;
+    const dates = taskCompletionRemovalRanges(tr.state, retained);
+    if (taskCompletionRemovalRanges(tr.state, fresh).length || dates.length !== metadata.length ||
+        metadata.some((token, i) => tr.state.sliceDoc(dates[i]!.tokenFrom, dates[i]!.to) !==
+          state.sliceDoc(token.tokenFrom, token.to))) return true;
+    // The ingestion grammar can capture a malformed suffix beyond a
+    // parsed date (for example adjacent punctuation). Preserve the
+    // actual token interpretation as well as its parsed spelling;
+    // don't relocate that suffix as hidden content or change it silently.
+    if (hasMetadata) {
+      const rawTokens = (row: typeof line) => new Map([...row.text.matchAll(METADATA_TOKEN_PATTERN)]
+        .map(match => [row.from + match.index!, match[0]] as const));
+      const before = rawTokens(line), after = rawTokens(tr.newDoc.lineAt(retained.from));
+      if (metadata.some((token, i) => before.get(token.tokenFrom) !== after.get(dates[i]!.tokenFrom))) return true;
+    }
+    // Check both physical rows, including any newly parsed occurrence
+    // outside the task container. The row-local owner is authoritative.
+    let occurrence = 0, valid = true;
+    tree.iterate({ from: tr.newDoc.lineAt(retained.from).from, to: tr.newDoc.lineAt(fresh.from).to, enter(node) {
+      if (node.name !== 'TaskCompletionMetadata') return;
+      const expected = dates[occurrence++];
+      if (!expected || node.from !== expected.tokenFrom || node.to !== expected.to) valid = false;
+    } });
+    if (!valid || occurrence !== dates.length) return true;
   }
   dispatch(tr);
   return true;

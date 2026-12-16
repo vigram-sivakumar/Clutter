@@ -15,6 +15,7 @@ import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../bui
 import { createEditorView } from '../createEditorView';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { listItemAtMarker, listItemMarker } from '../blockOwnership/listMarkerSource';
+import { taskCompletionRemovalRanges, taskMarkerOnLine } from '../task/taskEngagement';
 
 /**
  * Enter and Backspace on list continuation lines, through the editor built the way the app builds it
@@ -225,7 +226,7 @@ describe('completed task split retains completion ownership (UX 16)', () => {
     ['start', '- [x] |Done ' + date, '- [x] ' + date + '\n- [ ] |Done'],
     ['middle', '- [x] Do|ne ' + date, '- [x] Do ' + date + '\n- [ ] |ne'],
     ['visible end', '- [x] Done| ' + date, '- [x] Done ' + date + '\n- [ ] |'],
-    ['ordered middle', '3. [x] Do|ne ' + date + '\n4. Next', '3. [x] Do ' + date + '\n4. [ ] |ne\n5. Next'],
+    ['ordered middle', '3. [x] Do|ne ' + date + '\n4. Next', '1. [x] Do ' + date + '\n2. [ ] |ne\n3. Next'],
   ])('keeps the date on the original checked task at %s for Enter and Shift-Enter', (_edge, before, after) => {
     for (const shift of [false, true]) {
       const view = mount(before);
@@ -242,16 +243,132 @@ describe('completed task split retains completion ownership (UX 16)', () => {
 });
 
 
+describe('task Enter preserves all marker-owned completion metadata', () => {
+  const first = '@completed:2026-08-30';
+  const second = '@completed:2026-08-31';
+  const third = '@completed:2026-09-01';
+
+  function datesAt(view: EditorView, row: number) {
+    const line = view.state.doc.line(row);
+    expect(ensureSyntaxTree(view.state, view.state.doc.length, 100)).not.toBeNull();
+    const marker = taskMarkerOnLine(view.state, line);
+    expect(marker).not.toBeNull();
+    return taskCompletionRemovalRanges(view.state, marker!).map(range =>
+      view.state.sliceDoc(range.tokenFrom, range.to));
+  }
+
+  it.each([
+    ['repeated trailing dates', '- [x] A|B ' + first + ' ' + second,
+      '- [x] A ' + first + ' ' + second + '\n- [ ] |B', 1, [first, second]],
+    ['at the visible end', '- [x] AB|  ' + first + '  ' + second + ' ',
+      '- [x] AB  ' + first + '  ' + second + ' \n- [ ] |', 1, [first, second]],
+    ['nonterminal incoming date', '- [x] A|B ' + first + ' C',
+      '- [x] A ' + first + '\n- [ ] |B C', 1, [first]],
+    ['nonterminal retained date', '- [x] A ' + first + ' B|C',
+      '- [x] A ' + first + ' B\n- [ ] |C', 1, [first]],
+    ['retained raw suffix interpretation', '- [x] A ' + first + '! B|C',
+      '- [x] A ' + first + '! B\n- [ ] |C', 1, [first]],
+    ['mixed positions and repeated dates', '- [x] A ' + first + ' B|C ' + second + ' D ' + third,
+      '- [x] A ' + first + ' B ' + second + ' ' + third + '\n- [ ] |C D', 1, [first, second, third]],
+    ['completion-only start', '- [x] |' + first + ' ' + second,
+      '- [x] ' + first + ' ' + second + '\n- [ ] |', 1, [first, second]],
+    ['completion-only raw end', '- [x] ' + first + '|',
+      '- [x] ' + first + '\n- [ ] |', 1, [first]],
+    ['unchecked marker with existing metadata', '- [ ] A|B ' + first,
+      '- [ ] A ' + first + '\n- [ ] |B', 1, [first]],
+    ['non-dash checked marker', '* [X] A|B ' + first + ' C',
+      '* [X] A ' + first + '\n* [ ] |B C', 1, [first]],
+    ['nested numbered marker and adjacent task', '- Parent\n    1. [x] A|B ' + first + ' C\n    2. [x] Later ' + second,
+      '- Parent\n    1. [x] A ' + first + '\n    2. [ ] |B C\n    3. [x] Later ' + second, 2, [first]],
+    ['literal metadata is ordinary text', '- [x] A|B `' + second + '` ' + first,
+      '- [x] A ' + first + '\n- [ ] |B `' + second + '`', 1, [first]],
+    ['visible date is ordinary text', '- [x] A|B @2026-09-02 ' + first,
+      '- [x] A ' + first + '\n- [ ] |B @2026-09-02', 1, [first]],
+  ] as const)('splits %s without losing or reassigning concealed occurrences', (_kind, before, after, row, dates) => {
+    for (const shift of [false, true]) {
+      const view = mount(before);
+      view.focus();
+      expect(datesAt(view, row)).toEqual(dates);
+      expect(press(view, 'Enter', shift)).toBe(true);
+      expect(shown(view)).toBe(after);
+      expect(datesAt(view, row)).toEqual(dates);
+      expect(datesAt(view, row + 1)).toEqual([]);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(shown(view)).toBe(before);
+      expect(redo(view)).toBe(true);
+      expect(shown(view)).toBe(after);
+      expect(datesAt(view, row)).toEqual(dates);
+      expect(datesAt(view, row + 1)).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['crosses an inline occurrence', '- [x] A|bc ' + first + ' DeF ' + second,
+      'bc ' + first + ' De', '- [x] A ' + first + ' ' + second + '\n- [ ] |F', [first, second]],
+    ['all visible text and completion suffix', '- [x] |AB ' + first + ' ' + second,
+      'AB ' + first + ' ' + second, '- [x] ' + first + ' ' + second + '\n- [ ] |', [first, second]],
+    ['includes trailing physical whitespace', '- [x] |AB ' + first + '  ',
+      'AB ' + first + '  ', '- [x] ' + first + '  \n- [ ] |', [first]],
+    ['starts inside concealed source', '- [x] A @completed:2026-|08-30 bcD',
+      '08-30 bc', '- [x] A ' + first + '\n- [ ] |D', [first]],
+  ] as const)('retains concealed tokens when replacing a selection that %s', (_kind, before, selected, after, dates) => {
+    for (const shift of [false, true]) {
+      for (const reverse of [false, true]) {
+        const view = mount(before);
+        view.focus();
+        const from = view.state.selection.main.head;
+        const to = from + selected.length;
+        const selection = EditorSelection.single(reverse ? to : from, reverse ? from : to);
+        view.dispatch({ selection });
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(view.state.sliceDoc(from, to)).toBe(selected);
+        expect(datesAt(view, 1)).toEqual(dates);
+        expect(press(view, 'Enter', shift)).toBe(true);
+        expect(shown(view)).toBe(after);
+        expect(datesAt(view, 1)).toEqual(dates);
+        expect(datesAt(view, 2)).toEqual([]);
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(before.replace('|', ''));
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(redo(view)).toBe(true);
+        expect(shown(view)).toBe(after);
+      }
+    }
+  });
+
+  it('refuses changing a malformed raw completion value while preserving its parsed token', () => {
+    const before = '- [x] A|B ' + first + '! C';
+    const view = mount(before);
+    expect(datesAt(view, 1)).toEqual([first]);
+    press(view, 'Enter');
+    expect(shown(view)).toBe(before);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('keeps the original completion-only task when the fresh empty task exits', () => {
+    const view = mount('- [x] |' + first);
+    press(view, 'Enter');
+    expect(shown(view)).toBe('- [x] ' + first + '\n- [ ] |');
+    press(view, 'Enter');
+    expect(shown(view)).toBe('- [x] ' + first + '\n|');
+    expect(datesAt(view, 1)).toEqual([first]);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe('- [x] ' + first + '\n- [ ] |');
+  });
+});
+
 describe('selected visible marker-line text continuation (UX 16 and 21)', () => {
   const date = '@completed:2026-08-31';
 
   it.each([
     ['bullet', '- A|bcD', '- A\n- |D'],
-    ['ordered', '3. A|bcD\n4. Next', '3. A\n4. |D\n5. Next'],
+    ['ordered', '3. A|bcD\n4. Next', '1. A\n2. |D\n3. Next'],
     ['unchecked task', '- [ ] A|bcD', '- [ ] A\n- [ ] |D'],
     ['checked task', '- [x] A|bcD ' + date, '- [x] A ' + date + '\n- [ ] |D'],
     ['ordered checked task', '3. [x] A|bcD ' + date + '\n4. Next',
-      '3. [x] A ' + date + '\n4. [ ] |D\n5. Next'],
+      '1. [x] A ' + date + '\n2. [ ] |D\n3. Next'],
     ['content start', '- |bcD', '- \n- |D'],
     ['content end', '- A|bc', '- A\n- |'],
     ['all visible checked text', '- [x] |bc ' + date, '- [x] ' + date + '\n- [ ] |'],
@@ -284,6 +401,8 @@ describe('selected visible marker-line text continuation (UX 16 and 21)', () => 
 
 
 describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () => {
+  // A real canonical 9→10 transition, not an irregular list starting at 9.
+  const numberedPrefix = Array.from({ length: 8 }, (_, i) => (i + 1) + '. Earlier\n').join('');
   it.each([
     ['bullet chain', '- - A|bcD', 'bc', '- - A\n- |D'],
     ['ordered chain', '1. 1. A|bcD\n2. Later', 'bc', '1. 1. A\n2. |D\n3. Later'],
@@ -301,8 +420,8 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
     ['literal fenced body', '~~~\nA|bcD\n~~~\n', 'bc', '~~~\nA\n|D\n~~~\n'],
     ['cross-line prose', 'a|bc\nsecond\nthird', 'bc\nsecond\nth', 'a\n|ird'],
     ['parent marker-line bullet', '- A|bcD\n    - Child', 'bc', '- A\n- |D\n    - Child'],
-    ['parent marker-line ordered width growth', '9. A|bcD\n    1. Child\n10. Later', 'bc',
-      '9. A\n10. |D\n    1. Child\n11. Later'],
+    ['parent marker-line ordered width growth', numberedPrefix + '9. A|bcD\n    1. Child\n10. Later', 'bc',
+      numberedPrefix + '9. A\n10. |D\n    1. Child\n11. Later'],
     ['parent marker-line unchecked task', '- [ ] A|bcD\n    - Child', 'bc',
       '- [ ] A\n- [ ] |D\n    - Child'],
     ['parent marker-line completed task', '- [x] A|bcD @completed:2026-08-31\n    - Child', 'bc',
@@ -321,11 +440,12 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
         expect(view.state.selection.eq(selection)).toBe(true);
         expect(view.state.sliceDoc(from, to)).toBe(removed);
         const parentCase = _kind.startsWith('parent marker-line');
+        const markerRow = view.state.doc.lineAt(from).number;
         if (parentCase) {
           const tree = ensureSyntaxTree(view.state, view.state.doc.length, 100);
           expect(tree).not.toBeNull();
-          const original = listItemAtMarker(view.state, 0);
-          expect(original?.to).toBeGreaterThan(view.state.doc.line(1).to);
+          const original = listItemAtMarker(view.state, view.state.doc.line(markerRow).from);
+          expect(original?.to).toBeGreaterThan(view.state.doc.line(markerRow).to);
           expect((original?.getChildren('BulletList').length ?? 0) + (original?.getChildren('OrderedList').length ?? 0)).toBe(1);
         }
         expect(undoDepth(view.state)).toBe(0);
@@ -334,10 +454,10 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
         expect(view.state.selection.main.empty).toBe(true);
         if (parentCase) {
           expect(ensureSyntaxTree(view.state, view.state.doc.length, 100)).not.toBeNull();
-          const left = listItemAtMarker(view.state, 0);
-          const right = listItemAtMarker(view.state, view.state.doc.line(2).from);
-          expect(left?.to).toBeLessThanOrEqual(view.state.doc.line(1).to);
-          expect(right?.to).toBeGreaterThan(view.state.doc.line(2).to);
+          const left = listItemAtMarker(view.state, view.state.doc.line(markerRow).from);
+          const right = listItemAtMarker(view.state, view.state.doc.line(markerRow + 1).from);
+          expect(left?.to).toBeLessThanOrEqual(view.state.doc.line(markerRow).to);
+          expect(right?.to).toBeGreaterThan(view.state.doc.line(markerRow + 1).to);
           const children = [...(right?.getChildren('BulletList') ?? []), ...(right?.getChildren('OrderedList') ?? [])];
           expect(children).toHaveLength(1);
           // The parser may include residual indentation in a list
@@ -346,7 +466,7 @@ describe('remaining selected-text continuation contexts (UX 17, 21 and 22)', () 
           const childItems = children[0]!.getChildren('ListItem');
           expect(childItems).toHaveLength(1);
           const childMarker = listItemMarker(childItems[0]!);
-          const childLine = view.state.doc.line(3);
+          const childLine = view.state.doc.line(markerRow + 2);
           expect(childMarker?.from).toBe(childLine.from + 4);
           expect(childMarker?.name).toBe('ListMark');
           expect(childItems[0]!.to).toBe(childLine.to);
