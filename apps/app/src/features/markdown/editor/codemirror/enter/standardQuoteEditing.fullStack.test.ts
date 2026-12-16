@@ -627,6 +627,10 @@ describe('editable quote separation through the real root keymap', () => {
     ['First\n===\n|Second', 'First|Second\n===', backspace],
     ['# First| ##\nSecond\n---', '# First|Second ##', del],
     ['# First\n|Second', '# First|Second', backspace],
+    ['# \n|Second', '# |Second', backspace],
+    ['# |\nSecond', '# |Second', del],
+    ['1. \n|Second', '1. |Second', backspace],
+    ['1. |\nSecond', '1. |Second', del],
     ['- First|\n\nSecond', '- First|Second', del],
     ['- First\n\n|Second', '- First|Second', backspace],
     ['- First\n|Second', '- First|Second', backspace],
@@ -761,6 +765,58 @@ describe('editable quote separation through the real root keymap', () => {
     del(view);
     expect(show(view)).toBe(before);
     expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['Backspace', 'Delete'] as const)('fills the final empty quoted line with %s and preserves every earlier marker', command => {
+    for (const marker of ['>', '> ']) {
+      for (const nested of [false, true]) {
+        const indent = nested ? '    ' : '';
+        const prefix = nested ? '- Parent\n' : '';
+        const suffix = nested ? '\n- Outside' : '';
+        const quote = ['> This is hwre', '>', '>', marker].map(line => indent + line).join('\n');
+        const original = prefix + quote + '\n\n' + indent + 'Hey' + suffix;
+        const before = prefix + quote + (command === 'Delete' ? '|' : '') +
+          '\n\n' + (command === 'Backspace' ? '|' : '') + indent + 'Hey' + suffix;
+        const expected = prefix + quote + '|Hey' + suffix;
+        const view = mount(before);
+        view.focus();
+        const selection = view.state.selection;
+        const depth = undoDepth(view.state);
+        expect(isStructuralSeparatorAt(view.state, view.state.doc.line(nested ? 6 : 5).from)).toBe(true);
+        if (command === 'Backspace') backspace(view); else del(view);
+        expect(show(view)).toBe(expected);
+        expect(inSemanticBlockMode(view.state)).toBe(false);
+        const finalLine = view.state.doc.line(nested ? 5 : 4);
+        expect(sourceScopeAt(view.state, finalLine.from)?.range.kind).toBe('Blockquote');
+        expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+        expect(undoDepth(view.state)).toBe(depth + 1);
+        const after = view.state.selection;
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(original);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(redo(view)).toBe(true);
+        expect(show(view)).toBe(expected);
+        expect(view.state.selection.eq(after)).toBe(true);
+      }
+    }
+  });
+
+  it.each(['Backspace', 'Delete'] as const)('removes an extra editable blank before filling an empty quote on %s', command => {
+    const before = command === 'Backspace' ? '> First\n>\n\n\n|Hey' : '> First\n>|\n\n\nHey';
+    const afterBlank = command === 'Backspace' ? '> First\n>\n\n|Hey' : '> First\n>|\n\nHey';
+    const view = mount(before);
+    view.focus();
+    const erase = command === 'Backspace' ? backspace : del;
+    erase(view);
+    expect(show(view)).toBe(afterBlank);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    erase(view);
+    expect(show(view)).toBe('> First\n>|Hey');
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(afterBlank);
+    expect(undo(view)).toBe(true);
+    expect(show(view)).toBe(before);
   });
 
   it.each(['> First'])('removes an extra editable blank before joining on forward Delete: %s', first => {

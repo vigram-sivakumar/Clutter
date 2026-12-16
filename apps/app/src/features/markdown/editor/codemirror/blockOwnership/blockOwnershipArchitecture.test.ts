@@ -263,6 +263,17 @@ describe('document block ownership layering', () => {
     expect(code('../table/tableRootSelectionSnap.ts')).toContain('indent/nativeReductionCommit');
   });
 
+  it('proves the actual structural merge owner even when the destination has no text node', () => {
+    const boundaries = code('./blockInsertionBoundaries.ts');
+    const merge = boundaries.slice(boundaries.indexOf('export function planStructuralBoundaryMerge('),
+      boundaries.indexOf('function preservesTaskMergeMetadata('));
+    expect(merge).toContain('const mergeEndpoint = ');
+    expect(merge).toContain('merged.owner.from !== changes.mapPos(destination.owner.from, -1)');
+    expect(merge).toContain('merged.textFrom !== changes.mapPos(destination.textFrom, -1)');
+    expect(merge).not.toContain('emptyMarker');
+    expect(merge).not.toContain('destination.node.parent');
+  });
+
   it('keeps one boundary blank removal owner with root and nested proof paths', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
     // Both physical root and independently owned child blank removals

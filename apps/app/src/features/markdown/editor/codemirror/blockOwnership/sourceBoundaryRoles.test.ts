@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
-import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planNewlyReservedCodeWritingLine } from './blockInsertionBoundaries';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit, planStructuralTypeTransition, planNewlyReservedCodeWritingLine, planStructuralBoundaryMerge } from './blockInsertionBoundaries';
 
 import { planStructuralNormalization } from './structuralNormalization';
 
@@ -37,6 +37,49 @@ describe('canonical blank-run traversal', () => {
     expect(blankRunEnd(raw, 4)).toBe(4);
     expect(blankRunStart([], 0)).toBe(0);
     expect(blankRunEnd([], 0)).toBe(0);
+  });
+});
+
+describe('source-only text merge destination admission', () => {
+  it.each([
+    ['>', '\n\n', 'Blockquote'],
+    ['> ', '\n\n', 'Blockquote'],
+    ['> First\n>\n>\n>', '\n\n', 'Blockquote'],
+    ['> First\n> \n> ', '\n\n', 'Blockquote'],
+    ['# ', '\n', 'ATXHeading1'],
+    ['## ', '\n', 'ATXHeading2'],
+    ['- ', '\n', 'ListItem'],
+    ['1. ', '\n', 'ListItem'],
+  ] as const)('retains the actual marker owner when filling %j', (marker, gap, kind) => {
+    const state = parsed(marker + gap + 'Hey');
+    const roles = sourceBoundaryRoles(state)!;
+    expect(roles.editable.map(unit => unit.kind)).toEqual([kind, 'Paragraph']);
+    const [left, right] = roles.editable;
+    for (const direction of [-1, 1] as const) {
+      const plan = planStructuralBoundaryMerge(state, left!, right!, direction);
+      expect(plan?.changes.apply(state.doc).toString()).toBe(marker + 'Hey');
+      expect(plan?.caret).toBe(marker.length);
+      const next = state.update({ changes: plan!.changes, filter: false }).state;
+      expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+      expect(semanticBlocks(next)?.map(unit => unit.kind)).toEqual([kind]);
+      expect(structuralLines(next)).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['> First\n>\n\n\nHey', 'editable blank'],
+    ['> - Child\n>\n\nHey', 'nested structural content'],
+    ['>     \n\nHey', 'code-conversion risk'],
+    ['#\nHey', 'missing mandatory heading separator'],
+  ])('retains source protection for %s (%s)', (source, _reason) => {
+    const state = parsed(source);
+    const roles = sourceBoundaryRoles(state)!;
+    const left = roles.editable[0]!, right = roles.editable[roles.editable.length - 1]!;
+    expect(left.kind === 'Blockquote' || left.kind === 'ATXHeading1').toBe(true);
+    expect(right.kind).toBe('Paragraph');
+    for (const direction of [-1, 1] as const) {
+      expect(planStructuralBoundaryMerge(state, left, right, direction)).toBeNull();
+    }
   });
 });
 

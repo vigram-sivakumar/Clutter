@@ -632,14 +632,14 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     if (indent(left) !== indent(right)) return null;
   }
 
-  // Resolve only actual parsed text owners. A list's physical extent
-  // alone does not prove the last line is an eligible marker-line
-  // paragraph. A simple paired heading has a distinct text end and
-  // physical suffix. Task marker consumption must separately
-  // prove compatible checkbox state and retained metadata meaning.
-  const textOwner = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
+  // Resolve the actual structural owner and its editable text edge.
+  // A marker-only destination can have no text node yet; the actual
+  // owner still has to survive the join. Retain existing text-anchor
+  // proof for populated containers, heading delimiters and task metadata.
+  // A list's physical extent alone is not editable text admission.
+  const mergeEndpoint = (revision: EditorState, parsed: NonNullable<ReturnType<typeof ensureSyntaxTree>>,
     kind: SemanticBlockRange['kind'], from: number, to: number, following: boolean):
-    { node: SyntaxNode; contentFrom: number; contentTo?: number; task: string | null; emptyMarker?: true } | null => {
+    { owner: SyntaxNode; contentFrom: number; contentTo?: number; task: string | null; textFrom?: number } | null => {
     const line = revision.doc.lineAt(from);
     const markerFrom = line.from + line.text.length - line.text.trimStart().length;
     const oneLine = line.to === to;
@@ -668,21 +668,24 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
             content.from < from && content.to >= to) node = content;
       }
       if (!node || (nested && following && node.from !== markerFrom)) return null;
-      return { node, contentFrom: nested ? markerFrom : from, task: null };
+      return { owner: node, contentFrom: nested ? markerFrom : from, task: null };
     }
     if (isAtxHeadingNode(kind) || isSetextHeadingNode(kind)) {
       const node = exactOwner();
       if (!node) return null;
       const paired = pairedHeadingTextRange(revision, node);
       if (paired?.sourceEnd === to) {
-        return { node, contentFrom: paired.from, contentTo: paired.to, task: null };
+        return { owner: node, contentFrom: paired.from, contentTo: paired.to, task: null };
       }
       if (!isAtxHeadingNode(kind) || !oneLine) return null;
       const marker = node.firstChild;
       if (marker?.name !== 'HeaderMark' || marker.from !== markerFrom ||
           hasAtxClosingDelimiter(node, line.text.slice(marker.to - line.from))) return null;
       const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
-      return contentFrom < to ? { node, contentFrom, task: null } : null;
+      // An open heading with its real separator can receive text even
+      // when no title exists yet. Incoming headings still need text.
+      return contentFrom < to || (!following && marker.to < to)
+        ? { owner: node, contentFrom, task: null } : null;
     }
     if (kind === 'ListItem' && oneLine) {
       const item = listItemAtMarker(revision, markerFrom);
@@ -696,31 +699,46 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
         // An empty item with a real marker separator can receive text.
         // The unchanged marker and final exact list owner prove identity.
         return !following && marker.to < to && /^[ \t]+$/.test(revision.sliceDoc(marker.to, to))
-          ? { node: marker, contentFrom: to, task: null, emptyMarker: true } : null;
+          ? { owner: item, contentFrom: to, task: null } : null;
       }
       const task = taskMarkerOfListItem(item, revision);
       if (task) {
         if (content.name !== 'Task') return null;
         const contentFrom = taskContentBoundaryAfter(revision, task);
         return contentFrom < to
-          ? { node: content, contentFrom, task: revision.sliceDoc(task.from, task.to) } : null;
+          ? { owner: item, contentFrom, textFrom: content.from, task: revision.sliceDoc(task.from, task.to) } : null;
       }
       if (content.name !== 'Paragraph') return null;
       const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
       if (contentFrom >= to || content.from < contentFrom) return null;
-      return { node: content, contentFrom, task: null };
+      return { owner: item, contentFrom, textFrom: content.from, task: null };
     }
     if (!isQuoteNodeName(kind)) return null;
     const quote = exactOwner();
-    const paragraph = quote?.lastChild;
-    if (!paragraph || paragraph.name !== 'Paragraph' || revision.doc.lineAt(paragraph.to - 1).to !== to) return null;
     if (!quote) return null;
     for (let child = quote.firstChild; child; child = child.nextSibling) {
       if (child.name !== 'Paragraph' && child.name !== 'QuoteMark') return null;
     }
-    if (!following || keepQuoteLines) return { node: paragraph, contentFrom: from, task: null };
+    // A real terminal marker with only horizontal whitespace is an
+    // editable destination, whether or not a Paragraph node exists.
+    // Do not treat nested/literal marker-like text as a quote, or
+    // change the separate internal join and incoming prefix rules.
+    const endLine = revision.doc.lineAt(to);
+    const endPrefix = quotePrefixOf(endLine.text);
+    if (!following && !internal && from === left.from && endPrefix.count === 1 &&
+        /^[ \t]*$/.test(endLine.text.slice(endPrefix.end))) {
+      const at = endLine.from + /^[ \t]*/.exec(endLine.text)![0].length;
+      const mark = parsed.resolveInner(at, 1);
+      const markOwner = mark.parent?.name === 'Paragraph' ? mark.parent.parent : mark.parent;
+      if (mark.name !== 'QuoteMark' || mark.from !== at || mark.to !== at + 1 ||
+          !markOwner || markOwner.name !== quote.name || markOwner.from !== quote.from || markOwner.to !== quote.to) return null;
+      return { owner: quote, contentFrom: from, task: null };
+    }
+    const paragraph = quote.lastChild;
+    if (!paragraph || paragraph.name !== 'Paragraph' || revision.doc.lineAt(paragraph.to - 1).to !== to) return null;
+    if (!following || keepQuoteLines) return { owner: quote, contentFrom: from, textFrom: paragraph.from, task: null };
     const prefix = quotePrefixOf(line.text);
-    const marker = quote?.firstChild;
+    const marker = quote.firstChild;
     if (!oneLine || prefix.count !== 1 || marker?.name !== 'QuoteMark' || marker.from !== markerFrom ||
         marker.to !== markerFrom + 1 || marker.nextSibling?.from !== paragraph.from ||
         paragraph.from < from + prefix.end || !line.text.slice(prefix.end).trim() ||
@@ -728,10 +746,10 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     // Quote-to-quote forward Delete removes the marker, not the
     // literal separator following it. Other compatible merges retain
     // their existing prefix-removal contract.
-    return { node: paragraph, contentFrom: quotePair ? marker.to : from + prefix.end, task: null };
+    return { owner: quote, contentFrom: quotePair ? marker.to : from + prefix.end, textFrom: paragraph.from, task: null };
   };
-  const destination = textOwner(state, tree, left.kind, left.from, left.to, false);
-  const incoming = internal ? null : textOwner(state, tree, right.kind, right.from, right.to, true);
+  const destination = mergeEndpoint(state, tree, left.kind, left.from, left.to, false);
+  const incoming = internal ? null : mergeEndpoint(state, tree, right.kind, right.from, right.to, true);
   // Complex quote contents retain their original native/structural
   // editing owners; the new internal join applies to simple text only.
   if (!destination) return internal ? undefined : null;
@@ -762,8 +780,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     if (preceding.from < left.from || target.to > left.to) return undefined;
     const prefix = quotePrefixOf(target.text);
     const markFrom = target.from + /^[ \t]*/.exec(target.text)![0].length;
-    const quote = destination.node.parent;
-    if (!quote || !isQuoteNodeName(quote.name)) return null;
+    const quote = destination.owner;
+    if (!isQuoteNodeName(quote.name)) return null;
     const paragraph = quote.getChildren('Paragraph').find(node =>
       node.from <= preceding.to && node.to >= target.to);
     if (!paragraph || !target.text.slice(prefix.end).trim()) return undefined;
@@ -799,7 +817,7 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     tail?.kind === left.kind && tail.from === right.to + 1 &&
     /^[ \t]*/.exec(state.doc.lineAt(left.from).text)![0] ===
       /^[ \t]*/.exec(state.doc.lineAt(tail.from).text)![0] &&
-    !!textOwner(state, tree, tail.kind, tail.from, tail.to, false) ? tail : undefined;
+    !!mergeEndpoint(state, tree, tail.kind, tail.from, tail.to, false) ? tail : undefined;
   const last = joinTail ?? right;
   const lastIndex = rightIndex + Number(!!joinTail);
   const gapEnd = blankRunEnd(raw, lastIndex + 1);
@@ -825,9 +843,11 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   if (!final) return null;
   const mergedSource = state.sliceDoc(left.from, edit.from) + edit.insert + state.sliceDoc(edit.to, last.to);
   const mergedEnd = left.from + mergedSource.length;
-  const merged = textOwner(checked, nextTree, left.kind, left.from, mergedEnd, false);
-  if (!merged || (!keepQuoteLines && !destination.emptyMarker &&
-      merged.node.from !== changes.mapPos(destination.node.from, -1)) || merged.task !== destination.task ||
+  const merged = mergeEndpoint(checked, nextTree, left.kind, left.from, mergedEnd, false);
+  if (!merged || merged.owner.name !== destination.owner.name ||
+      merged.owner.from !== changes.mapPos(destination.owner.from, -1) ||
+      (!keepQuoteLines && destination.textFrom !== undefined &&
+        merged.textFrom !== changes.mapPos(destination.textFrom, -1)) || merged.task !== destination.task ||
       merged.contentFrom !== destination.contentFrom ||
       (destination.contentTo !== undefined &&
         (merged.contentTo === undefined ||
