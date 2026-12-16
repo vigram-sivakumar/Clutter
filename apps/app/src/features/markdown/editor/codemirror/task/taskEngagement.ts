@@ -1,4 +1,6 @@
-import type { EditorState } from '@codemirror/state';
+import type { EditorState, Line } from '@codemirror/state';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import type { SyntaxNode } from '@lezer/common';
 
 import {
@@ -71,6 +73,68 @@ export function taskMarkerOfListItem(listItem: SyntaxNode, state: EditorState): 
     return null;
   }
   return taskMarker;
+}
+
+/** The actual task opening on this physical row, never a same-line
+ * chained checkbox or an inherited parent's marker. */
+export function taskMarkerOnLine(state: EditorState, line: Line): SyntaxNode | null {
+  const tree = ensureSyntaxTree(state, line.to, 100);
+  let marker: SyntaxNode | null = null;
+  tree?.iterate({ from: line.from, to: line.to, enter(ref) {
+    if (ref.name !== 'ListItem') return;
+    const task = taskMarkerOfListItem(ref.node, state);
+    if (task && state.doc.lineAt(task.from).from === line.from) marker = task;
+  } });
+  return marker;
+}
+
+/** Exact hidden completion occurrences on the task's own marker line.
+ * The parser recognises the date shape globally; only a genuine task
+ * owner authorises consuming it. Include its single preceding syntax
+ * separator, never the task prefix or visible neighbouring text. */
+export function taskCompletionRemovalRanges(state: EditorState, marker: SyntaxNode):
+  { from: number; to: number; tokenFrom: number }[] {
+  const line = state.doc.lineAt(marker.from);
+  const start = taskContentBoundaryAfter(state, marker);
+  const end = Math.min(line.to, marker.parent!.to);
+  const ranges: { from: number; to: number; tokenFrom: number }[] = [];
+  if (start >= end || !line.text.includes('@completed:')) return ranges;
+  ensureSyntaxTree(state, end, 100)?.iterate({ from: start, to: end, enter(node) {
+    if (node.name !== 'TaskCompletionMetadata' || node.from < start || node.to > end) return;
+    const from = node.from > start && /[ \t]/.test(state.sliceDoc(node.from - 1, node.from))
+      ? node.from - 1 : node.from;
+    ranges.push({ from, to: node.to, tokenFrom: node.from });
+  } });
+  return ranges;
+}
+
+/** A retained task's trailing concealed suffix belongs after appended
+ * visible text, just like a paired heading's closing delimiter. */
+export function taskCompletionSuffixStart(state: EditorState, marker: SyntaxNode): number | undefined {
+  const ranges = taskCompletionRemovalRanges(state, marker);
+  let end = state.doc.lineAt(marker.from).to;
+  let start: number | undefined;
+  for (let i = ranges.length - 1; i >= 0; i--) {
+    const range = ranges[i]!;
+    if (!/^[ \t]*$/.test(state.sliceDoc(range.to, end))) break;
+    start = range.from;
+    end = range.from;
+  }
+  if (start === undefined) return undefined;
+  const contentStart = taskContentBoundaryAfter(state, marker);
+  return start - (/[ \t]*$/.exec(state.sliceDoc(contentStart, start))?.[0].length ?? 0);
+}
+
+/** Visible task end to physical line end for the existing boundary
+ * Delete router. Do not route caret positions inside concealed dates. */
+export function taskCompletionBoundaryAt(state: EditorState, pos: number): number | null {
+  const line = state.doc.lineAt(pos);
+  if (!line.text.includes('@completed:')) return null;
+  const marker = taskMarkerOnLine(state, line);
+  if (!marker) return null;
+  const start = taskCompletionSuffixStart(state, marker);
+  return start !== undefined && pos >= start && /^[ \t]*$/.test(state.sliceDoc(start, pos))
+    ? line.to : null;
 }
 
 /**

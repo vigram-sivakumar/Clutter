@@ -347,6 +347,23 @@ describe('protected native collapsed deletion', () => {
     expect(undoDepth(tr.state)).toBe(1);
   });
 
+  it('removes completion dates when a source selection destroys the task marker, in the same history event', () => {
+    const doc = '- [x] Done @completed:2026-08-31\n- [x] Other @completed:2026-08-30';
+    const old = nativeReductionState(doc, 2).update({ selection: EditorSelection.range(2, 6) }).state;
+    const tr = old.update({ changes: { from: 2, to: 6 }, selection: EditorSelection.cursor(2), userEvent: 'delete.backward' });
+    expect(tr.newDoc.toString()).toBe('- Done\n- [x] Other @completed:2026-08-30');
+    expect(tr.newSelection.main.head).toBe(2);
+    expect(undoDepth(tr.state)).toBe(1);
+  });
+
+  it('does not remove a date if the actual marker survives a raw state-character edit', () => {
+    const doc = '- [x] Done @completed:2026-08-31';
+    const old = nativeReductionState(doc, 3);
+    const tr = old.update({ changes: { from: 3, to: 4, insert: ' ' },
+      selection: EditorSelection.cursor(4), userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe('- [ ] Done @completed:2026-08-31');
+  });
+
   it('leaves deliberate selected-source metadata removal to ordinary range admission', () => {
     const doc = '- [x] Done @completed:2026-08-31';
     const from = doc.indexOf('@completed:');

@@ -4,7 +4,7 @@ import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { isAtxHeadingNode, isSetextHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { leadingIndentColumns } from '@shared/markdownIndentation';
 import { listItemAtMarker, listItemMarker, taskContentBoundaryAfter } from './listMarkerSource';
-import { isTaskMarkerChecked, taskMarkerOfListItem } from '../task/taskEngagement';
+import { taskMarkerOfListItem, taskCompletionRemovalRanges, taskCompletionSuffixStart } from '../task/taskEngagement';
 import { METADATA_TOKEN_PATTERN, RECOGNIZED_METADATA_KEYS, scanTaskLineWithDueDateRange } from '@core/vault/ingest/grammar/taskLineScanner';
 import type { SyntaxNode } from '@lezer/common';
 import { deletesProtectedCompletionMetadata, hasAtxClosingDelimiter, pairedHeadingTextRange, preservesProtectedTextJoins, sourceLineBoundaries, ownedListSourceRange } from './sourceLineBoundaries';
@@ -770,7 +770,8 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
         if (content.name !== 'Task') return null;
         const contentFrom = taskContentBoundaryAfter(revision, task);
         return contentFrom < to
-          ? { owner: item, contentFrom, textFrom: content.from, task: revision.sliceDoc(task.from, task.to) } : null;
+          ? { owner: item, contentFrom, textFrom: content.from, task: revision.sliceDoc(task.from, task.to),
+            contentTo: following ? undefined : taskCompletionSuffixStart(revision, task) } : null;
       }
       if (content.name !== 'Paragraph') return null;
       const contentFrom = marker.to + (/^[ \t]*/.exec(revision.sliceDoc(marker.to, to))?.[0].length ?? 0);
@@ -824,18 +825,25 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
   if (!destination) return internal ? undefined : null;
   if (!internal && !incoming) return null;
   const contentFrom = incoming?.contentFrom ?? right.from;
+  const incomingMarker = incoming?.task && taskMarkerOfListItem(incoming.owner, state);
+  const removedCompletion = incomingMarker ? taskCompletionRemovalRanges(state, incomingMarker) : [];
   let caret = left.to;
   let edit = { from: left.to, to: contentFrom, insert: keepQuoteLines ? '\n' : '' };
   if (!internal && !keepQuoteLines &&
-      (destination.contentTo !== undefined || incoming?.contentTo !== undefined)) {
-    // Replace only the paired syntax and intervening boundary. Retain
-    // the preceding heading's suffix byte-for-byte after the incoming
-    // text; consume the following heading's paired syntax, never its text.
+      (destination.contentTo !== undefined || incoming?.contentTo !== undefined || removedCompletion.length)) {
+    // The preceding paired syntax or completion suffix remains after
+    // the joined text. Consume only the incoming prefix, paired syntax
+    // and owned hidden completion metadata, not its visible content.
     const end = destination.contentTo ?? left.to;
     const incomingEnd = incoming?.contentTo ?? right.to;
+    let text = '', offset = contentFrom;
+    for (const range of removedCompletion) {
+      text += state.sliceDoc(offset, range.from);
+      offset = range.to;
+    }
     caret = end;
     edit = { from: end, to: right.to,
-      insert: state.sliceDoc(contentFrom, incomingEnd) + state.sliceDoc(end, left.to) };
+      insert: text + state.sliceDoc(offset, incomingEnd) + state.sliceDoc(end, left.to) };
   }
   if (internal) {
     // The same admitted merge path also owns physical line joins within
@@ -871,12 +879,6 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
     } else return undefined;
     caret = edit.from;
   }
-  // The consumed unchecked checkbox is formatting, just like a list
-  // marker. Do not collapse incompatible task states or silently discard
-  // the independent meaning of a completed/due-dated task.
-  if (incoming?.task && (destination.task
-    ? isTaskMarkerChecked(incoming.task) !== isTaskMarkerChecked(destination.task)
-    : isTaskMarkerChecked(incoming.task))) return null;
   // Consuming a detached ordinary paragraph may restore the compact
   // marked quote that immediately followed it. Include that complete
   // compatible sibling in the same source proof, not a second merge.
@@ -921,11 +923,14 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
       (destination.contentTo !== undefined &&
         (merged.contentTo === undefined ||
           checked.sliceDoc(merged.contentTo, mergedEnd) !== state.sliceDoc(destination.contentTo, left.to))) ||
-      !preservesProtectedTextJoins(state, checked, changes) ||
-      deletesProtectedCompletionMetadata(state, changes, checked)) return null;
-  if ((destination.task || incoming?.task) &&
-      !preservesTaskMergeMetadata(state, checked, changes, left, right, mergedEnd,
-        destination.task, incoming?.task ?? null)) return null;
+      !preservesProtectedTextJoins(state, checked, changes)) return null;
+  // Task joins prove the exact consumed/retained metadata below. All
+  // other joins retain the ordinary concealed-token protection.
+  if (destination.task || incoming?.task) {
+    if (!preservesTaskMergeMetadata(state, checked, changes, left, right, mergedEnd,
+        destination.task, incoming?.task ?? null, destination.task ? destination.contentTo : undefined,
+        removedCompletion)) return null;
+  } else if (deletesProtectedCompletionMetadata(state, changes, checked)) return null;
   if (nested) {
     const nextScopes = sourceBlockScopes(checked);
     const beforeGaps = nestedStructuralSeparators(state), afterGaps = nestedStructuralSeparators(checked);
@@ -985,26 +990,22 @@ export function planStructuralBoundaryMerge(state: EditorState, left: SemanticBl
 
 /** Use the ingestion grammar's own token and due-date precedence,
  * not an editor-specific task metadata recogniser. The merge's exact
- * source proof already establishes that all content bytes survive.
- * This additional check protects their meaning after concatenation. */
+ * source proof already establishes that visible content bytes survive.
+ * Only parsed incoming completion occurrences may disappear; retained
+ * metadata must keep its exact identity and interpretation. */
 function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes: ChangeSet,
   left: SemanticBlockRange, right: SemanticBlockRange, mergedEnd: number,
-  destinationTask: string | null, incomingTask: string | null): boolean {
+  destinationTask: string | null, incomingTask: string | null, suffix: number | undefined,
+  removed: ReturnType<typeof taskCompletionRemovalRanges>): boolean {
   const leftLine = old.doc.lineAt(left.from), rightLine = old.doc.lineAt(right.from);
   const mergedLine = next.doc.lineAt(left.from);
   if (leftLine.to !== left.to || rightLine.to !== right.to || mergedLine.to !== mergedEnd) return false;
   const before = scanTaskLineWithDueDateRange(leftLine.text);
   const incoming = scanTaskLineWithDueDateRange(rightLine.text);
   const after = scanTaskLineWithDueDateRange(mergedLine.text);
-  const hasMetadata = (task: ReturnType<typeof scanTaskLineWithDueDateRange>) =>
-    !!task && (task.task.dueDate !== undefined || task.task.completedAt !== undefined);
-  // The parser also supports ordered checkboxes that the current
-  // ingestion scanner does not recognise. Do not invent their metadata
-  // semantics here; metadata-free joins can still retain the marker.
-  if ((destinationTask && !before && leftLine.text.includes('@')) ||
-      (incomingTask && !incoming && rightLine.text.includes('@')) ||
-      (destinationTask && !after && mergedLine.text.includes('@'))) return false;
-  if (incomingTask && hasMetadata(incoming)) return false;
+  if (incomingTask && incoming?.task.dueDate !== undefined) return false;
+  const mapRetained = (pos: number, assoc: -1 | 1) => suffix !== undefined && pos >= suffix
+    ? pos + mergedEnd - left.to : changes.mapPos(pos, assoc);
   if (destinationTask && !!before !== !!after) return false;
   if (destinationTask && before && after) {
     const a = before.task, b = after.task;
@@ -1025,15 +1026,18 @@ function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes
     .filter(match => RECOGNIZED_METADATA_KEYS.has(match[1]!))
     .map(match => ({ from: line.from + match.index!, to: line.from + match.index! + match[0].length,
       text: match[0] }));
+  const consumed = (token: { from: number; to: number }) =>
+    removed.some(range => token.from === range.tokenFrom && token.to === range.to);
   const rightTokens = tokens(rightLine);
-  if (rightTokens.length) return false; // no new/consumed task metadata owner
+  if (rightTokens.some(token => !removed.some(range =>
+    token.from === range.tokenFrom && token.to >= range.to))) return false; // due or unproved metadata
   const original = tokens(leftLine), actual = tokens(mergedLine);
   if (original.length !== actual.length || original.some((token, i) =>
-    actual[i]!.from !== changes.mapPos(token.from, 1) ||
-    actual[i]!.to !== changes.mapPos(token.to, -1) || actual[i]!.text !== token.text)) return false;
+    actual[i]!.from !== mapRetained(token.from, 1) ||
+    actual[i]!.to !== mapRetained(token.to, -1) || actual[i]!.text !== token.text)) return false;
 
-  // The permanently hidden completion token is source-backed even
-  // outside a task. Its actual parser range must survive as well.
+  // Actual concealed occurrences must survive except the consumed
+  // task's own exact dates. Unrelated source tokens still need proof.
   const completion = (state: EditorState, from: number, to: number) => {
     const ranges: { from: number; to: number }[] = [];
     const tree = ensureSyntaxTree(state, state.doc.length, 100);
@@ -1045,9 +1049,25 @@ function preservesTaskMergeMetadata(old: EditorState, next: EditorState, changes
   };
   const oldCompletion = completion(old, left.from, right.to);
   const newCompletion = completion(next, left.from, mergedEnd);
-  return !!oldCompletion && !!newCompletion && oldCompletion.length === newCompletion.length &&
-    oldCompletion.every((token, i) => newCompletion[i]!.from === changes.mapPos(token.from, 1) &&
-      newCompletion[i]!.to === changes.mapPos(token.to, -1));
+  if (!oldCompletion || !newCompletion) return false;
+  const retained = oldCompletion.filter(token => !consumed(token));
+  if (retained.length !== newCompletion.length || retained.some((token, i) =>
+    newCompletion[i]!.from !== mapRetained(token.from, 1) ||
+    newCompletion[i]!.to !== mapRetained(token.to, -1))) return false;
+  // Some parsed task markers (ordered, * and +) are not recognised
+  // by the ingestion scanner. Keep its existing conservative guard
+  // for every other @ occurrence, rather than invent due semantics.
+  const hasOtherAt = (line: typeof leftLine, ranges: { from: number; to: number }[]) => {
+    let cursor = line.from;
+    for (const range of ranges.filter(r => r.from >= line.from && r.to <= line.to)) {
+      if (line.text.slice(cursor - line.from, range.from - line.from).includes('@')) return true;
+      cursor = range.to;
+    }
+    return line.text.slice(cursor - line.from).includes('@');
+  };
+  return !(destinationTask && !before && hasOtherAt(leftLine, oldCompletion)) &&
+    !(incomingTask && !incoming && hasOtherAt(rightLine, oldCompletion)) &&
+    !(destinationTask && !after && hasOtherAt(mergedLine, newCompletion));
 }
 
 /** A line-local insertion completing the third contiguous dash can

@@ -35,6 +35,7 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { adjacentNonStructuralLineEdge, allowsTextBoundaryMerge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, nestedStructuralSeparatorAt, sourceScopeAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 import { pairedHeadingBoundaryAt } from '../blockOwnership/sourceLineBoundaries';
+import { taskCompletionBoundaryAt } from '../task/taskEngagement';
 import { isRenderedDivider } from '../hr/horizontalRuleDecoration';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
@@ -195,7 +196,8 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     // The canonical block owner gets first refusal for either key; ordinary
     // text still falls through to emptyLeadingLineDeletion.
     const direction = requestedDirection < 0 && caretLine.number === 1 && !caretLine.length ? 1 : requestedDirection;
-    const paired = direction > 0 ? pairedHeadingBoundaryAt(state, main.head) : null;
+    const paired = direction > 0
+      ? pairedHeadingBoundaryAt(state, main.head) ?? taskCompletionBoundaryAt(state, main.head) : null;
     const boundary = paired ?? main.head;
     const line = state.doc.lineAt(boundary);
     const physicalEdge = boundary === (direction < 0 ? line.from : line.to);

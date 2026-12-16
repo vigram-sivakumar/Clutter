@@ -5492,8 +5492,27 @@ describe('nested reserved separators through the existing root owners', () => {
     expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);
   });
 
-  it.each(['Backspace', 'Delete'])('protects a nested separator before an incompatible checked task from %s', key => {
-    const incompatible = '- Parent\n    > Quote\n\n    - [x] Done @completed:2026-08-31\n- Outside';
+  it.each(['Backspace', 'Delete'])('consumes a nested completed task and its hidden date through %s', key => {
+    const source = '- Parent\n    > Quote\n\n    - [x] Done @completed:2026-08-31\n- Outside';
+    const expected = '- Parent\n    > QuoteDone\n- Outside';
+    const view = mount(source);
+    view.focus();
+    const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;
+    view.dispatch({ selection: { anchor: caret } });
+    expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.main.head).toBe(caret);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it.each(['Backspace', 'Delete'])('protects a nested separator before a task with independent due metadata from %s', key => {
+    const incompatible = '- Parent\n    > Quote\n\n    - [x] Done @2026-08-31\n- Outside';
     const view = mount(incompatible);
     view.focus();
     const caret = key === 'Delete' ? view.state.doc.line(2).to : view.state.doc.line(4).from;

@@ -16,6 +16,7 @@ import { listItemAtMarker } from '../blockOwnership/listMarkerSource';
 import { listItemLiteralNumber } from '../list/orderedListRenumbering';
 import { preservesProtectedTextJoins } from '../blockOwnership/sourceLineBoundaries';
 import { planStructuralBoundaryMerge } from '../blockOwnership/blockInsertionBoundaries';
+import { taskCompletionBoundaryAt } from '../task/taskEngagement';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
@@ -260,9 +261,14 @@ export function planBoundaryMerge(state: EditorState, left: SemanticBlockRange,
   right: SemanticBlockRange, direction: -1 | 1 = -1): Transaction | null | undefined {
   const plan = planStructuralBoundaryMerge(state, left, right, direction);
   if (!plan) return plan;
-  // The paired-heading planner's caret is the actual title end,
-  // not the raw closing delimiter or underline's physical endpoint.
-  if (left !== right && state.selection.main.head !== (direction < 0 ? right.from : plan.caret)) return null;
+  // The preceding paired heading/task suffix is not appended text.
+  // Task Delete can begin at either the visible edge or physical end;
+  // the join still lands at the exact visible content boundary.
+  const head = state.selection.main.head;
+  const taskBoundary = direction > 0 && taskCompletionBoundaryAt(state, plan.caret) === left.to;
+  if (left !== right && (direction < 0 ? head !== right.from :
+      head !== plan.caret && !(taskBoundary &&
+        (head === left.to || taskCompletionBoundaryAt(state, head) === left.to)))) return null;
   return commitBoundaryMerge(state, left, right, plan);
 }
 

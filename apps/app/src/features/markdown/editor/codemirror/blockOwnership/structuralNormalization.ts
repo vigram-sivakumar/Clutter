@@ -11,6 +11,8 @@ import { mappedIndentLine, preservesIndentedSubtrees } from '../indent/markdownI
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { taskMarkerOnLine, taskCompletionRemovalRanges } from '../task/taskEngagement';
+import { taskContentBoundaryAfter } from './listMarkerSource';
 
 /** Only an actually recognised, affected root may lose redundant
  * horizontal prefix bytes. The static capability is not permission
@@ -275,6 +277,49 @@ function planRemovedParentPromotion(tr: Transaction, affectedRootPrefixes: boole
   return repair;
 }
 
+/** A local source edit which actually destroys a task opening also
+ * consumes its still-present completion metadata. Reuse the same
+ * parsed removal ranges as explicit joins. No open/sync cleanup, no
+ * inference from a checkbox-shaped literal or unrelated task text.
+ */
+function planLostTaskCompletion(tr: Transaction): ChangeSet {
+  const old = tr.startState, next = tr.state;
+  const edits: { from: number; to: number }[] = [];
+  const visited = new Set<number>();
+  if (tr.effects.some(effect => effect.is(tableSelectionTransition)) ||
+      inSemanticBlockMode(old) ||
+      !(tr.isUserEvent('input.type') || tr.isUserEvent('input.complete') ||
+        tr.isUserEvent('input.paste') || tr.isUserEvent('delete.backward') ||
+        tr.isUserEvent('delete.forward') || tr.isUserEvent('delete.cut') ||
+        tr.isUserEvent('delete.selection') || tr.annotation(Transaction.userEvent) === 'delete')) {
+    return next.changes([]);
+  }
+  tr.changes.iterChangedRanges((from, to, newFrom, newTo) => {
+    const line = old.doc.lineAt(from);
+    // The explicit merge owner handles structural joins. Native
+    // marker edits must retain physical row identity.
+    if (to > line.to || next.doc.lineAt(newFrom).number !== next.doc.lineAt(newTo).number ||
+        visited.has(line.from) || !line.text.includes('@completed:')) return;
+    const marker = taskMarkerOnLine(old, line);
+    const opening = marker?.parent?.parent?.firstChild;
+    if (!marker || !opening || to < opening.from ||
+        from >= taskContentBoundaryAfter(old, marker)) return;
+    visited.add(line.from);
+    const mappedLine = next.doc.lineAt(tr.changes.mapPos(line.from, -1));
+    if (!ensureSyntaxTree(next, mappedLine.to, 100) || taskMarkerOnLine(next, mappedLine)) return;
+    for (const range of taskCompletionRemovalRanges(old, marker)) {
+      if (intersectsSemanticFold(old, range.from, range.to)) continue;
+      const token = tr.changes.mapPos(range.tokenFrom, 1);
+      const end = tr.changes.mapPos(range.to, -1);
+      if (token < mappedLine.from || end > mappedLine.to || end - token !== range.to - range.tokenFrom ||
+          next.sliceDoc(token, end) !== old.sliceDoc(range.tokenFrom, range.to)) continue;
+      const start = tr.changes.mapPos(range.from, 1);
+      edits.push({ from: next.sliceDoc(start, end) === old.sliceDoc(range.from, range.to) ? start : token, to: end });
+    }
+  });
+  return next.changes(edits);
+}
+
 /** Native typing, text paste, formatting and deletion use the shared plan in one root CM6
  * transaction. Initial state construction stays pure; no filter for external sync, undo/redo or
  * in-progress IME composition. Explicit insertion producers already plan
@@ -302,8 +347,13 @@ export function structuralBlockNormalization(): Extension {
       (tr.isUserEvent('input.type') || tr.isUserEvent('input.complete') || tr.isUserEvent('input.paste') ||
         tr.isUserEvent('delete.backward') || tr.isUserEvent('delete.forward') ||
         tr.annotation(Transaction.userEvent) === 'delete');
-    const changes = planRemovedParentPromotion(tr, affectedRootPrefixes) ??
-      planStructuralNormalization(tr.state, tr.changes, spaceExit, { affectedRootPrefixes });
+    const completion = planLostTaskCompletion(tr);
+    const provisional = completion.empty ? tr.state : tr.state.update({ changes: completion, filter: false }).state;
+    const changes = completion.empty
+      ? planRemovedParentPromotion(tr, affectedRootPrefixes) ??
+        planStructuralNormalization(tr.state, tr.changes, spaceExit, { affectedRootPrefixes })
+      : completion.compose(planStructuralNormalization(provisional, tr.changes.compose(completion),
+        spaceExit === undefined ? undefined : completion.mapPos(spaceExit), { affectedRootPrefixes }));
     return changes.empty ? tr : [tr, { changes, sequential: true }];
   });
 }

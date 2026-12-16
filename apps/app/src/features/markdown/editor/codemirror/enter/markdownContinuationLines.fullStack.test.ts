@@ -400,6 +400,30 @@ describe('protected deletion through the mounted root keyboard owner', () => {
   });
 });
 
+describe('completion metadata follows the actual task marker', () => {
+  it.each([
+    ['- [x]| Done @completed:2026-08-31', 'Backspace', '- [x| Done'],
+    ['- [x|] Done @completed:2026-08-31', 'Delete', '- [x| Done'],
+    ['- [x]| Done @2026-09-01 @completed:2026-08-31', 'Backspace', '- [x| Done @2026-09-01'],
+    ['- [x]| Done @completed:2026-08-30 more @completed:2026-08-31', 'Backspace', '- [x| Done more'],
+    ['- Parent\n    - [x]| Done @completed:2026-08-31\n    - [x] Other @completed:2026-08-30',
+      'Backspace', '- Parent\n    - [x| Done\n    - [x] Other @completed:2026-08-30'],
+    ['1. [X]| Done @completed:2026-08-31', 'Backspace', '1. [X| Done'],
+    ['- [x]| Done `@completed:2026-08-31`', 'Backspace', '- [x| Done `@completed:2026-08-31`'],
+  ] as const)('removes only the destroyed task opening’s owned hidden dates: %s', (before, key, after) => {
+    const view = mount(before);
+    view.focus();
+    const depth = undoDepth(view.state);
+    press(view, key);
+    expect(shown(view)).toBe(after);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
+  });
+});
+
 describe('Backspace on a continuation line removes source indentation, one four-space unit at a time', () => {
   it.each([
     ['unordered -', '- item\n\n    |para', '- item\n\n|para'],
