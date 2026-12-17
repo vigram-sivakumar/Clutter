@@ -19,8 +19,7 @@
   /* transition: opacity 120ms ease; */
 }
 
-.entry:hover .section-header__caret,
-.entry:focus-within .section-header__caret {
+.section-header:is(:hover, :focus-visible, :has(:focus-visible)) .section-header__caret {
   opacity: 1;
 }
 
