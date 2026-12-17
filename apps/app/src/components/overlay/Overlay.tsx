@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { RowNavigationBoundary } from '@shared/interaction/rowNavigation';
@@ -28,8 +28,6 @@ interface PortalOpening {
 
 // Pointer travel (screen px) between press and click above which the gesture was a window drag, not a click.
 const DRAG_MOVE_THRESHOLD_PX = 4;
-// How long a drag-region click waits for a second press before it counts as a single click.
-const DOUBLE_CLICK_WINDOW_MS = 350;
 
 function isInDragRegion(target: EventTarget): boolean {
   return target instanceof Element && target.closest('[data-tauri-drag-region]') !== null;
@@ -99,19 +97,6 @@ export function Overlay(props: OverlayProps) {
   }, [open, opening, settled, canUseOutlet, inheritedOutlet, anchorRef, returnFocusRef]);
 
   const pressRef = useRef<{ screenX: number; screenY: number } | null>(null);
-  const dragRegionDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  const clearDragRegionDismissal = () => {
-    if (dragRegionDismissTimerRef.current !== null) {
-      clearTimeout(dragRegionDismissTimerRef.current);
-      dragRegionDismissTimerRef.current = null;
-    }
-  };
-  // A pending dismissal must not outlive the overlay (closed by Escape, a menu item, or unmount).
-  useEffect(() => clearDragRegionDismissal, [open]);
-
   const focusRestoreRef = isAnchored ? (returnFocusRef ?? props.anchorRef) : returnFocusRef;
 
   // Capture the opening focus before modal registration makes the
@@ -191,9 +176,6 @@ export function Overlay(props: OverlayProps) {
             .filter(Boolean)
             .join(' ')}
           onPointerDown={(event) => {
-            // A second press inside the double-click window is the other half of a maximise/restore: cancel the
-            // dismissal the first click scheduled.
-            clearDragRegionDismissal();
             pressRef.current = isInDragRegion(event.target)
               ? { screenX: event.screenX, screenY: event.screenY }
               : null;
@@ -204,27 +186,14 @@ export function Overlay(props: OverlayProps) {
             // pointer mid-gesture, so the resulting click can land on the backdrop itself.
             const press = pressRef.current;
             pressRef.current = null;
-            if (!press && !isInDragRegion(event.target)) {
-              if (dismissible && ownsOverlayBackdrop(portalRef.current)) {
-                onClose();
-              }
-              return;
-            }
-            // Drag region: a click is window chrome unless it is a plain, stationary single click. A drag moves the
-            // pointer in screen space (the window moves with it), so it is skipped here.
+            // A drag moves the pointer in screen space. Leave native press/release
+            // handling alone, then dismiss a stationary click just like any outside click.
             const moved =
               press !== null &&
               Math.hypot(event.screenX - press.screenX, event.screenY - press.screenY) > DRAG_MOVE_THRESHOLD_PX;
-            if (!dismissible || !ownsOverlayBackdrop(portalRef.current) || moved || event.detail >= 2) {
-              return;
+            if (dismissible && ownsOverlayBackdrop(portalRef.current) && !moved) {
+              onClose();
             }
-            // The first click of a double-click is indistinguishable from a single click, so dismissal waits out the
-            // double-click window; a second press cancels it (see `onPointerDown`).
-            clearDragRegionDismissal();
-            dragRegionDismissTimerRef.current = setTimeout(() => {
-              dragRegionDismissTimerRef.current = null;
-              if (ownsOverlayBackdrop(portalRef.current)) onCloseRef.current();
-            }, DOUBLE_CLICK_WINDOW_MS);
           }}
         >
           {dragRegion && <TauriDragStrip />}

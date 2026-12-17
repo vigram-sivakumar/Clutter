@@ -1337,28 +1337,35 @@ describe('Overlay — the window drag region', () => {
     return { onClose, backdrop, strip, settle };
   }
 
-  it('a single click dismisses, once the double-click window has passed', () => {
-    const { onClose, strip, settle } = setup();
+  it('a stationary drag-region click dismisses immediately', () => {
+    const { onClose, strip } = setup();
 
     fireEvent.pointerDown(strip, { screenX: 10, screenY: 10 });
     fireEvent.click(strip, { detail: 1, screenX: 10, screenY: 10 });
-    expect(onClose).not.toHaveBeenCalled();
-    settle();
 
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.overlay')).toBeNull();
   });
 
-  it('a double-click does not dismiss', () => {
+  it('dismisses on the first click and leaves the next titlebar click to the host', () => {
     const { onClose, strip, settle } = setup();
 
     fireEvent.pointerDown(strip, { screenX: 10, screenY: 10 });
     fireEvent.click(strip, { detail: 1, screenX: 10, screenY: 10 });
-    fireEvent.pointerDown(strip, { screenX: 10, screenY: 10 });
-    fireEvent.click(strip, { detail: 2, screenX: 10, screenY: 10 });
-    fireEvent.doubleClick(strip);
-    settle();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.overlay')).toBeNull();
 
-    expect(onClose).not.toHaveBeenCalled();
+    const topbar = screen.getByTestId('topbar');
+    const nativePress = vi.fn();
+    document.addEventListener('mousedown', nativePress, { once: true });
+    expect(fireEvent.pointerDown(topbar, { screenX: 10, screenY: 10 })).toBe(true);
+    expect(fireEvent.mouseDown(topbar, { detail: 2, clientX: 10, clientY: 10 })).toBe(true);
+    expect(fireEvent.mouseUp(topbar, { detail: 2, clientX: 10, clientY: 10 })).toBe(true);
+    expect(fireEvent.doubleClick(topbar)).toBe(true);
+    expect(nativePress).toHaveBeenCalledTimes(1);
+    expect(nativePress.mock.calls[0]![0].detail).toBe(2);
+    settle();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('a drag does not dismiss, whether or not a click ends it', () => {
@@ -1375,15 +1382,18 @@ describe('Overlay — the window drag region', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('a pending dismissal is dropped when the overlay closes another way', () => {
+  it('leaves no delayed dismissal after closing and reopening', () => {
     const { onClose, strip, settle } = setup();
 
     fireEvent.pointerDown(strip, { screenX: 1, screenY: 1 });
     fireEvent.click(strip, { screenX: 1, screenY: 1 });
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('overlay-anchor'));
+    expect(document.querySelector('.overlay')).not.toBeNull();
     settle();
 
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.overlay')).not.toBeNull();
   });
 
   it('an ordinary backdrop click dismisses immediately', () => {
@@ -1395,11 +1405,12 @@ describe('Overlay — the window drag region', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('a click on the backdrop right after a drag-region double-click still dismisses immediately', () => {
+  it('an ignored drag does not delay the next ordinary backdrop click', () => {
     const { onClose, backdrop, strip } = setup();
 
     fireEvent.pointerDown(strip, { screenX: 1, screenY: 1 });
-    fireEvent.pointerDown(strip, { screenX: 1, screenY: 1 });
+    fireEvent.click(backdrop, { screenX: 80, screenY: 40 });
+    expect(onClose).not.toHaveBeenCalled();
     fireEvent.pointerDown(backdrop);
     fireEvent.click(backdrop);
 
