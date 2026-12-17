@@ -10,8 +10,8 @@ export function bodyTextSelection(state) {
   const { $from, $to } = state.selection;
   return (
     state.selection instanceof TextSelection &&
-    $from.depth === 1 &&
-    $to.depth === 1 &&
+    (($from.depth === 1 && $to.depth === 1) ||
+      ($from.parent.type.name === 'table_text' && $from.sameParent($to))) &&
     $from.index(0) > 0 &&
     $to.index(0) > 0 &&
     $from.parent.isTextblock &&

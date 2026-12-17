@@ -90,8 +90,9 @@ export async function main(resources, args) {
   if (args[0] === '--mcp') await runMcp(client);
   else await runCli(client, args);
 }
-// This entry is always bundled as launcher.mjs; importing exports in tests does not run it.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
+// The pinned Node runtime identifies direct execution independently of path
+// aliases (/var vs /private/var on macOS). Importing helpers remains inert.
+if (import.meta.main)
   main(dirname(fileURLToPath(import.meta.url)), process.argv.slice(2)).catch(
     () => {
       process.stderr.write('FOUNDATION_LAUNCH_FAILED\n');

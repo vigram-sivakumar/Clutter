@@ -143,6 +143,7 @@ function App({ model }) {
 const Sidebar = memo(function Sidebar({ model }) {
   useModel(model, indexState);
   useModel(model, navigation);
+  const pages = model.pages.filter((page) => page.pageEnabled !== false);
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -165,7 +166,7 @@ const Sidebar = memo(function Sidebar({ model }) {
         Refresh pages
       </Button>
       <nav aria-label="Pages">
-        {model.pages.map((page) => (
+        {pages.map((page) => (
           <div className="page-row" key={page.pageId}>
             <button
               className="page-link"

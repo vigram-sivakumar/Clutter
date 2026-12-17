@@ -48,6 +48,7 @@ export class WindowWorkspace {
     this.creating = null;
     this.loading = null;
     this.closing = null;
+    this.closeEpoch = 0;
     this.navigationTask = null;
     this.pendingNavigation = null;
     this.registeredViews = new Set();
@@ -462,6 +463,23 @@ export class WindowWorkspace {
         windowId: this.windowId,
         nextId: this.nextId,
         viewOptions: { insertionPolicies: this.insertionPolicies },
+        openTask: async (taskId, source) => {
+          if (!this.canNavigate || this.pageId !== pageId ||
+            source.closest('[data-pane]')?.dataset.pane !== this.navigation.activePane?.id)
+            return false;
+          const opened = await this.open(taskId);
+          await this.list().catch(() => {});
+          return opened;
+        },
+        onTaskChanged: (taskId, { title, task }) => {
+          const page = this.pages.find((entry) => entry.pageId === taskId);
+          if (!page || !task || (page.title === title && page.pageEnabled === task.pageEnabled))
+            return;
+          this.pages = this.pages.map((entry) => entry === page
+            ? { ...entry, title, pageEnabled: task.pageEnabled }
+            : entry);
+          this.changed();
+        },
         onStatus: (status) => this.notify(status),
         onChanged: ({ title }) => {
           const index = this.pages.findIndex((p) => p.pageId === pageId);
@@ -572,6 +590,7 @@ export class WindowWorkspace {
   }
   prepareClose() {
     if (this.closing) return this.closing;
+    const epoch = ++this.closeEpoch;
     this.cancelLayoutWrite();
     this.frozen = true;
     for (const e of this.editors.values()) e.freeze();
@@ -582,6 +601,7 @@ export class WindowWorkspace {
       await this.navigationTail;
       await Promise.allSettled([...this.windowRequests.values()]);
       await Promise.allSettled([...this.preparing]);
+      if (epoch !== this.closeEpoch) return { safe: false };
       let safe = !this.pendingCreate;
       if (this.ready) {
         try {
@@ -592,22 +612,34 @@ export class WindowWorkspace {
           this.navigationError = true;
         }
       }
+      if (epoch !== this.closeEpoch) return { safe: false };
       // Includes every context on hidden tabs and previously visited notes.
       const results = await Promise.all(
         [...this.editors.values()].map((e) => e.prepareClose())
       );
+      if (epoch !== this.closeEpoch) return { safe: false };
       safe = safe && results.every((r) => r.safe);
       if (!safe) this.refuseClose();
       return { safe };
     })()
       .catch(() => {
-        this.refuseClose();
+        if (epoch === this.closeEpoch) this.refuseClose();
         return { safe: false };
       })
       .finally(() => {
         this.closing = null;
       });
     return this.closing;
+  }
+  async resumeAfterRefusedClose() {
+    // Another window can refuse quit while this window is still preparing.
+    // Invalidate its safe reply synchronously, then drain before thawing so an
+    // old continuation cannot refreeze editors or authorize a retry's close.
+    const epoch = ++this.closeEpoch;
+    await this.closing;
+    if (epoch !== this.closeEpoch) return false;
+    this.refuseClose();
+    return true;
   }
   refuseClose() {
     this.focusTarget = 'editor';

@@ -16,8 +16,18 @@ export function assertBodyRebase(
   latest: Body,
   ownSave = false
 ) {
-  const blocks = (body: Body) =>
-    new Map((body.content ?? []).map((block) => [block.attrs.blockId, block]));
+  const blocks = (body: Body) => {
+    const result = new Map<string, unknown>();
+    const visit = (items: Body['content']) => {
+      for (const block of items ?? []) {
+        result.set(block.attrs.blockId, block);
+        if (['table', 'table_row', 'table_cell'].includes(block.type as string))
+          visit(block.content as Body['content']);
+      }
+    };
+    visit(body.content);
+    return result;
+  };
   const b = blocks(base),
     d = blocks(draft),
     l = blocks(latest);

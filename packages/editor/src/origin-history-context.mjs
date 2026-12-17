@@ -1,3 +1,4 @@
+import { tableInverseGuards, tableInverseAllowed } from './table-history.mjs';
 import { BodyBlockSelection } from './body-selection.mjs';
 import { UndoManager } from 'yjs';
 import {
@@ -17,6 +18,7 @@ import {
   relativePositionToAbsolutePosition,
 } from 'y-prosemirror';
 const selectionKey = Symbol('context-selection');
+const tableGuardKey = Symbol('table-inverse-guard');
 
 // Authority-owned editing context. Holds Y history/bookmarks, never an EditorView,
 // DOM node or binding. Only context disposal destroys the manager observation.
@@ -35,6 +37,7 @@ export class OriginHistoryContext {
       'title',
       'heading',
       'list_item',
+      'table_text',
     ]);
     this.manager = new UndoManager(fragment, {
       trackedOrigins: new Set([ySyncPluginKey]),
@@ -45,11 +48,27 @@ export class OriginHistoryContext {
     this.onAdded = ({ stackItem }) => {
       const bookmark = this.actionSelection ?? this.beforeSelection;
       if (bookmark) stackItem.meta.set(selectionKey, bookmark);
+      const before = this.actionDoc ?? this.beforeDoc;
+      if (before) {
+        const after = initProseMirrorDoc(this.fragment, this.schema).doc;
+        stackItem.meta.set(tableGuardKey, tableInverseGuards(before, after));
+      }
+    };
+    this.onUpdated = ({ stackItem }) => {
+      const original = stackItem.meta.get(tableGuardKey) ?? [];
+      // Captured text edits after structural insertion update expected own content.
+      const current = initProseMirrorDoc(this.fragment, this.schema).doc;
+      const byId = new Map();
+      current.descendants((node) => byId.set(node.attrs.blockId, node));
+      stackItem.meta.set(tableGuardKey, original.map((entry) => ({
+        ...entry, value: byId.get(entry.id)?.toJSON() ?? entry.value,
+      })));
     };
     this.onPopped = ({ stackItem }) => {
       this.restoreBookmark = stackItem.meta.get(selectionKey) ?? null;
     };
     this.manager.on('stack-item-added', this.onAdded);
+    this.manager.on('stack-item-updated', this.onUpdated);
     this.manager.on('stack-item-popped', this.onPopped);
   }
   bookmark(state) {
@@ -80,7 +99,10 @@ export class OriginHistoryContext {
     };
   }
   beforeEdit(state) {
-    if (!this.disposed) this.beforeSelection = this.bookmark(state);
+    if (!this.disposed) {
+      this.beforeSelection = this.bookmark(state);
+      this.beforeDoc = state.doc;
+    }
   }
   plugin() {
     const context = this;
@@ -102,12 +124,20 @@ export class OriginHistoryContext {
     if (this.disposed) throw new Error('HISTORY_CONTEXT_DISPOSED');
     if (!['undo', 'redo'].includes(direction))
       throw new Error('INVALID_HISTORY_DIRECTION');
+    this.blocked = false;
+    const stack = direction === 'undo' ? this.manager.undoStack : this.manager.redoStack;
+    if (!tableInverseAllowed(state.doc, stack.at(-1)?.meta.get(tableGuardKey))) {
+      this.blocked = true;
+      return false;
+    }
+    this.actionDoc = state.doc;
     this.actionSelection = this.bookmark(state);
     this.restoreBookmark = null;
     try {
       return this.manager[direction]() !== null;
     } finally {
       this.actionSelection = null;
+      this.actionDoc = null;
     }
   }
   restore(state, dispatch, bookmark = this.restoreBookmark) {
@@ -164,6 +194,7 @@ export class OriginHistoryContext {
     if (this.disposed) return;
     this.disposed = true;
     this.manager.off('stack-item-added', this.onAdded);
+    this.manager.off('stack-item-updated', this.onUpdated);
     this.manager.off('stack-item-popped', this.onPopped);
     this.manager.clear();
     this.manager.destroy();

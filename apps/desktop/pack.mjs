@@ -65,10 +65,15 @@ export async function pack(resources, nodePath) {
     join(source, 'web/index.html'),
     join(resources, 'web/index.html')
   );
-  copyFileSync(
-    resolve(source, '../../packages/ui/src/style.css'),
-    join(resources, 'web/style.css')
-  );
+  const styles = await build({
+    absWorkingDir: resolve(source, '../..'),
+    entryPoints: [resolve(source, '../../packages/ui/src/style.css')],
+    outfile: join(resources, 'web/style.css'),
+    bundle: true,
+    platform: 'browser',
+    target: 'safari17',
+    metafile: true,
+  });
   writeFileSync(
     join(resources, 'bin/clutter'),
     '#!/bin/sh\nclutter_bin="${0%/*}"\nclutter_bin="$(CDPATH= cd "$clutter_bin" && pwd)"\nexec "$clutter_bin/../runtime/node" "$clutter_bin/../launcher.mjs" "$@"\n',
@@ -76,6 +81,7 @@ export async function pack(resources, nodePath) {
   );
   return {
     browserInputs,
+    styleInputs: Object.keys(styles.metafile.inputs),
     nodeInputs,
     browserBytes: readFileSync(join(resources, 'web/app.js')).length,
   };

@@ -1,3 +1,4 @@
+import { screenshotPng, gifImage } from './fixtures/image-data.mjs';
 import { pageContent } from '../../editor/src/schema.mjs';
 import ts from 'typescript';
 import test from 'node:test';
@@ -26,6 +27,10 @@ import {
   commandSchema,
   catalogue,
   stable,
+  MAX_COMMAND_FRAME_BYTES,
+  MAX_ASSET_BYTES,
+  toBase64,
+  fromBase64,
 } from '../../core/src/index.ts';
 import { qualifiedEngine } from '../../editor/src/engine.mjs';
 const here = dirname(fileURLToPath(import.meta.url)),
@@ -112,7 +117,7 @@ async function processRun(args, input, service, principal) {
   return { out, err, exit, signal };
 }
 test('catalogue generates strict schemas and inferred commands from the same fields', () => {
-  assert.equal(commandSchema.oneOf.length, 13);
+  assert.equal(commandSchema.oneOf.length, Object.keys(catalogue).length);
   assert.deepEqual(
     Object.keys(catalogue).filter((k) => k.startsWith('page.')),
     ['page.list', 'page.create', 'page.read', 'page.update']
@@ -394,6 +399,118 @@ test('real CLI and MCP processes use the same running Core and exact receipt', a
   );
   assert.deepEqual(JSON.parse(help.out).commands, Object.keys(catalogue));
 });
+test('inline task placement is atomic, single-location and shared by CLI and MCP', async (t) => {
+  let fail = false;
+  let loseReceipt = false;
+  const x = await seeded(t, {
+    beforeCommit(command) {
+      if (fail && command.operationId === 'place') throw Error('injected');
+    },
+    afterCommit(command) {
+      if (loseReceipt && command.operationId === 'place') throw Error('injected');
+    },
+  });
+  const entry = join(here, 'fixtures/stdio-entry.mjs');
+  const taskId = 'inline-task';
+  const taskBlock = {
+    type: 'task_block',
+    attrs: { blockId: 'slot', indent: 0, parentId: null, taskId },
+  };
+  const content = body();
+  content.value.content.push(taskBlock);
+  const place = update(x.v.spaceId, x.head, {
+    operationId: 'place',
+    patch: { content },
+  });
+  const runCli = async (command) => {
+    const r = await processRun([entry, 'cli'], JSON.stringify(command), x.s, x.principal);
+    return JSON.parse(r.out);
+  };
+  const base = { apiVersion: 1, spaceId: x.v.spaceId, pageId: taskId };
+  const readTask = (extra = {}) => x.client.execute({
+    ...base, method: 'page.read', ...extra,
+  });
+
+  fail = true;
+  code(await runCli(place), 'INTERNAL_ERROR');
+  assert.equal(ok(await read(x)).head, x.head);
+  code(await readTask(), 'NOT_FOUND');
+
+  fail = false;
+  loseReceipt = true;
+  code(await runCli(place), 'OUTCOME_UNKNOWN');
+  loseReceipt = false;
+  const receipt = ok(await runCli(place));
+  assert.equal(receipt.pageId, 'p');
+  assert.deepEqual(Object.keys(receipt.changedHeads).sort(), [taskId, 'p']);
+  const task = ok(await readTask());
+  assert.equal(task.sequence, receipt.sequence);
+  assert.equal(task.title, '');
+  assert.deepEqual({ ...task.task }, {
+    noteId: 'p', blockId: 'slot', active: true, completed: false, pageEnabled: false,
+  });
+  assert.equal(ok(await read(x)).sequence, task.sequence);
+  assert.deepEqual(ok(await runCli(place)), receipt);
+  const list = { apiVersion: 1, spaceId: x.v.spaceId, method: 'page.list' };
+  assert.equal(ok(await x.client.execute(list)).pages[0].pageEnabled, false);
+
+  // A second owning note or a second placement within the same note cannot claim it.
+  code(await x.run(create(x.v.spaceId, {
+    pageId: 'other', operationId: 'copy', content,
+  })), 'TASK_PLACEMENT_CONFLICT');
+  const duplicate = structuredClone(content);
+  duplicate.value.content.push({
+    ...taskBlock, attrs: { ...taskBlock.attrs, blockId: 'duplicate' },
+  });
+  code(await x.run(update(x.v.spaceId, receipt.head, {
+    operationId: 'duplicate', patch: { content: duplicate },
+  })), 'DUPLICATE_TASK_PLACEMENT');
+
+  const renamed = ok(await x.client.execute(update(x.v.spaceId, task.head, {
+    pageId: taskId, operationId: 'rename', patch: { content: body('Details', 'Ship it') },
+  })));
+  const toggle = {
+    ...base, method: 'task.update', operationId: 'convert',
+    expectedHead: renamed.head, completed: true, convert: 'page',
+  };
+  const frames = [
+    {
+      jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-11-25', clientInfo: { name: 'test', version: '1' }, capabilities: {} },
+    },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command', arguments: toggle } },
+  ];
+  const mcp = await processRun(
+    [entry, 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', x.s, x.principal
+  );
+  assert.equal(mcp.exit, 0, mcp.err);
+  const converted = ok(JSON.parse(JSON.parse(mcp.out.trim().split('\n').at(-1)).result.content[0].text));
+  assert.equal(converted.pageId, taskId);
+  assert.equal(ok(await readTask()).title, 'Ship it');
+  assert.equal(ok(await readTask()).task.pageEnabled, true);
+  assert.equal(ok(await readTask()).task.completed, true);
+  assert.equal(ok(await x.client.execute(list)).pages[0].pageEnabled, true);
+  assert.equal(ok(await read(x)).head, receipt.head);
+
+  const removed = ok(await x.run(update(x.v.spaceId, receipt.head, {
+    operationId: 'remove', patch: { content: body() },
+  })));
+  assert.deepEqual(Object.keys(removed.changedHeads), ['p', taskId]);
+  code(await readTask(), 'NOT_FOUND');
+  assert.equal(ok(await readTask({ atSequence: converted.sequence })).title, 'Ship it');
+  const listed = ok(await x.client.execute({ ...list, limit: 1 }));
+  assert.deepEqual(listed.pages.map(({ pageId }) => pageId), ['p']);
+  assert.equal(listed.next, undefined);
+
+  const restored = ok(await x.run(update(x.v.spaceId, removed.head, {
+    operationId: 'restore', patch: { content },
+  })));
+  assert.equal(ok(await readTask()).head, restored.changedHeads[taskId]);
+  assert.equal(ok(await readTask()).title, 'Ship it');
+  assert.equal(ok(await readTask()).task.completed, true);
+  assert.equal(ok(await readTask()).task.pageEnabled, true);
+});
 test('real process death before/after COMMIT yields old/new complete state, exact retry once', async (t) => {
   for (const phase of ['beforeCommit', 'afterCommit']) {
     const x = await seeded(t),
@@ -537,7 +654,7 @@ test('MCP requires initialization and rejects malformed, oversized and truncated
   );
   const large = await processRun(
     [entry, 'mcp'],
-    ' '.repeat(1048577),
+    ' '.repeat(MAX_COMMAND_FRAME_BYTES + 1),
     x.s,
     x.principal
   );
@@ -738,4 +855,252 @@ test('64 list schema rejects invalid style/parentage and title line breaks witho
     assert.equal(result.ok, false);
     assert.equal(ok(await read(x)).head, x.head);
   }
+});
+
+test('image preparation and atomic block association work through real CLI and MCP peer clients', async (t) => {
+  let fail = false;
+  let lose = false;
+  const x = await seeded(t, {
+    beforeCommit(c) { if (fail && c.operationId === 'place-image') throw Error('injected'); },
+    afterCommit(c) { if (lose && c.operationId === 'place-image') throw Error('injected'); },
+  });
+  const entry = join(here, 'fixtures/stdio-entry.mjs');
+  const runCli = async (command) => {
+    const r = await processRun([entry, 'cli'], JSON.stringify(command), x.s, x.principal);
+    return JSON.parse(r.out);
+  };
+  const common = { apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p' };
+  const list = () => x.client.execute({ ...common, method: 'media.list' });
+  const file = screenshotPng();
+  assert.ok(file.length > 1024 * 1024);
+  const prepare = {
+    ...common, method: 'media.prepare', operationId: 'prepare-image',
+    mime: 'image/png', payload: file.toString('base64'),
+  };
+  const receipt = ok(await runCli(prepare));
+  assert.match(receipt.preparedAsset, /^[a-f0-9]{64}$/);
+  assert.deepEqual(receipt.changedHeads, {});
+  assert.deepEqual(ok(await runCli(prepare)), receipt);
+  assert.equal(ok(await read(x)).head, x.head);
+  assert.deepEqual(ok(await list()).assets, {});
+  const content = body();
+  const attrs = {
+    blockId: 'img', attachmentId: 'img-a', hash: receipt.preparedAsset,
+    name: 'fixture.png', parentId: null, indent: 0,
+  };
+  content.value.content.push({ type: 'image_block', attrs });
+  const place = update(x.v.spaceId, x.head, {
+    operationId: 'place-image', patch: { content },
+  });
+  fail = true;
+  code(await runCli(place), 'INTERNAL_ERROR');
+  assert.equal(ok(await read(x)).head, x.head);
+  assert.deepEqual(ok(await list()).assets, {});
+  fail = false;
+  lose = true;
+  code(await runCli(place), 'OUTCOME_UNKNOWN');
+  lose = false;
+  const inserted = ok(await runCli(place));
+  const media = ok(await list());
+  assert.equal(media.head, inserted.head);
+  assert.equal(media.sequence, inserted.sequence);
+  assert.equal(media.assets['img-a'].role, 'image');
+  assert.deepEqual({ ...ok(await read(x)).content.value.content.at(-1).attrs }, attrs);
+  code(await x.run({
+    ...common, method: 'media.remove', attachmentId: 'img-a',
+    expectedHead: inserted.head, operationId: 'bad-remove',
+  }), 'IMAGE_BLOCK_OWNS_ATTACHMENT');
+  code(await x.run(create(x.v.spaceId, {
+    operationId: 'steal-image', pageId: 'other', content,
+  })), 'IMAGE_ATTACHMENT_CONFLICT');
+  const removal = ok(await x.run(update(x.v.spaceId, inserted.head, {
+    operationId: 'delete-image', patch: { content: body() },
+  })));
+  assert.deepEqual(ok(await list()).assets, {});
+  code(await x.run(create(x.v.spaceId, {
+    operationId: 'steal-archived-image', pageId: 'other', content,
+  })), 'IMAGE_ATTACHMENT_CONFLICT');
+  // MCP restores the original immutable reference using the same page API.
+  const restore = update(x.v.spaceId, removal.head, {
+    operationId: 'restore-image', patch: { content },
+  });
+  const frames = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+      protocolVersion: '2025-11-25', clientInfo: { name: 'test', version: '1' }, capabilities: {},
+    } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command', arguments: restore } },
+  ];
+  const mcp = await processRun([entry, 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', x.s, x.principal);
+  assert.equal(mcp.exit, 0, mcp.err);
+  const restored = ok(JSON.parse(JSON.parse(mcp.out.trim().split('\n').at(-1)).result.content[0].text));
+  assert.equal(restored.head, ok(await list()).head);
+  x.v.close();
+  const reopened = SqliteStore.reopenDisposable(x.v.directory);
+  try {
+    const service = new SpaceService(reopened, qualifiedEngine);
+    const mediaRead = ok(await service.execute({
+      ...common, method: 'media.read', attachmentId: 'img-a',
+    }, x.principal));
+    assert.deepEqual(Buffer.from(mediaRead.payload, 'base64'), file);
+    assert.equal(mediaRead.head, restored.head);
+    assert.deepEqual(ok(await service.execute(prepare, x.principal)), receipt);
+  } finally { reopened.close(); }
+});
+
+test('all image MIME types retain original bytes across CLI import, MCP prepare/read and reopen', async (t) => {
+  const x = await seeded(t);
+  const entry = join(here, 'fixtures/stdio-entry.mjs');
+  const runCli = async (command) => {
+    const result = await processRun([entry, 'cli'], JSON.stringify(command), x.s, x.principal);
+    return JSON.parse(result.out);
+  };
+  const runMcp = async (command) => {
+    const frames = [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+        protocolVersion: '2025-11-25', clientInfo: { name: 'formats-test', version: '1' }, capabilities: {},
+      } },
+      { jsonrpc: '2.0', method: 'notifications/initialized' },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command', arguments: command } },
+    ];
+    const result = await processRun([entry, 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', x.s, x.principal);
+    assert.equal(result.exit, 0, result.err);
+    return JSON.parse(JSON.parse(result.out.trim().split('\n').at(-1)).result.content[0].text);
+  };
+  const common = { apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p' };
+  const variants = [
+    ['image/gif', gifImage],
+    ['image/svg+xml', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="12000" height="8000"/>')],
+    ['image/tiff', Buffer.from('TIFF opaque original')],
+    ['image/heic', Buffer.from('HEIC opaque original')],
+    ['image/vnd.test', Buffer.from('unknown image codec original')],
+  ];
+  let serial = 0;
+  for (const [mime, bytes] of variants) {
+    const attachmentId = 'original-' + ++serial;
+    const command = { ...common, method: 'media.prepare',
+      operationId: 'prepare-' + attachmentId, mime, payload: bytes.toString('base64') };
+    const prepared = ok(await runMcp(command));
+    const page = ok(await read(x));
+    const content = structuredClone(page.content);
+    content.value.content.push({ type: 'image_block', attrs: {
+      blockId: attachmentId, attachmentId, hash: prepared.preparedAsset,
+      name: attachmentId, indent: 0, parentId: null,
+    } });
+    ok(await runCli(update(x.v.spaceId, page.head, {
+      operationId: 'place-' + attachmentId, patch: { content },
+    })));
+    const media = ok(await runMcp({ ...common, method: 'media.read', attachmentId }));
+    assert.equal(media.mime, mime);
+    assert.deepEqual(Buffer.from(media.payload, 'base64'), bytes);
+  }
+  x.v.close();
+  const reopened = SqliteStore.reopenDisposable(x.v.directory);
+  try {
+    const service = new SpaceService(reopened, qualifiedEngine);
+    for (let i = 0; i < variants.length; i++) {
+      const restored = ok(await service.execute({
+        ...common, method: 'media.read', attachmentId: 'original-' + (i + 1),
+      }, x.principal));
+      assert.equal(restored.mime, variants[i][0]);
+      assert.deepEqual(Buffer.from(restored.payload, 'base64'), variants[i][1]);
+    }
+  } finally { reopened.close(); }
+});
+
+test('20 MiB media payloads roundtrip canonically without widening editor update limits', () => {
+  const bytes = Buffer.alloc(MAX_ASSET_BYTES, 0xa5);
+  const encoded = toBase64(bytes);
+  assert.equal(encoded, bytes.toString('base64'));
+  assert.deepEqual(Buffer.from(fromBase64(encoded)), bytes);
+  assert.throws(() => fromBase64('Zh=='), /INVALID_BINARY/);
+  assert.throws(() => fromBase64('Zm9='), /INVALID_BINARY/);
+  assert.throws(() => fromBase64('AAA\n'), /INVALID_REQUEST/);
+  assert.throws(() => parseCommand({
+    apiVersion: 1, method: 'media.prepare', spaceId: 's', pageId: 'p',
+    operationId: 'mime-newline', mime: 'image/png\n', payload: 'AA==',
+  }), /INVALID_REQUEST/);
+  assert.throws(() => parseCommand({
+    apiVersion: 1, method: 'editor.apply', spaceId: 's', pageId: 'p',
+    contextId: 'c', grant: 'g', baseHead: 'a'.repeat(64),
+    operationId: 'o', generation: 1, update: encoded,
+  }), /INVALID_REQUEST/);
+});
+
+test('table presets and append transforms validate through real CLI/MCP and survive reopen', async (t) => {
+  const { noteSchema } = await import('../../editor/src/schema.mjs');
+  const { tableContent } = await import('../../editor/src/table-model.mjs');
+  const { appendTableAxis } = await import('../../editor/src/table-interactions.mjs');
+  const { EditorState } = await import('prosemirror-state');
+  const x = await seeded(t);
+  let serial = 0;
+  const next = () => 'table-id-' + ++serial;
+  const entry = join(here, 'fixtures/stdio-entry.mjs');
+  const cli = async (command) => {
+    const result = await processRun([entry, 'cli'], JSON.stringify(command), x.s, x.principal);
+    return JSON.parse(result.out);
+  };
+  const mcp = async (command) => {
+    const frames = [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+        protocolVersion: '2025-11-25', clientInfo: { name: 'table-test', version: '1' }, capabilities: {},
+      } },
+      { jsonrpc: '2.0', method: 'notifications/initialized' },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command', arguments: command } },
+    ];
+    const result = await processRun([entry, 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', x.s, x.principal);
+    return JSON.parse(JSON.parse(result.out.trim().split('\n').at(-1)).result.content[0].text);
+  };
+  let head = x.head;
+  for (const size of [2, 3, 4]) {
+    const content = body('Keep surrounding content');
+    const table = noteSchema.nodes.table.create(
+      { blockId: next(), indent: 0, parentId: null },
+      tableContent(noteSchema, next, size, size)
+    );
+    content.value.content.push(table.toJSON());
+    let receipt = ok(await cli(update(x.v.spaceId, head, {
+      operationId: next(), patch: { content },
+    })));
+    let state = EditorState.create({ schema: noteSchema, doc: noteSchema.nodeFromJSON(content.value) });
+    const pos = state.doc.firstChild.nodeSize + state.doc.child(1).nodeSize;
+    state = state.apply(appendTableAxis(state, pos, 'row', next));
+    state = state.apply(appendTableAxis(state, pos, 'column', next));
+    receipt = ok(await mcp(update(x.v.spaceId, receipt.head, {
+      operationId: next(), patch: { content: { ...content, value: state.doc.toJSON() } },
+    })));
+    const accepted = ok(await read(x));
+    assert.equal(accepted.content.value.content[2].content.length, size + 1);
+    assert.equal(accepted.content.value.content[2].content[0].content.length, size + 1);
+    assert.equal(accepted.content.value.content[1].content[0].text, 'Keep surrounding content');
+    const invalid = structuredClone(accepted.content);
+    invalid.value.content[2].content[0].content.pop();
+    code(await cli(update(x.v.spaceId, receipt.head, {
+      operationId: next(), patch: { content: invalid },
+    })), 'INVALID_CONTENT');
+    const duplicate = structuredClone(accepted.content);
+    duplicate.value.content[2].content[0].content[0].attrs.blockId = 'b';
+    code(await mcp(update(x.v.spaceId, receipt.head, {
+      operationId: next(), patch: { content: duplicate },
+    })), 'INVALID_CONTENT');
+    for (const [field, value] of [['colspan', 2], ['rowspan', 2], ['colwidth', [100]]]) {
+      const unsupported = structuredClone(accepted.content);
+      unsupported.value.content[2].content[0].content[0].attrs[field] = value;
+      code(await mcp(update(x.v.spaceId, receipt.head, {
+        operationId: next(), patch: { content: unsupported },
+      })), 'INVALID_CONTENT');
+    }
+    assert.equal(ok(await read(x)).head, receipt.head);
+    head = receipt.head;
+  }
+  x.v.close();
+  const store = SqliteStore.reopenDisposable(x.v.directory);
+  try {
+    const service = new SpaceService(store, qualifiedEngine);
+    const page = ok(await service.execute({
+      apiVersion: 1, spaceId: store.spaceId, pageId: 'p', method: 'page.read',
+    }, x.principal));
+    assert.equal(page.head, head);
+    assert.equal(page.content.value.content[2].content.length, 5);
+  } finally { store.close(); }
 });

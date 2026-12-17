@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 // Current bounded content engine. Shipping feature/schema expansion remains separately gated.
 import { fresh, encode, decode, projection, apply } from './page-codec.mjs';
 import { Fault, stable, parseAssetLinks } from '../../core/src/contracts.ts';
+import { pageContent } from './schema.mjs';
 const kind = (k) => (k === 'note' ? 'notes' : 'tasks');
 function content(c) {
   if (
@@ -44,10 +45,12 @@ function mergeUpdate(previous, update) {
       stable({
         properties: after.properties,
         links: after.links,
+        task: after.task ?? null,
       }) !==
       stable({
         properties: before.properties,
         links: before.links,
+        task: before.task ?? null,
       })
     )
       throw new Fault('EDITOR_SCOPE_VIOLATION');
@@ -65,11 +68,44 @@ function mergeUpdate(previous, update) {
   }
 }
 export const qualifiedEngine = {
+  createInlineTask(id, task) {
+    return staged(() => {
+      const d = fresh('tasks', { content: pageContent().value, properties: {} });
+      try {
+        d.getMap('page').set('task', { ...task });
+        return root(d, id, 'task');
+      } finally {
+        d.destroy();
+      }
+    });
+  },
+  withTaskPlacement(previous, task) {
+    return staged(() => {
+      const d = read(previous);
+      try {
+        d.getMap('page').set('task', { ...task });
+        return root(d, previous.pageId, previous.kind);
+      } finally {
+        d.destroy();
+      }
+    });
+  },
   assetLinks(previous) {
     return staged(() => {
       const d = read(previous);
       try {
-        return parseAssetLinks(projection(d, kind(previous.kind)).links);
+        const { content, links } = projection(d, kind(previous.kind));
+        const derived = parseAssetLinks(links);
+        if (Object.values(derived).some((link) => link.role === 'image'))
+          throw new Fault('IMAGE_BLOCK_OWNS_ATTACHMENT');
+        for (const block of content.content) {
+          if (block.type !== 'image_block') continue;
+          const { attachmentId, hash, name } = block.attrs;
+          if (Object.hasOwn(derived, attachmentId))
+            throw new Fault('DUPLICATE_ATTACHMENT');
+          derived[attachmentId] = { hash, name, role: 'image' };
+        }
+        return parseAssetLinks(derived);
       } finally {
         d.destroy();
       }
@@ -81,6 +117,8 @@ export const qualifiedEngine = {
       try {
         const map = d.getMap('links'),
           valid = parseAssetLinks(links);
+        for (const id of Object.keys(valid))
+          if (valid[id].role === 'image') delete valid[id];
         for (const id of [...map.keys()])
           if (!Object.hasOwn(valid, id)) map.delete(id);
         for (const [id, link] of Object.entries(valid))
@@ -136,6 +174,7 @@ export const qualifiedEngine = {
             value: p.content,
           },
           properties: p.properties,
+          ...(p.task ? { task: p.task } : {}),
         };
       } finally {
         d.destroy();

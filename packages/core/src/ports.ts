@@ -7,6 +7,7 @@ import type {
   AssetLinks,
   AssetMeta,
   AssetLink,
+  TaskPlacement,
 } from './contracts.ts';
 export type Root = {
   pageId: string;
@@ -19,7 +20,9 @@ export type Stored = Root & { sequence: number };
 export interface PageEngine {
   create(pageId: string, kind: PageKind, content: PageContent): Root;
   update(previous: Root, content: PageContent): Root;
-  project(root: Root): PageContent & { title: string };
+  project(root: Root): PageContent & { title: string; task?: TaskPlacement };
+  createInlineTask?(pageId: string, task: TaskPlacement): Root;
+  withTaskPlacement?(previous: Root, task: TaskPlacement): Root;
   assetLinks?(root: Root): AssetLinks;
   withAssetLinks?(root: Root, links: AssetLinks): Root;
   applyUpdate?(latest: Root, base: Root, update: Uint8Array): Root;
@@ -42,6 +45,7 @@ export type CommitOptions = {
   actorId?: string;
   protection?: ProtectionPlan;
   objects?: Record<string, AssetMeta>;
+  preparation?: { root: Root; hash: string };
 };
 export type RecoveryRoot = {
   root: Stored;
@@ -62,6 +66,7 @@ export interface SpaceStore {
   currentAttachment(
     attachmentId: string
   ): ({ pageId: string } & AssetLink) | undefined;
+  imageAttachmentOwners(attachmentId: string): readonly string[];
   auditRoots(visitor: (root: Root, links: AssetLinks) => void): void;
   list(afterId: string, limit: number): Stored[];
   load(pageId: string, atSequence?: number): Stored | undefined;

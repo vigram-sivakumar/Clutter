@@ -16,6 +16,9 @@ Read [architecture](docs/architecture.md) and [current checkpoint](docs/foundati
   only composes OS/window mechanisms. There is no second native semantic Core.
 - New product code imports neither research/docs nor retired implementations.
   No compatibility façades, parallel old/new writers or migration bridge.
+- Renderer dependencies include required styles/assets and their build/export
+  paths. Verify their delivery in the emitted app under the existing
+  [integration evidence review](docs/foundation/AGENTS.md#integration-evidence-required-for-completion).
 - Use exact checked-in external dependency graphs. No generated bundles, caches,
   private sessions, credentials or real notes enter source control.
 - Tests/native evidence apply only to their actual scope. Disposable development
@@ -28,3 +31,16 @@ absence. Behavioral tests validate actual Core, storage, views and peer clients.
   a normal window-wide busy/disabled/read-only cycle. Keep stable pane hosts and
   prepare actual editor surfaces before revealing layout/content. Preserve durable
   recovery registration, current intent/focus and all-operation close barriers.
+
+## Branch-local task recovery and merge gate
+
+The root `WORK_IN_PROGRESS.md` ledger is a temporary coordination artifact, not
+a product, architecture or persistence authority. The full mandatory
+[lifecycle in the implementation rulebook](docs/foundation/AGENTS.md#task-ledger-and-ai-handover)
+governs creation before substantial work, automatic updates, evidence-based
+recovery and inclusion in related authorized commits. Apply it alongside the
+one-Core architecture and completion review. It does not grant write,
+commit, push or merge permission. Transfer enduring facts to their existing
+permanent owners, resolve or explicitly exclude outstanding work, delete the
+ledger in a normal commit and verify the exact merge candidate. Never merge
+the ledger into main, rewrite history to hide it or merge without user approval.

@@ -36,6 +36,14 @@ UI/CLI/MCP call the same Core; a detached Node owner outlives the desktop window
 asks the shared guard and acts on its nonce-bound answer; it does not decide what saved
 means. No app-to-CLI business subprocess or second Rust page implementation.
 
+The approved Mac termination adapter owns a Cocoa delegate proxy and retains/
+forwards the framework delegate's other callbacks. Stock menu/Cmd+Q, Dock and
+ordinary system termination can enter the same nonce/all-window guard. Cocoa
+termination is deferred until that guard allows/refuses; Core/shared UI still
+decides saved/protected. No framework class mutation, second save pipeline or
+Force Quit/power-loss guarantee. Native entry-point acceptance remains scoped in
+the [lifecycle review](foundation/rebuild/view-lifecycle-review.md).
+
 Desktop runtime uses the selected Core storage port and SQLite adapter, not the old
 Markdown vault, filesystem-note index or Persistence Gate. New development sessions
 start empty and create real pages through page.create. They use temporary marked
@@ -44,16 +52,21 @@ security/durability/cleanup guarantees and distribution are not yet qualified.
 Structured canonical roots are not .md; Markdown remains a future interchange path
 with explicit loss reporting, not a retained full/compact renderer or dual writer.
 
-The current schema2 document has one structured title followed by paragraphs, H1–H6
-headings, separators or ordered/unordered list rows with
-stable block identities, explicit indent and optional visual parent identity. Title
+The current schema2 document has one structured title followed by paragraphs,
+H1–H6 headings, separators, ordered/unordered list rows, inline-task references,
+image references or tables. Top-level blocks have stable identities, explicit
+indent and optional visual parent identity. Tables contain stable row, cell and
+text-container identities in the same document; the parent PM view owns editable
+table content while its NodeView owns axis-button chrome. Title
 and body share one Y fragment and one origin history. Plain title is derived; UI,
 CLI and MCP write the same structured content contract. Shared inline reference/date/
 link schema exists;61 adds the shared React slash menu and deterministic block
-insertion. 64 adds flat list transforms, derived markers and body hard breaks. Formatting
-and semantic-inline insertion menus remain pending. Task
-is still an independent page kind; full body/cover/media/embed/property scope is a
-required target, not complete UI in this slice. Tables and other content components
+insertion. Flat list transforms, derived markers, body hard breaks and shared
+formatting are implemented. Task remains an independent page kind, referenced
+inline until explicit page conversion. Full body/cover/embed/property UI scope
+remains a target beyond this slice. Table insertion, keyboard modes, axis
+addition and history/rebase guards are described in
+[table insertion](foundation/rebuild/table-insertion.md). Tables and other content components
 must implement the retained product/keyboard contracts. No existing-user migration,
 legacy façade or old-layout controller must survive for its own sake.
 

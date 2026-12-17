@@ -1,6 +1,9 @@
 # Stage 3 implementation plan
 
-17 November 2026. **3A and separator63 have scoped user Mac PASS.64 implements lists; list Mac check next. Formatting/3C–3E pending.**
+17 November 2026, with later implementation notes below. This document owns the
+delivery order and acceptance criteria. Use the [resume checkpoint](../START-HERE.md)
+and capability records for current status; baseline findings and numbered
+continuations below are historical, not instructions to replay completed work.
 
 See [capability60 outcome](title-body-60.md). The following baseline inspection and
 plan were recorded at59; they are not claims that the old scalar-title path remains.
@@ -31,6 +34,27 @@ Generic PDF/image/URL embeds and YouTube remain deferred. No inactive Embed entr
 Global task-list routing, full property/collection/search features, installed-format/
 security/durability/distribution gates and Windows/browser qualification remain their
 later stages. There are no existing users/data to migrate.
+
+## Familiar UI integration handoff — 2026-12-17
+
+The shared editor/Core foundation through tasks, images and tables is implemented.
+The user reported all six steps of the focused macOS quit adapter check passed.
+The user asked to plan reuse of the familiar Clutter UI together before editing UI
+source. Use the slices below as planning input. Broader R3 and release work retains
+its separate qualification gates.
+
+| Integration slice | Scope and evidence |
+| --- | --- |
+| Reusable editor host | Extract a clear host/component boundary from the working view/surface lifecycle and mount it in the note panel. Retain PM-owned editable DOM, stable context/view identity, shared history and Core save/protection. Verify mixed-content editing, detach/reattach and peer clients. |
+| Familiar surrounding shell | Carry the established sidebar/header/tab/pane design and suitable pure UI primitives onto WindowWorkspace commands. Review old components for retired controller/domain imports before reuse; no legacy PageHost, CM6, Markdown writer or second UI body state. Expose actual implemented operations. |
+| Shared editor chrome and styles | Integrate slash menu/toolbar/block chrome/task/image/table presentation with reusable controls and tokens. Deliver required upstream styles/assets in the emitted app and check actual native focus/caret/selection where presentation changes. Selection dots remain deferred. |
+
+These are bounded delivery slices, not time estimates or a promise that every
+previous product feature is implemented. Daily notes/templates/folders, task and
+property collections, search/history/interchange and unfinished navigation UX
+remain their product scopes. Installed format/security/durability/scale and other
+platform/distribution checks remain release gates. Follow the existing one-question
+UX agreement for genuine new stage decisions; preserve already approved behavior.
 
 ## What the code actually supports today
 

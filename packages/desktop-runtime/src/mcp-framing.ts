@@ -1,3 +1,4 @@
+import { MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
 /** Shared bounded stdio framing; no page rules, storage, or runtime discovery. */
 type RecordValue = Record<string, unknown>;
 const record = (v: unknown): RecordValue =>
@@ -21,7 +22,8 @@ export async function runMcpFrames({
   strictVersion = false,
 }: McpOptions): Promise<void> {
   let phase = 'new',
-    buffer = Buffer.alloc(0);
+    chunks: Buffer[] = [],
+    size = 0;
   const reply = (x: unknown) => process.stdout.write(JSON.stringify(x) + '\n');
   async function handle(value: unknown) {
     const m = record(value);
@@ -114,12 +116,16 @@ export async function runMcpFrames({
   }
   try {
     for await (const chunk of process.stdin) {
-      buffer = Buffer.concat([buffer, chunk]);
-      let end;
-      while ((end = buffer.indexOf(10)) !== -1) {
-        if (end > 1048576) throw Error('FRAME_LIMIT');
-        const line = buffer.subarray(0, end).toString('utf8');
-        buffer = buffer.subarray(end + 1);
+      let start = 0, end: number;
+      while ((end = chunk.indexOf(10, start)) !== -1) {
+        const part = chunk.subarray(start, end);
+        size += part.length;
+        if (size > MAX_COMMAND_FRAME_BYTES) throw Error('FRAME_LIMIT');
+        chunks.push(part);
+        const line = Buffer.concat(chunks, size).toString('utf8');
+        chunks = [];
+        size = 0;
+        start = end + 1;
         let value;
         try {
           value = JSON.parse(line);
@@ -133,9 +139,12 @@ export async function runMcpFrames({
         }
         await handle(value);
       }
-      if (buffer.length > 1048576) throw Error('FRAME_LIMIT');
+      const tail = chunk.subarray(start);
+      size += tail.length;
+      if (size > MAX_COMMAND_FRAME_BYTES) throw Error('FRAME_LIMIT');
+      if (tail.length) chunks.push(tail);
     }
-    if (buffer.length)
+    if (size)
       reply({
         jsonrpc: '2.0',
         id: null,

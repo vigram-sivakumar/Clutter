@@ -1,3 +1,4 @@
+import { tableContent } from './table-model.mjs';
 // Shared insertion configuration. UI controls choose IDs; they do not own policy.
 const textPolicy = Object.freeze({
   empty: 'convert',
@@ -43,6 +44,30 @@ const specs = [
     insertion: textPolicy,
   },
   {
+    id: 'task',
+    label: 'Task',
+    terms: ['task', 'todo', 'to do'],
+    nodeType: 'task_block',
+    makeAttrs: (nextId) => ({ taskId: nextId() }),
+    attrs: {},
+    insertion: objectPolicy,
+  },
+  {
+    id: 'image',
+    label: 'Image',
+    terms: ['image', 'picture', 'photo'],
+    nodeType: 'image_block',
+    input: 'image',
+    attrs: {},
+    insertion: objectPolicy,
+  },
+  ...[2, 3, 4].map((size) => ({
+    id: 'table-' + size, label: 'Table ' + size + '×' + size,
+    terms: ['table', 'table ' + size, 'table' + size], nodeType: 'table',
+    attrs: {}, makeContent: (schema, nextId) => tableContent(schema, nextId, size, size),
+    insertion: { empty: 'convert', nonEmpty: 'after', focus: 'inside' },
+  })),
+  {
     id: 'separator',
     label: 'Separator',
     terms: ['separator', 'divider', 'line'],
@@ -80,7 +105,7 @@ export function createBlockDefinitions(insertionPolicies = {}) {
       if (
         !['convert', 'before', 'after'].includes(insertion.empty) ||
         !['convert', 'before', 'after'].includes(insertion.nonEmpty) ||
-        !['inserted', 'selected', 'retain'].includes(insertion.focus)
+        !['inserted', 'selected', 'inside', 'retain'].includes(insertion.focus)
       )
         throw Error('INVALID_INSERTION_POLICY');
       return Object.freeze({

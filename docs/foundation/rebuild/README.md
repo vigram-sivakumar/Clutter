@@ -10,7 +10,7 @@ architecture. No migration/compatibility façade, dual writer or permanent paral
 | R0 | Closed51 | Old/main import inventory and concrete clean rebuild decision |
 | R1 prerequisites | Closed52 | Exact native manifests/full locks checked in; old experiment cache dependency removed |
 | R1 source | Delivered53; later scoped user checks recorded through57 | Actual package split, single React/Tauri product entry, real Core catalogue/create/open/edit/save/reopen flow; coherent old-pipeline removal |
-| R2 / roadmap stage3 | 3A/63 Mac PASS;64 lists; formatting/3C–3E pending | Title/full block schema, real component/NodeView adapters, tables/tasks/media and agreed interaction behavior |
+| R2 / roadmap stage3 | Implemented through tables; scoped task/image/table Mac passes and integrated regression recorded; remaining native evidence in checkpoint | Title/full block schema, real component/NodeView adapters, tables/tasks/media and agreed interaction behavior |
 | R3 | Pending | Complete navigation/windows/panes/tabs, daily notes/templates/folders, task/property/collection UX, history/search/recovery/interchange |
 | Data/release gates | Pending before real data/shipping | Installed storage/final format/security/physical identity/native durability, scale, Windows/web mechanisms and distribution |
 
@@ -18,6 +18,9 @@ architecture. No migration/compatibility façade, dual writer or permanent paral
 boundaries. [Development](../../development.md) owns current commands/worktrees.
 [Checkpoint](../START-HERE.md) owns the one next action and user observations.
 The authoritative current stage3 discussion record is [Stage3 UX](stage3-ux.md).
+The [familiar UI integration handoff](stage3-implementation-plan.md#familiar-ui-integration-handoff--2026-12-17)
+defines the next editor-host/shell/chrome slices after the current quit adapter's
+focused native check. Broad R3/release gates do not block beginning that UI work.
 Documentation58 consolidates the user's final decisions and corrections; application
 baseline57 has now been extended by capability60. Toolbar actions and preset-only colours are
 confirmed. [Plan59](stage3-implementation-plan.md) defines five working parts;

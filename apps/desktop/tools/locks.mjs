@@ -37,6 +37,8 @@ export function prepareLockedTools(project, source = nativeLockSource) {
     ['tauri', '2.12.5'],
     ['tauri-build', '2.7.4'],
     ['serde_json', '1.0.145'],
+    ['objc2', '0.6.5'],
+    ['objc2-app-kit', '0.3.2'],
   ]) {
     const line = toml.split('\n').find((s) => s.startsWith(name + ' = '));
     if (!line?.includes('"=' + version + '"'))
@@ -58,6 +60,6 @@ export function prepareLockedTools(project, source = nativeLockSource) {
     npmSha256: sha(files['native-tools.package-lock.json']),
     cargoSha256: sha(files['Cargo.lock']),
     change:
-      'Exact exported manifest/lock bytes; no dependency resolution or root renaming',
+      'Exact checked-in manifest/lock bytes; approved macOS bindings reuse locked versions',
   };
 }

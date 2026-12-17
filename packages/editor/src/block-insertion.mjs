@@ -49,7 +49,7 @@ function targetType(schema, definition) {
     (policy.focus === 'selected' &&
       (!type.isBlock ||
         !type.isAtom ||
-        !NodeSelection.isSelectable(type.create(definition.attrs)))) ||
+        type.spec.selectable === false)) ||
     (policy.nonEmpty === 'convert' && !type.isTextblock)
   )
     throw Error('UNSUPPORTED_BLOCK_INSERTION_POLICY');
@@ -61,7 +61,8 @@ export function insertBlock(
   commandId,
   range,
   nextId,
-  definitions = blockDefinitions
+  definitions = blockDefinitions,
+  inputAttrs
 ) {
   const current = queryAt(state, definitions);
   if (
@@ -74,6 +75,7 @@ export function insertBlock(
   return createInsertionTransaction(state, commandId, nextId, {
     definitions,
     removeRange: range,
+    inputAttrs,
   });
 }
 // Shared by slash and future insertion controls. Without a trigger range, existing
@@ -82,10 +84,11 @@ export function createInsertionTransaction(
   state,
   commandId,
   nextId,
-  { definitions = blockDefinitions, removeRange } = {}
+  { definitions = blockDefinitions, removeRange, inputAttrs } = {}
 ) {
   const definition = definitions.find((d) => d.id === commandId);
-  if (!definition) return null;
+  if (!definition || !state.schema.nodes[definition.nodeType] ||
+    (definition.input && !inputAttrs)) return null;
   const range = removeRange ?? {
     from: state.selection.from,
     to: state.selection.from,
@@ -116,14 +119,27 @@ export function createInsertionTransaction(
     indent: source.attrs.indent,
     parentId: source.attrs.parentId,
     ...definition.attrs,
+    ...definition.makeAttrs?.(nextId),
+    ...(definition.input ? inputAttrs : {}),
   };
+  const content = definition.makeContent?.(state.schema, nextId);
   let target;
   if (action === 'convert') {
     target = start;
-    tr.setNodeMarkup(start, type, { ...attrs, blockId: id });
+    if (content) tr.replaceWith(start, start + source.nodeSize, type.create({ ...attrs, blockId: id }, content));
+    else tr.setNodeMarkup(start, type, { ...attrs, blockId: id });
   } else {
     target = action === 'before' ? start : tr.mapping.map(after, -1);
-    tr.insert(target, type.create({ ...attrs, blockId: nextId() }));
+    tr.insert(target, type.create({ ...attrs, blockId: nextId() }, content));
+  }
+  if (policy.focus === 'inside') {
+    const inserted = tr.doc.nodeAt(target);
+    let first;
+    inserted.descendants((node, pos) => {
+      if (first === undefined && node.isTextblock) first = target + pos + 2;
+    });
+    if (first === undefined) throw Error('INVALID_INSERTION_CONTENT');
+    tr.setSelection(TextSelection.create(tr.doc, first)).scrollIntoView();
   }
   if (policy.focus === 'selected')
     tr.setSelection(NodeSelection.create(tr.doc, target)).scrollIntoView();
@@ -135,7 +151,7 @@ export function createInsertionTransaction(
   return tr.setMeta(key, { close: true, insertion: true, focus: policy.focus });
 }
 export const insertionWantsFocus = (tr) =>
-  ['inserted', 'selected'].includes(tr.getMeta(key)?.focus);
+  ['inserted', 'selected', 'inside'].includes(tr.getMeta(key)?.focus);
 export const isInsertionTransaction = (tr) =>
   tr.getMeta(key)?.insertion === true;
 export function blockInsertion({
@@ -143,8 +159,18 @@ export function blockInsertion({
   canEdit,
   renderMenu,
   insertionPolicies,
+  enableTask = false,
+  requestImage,
+  onInsertionError,
+  schema,
 } = {}) {
-  const definitions = createBlockDefinitions(insertionPolicies);
+  const definitions = createBlockDefinitions(insertionPolicies).filter(
+    (definition) =>
+      (definition.nodeType !== 'task_block' || enableTask) &&
+      (!definition.input || !!requestImage) &&
+      (!schema || schema.nodes[definition.nodeType])
+  );
+  let picking = false;
   return new Plugin({
     key,
     state: {
@@ -289,6 +315,33 @@ export function blockInsertion({
   }
   function choose(view, id, range) {
     if (canEdit?.() === false) return false;
+    const definition = definitions.find((entry) => entry.id === id);
+    if (definition?.input) {
+      if (picking) return true;
+      const original = view.state;
+      dismiss(view);
+      picking = true;
+      // Open the OS picker while still in the originating key/click gesture.
+      Promise.resolve(requestImage(view.dom.ownerDocument)).then((attrs) => {
+        if (!attrs) return;
+        if (view.isDestroyed || !view.dom.isConnected || view.dom.closest('[inert]') ||
+            canEdit?.() === false || !view.state.doc.eq(original.doc) ||
+            !view.state.selection.eq(original.selection)) {
+          onInsertionError?.('The insertion target changed. Choose the image again.');
+          return;
+        }
+        const owner = view.dom.ownerDocument;
+        // A late response must not focus a different pane or tab.
+        if (owner.activeElement && owner.activeElement !== owner.body &&
+            !view.dom.contains(owner.activeElement)) {
+          onInsertionError?.('The insertion target changed. Choose the image again.');
+          return;
+        }
+        const tr = insertBlock(view.state, id, range, nextId, definitions, attrs);
+        if (tr) view.dispatch(tr);
+      }).catch((error) => onInsertionError?.(error.message || 'Could not insert the image.')).finally(() => { picking = false; });
+      return true;
+    }
     const tr = insertBlock(view.state, id, range, nextId, definitions);
     if (!tr) return false;
     view.dispatch(tr);

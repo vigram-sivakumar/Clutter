@@ -627,3 +627,41 @@ test('window creation joins repeated activation and the source close guard waits
   assert.equal((await closing).safe, true);
   assert.equal(calls, 1);
 });
+
+for (const phase of ['navigation', 'editor'])
+  test('canceled close drains ' + phase + ' before the latest resume; immediate retry stays unsafe', async () => {
+    const model = unitWindow({ client: client(), spaceId: 's', windowId: 'cancel-' + phase, nextId: ids() });
+    let release, entered;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const started = new Promise((resolve) => { entered = resolve; });
+    let editorFrozen = false, preparations = 0;
+    model.editors.set('page', {
+      freeze: () => { editorFrozen = true; },
+      prepareClose: async () => {
+        preparations++;
+        entered();
+        if (phase === 'editor') await gate;
+        editorFrozen = true; // Represents an older preparation's late continuation.
+        return { safe: true };
+      },
+      resumeAfterRefusedClose: () => { editorFrozen = false; },
+    });
+    if (phase === 'navigation') model.navigationTail = gate;
+    const first = model.prepareClose();
+    if (phase === 'editor') await started;
+    const olderResume = model.resumeAfterRefusedClose();
+    const retry = model.prepareClose();
+    assert.equal(retry, first);
+    const latestResume = model.resumeAfterRefusedClose();
+    assert.equal(model.frozen, true, 'pending close work keeps the real shutdown barrier');
+    assert.equal(editorFrozen, true);
+    release();
+    assert.deepEqual(await first, { safe: false });
+    assert.deepEqual(await retry, { safe: false });
+    assert.equal(await olderResume, false, 'superseded resume cannot thaw a newer attempt');
+    assert.equal(await latestResume, true);
+    assert.equal(model.frozen, false);
+    assert.equal(editorFrozen, false);
+    assert.equal(preparations, phase === 'navigation' ? 0 : 1);
+    assert.equal((await model.prepareClose()).safe, true);
+  });

@@ -19,6 +19,9 @@ import type {
   MediaFile,
   AssetLinks,
   AssetMeta,
+  Json,
+  TaskPlacement,
+  PageSummary,
 } from './contracts.ts';
 import type {
   PageEngine,
@@ -30,6 +33,19 @@ import type {
 } from './ports.ts';
 export type ContextOptions = { newGrant: () => string };
 type ContextGrant = { pageId: string; peerId: string; grant: string };
+function taskSlots(content: Json): Map<string, string> {
+  const { content: blocks } = content as {
+    content: { type: string; attrs: { blockId: string; taskId?: string } }[];
+  };
+  const slots = new Map<string, string>();
+  for (const { type, attrs } of blocks) {
+    if (type !== 'task_block') continue;
+    const taskId = attrs.taskId!;
+    if (slots.has(taskId)) throw new Fault('DUPLICATE_TASK_PLACEMENT');
+    slots.set(taskId, attrs.blockId);
+  }
+  return slots;
+}
 /** Sole semantic page facade. Context commands are another ingress, not another owner. */
 class PageOperations {
   private readonly vault: SpaceStore;
@@ -86,11 +102,69 @@ class PageOperations {
   ): RootChange {
     const links = this.links(root);
     this.validateLinks(root, links, objects);
+    for (const [id, link] of Object.entries(links)) {
+      const owners = this.vault.imageAttachmentOwners(id);
+      const active = this.vault.currentAttachment(id);
+      if (link.role === 'image' && (
+        owners.some((owner) => owner !== root.pageId) ||
+        (active && (active.pageId !== root.pageId || active.role !== 'image'))
+      )) throw new Fault('IMAGE_ATTACHMENT_CONFLICT');
+      if (link.role !== 'image' && owners.length)
+        throw new Fault('IMAGE_ATTACHMENT_CONFLICT');
+    }
     return { root, expectedHead, links };
   }
-  private page(id: string): Stored {
+  private pageChanges(root: Root, previous?: Stored): RootChange[] {
+    const changes = [this.change(root, previous?.head ?? null)];
+    if (root.kind !== 'note') return changes;
+    const before = previous
+      ? taskSlots(this.engine.project(previous).content.value)
+      : new Map<string, string>();
+    const after = taskSlots(this.engine.project(root).content.value);
+    for (const taskId of new Set([...before.keys(), ...after.keys()])) {
+      const oldSlot = before.get(taskId);
+      const newSlot = after.get(taskId);
+      if (oldSlot === newSlot) continue;
+      if (taskId === root.pageId || (oldSlot && newSlot))
+        throw new Fault('TASK_PLACEMENT_CONFLICT');
+      if (!this.engine.createInlineTask || !this.engine.withTaskPlacement)
+        throw new Fault('TASKS_UNAVAILABLE');
+      const task = this.vault.load(taskId);
+      if (!task && newSlot) {
+        const created = this.engine.createInlineTask(taskId, {
+          noteId: root.pageId,
+          blockId: newSlot,
+          active: true,
+          completed: false,
+          pageEnabled: false,
+        });
+        changes.push(this.change(created, null));
+        continue;
+      }
+      const placement = task?.kind === 'task' && this.engine.project(task).task;
+      if (
+        !task ||
+        !placement ||
+        placement.noteId !== root.pageId ||
+        placement.blockId !== (oldSlot ?? newSlot) ||
+        placement.active !== (oldSlot !== undefined)
+      )
+        throw new Fault('TASK_PLACEMENT_CONFLICT');
+      const updated = this.engine.withTaskPlacement(task, {
+        ...placement,
+        active: newSlot !== undefined,
+      });
+      changes.push(this.change(updated, task.head));
+    }
+    return changes;
+  }
+  private taskPlacement(page: Root): TaskPlacement | undefined {
+    return page.kind === 'task' ? this.engine.project(page).task : undefined;
+  }
+  private page(id: string, includeInactive = false): Stored {
     const p = this.vault.load(id);
-    if (!p) throw new Fault('NOT_FOUND');
+    if (!p || (!includeInactive && this.taskPlacement(p)?.active === false))
+      throw new Fault('NOT_FOUND');
     return p;
   }
   private granted(
@@ -120,24 +194,40 @@ class PageOperations {
   > {
     if (c.method === 'page.list') {
       const limit = c.limit ?? 50;
-      const roots = this.vault.list(c.afterId ?? '', limit + 1);
-      const pages = roots.slice(0, limit).map((p) => ({
-        pageId: p.pageId,
-        kind: p.kind,
-        head: p.head,
-        sequence: p.sequence,
-        title: this.engine.project(p).title,
-      }));
-      return {
-        pages,
-        ...(roots.length > limit ? { next: pages.at(-1)!.pageId } : {}),
-      };
+      const pages: PageSummary[] = [];
+      let afterId = c.afterId ?? '';
+      for (;;) {
+        const roots = this.vault.list(afterId, limit + 1);
+        for (const p of roots) {
+          afterId = p.pageId;
+          const { title, task } = this.engine.project(p);
+          if (task?.active === false) continue;
+          pages.push({
+            pageId: p.pageId,
+            kind: p.kind,
+            head: p.head,
+            sequence: p.sequence,
+            title,
+            ...(task ? { pageEnabled: task.pageEnabled } : {}),
+          });
+          if (pages.length > limit)
+            return {
+              pages: pages.slice(0, limit),
+              next: pages[limit - 1]!.pageId,
+            };
+        }
+        if (roots.length <= limit) break;
+      }
+      return { pages };
     }
     if (c.method === 'page.read') {
       const p = this.vault.load(c.pageId, c.atSequence);
       if (!p) throw new Fault('NOT_FOUND');
+      const fields = this.engine.project(p);
+      if (c.atSequence === undefined && fields.task?.active === false)
+        throw new Fault('NOT_FOUND');
       return {
-        ...this.engine.project(p),
+        ...fields,
         pageId: p.pageId,
         kind: p.kind,
         head: p.head,
@@ -146,7 +236,11 @@ class PageOperations {
     }
     if (c.method === 'media.list' || c.method === 'media.read') {
       const root = this.vault.load(c.pageId, c.atSequence);
-      if (!root) throw new Fault('NOT_FOUND');
+      if (
+        !root ||
+        (c.atSequence === undefined && this.taskPlacement(root)?.active === false)
+      )
+        throw new Fault('NOT_FOUND');
       const links = this.links(root);
       this.validateLinks(root, links);
       if (c.method === 'media.list')
@@ -222,11 +316,47 @@ class PageOperations {
     if (prior) return prior;
     if (c.method === 'page.create') {
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
-      return this.vault.commit(c, [
-        this.change(this.engine.create(c.pageId, c.kind, c), null),
-      ]);
+      const root = this.engine.create(c.pageId, c.kind, c);
+      return this.vault.commit(c, this.pageChanges(root));
     }
-    const previous = this.page(c.pageId);
+    const previous = this.page(c.pageId, c.method === 'editor.protect');
+    if (c.method === 'media.prepare') {
+      const published = await this.vault.publishAsset(c, fromBase64(c.payload));
+      return this.vault.commit(c, [], {
+        objects: { [published.hash]: published.meta },
+        preparation: { root: previous, hash: published.hash },
+      });
+    }
+    if (c.method === 'task.update') {
+      if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
+      if (c.completed === undefined && c.convert === undefined && c.restoreFrom === undefined)
+        throw new Fault('EMPTY_PATCH');
+      if (c.restoreFrom && (c.convert || c.completed !== undefined))
+        throw new Fault('INVALID_REQUEST');
+      const task = this.taskPlacement(previous);
+      if (!task || !this.engine.withTaskPlacement)
+        throw new Fault('INLINE_TASK_REQUIRED');
+      if (c.restoreFrom) {
+        const converted = this.vault.findRoot(c.pageId, c.restoreFrom);
+        if (!converted) throw new Fault('TASK_CONVERSION_CONFLICT');
+        const settled = this.engine.project(converted);
+        const current = this.engine.project(previous);
+        if (
+          !task.pageEnabled ||
+          !settled.task?.pageEnabled ||
+          stable(settled.content) !== stable(current.content) ||
+          stable(settled.properties) !== stable(current.properties) ||
+          stable(this.links(converted)) !== stable(this.links(previous))
+        )
+          throw new Fault('TASK_CONVERSION_CONFLICT');
+      }
+      const root = this.engine.withTaskPlacement(previous, {
+        ...task,
+        completed: c.completed ?? task.completed,
+        pageEnabled: !c.restoreFrom && (c.convert === 'page' || task.pageEnabled),
+      });
+      return this.vault.commit(c, [this.change(root, previous.head)]);
+    }
     if (
       c.method === 'media.import' ||
       c.method === 'media.replace' ||
@@ -239,6 +369,7 @@ class PageOperations {
       const existing = Object.hasOwn(links, c.attachmentId)
         ? links[c.attachmentId]
         : undefined;
+      if (existing?.role === 'image') throw new Fault('IMAGE_BLOCK_OWNS_ATTACHMENT');
       if (c.method === 'media.remove') {
         if (!existing) throw new Fault('ATTACHMENT_NOT_FOUND');
         delete links[c.attachmentId];
@@ -277,9 +408,7 @@ class PageOperations {
       const update = fromBase64(c.update);
       if (c.method === 'editor.apply') {
         const root = this.engine.applyUpdate(previous, base, update);
-        return this.vault.commit(c, [this.change(root, previous.head)], {
-          actorId,
-        });
+        return this.vault.commit(c, this.pageChanges(root, previous), { actorId });
       }
       if (
         c.pending &&
@@ -315,15 +444,11 @@ class PageOperations {
     }
     if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
     if (Object.keys(c.patch).length === 0) throw new Fault('EMPTY_PATCH');
-    return this.vault.commit(c, [
-      this.change(
-        this.engine.update(previous, {
-          ...this.engine.project(previous),
-          ...c.patch,
-        }),
-        c.expectedHead
-      ),
-    ]);
+    const root = this.engine.update(previous, {
+      ...this.engine.project(previous),
+      ...c.patch,
+    });
+    return this.vault.commit(c, this.pageChanges(root, previous));
   }
 }
 const boundVaults = new WeakSet<SpaceStore>();

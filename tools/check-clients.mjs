@@ -22,7 +22,7 @@ const title = 'Client check 68',
 function requireThat(condition, code) {
   if (!condition) throw Error(code);
 }
-function privateRead(path) {
+export function privateRead(path) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const s = fstatSync(fd);
@@ -38,7 +38,7 @@ function privateRead(path) {
     closeSync(fd);
   }
 }
-function privateWrite(path, value) {
+export function privateWrite(path, value) {
   const temp = path + '.' + randomUUID() + '.part';
   writeFileSync(temp, JSON.stringify(value, null, 2) + '\n', {
     mode: 0o600,
@@ -415,13 +415,6 @@ if (
       process.argv.length === 3 &&
         /^--(?:prepare|verify|verify-reopen)$/.test(process.argv[2]),
       'USE_PREPARE_VERIFY_OR_VERIFY_REOPEN'
-    );
-    requireThat(
-      execFileSync('git', ['branch', '--show-current'], {
-        cwd: root,
-        encoding: 'utf8',
-      }).trim() === 'architecture/clutter-foundation',
-      'FOUNDATION_BRANCH_REQUIRED'
     );
     const base = resolve(
       root,

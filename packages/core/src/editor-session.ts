@@ -93,6 +93,9 @@ export class EditorSession {
     this.tail = result;
     return result;
   }
+  get acceptedHead(): string {
+    return this.base.head;
+  }
   get dirty(): boolean {
     return this.generation !== this.saved;
   }
@@ -217,13 +220,15 @@ export class EditorSession {
   save(): Promise<Reply<Receipt>> {
     return this.queued(() => this.saveOnce());
   }
-  async flush(): Promise<Reply<Receipt> | undefined> {
-    let result: Reply<Receipt> | undefined;
-    while (this.dirty || this.pending) {
-      result = await this.save();
-      if (!result.ok) return result;
-    }
-    return result;
+  flush(): Promise<Reply<Receipt> | undefined> {
+    return this.queued(async () => {
+      let result: Reply<Receipt> | undefined;
+      while (this.dirty || this.pending) {
+        result = await this.saveOnce();
+        if (!result.ok) return result;
+      }
+      return result;
+    });
   }
   protect(): Promise<Reply<Receipt>> {
     return this.queued(async () => {

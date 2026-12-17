@@ -1,8 +1,19 @@
 import { formatColors, colorValue } from './formatting-spec.mjs';
 import { Schema } from 'prosemirror-model';
+import { tableNodes } from 'prosemirror-tables';
 // One document, one fragment, one history. Body hierarchy is explicit and independent
 // of list nesting; free indented roots are valid. Inline semantics share one schema.
 const identity = { blockId: { default: null } };
+const libraryTables = tableNodes({
+  tableGroup: 'block', cellContent: 'table_text+',
+  cellAttributes: {
+    blockId: {
+      default: null,
+      getFromDOM: (dom) => dom.getAttribute('data-block-id'),
+      setDOMAttr: (value, attrs) => { attrs['data-block-id'] = value; },
+    },
+  },
+});
 const blockAttrs = {
   ...identity,
   indent: { default: 0 },
@@ -114,6 +125,46 @@ const nodes = {
       },
     ],
   },
+  task_block: {
+    group: 'block',
+    atom: true,
+    attrs: { ...blockAttrs, taskId: {} },
+    toDOM: (node) => [
+      'div',
+      { ...bodyDOM(node), 'data-task-id': node.attrs.taskId },
+      'Task',
+    ],
+  },
+  image_block: {
+    group: 'block',
+    atom: true,
+    selectable: true,
+    attrs: { ...blockAttrs, attachmentId: {}, hash: {}, name: {} },
+    toDOM: (node) => ['figure', { ...bodyDOM(node), 'data-image-id': node.attrs.attachmentId }, node.attrs.name],
+  },
+  table: {
+    ...libraryTables.table,
+    group: 'block', content: 'table_row+', isolating: true, attrs: blockAttrs,
+    toDOM: (node) => ['table', bodyDOM(node), ['tbody', 0]],
+    parseDOM: [{ tag: 'table', getAttrs: (dom) => ({
+      blockId: dom.getAttribute('data-block-id'),
+      indent: Number(dom.getAttribute('data-indent')) || 0, parentId: null,
+    }) }],
+  },
+  table_row: {
+    ...libraryTables.table_row,
+    content: 'table_cell+', attrs: identity,
+    toDOM: (node) => ['tr', { 'data-block-id': node.attrs.blockId }, 0],
+    parseDOM: [{ tag: 'tr', getAttrs: (dom) => ({ blockId: dom.getAttribute('data-block-id') }) }],
+  },
+  table_cell: {
+    ...libraryTables.table_cell,
+  },
+  table_text: {
+    content: 'inline*', attrs: identity,
+    toDOM: (node) => ['p', { 'data-cell-text': '', 'data-block-id': node.attrs.blockId }, 0],
+    parseDOM: [{ tag: 'td p', getAttrs: (dom) => ({ blockId: dom.getAttribute('data-block-id') }) }],
+  },
   hard_break: {
     inline: true,
     group: 'inline',
@@ -222,7 +273,8 @@ const marks = {
   },
 };
 export const noteSchema = new Schema({ nodes, marks });
-export const taskSchema = new Schema({ nodes, marks });
+const { task_block: _taskBlock, ...taskNodes } = nodes;
+export const taskSchema = new Schema({ nodes: taskNodes, marks });
 export const paragraph = (blockId, text) => ({
   type: 'paragraph',
   attrs: { blockId, indent: 0, parentId: null },

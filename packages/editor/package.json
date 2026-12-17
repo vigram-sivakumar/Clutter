@@ -6,7 +6,8 @@
   "exports": {
     "./browser": "./src/browser.mjs",
     "./backend": "./src/backend.mjs",
-    "./schema": "./src/schema.mjs"
+    "./schema": "./src/schema.mjs",
+    "./style.css": "./src/style.css"
   },
   "dependencies": {
     "@clutter/core": "0.0.1",

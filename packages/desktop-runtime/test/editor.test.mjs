@@ -1,4 +1,5 @@
-import { pageContent } from '../../editor/src/schema.mjs';
+import { buildSync } from 'esbuild';
+import { screenshotPng, gifImage } from './fixtures/image-data.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +16,9 @@ import {
   EditorSession,
   toBase64,
   fromBase64,
+  MAX_ASSET_BYTES,
 } from '../../core/src/index.ts';
 import { SqliteStore } from '../src/sqlite-store.ts';
-import { qualifiedEngine } from '../../editor/src/engine.mjs';
 const domErrors = [];
 const virtualConsole = new VirtualConsole();
 virtualConsole.on('jsdomError', (e) => domErrors.push(e.message));
@@ -57,9 +58,14 @@ globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(
   dom.window
 );
+// Browser dependencies cache platform detection at import. Establish the
+// synthetic renderer globals before loading the production editor graph.
+const { pageContent } = await import('../../editor/src/schema.mjs');
+const { qualifiedEngine } = await import('../../editor/src/engine.mjs');
 const { createQualifiedReplica } =
   await import('../../editor/src/qualified-replica.mjs');
 const { TextSelection, NodeSelection } = await import('prosemirror-state');
+const { CellSelection } = await import('prosemirror-tables');
 const Y = await import('yjs');
 const { decode } = await import('../../editor/src/page-codec.mjs');
 const ok = (r) => {
@@ -1685,7 +1691,7 @@ test('61 slash menu triggers mid-text, filters immediately, supports arrows/Esca
   av.focus();
   bodyInput(av, 'abc/');
   assert(menu());
-  assert.equal(menu().items.length, 10);
+  assert.equal(menu().items.length, 13);
   keydown(av, 'ArrowDown');
   assert.equal(menu().index, 1);
   keydown(av, 'ArrowUp');
@@ -4577,4 +4583,938 @@ test('91 Mac Control-click in text places the caret and cancels the context menu
   mouse('mouseup', { button: 0, ctrlKey: true });
   assert(!mouse('contextmenu', { button: 2 }).defaultPrevented);
   assert.equal(av.state.selection.head, start + 4);
+});
+
+test('editor Undo and Redo archive and restore the same accepted task placement', async (t) => {
+  const x = await seeded(t);
+  const a = await x.open('A');
+  const b = await x.open('B');
+  const av = x.mount(a);
+  const bv = x.mount(b);
+  const readTask = () => x.run({
+    apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId: 'inline-task',
+  });
+  a.stopCapturing();
+  av.dispatch(av.state.tr.insert(av.state.doc.content.size, av.state.schema.nodes.task_block.create({
+    blockId: 'task-slot', taskId: 'inline-task',
+  })));
+  a.stopCapturing();
+  code(await readTask(), 'NOT_FOUND');
+  const inserted = ok(await a.save());
+  assert.deepEqual(Object.keys(inserted.changedHeads), ['p', 'inline-task']);
+  await settle(a, b);
+  assert.equal(bv.state.doc.lastChild.attrs.taskId, 'inline-task');
+  const task = ok(await readTask());
+  assert.equal(task.task.blockId, 'task-slot');
+  const context = { apiVersion: 1, spaceId: x.v.spaceId, pageId: task.pageId, contextId: 'task-context' };
+  const checkout = ok(await x.run({ ...context, method: 'editor.open' }));
+  const draft = decode({
+    pageId: task.pageId, kind: 'tasks', bytes: fromBase64(checkout.payload), hash: checkout.head,
+  });
+  try {
+    const base = Y.encodeStateVector(draft);
+    draft.getMap('page').set('task', { ...task.task, completed: true });
+    code(await x.run({
+      ...context,
+      method: 'editor.apply',
+      operationId: 'modify-task-state-through-editor',
+      baseHead: checkout.head,
+      grant: checkout.grant,
+      generation: 1,
+      update: toBase64(Y.encodeStateAsUpdate(draft, base)),
+    }), 'EDITOR_SCOPE_VIOLATION');
+    assert.equal(ok(await readTask()).head, task.head);
+  } finally {
+    draft.destroy();
+  }
+
+  assert.equal(a.history(av, 'undo'), true);
+  ok(await a.save());
+  await settle(a, b);
+  assert.equal(bv.state.doc.lastChild.type.name, 'paragraph');
+  code(await readTask(), 'NOT_FOUND');
+
+  assert.equal(a.history(av, 'redo'), true);
+  ok(await a.save());
+  await settle(a, b);
+  assert.equal(bv.state.doc.lastChild.attrs.taskId, 'inline-task');
+  assert.equal(ok(await readTask()).task.blockId, 'task-slot');
+});
+
+test('inline task editor creates and edits tasks, orders Undo with note history, and opens the converted page', async (t) => {
+  const x = await seeded(t, {}, '');
+  const { EditorWorkspace } = await import('@clutter/ui');
+  const opened = [];
+  const statuses = [];
+  const nestedViews = [];
+  let loseTaskAcknowledgement = false;
+  const mount = EditorSession.prototype.mount;
+  t.mock.method(EditorSession.prototype, 'mount', function (target) {
+    const view = mount.call(this, target);
+    if (target.classList.contains('inline-task-title')) nestedViews.push(view);
+    return view;
+  });
+  const workspace = new EditorWorkspace({
+    client: x.client('desktop', async (command) => {
+      const reply = await x.run(command);
+      if (loseTaskAcknowledgement && command.method === 'task.update') {
+        loseTaskAcknowledgement = false;
+        throw Error('Test acknowledgement lost');
+      }
+      return reply;
+    }),
+    spaceId: x.v.spaceId,
+    pageId: 'p',
+    windowId: 'test-window',
+    nextId: x.next,
+    openTask: async (id) => opened.push(id),
+    onStatus: (status) => statuses.push(status),
+    viewOptions: { handleScrollToSelection: () => true },
+  });
+  const wait = async (condition) => {
+    for (let i = 0; i < 100; i++) {
+      if (condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.fail('Timed out waiting for the inline task view');
+  };
+  const host = document.createElement('section');
+  document.body.append(host);
+  const note = await workspace.mount('view', host);
+  const readTask = (pageId) => x.run({
+    apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId,
+  });
+  try {
+    note.focus();
+    const pos = note.state.doc.firstChild.nodeSize + 1;
+    const slash = note.state.tr.insertText('/task', pos);
+    note.dispatch(slash.setSelection(TextSelection.create(slash.doc, pos + 5)));
+    keydown(note, 'Enter');
+    await wait(() => nestedViews.length === 1 && nestedViews[0].hasFocus());
+    const first = nestedViews[0];
+    const firstId = note.state.doc.lastChild.attrs.taskId;
+    assert.equal(ok(await readTask(firstId)).title, '');
+
+    first.dispatch(first.state.tr.insertText('First task', 1));
+    keydown(first, 'Enter', { shiftKey: true });
+    assert.equal(note.state.doc.childCount, 2);
+    assert.equal(first.state.doc.firstChild.textContent, 'First task');
+
+    keydown(first, 'Enter');
+    await wait(() => nestedViews.length === 2 && nestedViews[1].hasFocus());
+    const second = nestedViews[1];
+    const secondId = note.state.doc.lastChild.attrs.taskId;
+    assert.notEqual(firstId, secondId);
+    assert.equal(ok(await readTask(firstId)).title, 'First task');
+    assert.equal(ok(await readTask(secondId)).title, '');
+
+    keydown(second, 'Enter');
+    await wait(() => note.state.doc.lastChild.type.name === 'paragraph');
+    await workspace.flush();
+    code(await readTask(secondId), 'NOT_FOUND');
+    assert.equal(workspace.history('view', 'undo'), true);
+    await workspace.flush();
+    await wait(() => note.state.doc.lastChild.type.name === 'task_block');
+    assert.equal(
+      ok(await x.read()).content.value.content.at(-1).attrs.taskId,
+      secondId,
+      JSON.stringify(note.state.doc.toJSON())
+    );
+    assert.equal(ok(await readTask(secondId)).title, '');
+    assert.equal(workspace.history('view', 'undo'), true);
+    await workspace.flush();
+    code(await readTask(secondId), 'NOT_FOUND');
+    assert.equal(workspace.history('view', 'undo'), true);
+    await workspace.flush();
+    assert.equal(ok(await readTask(firstId)).title, '');
+    assert.equal(workspace.history('view', 'redo'), true);
+    await workspace.flush();
+    assert.equal(ok(await readTask(firstId)).title, 'First task');
+
+    const block = host.querySelector('[data-task-id="' + firstId + '"]');
+    block.querySelector('.task-convert').click();
+    await wait(() => opened.length === 1);
+    assert.deepEqual(opened, [firstId]);
+    assert.equal(ok(await readTask(firstId)).task.pageEnabled, true);
+    assert.equal(block.querySelector('.inline-task-title').hidden, true);
+    block.querySelector('.task-title-link').click();
+    assert.deepEqual(opened, [firstId, firstId]);
+    loseTaskAcknowledgement = true;
+    block.querySelector('input').click();
+    await wait(() => !block.querySelector('.task-retry').hidden);
+    assert.equal(ok(await readTask(firstId)).task.completed, true);
+    block.querySelector('.task-retry').click();
+    await wait(() => block.querySelector('.task-retry').hidden && block.querySelector('input').checked);
+    assert.deepEqual(opened, [firstId, firstId]);
+
+    assert.equal(workspace.history('view', 'undo'), true);
+    await wait(() => !block.querySelector('input').checked);
+    assert.equal(workspace.history('view', 'undo'), true);
+    await wait(() => !block.querySelector('.inline-task-title').hidden);
+    assert.equal(ok(await readTask(firstId)).title, 'First task');
+    assert.equal(workspace.history('view', 'redo'), true);
+    await wait(() => block.querySelector('.inline-task-title').hidden);
+    assert.equal(workspace.history('view', 'redo'), true);
+    await wait(() => block.querySelector('input').checked);
+    assert.deepEqual(opened, [firstId, firstId]);
+
+    // A peer authored a task body after conversion. Keep the page visible when
+    // Undo reaches that conversion, and keep the independent completion inverse.
+    const prior = ok(await readTask(firstId));
+    ok(await x.run({
+      apiVersion: 1, spaceId: x.v.spaceId, method: 'page.update',
+      pageId: firstId, operationId: x.next(), expectedHead: prior.head,
+      patch: { content: pageContent('First task', 'Foreign task body') },
+    }, 'peer'));
+    assert.equal(workspace.history('view', 'undo'), true);
+    await wait(() => !block.querySelector('input').checked);
+    assert.equal(workspace.history('view', 'undo'), true);
+    await wait(() => statuses.includes('The task page changed. Its conversion could not be undone.'));
+    const current = ok(await readTask(firstId));
+    assert.equal(current.task.pageEnabled, true);
+    assert.equal(current.content.value.content[1].content[0].text, 'Foreign task body');
+
+    const count = nestedViews.length;
+    const insertAt = note.state.doc.content.size;
+    const paragraph = note.state.schema.nodes.paragraph.create(
+      { blockId: x.next(), indent: 2, parentId: null },
+      note.state.schema.text('/task')
+    );
+    const insertTask = note.state.tr.insert(insertAt, paragraph);
+    note.dispatch(insertTask.setSelection(TextSelection.create(insertTask.doc, insertAt + 6)));
+    keydown(note, 'Enter');
+    await wait(() => nestedViews.length > count && nestedViews.at(-1).hasFocus());
+    const indented = nestedViews.at(-1);
+    const indentedId = note.state.doc.lastChild.attrs.taskId;
+    indented.dispatch(indented.state.tr.insertText('Preserve title', 1));
+    indented.dispatch(indented.state.tr.setSelection(TextSelection.create(indented.state.doc, 1)));
+    keydown(indented, 'Backspace');
+    await wait(() => note.state.doc.lastChild.type.name === 'paragraph');
+    await workspace.flush();
+    assert.equal(note.state.doc.lastChild.textContent, 'Preserve title');
+    assert.equal(note.state.doc.lastChild.attrs.indent, 2);
+    code(await readTask(indentedId), 'NOT_FOUND');
+  } finally {
+    if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
+  }
+});
+
+test('image picker inserts one selected block, preserves content, and shares media history across views', async (t) => {
+  const x = await seeded(t, {}, '');
+  const { EditorWorkspace } = await import('@clutter/ui');
+  const png = screenshotPng();
+  assert.ok(png.length > 1024 * 1024);
+  const fixture = { name: 'image.png', size: png.length, arrayBuffer: async () => Uint8Array.from(png).buffer };
+  const statuses = [], prepared = [], revoked = [];
+  let choose, picks = 0, urls = 0, loseReceipt = true;
+  const windowURL = document.defaultView.URL;
+  const createURL = windowURL.createObjectURL;
+  const revokeURL = windowURL.revokeObjectURL;
+  windowURL.createObjectURL = (blob) => {
+    assert.equal(blob.size, png.length);
+    assert.equal(blob.type, 'image/png');
+    return 'blob:clutter-test/' + ++urls;
+  };
+  windowURL.revokeObjectURL = (url) => revoked.push(url);
+  t.after(() => {
+    if (createURL) windowURL.createObjectURL = createURL;
+    else delete windowURL.createObjectURL;
+    if (revokeURL) windowURL.revokeObjectURL = revokeURL;
+    else delete windowURL.revokeObjectURL;
+  });
+  const workspace = new EditorWorkspace({
+    client: x.client('desktop', async (command) => {
+      const result = await x.run(command);
+      if (command.method === 'media.prepare') {
+        prepared.push(structuredClone(command));
+        if (loseReceipt && result.ok) {
+          loseReceipt = false;
+          throw Error('Lost image preparation acknowledgement');
+        }
+      }
+      return result;
+    }, false),
+    spaceId: x.v.spaceId, pageId: 'p', windowId: 'test-image-window',
+    nextId: x.next,
+    pickImage: () => {
+      picks++;
+      return new Promise((resolve) => { choose = resolve; });
+    },
+    onStatus: (status) => statuses.push(status),
+    viewOptions: { handleScrollToSelection: () => true },
+  });
+  const wait = async (condition) => {
+    for (let i = 0; i < 100; i++) {
+      if (condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.fail('Timed out waiting for the image workflow: ' + JSON.stringify(statuses));
+  };
+  const host = document.createElement('section'), peer = document.createElement('section');
+  document.body.append(host, peer);
+  const view = await workspace.mount('view', host);
+  const peerView = await workspace.mount('peer', peer);
+  const list = async () => ok(await x.run({
+    apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p', method: 'media.list',
+  })).assets;
+  const setQuery = (text) => {
+    view.focus();
+    const start = view.state.doc.firstChild.nodeSize + 1;
+    const tr = view.state.tr.insertText(text, start, start + view.state.doc.child(1).content.size);
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, start + text.length)));
+    keydown(view, 'Enter');
+  };
+  try {
+    setQuery('/image');
+    assert.equal(picks, 1, 'picker opens directly: ' + JSON.stringify(view.state.doc.toJSON()) + ' / ' + view.state.selection.from + ' / ' + JSON.stringify(view.state.plugins.filter(p => p.key.includes('block-insertion')).map(p => p.getState(view.state))));
+    choose(undefined);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(view.state.doc.lastChild.textContent, '/image');
+    assert.deepEqual(Object.keys(await list()), []);
+    assert.equal(prepared.length, 0);
+
+    // Cancel/oversized files keep the trigger intact, with no image/association.
+    setQuery('/image');
+    choose({ ...fixture, size: MAX_ASSET_BYTES + 1 });
+    await wait(() => statuses.includes('Choose an image up to 20 MiB.'));
+    assert.deepEqual(Object.keys(await list()), []);
+    assert.equal(view.state.doc.lastChild.textContent, '/image');
+
+    setQuery('Keep this /image');
+    choose(fixture);
+    await wait(() => view.state.doc.lastChild.type.name === 'image_block');
+    assert.equal(view.state.doc.child(1).textContent, 'Keep this ');
+    assert.ok(view.state.selection instanceof NodeSelection);
+    assert.equal(prepared[0].operationId, prepared[1].operationId);
+    assert.deepEqual(prepared[0], prepared[1], 'unknown staging operation retries exactly');
+    const attachmentId = view.state.doc.lastChild.attrs.attachmentId;
+    await workspace.flush();
+    const assets = await list();
+    assert.equal(assets[attachmentId].role, 'image');
+    assert.equal(assets[attachmentId].bytes, png.length);
+    assert.equal(peerView.state.doc.lastChild.attrs.attachmentId, attachmentId);
+    await wait(() => host.querySelector('figure img')?.getAttribute('src') &&
+      peer.querySelector('figure img')?.getAttribute('src'));
+
+    // Normal selected-object keyboard path; no separate image undo mechanism.
+    keydown(view, 'Enter');
+    assert.equal(view.state.doc.lastChild.type.name, 'paragraph');
+    assert.equal(workspace.history('view', 'undo'), true);
+    await workspace.flush();
+    assert.equal(view.state.doc.lastChild.type.name, 'image_block');
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)));
+    keydown(view, 'Delete');
+    await workspace.flush();
+    assert.deepEqual(Object.keys(await list()), []);
+    assert.equal(peerView.state.doc.lastChild.type.name, 'paragraph');
+    assert.equal(workspace.history('view', 'undo'), true);
+    await workspace.flush();
+    assert.equal(view.state.doc.lastChild.attrs.attachmentId, attachmentId);
+    assert.equal((await list())[attachmentId].hash, assets[attachmentId].hash);
+    assert.equal(workspace.history('view', 'redo'), true);
+    await workspace.flush();
+    assert.deepEqual(Object.keys(await list()), []);
+
+    // A different document/selection while the picker is open never redirects
+    // the returned image into a later edit.
+    setQuery('/image');
+    const preceding = view.state.doc.firstChild.nodeSize + 1;
+    view.dispatch(view.state.tr.insertText('New ', preceding));
+    choose(fixture);
+    await wait(() => statuses.includes('The insertion target changed. Choose the image again.'));
+    assert.deepEqual(Object.keys(await list()), []);
+    assert.match(view.state.doc.child(1).textContent, /New /);
+    assert.ok(revoked.length >= 2);
+  } finally {
+    if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
+    host.remove();
+    peer.remove();
+  }
+});
+
+test('image picker accepts original formats, keeps MIME and handles an unavailable preview', async (t) => {
+  const x = await seeded(t, {}, '');
+  const { EditorWorkspace } = await import('@clutter/ui');
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="6000" height="4000"><rect width="6000" height="4000" fill="blue"/></svg>');
+  const files = [
+    { name: 'animation.gif', type: 'image/gif', bytes: gifImage, mime: 'image/gif' },
+    { name: 'drawing.svg', type: '', bytes: svg, mime: 'image/svg+xml' },
+    { name: 'camera.heic', type: 'image/heic', bytes: Buffer.from('opaque camera-original'), mime: 'image/heic' },
+    { name: 'other.custom', type: 'image/vnd.custom', bytes: Buffer.from('opaque original format'), mime: 'image/vnd.custom' },
+  ];
+  let file, pickerCalls = 0;
+  const blobTypes = [], revoked = [];
+  const url = document.defaultView.URL;
+  const createURL = url.createObjectURL, revokeURL = url.revokeObjectURL;
+  url.createObjectURL ??= () => '';
+  url.revokeObjectURL ??= () => {};
+  t.after(() => {
+    t.mock.restoreAll();
+    if (!createURL) delete url.createObjectURL;
+    if (!revokeURL) delete url.revokeObjectURL;
+  });
+  t.mock.method(url, 'createObjectURL', (blob) => {
+    blobTypes.push(blob.type);
+    return 'blob:original/' + blobTypes.length;
+  });
+  t.mock.method(url, 'revokeObjectURL', (value) => revoked.push(value));
+  t.mock.method(document.defaultView.HTMLInputElement.prototype, 'click', function () {
+    assert.equal(this.type, 'file');
+    assert.equal(this.accept, 'image/*');
+    assert.equal(this.multiple, false);
+    pickerCalls++;
+    Object.defineProperty(this, 'files', { configurable: true, value: [{
+      name: file.name, type: file.type, size: file.bytes.length,
+      arrayBuffer: async () => Uint8Array.from(file.bytes).buffer,
+    }] });
+    this.dispatchEvent(new document.defaultView.Event('change'));
+  });
+  const workspace = new EditorWorkspace({
+    client: x.client('desktop', undefined, false), spaceId: x.v.spaceId, pageId: 'p', windowId: 'formats-window',
+    nextId: x.next, viewOptions: { handleScrollToSelection: () => true },
+  });
+  const host = document.createElement('section');
+  document.body.append(host);
+  const view = await workspace.mount('view', host);
+  const wait = async (condition) => {
+    for (let n = 0; n < 100; n++) {
+      if (condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.fail('Timed out waiting for original image');
+  };
+  try {
+    for (file of files) {
+      view.focus();
+      const pos = view.state.doc.firstChild.nodeSize + 1;
+      const tr = view.state.tr.insertText('/image', pos);
+      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 6)));
+      keydown(view, 'Enter');
+      await wait(() => view.state.doc.child(1).type.name === 'image_block');
+      await workspace.flush();
+      await wait(() => host.querySelector('figure img')?.getAttribute('src'));
+      const attachmentId = view.state.doc.child(1).attrs.attachmentId;
+      const accepted = ok(await x.run({
+        apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p',
+        method: 'media.read', attachmentId,
+      }));
+      assert.equal(accepted.mime, file.mime);
+      assert.deepEqual(Buffer.from(fromBase64(accepted.payload)), file.bytes);
+      assert.equal(blobTypes.at(-1), file.mime);
+      // An unsupported decoder does not delete the accepted original.
+      const img = host.querySelector('figure img');
+      img.dispatchEvent(new document.defaultView.Event('error'));
+      assert.equal(img.hidden, true);
+      assert.equal(host.querySelector('.image-block-status').textContent, 'Preview unavailable: ' + file.name);
+      assert.equal(view.state.doc.child(1).attrs.attachmentId, attachmentId);
+      assert.equal(workspace.history('view', 'undo'), true);
+      await workspace.flush();
+      assert.equal(view.state.doc.child(1).type.name, 'paragraph');
+      assert.equal(view.state.doc.child(1).textContent, '/image');
+      assert.equal(workspace.history('view', 'redo'), true);
+      await workspace.flush();
+      assert.equal(view.state.doc.child(1).attrs.attachmentId, attachmentId);
+      assert.equal(workspace.history('view', 'undo'), true);
+      await workspace.flush();
+      const from = view.state.doc.firstChild.nodeSize + 1;
+      view.dispatch(view.state.tr.delete(from, from + 6));
+    }
+    assert.equal(pickerCalls, files.length);
+    assert.ok(revoked.length >= files.length);
+  } finally {
+    if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
+    host.remove();
+  }
+});
+
+test('tables slash presets, cell navigation, explicit axes and native selection modes share editor history', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('table-a'), b = await x.open('table-b');
+  const view = x.mount(a), peer = x.mount(b);
+  view.setProps({ handleScrollToSelection: () => true });
+  const { activeTableCell } = await import('../../editor/src/table-interactions.mjs');
+  view.focus();
+  const pos = view.state.doc.firstChild.nodeSize + 1;
+  const slash = view.state.tr.insertText('/table2', pos);
+  view.dispatch(slash.setSelection(TextSelection.create(slash.doc, pos + 7)));
+  keydown(view, 'Enter');
+  assert.equal(view.state.doc.child(1).type.name, 'table');
+  assert.equal(view.state.doc.child(1).childCount, 2);
+  assert.equal(view.state.doc.child(1).firstChild.childCount, 2);
+  assert.equal(activeTableCell(view.state).row, 0);
+  assert.equal(activeTableCell(view.state).column, 0);
+  view.dispatch(view.state.tr.insertText('first'));
+  keydown(view, 'Tab');
+  assert.equal(activeTableCell(view.state).column, 1);
+  view.dispatch(view.state.tr.insertText('second'));
+  keydown(view, 'Enter');
+  assert.equal(activeTableCell(view.state).row, 1);
+  assert.equal(activeTableCell(view.state).column, 1);
+  const unchanged = view.state;
+  keydown(view, 'Enter'); keydown(view, 'Tab');
+  assert.ok(view.state.doc.eq(unchanged.doc));
+  assert.ok(view.state.selection.eq(unchanged.selection));
+  keydown(view, 'Tab', { shiftKey: true });
+  assert.equal(activeTableCell(view.state).column, 0);
+  keydown(view, 'Enter', { shiftKey: true });
+  assert.equal(activeTableCell(view.state).node.firstChild.firstChild.type.name, 'hard_break');
+  keydown(view, 'Escape');
+  assert.ok(view.state.selection instanceof CellSelection);
+  assert.equal(activeTableCell(view.state).selected, true);
+  keydown(view, 'Tab');
+  assert.equal(activeTableCell(view.state).column, 1);
+  assert.ok(view.state.selection instanceof CellSelection);
+  keydown(view, 'Enter');
+  assert.ok(view.state.selection instanceof TextSelection);
+  view.dispatch(view.state.tr.insertText('last'));
+  const selected = activeTableCell(view.state);
+  const selection = view.state.selection;
+  view.dom.querySelector('.table-add-row').click();
+  assert.equal(view.state.doc.child(1).childCount, 3);
+  assert.equal(activeTableCell(view.state).node.attrs.blockId, selected.node.attrs.blockId);
+  assert.equal(view.state.selection.from, selection.from);
+  view.dom.querySelector('.table-add-column').click();
+  assert.equal(view.state.doc.child(1).firstChild.childCount, 3);
+  assert.equal(activeTableCell(view.state).node.attrs.blockId, selected.node.attrs.blockId);
+  assert.equal(view.state.selection.$from.parentOffset, 4);
+  assert.equal(view.hasFocus(), true);
+  await a.flush(); await b.sync();
+  assert.ok(peer.state.doc.eq(view.state.doc));
+  assert.equal(a.history(view, 'undo'), true);
+  await a.flush();
+  assert.equal(view.state.doc.child(1).firstChild.childCount, 2);
+  assert.equal(a.history(view, 'redo'), true);
+  await a.flush();
+  assert.equal(view.state.doc.child(1).firstChild.childCount, 3);
+  // Triple-click selects only the cell's text through the production handler.
+  const cell = activeTableCell(view.state);
+  view.someProp('handleTripleClickOn', (handler) =>
+    handler(view, cell.pos + 2, cell.node, cell.pos, {}, false));
+  assert.equal(view.state.doc.textBetween(view.state.selection.from, view.state.selection.to), 'last');
+  view.dispatch(view.state.tr.insertText('replacement'));
+  assert.equal(activeTableCell(view.state).node.textContent, 'replacement');
+  await a.flush();
+  assert.equal(ok(await x.read()).content.value.content[1].type, 'table');
+});
+
+test('table structural undo refuses foreign content but allows changes in retained cells', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('table-origin'), b = await x.open('table-peer');
+  const view = x.mount(a), peer = x.mount(b);
+  view.setProps({ handleScrollToSelection: () => true });
+  const { createInsertionTransaction } = await import('../../editor/src/block-insertion.mjs');
+  const { tableCells, appendTableAxis } = await import('../../editor/src/table-interactions.mjs');
+  const start = view.state.doc.firstChild.nodeSize;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, start + 1)));
+  view.dispatch(createInsertionTransaction(view.state, 'table-2', x.next));
+  await a.flush(); await b.sync();
+  view.dispatch(appendTableAxis(view.state, start, 'row', x.next));
+  await a.flush(); await b.sync();
+  // Editing an old retained cell must not block undo of the new empty row.
+  let target = tableCells(peer.state.doc, start)[0];
+  peer.dispatch(peer.state.tr.insertText('peer old cell', target.pos + 2));
+  await b.flush(); await a.sync();
+  assert.equal(a.history(view, 'undo'), true);
+  await a.flush();
+  assert.equal(view.state.doc.child(1).childCount, 2);
+  assert.equal(view.state.doc.child(1).firstChild.firstChild.textContent, 'peer old cell');
+  assert.equal(a.history(view, 'redo'), true);
+  await a.flush(); await b.sync();
+  target = tableCells(peer.state.doc, start).at(-1);
+  peer.dispatch(peer.state.tr.insertText('peer new row', target.pos + 2));
+  await b.flush(); await a.sync();
+  assert.equal(a.history(view, 'undo'), false);
+  assert.equal(view.state.doc.child(1).childCount, 3);
+  assert.equal(view.state.doc.child(1).lastChild.lastChild.textContent, 'peer new row');
+  await a.flush();
+});
+
+test('table creation undo and stale row removal cannot consume foreign cell edits', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('table-safety'), b = await x.open('table-foreign');
+  const view = x.mount(a), peer = x.mount(b);
+  view.setProps({ handleScrollToSelection: () => true });
+  const { createInsertionTransaction } = await import('../../editor/src/block-insertion.mjs');
+  const { tableCells, appendTableAxis } = await import('../../editor/src/table-interactions.mjs');
+  const pos = view.state.doc.firstChild.nodeSize;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1)));
+  view.dispatch(createInsertionTransaction(view.state, 'table-3', x.next));
+  await a.flush(); await b.sync();
+  const cell = tableCells(peer.state.doc, pos)[0];
+  peer.dispatch(peer.state.tr.insertText('foreign', cell.pos + 2));
+  await b.flush(); await a.sync();
+  assert.equal(a.history(view, 'undo'), false);
+  assert.equal(view.state.doc.child(1).firstChild.firstChild.textContent, 'foreign');
+  view.dispatch(appendTableAxis(view.state, pos, 'row', x.next));
+  await a.flush(); await b.sync();
+  const before = peer.state.doc.child(1);
+  // Local unsaved removal of last row conflicts with a peer editing that row.
+  let offset;
+  before.forEach((row, rowOffset, index) => { if (index === 3) offset = rowOffset; });
+  view.dispatch(view.state.tr.delete(pos + 1 + offset, pos + before.nodeSize - 1));
+  const last = tableCells(peer.state.doc, pos).at(-1);
+  peer.dispatch(peer.state.tr.insertText('retained peer row', last.pos + 2));
+  const reply = await b.flush();
+  if (reply) ok(reply);
+  const saved = await a.flush();
+  code(saved, 'EDITOR_REBASE_CONFLICT');
+  const page = ok(await x.read());
+  assert.equal(page.content.value.content[1].content.length, 4);
+  assert.equal(page.content.value.content[1].content.at(-1).content.at(-1).content[0].content[0].text, 'retained peer row');
+});
+
+test('undoing table movement past a paragraph preserves peer cell text', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('table-move-a'), b = await x.open('table-move-b');
+  const view = x.mount(a), peer = x.mount(b);
+  const { createInsertionTransaction } = await import('../../editor/src/block-insertion.mjs');
+  const { tableCells } = await import('../../editor/src/table-interactions.mjs');
+  const { blockMoveScope, planBlockMove, moveBlocks } = await import('../../editor/src/block-reorder.mjs');
+  const pos = view.state.doc.firstChild.nodeSize;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1)));
+  view.dispatch(createInsertionTransaction(view.state, 'table-2', x.next));
+  const tableId = view.state.doc.child(1).attrs.blockId;
+  view.dispatch(view.state.tr.insert(view.state.doc.content.size, view.state.schema.nodes.paragraph.create(
+    { blockId: x.next(), indent: 0, parentId: null }, view.state.schema.text('Keep text')
+  )));
+  await a.flush(); await b.sync();
+  a.stopCapturing();
+  const scope = blockMoveScope(view.state.doc, [tableId]);
+  view.dispatch(moveBlocks(view.state, scope, planBlockMove(scope, 1), [tableId]));
+  a.stopCapturing();
+  await a.flush(); await b.sync();
+  const tablePos = peer.state.doc.firstChild.nodeSize + peer.state.doc.child(1).nodeSize;
+  const target = tableCells(peer.state.doc, tablePos)[0];
+  peer.dispatch(peer.state.tr.insertText('peer after move', target.pos + 2));
+  await b.flush(); await a.sync();
+  assert.equal(a.history(view, 'undo'), false);
+  assert.equal(view.state.doc.child(1).textContent, 'Keep text');
+  assert.equal(view.state.doc.child(2).firstChild.firstChild.textContent, 'peer after move');
+});
+
+test('table no-caret modes carry the framework hidden-selection contract through Escape and block handles', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('table-presentation');
+  const view = x.mount(a);
+  const { createInsertionTransaction } = await import('../../editor/src/block-insertion.mjs');
+  const pos = view.state.doc.firstChild.nodeSize;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1)));
+  view.dispatch(createInsertionTransaction(view.state, 'table-2', x.next));
+  view.focus();
+  view.dispatch(view.state.tr.insertText('2 X 2'));
+  keydown(view, 'Enter', { shiftKey: true });
+  const before = view.state.doc.toJSON();
+  keydown(view, 'Escape');
+  assert.ok(view.state.selection instanceof CellSelection);
+  assert.equal(view.state.selection.$headCell.nodeAfter.type.name, 'table_cell');
+  assert.equal(view.state.selection.visible, false);
+  assert.equal(view.dom.classList.contains('ProseMirror-hideselection'), true);
+  // jsdom does not reproduce native DOM-range normalization or pixel painting.
+  // CSS must implement visible=false; the model flag alone cannot hide WebKit paint.
+  const bundled = buildSync({
+    entryPoints: [fileURLToPath(new URL('../../ui/src/style.css', import.meta.url))],
+    bundle: true, write: false, target: 'safari17',
+  });
+  const css = bundled.outputFiles[0].text;
+  const style = document.createElement('style');
+  // jsdom's unset caret-color is not WebKit's visible auto caret. Establish
+  // the normal inherited caret explicitly, then apply the actual app stylesheet.
+  style.textContent = '.ProseMirror { caret-color: #292a2c; }\n' + css;
+  const hiddenCaret = () => ['transparent', 'rgba(0,0,0,0)'].includes(
+    getComputedStyle(view.dom).caretColor.replaceAll(' ', '')
+  );
+  document.head.append(style);
+  try {
+    assert.equal(hiddenCaret(), true, 'visible=false must suppress the native caret through the shipped stylesheet');
+    const tableId = view.state.doc.child(1).attrs.blockId;
+    const handle = document.querySelector('[data-block-handle="' + tableId + '"]');
+    handle.click();
+    assert.ok(view.state.selection instanceof BodyBlockSelection);
+    assert.equal(view.state.selection.visible, false);
+    assert.equal(view.dom.classList.contains('ProseMirror-hideselection'), true);
+    assert.equal(hiddenCaret(), true, 'visible=false must suppress the native caret through the shipped stylesheet');
+    assert.deepEqual(view.state.doc.toJSON(), before, 'selection changes do not modify content');
+    // Normal cell editing must restore native caret presentation and focus.
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 4)));
+    view.focus();
+    assert.equal(view.dom.classList.contains('ProseMirror-hideselection'), false);
+    assert.equal(hiddenCaret(), false);
+    assert.equal(view.hasFocus(), true);
+  } finally { style.remove(); }
+});
+
+test('stage3 mixed task, image and formatted table preserve surfaces through history and peer edits', async (t) => {
+  const x = await seeded(t, {}, 'Surrounding text');
+  const { EditorWorkspace } = await import('@clutter/ui');
+  const { activeTableCell } = await import('../../editor/src/table-interactions.mjs');
+  const nested = [];
+  const mount = EditorSession.prototype.mount;
+  t.mock.method(EditorSession.prototype, 'mount', function (target) {
+    const view = mount.call(this, target);
+    if (target.classList.contains('inline-task-title')) nested.push(view);
+    return view;
+  });
+  const bytes = gifImage;
+  const url = document.defaultView.URL;
+  const originalCreate = url.createObjectURL, originalRevoke = url.revokeObjectURL;
+  url.createObjectURL = () => 'blob:mixed-content';
+  url.revokeObjectURL = () => {};
+  t.after(() => {
+    if (originalCreate) url.createObjectURL = originalCreate;
+    else delete url.createObjectURL;
+    if (originalRevoke) url.revokeObjectURL = originalRevoke;
+    else delete url.revokeObjectURL;
+  });
+  const workspace = new EditorWorkspace({
+    client: x.client(), spaceId: x.v.spaceId, pageId: 'p',
+    windowId: 'mixed-content', nextId: x.next, openTask: async () => {},
+    pickImage: async () => ({ name: 'mixed.gif', type: 'image/gif', size: bytes.length,
+      arrayBuffer: async () => Uint8Array.from(bytes).buffer }),
+    viewOptions: { handleScrollToSelection: () => true },
+  });
+  const host = document.createElement('section'), other = document.createElement('section');
+  document.body.append(host, other);
+  const view = await workspace.mount('main', host), peer = await workspace.mount('peer', other);
+  const dom = view.dom, peerDOM = peer.dom;
+  const wait = async (condition) => {
+    for (let i = 0; i < 100; i++) {
+      if (condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.fail('Mixed-content workflow did not settle');
+  };
+  const command = (query) => {
+    view.focus();
+    const at = view.state.doc.content.size;
+    const paragraph = view.state.schema.nodes.paragraph.create(
+      { blockId: x.next(), indent: 0, parentId: null }, view.state.schema.text(query)
+    );
+    const tr = view.state.tr.insert(at, paragraph);
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + query.length + 1)));
+    keydown(view, 'Enter');
+  };
+  try {
+    command('/task');
+    await wait(() => nested.some((v) => host.contains(v.dom)));
+    const title = nested.find((v) => host.contains(v.dom));
+    title.dispatch(title.state.tr.insertText('Keep this task', 1));
+    await workspace.flush();
+    const taskId = view.state.doc.lastChild.attrs.taskId;
+    const taskDOM = host.querySelector('[data-task-id="' + taskId + '"]');
+    command('/image');
+    await wait(() => view.state.doc.lastChild.type.name === 'image_block');
+    await workspace.flush();
+    const imageId = view.state.doc.lastChild.attrs.attachmentId;
+    const imageDOM = host.querySelector('figure');
+    assert.ok(imageDOM);
+    command('/table2');
+    view.dispatch(view.state.tr.insertText('Cell text'));
+    const cell = activeTableCell(view.state);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(
+      view.state.doc, cell.pos + 2, cell.pos + cell.node.nodeSize - 2
+    )));
+    keydown(view, 'b', { ctrlKey: true });
+    assert.equal(activeTableCell(view.state).node.firstChild.firstChild.marks[0].type.name, 'bold');
+    await workspace.flush();
+    const tableDOM = host.querySelector('table');
+    view.dom.querySelector('.table-add-row').click();
+    await workspace.flush();
+    assert.equal(view.state.doc.lastChild.childCount, 3);
+    assert.equal(workspace.history('main', 'undo'), true);
+    await workspace.flush();
+    assert.equal(view.state.doc.lastChild.childCount, 2);
+    assert.equal(workspace.history('main', 'redo'), true);
+    await workspace.flush();
+    assert.equal(view.state.doc.lastChild.childCount, 3);
+    peer.dispatch(peer.state.tr.setSelection(TextSelection.create(
+      peer.state.doc, peer.state.doc.firstChild.nodeSize + 1
+    )));
+    peer.dispatch(peer.state.tr.insertText('Peer '));
+    await workspace.flush();
+    assert.ok(view.state.doc.eq(peer.state.doc));
+    assert.equal(view.state.doc.child(1).textContent, 'Peer Surrounding text');
+    assert.equal(view.dom, dom);
+    assert.equal(peer.dom, peerDOM);
+    assert.equal(host.querySelector('table'), tableDOM);
+    assert.equal(host.querySelector('figure'), imageDOM);
+    assert.equal(host.querySelector('[data-task-id="' + taskId + '"]'), taskDOM);
+    assert.equal(nested.find((v) => host.contains(v.dom)), title);
+    assert.equal(title.state.doc.firstChild.textContent, 'Keep this task');
+    const accepted = ok(await x.read()).content.value;
+    assert.deepEqual(accepted, view.state.doc.toJSON());
+    const assets = ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId,
+      method: 'media.list', pageId: 'p' })).assets;
+    assert.ok(assets[imageId]);
+    const task = ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId,
+      method: 'page.read', pageId: taskId }));
+    assert.equal(task.title, 'Keep this task');
+  } finally {
+    if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
+    host.remove(); other.remove();
+  }
+});
+
+test('table modifier-click places a caret instead of selecting the inner paragraph', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('table-modifier-click');
+  const view = x.mount(a);
+  const { createInsertionTransaction } = await import('../../editor/src/block-insertion.mjs');
+  const { tableCells, activeTableCell } = await import('../../editor/src/table-interactions.mjs');
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(
+    view.state.doc, view.state.doc.firstChild.nodeSize + 1
+  )));
+  view.dispatch(createInsertionTransaction(view.state, 'table-2', x.next));
+  view.dispatch(view.state.tr.insertText('Existing text'));
+  await a.flush();
+  const before = view.state.doc.toJSON(), accepted = ok(await x.read());
+  const nav = dom.window.navigator;
+  t.after(() => Reflect.deleteProperty(nav, 'platform'));
+  const cells = tableCells(view.state.doc, view.state.doc.firstChild.nodeSize);
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, cells[0].pos + 1)));
+  assert.equal(activeTableCell(view.state).selected, false,
+    'an inner paragraph NodeSelection is not the intentional cell-selection mode');
+  let clicks = 0;
+  for (const [platform, modifier] of [['MacIntel', 'metaKey'], ['Linux x86_64', 'ctrlKey']]) {
+    Object.defineProperty(nav, 'platform', { configurable: true, value: platform });
+    for (const [cell, offset] of [[cells[0], 4], [cells[1], 0]]) {
+      const position = cell.pos + 2 + offset;
+      const target = view.dom.querySelector('[data-block-id="' + cell.node.firstChild.attrs.blockId + '"]');
+      view.posAtCoords = () => ({ pos: position, inside: cell.pos + 1 });
+      // Keep synthetic single clicks apart: the framework caches its native
+      // platform at import, whereas this adapter test also exercises Ctrl policy.
+      const clientX = 100 * ++clicks;
+      for (const type of ['mousedown', 'mouseup']) target.dispatchEvent(new dom.window.MouseEvent(type, {
+        bubbles: true, cancelable: true, button: 0,
+        buttons: type === 'mousedown' ? 1 : 0, clientX, clientY: 20, [modifier]: true,
+      }));
+      assert.ok(view.state.selection instanceof TextSelection, platform + ': click must edit cell text');
+      assert.equal(view.state.selection.empty, true);
+      assert.equal(view.state.selection.head, position);
+      assert.equal(view.state.selection.visible, true);
+      assert.equal(activeTableCell(view.state).selected, false);
+      assert.equal(view.dom.querySelector('[data-cell-text].ProseMirror-selectednode'), null);
+      assert.equal(view.hasFocus(), true);
+      keydown(view, 'Escape');
+      assert.equal(activeTableCell(view.state).selected, true, 'intentional Escape mode is retained');
+      keydown(view, 'Enter');
+      assert.equal(view.state.selection.visible, true);
+    }
+  }
+  assert.deepEqual(view.state.doc.toJSON(), before);
+  assert.equal(a.dirty, false);
+  assert.equal(ok(await x.read()).head, accepted.head);
+});
+
+test('upstream table drag selection and clearing keep cells, selection and shared history', async (t) => {
+  const x = await seeded(t, {}, '');
+  const a = await x.open('library-cells-a'), b = await x.open('library-cells-b');
+  const view = x.mount(a), peer = x.mount(b);
+  const { createInsertionTransaction } = await import('../../editor/src/block-insertion.mjs');
+  const { tableCells } = await import('../../editor/src/table-interactions.mjs');
+  const tablePos = view.state.doc.firstChild.nodeSize;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, tablePos + 1)));
+  view.dispatch(createInsertionTransaction(view.state, 'table-3', x.next));
+  const cells = () => tableCells(view.state.doc, tablePos);
+  const fill = view.state.tr;
+  for (const [i, cell] of cells().entries().toArray().reverse())
+    fill.insertText('cell ' + i, cell.pos + 2);
+  view.dispatch(fill);
+  await a.flush(); await b.sync();
+  const original = view.state.doc.toJSON();
+  const ids = cells().map((cell) => cell.node.attrs.blockId);
+  const selectFirst = () => {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, cells()[0].pos + 2)));
+    keydown(view, 'Escape');
+    assert.ok(view.state.selection instanceof CellSelection);
+  };
+  for (const key of ['Delete', 'Backspace']) {
+    selectFirst();
+    const id = view.state.selection.$headCell.nodeAfter.attrs.blockId;
+    keydown(view, key);
+    assert.equal(cells()[0].node.textContent, '');
+    assert.deepEqual(cells().map((cell) => cell.node.attrs.blockId), ids);
+    assert.ok(view.state.selection instanceof CellSelection);
+    assert.equal(view.state.selection.visible, false);
+    assert.equal(view.state.selection.$headCell.nodeAfter.attrs.blockId, id);
+    assert.equal(view.dom.querySelectorAll('.selectedCell').length, 1);
+    await a.flush(); await b.sync();
+    assert.ok(view.state.selection instanceof CellSelection, 'save must retain no-caret cell selection');
+    assert.ok(peer.state.doc.eq(view.state.doc));
+    assert.equal(a.history(view, 'undo'), true);
+    await a.flush(); await b.sync();
+    assert.deepEqual(view.state.doc.toJSON(), original);
+  }
+  // Real production mouse listeners create the upstream rectangular selection.
+  const first = cells()[0], last = cells()[4];
+  const target = (cell) => view.dom.querySelector('[data-block-id="' + cell.node.firstChild.attrs.blockId + '"]');
+  view.posAtCoords = ({ left }) => {
+    const cell = left < 50 ? first : last;
+    return { pos: cell.pos + 2, inside: cell.pos + 1 };
+  };
+  const mouse = (type, cell, clientX) => target(cell).dispatchEvent(new dom.window.MouseEvent(type, {
+    bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1,
+    clientX, clientY: 20,
+  }));
+  mouse('mousedown', first, 10);
+  mouse('mousemove', last, 100);
+  mouse('mouseup', last, 100);
+  assert.ok(view.state.selection instanceof CellSelection);
+  assert.equal(view.state.selection.ranges.length, 4);
+  assert.equal(view.dom.querySelectorAll('.selectedCell').length, 4);
+  const selected = [];
+  view.state.selection.forEachCell((cell) => selected.push(cell.attrs.blockId));
+  keydown(view, 'Delete');
+  await a.flush(); await b.sync();
+  assert.ok(view.state.selection instanceof CellSelection);
+  assert.equal(view.state.selection.ranges.length, 4);
+  for (const [i, cell] of cells().entries())
+    assert.equal(cell.node.textContent, selected.includes(cell.node.attrs.blockId) ? '' : 'cell ' + i);
+  assert.ok(peer.state.doc.eq(view.state.doc));
+  assert.equal(a.history(view, 'undo'), true);
+  await a.flush();
+  assert.deepEqual(view.state.doc.toJSON(), original);
+  assert.equal(a.history(view, 'redo'), true);
+  await a.flush();
+  assert.equal(cells()[8].node.textContent, 'cell 8');
+  assert.equal(cells()[0].node.textContent, '');
+  // Existing triple-click exception remains a text range, not a cell range.
+  const cell = cells()[8];
+  view.someProp('handleTripleClickOn', (handler) => handler(view, cell.pos + 2, cell.node, cell.pos, {}, false));
+  assert.ok(view.state.selection instanceof TextSelection);
+  assert.equal(view.state.doc.textBetween(view.state.selection.from, view.state.selection.to), 'cell 8');
+  assert.equal(ok(await x.read()).content.value.content[1].content.length, 3);
+  // A peer edit outside the selection must not turn the selected range into text.
+  const range = cells();
+  view.dispatch(view.state.tr.setSelection(CellSelection.create(
+    view.state.doc, range[0].pos, range[4].pos
+  )));
+  await b.sync();
+  const peerLast = tableCells(peer.state.doc, tablePos)[8];
+  peer.dispatch(peer.state.tr.insertText('peer ', peerLast.pos + 2));
+  await b.flush(); await a.sync();
+  assert.ok(view.state.selection instanceof CellSelection, 'peer reconciliation must retain the library cell selection');
+  assert.equal(view.state.selection.ranges.length, 4);
+  assert.equal(view.state.selection.$anchorCell.nodeAfter.attrs.blockId, ids[0]);
+  assert.equal(view.state.selection.$headCell.nodeAfter.attrs.blockId, ids[4]);
+  assert.equal(cells()[8].node.textContent, 'peer cell 8');
+  for (const mode of ['cli', 'mcp']) {
+    const accepted = ok(await peerCommand67(x, mode, {
+      apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId: 'p',
+    }));
+    assert.deepEqual(accepted.content.value, JSON.parse(JSON.stringify(view.state.doc.toJSON())));
+  }
+  assert.equal(a.history(view, 'undo'), true);
+  await a.flush(); await b.sync();
+  assert.equal(cells()[0].node.textContent, 'cell 0');
+  assert.equal(cells()[8].node.textContent, 'peer cell 8', 'undo must preserve the peer edit');
+  // If the entire selected table disappears, reuse the existing body fallback.
+  view.dispatch(view.state.tr.setSelection(CellSelection.create(
+    view.state.doc, cells()[0].pos, cells()[4].pos
+  )));
+  peer.dispatch(peer.state.tr.delete(tablePos, tablePos + peer.state.doc.child(1).nodeSize));
+  await b.flush(); await a.sync();
+  assert.equal(view.state.doc.child(1).type.name, 'paragraph');
+  assert.ok(!(view.state.selection instanceof CellSelection));
+  assert.ok(view.state.selection.from >= view.state.doc.firstChild.nodeSize);
+  assert.ok(view.state.doc.eq(peer.state.doc));
 });

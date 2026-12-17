@@ -4,9 +4,12 @@ Read START-HERE.md, ../../ARCHITECTURE_RULES.md and ../architecture.md. Product 
 table contracts in this folder own confirmed target behavior. Historical class/API
 specifications are retired; Git history is the archive, not an implementation constraint.
 
-- Work on architecture/clutter-foundation in Clutter Structured. Clutter Markdown is
-  the independent main worktree. Inspect/preserve user work; no reset/clean, main
-  merge/switch, automatic commit or push. User applies delivered incremental patches.
+- Work on the user-authorized Structured task branch (the former
+  architecture/clutter-foundation research branch was renamed research/block-editor).
+  Clutter Markdown is the independent main worktree. Inspect/preserve user work;
+  no reset/clean, main switch, automatic commit or push. Merge only with explicit
+  user approval and after the ledger completion gate below. The user applies
+  delivered incremental patches when working outside the shared writable checkout.
 - User explicitly authorizes complete replacement: both full/compact Markdown,
   CM6, old vault/persistence/domain/native logic, UI controllers, tests and docs.
   Keep only code that fits the selected architecture. No courtesy reuse, compatibility
@@ -41,10 +44,98 @@ specifications are retired; Git history is the archive, not an implementation co
   meaningful changes. Separate Linux integration checks, user manual observations,
   native compile results and shipping qualifications. Deleted obsolete tests are not
   passing tests. Run checks relevant to the change, not a growing research project.
-- Deliver source-only incremental patch ZIP against the latest delivered tree;
-  verify apply/reapply/main refusal. No generated binaries/cache/private sessions.
-  Download names in quoted user Bash paths use SPACES. User Mac root is
-  /Users/sivakuv3/Documents/Personal/projects/Clutter Structured.
+- For patch handoffs outside the shared writable checkout, deliver source-only
+  incremental patch ZIP against the latest delivered tree; verify apply/reapply/main
+  refusal. For authorized local branches, edit the actual checkout, review the diff
+  and include the ledger in related commits only when authorized. No generated
+  binaries/cache/private sessions. Download names in quoted user Bash paths use
+  SPACES. The original Mac research checkout is Clutter Structured.
+
+## Task ledger and AI handover
+
+`WORK_IN_PROGRESS.md` at the repository root is one temporary, branch-local
+recovery ledger for an active investigation, discussion, implementation or
+multi-step task. This is the canonical workflow; root AGENTS.md and
+ARCHITECTURE_RULES.md enforce it. Existing product contracts, architecture
+decisions, development documentation and qualification records remain the
+permanent authorities. Link to them instead of copying their contents.
+
+### Lifecycle and contents
+
+- Before substantial work, inspect the authorized branch, current commit,
+  worktree and relevant instructions. Create the ledger if absent; otherwise
+  reconcile it before continuing. Do not overwrite unrelated work or switch
+  to another branch merely to create a ledger.
+- Update it without prompting at every decision, new evidence, checkpoint,
+  blocker or verification change, including when stopping mid-discussion.
+  Replace stale status and next steps rather than appending a chat transcript.
+  Keep a single ledger on the task branch, including successive task phases.
+- Include the ledger update in each related **user-authorized** Git commit;
+  record the resulting commit references at the next update. This is not
+  authorization to commit, stage unrelated changes or push automatically.
+  Record uncommitted work explicitly; never invent a commit or imply that
+  tests on a dirty tree verify a particular commit.
+- At minimum, keep the following fields current:
+
+  | Field | Required detail |
+  | --- | --- |
+  | Objective | Authorized scope, non-goals and task outcome sought. |
+  | Git | Active branch, baseline commit, last reviewed revision and any uncommitted changes. |
+  | Phase | Current phase and status; completed work with associated commits. |
+  | Decisions | Approved decisions and rationale; proposed decisions, rejected alternatives, unresolved questions. |
+  | Evidence | Investigation findings, supporting evidence and source/document references. |
+  | Work remaining | Remaining steps, dependencies, risks and blockers. |
+  | Verification | Exact commands or manual checklist, result/failure, scope/revision tested and outstanding checks. |
+  | Next action | One exact actionable continuation, or the specific question/approval on which work is paused. |
+
+### Recover an existing task
+
+Read repository instructions, find the ledger, inspect the actual branch,
+Git history and worktree, and reconcile evidence, source and decision authority.
+Treat the ledger as a navigation aid, not as proof. Independently challenge
+material assumptions and fix stale or contradictory entries. Reuse valid
+verification evidence without replaying unrelated previously passed checks.
+
+Distinguish **proposed** (not approved), **approved** (explicit user decision or
+recorded standing authority), **implemented** (code/docs exist),
+**source-reviewed** (checked against actual changes and architecture),
+**verified** (named automated or manual check actually passed, with its scope),
+and **accepted** (explicit user acceptance). These are distinct facts, not
+automatic progression. Distinguish failure, blocked and pending separately.
+Do not infer approval, native behavior, or a successful test from code changes,
+a proposal or an earlier unrelated result.
+
+Resume only the previously authorized scope. If the handoff is a discussion,
+continue it and obtain any outstanding decision before implementation. Respect
+the one-question-at-a-time Stage 3 UX workflow and the one-capability-at-a-time
+delivery rule. Complete the mandatory architecture review and relevant
+UI/CLI/MCP, native and durability checks at their actual scope.
+
+### Completion and merge gate
+
+- Before merging, move enduring decisions into the existing product/architecture
+  decision authority and retain necessary scoped verification evidence in the
+  existing permanent records. Resolve outstanding work or obtain explicit user
+  approval to exclude/defer it. Do not claim broader qualification than observed.
+- Delete the temporary ledger in a normal, user-authorized Git commit on the
+  task branch. No ledger may be present in the merge candidate targeting main,
+  and history must never be rewritten to remove it.
+- Perform final verification and the mandatory completion review against the
+  exact candidate commit (including ledger removal), with a clean worktree.
+  Record any scoped limitations in the permanent verification record. If final
+  checks reveal further work, recreate the ledger and continue this lifecycle;
+  repeat the cleanup and final verification after resolution.
+- Do not merge without the user's explicit approval. No automatic commit,
+  push, history rewrite or main switch is implied by this workflow.
+
+### Permissions and investigation-only work
+
+Ledger maintenance never overrides a read-only, research-only or
+investigation-only no-modification instruction, or filesystem permissions.
+When repository modifications are prohibited, supply the equivalent handover in
+the conversation and clearly state that the ledger was not created/updated.
+Keep secrets, private Space data, credentials, generated builds and raw private
+logs out of the ledger and Git.
 
 ## UX agreement from stage3 onward
 
@@ -146,6 +237,26 @@ formatting later, Ctrl+A/block selection remains3C. OS mechanisms stay in adapte
 
 ## Mandatory completion review — every change
 
+### Library-provided behavior
+
+User instruction 2026-12-16: use what the library provides out of the box; when
+the required behavior is unavailable, stop and ask. Inspect the installed,
+pinned public API, plugin, stylesheet and defaults before writing interaction
+code. Reuse upstream commands/selection types instead of implementing custom
+selection, gesture or deletion algorithms. Do not patch internals or create a
+custom fallback to conceal a missing capability. Record library support and
+required application integration in the existing ledger. When upstream defaults
+conflict with an already approved product rule, describe the concrete difference
+and obtain the user's decision before changing behavior or retaining an override.
+This does not authorize wholesale rewrites of unrelated accepted capabilities.
+
+Explicit exception2026-12-17: user approved the macOS termination adapter after
+being told the pinned stack lacks a public cancellable Dock/normal OS quit hook.
+Use an application-owned public Cocoa delegate proxy, preserve framework delegate
+callbacks and route requests to the existing all-window/shared save-protection
+guard. No framework class mutation/fork, duplicate semantic owner or Force Quit/
+power-loss claim. See [scoped implementation/evidence](rebuild/view-lifecycle-review.md#remaining-quit-entry-points-and-in-flight-evidence--2026-12-17).
+
 User explicitly requires the WHOLE architecture check on every task, not only a
 CLI/MCP test: remove superseded implementations; search for duplicate behavior/owners;
 verify package/platform boundaries; confirm UI, CLI and MCP use the same accepted
@@ -156,6 +267,44 @@ behaviors apply; no UI/native/CLI forks or leftover alternative handlers.
 Distinguish automated/Linux evidence from actual Mac/manual results. A dedicated
 Mac CLI/MCP read/write/conflict/save-reopen check is next after the current editor
 correction, before formatting. Do not defer peer-client wiring until final UI.
+
+### Integration evidence required for completion
+
+For each meaningful capability, identify the acceptance behaviours and the
+integration boundaries they exercise in the existing task ledger. Extend existing
+tests and records; do not create a parallel checklist or documentation system.
+
+- Review required runtime dependencies end to end: JavaScript, framework CSS,
+  assets/fonts, package exports, build transforms, native configuration and
+  permissions where relevant. Confirm required files/rules reach the actual
+  served/bundled application; an import or source declaration alone is not proof.
+- Match each claim to evidence at the appropriate level:
+
+  | Claim | Evidence required |
+  | --- | --- |
+  | Model/command behaviour | Actual editor/Core tests, including relevant identity, history, conflict and persistence cases. |
+  | Framework/app integration | Tests using the built application or emitted assets/configuration; verify the dependency is delivered and used. |
+  | Native presentation/input | Scoped observation on the target runtime for caret/selection paint, focus, IME or OS gestures; jsdom cannot establish these. |
+  | Completion/acceptance | Recorded results for required behaviours, unresolved failures and explicit user acceptance where required by the working agreement. |
+
+- For a reported defect, trace the path from user action through model,
+  rendering/presentation and packaging. Establish a regression that fails at
+  the faulty boundary before the correction where feasible; record any limits
+  of reproduction. Fix the owning integration and remove superseded workarounds.
+- Run available automated and built-artifact checks before asking the user to
+  test. Automate target-runtime checks where tools allow; request only the
+  remaining scoped observations. Recheck previously passed behaviour only when
+  a concrete shared dependency/change could affect it.
+- Report implemented, verified and accepted separately. A pass count, successful
+  compilation or correct model flag does not establish visual correctness.
+  List failed, blocked and unrun checks. A sample baseline failure establishes
+  only that sample; do not use it to dismiss every failing integration test.
+- Update test expectations only for an intentional, authorized behaviour change
+  or a demonstrated obsolete assertion, and record why. Do not weaken assertions,
+  delete coverage or relabel failures to obtain a green result.
+- Preserve the evidence and exact next action in the task ledger. These checks
+  supplement the existing completion/merge gate; they confer no commit or merge
+  permission and do not require rerunning unrelated historical qualification.
 
 ## Current text controls66
 

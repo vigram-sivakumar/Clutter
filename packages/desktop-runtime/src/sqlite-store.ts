@@ -200,7 +200,9 @@ export class SqliteStore implements SpaceStore {
         c.sequence !== i + 1 ||
         r.sequence !== c.sequence ||
         r.operationId !== c.operation_id ||
-        (!r.protection && (!revisions.length || r.head !== heads[r.pageId])) ||
+        (!r.protection && !r.preparedAsset && (!revisions.length || r.head !== heads[r.pageId])) ||
+        (r.preparedAsset && (r.protection || revisions.length ||
+          !this.findRoot(r.pageId, r.head) || !this.assetMeta(r.preparedAsset))) ||
         stable(r.changedHeads) !== stable(heads)
       )
         throw new Fault('BROKEN_STORE');
@@ -316,6 +318,11 @@ export class SqliteStore implements SpaceStore {
         }
       : undefined;
   }
+  imageAttachmentOwners(attachmentId: string): string[] {
+    return this.db.prepare(
+      "SELECT DISTINCT page_id FROM asset_refs WHERE attachment_id=? AND role='image'"
+    ).all(attachmentId).map((row) => row.page_id as string);
+  }
   auditRoots(visitor: (root: Root, links: AssetLinks) => void): void {
     for (const row of this.db
       .prepare('SELECT * FROM roots')
@@ -411,7 +418,8 @@ export class SqliteStore implements SpaceStore {
     options: CommitOptions = {}
   ): Promise<Receipt> {
     const actorId = options.actorId ?? '',
-      protection = options.protection;
+      protection = options.protection,
+      preparation = options.preparation;
     const prior = this.outcome(command, actorId);
     if (prior) return prior;
     const changedHeads = Object.create(null) as Record<string, string>;
@@ -439,6 +447,12 @@ export class SqliteStore implements SpaceStore {
       const old = this.recovery(root.pageId, protection.contextId, actorId);
       if (old && old.generation >= protection.generation)
         throw new Fault('STALE_PROTECTION');
+    } else if (preparation) {
+      if (command.method !== 'media.prepare' || changes.length ||
+        preparation.root.pageId !== command.pageId ||
+        !Object.hasOwn(options.objects ?? {}, preparation.hash) ||
+        this.load(command.pageId)?.head !== preparation.root.head)
+        throw new Fault('INVALID_PREPARATION');
     } else if (!Object.hasOwn(changedHeads, command.pageId))
       throw new Fault('INVALID_ROOT');
     try {
@@ -470,7 +484,8 @@ export class SqliteStore implements SpaceStore {
           const receipt = {
             operationId: command.operationId,
             pageId: command.pageId,
-            head: protection?.root.head ?? changedHeads[command.pageId],
+            head: protection?.root.head ?? preparation?.root.head ?? changedHeads[command.pageId],
+            ...(preparation ? { preparedAsset: preparation.hash } : {}),
             ...(protection
               ? {
                   protection: {

@@ -1,5 +1,23 @@
 # Clutter Structured continuation
 
+## Mandatory branch handover
+
+Use library-provided behavior wherever available. Before implementing an interaction,
+inspect the installed library's public APIs/plugins and defaults. Do not build a
+custom replacement or fallback. If the required behavior is unavailable, or conflicts
+with an approved behavior, stop and ask the user. The implementation rulebook owns
+the [library integration rule](docs/foundation/AGENTS.md#library-provided-behavior).
+
+Before substantial work, create or reconcile the root `WORK_IN_PROGRESS.md`
+on the authorized task branch. Maintain it automatically at each decision,
+finding, checkpoint, blocker or verification change. Read it when resuming and
+check its claims against Git, source, approved decisions and evidence. Follow
+the complete [task ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover)
+in the implementation rulebook, including its status distinctions, commit and
+read-only rules. This temporary ledger is not a second decision authority.
+Do not merge it into main; delete it by a normal commit after transferring
+lasting facts, verify the exact candidate and obtain the user's merge approval.
+
 Read docs/foundation/START-HERE.md, docs/foundation/rebuild/stage3-ux.md,
 docs/architecture.md and docs/development.md.
 Confirmed product behavior is in docs/foundation/product-contracts.md and
@@ -32,6 +50,8 @@ inactive editor already held focus, it releases and reacquires focus once during
 that click. This is a targeted focus workaround. The native blink is pending retest.
 
 MANDATORY ON EVERY CHANGE: follow the completion review in docs/foundation/AGENTS.md.
+This includes the integration-evidence requirements: required framework styles/assets
+must reach the emitted app, and native presentation claims need native evidence.
 Remove superseded paths; check for duplicate owners/implementations and boundary
 violations; verify UI/CLI/MCP share the accepted Core/persistence path. Record relevant
 real CLI/MCP checks and distinguish automated evidence from actual Mac observations.

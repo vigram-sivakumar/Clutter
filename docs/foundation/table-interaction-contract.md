@@ -47,6 +47,38 @@ mode and multi-cell ranges are not qualified by this bounded change.
 
 ## Evidence and qualification
 
+### Approved cell clearing and library constraint — 2026-12-16
+
+With a cell selected and no caret, both Delete and Backspace clear its contents,
+preserve the table grid and retain the cell selection without a caret. The user
+confirmed this behavior. It is now implemented with upstream CellSelection,
+tableEditing and deleteCellSelection. The user replied “All works” to the scoped
+Mac range/clear/history/triple-click/peer-retention checklist on2026-12-16.
+
+The user requires library-provided behavior and a pause for any missing behavior.
+The installed prosemirror-tables1.8.5 provides CellSelection, tableEditing and
+deleteCellSelection, including Delete/Backspace bindings. Its stock triple-click
+handler selects a cell. After reviewing that difference, the user explicitly
+chose to retain TB-C11: triple-click selects all content inside the cell using a
+text selection. Keep the existing handler as this specific approved exception;
+do not replace it with upstream whole-cell selection. The library-first rule
+remains in force for other behavior, including new range selection and clearing.
+
+The user also explicitly approved a compatibility adapter after a failing
+peer-edit regression showed y-prosemirror1.3.7 restored CellSelection as text.
+The existing selection guard now preserves upstream selection endpoints through
+that restore using stable cell identities and public APIs, with existing body
+fallback on removal. The library continues to own selection/drag/clear semantics.
+
+### Deferred selection handles — 2026-12-16
+
+The user explicitly withdrew the selection-dot feature after reviewing it and
+asked to remove it and revisit later. Dot UI is removed. The library's selection,
+clearing, triple-click text exception and approved sync adapter remain.
+For future discussion only: one dot (cell range bottom-right, row bottom-center,
+column right-center), with final CSS/UI in reusable-component work. Do not resume
+implementation without a new user request.
+
 - The earlier Mac observation that final Tab created one new row is a successful
   trial of the old proposal, **not** acceptance of that behaviour. It is superseded.
 - The reported whole-cell text selection is a UX failure against TB-C04, not an
@@ -67,6 +99,7 @@ proves the observed fixture/profile, not complete keyboard, IME, durability,
 interchange or native accessibility qualification.
 
 
-Current53 product schema is paragraph-only. The historical table implementation is
-retired; R2 must implement this contract through the new editor/components. Prior
-observations do not imply that tables are implemented or native-verified in53.
+Current implementation status is recorded in
+[table insertion](rebuild/table-insertion.md) and the branch ledger. The Stage 3E
+implementation uses the new structured editor/schema and this contract. Historical
+prototype passes do not establish native acceptance of the new components.

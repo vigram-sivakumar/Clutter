@@ -28,6 +28,10 @@ const text = (max: number, pattern?: string) =>
       (!pattern || new RegExp(pattern).test(x))
   );
 const id = text(128, '^[a-zA-Z0-9_-]{1,128}$');
+const boolean = scalar<boolean>(
+  { type: 'boolean' },
+  (x) => typeof x === 'boolean'
+);
 const sequence = scalar<number>(
   { type: 'integer', minimum: 1 },
   (x) => Number.isSafeInteger(x) && (x as number) > 0
@@ -135,10 +139,7 @@ const property = union(
   }),
   object({
     type: literal('checkbox'),
-    value: union(
-      scalar<boolean>({ type: 'boolean' }, (x) => typeof x === 'boolean'),
-      literalNull()
-    ),
+    value: union(boolean, literalNull()),
   })
 );
 function literalNull(): Schema<null> {
@@ -183,13 +184,30 @@ const patch = object({
   properties: optional(properties),
 });
 const head = text(64, '^[a-f0-9]{64}$');
-const binary = text(
-  700000,
-  '^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$'
+export const MAX_ASSET_BYTES = 20 * 1024 * 1024;
+export const MAX_ASSET_BASE64_LENGTH = Math.ceil(MAX_ASSET_BYTES / 3) * 4;
+// Includes JSON/MCP envelopes and durable media-journal metadata.
+export const MAX_COMMAND_FRAME_BYTES = MAX_ASSET_BASE64_LENGTH + 64 * 1024;
+const binaryPattern = '^[A-Za-z0-9+/]*={0,2}$';
+const binaryValue = (max: number) => scalar<string>(
+  { type: 'string', maxLength: max, pattern: binaryPattern },
+  (value) => typeof value === 'string' && value.length <= max &&
+    value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value) &&
+    !/[\r\n]/.test(value)
 );
-export const MAX_ASSET_BYTES = 256 * 1024;
-const mime = union(literal('image/png'), literal('application/pdf'));
+const binary = binaryValue(700000);
+const mediaBinary = binaryValue(MAX_ASSET_BASE64_LENGTH);
+const imageMimePattern = '^image/[a-z0-9][a-z0-9!#$&^_.+~-]*$';
+export const isImageMime = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 128 &&
+  new RegExp(imageMimePattern).test(value) && !/[\r\n]/.test(value);
+const imageMime = scalar<string>(
+  { type: 'string', maxLength: 128, pattern: imageMimePattern },
+  isImageMime
+);
+const mime = union(imageMime, literal('application/pdf'));
 const role = union(literal('body'), literal('cover'));
+const attachmentRole = union(role, literal('image'));
 const assetName = text(256, '^.+$');
 const assetBytes = scalar<number>(
   { type: 'integer', minimum: 1, maximum: MAX_ASSET_BYTES },
@@ -198,7 +216,7 @@ const assetBytes = scalar<number>(
     (x as number) > 0 &&
     (x as number) <= MAX_ASSET_BYTES
 );
-const assetLink = object({ hash: head, name: assetName, role });
+const assetLink = object({ hash: head, name: assetName, role: attachmentRole });
 const assetMeta = object({ mime, bytes: assetBytes });
 export type AssetLink = Infer<typeof assetLink>;
 export type AssetLinks = Record<string, AssetLink>;
@@ -231,7 +249,26 @@ const editorApply = object({
   update: binary,
   generation: sequence,
 });
+const taskPlacement = object({
+  noteId: id,
+  blockId: id,
+  active: boolean,
+  completed: boolean,
+  pageEnabled: boolean,
+});
+export type TaskPlacement = Infer<typeof taskPlacement>;
+export const parseTaskPlacement = taskPlacement.parse;
 export const catalogue = {
+  'task.update': object({
+    ...base,
+    method: literal('task.update'),
+    operationId: id,
+    pageId: id,
+    expectedHead: head,
+    completed: optional(boolean),
+    convert: optional(literal('page')),
+    restoreFrom: optional(head),
+  }),
   'page.list': object({
     ...base,
     method: literal('page.list'),
@@ -244,6 +281,14 @@ export const catalogue = {
       )
     ),
   }),
+  'media.prepare': object({
+    ...base,
+    pageId: id,
+    method: literal('media.prepare'),
+    operationId: id,
+    mime: imageMime,
+    payload: mediaBinary,
+  }),
   'media.import': object({
     ...base,
     pageId: id,
@@ -254,7 +299,7 @@ export const catalogue = {
     name: assetName,
     role,
     mime,
-    payload: binary,
+    payload: mediaBinary,
   }),
   'media.replace': object({
     ...base,
@@ -265,7 +310,7 @@ export const catalogue = {
     attachmentId: id,
     name: assetName,
     mime,
-    payload: binary,
+    payload: mediaBinary,
   }),
   'media.remove': object({
     ...base,
@@ -339,6 +384,7 @@ export type PageContent = Pick<
 export type PageKind = Extract<Command, { method: 'page.create' }>['kind'];
 export type PageSnapshot = PageContent & {
   title: string;
+  task?: TaskPlacement;
   pageId: string;
   kind: PageKind;
   head: string;
@@ -347,7 +393,7 @@ export type PageSnapshot = PageContent & {
 export type PageSummary = Pick<
   PageSnapshot,
   'pageId' | 'kind' | 'title' | 'head' | 'sequence'
->;
+> & { pageEnabled?: boolean };
 export type PageList = { pages: PageSummary[]; next?: string };
 export function parsePageList(
   value: unknown,
@@ -371,7 +417,9 @@ export function parsePageList(
       title: text(10000),
       head,
       sequence,
+      pageEnabled: optional(boolean),
     }).parse(page);
+    if (page.kind !== 'task' && page.pageEnabled !== undefined) return bad();
     if (page.pageId <= previous) return bad();
     previous = page.pageId;
   }
@@ -428,6 +476,7 @@ export type ResultFor<C extends Command> = C extends { method: 'page.list' }
             ? ProtectedDraft
             : Receipt;
 export type Receipt = {
+  preparedAsset?: string;
   protection?: { contextId: string; generation: number; baseHead: string };
   changedHeads: Record<string, string>;
   operationId: string;
@@ -472,13 +521,20 @@ export function stable(value: unknown): string {
 
 /** Binary codec shared by transport/engine adapters; no Buffer or OS import. */
 export function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
+  const chunks: string[] = [];
+  for (let at = 0; at < bytes.length; at += 32768)
+    chunks.push(String.fromCharCode(...bytes.subarray(at, at + 32768)));
+  return btoa(chunks.join(''));
 }
 export function fromBase64(value: string): Uint8Array {
-  binary.parse(value);
-  const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
-  if (toBase64(bytes) !== value) throw new Fault('INVALID_BINARY');
+  mediaBinary.parse(value);
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  if ((value.endsWith('==') &&
+      (alphabet.indexOf(value.at(-3)!) & 15) !== 0) ||
+      (!value.endsWith('==') && value.endsWith('=') &&
+      (alphabet.indexOf(value.at(-2)!) & 3) !== 0))
+    throw new Fault('INVALID_BINARY');
+  const decoded = atob(value), bytes = new Uint8Array(decoded.length);
+  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
   return bytes;
 }

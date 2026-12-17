@@ -1,9 +1,9 @@
 # Development
 
-Use `/Users/sivakuv3/Documents/Personal/projects/Clutter Structured` on
-`architecture/clutter-foundation`. The `Clutter Markdown` worktree is `main`, the
-existing application. They share Git history, not checked-out files/dependencies.
-Do not merge/push/main-switch as part of routine rebuild work.
+Run development commands from the user-authorized Structured task checkout.
+For active work, reconcile the root `WORK_IN_PROGRESS.md` with the current Git
+branch and worktree. The separate Clutter Markdown checkout runs the existing
+application.
 
 Install with `npm ci --ignore-scripts`. Root lock contains only the five new
 workspaces and their exact reachable dependencies. No CM6/Lezer/Markdown parser,
@@ -19,6 +19,14 @@ blanket npm audit fix or install a new dependency graph to hide a missing lock e
 | npm test | Core/editor/storage/transport/React integration tests; Node24.22.1 |
 | npm run typecheck | Strict Core/runtime TypeScript checks |
 | npm run check:boundaries | Package directions, retired source/dependency absence |
+| node tools/check-lifecycle.mjs --prepare | Prepare the bounded native quit-refusal check in a fresh empty disposable Space; [checklist/reset](foundation/rebuild/view-lifecycle-review.md#staged-native-quit-refusal-check--2026-12-17) |
+| node tools/check-lifecycle.mjs --prepare-recovery | After verified refusal saves, prepare the same session for [hidden-tab protection and controlled restart](foundation/rebuild/view-lifecycle-review.md#staged-hidden-tab-protection-and-controlled-restart--2026-12-17); no rebuild |
+
+Root and runtime-workspace `npm test` use `tools/test.mjs`, which selects the
+same pinned runtime as desktop. On macOS it reuses desktop's checksum-verified
+archive cache when the current Node version differs; it does not change global
+Node. On other platforms, install/run Node24.22.1 explicitly. Test-runner options
+are forwarded, for example `npm test -- --test-name-pattern='bundled launcher'`.
 
 The native runner bootstraps checksum-pinned Node24.22.1, requires the previously
 verified existing Rust1.90.0/Xcode environment, copies exact checked-in native
@@ -27,6 +35,10 @@ Its generated projects, runtime, bundles and locator live under Git metadata
 clutter-structured53; nothing under node_modules/build outputs is source evidence.
 No old experiment project/report/cache is required. Native dependency root crate names
 remain the exact exported locked identity; this is one host, not a second app.
+The approved macOS termination adapter directly pins objc2 0.6.5 and objc2-app-kit
+0.3.2, already present in that lock. Root references and checked-in provenance
+hashes are updated; no registry package version changed. Its delegate proxy uses
+public Cocoa APIs and the same all-window guard. Force Quit is outside that check.
 
 This delivery deliberately uses a fresh Structured development locator rather than
 adapting old proof session paths or data. Old synthetic sessions are left untouched.
@@ -275,3 +287,32 @@ empty/no-caret body noneditable with existing keyboard commands and preserves th
 presentation through the Y guard. Removes transparent-caret CSS. One shared editor/
 Core/history/save path; native74 blink confirmation pending before marquee. Build
 changed source with `npm run desktop -- --new`; no install or old milestone replay.
+
+## Launcher entry regression — 2026-12-16
+
+Sixteen local-owner integration failures shared one startup defect: the bundled
+launcher compared `fileURLToPath(import.meta.url)` with `process.argv[1]` as raw
+strings to decide whether to run main. Node resolves module URLs through path
+aliases while argv retains the invoked path (`/tmp` versus `/private/tmp`, and
+similarly `/var` on macOS). The false comparison skipped main and exited zero
+with no output. No owner started, so later HTTP/UI requests failed with connection
+refusal or remained Connecting. A representative baseline failure had established
+that the defect predated this task; it did not establish that failures were harmless.
+
+The launcher now uses the pinned runtime's `import.meta.main`. This changes only
+entry detection; private session canonicalization, runtime identity, authentication
+and bundle-integrity checks remain enforced. The regression in
+`foundation-desktop.test.mjs` launches the actual bundled entry through a directory
+alias, checks it reaches the same real owner, and verifies importing it stays inert.
+It failed with empty output before the correction and passes afterward.
+
+Verification on the task worktree: the affected integration file passed **22/22**,
+including all 16 previously failing cases. The complete pinned-runtime suite and
+standard `npm test` each passed **254/254**, without force-exit, exclusions or skips.
+The runtime-workspace command also passed the alias regression with an explicit
+name filter. Global Node was24.11.0; the standard test command selected24.22.1.
+Strict TypeScript, 68-file package boundaries and diff checks passed. A native
+build containing the launcher correction compiled, was ad-hoc signed, passed
+signature verification and reported `native-window-launched-not-qualified`.
+Later changes only affect test invocation and documentation. This evidence does
+not establish additional native editor acceptance or release qualification.

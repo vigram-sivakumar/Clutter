@@ -41,7 +41,9 @@ export function mountBlockHandles(view, canEdit, stopCapturing) {
       return;
     }
     const handle = event.target.closest('[data-block-handle]');
-    const block = event.target.closest('[data-block-id]');
+    const block = event.target.closest('.inline-task-editor')
+      ? event.target.closest('.task-block')
+      : event.target.closest('[data-block-id]');
     const id = layer.contains(handle)
       ? handle.dataset.blockHandle
       : dom.contains(block)

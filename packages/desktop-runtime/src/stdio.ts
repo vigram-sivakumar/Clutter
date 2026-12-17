@@ -1,9 +1,9 @@
 import { runMcpFrames } from './mcp-framing.ts';
 /** Stdio adapters share CoreClient; they contain no page rules or SQL. */
-import { commandSchema, catalogue } from '../../core/src/contracts.ts';
+import { commandSchema, catalogue, MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
 import type { Command } from '../../core/src/contracts.ts';
 import { CoreClient } from '../../core/src/client.ts';
-const LIMIT = 1048576;
+const LIMIT = MAX_COMMAND_FRAME_BYTES;
 const output = (x: unknown) => process.stdout.write(JSON.stringify(x) + '\n');
 export async function runCli(
   client: CoreClient,

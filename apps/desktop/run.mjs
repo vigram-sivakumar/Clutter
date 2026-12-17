@@ -9,13 +9,6 @@ const source = dirname(fileURLToPath(import.meta.url)),
   root = resolve(source, '../..'),
   args = process.argv.slice(2);
 windowArguments(args);
-if (
-  execFileSync('git', ['branch', '--show-current'], {
-    cwd: root,
-    encoding: 'utf8',
-  }).trim() !== 'architecture/clutter-foundation'
-)
-  throw Error('FOUNDATION_BRANCH_REQUIRED');
 if (args.includes('--check')) {
   console.log(
     JSON.stringify(

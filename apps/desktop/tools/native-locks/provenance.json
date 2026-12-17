@@ -4,8 +4,8 @@
   "files": {
     "native-tools.package.json": "0e171da9b78e6bf61a2cd60af0bdc1a116fdd97428797dc373e0ef9b8ede3eac",
     "native-tools.package-lock.json": "2c3314e3cc3fabb27e8a4a3f08ce874c2f3ef76898e88b826459cc7dcdf97522",
-    "Cargo.toml": "7e0481e756baa5abe1369b60a436fae5aef385978e318ca52f8398cb2b6c1c9a",
-    "Cargo.lock": "dcd4eb2ea8622d6bdefe0c31c4a0148518325b4728e83c0a48eede1110d7e8f4"
+    "Cargo.toml": "1272c4bb1624893c58cf254cabbf9048492f28ec5a5b59d2e548c9d8c0ca3382",
+    "Cargo.lock": "34a256f71e45fcf44c027e72cba31a9e6ad9a2d8cd978814660e056205889c1a"
   },
   "origin": {
     "sourceRun": "2026-11-16T10-35-45-751Z-5b4941c3",
@@ -14,5 +14,11 @@
     "npmSha256": "2c3314e3cc3fabb27e8a4a3f08ce874c2f3ef76898e88b826459cc7dcdf97522",
     "cargoSha256": "dcd4eb2ea8622d6bdefe0c31c4a0148518325b4728e83c0a48eede1110d7e8f4"
   },
-  "scope": "Dependency files only. Not a native qualification pass."
+  "scope": "Dependency files only. Not a native qualification pass.",
+  "amendments": [
+    {
+      "date": "2026-12-17",
+      "scope": "Approved macOS termination adapter; direct objc2 0.6.5 / objc2-app-kit 0.3.2 pins reuse existing locked packages. No registry version changes."
+    }
+  ]
 }

@@ -1,4 +1,5 @@
 import { BodyBlockSelection, BodySelectionShield } from './body-selection.mjs';
+import { CellSelection } from 'prosemirror-tables';
 import {
   AllSelection,
   NodeSelection,
@@ -48,6 +49,17 @@ export function createViewSelectionGuard(doc, views) {
           );
           continue;
         }
+        if (selection instanceof CellSelection) {
+          // y-prosemirror restores unknown selection types as text. Preserve
+          // the upstream range by existing cell identities around its restore.
+          pending.set(view, {
+            cells: [selection.$anchorCell.nodeAfter.attrs.blockId,
+              selection.$headCell.nodeAfter.attrs.blockId],
+            pos: selection.from,
+          });
+          view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+          continue;
+        }
         if (!(selection instanceof NodeSelection)) continue;
         pending.set(view, {
           id: selection.node.attrs.blockId,
@@ -77,8 +89,22 @@ export function createViewSelectionGuard(doc, views) {
           );
           continue;
         }
+        if (saved.cells) {
+          const positions = new Map();
+          view.state.doc.descendants((node, pos) => {
+            if (node.type.spec.tableRole === 'cell' && saved.cells.includes(node.attrs.blockId))
+              positions.set(node.attrs.blockId, pos);
+          });
+          const [anchor, head] = saved.cells.map((id) => positions.get(id));
+          const sameTable = anchor !== undefined && head !== undefined &&
+            view.state.doc.resolve(anchor).node(-1) === view.state.doc.resolve(head).node(-1);
+          view.dispatch(view.state.tr.setSelection(sameTable
+            ? CellSelection.create(view.state.doc, anchor, head)
+            : bodySelectionNear(view.state.doc, saved.pos)));
+          continue;
+        }
         let pos;
-        view.state.doc.forEach((node, start) => {
+        view.state.doc.descendants((node, start) => {
           if (
             node.attrs.blockId === saved.id &&
             NodeSelection.isSelectable(node)

@@ -6,6 +6,7 @@ import {
   fromBase64,
   parseAssetLinks,
   parseAssetMeta,
+  parseTaskPlacement,
 } from './contracts.ts';
 import type {
   Command,
@@ -83,6 +84,10 @@ export class CoreClient {
           )
             throw Error('INVALID_REPLY');
           const page = v as PageSnapshot;
+          if (page.task !== undefined) {
+            if (page.kind !== 'task') throw Error('INVALID_REPLY');
+            parseTaskPlacement(page.task);
+          }
           if (page.title !== plainTitle(page.content?.value))
             throw Error('INVALID_REPLY');
           parseCommand({
@@ -137,7 +142,10 @@ export class CoreClient {
               v.protection.generation !== c.generation ||
               v.protection.baseHead !== c.baseHead ||
               Object.keys(v.changedHeads).length !== 0)) ||
-          (c.method !== 'editor.protect' &&
+          (c.method === 'media.prepare' &&
+            (Object.keys(v.changedHeads).length !== 0 ||
+              v.preparedAsset !== await sha256(fromBase64(c.payload)))) ||
+          (c.method !== 'editor.protect' && c.method !== 'media.prepare' &&
             v.changedHeads[c.pageId] !== v.head) ||
           Object.entries(v.changedHeads).some(
             ([k, h]) =>

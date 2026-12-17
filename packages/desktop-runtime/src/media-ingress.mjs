@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { parseCommand, stable, Fault } from '../../core/src/contracts.ts';
+import { parseCommand, stable, Fault, MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
 import { hash } from './media-formats.mjs';
 import { syncDirectory } from './media-files.mjs';
 const format = 'clutter-pending-media-v1';
@@ -35,7 +35,7 @@ export class MediaIngress {
   command(value) {
     const c = parseCommand(value);
     if (
-      !['media.import', 'media.replace', 'media.remove'].includes(c.method) ||
+      !['media.prepare', 'media.import', 'media.replace', 'media.remove'].includes(c.method) ||
       c.spaceId !== this.spaceId
     )
       throw new Fault('INVALID_MEDIA_INGRESS');
@@ -50,7 +50,7 @@ export class MediaIngress {
     const fd = openSync(this.path(id), C.O_RDONLY | C.O_NOFOLLOW);
     try {
       const s = lstatSync(this.path(id));
-      if (!s.isFile() || s.isSymbolicLink() || s.size > 1048576)
+      if (!s.isFile() || s.isSymbolicLink() || s.size > MAX_COMMAND_FRAME_BYTES)
         throw new Fault('BROKEN_MEDIA_INGRESS');
       const row = JSON.parse(readFileSync(fd, 'utf8'));
       const c = this.command(row.command);

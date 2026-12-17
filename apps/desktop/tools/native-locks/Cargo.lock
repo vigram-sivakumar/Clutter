@@ -347,6 +347,8 @@ dependencies = [
 name = "clutter-foundation-desktop"
 version = "0.0.0"
 dependencies = [
+ "objc2",
+ "objc2-app-kit",
  "serde_json",
  "tauri",
  "tauri-build",

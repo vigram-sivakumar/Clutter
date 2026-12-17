@@ -11,7 +11,7 @@
     "desktop": "node apps/desktop/run.mjs",
     "desktop:reopen": "node apps/desktop/run.mjs --reopen",
     "desktop:check": "node apps/desktop/run.mjs --check",
-    "test": "node --test packages/desktop-runtime/test/*.test.mjs",
+    "test": "node tools/test.mjs",
     "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/desktop-runtime/tsconfig.json",
     "check:boundaries": "node tools/check-boundaries.mjs"
   },

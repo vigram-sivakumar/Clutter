@@ -22,9 +22,11 @@ import {
   CoreClient,
   toBase64,
   fromBase64,
+  MAX_ASSET_BYTES,
 } from '../../core/src/index.ts';
 import { SqliteStore } from '../src/sqlite-store.ts';
-import { hash, crc32 } from '../src/media-formats.mjs';
+import { hash } from '../src/media-formats.mjs';
+import { crc32 } from './fixtures/image-data.mjs';
 import { qualifiedEngine } from '../../editor/src/engine.mjs';
 const png = readFileSync(new URL('./fixtures/tiny.png', import.meta.url));
 const pdf = readFileSync(new URL('./fixtures/tiny.pdf', import.meta.url));
@@ -273,14 +275,13 @@ test('admission and stale heads refuse before publishing any object', async (t) 
   );
   assert.equal(phases, before);
 });
-test('invalid bytes, MIME and oversized objects never create a reference', async (t) => {
+test('empty images, invalid PDF, non-image MIME and oversized originals never create a reference', async (t) => {
   const x = await seeded(t);
   for (const c of [
-    x.command({ payload: toBase64(pdf) }),
-    x.command({ payload: toBase64(png.subarray(0, 20)) }),
-    x.command({ payload: toBase64(Buffer.from('%PDF-1.4\n/JavaScript')) }),
-    x.command({ payload: toBase64(Buffer.alloc(262145)) }),
-    x.command({ mime: 'image/jpeg' }),
+    x.command({ payload: '' }),
+    x.command({ mime: 'application/pdf', payload: toBase64(Buffer.from('%PDF-1.4\n/JavaScript')) }),
+    x.command({ payload: toBase64(Buffer.alloc(MAX_ASSET_BYTES + 1)) }),
+    x.command({ mime: 'text/html' }),
   ])
     assert.equal((await x.run(c)).ok, false);
   assert.deepEqual((await x.list()).assets, {});
@@ -542,4 +543,30 @@ test('older disposable media-less schemas are refused without migration', async 
     );
     assert.deepEqual(readFileSync(file), before);
   }
+});
+
+test('large image preparation journals survive exact replay without the former 1 MiB ceiling', async (t) => {
+  const { mkdirSync } = await import('node:fs');
+  const { MediaIngress } = await import('../src/media-ingress.mjs');
+  const { screenshotPng } = await import('./fixtures/image-data.mjs');
+  const x = await seeded(t);
+  const directory = join(x.v.directory, 'ingress');
+  mkdirSync(directory);
+  const file = screenshotPng();
+  const command = {
+    apiVersion: 1, method: 'media.prepare', spaceId: x.v.spaceId,
+    pageId: 'p', operationId: 'large-preparation', mime: 'image/png',
+    payload: file.toString('base64'),
+  };
+  const ingress = new MediaIngress({
+    directory, spaceId: x.v.spaceId, peerId: 'desktop', execute: x.run,
+  });
+  ingress.put(command);
+  assert.deepEqual({ ...ingress.read(command.operationId) }, command);
+  const [replayed] = await ingress.replay();
+  const receipt = ok(replayed.result);
+  assert.equal(receipt.preparedAsset, hash(file));
+  assert.deepEqual(receipt.changedHeads, {});
+  assert.deepEqual(ingress.list(), []);
+  assert.deepEqual(ok(await x.client.execute(command)), receipt);
 });

@@ -1,3 +1,8 @@
+import { tableBlockView, tableInteractions, tableAction } from './table-interactions.mjs';
+import { tableEditing } from 'prosemirror-tables';
+import { imageBlockView } from './image-block-view.mjs';
+import { taskBlockView } from './task-block-view.mjs';
+import { inlineTaskTitle, isTaskBlockTransaction } from './task-interactions.mjs';
 import { bodyBlockInteractions } from './block-selection.mjs';
 import { textFormatting, isFormattingTransaction } from './formatting.mjs';
 import { createViewSelectionGuard } from './node-selection-bridge.mjs';
@@ -14,7 +19,7 @@ import { assertBodyRebase } from '../../core/src/editor-rebase.ts';
 // Explicit composition adapter: actual PM/Y views over the new runtime port.
 // One title/body document; no mirrored React value or second save path.
 import * as Y from 'yjs';
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, TextSelection, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
@@ -85,21 +90,39 @@ export function createEditorReplica(
         view.state.tr.setSelection(next).setMeta('addToHistory', false)
       );
   };
-  const runHistory = (view, direction, historyOptions = {}) => {
-    if (options.canEdit?.() === false) return false;
-    if (!views.has(view)) throw new Fault('WRONG_CONTEXT_VIEW');
-    if (historyOptions.preserveSelection) adoptVisibleTextSelection(view);
+  const runOwnHistory = (view, direction, historyOptions = {}) => {
+    if ((options.canRunHistory ?? options.canEdit)?.() === false) return false;
+    view = views.has(view) ? view : views.values().next().value;
+    const state = view?.state ?? EditorState.create({
+      schema,
+      doc: initProseMirrorDoc(fragment, schema).doc,
+    });
+    if (view && historyOptions.preserveSelection) adoptVisibleTextSelection(view);
     // Toolbar commands retain this view's current caret/range, mapped through Y.
     // Keyboard undo keeps its established edit-bookmark restoration behavior.
     const bookmark = historyOptions.preserveSelection
-      ? history.bookmark(view.state)
+      ? history.bookmark(view?.state ?? state)
       : undefined;
     const changed = selectionGuard.run(() =>
-      history.run(direction, view.state)
+      history.run(direction, view?.state ?? state)
     );
-    if (changed)
+    if (!changed && history.blocked) options.onHistoryRefused?.('Cannot undo this table change because its cells changed in another view.');
+    if (changed && view)
       history.restore(view.state, (tr) => view.dispatch(tr), bookmark);
     return changed;
+  };
+  const historySource = { run: runOwnHistory, manager: history.manager, blocked: () => history.blocked };
+  const recordHistory = ({ origin, type }) => {
+    if (type === 'undo' && origin === ySyncPluginKey)
+      options.orderedHistory?.record(historySource);
+  };
+  history.manager.on('stack-item-added', recordHistory);
+  const runHistory = (view, direction, historyOptions) => {
+    if (!views.has(view)) throw new Fault('WRONG_CONTEXT_VIEW');
+    if ((options.canRunHistory ?? options.canEdit)?.() === false) return false;
+    return options.orderedHistory
+      ? options.orderedHistory.run(direction, view, historyOptions)
+      : runOwnHistory(view, direction, historyOptions);
   };
   return {
     delta(base) {
@@ -135,8 +158,40 @@ export function createEditorReplica(
     mount(target) {
       if (disposed) throw new Fault('CONTEXT_DISPOSED');
       let view;
+      const blockViews = new WeakMap();
+      const focusSelectedTask = () => {
+        const selection = view.state.selection;
+        if (selection instanceof NodeSelection && selection.node.type.name === 'task_block')
+          blockViews.get(view.nodeDOM(selection.from))?.focus();
+      };
       view = new EditorView(target, {
         editable: options.canEdit,
+        ...(options.inlineTitle ? {
+          attributes: { class: 'inline-task-editor', 'aria-label': 'Task title' },
+        } : {}),
+        nodeViews: {
+          table: (node, parent, getPos) => tableBlockView(node, parent, getPos, {
+            nextId: nextBlockId, canEdit: options.canEdit,
+          }),
+          ...(options.loadImage && schema.nodes.image_block ? {
+            image_block: (node, parent) => imageBlockView(node, parent, {
+              load: options.loadImage,
+              watch: options.watchImages,
+            }),
+          } : {}),
+          ...(options.attachTask && schema.nodes.task_block ? {
+            task_block(node, parent, getPos) {
+              const block = taskBlockView(node, parent, getPos, {
+                attach: options.attachTask,
+                open: options.openTask,
+                nextId: nextBlockId,
+                canEdit: options.canEdit,
+              });
+              blockViews.set(block.dom, block);
+              return block;
+            },
+          } : {}),
+        },
         handleScrollToSelection: options.handleScrollToSelection,
         state: EditorState.create({
           schema,
@@ -144,6 +199,18 @@ export function createEditorReplica(
           plugins: [
             ySyncPlugin(fragment),
             history.plugin(),
+            ...(options.inlineTitle ? [
+              inlineTaskTitle(options.canEdit, options.inlineTitle),
+              keymap({
+                'Mod-a': (state, dispatch) => {
+                  dispatch?.(state.tr.setSelection(TextSelection.create(
+                    state.doc, 1, state.doc.firstChild.nodeSize - 1
+                  )));
+                  return true;
+                },
+              }),
+            ] : [
+            tableInteractions({ canEdit: options.canEdit }),
             bodyBlockInteractions({
               canEdit: options.canEdit,
               nextId: nextBlockId,
@@ -158,6 +225,10 @@ export function createEditorReplica(
               canEdit: options.canEdit,
               renderMenu: options.renderSlashMenu,
               insertionPolicies: options.insertionPolicies,
+              enableTask: !!options.attachTask,
+              requestImage: options.requestImage,
+              onInsertionError: options.onInsertionError,
+              schema,
             }),
             objectInteractions({
               nextId: nextBlockId,
@@ -174,6 +245,8 @@ export function createEditorReplica(
               stopCapturing: () => history.manager.stopCapturing(),
             }),
             titleInteractions(nextBlockId, options.canEdit),
+            tableEditing({ allowTableNodeSelection: true }),
+            ]),
             keymap({
               'Mod-z': () => {
                 runHistory(view, 'undo');
@@ -195,6 +268,8 @@ export function createEditorReplica(
             options.canEdit?.() === false
           )
             return;
+          if (tr.docChanged && !tr.getMeta(ySyncPluginKey)?.isChangeOrigin)
+            options.orderedHistory?.beforeEdit(historySource);
           // Assign block identities inside the original user transaction. An appended
           // doc-changing transaction would observe a PM state not yet written to Y.
           if (tr.docChanged && !tr.getMeta(ySyncPluginKey)?.isChangeOrigin) {
@@ -212,8 +287,9 @@ export function createEditorReplica(
               seen.add(id);
             });
           }
+          const taskAction = isTaskBlockTransaction(tr);
           const localAction =
-            (isInsertionTransaction(tr) || isFormattingTransaction(tr)) &&
+            (taskAction || tr.getMeta(tableAction) || isInsertionTransaction(tr) || isFormattingTransaction(tr)) &&
             !tr.getMeta(ySyncPluginKey)?.isChangeOrigin;
           if (localAction) history.manager.stopCapturing();
           if (tr.docChanged)
@@ -221,8 +297,9 @@ export function createEditorReplica(
           else this.updateState(this.state.apply(tr));
           if (localAction) {
             history.manager.stopCapturing();
-            if (insertionWantsFocus(tr) || isFormattingTransaction(tr))
+            if (taskAction || insertionWantsFocus(tr) || isFormattingTransaction(tr))
               this.focus();
+            if (taskAction || isInsertionTransaction(tr)) focusSelectedTask();
           }
         },
       });
@@ -253,11 +330,16 @@ export function createEditorReplica(
     },
     history: runHistory,
     stopCapturing: () => history.manager.stopCapturing(),
-    clearHistory: () => history.manager.clear(),
+    clearHistory() {
+      options.orderedHistory?.clear(historySource);
+      history.manager.clear();
+    },
     destroy() {
       if (disposed) return;
       for (const view of [...views]) view.destroy();
       doc.off('update', changed);
+      options.orderedHistory?.clear(historySource);
+      history.manager.off('stack-item-added', recordHistory);
       history.destroy();
       selectionGuard.destroy();
       doc.destroy();

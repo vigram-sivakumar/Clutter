@@ -1,7 +1,30 @@
 import { renderFormattingToolbar } from './formatting-toolbar.mjs';
 import { renderSlashMenu } from './slash-menu.mjs';
-import { EditorSession, EditingContextRegistry, sha256 } from '@clutter/core';
-import { createEditorReplica, browserCodec } from '@clutter/editor/browser';
+import { EditorSession, EditingContextRegistry, sha256, toBase64, fromBase64, MAX_ASSET_BYTES, isImageMime } from '@clutter/core';
+import { createEditorReplica, browserCodec, OrderedHistory } from '@clutter/editor/browser';
+// A native picker may leave File.type empty for less common image formats.
+// Use its extension as a MIME hint, without a format allowlist or conversion.
+function imageFileMime(file) {
+  if (isImageMime(file.type?.toLowerCase())) return file.type.toLowerCase();
+  const extension = file.name.split('.').at(-1)?.toLowerCase();
+  const alias = { jpg: 'jpeg', jpe: 'jpeg', tif: 'tiff', svg: 'svg+xml', ico: 'vnd.microsoft.icon' };
+  const candidate = 'image/' + (alias[extension] ?? extension);
+  return isImageMime(candidate) ? candidate : 'image/x-unknown';
+}
+function chooseImageFile(document) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = false;
+    input.hidden = true;
+    const finish = (file) => { input.remove(); resolve(file); };
+    input.addEventListener('change', () => finish(input.files?.[0]), { once: true });
+    input.addEventListener('cancel', () => finish(), { once: true });
+    document.body.append(input);
+    input.click();
+  });
+}
 export class EditorWorkspace {
   constructor({
     client,
@@ -10,8 +33,11 @@ export class EditorWorkspace {
     windowId,
     onStatus = () => {},
     onChanged = () => {},
+    onTaskChanged = () => {},
     nextId = () => crypto.randomUUID(),
     viewOptions = {},
+    openTask,
+    pickImage = chooseImageFile,
   }) {
     Object.assign(this, {
       client,
@@ -20,8 +46,11 @@ export class EditorWorkspace {
       windowId,
       onStatus,
       onChanged,
+      onTaskChanged,
       nextId,
       viewOptions,
+      openTask,
+      pickImage,
     });
     this.views = new Map();
     this.mountTasks = new Set();
@@ -34,46 +63,130 @@ export class EditorWorkspace {
     this.frozen = false;
     this.closing = null;
     this.safeToRelease = false;
+    this.inlineTasks = new Map();
+    this.histories = new Map();
+    this.taskCommands = new Map();
+    this.taskActions = new Map();
+    this.imagePreparations = new Map();
+    this.imageRefreshers = new Set();
     this.registry = new EditingContextRegistry(async (scope) => {
+      const inline = this.inlineTasks.get(scope.contextId);
+      const orderedHistory = inline
+        ? this.histories.get(inline.parent)
+        : new OrderedHistory();
+      if (!inline) this.histories.set(scope.contextId, orderedHistory);
       const session = await EditorSession.open({
         client,
         ...scope,
         nextId,
-        createReplica: (root, onLocal) =>
-          createEditorReplica(
-            root,
-            () => {
-              onLocal();
-              this.schedule(scope.contextId);
-            },
-            nextId,
-            {
-              ...viewOptions,
-              codec: browserCodec,
-              renderSlashMenu,
-              renderFormattingToolbar,
-              onProjection: (p) => this.onChanged(p),
-              canEdit: () => this.isEditable(),
-            }
-          ),
+        createReplica: (root, onLocal) => {
+          const publish = (projection) => {
+            if (inline) {
+              inline.projection = projection;
+              this.onTaskChanged(inline.taskId, projection);
+              for (const render of inline.renderers) render(projection);
+            } else this.onChanged(projection);
+          };
+          const replica = createEditorReplica(root, () => {
+            onLocal();
+            this.schedule(scope.contextId);
+          }, nextId, {
+            ...viewOptions,
+            codec: browserCodec,
+            orderedHistory,
+            onHistoryRefused: this.onStatus,
+            renderSlashMenu,
+            renderFormattingToolbar,
+            onProjection: publish,
+            ...(!inline ? {
+              requestImage: (document) => this.requestImage(document),
+              onInsertionError: this.onStatus,
+              loadImage: async (attachmentId, hash) => {
+                const reply = await this.client.execute({
+                  apiVersion: 1, spaceId, pageId: scope.pageId,
+                  method: 'media.read', attachmentId,
+                });
+                if (!reply.ok) throw Error(reply.error.code);
+                if (reply.value.hash !== hash || reply.value.role !== 'image' || !isImageMime(reply.value.mime))
+                  throw Error('IMAGE_REFERENCE_CHANGED');
+                return { bytes: fromBase64(reply.value.payload), mime: reply.value.mime };
+              },
+              watchImages: (reload) => {
+                this.imageRefreshers.add(reload);
+                const unsubscribe = client.subscribe((hint) => {
+                  if (hint.pageIds.includes(scope.pageId)) reload();
+                });
+                return () => {
+                  this.imageRefreshers.delete(reload);
+                  unsubscribe();
+                };
+              },
+            } : {}),
+            canRunHistory: () => this.isEditable(),
+            canEdit: () => this.isEditable() && (!inline ||
+              !!inline.projection?.task?.active && !inline.projection.task.pageEnabled &&
+              !inline.exiting),
+            ...(inline ? {
+              inlineTitle: (view, action) => inline.handlers.get(view)?.(view, action),
+            } : openTask ? {
+              attachTask: (options) => this.attachInlineTask(scope, options),
+              openTask,
+            } : {}),
+          });
+          if (inline) publish(replica.projection());
+          return replica;
+        },
       });
       this.contexts.set(scope.contextId, session);
       return session;
     });
   }
-  scope(id) {
-    const identity = JSON.stringify([
-      this.spaceId,
-      this.windowId,
-      this.pageId,
-      id,
-    ]);
+  async requestImage(document) {
+    const file = await this.pickImage(document);
+    if (!file || this.frozen) return;
+    if (!file.size || file.size > MAX_ASSET_BYTES)
+      throw Error('Choose an image up to 20 MiB.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (this.frozen) return;
+    const name = file.name;
+    if (!name || name.length > 256 || /[\r\n]/.test(name))
+      throw Error('Choose an image with a shorter file name.');
+    const command = {
+      apiVersion: 1, spaceId: this.spaceId, pageId: this.pageId,
+      method: 'media.prepare', operationId: this.nextId(),
+      mime: imageFileMime(file), payload: toBase64(bytes),
+    };
+    const entry = { command };
+    this.imagePreparations.set(command.operationId, entry);
+    const saved = await this.trackMount(this.submitImagePreparation(entry));
+    if (!saved) throw Error(this.imagePreparations.has(command.operationId)
+      ? 'Could not confirm the image import. Save to retry, then choose the image again.'
+      : 'Could not import the image. Try again.');
+    return { attachmentId: this.nextId(), hash: saved.preparedAsset, name };
+  }
+  submitImagePreparation(entry) {
+    if (entry.active) return entry.active;
+    entry.active = (async () => {
+      let reply = await this.client.execute(entry.command);
+      const unknown = (r) => !r.ok && ['OUTCOME_UNKNOWN', 'UNRESOLVED_OPERATION'].includes(r.error.code);
+      if (unknown(reply)) reply = await this.client.execute(entry.command);
+      if (!unknown(reply)) this.imagePreparations.delete(entry.command.operationId);
+      return reply.ok ? reply.value : undefined;
+    })().finally(() => { entry.active = undefined; });
+    return entry.active;
+  }
+  async retryImagePreparations() {
+    await Promise.all([...this.imagePreparations.values()].map((entry) => this.submitImagePreparation(entry)));
+    return !this.imagePreparations.size;
+  }
+  scope(id, pageId = this.pageId) {
+    const identity = JSON.stringify([this.spaceId, this.windowId, pageId, id]);
     let pending = this.scopes.get(identity);
     if (!pending) {
       pending = sha256(new TextEncoder().encode(identity)).then((digest) =>
         Object.freeze({
           spaceId: this.spaceId,
-          pageId: this.pageId,
+          pageId,
           contextId: 'editor_' + digest,
         })
       );
@@ -84,21 +197,217 @@ export class EditorWorkspace {
     }
     return pending;
   }
+  attachInlineTask(parent, options) {
+    return this.trackMount(this.mountInlineTask(parent, options));
+  }
+  async mountInlineTask(parent, { taskId, target, render, action }) {
+    const scope = await this.scope(['inline-task', parent.contextId], taskId);
+    let inline = this.inlineTasks.get(scope.contextId);
+    if (!inline) {
+      inline = {
+        parent: parent.contextId,
+        taskId,
+        handlers: new WeakMap(),
+        renderers: new Set(),
+      };
+      this.inlineTasks.set(scope.contextId, inline);
+    }
+    let lease;
+    try {
+      const retained = this.contexts.has(scope.contextId);
+      lease = await this.registry.acquire(scope);
+      if (retained) {
+        const current = await lease.session.sync();
+        if (!current.ok) throw Error(current.error.code);
+      }
+    } catch (error) {
+      lease?.release();
+      if (error.message !== 'NOT_FOUND' || this.frozen) throw error;
+      await this.flushContent();
+      lease = await this.registry.acquire(scope);
+      const current = await lease.session.sync();
+      if (!current.ok) {
+        lease.release();
+        throw Error(current.error.code);
+      }
+    }
+    if (this.frozen || !target.parentNode) {
+      lease.release();
+      throw Error('VIEW_NOT_AVAILABLE');
+    }
+    const { session } = lease;
+    let view;
+    try {
+      view = session.mount(target);
+    } catch (error) {
+      lease.release();
+      throw error;
+    }
+    inline.handlers.set(view, action);
+    inline.renderers.add(render);
+    render(inline.projection);
+    return {
+      destroy: () => {
+        inline.renderers.delete(render);
+        inline.handlers.delete(view);
+        view.destroy();
+        lease.release();
+      },
+      focus: () => view.focus(),
+      busy: () => this.frozen || inline.exiting ||
+        this.taskActions.has(taskId) || this.taskCommands.has(taskId),
+      needsRetry: () => this.taskCommands.has(taskId),
+      update: (patch) => this.updateInlineTask(taskId, patch, { session, inline }),
+      afterTitleSaved: async (next) => {
+        if (this.frozen || inline.exiting || inline.projection?.task?.pageEnabled) return;
+        inline.exiting = true;
+        render();
+        try {
+          const result = await session.flush();
+          if (result && !result.ok) throw Error(result.error.code);
+          if (!this.frozen && !inline.projection?.task?.pageEnabled) next();
+        } catch {
+          this.onStatus('Could not save the task title. Your edits are still pending.');
+        } finally {
+          inline.exiting = false;
+          render();
+        }
+      },
+    };
+  }
+  redrawTask(taskId) {
+    for (const inline of this.inlineTasks.values())
+      if (inline.taskId === taskId)
+        for (const render of inline.renderers) render();
+  }
+  async runTaskHistory(taskId, change, direction, finish) {
+    try {
+      await this.taskActions.get(taskId);
+      if (this.frozen || this.taskCommands.has(taskId))
+        throw Error('TASK_ACTION_PENDING');
+      await this.flushContent();
+      const reply = await this.client.execute({
+        apiVersion: 1,
+        method: 'page.read',
+        spaceId: this.spaceId,
+        pageId: taskId,
+      });
+      if (!reply.ok) throw Error(reply.error.code);
+      const { head, task } = reply.value;
+      const undo = direction === 'undo';
+      if (!task?.active || (change.convertedHead
+        ? task.pageEnabled !== undo
+        : task.completed !== (undo ? change.after : change.before)))
+        throw Error('TASK_HISTORY_CONFLICT');
+      const patch = change.convertedHead
+        ? undo ? { restoreFrom: change.convertedHead } : { convert: 'page' }
+        : { completed: undo ? change.before : change.after };
+      await this.updateInlineTask(taskId, patch, {
+        expectedHead: head,
+        settled: (receipt) => {
+          if (receipt && !undo && change.convertedHead) change.convertedHead = receipt.head;
+          finish(!!receipt);
+        },
+      });
+    } catch {
+      this.onStatus('Could not apply task history. Refresh the task and try again.');
+      finish(false);
+    }
+  }
+  updateInlineTask(taskId, patch, { session, inline, expectedHead, settled } = {}) {
+    const active = this.taskActions.get(taskId);
+    if (active || (settled && this.taskCommands.has(taskId))) {
+      settled?.();
+      return active ?? Promise.resolve(false);
+    }
+    if (!patch && !this.taskCommands.has(taskId)) return Promise.resolve(false);
+    const work = Promise.resolve().then(async () => {
+      let entry = this.taskCommands.get(taskId);
+      if (!entry) {
+        if (this.frozen) {
+          settled?.();
+          return false;
+        }
+        const result = await session?.flush();
+        if (result && !result.ok) throw Error(result.error.code);
+        const before = inline?.projection?.task;
+        entry = {
+          command: {
+            apiVersion: 1,
+            method: 'task.update',
+            spaceId: this.spaceId,
+            pageId: taskId,
+            operationId: this.nextId(),
+            expectedHead: expectedHead ?? session.acceptedHead,
+            ...patch,
+          },
+          settled: settled ?? ((receipt) => {
+            if (!receipt || !before) return;
+            const change = patch.convert && !before.pageEnabled
+              ? { convertedHead: receipt.head }
+              : patch.completed !== undefined && patch.completed !== before.completed
+                ? { before: before.completed, after: patch.completed }
+                : null;
+            if (change) this.histories.get(inline.parent).recordAction((direction, finish) => {
+              void this.runTaskHistory(taskId, change, direction, finish);
+            });
+          }),
+        };
+        this.taskCommands.set(taskId, entry);
+      }
+      const reply = await this.client.execute(entry.command);
+      const uncertain = !reply.ok &&
+        ['OUTCOME_UNKNOWN', 'UNRESOLVED_OPERATION'].includes(reply.error.code);
+      if (!uncertain) {
+        this.taskCommands.delete(taskId);
+        entry.settled(reply.ok ? reply.value : undefined);
+      }
+      if (reply.ok || reply.error.code === 'CONFLICT')
+        await Promise.all([...this.inlineTasks]
+          .filter(([, config]) => config.taskId === taskId)
+          .map(([id]) => this.contexts.get(id)?.sync().catch(() => {})));
+      if (reply.ok) return true;
+      if (reply.error.code === 'TASK_CONVERSION_CONFLICT')
+        this.onStatus('The task page changed. Its conversion could not be undone.');
+      else this.taskUpdateStatus(taskId);
+      return false;
+    }).catch(() => {
+      if (!this.taskCommands.has(taskId)) settled?.();
+      this.taskUpdateStatus(taskId);
+      return false;
+    }).finally(() => {
+      this.taskActions.delete(taskId);
+      this.redrawTask(taskId);
+    });
+    this.taskActions.set(taskId, work);
+    this.redrawTask(taskId);
+    return work;
+  }
+  taskUpdateStatus(taskId) {
+    this.onStatus(this.taskCommands.has(taskId)
+      ? 'Could not confirm the task change. Retry the task or save again.'
+      : 'Could not update the task. Try again.');
+  }
+  async retryTaskCommands() {
+    await Promise.all([...this.taskActions.values()]);
+    await Promise.all([...this.taskCommands.keys()].map((id) => this.updateInlineTask(id)));
+    return !this.taskCommands.size;
+  }
+  trackMount(task) {
+    this.mountTasks.add(task);
+    task.finally(() => this.mountTasks.delete(task)).catch(() => {});
+    return task;
+  }
   prime(id) {
     // Resolve the context/identity without a DOM view. A later mount borrows it.
     const task = (async () => {
       const lease = await this.registry.acquire(await this.scope(id));
       lease.release();
     })();
-    this.mountTasks.add(task);
-    task.finally(() => this.mountTasks.delete(task)).catch(() => {});
-    return task;
+    return this.trackMount(task);
   }
   mount(id, target) {
-    const task = this.mountView(id, target);
-    this.mountTasks.add(task);
-    task.finally(() => this.mountTasks.delete(task)).catch(() => {});
-    return task;
+    return this.trackMount(this.mountView(id, target));
   }
   async mountView(id, target) {
     if (this.frozen || this.views.has(id)) throw Error('VIEW_NOT_AVAILABLE');
@@ -161,7 +470,9 @@ export class EditorWorkspace {
     const changed = e.lease.session.history(e.view, direction, {
       preserveSelection: true,
     });
-    e.view.focus();
+    const { activeElement } = e.view.dom.ownerDocument;
+    if (!e.view.dom.contains(activeElement) || !activeElement?.closest('.inline-task-editor'))
+      e.view.focus();
     return changed;
   }
   schedule(contextId) {
@@ -178,21 +489,49 @@ export class EditorWorkspace {
   }
   async sync() {
     for (const s of this.contexts.values()) await s.sync();
+    // Desktop synchronizes by polling as well as optional client notifications.
+    // Retry newly placed references after their accepted association is available.
+    for (const reload of this.imageRefreshers) reload();
   }
-  async flush() {
-    for (const s of this.contexts.values()) {
+  *saveOrder() {
+    for (const [id, s] of this.contexts)
+      if (this.inlineTasks.has(id)) yield s;
+    for (const [id, s] of this.contexts)
+      if (!this.inlineTasks.has(id)) yield s;
+  }
+  async flushContent() {
+    for (const s of this.saveOrder()) {
       const r = await s.flush();
       if (r && !r.ok) throw Error(r.error.code);
     }
+  }
+  async flush() {
+    if (!(await this.retryImagePreparations())) throw Error('OUTCOME_UNKNOWN');
+    if (!(await this.retryTaskCommands())) throw Error('OUTCOME_UNKNOWN');
+    await this.flushContent();
     await this.sync();
     this.onStatus('Saved');
   }
   async recover(id) {
-    const s = this.contexts.get((await this.scope(id)).contextId);
-    if (!s) throw Error('NO_CONTEXT');
-    const r = await s.recover();
-    if (!r.ok) throw Error(r.error.code);
-    this.onStatus('Recovered work is ready to save');
+    const parent = (await this.scope(id)).contextId;
+    const context = this.contexts.get(parent);
+    if (!context) throw Error('NO_CONTEXT');
+    await Promise.allSettled([...this.mountTasks]);
+    const sessions = [context];
+    for (const [key, inline] of this.inlineTasks) {
+      const session = this.contexts.get(key);
+      if (inline.parent === parent && session) sessions.push(session);
+    }
+    for (const session of sessions) {
+      if (session.dirty) continue;
+      const reply = await session.recover();
+      if (reply.ok) {
+        this.onStatus('Recovered work is ready to save');
+        return;
+      }
+      if (reply.error.code !== 'NOT_FOUND') throw Error(reply.error.code);
+    }
+    throw Error('NOT_FOUND');
   }
   isEditable() {
     return !this.frozen;
@@ -214,7 +553,9 @@ export class EditorWorkspace {
       let safe = true;
       try {
         await Promise.allSettled([...this.mountTasks]);
-        for (const s of this.contexts.values()) {
+        safe = await this.retryImagePreparations();
+        if (!(await this.retryTaskCommands())) safe = false;
+        for (const s of this.saveOrder()) {
           await s.settle();
           if (!(await s.prepareClose())) safe = false;
         }

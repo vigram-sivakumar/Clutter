@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { SpaceService } from '@clutter/core';
+import { SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
 import { SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
 import { MediaIngress } from '../media-ingress.mjs';
@@ -39,7 +39,7 @@ async function body(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 1048576) throw Error('FRAME_LIMIT');
+    if (size > MAX_COMMAND_FRAME_BYTES) throw Error('FRAME_LIMIT');
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -110,7 +110,7 @@ const server = createServer(
       if (
         req.method !== 'POST' ||
         req.headers['content-type'] !== 'application/json' ||
-        Number(req.headers['content-length'] ?? 0) > 1048576
+        Number(req.headers['content-length'] ?? 0) > MAX_COMMAND_FRAME_BYTES
       )
         return reply({ error: 'INVALID_FRAME' }, 400);
       if (url.pathname === '/control' && token === 'admin') {

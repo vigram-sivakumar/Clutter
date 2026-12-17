@@ -8,6 +8,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+#[cfg(target_os = "macos")]
+mod macos_termination;
 
 struct Guard {
     allow: bool,
@@ -21,11 +23,87 @@ struct Windows {
     requests: HashMap<(String, String), Value>,
     next: u64,
     quitting: bool,
+    system_termination: bool,
 }
 type SharedWindows = Arc<Mutex<Windows>>;
+#[derive(Debug, PartialEq)]
+enum QuitRequest {
+    Ready,
+    Start,
+    Waiting,
+}
+#[derive(Debug, PartialEq)]
+enum CloseAction {
+    Ignore,
+    Waiting,
+    Window,
+    Quit { safe: bool, system: bool },
+}
+impl Windows {
+    fn ready_to_exit(&self) -> bool {
+        self.guards.values().all(|guard| guard.allow)
+            && !self
+                .requests
+                .values()
+                .any(|request| request["pending"] == true)
+    }
+    fn begin_quit(&mut self, system: bool) -> QuitRequest {
+        if self.ready_to_exit() {
+            return QuitRequest::Ready;
+        }
+        self.system_termination |= system;
+        if self.quitting {
+            return QuitRequest::Waiting;
+        }
+        self.quitting = true;
+        QuitRequest::Start
+    }
+    fn close_response(&mut self, label: &str, nonce: Option<&str>, safe: bool) -> CloseAction {
+        let Some(guard) = self.guards.get_mut(label) else {
+            return CloseAction::Ignore;
+        };
+        if guard.pending.is_none() || nonce != guard.pending.as_deref() {
+            return CloseAction::Ignore;
+        }
+        guard.pending = None;
+        guard.allow = safe;
+        if !self.quitting {
+            return if safe {
+                CloseAction::Window
+            } else {
+                CloseAction::Waiting
+            };
+        }
+        if !safe {
+            self.quitting = false;
+            for guard in self.guards.values_mut() {
+                guard.allow = false;
+                guard.pending = None;
+            }
+            let system = std::mem::take(&mut self.system_termination);
+            return CloseAction::Quit {
+                safe: false,
+                system,
+            };
+        }
+        if self.ready_to_exit() {
+            let system = std::mem::take(&mut self.system_termination);
+            return CloseAction::Quit { safe: true, system };
+        }
+        CloseAction::Waiting
+    }
+}
+fn close_all_windows(app: &AppHandle) {
+    for window in app.webview_windows().values() {
+        let _ = window.close();
+    }
+}
 fn id(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 128
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 fn respond(app: &AppHandle, label: &str, request: &str, result: Value) {
     if let Some(window) = app.get_webview_window(label) {
@@ -35,11 +113,16 @@ fn respond(app: &AppHandle, label: &str, request: &str, result: Value) {
 }
 // Private developer locator: IDs only, no token/body/save policy. Persist before reveal.
 fn record_window(config: &Value, window_id: &str, page: &str) -> Result<(), String> {
-    let directory = PathBuf::from(config["windowsDirectory"].as_str().ok_or("WINDOW_DIRECTORY_REQUIRED")?);
+    let directory = PathBuf::from(
+        config["windowsDirectory"]
+            .as_str()
+            .ok_or("WINDOW_DIRECTORY_REQUIRED")?,
+    );
     let path = directory.join(format!("{window_id}.json"));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
-    #[cfg(unix)] {
+    #[cfg(unix)]
+    {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
@@ -48,46 +131,59 @@ fn record_window(config: &Value, window_id: &str, page: &str) -> Result<(), Stri
         .map_err(|_| "WINDOW_RECORD_JSON")?;
     file.write_all(&bytes).map_err(|_| "WINDOW_RECORD_WRITE")?;
     file.sync_all().map_err(|_| "WINDOW_RECORD_SYNC")?;
-    File::open(directory).and_then(|f| f.sync_all()).map_err(|_| "WINDOW_DIRECTORY_SYNC")?;
+    File::open(directory)
+        .and_then(|f| f.sync_all())
+        .map_err(|_| "WINDOW_DIRECTORY_SYNC")?;
     Ok(())
 }
 fn close_reply(app: &AppHandle, label: &str, message: &Value, windows: &SharedWindows) {
-    let mut state = windows.lock().unwrap();
-    let Some(guard) = state.guards.get_mut(label) else { return; };
-    if guard.pending.is_none() || message["guardNonce"].as_str() != guard.pending.as_deref() {
-        return;
-    }
-    guard.pending = None;
-    let safe = message["safe"] == true;
-    guard.allow = safe;
-    if state.quitting {
-        if !safe {
-            state.quitting = false;
-            for guard in state.guards.values_mut() {
-                guard.allow = false;
-                guard.pending = None;
+    let action = windows.lock().unwrap().close_response(
+        label,
+        message["guardNonce"].as_str(),
+        message["safe"] == true,
+    );
+    match action {
+        CloseAction::Quit { safe, system } => {
+            if !safe {
+                // A refused app quit must thaw peers that already prepared successfully.
+                for window in app.webview_windows().values() {
+                    let _ = window.eval("globalThis.__clutterResume?.();");
+                }
             }
-            drop(state);
-            // A refused app quit must thaw peers that already prepared successfully.
-            for window in app.webview_windows().values() {
-                let _ = window.eval("globalThis.__clutterResume?.();");
+            #[cfg(target_os = "macos")]
+            if system {
+                macos_termination::reply(app, safe);
+                return;
             }
-        } else if state.guards.values().all(|guard| guard.allow) {
-            drop(state);
-            let handle = app.clone();
-            std::thread::spawn(move || handle.exit(0));
+            #[cfg(not(target_os = "macos"))]
+            let _ = system;
+            if safe {
+                let handle = app.clone();
+                std::thread::spawn(move || handle.exit(0));
+            }
         }
-    } else if safe {
-        drop(state);
-        if let Some(window) = app.get_webview_window(label) {
-            std::thread::spawn(move || { let _ = window.close(); });
+        CloseAction::Window => {
+            if let Some(window) = app.get_webview_window(label) {
+                std::thread::spawn(move || {
+                    let _ = window.close();
+                });
+            }
         }
+        CloseAction::Ignore | CloseAction::Waiting => {}
     }
 }
-fn open_child(app: &AppHandle, source: &str, message: &Value, config: &Arc<Value>, windows: &SharedWindows) {
+fn open_child(
+    app: &AppHandle,
+    source: &str,
+    message: &Value,
+    config: &Arc<Value>,
+    windows: &SharedWindows,
+) {
     let page = message["pageId"].as_str().unwrap_or("").to_owned();
     let request = message["requestId"].as_str().unwrap_or("").to_owned();
-    if !id(&page) || !id(&request) { return; }
+    if !id(&page) || !id(&request) {
+        return;
+    }
     let key = (source.to_owned(), request.clone());
     let mut state = windows.lock().unwrap();
     if let Some(prior) = state.requests.get(&key) {
@@ -96,7 +192,11 @@ fn open_child(app: &AppHandle, source: &str, message: &Value, config: &Arc<Value
         respond(app, source, &request, response);
         return;
     }
-    let pending = state.requests.values().filter(|r| r["pending"] == true).count();
+    let pending = state
+        .requests
+        .values()
+        .filter(|r| r["pending"] == true)
+        .count();
     if state.quitting || state.guards.len() + pending >= 64 || state.requests.len() >= 4096 {
         drop(state);
         respond(app, source, &request, json!({"ok":false}));
@@ -105,7 +205,9 @@ fn open_child(app: &AppHandle, source: &str, message: &Value, config: &Arc<Value
     state.next += 1;
     let number = state.next;
     // Reserve before dispatch so repeated request delivery cannot duplicate a window.
-    state.requests.insert(key.clone(), json!({"ok":false,"pending":true}));
+    state
+        .requests
+        .insert(key.clone(), json!({"ok":false,"pending":true}));
     drop(state);
     let app = app.clone();
     let shared = windows.clone();
@@ -113,24 +215,42 @@ fn open_child(app: &AppHandle, source: &str, message: &Value, config: &Arc<Value
     let source = source.to_owned();
     // Tauri window creation stays off synchronous navigation callbacks.
     std::thread::spawn(move || {
-        let root_nonce = child["rootNonce"].as_str()
-            .unwrap_or(child["bootNonce"].as_str().unwrap()).to_owned();
+        let root_nonce = child["rootNonce"]
+            .as_str()
+            .unwrap_or(child["bootNonce"].as_str().unwrap())
+            .to_owned();
         let child_id = format!("window_{root_nonce}_{number}");
         child["windowId"] = json!(child_id);
         child["bootNonce"] = json!(format!("{root_nonce}_{number}"));
         child["initialPageId"] = json!(page);
         child["rootNonce"] = json!(root_nonce);
         let result = record_window(&child, &child_id, child["initialPageId"].as_str().unwrap())
-            .and_then(|_| create_window(&app, format!("window_{number}"), Arc::new(child), shared.clone()));
+            .and_then(|_| {
+                create_window(
+                    &app,
+                    format!("window_{number}"),
+                    Arc::new(child),
+                    shared.clone(),
+                )
+            });
         let response = match result {
             Ok(()) => json!({"ok":true,"value":{"windowId":child_id}}),
             Err(_) => json!({"ok":false}),
         };
-        shared.lock().unwrap().requests.insert(key, response.clone());
+        shared
+            .lock()
+            .unwrap()
+            .requests
+            .insert(key, response.clone());
         respond(&app, &source, &request, response);
     });
 }
-fn create_window(app: &AppHandle, label: String, config: Arc<Value>, windows: SharedWindows) -> Result<(), String> {
+fn create_window(
+    app: &AppHandle,
+    label: String,
+    config: Arc<Value>,
+    windows: SharedWindows,
+) -> Result<(), String> {
     let address = config["url"].as_str().ok_or("HOST_URL")?.to_owned();
     let url: tauri::Url = address.parse().map_err(|_| "HOST_URL")?;
     let window_id = config["windowId"].as_str().ok_or("WINDOW_ID")?.to_owned();
@@ -149,18 +269,29 @@ fn create_window(app: &AppHandle, label: String, config: Arc<Value>, windows: Sh
     let nav_label = label.clone();
     let nav_windows = windows.clone();
     let nav_config = config.clone();
-    windows.lock().unwrap().guards.insert(label.clone(), Guard {
-        allow: false, pending: None, count: 0, first_navigation: true,
-    });
+    windows.lock().unwrap().guards.insert(
+        label.clone(),
+        Guard {
+            allow: false,
+            pending: None,
+            count: 0,
+            first_navigation: true,
+        },
+    );
     let built = WebviewWindowBuilder::new(app, label.clone(), WebviewUrl::External(url))
-        .title("Clutter Structured").inner_size(1100., 780.).visible(false)
-        .incognito(true).initialization_script(script)
+        .title("Clutter Structured")
+        .inner_size(1100., 780.)
+        .visible(false)
+        .incognito(true)
+        .initialization_script(script)
         .on_navigation(move |url| {
             if url.scheme() == "clutter-structured53" && url.host_str() == Some("event") {
                 if let Some((_, body)) = url.query_pairs().find(|(key, _)| key == "m") {
                     if body.len() <= 8192 {
                         if let Ok(message) = serde_json::from_str::<Value>(&body) {
-                            if message["bootNonce"] != boot || message["windowId"] != window_id { return false; }
+                            if message["bootNonce"] != boot || message["windowId"] != window_id {
+                                return false;
+                            }
                             match message["event"].as_str() {
                                 Some("ready" | "error") => {
                                     if let Some(window) = handle.get_webview_window(&nav_label) {
@@ -168,8 +299,16 @@ fn create_window(app: &AppHandle, label: String, config: Arc<Value>, windows: Sh
                                         let _ = window.set_focus();
                                     }
                                 }
-                                Some("open-window") => open_child(&handle, &nav_label, &message, &nav_config, &nav_windows),
-                                Some("close") => close_reply(&handle, &nav_label, &message, &nav_windows),
+                                Some("open-window") => open_child(
+                                    &handle,
+                                    &nav_label,
+                                    &message,
+                                    &nav_config,
+                                    &nav_windows,
+                                ),
+                                Some("close") => {
+                                    close_reply(&handle, &nav_label, &message, &nav_windows)
+                                }
                                 _ => {}
                             }
                         }
@@ -185,7 +324,8 @@ fn create_window(app: &AppHandle, label: String, config: Arc<Value>, windows: Sh
                 }
             }
             false // Raw navigation/reload cannot discard an unprotected editor.
-        }).build();
+        })
+        .build();
     let window = match built {
         Ok(window) => window,
         Err(_) => {
@@ -202,55 +342,199 @@ fn create_window(app: &AppHandle, label: String, config: Arc<Value>, windows: Sh
         }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             let mut state = close_windows.lock().unwrap();
-            let Some(guard) = state.guards.get_mut(&close_label) else { api.prevent_close(); return; };
-            if guard.allow { return; }
+            let Some(guard) = state.guards.get_mut(&close_label) else {
+                api.prevent_close();
+                return;
+            };
+            if guard.allow {
+                return;
+            }
             api.prevent_close();
-            if guard.pending.is_some() { return; }
+            if guard.pending.is_some() {
+                return;
+            }
             guard.count += 1;
             let nonce = guard.count.to_string();
             guard.pending = Some(nonce.clone());
             drop(state);
-            let script = format!("globalThis.__clutterClose?.({});", serde_json::to_string(&nonce).unwrap());
+            let script = format!(
+                "globalThis.__clutterClose?.({});",
+                serde_json::to_string(&nonce).unwrap()
+            );
             if close_window.eval(&script).is_err() {
-                if let Some(guard) = close_windows.lock().unwrap().guards.get_mut(&close_label) { guard.pending = None; }
+                if let Some(guard) = close_windows.lock().unwrap().guards.get_mut(&close_label) {
+                    guard.pending = None;
+                }
             }
         }
     });
     // An opening request may have preceded a quit, but completed after its snapshot.
     if windows.lock().unwrap().quitting {
         let window = window.clone();
-        std::thread::spawn(move || { let _ = window.close(); });
+        std::thread::spawn(move || {
+            let _ = window.close();
+        });
     }
     Ok(())
 }
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let index = args.iter().position(|a| a == "--host-config").expect("HOST_CONFIG_REQUIRED");
+    let index = args
+        .iter()
+        .position(|a| a == "--host-config")
+        .expect("HOST_CONFIG_REQUIRED");
     let path = args.get(index + 1).expect("HOST_CONFIG_REQUIRED");
     assert!(fs::metadata(path).expect("HOST_CONFIG_READ").len() < 1048576);
-    let config: Value = serde_json::from_slice(&fs::read(path).expect("HOST_CONFIG_READ")).expect("HOST_CONFIG_JSON");
-    let url: tauri::Url = config["url"].as_str().expect("HOST_URL").parse().expect("HOST_URL");
+    let config: Value = serde_json::from_slice(&fs::read(path).expect("HOST_CONFIG_READ"))
+        .expect("HOST_CONFIG_JSON");
+    let url: tauri::Url = config["url"]
+        .as_str()
+        .expect("HOST_URL")
+        .parse()
+        .expect("HOST_URL");
     assert_eq!(url.scheme(), "http");
     assert_eq!(url.host_str(), Some("127.0.0.1"));
     assert_eq!(url.path(), "/");
-    assert!(url.query().is_none() && url.fragment().is_none() && url.username().is_empty() && url.password().is_none());
+    assert!(
+        url.query().is_none()
+            && url.fragment().is_none()
+            && url.username().is_empty()
+            && url.password().is_none()
+    );
     let config = Arc::new(config);
     let windows = Arc::new(Mutex::new(Windows::default()));
     let exit_windows = windows.clone();
-    tauri::Builder::default().setup(move |app| {
-        create_window(app.handle(), "main".to_owned(), config.clone(), windows.clone())
+    tauri::Builder::default()
+        .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            macos_termination::install(app.handle(), windows.clone())?;
+            create_window(
+                app.handle(),
+                "main".to_owned(),
+                config.clone(),
+                windows.clone(),
+            )
             .map_err(std::io::Error::other)?;
-        Ok(())
-    }).build(tauri::generate_context!()).expect("STRUCTURED_TAURI_BUILD")
-    .run(move |app, event| {
-        if let tauri::RunEvent::ExitRequested { api, .. } = event {
-            let mut state = exit_windows.lock().unwrap();
-            if state.guards.values().all(|guard| guard.allow) { return; }
-            api.prevent_exit();
-            if state.quitting { return; }
-            state.quitting = true;
-            drop(state);
-            for window in app.webview_windows().values() { let _ = window.close(); }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("STRUCTURED_TAURI_BUILD")
+        .run(move |app, event| {
+            if let tauri::RunEvent::ExitRequested { api, .. } = event {
+                let request = exit_windows.lock().unwrap().begin_quit(false);
+                if request == QuitRequest::Ready {
+                    return;
+                }
+                api.prevent_exit();
+                if request == QuitRequest::Start {
+                    close_all_windows(app);
+                }
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn guarded() -> Windows {
+        let mut windows = Windows::default();
+        for label in ["main", "child"] {
+            windows.guards.insert(
+                label.into(),
+                Guard {
+                    allow: false,
+                    pending: Some("1".into()),
+                    count: 1,
+                    first_navigation: false,
+                },
+            );
         }
-    });
+        windows
+    }
+    #[test]
+    fn system_and_application_quit_join_one_preparation_and_require_every_window() {
+        let mut windows = guarded();
+        assert_eq!(windows.begin_quit(false), QuitRequest::Start);
+        assert_eq!(windows.begin_quit(true), QuitRequest::Waiting);
+        assert_eq!(windows.begin_quit(true), QuitRequest::Waiting);
+        assert_eq!(
+            windows.close_response("main", Some("1"), true),
+            CloseAction::Waiting
+        );
+        assert!(!windows.ready_to_exit());
+        assert_eq!(
+            windows.close_response("child", Some("1"), true),
+            CloseAction::Quit {
+                safe: true,
+                system: true
+            }
+        );
+        assert_eq!(windows.begin_quit(false), QuitRequest::Ready);
+        assert!(!windows.system_termination);
+    }
+    #[test]
+    fn refused_system_quit_invalidates_peer_permissions_and_old_nonces() {
+        let mut windows = guarded();
+        assert_eq!(windows.begin_quit(true), QuitRequest::Start);
+        assert_eq!(
+            windows.close_response("main", Some("1"), true),
+            CloseAction::Waiting
+        );
+        assert_eq!(
+            windows.close_response("child", Some("1"), false),
+            CloseAction::Quit {
+                safe: false,
+                system: true
+            }
+        );
+        assert!(!windows.quitting && !windows.system_termination);
+        assert!(windows
+            .guards
+            .values()
+            .all(|guard| !guard.allow && guard.pending.is_none()));
+        assert_eq!(
+            windows.close_response("main", Some("1"), true),
+            CloseAction::Ignore
+        );
+        assert_eq!(windows.begin_quit(false), QuitRequest::Start);
+        assert!(
+            !windows.system_termination,
+            "a retry must not reply to an already-canceled OS request"
+        );
+    }
+    #[test]
+    fn system_quit_never_treats_an_opening_window_as_already_prepared() {
+        let mut windows = guarded();
+        for guard in windows.guards.values_mut() {
+            guard.allow = true;
+        }
+        windows
+            .requests
+            .insert(("main".into(), "opening".into()), json!({"pending":true}));
+        assert!(!windows.ready_to_exit());
+        assert_eq!(windows.begin_quit(true), QuitRequest::Start);
+        windows.requests.clear();
+        assert_eq!(
+            windows.close_response("child", Some("1"), true),
+            CloseAction::Quit {
+                safe: true,
+                system: true
+            }
+        );
+    }
+    #[test]
+    fn ordinary_close_stays_window_scoped_and_wrong_nonce_cannot_authorize_it() {
+        let mut windows = guarded();
+        assert_eq!(
+            windows.close_response("main", Some("old"), true),
+            CloseAction::Ignore
+        );
+        assert!(!windows.guards["main"].allow);
+        assert_eq!(
+            windows.close_response("main", Some("1"), true),
+            CloseAction::Window
+        );
+        assert!(!windows.guards["child"].allow);
+        assert!(!windows.quitting && !windows.system_termination);
+    }
 }

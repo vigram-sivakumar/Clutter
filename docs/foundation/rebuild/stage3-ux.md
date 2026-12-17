@@ -1,6 +1,9 @@
 # Stage 3 — confirmed editor UX decisions
 
-Recorded 17 November 2026. Status: **UX baseline recorded.3A/63 scoped Mac PASS.64 lists implemented; list Mac check next; remaining3B–3E pending.**
+Recorded 17 November 2026, with later approved corrections below. This file owns
+UX decisions; current implementation/acceptance is in the
+[resume checkpoint](../START-HERE.md) and capability records, not the historical
+documentation checkpoint at the end of this file.
 This document consolidates the user's decisions and corrections from the stage3
 conversation. It records the final agreed behavior, not earlier proposals. Current
 application behavior and editor-library defaults are not substitutes for these rules.
@@ -20,6 +23,7 @@ as permission to contradict this record.
 | Headings | H1 through H6. |
 | Tables | Presets **2×2, 3×3, 4×4**, selectable inside the slash menu before insertion. No interactive grid or separate size dialog. |
 | Direct Image insertion | Open a file picker immediately. Allow **only one file** to be selected. No preliminary upload/URL chooser block. |
+| Image formats and dimensions (user correction 2026-12-16) | Accept any image format and preserve the original file; no width/height restrictions. Increase the previous fixture byte limit. The current implementation chooses 20 MiB per file; that number was not specified by the user. Preview depends on the webview decoder. |
 | Embeds | **Deferred.** Generic PDF/image/URL embeds and playable YouTube embeds are future scope. Do not expose an inactive Embed command in this stage's menu. |
 | Existing contracts | The agreed table interactions, one Space authority, view-local histories, and task single-location/no-subtask rules remain in force except where this document explicitly refines UX. |
 
@@ -232,6 +236,13 @@ Unconverted-task routing in the global Tasks view belongs to that view's later U
 
 ## 10. Existing table contract stays authoritative
 
+User correction 2026-12-16: Delete and Backspace in selected-cell/no-caret mode
+clear contents, keep the grid and retain selection without a caret. Use upstream
+library behavior; stop and ask when missing. The user explicitly retained TB-C11
+after reviewing upstream defaults: triple-click selects all cell content as text.
+That existing handler is an approved exception to library defaults. No custom
+cell-range or clearing implementation is approved by this correction.
+
 Read [table interaction contract](../table-interaction-contract.md) rather than
 re-asking its decisions. Its agreed rules include:
 
@@ -269,8 +280,9 @@ ledger exists to prevent a future agent reviving either kind of superseded propo
 
 ## 12. Open question and continuation
 
-**Next step: implement part3A of the [stage3 plan](stage3-implementation-plan.md).
-No further required pre-code UX questions.** The toolbar action list and preset-only colour policy
+At the original documentation checkpoint, the next step was part3A of the
+[stage3 plan](stage3-implementation-plan.md). Use the resume checkpoint for the
+current next step. **No further required pre-code UX questions.** The toolbar action list and preset-only colour policy
 are answered (F04–F07). The user asked how many questions remain; stop the serial
 minor-detail questionnaire. Do not re-ask confirmed decisions. Use consistent
 editing conventions for ordinary implementation details; bring up only genuine
@@ -287,9 +299,9 @@ title/task save pipeline; stable view/context identity; independent view histori
 safe close/protection across all retained work. Old Markdown/CM6 code is not a
 compatibility constraint. Do not reopen the completed host-selection research.
 
-## 13. Implementation and evidence status
+## 13. Historical documentation checkpoint (58/59)
 
-- **No stage3 application/schema/editor implementation has started.** This is a UX record.
+- At that checkpoint, no stage3 application/schema/editor implementation had started.
 - Delivered57 remains the current application baseline. Its114 passing Linux checks
   are historical implementation checks, not tests of these new UX decisions.
 - User reports56 flicker stopped and57's scoped split-policy/new-window check works.

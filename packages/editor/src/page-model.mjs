@@ -1,3 +1,4 @@
+import { validateTable } from './table-model.mjs';
 import { validateFormat, isPreset } from './formatting-spec.mjs';
 // Canonical page validation and deterministic fragment replacement.
 import { plainTitle } from '../../core/src/page-fields.ts';
@@ -58,11 +59,13 @@ export function validateDocument(value, schema = noteSchema) {
     const allowed =
       index === 0
         ? ['title']
-        : ['paragraph', 'heading', 'separator', 'list_item'];
+        : ['paragraph', 'heading', 'separator', 'list_item', 'task_block', 'image_block', 'table'].filter(
+            (type) => schema.nodes[type]
+          );
     keys(b, b.content === undefined ? 'type,attrs' : 'type,attrs,content');
     if (!allowed.includes(b.type)) throw Error('UNSUPPORTED_CONTENT');
-    if (b.type === 'separator' && b.content !== undefined)
-      throw Error('INVALID_SEPARATOR');
+    if (['separator', 'task_block', 'image_block'].includes(b.type) && b.content !== undefined)
+      throw Error('INVALID_ATOMIC_BLOCK');
     const baseAttrs =
       index === 0
         ? 'blockId'
@@ -70,7 +73,11 @@ export function validateDocument(value, schema = noteSchema) {
           ? 'blockId,indent,parentId,level'
           : b.type === 'list_item'
             ? 'blockId,indent,parentId,listStyle'
-            : 'blockId,indent,parentId';
+            : b.type === 'task_block'
+              ? 'blockId,indent,parentId,taskId'
+              : b.type === 'image_block'
+                ? 'blockId,indent,parentId,attachmentId,hash,name'
+                : 'blockId,indent,parentId';
     keys(
       b.attrs,
       baseAttrs +
@@ -94,6 +101,13 @@ export function validateDocument(value, schema = noteSchema) {
       !['ordered', 'unordered'].includes(b.attrs.listStyle)
     )
       throw Error('INVALID_LIST_STYLE');
+    if (b.type === 'task_block' && !id(b.attrs.taskId))
+      throw Error('INVALID_TASK_ID');
+    if (b.type === 'image_block' && (
+      !id(b.attrs.attachmentId) || typeof b.attrs.hash !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(b.attrs.hash) || typeof b.attrs.name !== 'string' ||
+      !b.attrs.name || b.attrs.name.length > 256 || /[\r\n]/.test(b.attrs.name)
+    )) throw Error('INVALID_IMAGE_REFERENCE');
     if (!id(b.attrs.blockId) || seen.has(b.attrs.blockId))
       throw Error('DUPLICATE_OR_INVALID_BLOCK_ID');
     if (index > 0) {
@@ -109,49 +123,8 @@ export function validateDocument(value, schema = noteSchema) {
     seen.set(b.attrs.blockId, index === 0 ? Infinity : b.attrs.indent);
     if (b.content !== undefined && !Array.isArray(b.content))
       throw Error('INVALID_INLINE');
-    for (const n of b.content ?? []) {
-      if (n.type === 'text') {
-        keys(n, n.marks === undefined ? 'type,text' : 'type,text,marks');
-        if (typeof n.text !== 'string' || !n.text || /[\r\n]/.test(n.text))
-          throw Error('INVALID_TEXT');
-        if (n.marks !== undefined && !Array.isArray(n.marks))
-          throw Error('INVALID_MARKS');
-        const markTypes = new Set();
-        for (const m of n.marks ?? []) {
-          keys(m, m.attrs === undefined ? 'type' : 'type,attrs');
-          if (markTypes.has(m.type)) throw Error('DUPLICATE_MARK');
-          markTypes.add(m.type);
-          validateFormat(
-            m.type,
-            m.attrs === undefined ? {} : m.attrs,
-            index === 0
-          );
-        }
-      } else if (n.type === 'hard_break' && index > 0) {
-        keys(n, 'type');
-      } else if (n.type === 'note_reference') {
-        keys(n, 'type,attrs');
-        keys(n.attrs, 'pageId,label');
-        if (
-          !id(n.attrs.pageId) ||
-          typeof n.attrs.label !== 'string' ||
-          n.attrs.label.length > 10000 ||
-          /[\r\n]/.test(n.attrs.label)
-        )
-          throw Error('INVALID_REFERENCE');
-      } else if (n.type === 'date') {
-        keys(n, 'type,attrs');
-        keys(n.attrs, 'value');
-        const v = n.attrs.value;
-        if (
-          typeof v !== 'string' ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(v) ||
-          !Number.isFinite(Date.parse(v)) ||
-          new Date(v).toISOString().slice(0, 10) !== v
-        )
-          throw Error('INVALID_DATE');
-      } else throw Error('UNSUPPORTED_CONTENT');
-    }
+    if (b.type === 'table') validateTable(b, seen, validateInline);
+    else validateInline(b.content ?? [], index === 0);
   }
   const doc = parse(schema, value);
   if (doc.nodeSize > 200000 || plainTitle(value).length > 10000)
@@ -178,3 +151,49 @@ export function setProperties(record, values) {
 }
 
 export const validateProperties = properties;
+
+function validateInline(content, isTitle) {
+    for (const n of content) {
+      if (n.type === 'text') {
+        keys(n, n.marks === undefined ? 'type,text' : 'type,text,marks');
+        if (typeof n.text !== 'string' || !n.text || /[\r\n]/.test(n.text))
+          throw Error('INVALID_TEXT');
+        if (n.marks !== undefined && !Array.isArray(n.marks))
+          throw Error('INVALID_MARKS');
+        const markTypes = new Set();
+        for (const m of n.marks ?? []) {
+          keys(m, m.attrs === undefined ? 'type' : 'type,attrs');
+          if (markTypes.has(m.type)) throw Error('DUPLICATE_MARK');
+          markTypes.add(m.type);
+          validateFormat(
+            m.type,
+            m.attrs === undefined ? {} : m.attrs,
+            isTitle
+          );
+        }
+      } else if (n.type === 'hard_break' && !isTitle) {
+        keys(n, 'type');
+      } else if (n.type === 'note_reference') {
+        keys(n, 'type,attrs');
+        keys(n.attrs, 'pageId,label');
+        if (
+          !id(n.attrs.pageId) ||
+          typeof n.attrs.label !== 'string' ||
+          n.attrs.label.length > 10000 ||
+          /[\r\n]/.test(n.attrs.label)
+        )
+          throw Error('INVALID_REFERENCE');
+      } else if (n.type === 'date') {
+        keys(n, 'type,attrs');
+        keys(n.attrs, 'value');
+        const v = n.attrs.value;
+        if (
+          typeof v !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(v) ||
+          !Number.isFinite(Date.parse(v)) ||
+          new Date(v).toISOString().slice(0, 10) !== v
+        )
+          throw Error('INVALID_DATE');
+      } else throw Error('UNSUPPORTED_CONTENT');
+    }
+}

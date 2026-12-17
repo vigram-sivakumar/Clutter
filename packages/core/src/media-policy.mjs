@@ -1,4 +1,4 @@
-import { MAX_ASSET_BYTES as MAX_BYTES } from './contracts.ts';
+import { MAX_ASSET_BYTES as MAX_BYTES, isImageMime } from './contracts.ts';
 export const id = (s) =>
   typeof s === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(s);
 export const exact = (o, keys) => {
@@ -27,7 +27,7 @@ export function validateAssociations(s) {
       !Number.isSafeInteger(meta.bytes) ||
       meta.bytes < 1 ||
       meta.bytes > MAX_BYTES ||
-      !['image/png', 'application/pdf'].includes(meta.mime)
+      !(isImageMime(meta.mime) || meta.mime === 'application/pdf')
     )
       throw Error('INVALID_ASSET_METADATA');
   }
@@ -41,10 +41,12 @@ export function validateAssociations(s) {
       typeof link.name !== 'string' ||
       !link.name ||
       link.name.length > 256 ||
-      !['body', 'cover'].includes(link.role) ||
+      !['body', 'cover', 'image'].includes(link.role) ||
       !Object.hasOwn(s.assets, link.hash)
     )
       throw Error('INVALID_ASSET_LINK');
+    if (link.role === 'image' && !isImageMime(s.assets[link.hash].mime))
+      throw Error('INVALID_IMAGE_ASSET');
     if (link.role === 'cover') {
       if (covers.has(link.pageId) || s.assets[link.hash].mime !== 'image/png')
         throw Error('INVALID_COVER');

@@ -69,8 +69,8 @@ addEventListener('keydown', (e) => {
   }
 });
 globalThis.clutterWindow = {
-  resume: () => {
-    model.refuseClose();
+  resume: async () => {
+    if (!(await model.resumeAfterRefusedClose())) return;
     clearInterval(poll);
     poll = setInterval(sync, 1000);
   },
