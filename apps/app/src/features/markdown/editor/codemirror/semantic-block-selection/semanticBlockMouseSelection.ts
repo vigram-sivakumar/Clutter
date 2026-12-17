@@ -9,7 +9,7 @@ import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLo
 import { semanticHitTargets } from './semanticBlockGeometry';
 import { isReplacementBlockKind } from '../block-ownership/sourceBlockPartition';
 import { concealedMediaSource, MEDIA_BLOCK_RANGE_SELECTOR, ownsBlockRangeElement } from '../blockRangeSelection';
-import { tableAtCaret } from '../table/integration/tableRootSelectionSnap';
+import { tableAtCaret } from '../table/integration/tableRootSelectionQueries';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
 import { focusEditorIfNeeded } from '../editorFocus';

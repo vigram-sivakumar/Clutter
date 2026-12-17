@@ -13,7 +13,7 @@ import { isSemanticHistoryReplay } from '../../semantic-block-selection/semantic
 import { intersectsSemanticFold } from '../../semantic-block-selection/semanticBlockRanges';
 import { isPassiveSelectionTransaction } from '../../selectionTransactionOrdering';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../integration/tableDeletionSelection';
-import { snapStructuralSeparatorPosition, tableAtCaret } from '../integration/tableRootSelectionSnap';
+import { snapStructuralSeparatorPosition, tableAtCaret } from '../integration/tableRootSelectionQueries';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../../block-ownership/sourceBlockPartition';
 import type { PasteAssets } from '../../paste/assetPaste';
 import { drawSelection, EditorView, keymap, tooltips, ViewPlugin } from '@codemirror/view';

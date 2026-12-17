@@ -6,7 +6,7 @@ import { findVerticalScrollOwner, scrollViewportBounds, selectedCellRevealDelta 
 import { semanticPaintSurfaces, semanticSurfaceBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { revealedMediaSourceAtSelection, setImageUiState } from '../image/imageUiState';
-import { tableAtCaret } from '../table/integration/tableRootSelectionSnap';
+import { tableAtCaret } from '../table/integration/tableRootSelectionQueries';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../block-ownership/sourceBlockPartition';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, intersectsSemanticFold, planSemanticNavigation } from './semanticBlockRanges';

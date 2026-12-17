@@ -18,7 +18,7 @@ import { externalSync } from '../externalMarkdownSync';
 import { selectionAfterIndentation } from '../indent/markdownIndentAdmission';
 import { sourceBlockScopes, sourceBoundaryRoles } from '../block-ownership/sourceBlockPartition';
 import { provesNestedLogicalSequence } from '../block-ownership/logicalBlockSequence';
-import { orderedListStructuralNormalization, planSequenceOrderedListNormalization } from '../list/orderedListStructuralNormalization';
+import { orderedListStructuralNormalization, planStructuralOrderedListNormalization } from '../list/orderedListStructuralNormalization';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../block-ownership/terminalEditableLine';
 
 function parsed(doc: string) {
@@ -558,7 +558,7 @@ describe('shared selected sequence planning for actual hierarchy', () => {
       .toEqual(['- A', '- E']);
   });
 
-  it('includes both surviving neighbours for the existing sequential list numbering owner', () => {
+  it('canonically numbers both surviving neighbours through the shared list numbering owner', () => {
     const state = parsed('- Parent\n\n    5. Apple\n    6. Orange\n    7. Banana\n- Outside');
     const selected = selectChild(state, 4);
     const result = planSelectedBlockSequence(state, 'duplicate', selected)!;
@@ -566,10 +566,10 @@ describe('shared selected sequence planning for actual hierarchy', () => {
     expect(result.region).toHaveLength(3);
     const changes = state.changes(result.plan.change!);
     const provisional = parsed(changes.apply(state.doc).toString());
-    const digits = planSequenceOrderedListNormalization(state, changes, provisional, result.region!, result.plan.placements);
+    const digits = planStructuralOrderedListNormalization(state, changes, provisional);
     expect(digits).not.toBeNull();
     const next = parsed(provisional.changes(digits!).apply(provisional.doc).toString());
-    expect(next.doc.toString()).toBe('- Parent\n\n    5. Apple\n    6. Orange\n    7. Orange\n    8. Banana\n- Outside');
+    expect(next.doc.toString()).toBe('- Parent\n\n    1. Apple\n    2. Orange\n    3. Orange\n    4. Banana\n- Outside');
     expect(provesNestedLogicalSequence(state, next, result.region!, result.plan, 'numbered')).toBe(true);
   });
 
@@ -632,7 +632,7 @@ describe('selected hierarchy edit and existing numbering transaction', () => {
     expect(plan).not.toBeNull();
     const tr = state.update({ changes: plan.changes, selection: plan.selection,
       annotations: [isolateHistory.of('full'), ...plan.annotations], userEvent: 'input.semanticBlock.duplicate' });
-    expect(tr.newDoc.toString()).toBe('- Parent\n\n    8. First\n    9. First\n    10. Last\n- Outside');
+    expect(tr.newDoc.toString()).toBe('- Parent\n\n    1. First\n    2. First\n    3. Last\n- Outside');
     expect(tr.newDoc.eq(plan.changes.apply(state.doc))).toBe(true);
     expect(tr.newSelection.main.from).toBe(plan.copies[0]!.from);
     expect(tr.newSelection.main.to).toBe(plan.copies[0]!.to);

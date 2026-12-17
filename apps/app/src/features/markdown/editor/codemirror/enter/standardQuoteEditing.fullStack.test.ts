@@ -1593,7 +1593,13 @@ describe('indentation source integrity through the real editor', () => {
     const proposed = createMarkdownProofState(old, changes)!;
     expect(resolveLineIndentContext(old, old.doc.line(4)).kind).toBe('list');
     expect(resolveLineIndentContext(proposed, proposed.doc.line(4)).kind).toBe('list');
-    const numbers = proposed.changes(planStructuralOrderedListNormalization(old, changes));
+    expect(planStructuralOrderedListNormalization(old, changes)).toBeNull();
+    // Counterexample only: the shared planner must refuse these unsafe
+    // digit replacements rather than publish a damaged nested marker.
+    const numbers = proposed.changes([2, 3].map((n, index) => ({
+      from: proposed.doc.line(n).from, to: proposed.doc.line(n).from + 3,
+      insert: String(index + 2),
+    })));
     const numbered = createMarkdownProofState(old, changes.compose(numbers))!;
     expect(numbered.doc.line(3).text).toBe('3. NestedOwner');
     expect(resolveLineIndentContext(numbered, numbered.doc.line(4)).kind).not.toBe('list');

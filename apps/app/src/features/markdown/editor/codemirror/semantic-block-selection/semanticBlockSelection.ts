@@ -28,7 +28,7 @@ import { reconcileSemanticSelection, semanticReconciliationFocus, selectionAfter
 import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, selectionForBlocks, atomicBlockOwnsSource, foldsTouching, selectionTouchesFold, intersectsSemanticFold, type SemanticBlockRange } from './semanticBlockRanges';
 import { concealedMediaSources } from '../blockRangeSelection';
-import { tableAtCaret } from '../table/integration/tableRootSelectionSnap';
+import { tableAtCaret } from '../table/integration/tableRootSelectionQueries';
 import { newMarkdownTableSource } from '../table/engine/tableSelectionHistory';
 import { tableSelectionTransition } from '../table/engine/tableSelectionIntent';
 import { tableCellEditor } from '../table/engine/tableCellEditor';

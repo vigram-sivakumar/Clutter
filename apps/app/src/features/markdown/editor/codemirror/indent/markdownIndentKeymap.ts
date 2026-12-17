@@ -19,7 +19,7 @@ import { inSemanticBlockMode, setSemanticBlockMode } from '../semantic-block-sel
 import { intersectsSemanticFold, selectedSemanticBlocks } from '../semantic-block-selection/semanticBlockRanges';
 import { blockDefinition, isStructuralSeparatorAt, sourceBoundaryRoles, sourceScopeAt, type SourceBlockScope } from '../block-ownership/sourceBlockPartition';
 import { admittedIndentationStructuralRepair, planIndentationStructuralRepair } from '../block-ownership/structuralNormalization';
-import { snapRootSelection } from '../table/integration/tableRootSelectionSnap';
+import { snapRootSelection } from '../table/integration/tableRootSelectionQueries';
 import { planRootCaretRepair } from '../semantic-block-selection/rootCaretAdmission';
 import { classifyMarkerNode, hasTaskChild, listItemAtMarker, listItemMarker, separatorRangeAfter } from '../block-ownership/listMarkerSource';
 import { admitsTarget, admitsIndentationRevision, allowsDirectIndentation, allowsIndentationDestination, indentationTarget, mappedIndentLine, preservesIndentedSubtrees, selectionAfterIndentation,

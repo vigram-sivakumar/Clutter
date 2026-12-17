@@ -1,7 +1,7 @@
 import { createEditorWidgetButton } from '../../editorFocus';
 import { markBlockRange } from '../../blockRangeSelection';
 import { selectAtomicBlock } from '../../semantic-block-selection/semanticBlockMode';
-import { tableAtCaret } from '../integration/tableRootSelectionSnap';
+import { tableAtCaret } from '../integration/tableRootSelectionQueries';
 import '../integration/tableWidget.css';
 import plusIcon from '@shared/icon/svg/plus.svg?raw';
 import { tableCellEditor, tableEngineIntegration } from './tableCellEditor';

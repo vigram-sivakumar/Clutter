@@ -5,7 +5,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { enclosingFold } from '../fold/foldSemantics';
 import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/integration/tableDeletionSelection';
-import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/integration/tableRootSelectionSnap';
+import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/integration/tableRootSelectionQueries';
 import { isStructuralSeparatorAt } from '../block-ownership/sourceBlockPartition';
 import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, semanticBlockMode } from './semanticBlockMode';
 
