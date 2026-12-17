@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { syntaxTree } from '@codemirror/language';
 import { redo, undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
+import { StateEffect } from '@codemirror/state';
+import { orderedListStructuralNormalization } from '../list/orderedListStructuralNormalization';
 
 import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -238,7 +240,12 @@ describe('[] + Space leaves everything else alone', () => {
 describe('the other markers are unchanged', () => {
   it('a bare ordered marker + Space is still numbered', () => {
     const view = mount('1. a\n2. b\n9.|');
-    space(view);
+    view.dispatch({ effects: StateEffect.appendConfig.of(orderedListStructuralNormalization()) });
+    // Numeric markers use ordinary browser input and the root owner,
+    // not a competing Space command in the task-marker keymap.
+    const event = space(view);
+    expect(event.defaultPrevented).toBe(false);
+    type(view, ' ');
     expect(doc(view)).toBe('1. a\n2. b\n3. ');
   });
 

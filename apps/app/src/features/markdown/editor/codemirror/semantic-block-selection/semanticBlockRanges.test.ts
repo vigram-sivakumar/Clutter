@@ -449,9 +449,9 @@ describe('derived source scopes and native range admission', () => {
     const prose = sourceScopeAt(state, state.doc.line(4).from)!;
     expect(prose.range.kind).toBe('Paragraph');
     expect(prose.parent?.range).toBe(units[0]);
-    // List exit is reserved; the other intentional blank is a member.
+    // Both list/prose blanks are editable members under the retired list-exit policy.
     expect(completeSourceMembers(state, units, b.range.from, c.range.to)?.map(unit => unit.kind))
-      .toEqual(['ListItem', 'Paragraph', 'BlankLine', 'ListItem']);
+      .toEqual(['ListItem', 'BlankLine', 'Paragraph', 'BlankLine', 'ListItem']);
   });
 
   it('does not admit reserved root separators or promote a lazy suffix into a child', () => {

@@ -572,16 +572,21 @@ describe('listLineDecoration', () => {
       expect(consumedPx(rows[1]!)).toBeGreaterThan(consumedPx(lines(mountView('- one\n  two'))[1]!)!);
     });
 
-    it('the empty continuation line right after Shift+Enter is decorated the same way while the caret is on it, so the caret does not jump when typing starts', () => {
-      const view = mountView('- one\\\n  ');
+    it('does not invent list ownership for an empty imported hard-break continuation', () => {
+      const doc = '- one\\\n  ';
+      const view = mountView(doc);
       view.dispatch({ selection: { anchor: view.state.doc.length } });
-      const typed = consumedPx(lines(mountView('- one\\\n  x'))[1]!);
-
-      expect(hasListLine(lines(view)[1]!)).toBe(true);
-      expect(consumedPx(lines(view)[1]!)).toBe(typed);
-
+      const typed = consumedPx(lines(mountView(doc + 'x'))[1]!);
+      expect(typed).toBeGreaterThan(0);
+      expect(hasListLine(lines(view)[1]!)).toBe(false);
+      expect(consumedPx(lines(view)[1]!)).toBeNull();
+      expect(view.state.doc.toString()).toBe(doc);
       view.dispatch({ selection: { anchor: 0 } });
       expect(hasListLine(lines(view)[1]!)).toBe(false);
+      view.dispatch({ changes: { from: view.state.doc.length, insert: 'x' } });
+      expect(hasListLine(lines(view)[1]!)).toBe(true);
+      expect(consumedPx(lines(view)[1]!)).toBe(typed);
+      view.destroy();
     });
 
     it('a continuation consumes its whole leading whitespace, so its first row starts at the content column (consumed equals the indent tokens drawn)', () => {

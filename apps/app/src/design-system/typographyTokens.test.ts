@@ -587,8 +587,18 @@ describe('stable editor header and inline badge geometry', () => {
     expect(reveal?.selectors).toContain('> .cm-invalid-embed__row > .cm-embed-controls');
     const pdf = [...cssRules('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css')].find(({ selectors }) =>
       selectors.trim().endsWith('.cm-embed-controls.cm-pdf-controls'));
-    expect(pdf?.declarations).toContain('flex: 0 0 0;');
-    expect(pdf?.declarations).toContain('padding-inline: 0;');
+    // PDF uses stable overlapping grid tracks; its resting action anchor
+    // retains the same intrinsic track instead of collapsing a flex item.
+    const pdfRules = [...cssRules('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css')];
+    const header = pdfRules.find(({ selectors }) => selectors.trim() === '.cm-pdf-embed-controls');
+    expect(header?.declarations).toContain('display: grid;');
+    expect(header?.declarations).toContain('grid-template-columns: minmax(0, 1fr) auto;');
+    expect(pdf?.declarations).toContain('grid-area: 1 / 2;');
+    expect(pdf?.declarations).toContain('justify-self: end;');
+    const pdfReveal = pdfRules.find(({ selectors }) => selectors.includes(":is(") && selectors.trim().endsWith('.cm-embed-controls.cm-pdf-controls'));
+    expect(pdfReveal?.declarations).toContain('opacity: 1;');
+    expect(pdfReveal?.declarations).toContain('pointer-events: auto;');
+    expect(pdfReveal?.declarations).not.toMatch(/(?:^|;)\s*(?:grid[\w-]*|flex[\w-]*|display|width|height|padding[\w-]*|margin[\w-]*):/);
     expect(pdf?.declarations).toContain('opacity: 0;');
     expect(pdf?.declarations).toContain('pointer-events: none;');
   });

@@ -790,7 +790,7 @@ describe('contextual list exits', () => {
   it('preserves the screenshot-shaped ambiguous prefix without inferring a new list exit', () => {
     const source = '- Smaller\n- Larger\n    Keep A\nOutside\n    Keep B\n    Keep C';
     const old = parsed(source);
-    expect(semanticBlocks(old)?.map(unit => unit.kind)).toEqual(['ListItem', 'ListItem']);
+    expect(semanticBlocks(old)?.map(unit => unit.kind)).toEqual(['ListItem', 'ListItem', 'Paragraph', 'Paragraph', 'Paragraph']);
     expect(planStructuralNormalization(old, null).empty).toBe(true);
     const edits = old.changes({ from: source.length, insert: '!' });
     const next = old.update({ changes: edits, filter: false }).state;

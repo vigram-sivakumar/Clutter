@@ -52,11 +52,11 @@ function selectedNativeNewline(tr: Transaction): boolean {
   return count === 1 && matches;
 }
 
-/** A recorded text landing can also be in editable literal code.
- * Keep deletion-specific admission for other structural commands;
- * allow an actual CodeText position, never concealed delimiters. */
+/** An explicit recorded source edit can retain its engaged divider
+ * position as well as editable literal code. Ordinary deletion still
+ * uses the stricter landing policy. Never admit concealed delimiters. */
 function safeRecordedRootCaret(state: EditorState, position: number): boolean {
-  if (isSafeDeletionCaret(state, position)) return true;
+  if (isSafeDeletionCaret(state, position, true)) return true;
   if (!safeTextPosition(state, position) || state.readOnly) return false;
   const tree = ensureSyntaxTree(state, state.doc.length, 100);
   if (!tree) return false;

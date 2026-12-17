@@ -1419,8 +1419,14 @@ function planRootStructuralTypeTransition(old: EditorState, changes: ChangeSet, 
   // previously reserved member when the new pair requires none.
   // This is the same structural gap reconciliation, not a second
   // indentation command or a new source ownership rule.
-  if (indentationChanged && touched.size === 1) {
-    const unit = [...touched][0]!;
+  // Parent digit normalization can accompany the prefix move. Resolve
+  // its one addressed quote from indentation changes, not every touched
+  // root; the complete source/gap readback below still proves the repair.
+  const indented = new Set(edits.flatMap((edit, index) =>
+    /^[ \t]*/.exec(old.doc.lineAt(edit.from).text)![0] !== /^[ \t]*/.exec(changedLines[index]!.text)![0]
+      ? [previous.raw[blockIndexAt(previous.raw, edit.from)]!] : []));
+  if (indentationChanged && indented.size === 1) {
+    const unit = [...indented][0]!;
     if (unit.kind === 'Blockquote') {
       const index = previous.raw.indexOf(unit);
       const left = previous.raw[blankRunStart(previous.raw, index) - 1];

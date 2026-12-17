@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { Annotation, ChangeSet, EditorState, type Extension, type Transaction } from '@codemirror/state';
 import type { SyntaxNode, Tree } from '@lezer/common';
+import { admitsIndentationRevision, indentationTarget, leadingWhitespaceReductions } from '../indent/markdownIndentAdmission';
 import { externalSync } from '../externalMarkdownSync';
 import { createMarkdownProofState } from '../markdownLanguage';
 import { sourceBlockScopes } from '../block-ownership/sourceBlockPartition';
@@ -65,7 +66,10 @@ function preservesNumberingStructure(before: EditorState, after: EditorState, di
     const expected = nodes[index++];
     if (!expected || expected.name !== ref.name || expected.to !== ref.to) { valid = false; return false; }
     if (expected.from === ref.from) return;
-    if (!['OrderedList', 'BulletList'].includes(ref.name) ||
+    // A list item's grammar range can begin in its parent's padding too.
+    // Marker and content nodes must still match exactly below, and the
+    // canonical scope/parent proof after this traversal remains binding.
+    if (!['OrderedList', 'BulletList', 'ListItem'].includes(ref.name) ||
         after.doc.lineAt(expected.from).number !== after.doc.lineAt(ref.from).number ||
         /[^ \t]/.test(after.sliceDoc(Math.min(expected.from, ref.from), Math.max(expected.from, ref.from)))) {
       valid = false;
@@ -131,7 +135,26 @@ export function planStructuralOrderedListNormalization(state: EditorState, chang
   edits.sort((a, b) => a.from - b.from);
   const digits = provisional.changes(edits);
   const final = createMarkdownProofState(state, changes.compose(digits));
-  return final && preservesNumberingStructure(provisional, final, digits, edits) ? edits : null;
+  if (!final) return null;
+  if (preservesNumberingStructure(provisional, final, digits, edits)) return edits;
+  // A pure prefix reduction can temporarily turn untouched marker-like
+  // prose into a list before canonical digit widths are known. Prove
+  // the composed source against the original revision using the same
+  // admission as indentation; never demand that intermediate grammar
+  // damage survive. Genuine markers, protected owners and every
+  // untouched physical byte must still survive the final proof.
+  const reductions = leadingWhitespaceReductions(state, changes, provisional.doc);
+  if (!reductions) return null;
+  const targets = reductions.map(n => {
+    const line = state.doc.line(n);
+    return indentationTarget(state, { from: line.from,
+      to: line.from + /^[ \t]*/.exec(line.text)![0].length,
+      insert: /^[ \t]*/.exec(provisional.doc.line(n).text)![0] });
+  });
+  const composed = changes.compose(digits);
+  return admitsIndentationRevision(state, final, composed, {
+    planned: composed, targets, direction: -1, subtrees: [], exits: [], lineLocalLists: true,
+  }) ? edits : null;
 }
 
 /** The explicit source planners and the final transaction filter use

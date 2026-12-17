@@ -139,10 +139,10 @@ describe('shared Tab acceptance', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves normal Tab and Shift-Tab when no popup is active', () => {
+  it('preserves standalone prose when Tab has no eligible destination and no popup is active', () => {
     const view = mount('ordinary');
     press(view, 'Tab');
-    expect(view.state.doc.toString()).toBe('    ordinary');
+    expect(view.state.doc.toString()).toBe('ordinary');
     press(view, 'Tab', true);
     expect(view.state.doc.toString()).toBe('ordinary');
   });

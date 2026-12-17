@@ -422,13 +422,13 @@ describe('Global embed placement through the real paste entrypoint', () => {
 
 describe('B. clipboard format combinations — which representation wins', () => {
   it('[intentional] text only: the external-paste compaction runs (blank lines between blocks are dropped)', async () => {
-    expect((await paste(PLAIN, { text: 'one\n\ntwo\n\n- a\n\n- b' })).doc).toBe('Startone\ntwo\n- a\n- b\n\nEnd');
+    expect((await paste(PLAIN, { text: 'one\n\ntwo\n\n- a\n\n- b' })).doc).toBe('Start\none\ntwo\n- a\n- b\n\nEnd');
   });
 
   it('[behaviour] HTML with structure and plain text: the HTML wins and the text is not used', async () => {
     const o = await paste(PLAIN, { html: RICH, text: 'PLAINFALLBACK' });
 
-    expect(o.doc).toBe('Starthello **bold**\n- a\n\nEnd');
+    expect(o.doc).toBe('Start\nhello **bold**\n- a\n\nEnd');
     expect(o.doc).not.toContain('PLAINFALLBACK');
   });
 
@@ -548,7 +548,7 @@ describe('C. the root editor versus the active nested cell editor', () => {
 
   it('[intentional] cell text preserves physical line breaks while the root compacts external Markdown', async () => {
     expect(cellRow((await paste(CELL, { text: 'one\n\ntwo\n\n- a\n\n- b' }, 'cell')).doc)).toBe('| one<br><br>two<br><br>- a<br><br>- b | b1 |');
-    expect((await paste(PLAIN, { text: 'one\n\ntwo\n\n- a\n\n- b' })).doc).toBe('Startone\ntwo\n- a\n- b\n\nEnd');
+    expect((await paste(PLAIN, { text: 'one\n\ntwo\n\n- a\n\n- b' })).doc).toBe('Start\none\ntwo\n- a\n- b\n\nEnd');
   });
 
   it('[intentional] compatible inline rich HTML wins over plain-text fallback in both an active cell and prose', async () => {
@@ -1653,8 +1653,8 @@ describe('L. rich HTML keeps its blocks apart and lands in a block of its own', 
     const html = '<h1>H</h1><ul><li>a</li></ul>';
     const doc = 'Start middle end';
 
-    expect((await paste({ markdown: doc, caret: 0 }, { html, text: 'H a' })).doc).toBe('# H\n- a\n\nStart middle end');
-    expect((await paste({ markdown: doc, caret: 6 }, { html, text: 'H a' })).doc).toBe('Start \n# H\n- a\n\nmiddle end');
+    expect((await paste({ markdown: doc, caret: 0 }, { html, text: 'H a' })).doc).toBe('# H\n- a\nStart middle end');
+    expect((await paste({ markdown: doc, caret: 6 }, { html, text: 'H a' })).doc).toBe('Start \n# H\n- a\nmiddle end');
     expect((await paste({ markdown: doc, caret: 16 }, { html, text: 'H a' })).doc).toBe('Start middle end\n# H\n- a');
     for (const caret of [0, 6, 16]) {
       const names = nodeNames((await paste({ markdown: doc, caret }, { html, text: 'H a' })).doc);
@@ -1666,7 +1666,7 @@ describe('L. rich HTML keeps its blocks apart and lands in a block of its own', 
   it('[intentional] a line below is not pulled into the pasted block', async () => {
     const o = await paste({ markdown: 'one\ntwo', caret: 3 }, { html: '<ul><li>a</li><li>b</li></ul>', text: 'a b' });
 
-    expect(o.doc).toBe('one\n- a\n- b\n\ntwo');
+    expect(o.doc).toBe('one\n- a\n- b\ntwo');
   });
 
   it('[behaviour] several headings and paragraphs: adjacent paragraphs are compacted into one paragraph (a line break), like any pasted text', async () => {
@@ -1823,7 +1823,7 @@ describe('O. code blocks keep pasted text exactly', () => {
   it('[intentional] outside a code block plain text is still compacted exactly as before', async () => {
     expect((await paste({ markdown: '', caret: 0 }, { text: 'a\n\nb' })).doc).toBe('a\nb');
     expect((await paste({ markdown: '', caret: 0 }, { text: 'a\n\n\n\nb' })).doc).toBe('a\n\nb');
-    expect((await paste({ markdown: 'Start\n\nEnd', caret: 5 }, { text: '\n- x\n\n- y' })).doc).toBe('Start\n- x\n- y\n\nEnd');
+    expect((await paste({ markdown: 'Start\n\nEnd', caret: 5 }, { text: '\n- x\n\n- y' })).doc).toBe('Start\n\n- x\n- y\n\nEnd');
   });
 
   it('[intentional] text pasted after a code block is not treated as code', async () => {

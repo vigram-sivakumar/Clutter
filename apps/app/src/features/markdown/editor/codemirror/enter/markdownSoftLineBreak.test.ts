@@ -69,7 +69,7 @@ describe('Shift+Enter uses ordinary Enter, never inserts a hard-break marker', (
     ['existing literal backslash', 'Hello\\|', 'Hello\\\n|'],
     ['existing committed hard break', 'One\\\ntwo|', 'One\\\ntwo\n|'],
     ['bullet', '- item|', '- item\n- |'],
-    ['ordered', '10. item|', '10. item\n11. |'],
+    ['ordered', '10. item|', '1. item\n2. |'],
     ['nested', '- a\n  - b|', '- a\n  - b\n  - |'],
     ['task', '- [x] item|', '- [x] item\n- [ ] |'],
     ['standard quote', '> quote|', '> quote\n> |'],

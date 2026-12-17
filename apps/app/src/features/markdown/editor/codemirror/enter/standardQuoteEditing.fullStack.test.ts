@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo, undoDepth } from '@codemirror/commands';
+import { cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo, undoDepth, isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { scanTaskLineWithDueDateRange } from '@core/vault/ingest/grammar/taskLineScanner';
 import { EditorSelection } from '@codemirror/state';
@@ -685,6 +685,8 @@ describe('editable quote separation through the real root keymap', () => {
       command(view);
       expect(show(view)).toBe(compact);
       expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+      // Model two separate gestures; native consecutive deletes otherwise group.
+      view.dispatch({ annotations: isolateHistory.of('after') });
     }
     command(view);
     expect(show(view)).toBe(after);
@@ -704,8 +706,8 @@ describe('editable quote separation through the real root keymap', () => {
   it.each([
     ['1. First|\n2. Second\n3. Third\n4. Fourth', '1. First|Second\n2. Third\n3. Fourth', del],
     ['1. First\n|2. Second\n3. Third\n4. Fourth', '1. First|Second\n2. Third\n3. Fourth', backspace],
-    ['8. First|\n9. Second\n10. Third\n11. Fourth', '8. First|Second\n9. Third\n10. Fourth', del],
-    ['1. First|\n4. Second\n9. Third', '1. First|Second\n9. Third', del],
+    ['8. First|\n9. Second\n10. Third\n11. Fourth', '1. First|Second\n2. Third\n3. Fourth', del],
+    ['1. First|\n4. Second\n9. Third', '1. First|Second\n2. Third', del],
     ['# First|\n1. Second\n2. Third', '# First|Second\n1. Third', del],
     ['- Parent\n    1. First|\n    2. Second\n    3. Third', '- Parent\n    1. First|Second\n    2. Third', del],
   ] as const)('merges one ordered occurrence and preserves surviving numbering and history: %s', (before, after, command) => {
@@ -1101,7 +1103,7 @@ describe('divider creation through the real editor', () => {
     const code = mount('~~~\n|\n~~~');
     code.focus();
     type(code, '---');
-    expect(show(code)).toBe('~~~\n---|\n~~~');
+    expect(show(code)).toBe('~~~\n---|\n~~~\n');
     expect(blocks(code)).toEqual(['FencedCode']);
   });
 });
@@ -1155,13 +1157,13 @@ describe('flush-left list after a quote through the real editor', () => {
     const at = view.state.selection.main.head;
     view.dispatch({ changes: { from: at, insert: source },
       selection: EditorSelection.cursor(at + source.length), userEvent: 'input.type' });
-    expect(show(view)).toBe('> Quote\n' + source + '|');
+    expect(show(view)).toBe('> Quote\n' + source.replace(/^2\./, '1.') + '|');
     expect(blocks(view)).toEqual(['Blockquote', kind]);
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe('> Quote\n|');
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe('> Quote\n' + source + '|');
+    expect(show(view)).toBe('> Quote\n' + source.replace(/^2\./, '1.') + '|');
   });
 
   it.each([
@@ -1236,10 +1238,17 @@ describe('interior quote writing-line editing', () => {
     view.focus();
     for (let cycle = 0; cycle < 3; cycle++) {
       type(view, 'X');
-      expect(show(view)).toBe('> Quote\n\nX|\n\n' + following);
-      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(2);
+      // Existing dash source can become a native Setext heading; direct
+      // third-dash creation is the separate explicit divider intent.
+      const setext = following === '---';
+      expect(show(view)).toBe('> Quote\n\nX|\n' + (setext ? '' : '\n') + following + (setext && cycle > 0 ? '\n' : ''));
+      expect(blocks(view)).toEqual(setext ? ['Blockquote', 'SetextHeading2']
+        : ['Blockquote', 'Paragraph', following === '***' ? 'HorizontalRule' : 'WavyHorizontalRule']);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(setext ? 1 : 2);
       backspace(view);
-      expect(show(view)).toBe(original);
+      // Clearing the title creates a terminal divider and admits its
+      // one required writing line. Later cycles retain that same line.
+      expect(show(view)).toBe(original + (setext ? '\n' : ''));
       expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
     }
   });
@@ -1419,14 +1428,15 @@ describe('deliberate quote prefix exit uses shared structural separation', () =>
     ['7. Parent\n', '    ', ''],
   ])('round-trips deliberate prefix removal and literal retyping at the same ownership: %s %s %s', (parent, indent, suffix) => {
     const before = parent + indent + '> First\n' + indent + '> |Second' + suffix;
-    const after = parent + indent + '> First\n\n' + indent + '|Second' + suffix;
+    const canonicalParent = parent.replace('7. Parent', '1. Parent');
+    const after = canonicalParent + indent + '> First\n\n' + indent + '|Second' + suffix;
     const view = mount(before);
     view.focus();
     backspace(view);
     expect(show(view)).toBe(after);
     expect(sourceScopeAt(view.state, view.state.selection.main.head)?.range.kind).toBe('Paragraph');
     type(view, '> ');
-    expect(show(view)).toBe(before);
+    expect(show(view)).toBe(canonicalParent + indent + '> First\n' + indent + '> |Second' + suffix);
     expect(sourceScopeAt(view.state, view.state.selection.main.head)?.range.kind).toBe('Blockquote');
     expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
   });
@@ -1628,7 +1638,7 @@ describe('indentation source integrity through the real editor', () => {
     const original = prefix + '\n    ' + paragraph + '\n    ' + child + '\n' +
       quotes.map(line => '        ' + line).join('\n') + '\n---';
     const expected = prefix + '\n' + paragraph + '\n' + child + '\n' +
-      quotes.map(line => '    ' + line).join('\n') + '\n---';
+      quotes.map(line => '    ' + line).join('\n') + '\n\n---';
     const view = mount(original.replace(paragraph, paragraph + '|'));
     view.focus();
     if (semantic) {
@@ -1927,20 +1937,20 @@ describe('indentation source integrity through the real editor', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 
-  it('keeps the continuation unchanged from the marker caret and moves it only when explicitly selected', () => {
+  it('carries genuine continuation source from both the marker caret and a complete explicit selection', () => {
     const doc = '- Zero\n- Parent\n  continuation';
     const view = mount('- Zero\n- Par|ent\n  continuation');
     view.focus();
     const selection = view.state.selection;
     const depth = undoDepth(view.state);
     key(view, 'Tab', 9);
-    expect(show(view)).toBe('- Zero\n    - Par|ent\n  continuation');
+    expect(show(view)).toBe('- Zero\n    - Par|ent\n      continuation');
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe('- Zero\n    - Par|ent\n  continuation');
+    expect(show(view)).toBe('- Zero\n    - Par|ent\n      continuation');
     expect(undo(view)).toBe(true);
     view.dispatch({ selection: EditorSelection.single(doc.indexOf('- Parent'), doc.length) });
     key(view, 'Tab', 9);
@@ -2027,6 +2037,7 @@ describe('dedent into an adjacent explicit quote through the real editor', () =>
 
 describe('numbered list to quote creation and indentation through the real editor', () => {
   const prefix = '### For all the markdown formats below\n8. Table\n1. Heading\n2. Paragraph\n3. Quote block\n4. List items\n5. Divider\n6. Fenced code\n7. embeds (Note, image, PDF) and invalid embeds';
+  const canonicalPrefix = '### For all the markdown formats below\n1. Table\n2. Heading\n3. Paragraph\n4. Quote block\n5. List items\n6. Divider\n7. Fenced code\n8. embeds (Note, image, PDF) and invalid embeds';
   it.each(['\n', '\n\n', '\n\n\n'])('keeps the existing writing line on quote activation (%j)', gap => {
     const view = mount(prefix + gap + '|');
     view.focus();
@@ -2043,7 +2054,7 @@ describe('numbered list to quote creation and indentation through the real edito
   it.each([0, 1])('moves the complete compact two-line quote under item 7 from line %i', index => {
     const lines = ['> Thsi sis here Anther one', '> One more'];
     const before = prefix + '\n' + lines.map((line, i) => line + (index === i ? '|' : '')).join('\n');
-    const after = prefix + '\n' + lines.map((line, i) => '    ' + line + (index === i ? '|' : '')).join('\n');
+    const after = canonicalPrefix + '\n' + lines.map((line, i) => '    ' + line + (index === i ? '|' : '')).join('\n');
     const view = mount(before);
     view.focus();
     const depth = undoDepth(view.state);
@@ -2069,6 +2080,7 @@ describe('numbered list to quote creation and indentation through the real edito
 
 describe('quote indentation into an existing nested quote', () => {
   const parent = '7. embeds (Note, image, PDF) and invalid embeds';
+  const canonicalParent = '1. embeds (Note, image, PDF) and invalid embeds';
   it.each([
     ['    > First\n> Second|', '    > First\n    > Second|'],
     ['    > First\n> Second|\n> Third', '    > First\n    > Second|\n    > Third'],
@@ -2080,7 +2092,7 @@ describe('quote indentation into an existing nested quote', () => {
     const depth = undoDepth(view.state);
     const selection = view.state.selection;
     key(view, 'Tab', 9);
-    expect(show(view)).toBe(parent + '\n' + after);
+    expect(show(view)).toBe(canonicalParent + '\n' + after);
     const first = sourceScopeAt(view.state, view.state.doc.line(2).from);
     const last = sourceScopeAt(view.state, view.state.doc.line(after.includes('Third') ? 4 : 3).to);
     expect(first?.range.kind).toBe('Blockquote');
@@ -2092,7 +2104,7 @@ describe('quote indentation into an existing nested quote', () => {
     expect(show(view)).toBe(parent + '\n' + before);
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe(parent + '\n' + after);
+    expect(show(view)).toBe(canonicalParent + '\n' + after);
   });
 
   it('refuses a nest that would silently appropriate the editable blank as a reserved gap', () => {
@@ -2135,14 +2147,14 @@ describe('quote indentation into an existing nested quote', () => {
     type(view, 'Second');
     expect(show(view)).toBe(parent + '\n> First\n> Second|');
     key(view, 'Tab', 9);
-    expect(show(view)).toBe(parent + '\n    > First\n    > Second|');
+    expect(show(view)).toBe(canonicalParent + '\n    > First\n    > Second|');
     key(view, 'Tab', 9, true);
-    expect(show(view)).toBe(parent + '\n> First\n> Second|');
+    expect(show(view)).toBe(canonicalParent + '\n> First\n> Second|');
   });
 
   it('moves the entire root quote from an unmarked continuation caret', () => {
     const before = parent + '\n> First\nSecond|';
-    const after = parent + '\n    > First\n    Second|';
+    const after = canonicalParent + '\n    > First\n    Second|';
     const view = mount(before);
     view.focus();
     const depth = undoDepth(view.state);
@@ -2150,7 +2162,7 @@ describe('quote indentation into an existing nested quote', () => {
     expect(show(view)).toBe(after);
     expect(undoDepth(view.state)).toBe(depth + 1);
     key(view, 'Tab', 9, true);
-    expect(show(view)).toBe(before);
+    expect(show(view)).toBe(before.replace(parent, canonicalParent));
     expect(undoDepth(view.state)).toBe(depth + 2);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(after);
@@ -2159,13 +2171,13 @@ describe('quote indentation into an existing nested quote', () => {
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(after);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe(before);
+    expect(show(view)).toBe(before.replace(parent, canonicalParent));
   });
 
   it.each([0, 1])('moves a complete compact root quote below the reported numbered item from either line: %i', index => {
     const lines = ['> First', '> Second'].map((line, i) => line + (i === index ? '|' : ''));
     const before = parent + '\n' + lines.join('\n');
-    const after = parent + '\n' + lines.map(line => '    ' + line).join('\n');
+    const after = canonicalParent + '\n' + lines.map(line => '    ' + line).join('\n');
     const view = mount(before);
     view.focus();
     const depth = undoDepth(view.state);
@@ -2173,7 +2185,7 @@ describe('quote indentation into an existing nested quote', () => {
     expect(show(view)).toBe(after);
     expect(undoDepth(view.state)).toBe(depth + 1);
     key(view, 'Tab', 9, true);
-    expect(show(view)).toBe(before);
+    expect(show(view)).toBe(before.replace(parent, canonicalParent));
     expect(undoDepth(view.state)).toBe(depth + 2);
     expect(undo(view)).toBe(true);
     expect(show(view)).toBe(after);
@@ -2182,7 +2194,7 @@ describe('quote indentation into an existing nested quote', () => {
     expect(redo(view)).toBe(true);
     expect(show(view)).toBe(after);
     expect(redo(view)).toBe(true);
-    expect(show(view)).toBe(before);
+    expect(show(view)).toBe(before.replace(parent, canonicalParent));
   });
 });
 
@@ -2279,7 +2291,7 @@ describe('nested structural exit matrix through the real editor', () => {
     const index = semantic ? 0 : mode;
     const base = prefix + '\n    ' + child + '\n';
     const before = base + quote.map((line, i) => '        ' + line + (i === index ? '|' : '')).join('\n') + '\n---';
-    const expected = base + quote.map((line, i) => '    ' + line + (i === index ? '|' : '')).join('\n') + '\n---';
+    const expected = base + quote.map((line, i) => '    ' + line + (i === index ? '|' : '')).join('\n') + '\n\n---';
     const view = mount(before);
     view.focus();
     const quoteStart = view.state.doc.lineAt(base.length).from;

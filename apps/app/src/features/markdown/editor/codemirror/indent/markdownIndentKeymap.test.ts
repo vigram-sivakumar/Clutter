@@ -1023,7 +1023,7 @@ describe('markdownIndentKeymap', () => {
         mountView(doc, doc.indexOf('Parent'));
       view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
       expect(tab(view)).toBe(true);
-      const expected = '- Previous\n    - Parent\n\n        # Heading\n- Outside';
+      const expected = '- Previous\n    - Parent\n' + (range ? '    ' : '') + '\n        # Heading\n- Outside';
       expect(view.state.doc.toString()).toBe(expected);
       expect(syntaxTree(view.state).toString()).toContain('ATXHeading1');
       expect(shiftTab(view)).toBe(true);

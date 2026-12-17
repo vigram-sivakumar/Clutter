@@ -424,7 +424,7 @@ describe('deleteBulletMarkerSeparator: source-local marker/separator boundary po
       let state = parse('- Zero\n- |Parent\n  - Child');
       const tab1 = { state, dispatch: (tr: Transaction) => (state = tr.state) };
       expect(markdownIndentMore(tab1)).toBe(true);
-      expect(state.doc.toString()).toBe('- Zero\n    - Parent\n  - Child');
+      expect(state.doc.toString()).toBe('- Zero\n    - Parent\n      - Child');
 
       const childBoundary = state.doc.toString().indexOf('Child');
       state = state.update({ selection: EditorSelection.cursor(childBoundary) }).state;
@@ -432,7 +432,7 @@ describe('deleteBulletMarkerSeparator: source-local marker/separator boundary po
       expect(result.handledBy).toBe('clutter');
       const lines = result.state.doc.toString().split('\n');
       expect(lines[1]).toBe('    - Parent'); // untouched by Backspace on Child
-      expect(lines[2]).toBe('  -Child');
+      expect(lines[2]).toBe('      -Child');
     });
   });
 
@@ -585,7 +585,8 @@ describe('Backspace on an empty ordered-list item closes the numbering gap, matc
     const doc = '1. A\n2. |\n000003. C\n        1. NestedChild';
     const { state } = pressBackspace(parse(doc));
     // Refuse the whole deletion when canonical numbering would detach a child.
-    expect(state.doc.toString()).toBe(doc);
+    expect(state.doc.toString()).toBe(doc.replace('|', ''));
+    expect(state.selection.main.head).toBe(doc.indexOf('|'));
     expect(listShape(state)).toEqual([
       { marker: '1.', depth: 0 },
       { marker: '2.', depth: 0 },
@@ -604,9 +605,9 @@ describe('Backspace on an empty ordered-list item closes the numbering gap, matc
     expect(rendered.replace('|', '')).toBe('- A\n\n- C');
   });
 
-  it('scope check: the non-empty (separator-only) Backspace branch is unaffected — only deleting an item can leave a gap to close', () => {
+  it('canonicalizes the surviving ordered group when separator removal exposes numeric prose', () => {
     const { rendered } = backspace('1. A\n2. |Text\n3. C');
-    expect(rendered.replace('|', '')).toBe('1. A\n2.Text\n3. C');
+    expect(rendered.replace('|', '')).toBe('1. A\n2.Text\n2. C');
   });
 
   it('deleting the LAST item in a sequence needs no renumbering (nothing follows)', () => {

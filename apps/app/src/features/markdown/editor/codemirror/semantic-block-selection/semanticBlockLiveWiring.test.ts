@@ -3960,10 +3960,11 @@ describe('clipboard structural quote boundaries', () => {
       view.dispatch({ changes: { from: at, to: at + 4, insert },
         selection: { anchor: at + insert.length }, userEvent: 'input.paste' });
       const divider = insert === '***' || insert === '~---~';
-      const expected = '> Quote' + (divider ? '\n\n' : '\n') + insert + (divider ? '\n' : '');
+      const canonical = insert === '2. Item' ? '1. Item' : insert;
+      const expected = '> Quote' + (divider ? '\n\n' : '\n') + canonical + (divider ? '\n' : '');
       expect(view.state.doc.toString()).toBe(expected);
       expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(divider ? 1 : 0);
-      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([insert]);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([canonical]);
       expect(undo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(source);
       expect(redo(view)).toBe(true);
@@ -5511,7 +5512,7 @@ describe('nested reserved separators through the existing root owners', () => {
     expect(view.state.doc.toString()).toBe(expected);
   });
 
-  it.each(['Backspace', 'Delete'])('protects a nested separator before a task with independent due metadata from %s', key => {
+  it.each(['Backspace', 'Delete'])('merges a nested task while retaining its visible due date through %s', key => {
     const incompatible = '- Parent\n    > Quote\n\n    - [x] Done @2026-08-31\n- Outside';
     const view = mount(incompatible);
     view.focus();
@@ -5519,9 +5520,15 @@ describe('nested reserved separators through the existing root owners', () => {
     view.dispatch({ selection: { anchor: caret } });
     expect(isStructuralSeparatorAt(view.state, view.state.doc.line(3).from)).toBe(true);
     expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    const expected = '- Parent\n    > QuoteDone @2026-08-31\n- Outside';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe('- Parent\n    > Quote'.length);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(incompatible);
     expect(view.state.selection.main.head).toBe(caret);
-    expect(undoDepth(view.state)).toBe(0);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
   });
 
   it.each(['Backspace', 'Delete'])('removes exactly the extra nested blank through %s without erasing the reserved gap', key => {
@@ -6032,7 +6039,7 @@ describe('native text deletion of complete list parents', () => {
     ['- Parent\n    - Child\n- After', 0, 8, 'input.type', '- New', '- New\n    - Child\n- After'],
     ['- Parent\n    - Child\n- After', 0, 21, 'delete.cut', '', '- After'],
     ['- Before\n- Remove\n\t- Kept\n- After', 9, 17, 'delete.cut', '', '- Before\n\n\t- Kept\n- After'],
-    ['~~~\n- Parent\n    - Literal\n~~~', 4, 12, 'delete.selection', '', '~~~\n\n    - Literal\n~~~'],
+    ['~~~\n- Parent\n    - Literal\n~~~', 4, 12, 'delete.selection', '', '~~~\n\n    - Literal\n~~~\n'],
   ] as const)('keeps ordinary raw edits and ambiguous/literal source on their existing path (%s)', (doc, from, to, userEvent, insert, expected) => {
     const view = mount(doc);
     view.dispatch({ selection: { anchor: from, head: to }, filter: false });

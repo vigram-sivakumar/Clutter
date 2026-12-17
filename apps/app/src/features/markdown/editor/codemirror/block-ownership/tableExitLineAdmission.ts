@@ -117,5 +117,6 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
   const owner = sourceBoundaryRoles(checked)?.raw.find(unit =>
     unit.kind === plan.owner.kind && unit.from === ownerFrom && unit.to === ownerTo);
   if (!owner || checked.sliceDoc(owner.from, owner.to) !== old.sliceDoc(plan.owner.from, plan.owner.to)) return [];
-  return [tr, { changes: repair, selection: tr.newSelection.map(repair), sequential: true }];
+  return [tr, { changes: repair, selection: tr.newSelection.map(repair),
+    annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)], sequential: true }];
 });

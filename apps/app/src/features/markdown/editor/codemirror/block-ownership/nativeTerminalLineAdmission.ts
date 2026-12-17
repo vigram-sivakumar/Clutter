@@ -1,10 +1,12 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
+import { isolateHistory } from '@codemirror/commands';
 import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semantic-block-selection/semanticBlockMode';
 import { tableSelectionTransition } from '../table/engine/tableSelectionIntent';
 import { affectsTerminalOwner, deletesSuffixAfterTerminalOwner, planTerminalEditableLine } from './terminalEditableLine';
 import { isParsedRootBlockKind, requiresTerminalEditableLine } from './sourceBlockPartition';
+import { explicitRootCaretLanding } from '../semantic-block-selection/semanticHistoryIntent';
 
 /** Native text edits and external text drop. Explicit paste, semantic, widget and table
  * producers own their validated source plans. Never change authoritative
@@ -58,5 +60,6 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
     tr.newSelection.main.empty && deletesSuffixAfterTerminalOwner(old, tr.state, tr.changes)
     ? EditorSelection.cursor(terminal.preview.doc.length) : tr.newSelection;
   return [tr, { changes: { from: tr.newDoc.length, insert: '\n' },
-    selection, sequential: true }];
+    selection, annotations: [isolateHistory.of('full'), explicitRootCaretLanding.of(true)],
+    sequential: true }];
 });

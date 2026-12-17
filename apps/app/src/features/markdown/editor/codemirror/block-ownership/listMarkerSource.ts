@@ -1,4 +1,4 @@
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree } from '@codemirror/language';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -198,7 +198,7 @@ export function firstSameLineListMark(
   const sameLine: ListMarkRange[] = [];
 
   for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
+    let node: SyntaxNode | null = ensureSyntaxTree(state, state.doc.lineAt(pos).to, 100)?.resolveInner(pos, -1) ?? null;
     node;
     node = node.parent
   ) {
@@ -232,7 +232,7 @@ export function firstSameLineListMark(
  */
 export function listMarkAt(state: EditorState, markerFrom: number): SyntaxNode | null {
   for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(markerFrom, 1);
+    let node: SyntaxNode | null = ensureSyntaxTree(state, state.doc.lineAt(markerFrom).to, 100)?.resolveInner(markerFrom, 1) ?? null;
     node;
     node = node.parent
   ) {
@@ -295,7 +295,7 @@ export function isListContinuationLine(state: EditorState, pos: number): boolean
   const side = pos === line.from ? 1 : -1;
   let item: SyntaxNode | null = null;
   let indentedCode = false;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, side); node; node = node.parent) {
+  for (let node: SyntaxNode | null = ensureSyntaxTree(state, line.to, 100)?.resolveInner(pos, side) ?? null; node; node = node.parent) {
     // A quote prefix is the Markdown commands' to continue, and fenced code is not list text: never ours,
     // however deep the list item sits inside them.
     if (isQuoteNodeName(node.name) || node.name === 'FencedCode') {

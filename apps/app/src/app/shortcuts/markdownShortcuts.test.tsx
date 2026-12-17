@@ -163,8 +163,8 @@ const BEHAVIOR: Record<string, () => void> = {
     expect(list.state.doc.toString()).toBe('- a\n');
     const quote = mount('> q\n> ');
     press(quote, PRESSES.exit!);
-    // The quote ends in the source: a blank line separates it from what follows.
-    expect(quote.state.doc.toString()).toBe('> q\n\n');
+    // The quote exits onto one editable EOF writing line; no reserved blank is needed.
+    expect(quote.state.doc.toString()).toBe('> q\n');
   },
   'remove-marker': () => {
     // At the start of a non-empty item: the list is undone. An empty item loses its marker. A task's text start is

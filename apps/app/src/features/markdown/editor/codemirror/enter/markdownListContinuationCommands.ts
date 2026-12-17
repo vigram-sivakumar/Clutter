@@ -123,11 +123,13 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
   const pos = selection.main.from;
   const end = selection.main.to;
   const line = state.doc.lineAt(pos);
+  const tree = ensureSyntaxTree(state, line.to, 100);
+  if (!tree) return true;
   // Only widen the historical end-of-line route to actual text of a
   // same-line paragraph, not marker bytes or literal code. Resolve the
   // right side at content-start, where the left side may be the marker.
   if (pos !== line.to) {
-    let paragraph: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
+    let paragraph: SyntaxNode | null = tree.resolveInner(pos, 1);
     while (paragraph && paragraph.name !== 'Paragraph') paragraph = paragraph.parent;
     if (!paragraph || paragraph.parent?.name !== 'ListItem' ||
         paragraph.from < line.from || pos < paragraph.from || end > paragraph.to ||
@@ -148,7 +150,7 @@ export const continueFirstSameLineListLevel: StateCommand = ({ state, dispatch }
   if (selected) {
     if (!selectedMarkerTextFits(state, listItem, first.to)) return true;
     let protectedMetadata = false;
-    syntaxTree(state).iterate({ from: listItem.from, to: listItem.to, enter(node) {
+    tree.iterate({ from: listItem.from, to: listItem.to, enter(node) {
       if (node.name === 'TaskCompletionMetadata') protectedMetadata = true;
     } });
     if (protectedMetadata) return true;
@@ -229,8 +231,10 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
   const selected = !selection.main.empty;
   const pos = selection.main.from;
   const end = selection.main.to;
+  const tree = ensureSyntaxTree(state, state.doc.lineAt(pos).to, 100);
+  if (!tree) return true;
   let listItem: SyntaxNode | null = null;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, selected ? 1 : -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = tree.resolveInner(pos, selected ? 1 : -1); node; node = node.parent) {
     if (node.name === 'ListItem') {
       listItem = node;
       break;
@@ -355,8 +359,10 @@ export const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, di
   const selected = !selection.main.empty;
   const pos = selection.main.from;
   const end = selection.main.to;
+  const tree = ensureSyntaxTree(state, state.doc.lineAt(pos).to, 100);
+  if (!tree) return true;
   let listItem: SyntaxNode | null = null;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, selected ? 1 : -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = tree.resolveInner(pos, selected ? 1 : -1); node; node = node.parent) {
     if (node.name === 'ListItem') {
       listItem = node;
       break;
@@ -531,7 +537,10 @@ export const continueMarkupPreservingStructure: StateCommand = ({ state, dispatc
   const complete = ensureSyntaxTree(proposal, proposal.doc.length, 5000);
   if (!complete) return true;
   let captured: Transaction | null = null;
-  const handled = continueMarkup({ state: proposal, dispatch: tr => { captured = tr; } });
+  // Publish the completed parse only on this disposable grammar state,
+  // as CM6 forceParsing does; never dispatch a live editor parse update.
+  const native = syntaxTree(proposal) === complete ? proposal : proposal.update({ filter: false }).state;
+  const handled = continueMarkup({ state: native, dispatch: tr => { captured = tr; } });
   if (!handled || !captured) return handled;
 
   const transaction: Transaction = captured;

@@ -123,7 +123,7 @@ describe('quote bar ends are driven by each line\'s own attribute (data-quote-jo
     const firstLine = lines(view)[0] as HTMLElement;
 
     enter(); // an empty quote line exits the quote
-    expect(view.state.doc.toString()).toBe('> This is here\n\n');
+    expect(view.state.doc.toString()).toBe('> This is here\n');
     expect(quoteLines(view)).toHaveLength(1);
     expect(lines(view)[0]).toBe(firstLine);
     expect(firstLine.hasAttribute('data-quote-join')).toBe(false);

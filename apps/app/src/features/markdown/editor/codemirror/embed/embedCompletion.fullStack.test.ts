@@ -48,7 +48,8 @@ describe('embed completion through the production root editor', () => {
     const embed = '![[' + target + ']]';
     const standardQuote = prefix.startsWith('> ');
     const grouped = prefix.endsWith(' ') && !standardQuote;
-    const expected = grouped ? prefix + wiki + ' This is here\n' + embed + '\n'
+    const canonicalPrefix = prefix === '12. Item ' ? '1. Item ' : prefix;
+    const expected = grouped ? canonicalPrefix + wiki + ' This is here\n' + embed + '\n'
       : standardQuote ? prefix + wiki + '\n\n' + embed + '\n\n> This is here'
       : prefix + wiki + '\n' + embed + '\nThis is here';
     const parent = document.createElement('div');

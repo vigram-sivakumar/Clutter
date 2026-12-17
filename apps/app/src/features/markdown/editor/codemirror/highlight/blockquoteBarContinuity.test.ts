@@ -81,8 +81,9 @@ describe('quote bar: the DOM sequence the rules read', () => {
     expect(sequence('> a\n\n> b')).toBe('QSQ');
   });
 
-  it('after exiting a quote the blank line carries no quote class', () => {
-    expect(sequence('> a\n\n')).toBe('QSL');
+  it('keeps both intentional EOF blank lines free of quote classes', () => {
+    expect(sequence('> a\n\n')).toBe('QSLSL');
+    expect(sequence('> a\n')).toBe('QSL');
   });
 });
 
@@ -118,7 +119,7 @@ describe('quote bar: source-backed indentation', () => {
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     view.dispatch({});
     expect(offsets(view)).toEqual(['0px', '0px', '0px']);
-    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.doc.toString()).toBe(doc.replace(/^7\./, '1.'));
   });
 
   it('anchors a root indented quote and its lazy continuation to one source-backed bar column', () => {

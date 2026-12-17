@@ -160,8 +160,8 @@ describe('same-line marker chain: later markers are literal text', () => {
 /** The literal text after the first marker deletes one character per Backspace, in a bullet list and an ordered one. */
 describe('same-line marker chain: ordered and bullet lists behave the same', () => {
   const OUTER = [
-    { name: 'bullet', marker: '- ', next: '- ' },
-    { name: 'ordered', marker: '4. ', next: '5. ' },
+    { name: 'bullet', marker: '- ', continued: '- ', next: '- ' },
+    { name: 'ordered', marker: '4. ', continued: '1. ', next: '2. ' },
   ] as const;
 
   const backspaceFrom = (source: string) => {
@@ -170,22 +170,22 @@ describe('same-line marker chain: ordered and bullet lists behave the same', () 
     return `${doc(view).slice(0, view.state.selection.main.head)}|${doc(view).slice(view.state.selection.main.head)}`;
   };
 
-  for (const { name, marker, next } of OUTER) {
+  for (const { name, marker, continued, next } of OUTER) {
     describe(name, () => {
       it('Enter at the end of literal "- [ ]" continues the outer list', () => {
         const view = mount(`${marker}- [ ]|`);
         enter(view);
-        expect(doc(view)).toBe(`${marker}- [ ]\n${next}`);
+        expect(doc(view)).toBe(`${continued}- [ ]\n${next}`);
       });
 
       it('Enter after literal "- [ ] " and after literal "- " continues the outer list', () => {
         const withSpace = mount(`${marker}- [ ] |`);
         enter(withSpace);
-        expect(doc(withSpace)).toBe(`${marker}- [ ] \n${next}`);
+        expect(doc(withSpace)).toBe(`${continued}- [ ] \n${next}`);
 
         const dash = mount(`${marker}- |`);
         enter(dash);
-        expect(doc(dash)).toBe(`${marker}- \n${next}`);
+        expect(doc(dash)).toBe(`${continued}- \n${next}`);
       });
 
       it('Backspace deletes exactly one character at every position inside "- [ ]"', () => {
@@ -240,7 +240,7 @@ describe('same-line marker chain: ordered and bullet lists behave the same', () 
   it('Enter renumbers the later ordered siblings', () => {
     const view = mount('4. - [ ]|\n5. next');
     enter(view);
-    expect(doc(view)).toBe('4. - [ ]\n5. \n6. next');
+    expect(doc(view)).toBe('1. - [ ]\n2. \n3. next');
   });
 });
 

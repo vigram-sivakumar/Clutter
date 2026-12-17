@@ -65,6 +65,21 @@ function nextValidWideListStep(state: EditorState, targets: readonly Indentation
       (direction === 1 && !target.nestable)) return null;
   const skipped = target.edit.insert.length;
   if (direction === -1 && !wideOrderedParentGap(state, target.context.markerFrom, skipped)) return null;
+  // A partial text range cannot retry a wider step around genuine
+  // descendants it did not address. Whole caret/semantic subtrees use
+  // the common-delta proof below; detached prose is not a descendant.
+  if (!subtree && state.selection.ranges.every(range => !range.empty)) {
+    const scope = sourceScopeAt(state, target.line.from);
+    const item = listItemAtMarker(state, target.context.markerFrom);
+    if (scope && item) {
+      for (let pos = target.line.to + 1; pos <= scope.range.to;) {
+        const line = state.doc.lineAt(pos);
+        if (line.text.trim() && lineOwnsListIndent(state, item, line) &&
+            !targets.some(other => other.line.from === line.from)) return null;
+        pos = line.to + 1;
+      }
+    }
+  }
   // A wide-parent retry is a change of the common step, not a second
   // independent edit of a descendant. Require every nonblank line of
   // the already resolved subtree to participate at the original delta.

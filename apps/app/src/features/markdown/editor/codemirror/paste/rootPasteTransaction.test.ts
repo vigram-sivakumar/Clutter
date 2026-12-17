@@ -207,12 +207,13 @@ describe('structural paste into ordinary root prose', () => {
         structuralBlockNormalization()] });
   }
   it.each([
-    ['First Second', 6, 6, '- Apple\n- Orange', 'First \n- Apple\n- Orange\n\nSecond'],
+    ['First Second', 6, 6, '- Apple\n- Orange', 'First \n- Apple\n- Orange\nSecond'],
     ['First Second', 6, 6, '# Heading', 'First \n# Heading\nSecond'],
     ['First Second', 0, 0, '# Heading', '# Heading\nFirst Second'],
     ['First Second', 12, 12, '# Heading', 'First Second\n# Heading'],
-    ['First OLD Second', 6, 10, '- Apple', 'First \n- Apple\n\nSecond'],
-    ['one\ntwo', 3, 3, '- Apple', 'one\n- Apple\n\ntwo'],
+    ['First Second', 6, 6, '\n- Apple', 'First \n\n- Apple\nSecond'],
+    ['First OLD Second', 6, 10, '- Apple', 'First \n- Apple\nSecond'],
+    ['one\ntwo', 3, 3, '- Apple', 'one\n- Apple\ntwo'],
     ['one\n\ntwo', 3, 3, '# Heading', 'one\n# Heading\n\ntwo'],
   ] as const)('preserves both fragments and surrounding source with minimal gaps: %s', (doc, from, to, payload, expected) => {
     const old = state(doc, from, to);
@@ -241,7 +242,7 @@ describe('structural paste into ordinary root prose', () => {
     const view = new EditorView({ parent: document.body, state: old });
     views.push(view);
     expect(insertRichMarkdown(view, [{ kind: 'markdown', text: '- Apple' }])).toBe(true);
-    expect(view.state.doc.toString()).toBe('First \n- Apple\n\nSecond');
+    expect(view.state.doc.toString()).toBe('First \n- Apple\nSecond');
   });
   it('uses the admitted native text route for structural source', () => {
     const old = state('First Second', 6);
@@ -256,7 +257,7 @@ describe('structural paste into ordinary root prose', () => {
     } });
     view.contentDOM.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(view.state.doc.toString()).toBe('First \n- Apple\n\nSecond');
+    expect(view.state.doc.toString()).toBe('First \n- Apple\nSecond');
   });
 });
 

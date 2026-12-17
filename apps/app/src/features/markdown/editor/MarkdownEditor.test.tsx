@@ -1230,6 +1230,16 @@ describe('MarkdownEditor: image options menu — Set as cover image', () => {
     try {
       fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' });
       await Promise.resolve();
+      if (trigger === 'panel') {
+        // An explicit replacement panel returns one step before closing.
+        expect(findMenuItem('Size')).not.toBeNull();
+        expect(view.state.doc.toString()).toBe(source);
+        expect(undoDepth(view.state)).toBe(history);
+        expect(inSemanticBlockMode(view.state)).toBe(false);
+        expect(document.activeElement).not.toBe(view.contentDOM);
+        fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' });
+        await Promise.resolve();
+      }
       expect(document.querySelector('[role="menu"]')).toBeNull();
       expect(inSemanticBlockMode(view.state)).toBe(false);
       expect(document.activeElement).not.toBe(view.contentDOM);

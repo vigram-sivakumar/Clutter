@@ -410,11 +410,11 @@ describe('Tab and Shift+Tab keep their four-space, source-local contract', () =>
     expect(view.state.doc.toString()).toBe('Parent\n\n    Child');
     expect(CLUTTER_SHAPE(view.state.doc.toString())).toBe('p() code()');
     expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
-    expect(view.contentDOM.querySelector('.cm-indented-code-line')).not.toBeNull();
+    expect(view.contentDOM.querySelector('.tok-code')?.textContent).toBe('Child');
     press(view, 'Tab', true);
     expect(view.state.doc.toString()).toBe('Parent\nChild');
     expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(0);
-    expect(view.contentDOM.querySelector('.cm-indented-code-line')).toBeNull();
+    expect(view.contentDOM.querySelector('.tok-code')).toBeNull();
   });
 
   it('Tab adds four spaces to a code line and Shift+Tab removes them', () => {
