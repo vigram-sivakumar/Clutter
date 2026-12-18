@@ -1,10 +1,10 @@
 .icon-picker {
+  --icon-picker-radius: var(--radius-xl);
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
   padding-bottom: var(--space-12);
-  padding-top: var(--space-6);
-  border-radius: var(--radius-xl);
+  border-radius: var(--icon-picker-radius);
   background: var(--surface-secondary);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
 }
@@ -14,12 +14,22 @@
 } */
 
 .icon-picker__tabs {
+  --icon-picker-tab-inset: var(--space-6);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: var(--space-6);
-  padding-bottom: 3.5px;
+  padding: var(--icon-picker-tab-inset);
   border-bottom: 1px solid var(--border-strong);
+}
+
+.icon-picker__tabs .tab,
+.icon-picker__tabs > .button {
+  border-radius: calc(var(--icon-picker-radius) - var(--icon-picker-tab-inset));
+}
+
+.icon-picker__tabs .tabs--flat .tab--active::before {
+  /* Center the 2px underline over the 1px divider. */
+  bottom: calc(-1 * (var(--icon-picker-tab-inset) + 1.5px));
 }
 
 .icon-picker__panels {
