@@ -46,11 +46,13 @@ function mergeUpdate(previous, update) {
         properties: after.properties,
         links: after.links,
         task: after.task ?? null,
+        cover: after.cover ?? null,
       }) !==
       stable({
         properties: before.properties,
         links: before.links,
         task: before.task ?? null,
+        cover: before.cover ?? null,
       })
     )
       throw new Fault('EDITOR_SCOPE_VIOLATION');
@@ -155,6 +157,12 @@ export const qualifiedEngine = {
       const d = read(previous);
       try {
         apply(d, kind(previous.kind), content(c));
+        if (Object.hasOwn(c, 'cover')) {
+          const page = d.getMap('page');
+          if (c.cover === null) page.delete('cover');
+          else if (stable(page.get('cover') ?? null) !== stable(c.cover))
+            page.set('cover', { ...c.cover });
+        }
         return root(d, previous.pageId, previous.kind);
       } finally {
         d.destroy();
@@ -175,6 +183,7 @@ export const qualifiedEngine = {
           },
           properties: p.properties,
           ...(p.task ? { task: p.task } : {}),
+          ...(p.cover ? { cover: p.cover } : {}),
         };
       } finally {
         d.destroy();

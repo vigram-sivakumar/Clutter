@@ -13,6 +13,16 @@ the final diff against these rules and run the applicable boundary and behavior
 checks. Changes to accepted architecture require an explicit user decision
 and a coordinated update to its implementation, tests, and documentation.
 
+## Porting UI from Markdown main
+
+Start with the actual component files and their associated styles from main.
+You can adapt them before import or reshape them in Structured after import.
+Trace dependencies and replace legacy wiring with Structured's existing owners.
+Preserve the layout, visual states, feedback, keyboard behavior, and focus of
+the approved UI. Review the port against main's source and relevant tests, and
+report any intentional differences. See the
+[required architecture review](docs/architecture.md#required-review-for-each-task).
+
 ## Required repository structure
 
 Before creating or moving a file, find the folder that already owns that work.

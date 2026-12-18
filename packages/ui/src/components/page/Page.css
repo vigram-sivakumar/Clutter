@@ -30,6 +30,10 @@
   background: var(--surface-primary);
 }
 
+.page[data-cover-placement="side"] > .page__document {
+  flex: 3 1 840px;
+}
+
 .page__content {
   display: flex;
   flex: 1;

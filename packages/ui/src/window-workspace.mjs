@@ -14,6 +14,8 @@ export class WindowWorkspace {
     initialPageId = null,
     openWindow = null,
     insertionPolicies,
+    browseUnsplash,
+    openUnsplashLink,
   }) {
     Object.assign(this, {
       client,
@@ -25,6 +27,8 @@ export class WindowWorkspace {
       initialPageId,
       openWindow,
       insertionPolicies,
+      browseUnsplash,
+      openUnsplashLink,
     });
     this.navigationOptions = Object.freeze({ allowDuplicateNoteInTab });
     this.navigation = new WindowNavigation(
@@ -35,6 +39,8 @@ export class WindowWorkspace {
     this.windowRequests = new Map();
     this.editors = new Map();
     this.pages = [];
+    this.covers = new Map();
+    this.coverWrites = new Map();
     this.next = undefined;
     this.status = 'Connecting…';
     this.ready = !stateStore;
@@ -486,12 +492,19 @@ export class WindowWorkspace {
           this.changed();
         },
         onStatus: (status) => this.notify(status),
-        onChanged: ({ title }) => {
+        onChanged: ({ title, cover }) => {
+          const coverChanged = JSON.stringify(this.covers.get(pageId)) !== JSON.stringify(cover);
+          if (coverChanged) {
+            if (cover) this.covers.set(pageId, cover);
+            else this.covers.delete(pageId);
+          }
           const index = this.pages.findIndex((p) => p.pageId === pageId);
           if (index >= 0 && this.pages[index].title !== title) {
             this.pages = this.pages.map((p, i) =>
               i === index ? { ...p, title } : p
             );
+            this.changed();
+          } else if (coverChanged) {
             this.changed();
           }
         },
@@ -575,6 +588,48 @@ export class WindowWorkspace {
       });
     return this.creating;
   }
+  async setCover(pageId, cover) {
+    if (!this.canSelectView || pageId !== this.pageId) throw Error('PAGE_CHANGED');
+    const existing = this.coverWrites.get(pageId);
+    if (existing) {
+      if (JSON.stringify(existing.cover) !== JSON.stringify(cover)) throw Error('COVER_PENDING');
+      return this.submitCover(existing);
+    }
+    const entry = { pageId, cover };
+    this.coverWrites.set(pageId, entry);
+    return this.submitCover(entry);
+  }
+
+  submitCover(entry) {
+    if (entry.inflight) return entry.inflight;
+    entry.inflight = (async () => {
+      try {
+        if (!entry.command) {
+          const snapshot = await this.client.execute({
+            apiVersion: 1, spaceId: this.spaceId, pageId: entry.pageId, method: 'page.read',
+          });
+          if (!snapshot.ok) throw Error(snapshot.error.code);
+          if (this.frozen || entry.pageId !== this.pageId) throw Error('PAGE_CHANGED');
+          entry.command = {
+            apiVersion: 1, spaceId: this.spaceId, pageId: entry.pageId, method: 'page.update',
+            operationId: this.nextId(), expectedHead: snapshot.value.head, patch: { cover: entry.cover },
+          };
+        }
+        const result = await this.client.execute(entry.command);
+        const uncertain = !result.ok &&
+          ['OUTCOME_UNKNOWN', 'UNRESOLVED_OPERATION'].includes(result.error.code);
+        if (!uncertain) this.coverWrites.delete(entry.pageId);
+        if (!result.ok) throw Error(result.error.code);
+        if (entry.cover) this.covers.set(entry.pageId, entry.cover);
+        else this.covers.delete(entry.pageId);
+        this.changed();
+      } catch (error) {
+        if (!entry.command) this.coverWrites.delete(entry.pageId);
+        throw error;
+      }
+    })().finally(() => { entry.inflight = undefined; });
+    return entry.inflight;
+  }
   async sync() {
     if (this.frozen) return;
     for (const e of this.editors.values()) await e.sync();
@@ -585,6 +640,7 @@ export class WindowWorkspace {
     this.notify('Saving…');
     try {
       await this.navigationTail;
+      await Promise.all([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
       await this.checkpoint(this.navigation);
       this.navigationError = false;
       for (const e of this.editors.values()) await e.flush();
@@ -607,7 +663,9 @@ export class WindowWorkspace {
       await Promise.allSettled([...this.windowRequests.values()]);
       await Promise.allSettled([...this.preparing]);
       if (epoch !== this.closeEpoch) return { safe: false };
-      let safe = !this.pendingCreate;
+      await Promise.allSettled([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
+      if (epoch !== this.closeEpoch) return { safe: false };
+      let safe = !this.pendingCreate && this.coverWrites.size === 0;
       if (this.ready) {
         try {
           await this.checkpoint(this.navigation);

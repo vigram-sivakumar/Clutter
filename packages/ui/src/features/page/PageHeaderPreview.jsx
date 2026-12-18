@@ -6,10 +6,9 @@ import { IconPicker } from '../../components/icon-picker/IconPicker.jsx';
 import { PageHeader } from '../../components/page/PageHeader.jsx';
 import { PageHeaderActions } from './PageHeaderActions.jsx';
 
-export function PageHeaderPreview({ page, onIconChange }) {
+export function PageHeaderPreview({ page, onIconChange, actionsButton, coverActions, hasCover }) {
   const [pickerOrigin, setPickerOrigin] = useState(null);
   const iconButton = useRef(null);
-  const actionsButton = useRef(null);
   const anchorRef = pickerOrigin === 'menu' ? actionsButton : iconButton;
   const hasIcon = Boolean(page.emoji || page.image);
 
@@ -55,7 +54,11 @@ export function PageHeaderPreview({ page, onIconChange }) {
           <PageHeaderActions
             resource={page}
             triggerRef={actionsButton}
-            onChangeIcon={hasIcon ? undefined : () => setPickerOrigin('menu')}
+            handlers={{
+              ...coverActions,
+              'change-icon': hasIcon ? undefined : () => setPickerOrigin('menu'),
+            }}
+            hasCover={hasCover}
           />
         }
       />

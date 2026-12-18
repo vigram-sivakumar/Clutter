@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { decodeLoadedImage } from './decodeLoadedImage';
+import { decodeLoadedImage } from './loadImageElement';
 
 type ImageStatus = 'loading' | 'loaded' | 'failed';
 

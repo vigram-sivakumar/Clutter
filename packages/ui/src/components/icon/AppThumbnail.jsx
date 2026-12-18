@@ -1,11 +1,11 @@
 import React from 'react';
 import { Spinner } from '../startup/Spinner.jsx';
 import { thumbnailClassName, thumbnailStyle } from './thumbnailPresentation';
-import { useImagePresentation } from './useImagePresentation';
+import { useImagePresentation } from '../image-picker/useImagePresentation';
 export {
   useImagePresentation as useThumbnailLoadState,
   hasVisibleImage as hasVisibleThumbnail,
-} from './useImagePresentation';
+} from '../image-picker/useImagePresentation';
 function ThumbnailFrame({
   loadState,
   fallback,

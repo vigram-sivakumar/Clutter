@@ -24,6 +24,8 @@ const client = new CoreClient(async (command) => {
 const { model } = mountWorkspace(document.querySelector('#app'), {
   client,
   ...config,
+  browseUnsplash,
+  openUnsplashLink: globalThis.__clutterOpenUnsplashLink,
   onStartupPhase: (event) => globalThis.__clutterHostEvent?.({ event }),
   openWindow:
     typeof globalThis.__clutterOpenWindow === 'function'
@@ -34,6 +36,20 @@ const { model } = mountWorkspace(document.querySelector('#app'), {
     save: (record) => windowState({ action: 'write', ...record }),
   },
 });
+async function browseUnsplash(request, signal) {
+  const response = await fetch(config.url + '/unsplash', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + config.token,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(request),
+    signal: signal ?? AbortSignal.timeout(10000),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw Error(result.error || 'failed');
+  return result.value;
+}
 async function windowState(request) {
   const r = await fetch(config.url + '/view-state', {
     method: 'POST',

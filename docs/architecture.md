@@ -133,9 +133,11 @@ no authority to change that contract.
 
 Before implementation, identify the live entry point, existing owner, affected
 callers, relevant contracts, and checks. For code adapted from main, inspect its
-imports, hooks, controllers, styles, assets, and tests. Map each dependency to
-a Structured owner or a suitable shared component. Bring over only the pieces
-needed for the authorized task and resolve legacy coupling at that boundary.
+imports, hooks, controllers, styles, assets, and tests. Port the component files
+and their styles for the authorized slice. Preserve the approved layout and
+interactions while mapping dependencies to Structured's existing owners.
+Review visible states, input feedback, keyboard behavior, and focus against
+the source before reporting completion.
 
 During an authorized UI preview, keep sample state with its feature. When live
 wiring is in scope, reuse the existing operation or implement the missing
@@ -203,6 +205,27 @@ When adding, removing, or renaming a resource action, edit its shared
 definition and verify the affected menu entry points. Check that the action
 is enabled only when it is available, calls the intended resource once, and
 uses the same Core path as other authorized clients for a saved change.
+
+## Unsplash covers
+
+The shared Unsplash picker uses the authenticated desktop host to browse the
+existing Cloudflare Worker. The Worker owns the provider key. The app starts
+browsing when the user opens the Unsplash source. The WebView loads images
+from the two Unsplash CDN hosts. Search, Editorial cache, thumbnail readiness,
+and display quality are presentation concerns. They do not change the document.
+
+A saved note stores a validated Unsplash reference through `page.update`.
+Core checks the revision and admits the same change for UI, CLI, and MCP.
+The editor codec preserves the reference with the accepted root. Editor
+content updates cannot change it. The accepted selection triggers provider
+download reporting once per operation in the running owner. The saved cover
+does not depend on the result of that report. Exact operation replay does
+not trigger another report.
+
+The picker uses small thumbnails. A selected cover checks its initial
+display image before replacing the current cover. Shared image presentation
+keeps the loaded tier on screen while a larger image decodes. Resizing changes
+display URLs without modifying the stored photo reference or its credit.
 
 ## Tab-owned navigation (P-40, implemented54)
 

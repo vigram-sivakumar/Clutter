@@ -1,0 +1,94 @@
+.page-cover {
+  position: relative;
+  flex: 1 5 240px;
+  min-inline-size: min(128px, 32%);
+  overflow: hidden;
+  background: var(--surface-secondary);
+}
+
+.page__content > .page-cover {
+  flex: none;
+  block-size: clamp(200px, 25dvh, 280px);
+  margin-inline: var(--space-8);
+  border-radius: var(--radius-md);
+}
+
+.page-cover__image {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.page-cover__controls {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--space-8);
+  inset-inline-end: var(--space-8);
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
+}
+
+.page-cover__controls > .button {
+  border-radius: calc(var(--radius-md) - 3px);
+}
+
+@media (hover: hover) {
+  .page-cover__controls {
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+
+  .page-cover:is(:hover, :focus-within) .page-cover__controls,
+  .page-cover__controls[data-load-failed],
+  .page-cover__controls:has([aria-expanded='true']) {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-cover__controls {
+    transition: none;
+  }
+}
+
+.page-cover__error {
+  display: grid;
+  min-block-size: 100%;
+  place-items: center;
+  padding: var(--space-12);
+  color: var(--foreground-secondary);
+  font-size: var(--text-ui-caption);
+  text-align: center;
+}
+
+.page-cover__image[data-pending] {
+  visibility: hidden;
+}
+
+.page-cover__credit {
+  position: absolute;
+  inset-inline-end: var(--space-8);
+  inset-block-end: var(--space-8);
+  max-inline-size: calc(100% - 2 * var(--space-8));
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--surface-secondary);
+  color: var(--foreground-secondary);
+  font-size: var(--text-ui-caption);
+}
+
+.page-cover__credit a {
+  color: var(--foreground-primary);
+}
+
+.page-cover-title-actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding-inline: var(--space-8);
+}

@@ -179,9 +179,53 @@ const content = object({
   value: json,
 });
 const base = { apiVersion: literal(1), spaceId: id };
+const unsplashPhotoId = text(128, '^[a-zA-Z0-9_-]{1,128}$');
+const unsplashImageHosts = ['images.unsplash.com', 'plus.unsplash.com'];
+const unsplashPageHosts = ['unsplash.com', 'www.unsplash.com'];
+function httpsUrl(hosts: readonly string[]) {
+  return scalar<string>({ type: 'string', maxLength: 2048, format: 'uri' }, (value) => {
+    if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value))
+      return false;
+    try {
+      const url = new URL(value);
+      return hosts.includes(url.hostname) && url.protocol === 'https:' &&
+        !url.port && !url.username && !url.password && !url.hash && url.href === value;
+    } catch {
+      return false;
+    }
+  });
+}
+
+const unsplashCover = object({
+  provider: literal('unsplash'),
+  photoId: unsplashPhotoId,
+  src: httpsUrl(unsplashImageHosts),
+  photographer: text(200, '^.+$'),
+  profile: httpsUrl(unsplashPageHosts),
+  downloadLocation: httpsUrl(['api.unsplash.com']),
+});
+export type UnsplashCover = Infer<typeof unsplashCover>;
+export function parseUnsplashCover(value: unknown): UnsplashCover {
+  const cover = unsplashCover.parse(value);
+  const download = new URL(cover.downloadLocation);
+  if (download.pathname !== '/photos/' + cover.photoId + '/download' ||
+      download.searchParams.getAll('ixid').length > 1)
+    return bad();
+  for (const [key, value] of download.searchParams) {
+    if (key !== 'ixid' || !/^[a-zA-Z0-9+/=_-]{1,512}$/.test(value)) return bad();
+  }
+  return cover;
+}
+
+const validatedUnsplashCover: Schema<UnsplashCover> = {
+  json: unsplashCover.json,
+  parse: parseUnsplashCover,
+};
+const emptyCover = scalar<null>({ type: 'null' }, (value) => value === null);
 const patch = object({
   content: optional(content),
   properties: optional(properties),
+  cover: optional(union(validatedUnsplashCover, emptyCover)),
 });
 const head = text(64, '^[a-f0-9]{64}$');
 export const MAX_ASSET_BYTES = 20 * 1024 * 1024;
@@ -385,6 +429,7 @@ export type PageKind = Extract<Command, { method: 'page.create' }>['kind'];
 export type PageSnapshot = PageContent & {
   title: string;
   task?: TaskPlacement;
+  cover?: UnsplashCover;
   pageId: string;
   kind: PageKind;
   head: string;

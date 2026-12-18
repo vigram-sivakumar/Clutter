@@ -15,6 +15,7 @@ import {
   createMenuProfile,
   helpMenuProfile,
   pageHeaderMenuProfile,
+  pageCoverMenuProfile,
   resourceMenuProfiles,
   spaceMenuProfile,
   type ResourceKind,
@@ -86,14 +87,35 @@ export function buildResourceMenu(
 
 export function buildPageHeaderMenu(
   target: ResourceMenuTarget,
-  onChangeIcon?: () => void
+  handlers: ResourceActionHandlers,
+  hasCover: boolean
 ) {
-  const profile = onChangeIcon
-    ? pageHeaderMenuProfile
-    : pageHeaderMenuProfile.filter((id) => id !== 'change-icon');
-  const menu = buildTargetMenu(target, profile, { 'change-icon': onChangeIcon });
-  const changeIcon = menu.items.find(({ id }) => id === 'change-icon');
-  if (changeIcon) changeIcon.opensInlineEdit = true;
+  const profile = pageHeaderMenuProfile.filter((id) => {
+    if (id === 'change-icon' || id === 'show-cover-image') return Boolean(handlers[id]);
+    if (id === 'add-cover-image') return !hasCover;
+    return true;
+  });
+  const menu = buildTargetMenu(target, profile, handlers);
+  for (const item of menu.items) {
+    if (item.id === 'change-icon' || item.id === 'add-cover-image') item.opensInlineEdit = true;
+  }
+  return menu;
+}
+
+export function buildPageCoverMenu(
+  target: ResourceMenuTarget,
+  placement: 'above' | 'side',
+  handlers: ResourceActionHandlers
+) {
+  const menu = buildTargetMenu(target, pageCoverMenuProfile, handlers);
+  for (const item of menu.items) {
+    if (item.id === 'change-cover-image') item.opensInlineEdit = true;
+    if (item.id === 'cover-right') {
+      item.groupTitle = 'Position';
+      item.selected = placement === 'side';
+    }
+    if (item.id === 'cover-top') item.selected = placement === 'above';
+  }
   return menu;
 }
 

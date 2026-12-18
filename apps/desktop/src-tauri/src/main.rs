@@ -324,6 +324,23 @@ fn create_window(
                                 Some("close") => {
                                     close_reply(&handle, &nav_label, &message, &nav_windows)
                                 }
+                                #[cfg(target_os = "macos")]
+                                Some("open-unsplash-link") => {
+                                    if let Some(url) = message["url"].as_str().and_then(|v| tauri::Url::parse(v).ok()) {
+                                        if url.scheme() == "https"
+                                            && matches!(url.host_str(), Some("unsplash.com" | "www.unsplash.com"))
+                                            && url.port().is_none()
+                                            && url.username().is_empty()
+                                            && url.password().is_none()
+                                        {
+                                            std::thread::spawn(move || {
+                                                let _ = std::process::Command::new("/usr/bin/open")
+                                                    .arg(url.as_str())
+                                                    .status();
+                                            });
+                                        }
+                                    }
+                                }
                                 Some("dev-quit") if nav_config["development"] == true => {
                                     handle.exit(0);
                                 }

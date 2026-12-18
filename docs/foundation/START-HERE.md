@@ -35,9 +35,18 @@ with no open note shows the sample Project kickoff title and emoji in the
 document area. Click the sample icon to open the Emoji and Image picker.
 Emoji, image links and local images update the header and breadcrumb for
 the current window session. After removing the icon, use Change icon from
-the title-section menu to add it back. Cover image, Description, and
-Properties are disabled previews. A restored editor displays its own title
-and keeps its pane and scroll area.
+the title-section menu to add it back. Cover image opens a picker with
+Images, Link, and Unsplash sources. Images accepts local uploads. Unsplash
+browses the Editorial feed, supports search and shuffle, and retains the
+loader while thumbnails settle. The Link source accepts Unsplash photo page
+links. A saved note can set or remove an Unsplash cover through its title
+actions. The photo and credit persist through Core. Local uploads stay in
+the sample preview. Cover placement and visibility are window UI state.
+The preview starts with the cover on the right. Its menu can move it above the title, hide it, replace it, or remove
+it. Show cover image in the title-section menu reveals a hidden cover.
+Cover choices live in the sample page preview. Description and Properties
+are disabled previews. A restored editor displays its own title and keeps
+its pane and scroll area.
 The old visible development controls are now test fixtures. The editor still
 mounts through the retained surface lifecycle. The user confirmed a saved
 note restored after reopening the initial UI branch.

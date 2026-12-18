@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
+import { Fault, SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
 import { SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
 import { MediaIngress } from '../media-ingress.mjs';
 import { readSession } from './session.mjs';
 import { WindowStateStore } from './view-state.mjs';
+import { createUnsplashService } from '../integrations/unsplash.mjs';
+import { UnsplashRequestError } from '../integrations/UnsplashRequestError.ts';
 const [resources, directory] = process.argv.slice(2);
 if (
   process.version !== 'v24.22.1' ||
@@ -36,6 +38,7 @@ let core,
   ready = false,
   draining = false;
 const pending = new Set();
+const unsplash = createUnsplashService();
 const principal = (peerId) => ({
   spaceId: m.spaceId,
   peerId,
@@ -44,12 +47,12 @@ const principal = (peerId) => ({
 async function execute(c, peerId) {
   return core.execute(c, principal(peerId));
 }
-async function body(req) {
+async function body(req, limit = MAX_COMMAND_FRAME_BYTES) {
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_COMMAND_FRAME_BYTES) throw Error('FRAME_LIMIT');
+    if (size > limit) throw Error('FRAME_LIMIT');
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -128,7 +131,7 @@ const server = createServer(
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
           'content-security-policy':
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob: https://images.unsplash.com https://plus.unsplash.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
         });
         res.end(readFileSync(join(resources, 'web', name)));
         return;
@@ -171,6 +174,22 @@ const server = createServer(
         return reply({ error: 'INVALID_CONTROL' }, 400);
       }
       if (token === 'admin') return reply({ error: 'FORBIDDEN' }, 403);
+      if (url.pathname === '/unsplash' && !url.search && token === 'ui') {
+        if (draining) return reply({ error: 'OWNER_STOPPING' }, 503);
+        const disconnect = new AbortController();
+        res.once('close', () => disconnect.abort());
+        try {
+          const input = await body(req, 4096);
+          const value = await unsplash.browse(input, disconnect.signal);
+          if (!res.destroyed) reply({ ok: true, value });
+        } catch (error) {
+          if (!res.destroyed) {
+            if (error instanceof Fault) reply({ error: error.code }, 400);
+            else reply({ error: error instanceof UnsplashRequestError ? error.kind : 'failed' }, 502);
+          }
+        }
+        return;
+      }
       const request = (async () => {
         const c = await body(req);
         if (draining) throw Error('OWNER_STOPPING');
@@ -218,6 +237,7 @@ server.listen(
       if (vault.spaceId !== m.spaceId) throw Error('WRONG_SPACE');
       core = new SpaceService(vault, qualifiedEngine, {
         newGrant: () => randomUUID(),
+        onCoverSelected: (cover) => unsplash.reportSelection(cover),
       });
       ingress = new MediaIngress({
         directory: join(directory, 'pending'),

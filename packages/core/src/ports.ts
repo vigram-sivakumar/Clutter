@@ -8,6 +8,7 @@ import type {
   AssetMeta,
   AssetLink,
   TaskPlacement,
+  UnsplashCover,
 } from './contracts.ts';
 export type Root = {
   pageId: string;
@@ -19,8 +20,8 @@ export type Stored = Root & { sequence: number };
 /** Engine owns codec/schema interpretation, not persistence. */
 export interface PageEngine {
   create(pageId: string, kind: PageKind, content: PageContent): Root;
-  update(previous: Root, content: PageContent): Root;
-  project(root: Root): PageContent & { title: string; task?: TaskPlacement };
+  update(previous: Root, content: PageContent & { cover?: UnsplashCover | null }): Root;
+  project(root: Root): PageContent & { title: string; task?: TaskPlacement; cover?: UnsplashCover };
   createInlineTask?(pageId: string, task: TaskPlacement): Root;
   withTaskPlacement?(previous: Root, task: TaskPlacement): Root;
   assetLinks?(root: Root): AssetLinks;

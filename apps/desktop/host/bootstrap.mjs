@@ -45,6 +45,7 @@ export function bootstrap(config, { caretTrace = false } = {}) {
    const timer=setTimeout(()=>{pending.delete(request.requestId);reject(Error('WINDOW_OUTCOME_UNKNOWN'));},30000);
    pending.set(request.requestId,{promise,resolve,reject,timer});emit({event:'open-window',pageId:request.pageId,requestId:request.requestId});return promise;
  }});
+ Object.defineProperty(globalThis,'__clutterOpenUnsplashLink',{value:url=>{if(typeof url==='string'&&url.length<=4096)emit({event:'open-unsplash-link',url});}});
  Object.defineProperty(globalThis,'__clutterHostEvent',{value:m=>{if(['loading','ready','error'].includes(m?.event))emit({event:m.event});}});
  Object.defineProperty(globalThis,'__clutterClose',{value:async guardNonce=>{let safe=false;try{safe=(await globalThis.clutterWindow?.prepareClose())?.safe===true;}catch{}emit({event:'close',guardNonce,safe});}});
  Object.defineProperty(globalThis,'__clutterResume',{value:()=>globalThis.clutterWindow?.resume()});

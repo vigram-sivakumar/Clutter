@@ -22,6 +22,7 @@ import type {
   Json,
   TaskPlacement,
   PageSummary,
+  UnsplashCover,
 } from './contracts.ts';
 import type {
   PageEngine,
@@ -31,7 +32,10 @@ import type {
   Root,
   RootChange,
 } from './ports.ts';
-export type ContextOptions = { newGrant: () => string };
+export type ContextOptions = {
+  newGrant: () => string;
+  onCoverSelected?: (cover: UnsplashCover) => Promise<void>;
+};
 type ContextGrant = { pageId: string; peerId: string; grant: string };
 function taskSlots(content: Json): Map<string, string> {
   const { content: blocks } = content as {
@@ -444,11 +448,16 @@ class PageOperations {
     }
     if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
     if (Object.keys(c.patch).length === 0) throw new Fault('EMPTY_PATCH');
-    const root = this.engine.update(previous, {
-      ...this.engine.project(previous),
-      ...c.patch,
-    });
-    return this.vault.commit(c, this.pageChanges(root, previous));
+    const fields = this.engine.project(previous);
+    const root = this.engine.update(previous, { ...fields, ...c.patch });
+    const receipt = await this.vault.commit(c, this.pageChanges(root, previous));
+    if (c.patch.cover && c.patch.cover.photoId !== fields.cover?.photoId) {
+      const cover = c.patch.cover;
+      // Provider reporting follows an accepted selection, outside the save path.
+      // Exact operation replay returns earlier and never reports again.
+      void Promise.resolve().then(() => this.options?.onCoverSelected?.(cover)).catch(() => {});
+    }
+    return receipt;
   }
 }
 const boundVaults = new WeakSet<SpaceStore>();

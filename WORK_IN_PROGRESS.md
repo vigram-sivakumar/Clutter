@@ -6,39 +6,120 @@ Include in related authorized commits; delete by normal commit before merge.
 
 ## Objective, scope and revision
 
-- Current task is committing and pushing the Structured UI checkpoint.
-- Branch: `work/structured-ui-shell`, branched from
-  `work/block-editor-inline-tasks` at `fad22677ce9e6c0e21f1d192f096d8f0478c74f7`.
-- Foundation changes checkpointed in that commit. Its parent is `52d2eeeae`
-  (build91). The accumulated Structured UI, development workflow, and documentation
-  changes are being included in the user-authorized checkpoint.
-- User authorized commit and push on 2026-12-18. Origin is
-  git@github.com:vigram-sivakumar/Clutter.git. GitHub access succeeded.
-- Scope is the current Structured branch and its accumulated task work.
-  Merge and publication of the separate Markdown main checkout are outside scope.
+- Current task is the shared Unsplash integration and page cover UI on `work/structured-ui-shell`, based on
+  pushed UI checkpoint `3aa970f9`. The cover changes are uncommitted.
+- The user approved adapting the essential cover UI and then connecting
+  Unsplash on saved notes. The shared picker uses Structured CSS with
+  the reference loader.
+
+## Unsplash picker parity — 2026-12-18
+
+The user reported that the rebuilt picker showed photos but differed from
+Markdown main. Reference `c619e97009288a7339380fe7390c0163bbd8d605`
+has four columns, 84px tiles, 12px side insets, 1.2 resting image scale,
+muted links from base.css, and a `by` prefix on photographer credits.
+The prior port had three columns, 76px tiles, 8px insets, 1.08 scale,
+browser default credit links, and no prefix. The thumbnail component's own
+stylesheet matched main. Its integration and the Structured cover operation
+continue to use the current adapters.
+
+This incremental correction brings over main's Unsplash stylesheet and applies
+its link, tile reset and keyboard focus defaults within the shared picker.
+The full Markdown base.css also owns root sizing, page scroll and editor styles,
+so it is not imported. Inline Try again and reduced motion remain available.
+Both apps use the Worker Editorial feed, random starting pages, and independent
+local caches, so the photos differ even with matching layout. Compare visuals
+using identical search inputs or a fixed photo fixture.
+
+The prepared CSS and caption change require application to the current task
+checkout, then a macOS visual comparison in the watched app. Review hover,
+Tab/Shift+Enter, correct credits and the existing selection action. The user's
+screenshot established successful loading in the rebuilt app before this patch.
+The patch passed the apply check against the current dirty Structured tree.
+Isolated application reproduced all prepared files. Reapplication and application
+to Markdown main were refused. The Safari-targeted CSS and app bundles passed,
+and a fixed-photo DOM check passed for thumbnail settlement, the byline, the
+Shift+Enter credit shortcut, and the selection payload. Package boundaries
+passed for 326 source files and `git diff --check` passed on the original tree.
+These checks do not establish native rendering after application. This chat
+cannot write to the task checkout, so the original files were not edited.
 
 ## Phase and status
 
-User-authorized source checkpoint for work/structured-ui-shell. Includes the
-themed shell, sidebar and page UI, shared menus and pickers, watched development
-workflow, organization changes, and mandatory architecture guidance.
+The user approved live Unsplash support using the existing Worker, with
+Structured styles and the reference loader and image behavior. The shared
+picker uses a three-column grid and the ported spinner and thumbnail
+settlement sequence. Search, Shuffle, the Editorial cache, credit links,
+and progressive cover display reuse main's behavior.
 
-Verification on macOS with pinned Node24.22.1 passed:
-- `npm test`: 276 passed, 0 failed, 0 skipped.
-- `npm run typecheck`: passed.
-- `npm run check:boundaries`: 311 shared source files passed.
-- `git diff --cached --check`: passed after three whitespace corrections.
+The desktop host serves the authenticated provider route. The saved cover
+reference uses Core page.update and the existing accepted root. Browser
+and backend projections share the cover parser. Asset files still use
+the existing immutable media path. The real note cover picker saves
+Unsplash photos and resolves Unsplash photo page links. The sample page
+keeps local uploads. Cover layout and visibility stay in window UI state.
+The direct editor file action keeps its approved UX.
 
-Self-review covered the staged source inventory, dependency/host changes,
-shared UI entry points, owner-preserving module renames, and the prior scoped
-reviews recorded below. The staged inventory contains source, styles, tests,
-and documentation, with no untracked binaries, files above 500 KB, or symlinks.
-Native visual observations and release qualification retain their recorded
-scopes. This is a development checkpoint.
+Verification passed for the bundled UI loader and thumbnail settlement, a
+saved selection on an open note, SQLite reopen, rejected references,
+conflict handling, exact operation replay, CLI/MCP acceptance, type
+checking, and package boundaries. The macOS host passed a Cargo check
+with the pinned lock in a temporary project. The runtime adapter parsed
+30 Editorial photos from the existing deployed Worker. Native visual
+review is pending. Start a fresh local build with npm run desktop -- --new
+to load the new native host and runtime. The full suite passed 278 tests.
+The image-quality tier test added during that run passed separately.
+The Unsplash error state now offers a single inline Try again link button.
+Its primary variant matches main's regular link usage and selects the shared
+accent underline color. The shared Button stylesheet and underline sizing
+tokens match main. The earlier caller used the default ghost variant.
 
-The user authorized committing and pushing this branch to origin. When
-resuming, confirm HEAD matches origin/work/structured-ui-shell, then continue
-with the next user-directed UI slice.
+## Previous page-cover preview
+
+Markdown main at `c619e9700` uses a right-side cover by default, a top layout
+inside the page scroll area, and a separate picker and cover menu. Its picker
+also connects to vault assets and Unsplash. Structured uses the existing
+Overlay, shared catalog, and browser image selection. Right and Top placement,
+Hide and Show, replacement, and removal use local preview state. After the
+user reported the visual difference, the picker regained main's three source
+tiles, header spacing, and per-source body layout. The extra Cancel
+footer was removed. Unsplash shows its preview state. The Structured host's
+content policy permits same-origin requests and blob images. Live Unsplash
+needs a Structured network integration and a usable path to the existing proxy.
+Direct remote images were simulated in bundled tests and are blocked by that
+policy in the running WebView.
+
+The user confirmed future UI work must port the component files and styles
+from main, then adapt or organize them within Structured. The root agent
+instructions, architecture review, and frontend continuation prompt carry
+this rule. The cover picker now applies main's button reset, typography,
+and link feedback. The user removed the empty Assets message from the
+Images view, which shows Upload and its hint. Add remains available with an
+empty field. An empty submit focuses and shakes the address without loading an
+image. Syntax and load errors appear in the existing hint slot. The bundled
+startup check now asserts the enabled empty Add action, field focus, shake
+class and emitted animation, and absence of a load on empty submit. It and
+the 315-source boundary audit passed.
+
+Image validation, cancellation, and object URL ownership now share one hook
+between the cover and icon pickers. Cover-specific layout and picker controls
+stay with the page feature. Page accepts a cover slot and controls its
+placement. The retained editor still has its existing branch and scroll panes.
+
+Focused bundled UI automation verified link validation, setting a cover,
+Top layout, Hide and Show, local replacement, removal, object URL cleanup,
+and the existing icon flow. TypeScript, package boundaries, and diff
+formatting passed. The follow-up bundled startup check covered all three
+sources, the Unsplash preview state, and the existing cover flows. Package
+boundaries and diff formatting passed again. Native cover geometry and paint
+remain to be observed.
+Next action is to visually review the cover UI in the existing dev workflow.
+
+## Previous Structured UI checkpoint
+
+The shell, sidebar, shared menus and pickers, watched workflow, and
+architecture rules were pushed to origin at `3aa970f9`. The checkpoint
+passed all 276 tests, type checks, and the 311-source boundary check.
 
 ## Previous architecture rules checkpoint
 

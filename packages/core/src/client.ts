@@ -7,6 +7,7 @@ import {
   parseAssetLinks,
   parseAssetMeta,
   parseTaskPlacement,
+  parseUnsplashCover,
 } from './contracts.ts';
 import type {
   Command,
@@ -84,6 +85,7 @@ export class CoreClient {
           )
             throw Error('INVALID_REPLY');
           const page = v as PageSnapshot;
+          if (page.cover !== undefined) parseUnsplashCover(page.cover);
           if (page.task !== undefined) {
             if (page.kind !== 'task') throw Error('INVALID_REPLY');
             parseTaskPlacement(page.task);

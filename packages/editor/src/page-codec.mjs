@@ -1,5 +1,5 @@
 import { tableNodeAttrs } from './table-model.mjs';
-import { parseTaskPlacement } from '../../core/src/contracts.ts';
+import { parseTaskPlacement, parseUnsplashCover } from '../../core/src/contracts.ts';
 import { validateFormat } from './formatting-spec.mjs';
 import { PAGE_CODEC, pageRootPrefix } from '../../core/src/root-envelope.ts';
 import { pageFields } from '../../core/src/page-fields.ts';
@@ -97,8 +97,12 @@ export function projection(d, kind) {
     : undefined;
   if ([...d.share.keys()].sort().join() !== 'links,page')
     throw Error('UNSUPPORTED_PAGE_ROOT');
+  const cover = record.has('cover') ? parseUnsplashCover(record.get('cover')) : undefined;
+  const keys = ['content', 'properties'];
+  if (cover) keys.push('cover');
+  if (task) keys.push('task');
   if (
-    [...record.keys()].sort().join() !== (task ? 'content,properties,task' : 'content,properties') ||
+    [...record.keys()].sort().join() !== keys.sort().join() ||
     !(record.get('content') instanceof Y.XmlFragment) ||
     !(record.get('properties') instanceof Y.Map)
   )
@@ -110,7 +114,7 @@ export function projection(d, kind) {
   );
   validateProperties(p.properties);
   validatePage(kind, entityProjection(p, kind));
-  return task ? { ...p, task } : p;
+  return { ...p, ...(task ? { task } : {}), ...(cover ? { cover } : {}) };
 }
 export const entityProjection = (p, _kind) => ({
   content: p.content,

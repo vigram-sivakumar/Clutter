@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { OverflowMenu } from '../../components/menu/OverflowMenu';
 import { buildPageHeaderMenu } from '../resource-actions/buildResourceMenu.ts';
 
-export function PageHeaderActions({ resource, onChangeIcon, triggerRef }) {
+export function PageHeaderActions({ resource, handlers, hasCover, triggerRef }) {
   const [open, setOpen] = useState(false);
 
   return (
     <OverflowMenu
-      {...buildPageHeaderMenu(resource, onChangeIcon)}
+      {...buildPageHeaderMenu(resource, handlers, hasCover)}
       triggerRef={triggerRef}
       open={open}
       onOpenChange={setOpen}

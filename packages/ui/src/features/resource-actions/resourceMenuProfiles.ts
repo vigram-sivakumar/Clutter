@@ -31,8 +31,13 @@ export const helpMenuProfile = {
 export const pageHeaderMenuProfile = [
   'change-icon',
   'add-cover-image',
+  'show-cover-image',
   'add-description',
   'add-property',
+] as const satisfies readonly ResourceActionId[];
+
+export const pageCoverMenuProfile = [
+  'change-cover-image', 'cover-right', 'cover-top', 'hide-cover-image', 'remove-cover-image',
 ] as const satisfies readonly ResourceActionId[];
 
 /** Profiles choose membership. The catalog supplies the order and dividers. */

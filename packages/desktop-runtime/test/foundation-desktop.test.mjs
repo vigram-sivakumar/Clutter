@@ -477,6 +477,15 @@ test('bundled startup reveals the static sidebar and restored editor together in
     titlebarOverlay: true,
   };
   const firstLayout = Promise.withResolvers();
+  const unsplashPhoto = {
+    provider: 'unsplash',
+    photoId: 'test-photo1',
+    src: 'https://images.unsplash.com/photo-cover?w=1080&ixid=abc',
+    thumbnail: 'https://images.unsplash.com/photo-cover?w=200&ixid=abc',
+    photographer: 'Test Photographer',
+    profile: 'https://unsplash.com/@test',
+    downloadLocation: 'https://api.unsplash.com/photos/test-photo1/download?ixid=abc',
+  };
   const principal = {
     spaceId: store.spaceId, peerId: 'ui', scopes: ['read', 'write'],
   };
@@ -610,13 +619,42 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.deepEqual(headerChoices.map((item) => item.querySelector('[data-icon]').dataset.icon), [
       'image', 'description', 'info',
     ]);
-    assert.ok(headerChoices.every((item) => item.getAttribute('aria-disabled') === 'true'));
+    assert.notEqual(headerChoices[0].getAttribute('aria-disabled'), 'true');
+    assert.ok(headerChoices.slice(1).every((item) => item.getAttribute('aria-disabled') === 'true'));
+    const coverPicker = () => ui.doc.querySelector('[role=dialog][aria-label="Cover image"]');
+    const inCoverPicker = (label) => [...coverPicker().querySelectorAll('button')].find(
+      (button) => button.textContent.trim() === label
+    );
     headerChoices[0].click();
-    assert.ok(headerMenu());
-    headerMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+    await ui.wait(() => !headerMenu() && !!coverPicker());
+    const sourceChoices = coverPicker().querySelector('[role=group][aria-label="Image source"]');
+    assert.deepEqual([...sourceChoices.querySelectorAll('button')].map((button) => button.textContent.trim()), [
+      'Images', 'Link', 'Unsplash',
+    ]);
+    assert.equal(inCoverPicker('Images').getAttribute('aria-pressed'), 'true');
+    const originalFetchForCover = ui.dom.window.fetch;
+    const requests = [];
+    ui.dom.window.fetch = async (address, options) => {
+      if (!String(address).endsWith('/unsplash')) return originalFetchForCover(address, options);
+      requests.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ ok: true, value: [unsplashPhoto] }) };
+    };
+    inCoverPicker('Unsplash').click();
+    await ui.wait(() => !!coverPicker().querySelector('[aria-label="Loading images"]'));
+    const search = coverPicker().querySelector('input[aria-label="Search Unsplash"]');
+    assert.equal(search.disabled, false);
+    await ui.wait(() => !!coverPicker().querySelector('.unsplash-picker__card img'));
+    const result = () => coverPicker().querySelector('button[aria-label="Use photo 1 by Test Photographer"]');
+    assert.equal(result().disabled, true);
+    coverPicker().querySelector('.unsplash-picker__card img').dispatchEvent(new ui.dom.window.Event('load'));
+    await ui.wait(() => result() && !result().disabled);
+    assert.equal(requests[0].action, 'editorial');
+    assert.equal(coverPicker().querySelector('input[type=file]'), null);
+    ui.dom.window.fetch = originalFetchForCover;
+    coverPicker().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
       key: 'Escape', bubbles: true, cancelable: true,
     }));
-    await ui.wait(() => !headerMenu() && ui.doc.activeElement === headerMore);
+    await ui.wait(() => !coverPicker() && ui.doc.activeElement === headerMore);
     const picker = () => ui.doc.querySelector('[role=dialog][aria-label="Choose icon"]');
     const iconButton = () => headerPreview.querySelector('button[aria-label="Change icon"]');
     iconButton().click();
@@ -700,6 +738,70 @@ test('bundled startup reveals the static sidebar and restored editor together in
     await ui.wait(() => !!picker());
     picker().querySelector('button[aria-label="Remove icon"]').click();
     await ui.wait(() => !picker() && revoked.includes(localSrc));
+    const menuChoice = (menu, label) => [...menu.querySelectorAll('[role=menuitem]')].find(
+      (item) => item.querySelector('.menu__item-label')?.textContent === label
+    );
+    headerMore.click();
+    await ui.wait(() => !!headerMenu());
+    menuChoice(headerMenu(), 'Cover image').click();
+    await ui.wait(() => !!coverPicker());
+    inCoverPicker('Link').click();
+    await ui.wait(() => !!coverPicker().querySelector('form'));
+    ui.dom.window.Image = function TestCoverImage() {
+      validationImage = new originalImage();
+      return validationImage;
+    };
+    const coverLink = coverPicker().querySelector('input[aria-label="Image URL"]');
+    const coverAdd = inCoverPicker('Add');
+    assert.equal(coverAdd.disabled, false);
+    const previousValidation = validationImage;
+    coverAdd.click();
+    assert.equal(ui.doc.activeElement, coverLink);
+    assert.ok(coverLink.classList.contains('input__field--shake'));
+    assert.equal(validationImage, previousValidation, 'an empty link should not start a load');
+    for (const value of ['file:///invalid.png', 'https://example.test/cover.png']) {
+      setInputValue(coverLink, value);
+      coverLink.form.dispatchEvent(new ui.dom.window.Event('submit', { bubbles: true, cancelable: true }));
+      if (value.startsWith('file:')) await ui.wait(() => !!coverPicker().querySelector('[role=alert]'));
+    }
+    await ui.wait(() => validationImage.src === 'https://example.test/cover.png');
+    validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+    const cover = () => emptyPage.querySelector('.page-cover');
+    const coverMenu = () => ui.doc.querySelector('[role=menu][aria-label="Cover actions"]');
+    const openCoverMenu = async () => {
+      cover().querySelector('button[aria-label="Cover actions"]').click();
+      await ui.wait(() => !!coverMenu());
+    };
+    await ui.wait(() => !coverPicker() && !!cover());
+    assert.equal(cover().querySelector('img').src, 'https://example.test/cover.png');
+    assert.equal(cover().parentElement, emptyPage);
+    await openCoverMenu();
+    menuChoice(coverMenu(), 'Top').click();
+    await ui.wait(() => !coverMenu() && cover().parentElement.matches('.page__content'));
+    await openCoverMenu();
+    menuChoice(coverMenu(), 'Hide').click();
+    await ui.wait(() => !cover());
+    headerMore.click();
+    await ui.wait(() => !!headerMenu());
+    menuChoice(headerMenu(), 'Show cover image').click();
+    await ui.wait(() => !!cover() && !headerMenu());
+    await openCoverMenu();
+    menuChoice(coverMenu(), 'Change cover image').click();
+    await ui.wait(() => !!coverPicker());
+    const localCover = 'blob:http://127.0.0.1:12345/test-cover';
+    ui.dom.window.URL.createObjectURL = () => localCover;
+    const coverFile = coverPicker().querySelector('input[type=file]');
+    Object.defineProperty(coverFile, 'files', {
+      value: [new ui.dom.window.File(['cover image'], 'cover.png', { type: 'image/png' })],
+    });
+    coverFile.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+    assert.equal(validationImage.src, localCover);
+    validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+    ui.dom.window.Image = originalImage;
+    await ui.wait(() => !coverPicker() && cover().querySelector('img').src === localCover);
+    await openCoverMenu();
+    menuChoice(coverMenu(), 'Remove').click();
+    await ui.wait(() => !cover() && revoked.includes(localCover));
     assert.equal(topBar.getAttribute('data-tauri-drag-region'), 'deep');
     assert.equal(sidebar.closest('[data-tauri-drag-region]'), null);
     assert.equal(toggle.nextElementSibling, sidebarSlot);
@@ -1440,6 +1542,8 @@ test('bundled startup reveals the static sidebar and restored editor together in
           openStarted = true;
           await openEditor.promise;
         }
+        if (new URL(address).pathname === '/unsplash')
+          return Response.json({ ok: true, value: [unsplashPhoto] });
         return request(address, options);
       },
     });
@@ -1475,6 +1579,31 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(ui.doc.querySelector('[role=progressbar]'), null);
     assert.equal(editor.closest('[inert]'), null);
     assert.equal(editor.closest('[data-tauri-drag-region]'), null);
+    const liveTitleActions = ui.doc.querySelector('.page-cover-title-actions button');
+    liveTitleActions.click();
+    await ui.wait(() => !!headerMenu());
+    menuChoice(headerMenu(), 'Cover image').click();
+    await ui.wait(() => !!coverPicker()?.querySelector('.unsplash-picker__card img'));
+    coverPicker().querySelector('.unsplash-picker__card img').dispatchEvent(new ui.dom.window.Event('load'));
+    const livePhoto = () => coverPicker()?.querySelector('button[aria-label="Use photo 1 by Test Photographer"]');
+    await ui.wait(() => livePhoto() && !livePhoto().disabled);
+    let coverProbe;
+    const nativeImage = ui.dom.window.Image;
+    ui.dom.window.Image = function TestCoverProbe() {
+      coverProbe = new nativeImage();
+      return coverProbe;
+    };
+    livePhoto().click();
+    await ui.wait(() => !!coverProbe?.src);
+    assert.equal(new URL(coverProbe.src).searchParams.get('w'), '1080');
+    coverProbe.dispatchEvent(new ui.dom.window.Event('load'));
+    await ui.wait(() => ui.doc.querySelector('.page-cover__credit')?.textContent.includes('Test Photographer') && !coverPicker());
+    ui.dom.window.Image = nativeImage;
+    const covered = await service.execute({
+      apiVersion: 1, method: 'page.read', spaceId: store.spaceId, pageId: first,
+    }, principal);
+    assert.equal(covered.value.cover.src, unsplashPhoto.src);
+    assert.equal(ui.active(), editor, 'cover selection should preserve the mounted editor');
     restoredSidebar.querySelector('[aria-label="Daily Notes"]').click();
     await ui.wait(() => !!restoredSidebar.querySelector('.calendar'));
     const calendarBeforeToggle = restoredSidebar.querySelector('.calendar');
@@ -1531,6 +1660,10 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageTopBar.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageBreadcrumb.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageHeader.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageCover.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageCoverPicker.css')));
+  assert.match(styles, /\.page-cover-picker__source\s*\{[^}]*appearance:\s*none;[^}]*padding:\s*0;[^}]*border:\s*0;/);
+  assert.match(styles, /\.input__field--shake\s*\{[^}]*animation:\s*input-rejection-shake\s+240ms/);
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/icon-picker/IconPicker.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/input/Input.css')));
   assert.match(styles, /\.icon-picker\s*\{[^}]*inline-size:\s*fit-content;/);

@@ -9,10 +9,9 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Page } from './components/page/Page.jsx';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
-import { PageHeaderPreview } from './features/page/PageHeaderPreview.jsx';
+import { PageWithCover } from './features/page/PageWithCover.jsx';
 import { PageMoreActions } from './features/page/PageMoreActions.jsx';
 import { samplePage, samplePageAncestors } from './features/page/samples/pageSamples.mjs';
 import { WindowWorkspace } from './window-workspace.mjs';
@@ -31,6 +30,8 @@ const lifecycle = (m) => JSON.stringify([m.ready, m.frozen]);
 const workspacePhase = (m) =>
   m.startupError ? 'error' : m.ready ? 'ready' : 'loading';
 const hasOpenEditor = (m) => m.navigation.tabs.length > 0;
+const activePageId = (m) => m.pageId;
+const activeCover = (m) => m.covers.get(m.pageId);
 const navigation = (m) =>
   JSON.stringify([m.ready, m.frozen, m.navigation.snapshot()]);
 const statusText = (m) => m.status;
@@ -114,6 +115,8 @@ function WindowFrame({ titlebarOverlay, children }) {
 function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar }) {
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
+  const pageId = useModel(model, activePageId);
+  const cover = useModel(model, activeCover);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
   const [revealed, setRevealed] = useState(false);
@@ -180,6 +183,14 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
     setSidebarVisible((visible) => !visible);
   }
 
+  const topBar = (
+    <PageTopBar
+      titlebarOverlay={titlebarOverlay}
+      leading={<PageBreadcrumb items={[...samplePageAncestors, previewPage]} />}
+      trailing={<PageMoreActions resource={samplePage} />}
+    />
+  );
+
   return (
     <WindowFrame titlebarOverlay={titlebarOverlay}>
       {workspace === 'ready' && (
@@ -216,22 +227,18 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
           )}
           <main className="page-area">
             <WorkspaceStatus model={model} />
-            <Page
-              scrollable={!editorOpen}
-              topBar={
-                <PageTopBar
-                  titlebarOverlay={titlebarOverlay}
-                  leading={<PageBreadcrumb items={[...samplePageAncestors, previewPage]} />}
-                  trailing={<PageMoreActions resource={samplePage} />}
-                />
-              }
+            <PageWithCover
+              page={editorOpen ? {
+                id: pageId,
+                kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
+                cover,
+              } : previewPage}
+              topBar={topBar}
+              onIconChange={setSampleIdentity}
+              model={model}
             >
-              {editorOpen ? (
-                <Panels model={model} focusReady={revealed} />
-              ) : (
-                <PageHeaderPreview page={previewPage} onIconChange={setSampleIdentity} />
-              )}
-            </Page>
+              {editorOpen && <Panels model={model} focusReady={revealed} />}
+            </PageWithCover>
           </main>
         </div>
       )}

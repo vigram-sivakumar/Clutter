@@ -76,9 +76,9 @@ main from its separate checkout for the actual layout, components, tokens,
 CSS and keyboard behavior. Use it as a read-only reference.
 
 Structured's architecture and approved contracts govern this task. Before
-adapting code from main, inspect its dependencies and map them to the existing
-Structured owners. Apply its visual and interaction ideas through the shared
-components, command path, and editor lifecycle here. Main's architecture and
+porting UI from main, start with the component files and their styles. Review
+and preserve the approved visual and interaction details while adapting
+dependencies to Structured's shared components, command path, and editor lifecycle. Main's architecture and
 agent instructions govern its own implementation.
 
 Follow the Required repository structure section in root AGENTS.md for
