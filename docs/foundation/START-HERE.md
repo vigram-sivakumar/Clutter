@@ -37,10 +37,11 @@ Emoji, image links and local images update the header and breadcrumb for
 the current window session. After removing the icon, use Change icon from
 the title-section menu to add it back. Cover image opens a picker with
 Images, Link, and Unsplash sources. Images accepts local uploads. Unsplash
-browses the Editorial feed, supports search and shuffle, and retains the
-loader while thumbnails settle. The Link source accepts Unsplash photo page
-links. A saved note can set or remove an Unsplash cover through its title
-actions. The photo and credit persist through Core. Local uploads stay in
+browses the Editorial feed, supports search and shuffle, and shows a loader
+while fetching the photo list. Search disables autocorrection and spell checking.
+The 200 px thumbnails appear individually as they decode. The Link source
+accepts Unsplash photo page links. A saved note can set or remove an Unsplash
+cover through its title actions. The photo and credit persist through Core. Local uploads stay in
 the sample preview. Cover placement and visibility are window UI state.
 The preview starts with the cover on the right. Its menu can move it above the title, hide it, replace it, or remove
 it. Show cover image in the title-section menu reveals a hidden cover.

@@ -6,13 +6,18 @@ Include in related authorized commits; delete by normal commit before merge.
 
 ## Objective, scope and revision
 
-- Current task is the shared Unsplash integration and page cover UI on `work/structured-ui-shell`, based on
-  pushed UI checkpoint `3aa970f9`. The cover changes are uncommitted.
-- The user approved adapting the essential cover UI and then connecting
-  Unsplash on saved notes. The shared picker uses Structured CSS with
-  the reference loader.
+- The user approved publishing the Unsplash picker fixes on `work/structured-ui-shell`,
+  based on published checkpoint `1eac2773`. The Markdown `main` update is separate.
+- Search disables autocorrection and spell checking. Previews request 200 px
+  thumbnails and reveal each tile when its image decodes. The list loader
+  covers the photo request. The shared picker and existing cover integration own
+  the behavior.
 
-## Unsplash picker parity — 2026-12-18
+The bundled cover picker test exercises the search attributes, the preview URL,
+and an independently delayed decode. All 279 tests, TypeScript, and the package
+boundary check passed with the picker changes. Native visual review remains separate.
+
+## Previous Unsplash picker parity checkpoint — 2026-12-18
 
 The user reported that the rebuilt picker showed photos but differed from
 Markdown main. Reference `c619e97009288a7339380fe7390c0163bbd8d605`
@@ -44,7 +49,7 @@ passed for 326 source files and `git diff --check` passed on the original tree.
 These checks do not establish native rendering after application. This chat
 cannot write to the task checkout, so the original files were not edited.
 
-## Phase and status
+## Previous Unsplash integration phase
 
 The user approved live Unsplash support using the existing Worker, with
 Structured styles and the reference loader and image behavior. The shared

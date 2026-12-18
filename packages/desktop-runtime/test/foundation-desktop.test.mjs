@@ -634,20 +634,44 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(inCoverPicker('Images').getAttribute('aria-pressed'), 'true');
     const originalFetchForCover = ui.dom.window.fetch;
     const requests = [];
+    const photoList = Promise.withResolvers();
+    const slowPhoto = {
+      ...unsplashPhoto,
+      photoId: 'slow-photo',
+      thumbnail: unsplashPhoto.thumbnail.replace('photo-cover', 'photo-slow'),
+      downloadLocation: 'https://api.unsplash.com/photos/slow-photo/download?ixid=abc',
+    };
     ui.dom.window.fetch = async (address, options) => {
       if (!String(address).endsWith('/unsplash')) return originalFetchForCover(address, options);
       requests.push(JSON.parse(options.body));
-      return { ok: true, json: async () => ({ ok: true, value: [unsplashPhoto] }) };
+      await photoList.promise;
+      const firstPhoto = { ...unsplashPhoto, thumbnail: unsplashPhoto.thumbnail.replace('w=200', 'w=400') };
+      return { ok: true, json: async () => ({ ok: true, value: [firstPhoto, slowPhoto] }) };
     };
     inCoverPicker('Unsplash').click();
     await ui.wait(() => !!coverPicker().querySelector('[aria-label="Loading images"]'));
     const search = coverPicker().querySelector('input[aria-label="Search Unsplash"]');
     assert.equal(search.disabled, false);
-    await ui.wait(() => !!coverPicker().querySelector('.unsplash-picker__card img'));
-    const result = () => coverPicker().querySelector('button[aria-label="Use photo 1 by Test Photographer"]');
-    assert.equal(result().disabled, true);
-    coverPicker().querySelector('.unsplash-picker__card img').dispatchEvent(new ui.dom.window.Event('load'));
-    await ui.wait(() => result() && !result().disabled);
+    assert.equal(search.getAttribute('autocorrect'), 'off');
+    assert.equal(search.getAttribute('spellcheck'), 'false');
+    photoList.resolve();
+    await ui.wait(() => coverPicker().querySelectorAll('.unsplash-picker__card img').length === 2);
+    const [firstThumbnail, secondThumbnail] = coverPicker().querySelectorAll('.unsplash-picker__card img');
+    assert.equal(firstThumbnail.src, unsplashPhoto.thumbnail);
+    const card = (image) => image.closest('.unsplash-picker__card');
+    const firstDecode = Promise.withResolvers();
+    firstThumbnail.decode = () => firstDecode.promise;
+    firstThumbnail.dispatchEvent(new ui.dom.window.Event('load'));
+    assert.equal(card(firstThumbnail).getAttribute('aria-hidden'), 'true');
+    assert.equal(card(firstThumbnail).querySelector('button').disabled, true);
+    firstDecode.resolve();
+    await ui.wait(() => card(firstThumbnail).getAttribute('aria-hidden') !== 'true');
+    assert.equal(card(firstThumbnail).querySelector('button').disabled, false);
+    assert.equal(card(secondThumbnail).getAttribute('aria-hidden'), 'true');
+    assert.equal(card(secondThumbnail).querySelector('button').disabled, true);
+    assert.equal(!!coverPicker().querySelector('[aria-label="Loading images"]'), false);
+    secondThumbnail.dispatchEvent(new ui.dom.window.Event('load'));
+    await ui.wait(() => card(secondThumbnail).getAttribute('aria-hidden') !== 'true');
     assert.equal(requests[0].action, 'editorial');
     assert.equal(coverPicker().querySelector('input[type=file]'), null);
     ui.dom.window.fetch = originalFetchForCover;

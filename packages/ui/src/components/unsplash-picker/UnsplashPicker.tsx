@@ -5,7 +5,7 @@ import { Input } from '../input/Input.jsx';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { Spinner } from '../spinner/Spinner';
 import { isComposingKey } from '../../interaction/keyboardEvent';
-import { withUnsplashReferral, UNSPLASH_HOME_URL } from '../image-picker/unsplashImageUrls';
+import { unsplashInitialDisplayUrl, withUnsplashReferral, UNSPLASH_HOME_URL } from '../image-picker/unsplashImageUrls';
 import { ImagePickerThumbnail } from '../image-picker/ImagePickerThumbnail';
 import { loadEditorialPhotos, readEditorialCache, refreshEditorialPhotos } from './editorialCache';
 import type { UnsplashList, UnsplashOrientation, UnsplashPhoto } from './unsplashSource';
@@ -151,7 +151,6 @@ export function UnsplashPicker({
   };
 
   const hasResults = !isLoading && !error && photos.length > 0;
-  const loading = isLoading || (hasResults && settled.size < photos.length);
   const onThumbnailSettled = useMemo(() => photos.map((_, index) => () => {
     setBatch(previous => {
       if (previous.photos !== photos || previous.settled.has(index)) return previous;
@@ -163,6 +162,8 @@ export function UnsplashPicker({
       <div className="unsplash-picker__input">
         <Input
           type="search"
+          autoCorrect="off"
+          spellCheck={false}
           maxLength={100}
           aria-label="Search Unsplash"
           placeholder="Search Unsplash"
@@ -173,11 +174,11 @@ export function UnsplashPicker({
 
       <div
         ref={gridRef}
-        className={`unsplash-picker__grid${loading ? ' unsplash-picker__grid--loading' : ''}`}
-        aria-busy={loading}
-        style={loading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight, height: loadingGridHeight } : undefined}
+        className={`unsplash-picker__grid${isLoading ? ' unsplash-picker__grid--loading' : ''}`}
+        aria-busy={isLoading}
+        style={isLoading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight, height: loadingGridHeight } : undefined}
       >
-        {loading && (
+        {isLoading && (
           <div className="unsplash-picker__loading"><Spinner label="Loading images" /></div>
         )}
         {!isLoading && error && (
@@ -193,9 +194,8 @@ export function UnsplashPicker({
         )}
         {hasResults && (
           <>
-            <div className="unsplash-picker__card" aria-hidden={loading || undefined}>
+            <div className="unsplash-picker__card">
               <button
-                disabled={loading}
                 type="button"
                 className="unsplash-picker__item unsplash-picker__item--shuffle"
                 onClick={handleShuffle}
@@ -206,9 +206,9 @@ export function UnsplashPicker({
               </button>
             </div>
             {photos.map((photo, index) => (
-              <div key={photo.photoId} className="unsplash-picker__card" aria-hidden={loading || undefined}>
+              <div key={photo.photoId} className="unsplash-picker__card" aria-hidden={!settled.has(index) || undefined}>
                 <button
-                  disabled={loading}
+                  disabled={!settled.has(index)}
                   type="button"
                   className="unsplash-picker__item"
                   aria-label={`Use photo ${index + 1} by ${photo.photographer}`}
@@ -216,7 +216,7 @@ export function UnsplashPicker({
                   aria-description="Shift+Enter opens the photographer profile"
                   title="Shift+Enter opens the photographer profile"
                   onKeyDown={(event) => {
-                    if (loading || event.defaultPrevented || isComposingKey(event.nativeEvent) ||
+                    if (!settled.has(index) || event.defaultPrevented || isComposingKey(event.nativeEvent) ||
                         event.key !== 'Enter' || !event.shiftKey ||
                         event.altKey || event.ctrlKey || event.metaKey) return;
                     event.preventDefault();
@@ -225,7 +225,7 @@ export function UnsplashPicker({
                   }}
                   onClick={() => handleSelect(photo)}
                 >
-                  <ImagePickerThumbnail src={photo.thumbnail} className="unsplash-picker__image" onSettled={onThumbnailSettled[index]} />
+                  <ImagePickerThumbnail src={unsplashInitialDisplayUrl(photo.thumbnail, 'thumb')} className="unsplash-picker__image" onSettled={onThumbnailSettled[index]} />
                 </button>
                 <span className="unsplash-picker__credit">
                   by{' '}
@@ -234,7 +234,7 @@ export function UnsplashPicker({
                     title={photo.photographer}
                     tabIndex={-1}
                     onClick={(event) =>
-                      loading ? event.preventDefault() : handleOpenExternal(
+                      handleOpenExternal(
                         event,
                         withUnsplashReferral(photo.profile)
                       )
@@ -248,14 +248,14 @@ export function UnsplashPicker({
           </>
         )}
       </div>
-      {(loading || hasResults) && (
-          <p className={`unsplash-picker__attribution${loading ? ' unsplash-picker__attribution--loading' : ''}`} aria-hidden={loading || undefined}>
+      {(isLoading || hasResults) && (
+          <p className={`unsplash-picker__attribution${isLoading ? ' unsplash-picker__attribution--loading' : ''}`} aria-hidden={isLoading || undefined}>
             Photos from{' '}
             <a
               href={UNSPLASH_HOME_URL}
-              tabIndex={loading ? -1 : undefined}
+              tabIndex={isLoading ? -1 : undefined}
               onClick={(event) =>
-                loading ? event.preventDefault() : handleOpenExternal(event, UNSPLASH_HOME_URL)
+                isLoading ? event.preventDefault() : handleOpenExternal(event, UNSPLASH_HOME_URL)
               }
             >
               Unsplash
