@@ -113,3 +113,53 @@ The follow-up changes only this ledger.
   qualification and the outstanding native acceptance scopes remain open.
   See [native progress](docs/foundation/NATIVE-TEST-PROGRESS.md) and the existing
   [stage plan](docs/foundation/rebuild/stage3-implementation-plan.md).
+
+## Active follow-up — development contract mismatch
+
+- User reports previously created Spaces missing. Read-only inspection of the
+  running development owner returned three saved Spaces from the original
+  app-managed profile. The database exists (180224 bytes); no reset was observed.
+- The live backend is the 13:43 build, returning the old Space response without
+  `createdAt`. The watched frontend has the new required response validator.
+  CoreClient rejects those responses and a fresh WindowWorkspace keeps its
+  initially empty Space list. This is frontend/backend contract skew.
+- Normal development and `--new` preserve the profile. Explicit `--disposable`
+  selects a separate synthetic test store. Fixed-bundle no-launch test builds
+  use their own locator, independently of the user's running dev profile.
+- Fix the existing esbuild watch integration to refuse frontend rebuilds when
+  the bundle's recorded Core/runtime inputs changed. Use esbuild's public
+  onStart build errors; do not add response compatibility fallbacks or reset data.
+- Restore the live session through its existing normal save guard, then rebuild
+  against the same profile. Verify existing Space/page identities remain and the
+  new CoreClient accepts the list. Stop if the close guard refuses.
+- Timestamp implementation and ledger were successfully pushed through
+  `84eab222` before this report. This follow-up is now in progress.
+- Added an esbuild onStart gate using the recorded runtime input hashes, wired
+  from the existing desktop build record. The new regression failed before the
+  fix (HTTP 200 served a changed contract) and now passes (HTTP 503, explicit
+  rebuild instruction and no frontend restart). Normal CSS/JS watcher and
+  guarded supervisor checks also pass. Tests poll for esbuild's asynchronous
+  change detection and rely on its public HTTP result, not internal output-file
+  retention; esbuild removes failed outputs itself.
+- Captured a private temporary identity-only verification record before restart.
+  The current profile has three Spaces and zero saved pages. Requested normal
+  guarded closure through the existing development command and supervisor.
+  The native process has not exited, so no rebuild, database migration or forced
+  termination was performed. Asked the user to close it normally while the full
+  regression suite runs. Do not bypass the close guard.
+- User confirmed normal window closure. Verified the native process exited,
+  then ran the normal `npm run desktop -- --new` entry. The signed native app
+  rebuilt and is running at build `2026-12-18T14-35-32-685Z` with the new gate.
+- Live verification confirms the same canonical profile and root window ID,
+  all three original Space IDs, and all prior saved page IDs are preserved.
+  The current CoreClient/CLI accepts the Space list with createdAt null for
+  the three historical Spaces. The temporary identity record was removed.
+  No data reset, alternate profile, recreated Space or forced shutdown was used.
+- The full suite passed **307 tests**, zero failures/skips, on pinned Node
+  24.22.1. The local log is `clutter-dev-contract-final-3r38ylt5.log` in the
+  system temporary directory. Boundaries (356 source files) and whitespace
+  checks passed; normal UI/CSS watching and guarded supervisor checks remain green.
+  The new regression proves contract skew is refused before a frontend restart.
+- Current fix is source-reviewed and verified. Publish the development-fence
+  correction, then continue with the future work listed above. Leave the
+  running development app available for user review.

@@ -366,7 +366,7 @@ try {
     await stopDevelopmentOwner(true);
     watcher = await watchFrontend(join(base, 'development-web'), () => {
       developmentState.restarting = true;
-    });
+    }, { runtimeInputs: current.runtimeInputs });
   }
   const endpoint = await ensureOwner(current.resources, current.session, {
     developmentUrl: watcher?.url,

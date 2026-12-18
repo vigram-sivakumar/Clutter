@@ -13,6 +13,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 export async function watchFrontend(directory, onJavaScriptChange = () => {}, {
   entry = resolve(root, 'apps/desktop/web/dev-main.mjs'),
   stylesheet = resolve(root, 'packages/ui/src/App.css'),
+  runtimeInputs = {},
 } = {}) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const command = join(directory, 'command.json');
@@ -32,6 +33,16 @@ export async function watchFrontend(directory, onJavaScriptChange = () => {}, {
     plugins: [...options.plugins, {
       name: 'development-boundaries',
       setup(build) {
+        build.onStart(() => {
+          try {
+            for (const [name, digest] of Object.entries(runtimeInputs)) {
+              if (createHash('sha256').update(readFileSync(resolve(root, name))).digest('hex') !== digest)
+                throw Error('RUNTIME_CHANGED');
+            }
+          } catch {
+            return { errors: [{ text: 'Core or runtime changed. Close the development session and run npm run desktop -- --new to rebuild both clients and owner.' }] };
+          }
+        });
         build.onEnd((result) => {
           if (result.errors.length) return;
           try {

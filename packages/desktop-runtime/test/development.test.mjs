@@ -4,11 +4,40 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import {
   watchFrontend, runDevelopment,
 } from '../../../apps/desktop/tools/development.mjs';
 import { startDevelopmentClient } from '../../../apps/desktop/web/development.mjs';
 import { JSDOM } from 'jsdom';
+
+test('development watcher refuses a frontend rebuild when bundled Core inputs changed', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'clutter-dev-contract-'));
+  const entry = join(directory, 'source.js'), backend = join(directory, 'contract.js');
+  const stylesheet = join(directory, 'source.css');
+  writeFileSync(backend, 'export const schema = 1;');
+  writeFileSync(entry, 'import { schema } from "./contract.js"; console.log(schema);');
+  writeFileSync(stylesheet, 'body { color: red; }');
+  const digest = createHash('sha256').update(readFileSync(backend)).digest('hex');
+  let restarts = 0;
+  const watcher = await watchFrontend(join(directory, 'web'), () => restarts++, {
+    entry, stylesheet, runtimeInputs: { [backend]: digest },
+  });
+  try {
+    assert.equal((await fetch(new URL('app.js', watcher.url))).status, 200);
+    writeFileSync(backend, 'export const schema = 2;');
+    let response, body;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      response = await fetch(new URL('app.js', watcher.url));
+      body = await response.text();
+      if (response.status === 503) break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.equal(response.status, 503);
+    assert.match(body, /Core or runtime changed/);
+    assert.equal(restarts, 0);
+  } finally { await watcher.dispose(); rmSync(directory, { recursive: true, force: true }); }
+});
 
 test('development watcher rebuilds CSS and JavaScript and serves a separate quit request', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'clutter-dev-'));

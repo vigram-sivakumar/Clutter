@@ -49,8 +49,15 @@ ported welcome screen. Enter a Space name to continue. Reopening an existing
 locator retains the profile or disposable Space it already points to.
 After native host changes, use
 `npm run desktop -- --new` to rebuild. Core/runtime source changes also need a
-fresh build so the immutable owner bundle matches them. Development uses the
-existing owner/API/SQLite path and a loopback esbuild server for frontend assets;
+fresh build so the immutable owner bundle matches them. The watcher uses the
+recorded Core/runtime input hashes to reject frontend builds after those
+inputs change. The watcher reports the required full rebuild instead of serving
+a frontend with a different API contract from its running owner. Ordinary UI
+and CSS changes retain their existing live-update behavior. Normal development
+and `--new` preserve the app-managed profile; `--disposable` explicitly selects
+a separate temporary test database and does not delete the normal profile.
+The development window uses the existing owner/API/SQLite path and a loopback
+esbuild server for frontend assets;
 the fixed bundle retains its checked resources and integrity verification.
 
 The shared native window builder uses 1020x920 initial and 600x500 minimum
