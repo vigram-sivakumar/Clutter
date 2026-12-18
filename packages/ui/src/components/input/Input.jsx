@@ -1,10 +1,17 @@
 import React, { forwardRef } from 'react';
 
-export const Input = forwardRef(function Input({ leading, ...props }, ref) {
+export const Input = forwardRef(function Input({
+  leading, hasBackground = true, hasBorder = true, className, ...props
+}, ref) {
   return (
-    <div className={leading ? 'input input--border input--has-leading' : 'input input--border input--no-icon'}>
+    <div className={[
+      'input',
+      hasBorder && 'input--border',
+      !hasBackground && 'input--plain',
+      leading ? 'input--has-leading' : 'input--no-icon',
+    ].filter(Boolean).join(' ')}>
       {leading && <div className="input__leading" aria-hidden="true">{leading}</div>}
-      <input {...props} ref={ref} className="input__field" />
+      <input {...props} ref={ref} className={['input__field', className].filter(Boolean).join(' ')} />
     </div>
   );
 });

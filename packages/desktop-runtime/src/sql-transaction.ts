@@ -1,4 +1,4 @@
-/** One runtime transaction/uncertain-COMMIT primitive for I1 and proof controls. */
+/** Shared SQLite transaction and uncertain-commit handling. */
 export interface SqlConnection {
   exec(sql: string): unknown;
   readonly isTransaction: boolean;
@@ -10,18 +10,20 @@ export class CommitUnknown extends Error {
     this.rollbackFailed = rollbackFailed;
   }
 }
-export async function atomic<T>(
+export function atomic<T>(
   db: SqlConnection,
-  write: () => Promise<T> | T,
-  afterCommit?: () => Promise<void> | void
-): Promise<T> {
+  write: () => T,
+  afterCommit?: () => void
+): T {
+  // Keep the transaction synchronous so commands in different Spaces cannot
+  // interleave on the shared connection.
+  db.exec('BEGIN EXCLUSIVE');
   let attempted = false;
   try {
-    db.exec('BEGIN EXCLUSIVE');
-    const value = await write();
+    const value = write();
     attempted = true;
     db.exec('COMMIT');
-    await afterCommit?.();
+    afterCommit?.();
     return value;
   } catch (e) {
     let failed = false;

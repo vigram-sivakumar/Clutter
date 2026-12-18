@@ -1,0 +1,11 @@
+.dialog--small {
+  width: var(--dialog-width-sm);
+}
+
+.dialog--medium {
+  width: var(--dialog-width-md);
+}
+
+.dialog--large {
+  width: 420px;
+}

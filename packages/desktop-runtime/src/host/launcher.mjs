@@ -17,7 +17,7 @@ export async function ensureOwner(resources, directory, { developmentUrl } = {})
       });
       if (!r.ok) return null;
       const s = await r.json();
-      return s.spaceId === m.spaceId &&
+      return (m.profileDir ? s.sessionId === m.id : s.spaceId === m.spaceId) &&
         s.bundleId === m.bundleId &&
         s.ready === true &&
         s.runtimeBundled === true

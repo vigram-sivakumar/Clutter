@@ -11,8 +11,12 @@ The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a
 portable Core, and SQLite with immutable media. The active UI work uses the
 familiar Clutter design around the existing block editor.
 
-The app displays a loader until the initial workspace and restored editor
-are ready. Light and dark themes follow system appearance. The sidebar
+The disposable app displays a loader until the initial workspace and restored
+editor are ready. Fresh profile builds use the shared store and the name-only
+welcome flow ported from Markdown main. After creation, the shell displays the
+Space name and saved notes. On reopen, the profile shell appears before the
+saved note's editor is prepared. Light and dark themes follow system appearance.
+The disposable sidebar
 includes Notes, Daily Notes with a calendar, Tasks, and Tags with sample
 records. Resource menus share one action catalog and resource profiles.
 Drag the sidebar's right edge to resize it. Click that edge or the sidebar
@@ -20,10 +24,12 @@ toggle to collapse it. The toggle and the left edge reopen it. The chosen
 width and visibility last for the current window session.
 Sample favorites, task completion, sorting, disclosure, and selection are
 local UI behavior. Live note/task commands will be connected incrementally.
-The top Create button opens the shared catalog’s Create menu. Its choices
-remain disabled until their individual flows and commands are connected.
-The footer Space selector shows the current Space and previews New space and
-Settings from the shared catalog.
+The top Create button opens the shared catalog’s Create menu. New note is
+connected in the profile workspace.
+The footer Space selector shows all Spaces in a local profile, including ones
+created through the shared CLI or MCP command. It marks the current Space and
+previews New space and Settings from the shared catalog. Space switching
+remains future work.
 The footer Help button previews Keyboard shortcuts, Markdown guide, Contact Us,
 and Privacy Policy from the same catalog.
 
@@ -31,7 +37,7 @@ The workspace shows the shared Page frame. The topbar displays disabled Back
 and Forward buttons. Its sample breadcrumb opens a location menu with disabled
 navigation choices and a tick beside the current page. The topbar More actions
 button previews the shared note profile, with all actions disabled. A workspace
-with no open note shows the sample Project kickoff title and emoji in the
+in a disposable session with no open note shows the sample Project kickoff title and emoji in the
 document area. Click the sample icon to open the Emoji and Image picker.
 Emoji, image links and local images update the header and breadcrumb for
 the current window session. After removing the icon, use Change icon from
@@ -96,3 +102,7 @@ installed storage, security, durability, scale, and distribution remain open.
 
 Use the current [implementation plan](rebuild/stage3-implementation-plan.md)
 and the branch ledger for continuation.
+The [CLI and MCP interface research](rebuild/cli-mcp-interface-research.md)
+records the tested command surface and remaining installed-client checks.
+The [Space storage research](rebuild/space-storage-research.md) compares the
+proposed installed database layout and its implications for future sync.

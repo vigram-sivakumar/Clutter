@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { OverflowMenu } from '../../components/menu/OverflowMenu';
 import { buildCreateMenu } from '../resource-actions/buildResourceMenu.ts';
 
-const createMenu = buildCreateMenu();
-
-export function SidebarCreateMenu() {
+export function SidebarCreateMenu({ onCreate }) {
   const [open, setOpen] = useState(false);
+  const createMenu = buildCreateMenu({ 'new-note': onCreate });
 
   return (
     <OverflowMenu

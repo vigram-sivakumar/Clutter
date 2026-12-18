@@ -40,6 +40,7 @@ function target(locator) {
 }
 function identity(current) {
   const metadata = readSession(current.session, current.resources); // Canonical, private disposable session/bundle checks.
+  requireThat(metadata.vaultDir && !metadata.profileDir, 'FRESH_EMPTY_DISPOSABLE_SPACE_REQUIRED');
   return {
     metadata,
     key: createHash('sha256').update(JSON.stringify([

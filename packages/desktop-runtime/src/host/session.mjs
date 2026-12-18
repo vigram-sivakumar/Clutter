@@ -72,7 +72,7 @@ export function verifyBundle(resources) {
   }
   return hash(JSON.stringify(m));
 }
-export async function createSession(resources) {
+export async function createSession(resources, { profileDir } = {}) {
   const bundleId = verifyBundle(resources),
     directory = mkdtempSync(
       join(realpathSync(tmpdir()), 'clutter-structured53-')
@@ -86,18 +86,19 @@ export async function createSession(resources) {
   });
   const port = probe.address().port;
   await new Promise((ok) => probe.close(ok));
-  const vault = SqliteStore.createDisposable();
+  const vault = profileDir ? null : SqliteStore.createDisposable();
   const m = {
     format: 'clutter-structured-session53',
     id: basename(directory),
     directory,
     bundleId,
-    vaultDir: vault.directory,
-    spaceId: vault.spaceId,
+    ...(vault
+      ? { vaultDir: vault.directory, spaceId: vault.spaceId }
+      : { profileDir, spaceId: null }),
     port,
     tokens: { ui: randomUUID(), automation: randomUUID(), admin: randomUUID() },
   };
-  vault.close();
+  vault?.close();
   mkdirSync(join(directory, 'pending'), { mode: 0o700 });
   privateJSON(join(directory, 'session.json'), m);
   return directory;
@@ -136,5 +137,17 @@ export function readSession(directory, resources) {
   const pending = lstatSync(join(directory, 'pending'));
   if (!pending.isDirectory() || pending.isSymbolicLink())
     throw Error('UNSAFE_PENDING_DIRECTORY');
+  if (m.spaceId === null) {
+    if (typeof m.profileDir !== 'string' || m.vaultDir !== undefined)
+      throw Error('INVALID_PROFILE_SESSION');
+    const parent = dirname(m.profileDir);
+    if (realpathSync(parent) !== parent || join(parent, basename(m.profileDir)) !== m.profileDir)
+      throw Error('INVALID_PROFILE_SESSION');
+  } else if (
+    m.profileDir !== undefined || typeof m.vaultDir !== 'string' ||
+    typeof m.spaceId !== 'string' || !/^[a-f0-9-]{36}$/.test(m.spaceId)
+  ) {
+    throw Error('INVALID_DISPOSABLE_SESSION');
+  }
   return m;
 }

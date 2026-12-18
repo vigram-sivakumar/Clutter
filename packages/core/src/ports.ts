@@ -9,7 +9,12 @@ import type {
   AssetLink,
   TaskPlacement,
   UnsplashCover,
+  Space,
 } from './contracts.ts';
+export interface ProfileSpaceStore {
+  listSpaces(): Space[];
+  createSpace(displayName: string, operation?: { id: string; actorId: string }): Space;
+}
 export type Root = {
   pageId: string;
   kind: PageKind;

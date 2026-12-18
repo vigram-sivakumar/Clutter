@@ -36,10 +36,18 @@ changes request application quit through the existing all-window save/protection
 guard, then reopen the same window identity and Space automatically. A refused
 close keeps the app and watcher running. Ctrl+C or Ctrl+X in that Terminal
 requests the same guarded quit. Cmd+Q ends the development session too.
+In the watched dev window, press Option+Command+I or choose Inspect Element
+from the context menu to open Web Inspector. Builds made before Inspector
+support was enabled require one rebuild with `npm run desktop -- --new`.
 
 The watched session has its own `development.json` locator alongside the fixed
 bundle's `latest.json` under Git metadata. Its first run builds the native host.
-Later runs reuse that host and test Space. After native host changes, use
+Fresh builds use the development app identifier's profile at
+`~/Library/Application Support/com.clutter.structured.desktop.dev/profile/`.
+The profile contains `clutter.sqlite` and media. An empty profile shows the
+ported welcome screen. Enter a Space name to continue. Reopening an existing
+locator retains the profile or disposable Space it already points to.
+After native host changes, use
 `npm run desktop -- --new` to rebuild. Core/runtime source changes also need a
 fresh build so the immutable owner bundle matches them. Development uses the
 existing owner/API/SQLite path and a loopback esbuild server for frontend assets;
@@ -84,14 +92,25 @@ The approved macOS termination adapter directly pins objc2 0.6.5 and objc2-app-k
 hashes are updated; no registry package version changed. Its delegate proxy uses
 public Cocoa APIs and the same all-window guard. Force Quit is outside that check.
 
-Development locators and disposable Spaces live under Git metadata. Reopen
-requires an existing session. For fixed-bundle checks, compile
+For checks that require a fresh disposable Space, use
+`npm run desktop -- --new --disposable`. Reopen requires an existing session.
+For fixed-bundle checks, compile
 source changes with `npm run desktop:build -- --new`; reopen reuses that bundle.
 
-The live sidebar currently uses sample records. Restored editor sessions use the
-existing workspace lifecycle. Page creation, save and recovery controls used in
-earlier capability checks are retained in test fixtures. See the current
+The profile workspace lists saved notes and shows the active Space name.
+The Create menu writes a new note through Core. Disposable development
+sessions retain the sample sidebar. Profile startup reveals the shell before
+preparing a restored editor. Save and recovery controls used in earlier
+capability checks are retained in test fixtures. See the current
 checkpoint before reproducing a historical UI checklist.
+
+The shared CLI and MCP catalogue includes profile-scoped `space.list` and
+`space.create`. Use a running local-profile session. Send `{"apiVersion":1,"method":"space.list"}`
+to list Spaces. To create a Space, send
+`{"apiVersion":1,"method":"space.create","operationId":"cli-test-space","name":"CLI Test Space"}`.
+Repeating the same operation ID and name from the same integration returns
+the original Space. The sidebar's Space menu refreshes through `space.list`
+and keeps the current Space selected. Switching Spaces is a separate capability.
 
 ## Capability and verification records
 

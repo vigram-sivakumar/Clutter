@@ -23,9 +23,12 @@ import { SidebarToggle } from './features/sidebar/SidebarToggle.jsx';
 import { OverlayBackdropChrome } from './components/overlay/Overlay';
 import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useMaxWidth } from './interaction/useMaxWidth';
+import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
+import { WelcomeScreenDialog } from './features/welcome-screen/WelcomeScreenDialog';
 
 const COVER_HIDE_BREAKPOINT = 720;
 const COVER_SIDEBAR_BREAKPOINT = 920;
+const STARTUP_REVEAL_TIMEOUT_MS = 500;
 
 function useModel(model, select) {
   const snapshot = useCallback(() => select(model), [model, select]);
@@ -34,7 +37,9 @@ function useModel(model, select) {
 const lifecycle = (m) => JSON.stringify([m.ready, m.frozen]);
 const workspacePhase = (m) =>
   m.startupError ? 'error' : m.ready ? 'ready' : 'loading';
-const hasOpenEditor = (m) => m.navigation.tabs.length > 0;
+const hasOpenEditor = (m) => !m.initialEditorPending && m.navigation.tabs.length > 0;
+const pageSummaries = (m) => m.pages;
+const savedSpaces = (m) => m.spaces;
 const activePageId = (m) => m.pageId;
 const activeCover = (m) => m.covers.get(m.pageId);
 const navigation = (m) =>
@@ -121,11 +126,49 @@ function WindowFrame({ titlebarOverlay, children }) {
   );
 }
 
-function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar }) {
+function useSystemTheme(ownerDocument) {
+  useLayoutEffect(() => {
+    const systemTheme = ownerDocument.defaultView?.matchMedia?.(
+      '(prefers-color-scheme: dark)'
+    );
+    const applyTheme = () => {
+      ownerDocument.documentElement.dataset.theme =
+        systemTheme?.matches ? 'dark' : 'light';
+    };
+    applyTheme();
+    systemTheme?.addEventListener('change', applyTheme);
+    return () => systemTheme?.removeEventListener('change', applyTheme);
+  }, [ownerDocument]);
+}
+
+function WelcomeWindow({ ownerDocument, titlebarOverlay, onCreate, error }) {
+  useSystemTheme(ownerDocument);
+  return (
+    <WindowFrame titlebarOverlay={titlebarOverlay}>
+      {error ? <StartupFrame error={error} /> : (
+        <>
+          <GradientGrainy />
+          <WelcomeScreenDialog onCreate={onCreate} />
+        </>
+      )}
+    </WindowFrame>
+  );
+}
+
+export function mountWelcome(target, options) {
+  const root = createRoot(target);
+  root.render(<WelcomeWindow {...options} ownerDocument={target.ownerDocument} />);
+  return root;
+}
+
+function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName }) {
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
   const pageId = useModel(model, activePageId);
   const cover = useModel(model, activeCover);
+  const pages = useModel(model, pageSummaries);
+  const spaces = useModel(model, savedSpaces);
+  const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
   const [revealed, setRevealed] = useState(false);
@@ -143,18 +186,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
     const image = sampleIdentity.image;
     if (image?.isLocal) return () => ownerDocument.defaultView.URL.revokeObjectURL(image.src);
   }, [sampleIdentity.image, ownerDocument]);
-  useLayoutEffect(() => {
-    const systemTheme = ownerDocument.defaultView?.matchMedia?.(
-      '(prefers-color-scheme: dark)'
-    );
-    const applyTheme = () => {
-      ownerDocument.documentElement.dataset.theme =
-        systemTheme?.matches ? 'dark' : 'light';
-    };
-    applyTheme();
-    systemTheme?.addEventListener('change', applyTheme);
-    return () => systemTheme?.removeEventListener('change', applyTheme);
-  }, [ownerDocument]);
+  useSystemTheme(ownerDocument);
   useEffect(() => {
     onStartupPhase?.(phase);
   }, [onStartupPhase, phase]);
@@ -174,19 +206,31 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
   useEffect(() => {
     if (workspace !== 'ready') return;
     const window = ownerDocument.defaultView;
-    let cancelled = false;
+    let finished = false;
     let frame;
-    // The workspace and its editor surfaces have committed. Let layout settle
-    // under the cover, including fonts used by that first layout.
-    frame = window.requestAnimationFrame(async () => {
-      await ownerDocument.fonts?.ready;
-      if (!cancelled) frame = window.requestAnimationFrame(() => setRevealed(true));
-    });
-    return () => {
-      cancelled = true;
+    function stopWaiting() {
+      finished = true;
+      window.clearTimeout(timeout);
       window.cancelAnimationFrame(frame);
-    };
+    }
+    function reveal() {
+      stopWaiting();
+      setRevealed(true);
+    }
+    // Layout can settle under the cover. A stalled font or animation frame
+    // must never keep a ready workspace hidden.
+    const timeout = window.setTimeout(reveal, STARTUP_REVEAL_TIMEOUT_MS);
+    frame = window.requestAnimationFrame(() => {
+      const afterFonts = () => {
+        if (!finished) frame = window.requestAnimationFrame(reveal);
+      };
+      Promise.resolve(ownerDocument.fonts?.ready).then(afterFonts, afterFonts);
+    });
+    return stopWaiting;
   }, [workspace, ownerDocument]);
+  useEffect(() => {
+    if (revealed) model.prepareInitialEditor();
+  }, [revealed, model]);
 
   function toggleSidebar() {
     if (sidebarVisible && sidebarSlot.current?.contains(ownerDocument.activeElement)) {
@@ -195,11 +239,14 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
     setSidebarVisible((visible) => !visible);
   }
 
+  const breadcrumb = spaceName
+    ? [{ title: pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined }]
+    : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
       titlebarOverlay={titlebarOverlay}
-      leading={<PageBreadcrumb items={[...samplePageAncestors, previewPage]} />}
-      trailing={<PageMoreActions resource={samplePage} />}
+      leading={<PageBreadcrumb items={breadcrumb} />}
+      trailing={spaceName ? undefined : <PageMoreActions resource={samplePage} />}
     />
   );
 
@@ -227,7 +274,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
                 inert={sidebarVisible ? undefined : ''}
                 ref={sidebarSlot}
               >
-                {sidebar}
+                {spaceName && sidebar.type === WorkspaceSidebar
+                  ? <WorkspaceSidebar spaceName={spaceName} spaceId={model.spaceId}
+                      spaces={spaces} pages={pages} selectedPageId={pageId}
+                      onOpen={(id) => model.open(id)} onCreate={() => model.create()} />
+                  : sidebar}
               </div>
               <SidebarResizeHandle
                 collapsed={!sidebarVisible}
@@ -239,7 +290,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
           )}
           <main className="page-area">
             <WorkspaceStatus model={model} />
-            <PageWithCover
+            {spaceName && !editorOpen ? topBar : <PageWithCover
               page={editorOpen ? {
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
@@ -252,7 +303,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
               titlebarOverlay={titlebarOverlay}
             >
               {editorOpen && ((heading) => <Panels model={model} focusReady={revealed} heading={heading} />)}
-            </PageWithCover>
+            </PageWithCover>}
           </main>
         </div>
       )}
@@ -291,6 +342,7 @@ const Panels = memo(function Panels({ model, focusReady, heading }) {
 export function mountWorkspace(target, {
   onStartupPhase,
   titlebarOverlay = false,
+  spaceName,
   sidebar = <WorkspaceSidebar />,
   ...options
 }) {
@@ -298,6 +350,7 @@ export function mountWorkspace(target, {
   const listeners = new Set();
   const model = new WindowWorkspace({
     ...options,
+    spaceName,
     changed: () => {
       revision++;
       for (const listener of listeners) listener();
@@ -317,6 +370,7 @@ export function mountWorkspace(target, {
       onStartupPhase={onStartupPhase}
       ownerDocument={target.ownerDocument}
       titlebarOverlay={titlebarOverlay}
+      spaceName={spaceName}
       sidebar={sidebar}
     />
   );

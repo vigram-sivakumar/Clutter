@@ -8,6 +8,8 @@ import {
   parseAssetMeta,
   parseTaskPlacement,
   parseUnsplashCover,
+  parseSpaceCreation,
+  parseSpaceList,
 } from './contracts.ts';
 import type {
   Command,
@@ -42,6 +44,16 @@ export class CoreClient {
         throw Error('INVALID_REPLY');
       if (r.ok) {
         const v = r.value;
+        if (c.method === 'space.list') {
+          parseSpaceList(v);
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'space.create') {
+          const created = parseSpaceCreation(v);
+          if (created.operationId !== c.operationId || created.displayName !== c.name.trim())
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'page.list') {
           parsePageList(v, c.limit ?? 50, c.afterId);
           return r as Reply<ResultFor<C>>;

@@ -12,6 +12,8 @@ export class WindowWorkspace {
     stateStore = null,
     allowDuplicateNoteInTab = false,
     initialPageId = null,
+    deferInitialEditor = false,
+    spaceName,
     openWindow = null,
     insertionPolicies,
     browseUnsplash,
@@ -25,6 +27,8 @@ export class WindowWorkspace {
       nextId,
       stateStore,
       initialPageId,
+      deferInitialEditor,
+      spaceName,
       openWindow,
       insertionPolicies,
       browseUnsplash,
@@ -39,6 +43,7 @@ export class WindowWorkspace {
     this.windowRequests = new Map();
     this.editors = new Map();
     this.pages = [];
+    this.spaces = [];
     this.covers = new Map();
     this.coverWrites = new Map();
     this.next = undefined;
@@ -54,6 +59,8 @@ export class WindowWorkspace {
     this.pendingCreate = null;
     this.creating = null;
     this.loading = null;
+    this.initialEditorPending = false;
+    this.initialEditor = null;
     this.closing = null;
     this.closeEpoch = 0;
     this.navigationTask = null;
@@ -78,7 +85,7 @@ export class WindowWorkspace {
     return this.navigation.page();
   }
   get canSelectView() {
-    return this.ready && !this.frozen;
+    return this.ready && !this.frozen && !this.initialEditorPending;
   }
   get canNavigate() {
     return this.canSelectView;
@@ -131,6 +138,12 @@ export class WindowWorkspace {
     this.next = r.value.next;
     this.changed();
   }
+  async refreshSpaces() {
+    const result = await this.client.execute({ apiVersion: 1, method: 'space.list' });
+    if (!result.ok || JSON.stringify(result.value.spaces) === JSON.stringify(this.spaces)) return;
+    this.spaces = result.value.spaces;
+    this.changed();
+  }
   start() {
     if (this.loading) return this.loading;
     this.loading = (async () => {
@@ -166,16 +179,35 @@ export class WindowWorkspace {
         else if (this.pages.length) this.navigation.open(this.pages[0].pageId);
         await this.checkpoint();
       }
-      const release = await this.primeNavigation(this.navigation);
+      this.initialEditorPending = this.deferInitialEditor && !!this.navigation.activeTab;
+      const release = this.initialEditorPending
+        ? undefined : await this.primeNavigation(this.navigation);
       this.ready = true;
       this.notify('Ready');
       release?.();
+      if (this.spaceName !== undefined) void this.refreshSpaces();
     })().catch((error) => {
       this.startupError = 'Could not connect. Your Space was not replaced.';
       this.notify(this.startupError);
       throw error;
     });
     return this.loading;
+  }
+  prepareInitialEditor() {
+    if (!this.initialEditorPending || this.initialEditor || this.frozen) return;
+    const task = this.primeNavigation(this.navigation)
+      .then((release) => {
+        this.initialEditorPending = false;
+        this.changed();
+        release?.();
+      })
+      .catch(() => {
+        this.startupError = 'Could not open the saved note. Your changes are retained.';
+        this.changed();
+      })
+      .finally(() => this.preparing.delete(task));
+    this.initialEditor = task;
+    this.preparing.add(task);
   }
   checkpoint(navigation = this.pendingNavigation ?? this.navigation) {
     if (!this.stateStore) return Promise.resolve();
@@ -633,6 +665,8 @@ export class WindowWorkspace {
   async sync() {
     if (this.frozen) return;
     for (const e of this.editors.values()) await e.sync();
+    if (this.spaceName !== undefined && !this.frozen)
+      await Promise.all([this.list(), this.refreshSpaces()]);
   }
   async save() {
     if (this.frozen || !this.ready) return;

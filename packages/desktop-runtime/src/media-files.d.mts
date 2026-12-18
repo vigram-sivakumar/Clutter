@@ -6,11 +6,11 @@ export type AssetFileHost = {
 };
 export function syncDirectory(path: string): void;
 export function directories(
-  host: AssetFileHost,
+  host: Pick<AssetFileHost, 'dir'>,
   options?: { create?: boolean }
 ): { media: string; objects: string; staging: string };
 export function readObject(
-  host: AssetFileHost,
+  host: Pick<AssetFileHost, 'dir'>,
   digest: string,
   meta: AssetMeta
 ): Buffer;

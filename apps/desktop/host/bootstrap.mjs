@@ -14,7 +14,7 @@ export function bootstrap(config, { caretTrace = false } = {}) {
     url.password ||
     !id(config.bootNonce) ||
     !id(config.windowId) ||
-    !id(config.spaceId) ||
+    (config.spaceId !== null && !id(config.spaceId)) ||
     typeof config.token !== 'string' ||
     !config.token ||
     (config.initialPageId != null && !id(config.initialPageId))

@@ -315,6 +315,7 @@ fn create_window(
         .theme(None)
         .visible(false)
         .incognito(true)
+        .devtools(config["development"] == true)
         .initialization_script(script);
     #[cfg(target_os = "macos")]
     let builder = builder
@@ -477,14 +478,24 @@ fn main() {
     tauri::Builder::default()
         .setup(move |app| {
             // Only the private frontend and our native windows may use titlebar gestures.
+            let origin = config["url"].as_str().unwrap();
             app.add_capability(
                 tauri::ipc::CapabilityBuilder::new("workspace-titlebar")
                     .local(false)
-                    .remote(config["url"].as_str().unwrap().to_owned())
+                    .remote(origin.to_owned())
                     .windows(["main", "window_*"])
                     .permission("core:window:allow-start-dragging")
                     .permission("core:window:allow-internal-toggle-maximize"),
             )?;
+            if config["development"] == true {
+                app.add_capability(
+                    tauri::ipc::CapabilityBuilder::new("development-inspector")
+                        .local(false)
+                        .remote(origin.to_owned())
+                        .windows(["main", "window_*"])
+                        .permission("core:webview:allow-internal-toggle-devtools"),
+                )?;
+            }
             #[cfg(target_os = "macos")]
             macos_termination::install(app.handle(), windows.clone())?;
             create_window(

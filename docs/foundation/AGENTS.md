@@ -56,6 +56,7 @@ Historical class/API specifications are retired; Git history is the archive.
 `WORK_IN_PROGRESS.md` at the repository root is one temporary, branch-local
 recovery ledger for an active investigation, discussion, implementation or
 multi-step task. This is the canonical workflow linked from root AGENTS.md.
+Self-contained work with no handover needs no new ledger.
 Existing product contracts, architecture decisions, development documentation,
 and qualification records remain the permanent authorities. Link to them instead of copying their contents.
 
@@ -79,12 +80,12 @@ and qualification records remain the permanent authorities. Link to them instead
   | Field | Required detail |
   | --- | --- |
   | Objective | Authorized scope, non-goals and task outcome sought. |
-  | Git | Active branch, baseline commit, last reviewed revision and any uncommitted changes. |
+  | Git | Active branch, starting baseline SHA, last reviewed revision, uncommitted changes and latest published checkpoint if any. |
   | Phase | Current phase and status; completed work with associated commits. |
   | Decisions | Approved decisions and rationale; proposed decisions, rejected alternatives, unresolved questions. |
-  | Evidence | Investigation findings, supporting evidence and source/document references. |
-  | Work remaining | Remaining steps, dependencies, risks and blockers. |
-  | Verification | Exact commands or manual checklist, result/failure, scope/revision tested and outstanding checks. |
+  | Evidence | Actual owners and entry points, affected consumers, investigation findings and source links. |
+  | Work remaining | Dependencies, risks, blockers and relevant temporary cleanup. |
+  | Verification | Exact commands or manual checklist, tested revision or worktree, environment, results, unrun checks and final-gate status. |
   | Next action | One exact actionable continuation, or the specific question/approval on which work is paused. |
 
 ### Recover an existing task
@@ -94,6 +95,9 @@ Git history and worktree, and reconcile evidence, source and decision authority.
 Treat the ledger as a navigation aid, not as proof. Independently challenge
 material assumptions and fix stale or contradictory entries. Reuse valid
 verification evidence without replaying unrelated previously passed checks.
+If the ledger is absent on unfinished work, recover from Git and permanent
+records within authorized scope. Give a brief resumption summary that names
+the current checkpoint and outstanding action.
 
 Distinguish **proposed** (not approved), **approved** (explicit user decision or
 recorded standing authority), **implemented** (code/docs exist),
@@ -121,7 +125,8 @@ UI/CLI/MCP, native and durability checks at their actual scope.
   and history must never be rewritten to remove it.
 - Perform final verification and the mandatory completion review against the
   exact candidate commit (including ledger removal), with a clean worktree.
-  Record any scoped limitations in the permanent verification record. If final
+  Record results and limitations against that SHA in the permanent verification
+  record or the review's durable check evidence. If final
   checks reveal further work, recreate the ledger and continue this lifecycle;
   repeat the cleanup and final verification after resolution.
 - Do not merge without the user's explicit approval. No automatic commit,
@@ -186,6 +191,9 @@ Keep relevant peer-client checks part of subsequent implementation.
 For each meaningful capability, identify the acceptance behaviours and the
 integration boundaries they exercise in the existing task ledger. Extend existing
 tests and records; do not create a parallel checklist or documentation system.
+For cross-cutting work, record a compact impact matrix before editing. Link
+each affected contract to its owner, the behaviour to preserve or change,
+the success and failure cases to verify, and the evidence or outstanding check.
 
 - Review required runtime dependencies end to end: JavaScript, framework CSS,
   assets/fonts, package exports, build transforms, native configuration and

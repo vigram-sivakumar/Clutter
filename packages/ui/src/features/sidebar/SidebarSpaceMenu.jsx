@@ -8,16 +8,21 @@ import { buildSpaceMenu } from '../resource-actions/buildResourceMenu.ts';
 
 const spaceMenu = buildSpaceMenu();
 
-export function SidebarSpaceMenu({ name }) {
+function spaceInitial(name) {
+  return (
+    <span className="sidebar__space-initial" aria-hidden="true">
+      {Array.from(name)[0]?.toUpperCase()}
+    </span>
+  );
+}
+
+export function SidebarSpaceMenu({ name, activeSpaceId, spaces }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const suppressReturnFocusRef = useRef(false);
-  const avatar = (
-    <span className="sidebar__space-initial" aria-hidden="true">
-      {name.charAt(0).toUpperCase()}
-    </span>
-  );
+  const avatar = spaceInitial(name);
   const title = <span className="sidebar__space-title">{name}</span>;
+  const entries = spaces?.length ? spaces : [{ spaceId: activeSpaceId, displayName: name }];
 
   return (
     <>
@@ -47,9 +52,16 @@ export function SidebarSpaceMenu({ name }) {
           onOpenChange={setOpen}
           suppressReturnFocusRef={suppressReturnFocusRef}
         >
-          <MenuItem aria-current="true" leading={avatar} trailing={<AppIcon icon="tick" />}>
-            {title}
-          </MenuItem>
+          {entries.map(({ spaceId, displayName }) => {
+            const current = spaceId === activeSpaceId;
+            return (
+              <MenuItem key={spaceId ?? 'active-space'} aria-current={current ? 'true' : undefined}
+                disabled={!current} leading={spaceInitial(displayName)}
+                trailing={current ? <AppIcon icon="tick" /> : undefined}>
+                <span className="sidebar__space-title">{displayName}</span>
+              </MenuItem>
+            );
+          })}
         </OverflowMenuBody>
       </Overlay>
     </>

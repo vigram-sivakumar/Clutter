@@ -8,7 +8,7 @@ import {
   parseAssetLinks,
 } from './contracts.ts';
 import type {
-  Command,
+  SpaceCommand,
   PageSnapshot,
   PageList,
   Receipt,
@@ -185,7 +185,7 @@ class PageOperations {
       throw new Fault('CONTEXT_GRANT_REQUIRED');
   }
   async execute(
-    c: Command,
+    c: SpaceCommand,
     peerId: string
   ): Promise<
     | PageSnapshot
@@ -482,9 +482,11 @@ export class SpaceService {
     return () => this.listeners.delete(listener);
   }
   execute(value: unknown, principal: Principal): Promise<Reply> {
-    let c: Command, peerId: string;
+    let c: SpaceCommand, peerId: string;
     try {
-      c = parseCommand(value);
+      const command = parseCommand(value);
+      if (!('spaceId' in command)) throw new Fault('INVALID_REQUEST');
+      c = command;
       peerId = principal.peerId ?? '';
       const read =
         c.method === 'page.list' ||

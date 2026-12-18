@@ -3,6 +3,7 @@ import React, {
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountWorkspace as mountProductWorkspace } from '../../../ui/src/app.jsx';
+export { mountWelcome } from '../../../ui/src/app.jsx';
 
 function useModel(model, select) {
   const snapshot = useCallback(() => select(model), [model, select]);

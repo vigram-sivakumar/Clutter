@@ -17,7 +17,8 @@ milestones. Their test counts describe those source revisions.
 | Caret investigation and correction | [Re-entry](caret-restore-72.md), [capture](caret-capture-73.md), [follow-up](inactive-caret-74.md) |
 | Inline tasks | [Task placement](inline-task-placement.md) |
 | Images and tables | [Images](image-insertion.md), [tables](table-insertion.md) |
-| Client acceptance | [CLI/MCP](client-acceptance-68.md) |
+| CLI and MCP | [Client acceptance](client-acceptance-68.md), [interface comparison and verification](cli-mcp-interface-research.md) |
+| Space storage | [Local database layout and cloud implications](space-storage-research.md) |
 | View lifecycle and native termination | [Lifecycle](view-lifecycle-review.md) |
 
 ## Deferred integration

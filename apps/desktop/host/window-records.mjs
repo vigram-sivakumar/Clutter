@@ -18,7 +18,7 @@ export function windowArguments(args) {
     if (a === '--window-id') {
       windowId = args[++n];
       if (!id(windowId)) throw Error('INVALID_WINDOW_ID');
-    } else if (['--check', '--reopen', '--new', '--no-launch'].includes(a)) flags.push(a);
+    } else if (['--check', '--reopen', '--new', '--no-launch', '--disposable'].includes(a)) flags.push(a);
     else throw Error('USE_CHECK_REOPEN_NEW_NO_LAUNCH_OR_WINDOW_ID');
   }
   if (
@@ -26,6 +26,8 @@ export function windowArguments(args) {
     (windowId && !flags.includes('--reopen'))
   )
     throw Error('WINDOW_ID_REQUIRES_REOPEN');
+  if (flags.includes('--disposable') && !flags.includes('--new'))
+    throw Error('DISPOSABLE_REQUIRES_NEW');
   return { flags, windowId };
 }
 export function windowDirectory(base, session) {

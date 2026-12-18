@@ -14,12 +14,13 @@ import {
   rmSync,
   existsSync,
   renameSync,
+  realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { SqliteStore } from '../src/sqlite-store.ts';
+import { SqliteProfile, SqliteStore } from '../src/sqlite-store.ts';
 import {
   SpaceService,
   CoreClient,
@@ -210,6 +211,109 @@ test('one running writer and durable identity survive service restart', async (t
   const s = new SpaceService(next, qualifiedEngine);
   assert.equal(ok(await s.execute(create(spaceId), x.principal)).sequence, 1);
 });
+test('two Spaces share an app database and reopen with isolated pages, history and media', async (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-profile-test-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => {
+    profile.close();
+    rmSync(fixture, { recursive: true, force: true });
+  });
+  assert.deepEqual(profile.listSpaces(), []);
+  assert.throws(() => profile.createSpace('   '), /INVALID_SPACE_NAME/);
+  const personal = profile.createSpace('  Personal  ');
+  const work = profile.createSpace('Work');
+  assert.notEqual(personal.spaceId, work.spaceId);
+  assert.equal(personal.displayName, 'Personal');
+  assert.throws(() => SqliteProfile.create(directory), /EEXIST/);
+  assert.throws(() => SqliteProfile.reopen(directory), /locked/);
+
+  const client = (spaceId) => {
+    const store = profile.space(spaceId);
+    const service = new SpaceService(store, qualifiedEngine);
+    const principal = { spaceId, scopes: ['read', 'write'] };
+    return {
+      store,
+      run: (command) => service.execute({ apiVersion: 1, spaceId, ...command }, principal),
+    };
+  };
+  let a = client(personal.spaceId);
+  let b = client(work.spaceId);
+  const createPersonal = create(personal.spaceId, { content: body('personal', 'Personal note') });
+  const createWork = create(work.spaceId, { content: body('work', 'Work note') });
+  const [first, second] = (await Promise.all([a.run(createPersonal), b.run(createWork)])).map(ok);
+  assert.equal(first.sequence, 1);
+  assert.equal(second.sequence, 1);
+  assert.notEqual(first.head, second.head);
+  code(await a.run({ method: 'page.read', pageId: 'p', spaceId: work.spaceId }), 'FORBIDDEN');
+
+  const payload = toBase64(screenshotPng(4, 3));
+  const photo = {
+    method: 'media.import', pageId: 'p', operationId: 'photo', expectedHead: first.head,
+    attachmentId: 'picture', name: 'personal.png', mime: 'image/png', role: 'body',
+    payload,
+  };
+  assert.equal(ok(await a.run(photo)).sequence, 2);
+  const current = { method: 'page.read', pageId: 'p' };
+  const media = { method: 'media.read', pageId: 'p', attachmentId: 'picture' };
+  const hash = ok(await a.run(media)).hash;
+  code(await b.run(media), 'ATTACHMENT_NOT_FOUND');
+  assert.throws(() => b.store.readAsset(hash), /ASSET_NOT_FOUND/);
+  code(await b.run({ ...photo, expectedHead: first.head }), 'CONFLICT');
+  assert.equal(ok(await b.run({ ...photo, expectedHead: second.head, name: 'work.png' })).sequence, 2);
+  assert.equal(ok(await b.run(media)).name, 'work.png');
+  assert.equal(ok(await a.run(media)).name, 'personal.png');
+  profile.close();
+
+  profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(profile.listSpaces(), [personal, work]);
+  a = client(personal.spaceId);
+  b = client(work.spaceId);
+  assert.deepEqual(ok(await a.run(createPersonal)), first);
+  assert.deepEqual(ok(await b.run(createWork)), second);
+  assert.equal(ok(await a.run({ ...current, atSequence: 1 })).head, first.head);
+  assert.equal(ok(await b.run({ ...current, atSequence: 1 })).head, second.head);
+  assert.deepEqual(ok(await a.run({ method: 'page.list' })).pages.map(({ title }) => title), ['Personal note']);
+  assert.deepEqual(ok(await b.run({ method: 'page.list' })).pages.map(({ title }) => title), ['Work note']);
+  assert.equal(ok(await a.run(media)).payload, payload);
+  assert.equal(ok(await b.run(media)).name, 'work.png');
+  profile.close();
+
+  const file = join(directory, 'clutter.sqlite');
+  const db = new DatabaseSync(file);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM asset_objects').get().n, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM space_assets').get().n, 2);
+  db.close();
+  renameSync(file, file + '.backup');
+  assert.throws(() => SqliteProfile.reopen(directory), /ENOENT/);
+  assert.equal(existsSync(file), false);
+});
+test('schema 4 profile upgrades preserve the saved Space and its note', async (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-profile-upgrade-test-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => {
+    profile.close();
+    rmSync(fixture, { recursive: true, force: true });
+  });
+  const saved = profile.createSpace('Saved Space');
+  const principal = { spaceId: saved.spaceId, scopes: ['read', 'write'] };
+  const service = new SpaceService(profile.space(saved.spaceId), qualifiedEngine);
+  const first = ok(await service.execute(create(saved.spaceId), principal));
+  profile.close();
+
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  legacy.exec('DROP TABLE profile_workspace; DROP TABLE space_creations; PRAGMA user_version=4;');
+  legacy.close();
+
+  profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(profile.listSpaces(), [saved]);
+  assert.deepEqual(profile.startupSpace(), saved);
+  const reopened = new SpaceService(profile.space(saved.spaceId), qualifiedEngine);
+  assert.deepEqual(ok(await reopened.execute(create(saved.spaceId), principal)), first);
+  profile.createSpace('Alphabetically first', { id: 'test-create', actorId: 'automation' });
+  assert.deepEqual(profile.startupSpace(), saved);
+});
 test('all adapters receive the same conflict/outcome semantics; operation IDs are immutable', async (t) => {
   const x = await seeded(t);
   const c = update(x.v.spaceId, x.head);
@@ -330,7 +434,7 @@ test('disposable restrictions refuse arbitrary directories, symlink aliases and 
 test('unknown store version, identity mismatch and corrupt roots are refused without repair', async (t) => {
   for (const change of [
     (db) => db.exec('PRAGMA user_version=999'),
-    (db) => db.exec("UPDATE identity SET space_id='other'"),
+    (db) => db.exec("UPDATE identity SET profile_id='other'"),
     (db) => db.exec("UPDATE roots SET payload=x'00'"),
   ]) {
     const x = await seeded(t);

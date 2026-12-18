@@ -48,10 +48,14 @@ Force Quit/power-loss guarantee. Native entry-point acceptance remains scoped in
 the [lifecycle review](foundation/rebuild/view-lifecycle-review.md).
 
 Desktop runtime uses the selected Core storage port and SQLite adapter, not the old
-Markdown vault, filesystem-note index or Persistence Gate. New development sessions
-start empty and create real pages through page.create. They use temporary marked
-synthetic Spaces only. Final installed Space format/extension, physical alias fencing,
-security/durability/cleanup guarantees and distribution are not yet qualified.
+Markdown vault, filesystem-note index or Persistence Gate. Temporary marked
+development fixtures create real pages through page.create. The shared profile storage API uses one SQLite content
+database and one writer connection for multiple logical Spaces, with media
+beside the database. Pages, history, receipts, recovery and media grants are
+scoped to a Space. Fresh macOS development builds resolve their per-user
+app-data profile and create the first Space from its name. Standalone installed
+startup, physical alias fencing, security, durability and distribution remain open. See the
+[storage comparison and verification](foundation/rebuild/space-storage-research.md).
 Structured canonical roots are not .md; Markdown remains a future interchange path
 with explicit loss reporting, not a retained full/compact renderer or dual writer.
 

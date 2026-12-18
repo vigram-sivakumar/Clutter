@@ -46,7 +46,8 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar() {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selectedPageId, onOpen, onCreate }) {
+  const live = spaceName !== undefined;
   const [activeView, setActiveView] = useState('notes');
   const [notesState, setNotesState] = useState({
     sections: { favorites: true, folders: true },
@@ -72,13 +73,13 @@ export function WorkspaceSidebar() {
     selectedNote: null,
   });
   const today = toISODate(new Date());
-  const dailyEntries = useMemo(() => createSampleDailyNotes(today), [today]);
+  const dailyEntries = useMemo(() => live ? [] : createSampleDailyNotes(today), [today, live]);
   const tasks = useMemo(
     () =>
-      createSampleTasks(today).filter(
+      live ? [] : createSampleTasks(today).filter(
         ({ id }) => !tasksState.completed.has(id)
       ),
-    [today, tasksState.completed]
+    [today, tasksState.completed, live]
   );
   const taskGroups = useMemo(
     () => groupSidebarTasks(tasks, today),
@@ -107,7 +108,7 @@ export function WorkspaceSidebar() {
       controls={
         <>
           <SidebarAction label="Search" icon="magnifyingGlass" />
-          <SidebarCreateMenu />
+          <SidebarCreateMenu onCreate={onCreate} />
         </>
       }
       tabs={
@@ -137,7 +138,7 @@ export function WorkspaceSidebar() {
       contentProps={tabPanelProps(tabsId, activeView, panelId)}
       footer={
         <>
-          <SidebarSpaceMenu name="Space" />
+          <SidebarSpaceMenu name={spaceName ?? 'Space'} activeSpaceId={spaceId} spaces={spaces} />
           <div className="sidebar__footer-actions">
             <SidebarHelpMenu />
             <SidebarAction label="Archive" icon="archive" />
@@ -154,17 +155,30 @@ export function WorkspaceSidebar() {
                   key={label}
                   title={label}
                   leading={<AppIcon icon={icon} />}
+                  onClick={label === 'New' ? onCreate : undefined}
                 />
               ))}
             </SidebarSection>
           }
         >
-          <NotesSidebarList
+          {live ? (
+            <SidebarSection>
+              {pages.filter(({ kind }) => kind === 'note').map(({ pageId, title }) => (
+                <SidebarNavigation
+                  key={pageId}
+                  title={title || 'New note'}
+                  leading={<AppIcon icon="note" />}
+                  selected={selectedPageId === pageId}
+                  onClick={() => onOpen(pageId)}
+                />
+              ))}
+            </SidebarSection>
+          ) : <NotesSidebarList
             folders={sampleFolders}
             state={notesState}
             setState={setNotesState}
             buildNoteMenu={buildNoteMenu}
-          />
+          />}
         </SidebarView>
       )}
       {activeView === 'daily-notes' && (
@@ -186,7 +200,7 @@ export function WorkspaceSidebar() {
       )}
       {activeView === 'tags' && (
         <TagsSidebarView
-          tags={sampleTags}
+          tags={live ? [] : sampleTags}
           state={tagsState}
           setState={setTagsState}
           buildNoteMenu={buildNoteMenu}

@@ -1,0 +1,106 @@
+.space-details {
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  gap: var(--space-24);
+  padding: var(--welcome-card-padding);
+  padding-bottom: var(--space-32);
+
+  background: var(--surface-primary);
+  border-radius: var(--radius-lg);
+
+  box-shadow: var(--border-inset-subtle);
+}
+.space-details__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+}
+.space-details__main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: var(--space-12);
+}
+.space-details__avatar-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  flex-shrink: 0;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  /* Avatar initial glyph size is independent of text roles. */
+  font-size: 18px;
+  font-weight: var(--fw-bold);
+  color: var(--foreground-tertiary);
+  background: var(--surface-layer);
+
+  user-select: none;
+  -webkit-user-select: none;
+
+}
+.space-details__input {
+  color: var(--foreground-primary);
+  font-size: var(--text-ui-body);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-ui-body);
+  letter-spacing: var(--ls-ui);
+  min-height: 0;
+  padding: 0;
+}
+.space-details .space-details__button {
+  width: 100%;
+  height: 32px;
+  font-weight: var(--fw-medium);
+  border-radius: var(--radius-md);
+  font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
+}
+/* Two classes to win over the Button's own icon-aware padding-inline. */
+.space-details .space-details__back {
+  padding-inline: 0;
+}
+.space-details__back:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-badge {
+  scale: 1;
+}
+/* The name card's "that name can't be used" feedback: the same quick shake as the rejected-text fields, a little
+   wider since it moves a whole card. Reduced motion swaps the movement for a brief dip in opacity. The animation's
+   end clears the state in SpaceDetails, so both need to run to completion. */
+@keyframes space-details-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes space-details-flag {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+.space-details__name--shake {
+  animation: space-details-shake 320ms ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .space-details__name--shake {
+    animation: space-details-flag 320ms ease-in-out;
+  }
+}

@@ -3,6 +3,9 @@
 @import '@clutter/editor/style.css';
 @import './components/startup/Spinner.css';
 @import './components/startup/StartupFrame.css';
+@import './components/gradient-grainy/GradientGrainy.css';
+@import './components/settings-entry/SettingsEntry.css';
+@import './components/dialog/Dialog.css';
 @import './components/button/Button.css';
 @import './components/input/Input.css';
 @import './components/calendar/Calendar.css';
@@ -38,6 +41,8 @@
 @import './components/page/PageTopBar.css';
 @import './components/cover-attribution/CoverAttribution.css';
 @import './features/page/page-styles.css';
+@import './features/welcome-screen/WelcomeScreen.css';
+@import './features/welcome-screen/SpaceDetails.css';
 
 :root {
   font-family:

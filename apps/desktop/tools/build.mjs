@@ -5,6 +5,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  realpathSync,
   readdirSync,
   symlinkSync,
 } from 'node:fs';
@@ -12,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 import { pack, manifest } from '../pack.mjs';
 import {
   createSession,
@@ -202,6 +204,7 @@ try {
       [
         join(project, 'node_modules/@tauri-apps/cli', bin),
         'build',
+        ...(development ? ['--features', 'tauri/devtools'] : []),
         '--bundles',
         'app',
         '--target',
@@ -256,7 +259,16 @@ try {
       '--strict',
       app,
     ]);
-    const session = await createSession(resources);
+    let profileDir;
+    if (!args.includes('--disposable')) {
+      const identifier = JSON.parse(
+        readFileSync(join(source, 'src-tauri/tauri.conf.json'), 'utf8')
+      ).identifier;
+      const appData = join(homedir(), 'Library', 'Application Support', identifier);
+      mkdirSync(appData, { recursive: true, mode: 0o700 });
+      profileDir = join(realpathSync(appData), 'profile');
+    }
+    const session = await createSession(resources, { profileDir });
     if (existsSync(latest)) {
       const history = join(base, 'history');
       mkdirSync(history, { recursive: true });
@@ -307,7 +319,8 @@ try {
       });
       if (!statusResponse.ok) throw Error('DEVELOPMENT_OWNER_IDENTITY');
       const status = await statusResponse.json();
-      if (status.spaceId !== m.spaceId || status.bundleId !== m.bundleId ||
+      if ((m.profileDir ? status.sessionId !== m.id : status.spaceId !== m.spaceId) ||
+          status.bundleId !== m.bundleId ||
           status.runtimeBundled !== true)
         throw Error('DEVELOPMENT_OWNER_IDENTITY');
       const response = await fetch('http://127.0.0.1:' + m.port + '/control', {
@@ -391,7 +404,7 @@ try {
           status: 'native-window-launched-not-qualified',
           runtime: process.version,
           owner: 'headless-existing-Core',
-          session: 'same-disposable-session',
+          session: m.profileDir ? 'local-profile' : 'disposable-session',
           native: 'awaiting-user-observation',
           next: 'Use the new window only after its editor is ready. No old profiling suite is needed.',
           report: latest,

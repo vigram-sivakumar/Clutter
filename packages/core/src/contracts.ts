@@ -302,7 +302,29 @@ const taskPlacement = object({
 });
 export type TaskPlacement = Infer<typeof taskPlacement>;
 export const parseTaskPlacement = taskPlacement.parse;
+const spaceName = text(4096, '\\S');
+const space = object({ spaceId: id, displayName: spaceName });
+export type Space = Infer<typeof space>;
+export const parseSpace = space.parse;
+const spaceCreation = object({ spaceId: id, displayName: spaceName, operationId: id });
+export type SpaceCreation = Infer<typeof spaceCreation>;
+export const parseSpaceCreation = spaceCreation.parse;
+export type SpaceList = { spaces: Space[] };
+export function parseSpaceList(value: unknown): SpaceList {
+  const x = value as SpaceList;
+  if (!x || typeof x !== 'object' || Object.keys(x).length !== 1 || !Array.isArray(x.spaces))
+    return bad();
+  for (const entry of x.spaces) parseSpace(entry);
+  return x;
+}
 export const catalogue = {
+  'space.list': object({ apiVersion: literal(1), method: literal('space.list') }),
+  'space.create': object({
+    apiVersion: literal(1),
+    method: literal('space.create'),
+    operationId: id,
+    name: spaceName,
+  }),
   'task.update': object({
     ...base,
     method: literal('task.update'),
@@ -418,7 +440,8 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type Mutation = Extract<Command, { operationId: string }>;
+export type SpaceCommand = Extract<Command, { spaceId: string }>;
+export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
 export type EditorProtect = Extract<Command, { method: 'editor.protect' }>;
 export type PageContent = Pick<
@@ -507,7 +530,12 @@ export type MediaFile = AssetDescriptor & {
   attachmentId: string;
   payload: string;
 };
-export type ResultFor<C extends Command> = C extends { method: 'page.list' }
+export type ResultFor<C extends Command> = C extends { method: 'space.list' }
+  ? SpaceList
+  : C extends { method: 'space.create' }
+    ? SpaceCreation
+    : PageResultFor<C>;
+type PageResultFor<C extends Command> = C extends { method: 'page.list' }
   ? PageList
   : C extends { method: 'media.list' }
     ? MediaSnapshot
@@ -537,7 +565,9 @@ export type Reply<
     | EditorCheckout
     | ProtectedDraft
     | MediaSnapshot
-    | MediaFile,
+    | MediaFile
+    | SpaceList
+    | SpaceCreation,
 > =
   | { ok: true; value: T }
   | { ok: false; error: { code: string; operationId?: string } };
