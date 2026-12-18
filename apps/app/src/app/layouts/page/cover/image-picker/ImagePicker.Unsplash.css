@@ -35,15 +35,15 @@
   overflow-x: hidden;
   padding-inline: var(--space-12);
 }
-/* Keep the real thumbnail elements mounted while they decode. The grid
-   remains the same scroll owner; only its ready batch becomes visible. */
+/* Reserve the grid's space while fetching the list of photos. */
 .image-picker-unsplash__grid--loading {
   box-sizing: border-box;
   height: calc(320px + 2 * var(--space-4));
   overflow: hidden;
 }
 
-.image-picker-unsplash__grid--loading .image-picker-unsplash__card {
+/* Keep each slot in place while its thumbnail loads and decodes. */
+.image-picker-unsplash__card[aria-hidden='true'] {
   visibility: hidden;
   pointer-events: none;
 }

@@ -57,10 +57,12 @@ describe('a thumbnail that does not load', () => {
     const tile = thumbnails(container)[0]!.closest('button')!;
     expect(screen.getByRole('searchbox', { name: 'Search Unsplash' })).toBeTruthy();
     fireEvent.error(thumbnails(container)[0]!);
-    expect(screen.getByRole('progressbar', { name: 'Loading images' })).toBeInTheDocument();
-    expect(tile).toBeDisabled();
+    expect(screen.queryByRole('progressbar', { name: 'Loading images' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use photo 1 by Person a as cover' })).toBe(tile);
+    expect(tile).not.toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Use photo 2 by Person b as cover' })).toBeNull();
     fireEvent.load(thumbnails(container)[0]!);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Use photo 1 by Person a as cover' })).toBe(tile));
+    await screen.findByRole('button', { name: 'Use photo 2 by Person b as cover' });
 
     expect(screen.getByText('Person a')).toBeInTheDocument();
     expect(screen.getByText('Person b')).toBeInTheDocument();
@@ -69,8 +71,8 @@ describe('a thumbnail that does not load', () => {
   });
 });
 
-describe('Unsplash thumbnail batch publication', () => {
-  it('keeps one centred loader through metadata and all thumbnail decodes, then reveals the same cards', async () => {
+describe('Unsplash thumbnail readiness', () => {
+  it('shows the list loader for metadata and reveals each card independently after decoding', async () => {
     let resolveMetadata!: (photos: ReturnType<typeof photoNamed>[]) => void;
     vi.mocked(listEditorialPhotos).mockImplementationOnce(() => new Promise(resolve => { resolveMetadata = resolve; }));
     const onSelect = vi.fn();
@@ -88,20 +90,26 @@ describe('Unsplash thumbnail batch publication', () => {
     Object.defineProperty(last, 'decode', { value: () => new Promise<void>(resolve => { finishDecode = resolve; }) });
     expect(firstTile).toBeDisabled();
     expect(firstTile.parentElement).toHaveAttribute('aria-hidden', 'true');
-    fireEvent.load(first!);
-    fireEvent.load(last!);
-    expect(screen.getByRole('progressbar', { name: 'Loading images' })).toBe(spinner);
-    expect(screen.queryByRole('button', { name: 'Use photo 1 by Person a as cover' })).toBeNull();
+    expect(spinner).not.toBeInTheDocument();
+    expect(grid).toHaveAttribute('aria-busy', 'false');
     fireEvent.click(firstTile);
     expect(onSelect).not.toHaveBeenCalled();
-    await act(async () => finishDecode());
-    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading images' })).toBeNull());
-    expect(grid).toHaveAttribute('aria-busy', 'false');
+
+    fireEvent.load(first!);
+    fireEvent.load(last!);
     expect(screen.getByRole('button', { name: 'Use photo 1 by Person a as cover' })).toBe(firstTile);
     expect(firstTile).not.toBeDisabled();
     expect(thumbnails(container)[0]).toBe(first);
+    const lastTile = last!.closest('button')!;
+    expect(lastTile.parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect(lastTile).toBeDisabled();
     fireEvent.click(firstTile);
     expect(onSelect).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishDecode());
+    expect(screen.getByRole('button', { name: 'Use photo 2 by Person b as cover' })).toBe(lastTile);
+    expect(lastTile).not.toBeDisabled();
+    expect(thumbnails(container)[1]).toBe(last);
   });
 
   it('retires stalled thumbnails to the existing placeholder instead of blocking forever', async () => {
@@ -116,7 +124,7 @@ describe('Unsplash thumbnail batch publication', () => {
     expect(screen.getByRole('button', { name: 'Use photo 2 by Person b as cover' })).not.toBeDisabled();
   });
 
-  it('does not let a superseded thumbnail decode release the next search batch', async () => {
+  it('does not let a superseded decode reveal a thumbnail in the next search', async () => {
     vi.mocked(searchPhotos).mockResolvedValueOnce(['c', 'd'].map(photoNamed));
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
     await waitFor(() => expect(thumbnails(container)).toHaveLength(2));
@@ -128,11 +136,11 @@ describe('Unsplash thumbnail batch publication', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search Unsplash' }), { target: { value: 'sea' } });
     await waitFor(() => expect(thumbnails(container)[0]?.getAttribute('src')).toContain('/c?'));
     await act(async () => finishOld());
-    expect(screen.getByRole('progressbar', { name: 'Loading images' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Use photo/ })).toBeNull();
     fireEvent.load(thumbnails(container)[0]!);
-    expect(screen.getByRole('progressbar', { name: 'Loading images' })).toBeInTheDocument();
-    fireEvent.load(thumbnails(container)[1]!);
-    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading images' })).toBeNull());
     expect(screen.getByRole('button', { name: 'Use photo 1 by Person c as cover' })).not.toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Use photo 2 by Person d as cover' })).toBeNull();
+    fireEvent.load(thumbnails(container)[1]!);
+    expect(screen.getByRole('button', { name: 'Use photo 2 by Person d as cover' })).not.toBeDisabled();
   });
 });

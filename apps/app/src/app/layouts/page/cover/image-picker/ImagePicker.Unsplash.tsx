@@ -13,7 +13,7 @@ import {
   refreshEditorialPhotos,
 } from '@core/integrations/unsplash/editorialCache';
 import type { UnsplashPhoto } from '@core/integrations/unsplash/UnsplashPhoto';
-import { unsplashCoverUrl } from '@core/integrations/unsplash/unsplashAttribution';
+import { unsplashCoverUrl, unsplashInitialDisplayUrl } from '@core/integrations/unsplash/unsplashAttribution';
 import { openExternalUrl } from '@shared/native-interaction/openExternalUrl';
 import { AppIcon } from '@shared/icon';
 import { Spinner } from '@shared/spinner/Spinner';
@@ -170,7 +170,6 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
   };
 
   const hasResults = !isLoading && !error && photos.length > 0;
-  const loading = isLoading || (hasResults && settled.size < photos.length);
   const onThumbnailSettled = useMemo(() => photos.map((_, index) => () => {
     setBatch(previous => {
       if (previous.photos !== photos || previous.settled.has(index)) return previous;
@@ -182,6 +181,8 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
       <div className="image-picker-unsplash__input">
         <Input
           type="search"
+          autoCorrect="off"
+          spellCheck={false}
           aria-label="Search Unsplash"
           placeholder="Search Unsplash"
           value={query}
@@ -191,11 +192,11 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
 
       <div
         ref={gridRef}
-        className={`image-picker-unsplash__grid${loading ? ' image-picker-unsplash__grid--loading' : ''}`}
-        aria-busy={loading}
-        style={loading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight, height: loadingGridHeight } : undefined}
+        className={`image-picker-unsplash__grid${isLoading ? ' image-picker-unsplash__grid--loading' : ''}`}
+        aria-busy={isLoading}
+        style={isLoading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight, height: loadingGridHeight } : undefined}
       >
-        {loading && (
+        {isLoading && (
           <div className="image-picker-unsplash__loading"><Spinner label="Loading images" /></div>
         )}
         {!isLoading && error && (
@@ -206,9 +207,8 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
         )}
         {hasResults && (
           <>
-            <div className="image-picker-unsplash__card" aria-hidden={loading || undefined}>
+            <div className="image-picker-unsplash__card">
               <button
-                disabled={loading}
                 type="button"
                 className="image-picker-unsplash__item image-picker-unsplash__item--shuffle"
                 onClick={handleShuffle}
@@ -219,9 +219,9 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
               </button>
             </div>
             {photos.map((photo, index) => (
-              <div key={photo.id} className="image-picker-unsplash__card" aria-hidden={loading || undefined}>
+              <div key={photo.id} className="image-picker-unsplash__card" aria-hidden={!settled.has(index) || undefined}>
                 <button
-                  disabled={loading}
+                  disabled={!settled.has(index)}
                   type="button"
                   className="image-picker-unsplash__item"
                   aria-label={`Use photo ${index + 1} by ${photo.user.name} as cover`}
@@ -229,7 +229,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   aria-description="Shift+Enter opens the photographer profile"
                   title="Shift+Enter opens the photographer profile"
                   onKeyDown={(event) => {
-                    if (loading || event.defaultPrevented || isComposingKey(event.nativeEvent) ||
+                    if (!settled.has(index) || event.defaultPrevented || isComposingKey(event.nativeEvent) ||
                         event.key !== 'Enter' || !event.shiftKey ||
                         event.altKey || event.ctrlKey || event.metaKey) return;
                     event.preventDefault();
@@ -238,7 +238,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                   }}
                   onClick={() => handleSelect(photo)}
                 >
-                  <ImagePickerThumbnail src={photo.urls.small} className="image-picker-unsplash__image" onSettled={onThumbnailSettled[index]} />
+                  <ImagePickerThumbnail src={unsplashInitialDisplayUrl(photo.urls.small, 'thumb')} className="image-picker-unsplash__image" onSettled={onThumbnailSettled[index]} />
                 </button>
                 <span className="image-picker-unsplash__credit">
                   by{' '}
@@ -247,7 +247,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                     title={photo.user.name}
                     tabIndex={-1}
                     onClick={(event) =>
-                      loading ? event.preventDefault() : handleOpenExternal(
+                      handleOpenExternal(
                         event,
                         photographerProfileUrl(photo.user.links.html)
                       )
@@ -261,14 +261,14 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
           </>
         )}
       </div>
-      {(loading || hasResults) && (
-          <p className={`image-picker-unsplash__attribution${loading ? ' image-picker-unsplash__attribution--loading' : ''}`} aria-hidden={loading || undefined}>
+      {(isLoading || hasResults) && (
+          <p className={`image-picker-unsplash__attribution${isLoading ? ' image-picker-unsplash__attribution--loading' : ''}`} aria-hidden={isLoading || undefined}>
             Photos from{' '}
             <a
               href={UNSPLASH_ATTRIBUTION_URL}
-              tabIndex={loading ? -1 : undefined}
+              tabIndex={isLoading ? -1 : undefined}
               onClick={(event) =>
-                loading ? event.preventDefault() : handleOpenExternal(event, UNSPLASH_ATTRIBUTION_URL)
+                isLoading ? event.preventDefault() : handleOpenExternal(event, UNSPLASH_ATTRIBUTION_URL)
               }
             >
               Unsplash

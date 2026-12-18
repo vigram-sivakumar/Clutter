@@ -43,10 +43,13 @@ describe('ImagePickerUnsplash', () => {
     vi.clearAllMocks();
   });
 
-  it('hotlinks the API-returned small URL for thumbnails', async () => {
+  it('hotlinks 200px thumbnails with the API attribution parameter', async () => {
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
     await settleUnsplashThumbnails(container);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(photo.urls.small);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://images.unsplash.com/photo-1?ixid=abc&w=200');
+    const search = screen.getByRole('searchbox', { name: 'Search Unsplash' });
+    expect(search.getAttribute('autocorrect')).toBe('off');
+    expect(search.getAttribute('spellcheck')).toBe('false');
   });
 
   it('links the photographer and Unsplash with referral parameters', async () => {
@@ -247,14 +250,15 @@ describe('ImagePickerUnsplash saved Editorial photos', () => {
     expect(listEditorialPhotos).toHaveBeenCalledTimes(1);
   });
 
-  it('mounts saved photo metadata at once on reopening, waits for thumbnail settlement, and makes no API request', async () => {
+  it('mounts cached thumbnails on reopening without a list loader or API request', async () => {
     await (await open()).unmount();
     vi.clearAllMocks();
 
     const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
 
-    expect(screen.getByRole('progressbar', { name: 'Loading images' })).toBeTruthy();
+    expect(screen.queryByRole('progressbar', { name: 'Loading images' })).toBeNull();
     expect(shownIds(container)).toBe(3);
+    expect(screen.queryByRole('button', { name: /Use photo/ })).toBeNull();
     await settleUnsplashThumbnails(container, 3);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(listEditorialPhotos).not.toHaveBeenCalled();
@@ -468,7 +472,8 @@ describe('Unsplash results scroll ownership', () => {
     expect(grid.style.minHeight).toBe('280px');
     await act(async () => resolve(photosNamed('g', 'h')));
     await waitFor(() => expect(shownIds(container)).toBe(2));
-    expect(grid.style.minHeight).toBe('280px');
+    expect(grid.style.minHeight).toBe('');
+    expect(screen.queryByRole('button', { name: /Use photo/ })).toBeNull();
     await settleUnsplashThumbnails(container, 2);
     expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
     expect(grid.style.minHeight).toBe('');
