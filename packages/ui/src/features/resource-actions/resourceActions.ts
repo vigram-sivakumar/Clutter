@@ -1,0 +1,159 @@
+import type { OverflowMenuItemConfig } from '../../components/menu/OverflowMenu.tsx';
+
+export interface ResourceMenuState {
+  readonly favorite?: boolean;
+  readonly pinned?: boolean;
+  readonly dueDateLabel?: string;
+}
+
+type ActionValue<T> = T | ((state: ResourceMenuState) => T);
+
+const groupOrder = [
+  'create',
+  'create-extras',
+  'space',
+  'preferences',
+  'help',
+  'identity',
+  'organize',
+  'view',
+  'location',
+  'lifecycle',
+  'destructive',
+] as const;
+
+interface MenuActionDefinition<Id extends string> {
+  id: Id;
+  group: (typeof groupOrder)[number];
+  label: ActionValue<string>;
+  icon: ActionValue<NonNullable<OverflowMenuItemConfig['icon']>>;
+  trailing?: (state: ResourceMenuState) => string | undefined;
+  variant?: OverflowMenuItemConfig['variant'];
+  requiresHandler?: boolean;
+}
+
+const creationDefinitions = [
+  { id: 'new-note', label: 'Note', icon: 'note', group: 'create' },
+  {
+    id: 'open-todays-daily-note',
+    label: 'Today’s daily note',
+    icon: 'calendarToday',
+    group: 'create',
+  },
+  { id: 'new-task', label: 'Task', icon: 'circleTick', group: 'create' },
+  { id: 'new-folder', label: 'Folder', icon: 'folder', group: 'create' },
+  { id: 'new-tag', label: 'Tag', icon: 'tag', group: 'create' },
+  { id: 'new-template', label: 'Template', icon: 'template', group: 'create-extras' },
+  { id: 'upload', label: 'Upload', icon: 'upload', group: 'create-extras' },
+] as const satisfies readonly MenuActionDefinition<string>[];
+
+const spaceDefinitions = [
+  { id: 'new-space', label: 'New space', icon: 'plus', group: 'space' },
+  { id: 'open-settings', label: 'Settings', icon: 'settings', group: 'preferences' },
+] as const satisfies readonly MenuActionDefinition<string>[];
+
+const helpDefinitions = [
+  { id: 'open-keyboard-shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard', group: 'help' },
+  { id: 'open-markdown-guide', label: 'Markdown guide', icon: 'option', group: 'help' },
+  { id: 'contact-support', label: 'Contact Us', icon: 'chat', group: 'help' },
+  { id: 'open-privacy-policy', label: 'Privacy Policy', icon: 'lock', group: 'help' },
+] as const satisfies readonly MenuActionDefinition<string>[];
+
+/** Actions in the same group keep their relative order here. */
+const resourceDefinitions = [
+  { id: 'rename', label: 'Rename', icon: 'notePencil', group: 'identity' },
+  { id: 'change-icon', label: 'Change icon', icon: 'smile', group: 'identity' },
+  { id: 'add-cover-image', label: 'Cover image', icon: 'image', group: 'identity' },
+  { id: 'add-description', label: 'Description', icon: 'description', group: 'identity' },
+  { id: 'add-property', label: 'Properties', icon: 'info', group: 'identity' },
+  { id: 'edit', label: 'Edit', icon: 'edit', group: 'identity' },
+  {
+    id: 'open-in-note',
+    label: 'Show in note',
+    icon: 'note',
+    group: 'identity',
+  },
+  {
+    id: 'toggle-favorite',
+    label: ({ favorite }) =>
+      favorite ? 'Remove from favorites' : 'Add to favorites',
+    icon: ({ favorite }) => (favorite ? 'favouriteFilled' : 'favouriteOutline'),
+    group: 'organize',
+  },
+  {
+    id: 'toggle-pin',
+    label: ({ pinned }) => (pinned ? 'Unpin' : 'Pin'),
+    icon: 'pin',
+    group: 'organize',
+  },
+  {
+    id: 'change-due-date',
+    label: 'Due date',
+    icon: 'calendarDots',
+    trailing: ({ dueDateLabel }) => dueDateLabel,
+    group: 'organize',
+  },
+  {
+    id: 'duplicate',
+    label: 'Duplicate',
+    icon: 'duplicate',
+    group: 'organize',
+  },
+  {
+    id: 'move-to',
+    label: 'Move to…',
+    icon: 'arrowDownRight',
+    group: 'organize',
+  },
+  {
+    id: 'create-template',
+    label: 'Save as template',
+    icon: 'template',
+    group: 'organize',
+  },
+  {
+    id: 'sort-by',
+    label: 'Sort by',
+    icon: 'arrowDown',
+    group: 'view',
+    requiresHandler: true,
+  },
+  {
+    id: 'reveal-in-finder',
+    label: 'Reveal in Finder',
+    icon: 'folder',
+    group: 'location',
+  },
+  { id: 'copy-path', label: 'Copy path', icon: 'link', group: 'location' },
+  {
+    id: 'download',
+    label: 'Download',
+    icon: 'download',
+    group: 'location',
+    requiresHandler: true,
+  },
+  {
+    id: 'archive',
+    label: 'Move to archive',
+    icon: 'archive',
+    variant: 'danger',
+    group: 'lifecycle',
+  },
+  {
+    id: 'delete',
+    label: 'Delete',
+    icon: 'trash',
+    variant: 'danger',
+    group: 'destructive',
+  },
+] as const satisfies readonly MenuActionDefinition<string>[];
+
+export type ResourceActionId = (typeof resourceDefinitions)[number]['id'];
+export type CreateActionId = (typeof creationDefinitions)[number]['id'];
+export type SpaceActionId = (typeof spaceDefinitions)[number]['id'];
+export type HelpActionId = (typeof helpDefinitions)[number]['id'];
+export type MenuActionId = ResourceActionId | CreateActionId | SpaceActionId | HelpActionId;
+export const menuActions: readonly MenuActionDefinition<MenuActionId>[] =
+  [...creationDefinitions, ...spaceDefinitions, ...helpDefinitions, ...resourceDefinitions].sort(
+    (a, b) => groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group)
+  );

@@ -1,42 +1,41 @@
 import React, {
   memo,
   useCallback,
+  useEffect,
+  useId,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Page } from './components/page/Page.jsx';
+import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
+import { PageTopBar } from './components/page/PageTopBar.jsx';
+import { PageHeaderPreview } from './features/page/PageHeaderPreview.jsx';
+import { PageMoreActions } from './features/page/PageMoreActions.jsx';
+import { samplePage, samplePageAncestors } from './features/page/samples/pageSamples.mjs';
 import { WindowWorkspace } from './window-workspace.mjs';
-import { NoteMenu } from './note-menu.jsx';
-import { SurfaceRegistry } from './surfaces.mjs';
+import { SurfaceRegistry } from './surface-registry.mjs';
+import { StartupFrame } from './components/startup/StartupFrame.jsx';
+import { WorkspaceSidebar } from './features/sidebar/WorkspaceSidebar.jsx';
+import { SidebarResizeHandle } from './features/sidebar/SidebarResizeHandle.jsx';
+import { SidebarToggle } from './features/sidebar/SidebarToggle.jsx';
+import { OverlayBackdropChrome } from './components/overlay/Overlay';
 
 function useModel(model, select) {
   const snapshot = useCallback(() => select(model), [model, select]);
   return useSyncExternalStore(model.subscribe, snapshot);
 }
 const lifecycle = (m) => JSON.stringify([m.ready, m.frozen]);
+const workspacePhase = (m) =>
+  m.startupError ? 'error' : m.ready ? 'ready' : 'loading';
+const hasOpenEditor = (m) => m.navigation.tabs.length > 0;
 const navigation = (m) =>
   JSON.stringify([m.ready, m.frozen, m.navigation.snapshot()]);
-const indexState = (m) =>
-  JSON.stringify([
-    m.ready,
-    m.frozen,
-    m.creationState,
-    m.pages,
-    m.next,
-    m.pageId,
-  ]);
-const titles = (m) => JSON.stringify(m.pages.map((p) => [p.pageId, p.title]));
-const statusState = (m) =>
-  JSON.stringify([m.status, m.navigationError, m.frozen]);
+const statusText = (m) => m.status;
 const focusState = (m) => JSON.stringify([m.focusRevision, m.frozen]);
-function Button({ children, className = '', ...props }) {
-  return (
-    <button className={'button ' + className} {...props}>
-      {children}
-    </button>
-  );
-}
+
 const NoteView = memo(function NoteView({
   model,
   tabId,
@@ -44,6 +43,7 @@ const NoteView = memo(function NoteView({
   pageId,
   active,
   visible,
+  focusReady,
 }) {
   const target = useRef(null),
     viewRef = useRef(null);
@@ -59,15 +59,14 @@ const NoteView = memo(function NoteView({
   useLayoutEffect(() => {
     if (!visible) return;
     viewRef.current = model.surfaces.attach(pageId, key, target.current);
-    if (ownsFocus()) viewRef.current.focus();
     return () => {
       viewRef.current = null;
       model.surfaces.detach(pageId, key);
     };
   }, [model, pageId, key, visible]);
   useLayoutEffect(() => {
-    if (visible && active && ownsFocus()) viewRef.current?.focus();
-  }, [visible, active, model.focusRevision]);
+    if (visible && active && focusReady && ownsFocus()) viewRef.current?.focus();
+  }, [visible, active, focusReady, pageId, key, model.focusRevision]);
   const title = useModel(
     model,
     useCallback(
@@ -87,282 +86,192 @@ const NoteView = memo(function NoteView({
       }
       onPointerDown={() => model.selectPane(tabId, paneId, false, true)}
     >
-      <div className="pane-heading">
-        {title}
-        <span>{active ? 'Active pane' : 'Pane'}</span>
-      </div>
-      <div className="editor-tools">
-        {['undo', 'redo'].map((direction) => (
-          <Button
-            key={direction}
-            disabled={!model.canSelectView}
-            onMouseDown={(e) => {
-              if (e.button === 0) e.preventDefault();
-            }}
-            onClick={() => {
-              model.selectPane(tabId, paneId);
-              model.editor(pageId).history(key, direction);
-            }}
-          >
-            {direction === 'undo' ? 'Undo' : 'Redo'}
-          </Button>
-        ))}
-        <Button
-          disabled={!model.canSelectView}
-          onClick={() =>
-            model
-              .editor(pageId)
-              .recover(key)
-              .catch(() =>
-                model.notify('No protected work is available for this view.')
-              )
-          }
-        >
-          Recover protected work
-        </Button>
-      </div>
       <div className="note-scroll" data-block-selection-canvas="">
         <div className="editor-content" ref={target} />
       </div>
     </section>
   );
 });
-function App({ model }) {
+function WorkspaceStatus({ model }) {
+  const status = useModel(model, statusText);
+  return <span className="workspace-status" role="status">{status}</span>;
+}
+
+function WindowFrame({ titlebarOverlay, children }) {
+  const dragRegion = titlebarOverlay
+    ? <div className="window-drag-region" data-tauri-drag-region="" aria-hidden="true" />
+    : null;
   return (
-    <div className="workspace">
-      <Sidebar model={model} />
-      <main className="page-area">
-        <PageBar model={model} />
-        <Tabs model={model} />
-        <Status model={model} />
-        <Panels model={model} />
-      </main>
+    <div className={titlebarOverlay ? 'window-shell native-window-shell' : 'window-shell'}>
+      {dragRegion}
+      <OverlayBackdropChrome.Provider value={dragRegion}>
+        <div className="window-content">{children}</div>
+      </OverlayBackdropChrome.Provider>
     </div>
   );
 }
-const Sidebar = memo(function Sidebar({ model }) {
-  useModel(model, indexState);
-  useModel(model, navigation);
-  const pages = model.pages.filter((page) => page.pageEnabled !== false);
-  return (
-    <aside className="sidebar">
-      <div className="brand">
-        Clutter <span>Structured</span>
-      </div>
-      <div className="space-label">Development Space</div>
-      <Button
-        className="new-page"
-        disabled={!model.canSelectView}
-        onClick={() => void model.create()}
-      >
-        {model.creationState === 'uncertain' ? 'Retry creation' : '+ New page'}
-      </Button>
-      <Button
-        disabled={!model.canNavigate}
-        onClick={() =>
-          model.list().catch(() => model.notify('Could not refresh pages.'))
-        }
-      >
-        Refresh pages
-      </Button>
-      <nav aria-label="Pages">
-        {pages.map((page) => (
-          <div className="page-row" key={page.pageId}>
-            <button
-              className="page-link"
-              data-page={page.pageId}
-              aria-current={page.pageId === model.pageId ? 'page' : undefined}
-              disabled={!model.canNavigate}
-              onClick={() => void model.open(page.pageId)}
-            >
-              <span aria-hidden="true">▤</span>
-              <span>{page.title || 'New note'}</span>
-            </button>
-            <NoteMenu
-              label={page.title || 'New note'}
-              disabled={!model.canNavigate}
-              splitDisabled={!model.canSplit(page.pageId)}
-              windowDisabled={!model.canOpenWindow}
-              onNewWindow={() => void model.openInNewWindow(page.pageId)}
-              onNewTab={() => void model.openInNewTab(page.pageId)}
-              onSplit={() => void model.openInSplit(page.pageId)}
-            />
-          </div>
-        ))}
-      </nav>
-      {model.next && (
-        <Button
-          disabled={!model.canNavigate}
-          onClick={() =>
-            model
-              .list(true)
-              .catch(() => model.notify('Could not load more pages.'))
-          }
-        >
-          Load more
-        </Button>
-      )}
-      <p className="development-note">
-        Development build
-        <br />
-        Use synthetic content only
-      </p>
-    </aside>
-  );
-});
-const PageBar = memo(function PageBar({ model }) {
-  useModel(model, navigation);
-  useModel(model, titles);
-  const pane = model.navigation.activePane;
-  const title = (pageId) =>
-    model.pages.find((p) => p.pageId === pageId)?.title || 'New note';
-  return (
-    <header className="page-bar">
-      <div className="navigation-tools">
-        <Button
-          aria-label="Back"
-          disabled={!model.canNavigate || !pane || pane.index <= 0}
-          onClick={() => void model.back()}
-        >
-          ←
-        </Button>
-        <Button
-          aria-label="Forward"
-          disabled={
-            !model.canNavigate || !pane || pane.index + 1 >= pane.history.length
-          }
-          onClick={() => void model.forward()}
-        >
-          →
-        </Button>
-        <span>{model.pageId ? title(model.pageId) : 'Pages'}</span>
-      </div>
-      <Button disabled={!model.canSelectView} onClick={() => void model.save()}>
-        Save
-      </Button>
-    </header>
-  );
-});
-const Tabs = memo(function Tabs({ model }) {
-  useModel(model, navigation);
-  useModel(model, titles);
-  const tab = model.navigation.activeTab;
-  const title = (pageId) =>
-    model.pages.find((p) => p.pageId === pageId)?.title || 'New note';
-  const tabKey = (event) => {
-    const tabs = model.navigation.tabs;
-    const index = tabs.findIndex(
-      (t) => t.id === model.navigation.value.activeTabId
+
+function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar }) {
+  const workspace = useModel(model, workspacePhase);
+  const editorOpen = useModel(model, hasOpenEditor);
+  const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
+  const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
+  const [revealed, setRevealed] = useState(false);
+  const [sidebarVisible, setSidebarVisible] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState();
+  const [sidebarSliding, setSidebarSliding] = useState(false);
+  const sidebarId = useId();
+  const sidebarSlot = useRef(null);
+  const sidebarToggle = useRef(null);
+  const phase = workspace === 'error' ? 'error' : revealed ? 'ready' : 'loading';
+  useEffect(() => {
+    const image = sampleIdentity.image;
+    if (image?.isLocal) return () => ownerDocument.defaultView.URL.revokeObjectURL(image.src);
+  }, [sampleIdentity.image, ownerDocument]);
+  useLayoutEffect(() => {
+    const systemTheme = ownerDocument.defaultView?.matchMedia?.(
+      '(prefers-color-scheme: dark)'
     );
-    let next;
-    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-    if (event.key === 'ArrowLeft')
-      next = (index - 1 + tabs.length) % tabs.length;
-    if (event.key === 'Home') next = 0;
-    if (event.key === 'End') next = tabs.length - 1;
-    if (next !== undefined) {
-      event.preventDefault();
-      model.selectTab(tabs[next].id, false);
-      event.currentTarget.querySelectorAll('[role=tab]')[next]?.focus();
+    const applyTheme = () => {
+      ownerDocument.documentElement.dataset.theme =
+        systemTheme?.matches ? 'dark' : 'light';
+    };
+    applyTheme();
+    systemTheme?.addEventListener('change', applyTheme);
+    return () => systemTheme?.removeEventListener('change', applyTheme);
+  }, [ownerDocument]);
+  useEffect(() => {
+    onStartupPhase?.(phase);
+  }, [onStartupPhase, phase]);
+  useLayoutEffect(() => {
+    const slide = sidebarSlot.current?.getAnimations?.().find(
+      (animation) => animation.transitionProperty === 'flex-basis'
+    );
+    setSidebarSliding(Boolean(slide));
+    if (!slide) return;
+    let current = true;
+    const finish = () => {
+      if (current) setSidebarSliding(false);
+    };
+    slide.finished.then(finish, finish);
+    return () => { current = false; };
+  }, [sidebarVisible]);
+  useEffect(() => {
+    if (workspace !== 'ready') return;
+    const window = ownerDocument.defaultView;
+    let cancelled = false;
+    let frame;
+    // The workspace and its editor surfaces have committed. Let layout settle
+    // under the cover, including fonts used by that first layout.
+    frame = window.requestAnimationFrame(async () => {
+      await ownerDocument.fonts?.ready;
+      if (!cancelled) frame = window.requestAnimationFrame(() => setRevealed(true));
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
+  }, [workspace, ownerDocument]);
+
+  function toggleSidebar() {
+    if (sidebarVisible && sidebarSlot.current?.contains(ownerDocument.activeElement)) {
+      sidebarToggle.current?.focus({ preventScroll: true });
     }
-  };
+    setSidebarVisible((visible) => !visible);
+  }
+
   return (
-    <div
-      className="tab-strip"
-      role="tablist"
-      aria-label="Open tabs"
-      onKeyDown={tabKey}
-    >
-      {model.navigation.tabs.map((item, index) => (
-        <button
-          role="tab"
-          key={item.id}
-          id={'tab-' + item.id}
-          aria-controls={'tab-panel-' + item.id}
-          aria-selected={item.id === tab?.id}
-          aria-label={
-            'Tab ' +
-            (index + 1) +
-            ': ' +
-            title(
-              model.navigation.page(
-                item.panes.find((p) => p.id === item.activePaneId)
-              )
-            )
-          }
-          tabIndex={item.id === tab?.id ? 0 : -1}
-          disabled={!model.canSelectView}
-          onClick={() => model.selectTab(item.id)}
+    <WindowFrame titlebarOverlay={titlebarOverlay}>
+      {workspace === 'ready' && (
+        <div
+          className="workspace"
+          inert={revealed ? undefined : ''}
+          data-sidebar-collapsed={sidebar ? !sidebarVisible : undefined}
+          data-sidebar-sliding={sidebarSliding ? '' : undefined}
+          style={sidebarWidth === undefined ? undefined : { '--sidebar-preferred-width': sidebarWidth + 'px' }}
         >
-          {title(
-            model.navigation.page(
-              item.panes.find((p) => p.id === item.activePaneId)
-            )
+          {sidebar && (
+            <>
+              <SidebarToggle
+                sidebarId={sidebarId}
+                visible={sidebarVisible}
+                toggleRef={sidebarToggle}
+                onToggle={toggleSidebar}
+              />
+              <div
+                className="workspace__sidebar-slot"
+                id={sidebarId}
+                inert={sidebarVisible ? undefined : ''}
+                ref={sidebarSlot}
+              >
+                {sidebar}
+              </div>
+              <SidebarResizeHandle
+                collapsed={!sidebarVisible}
+                sidebarSlot={sidebarSlot}
+                onResize={setSidebarWidth}
+                onToggle={toggleSidebar}
+              />
+            </>
           )}
-          {item.panes.length > 1 && (
-            <span className="split-count">{item.panes.length} panes</span>
-          )}
-        </button>
+          <main className="page-area">
+            <WorkspaceStatus model={model} />
+            <Page
+              scrollable={!editorOpen}
+              topBar={
+                <PageTopBar
+                  titlebarOverlay={titlebarOverlay}
+                  leading={<PageBreadcrumb items={[...samplePageAncestors, previewPage]} />}
+                  trailing={<PageMoreActions resource={samplePage} />}
+                />
+              }
+            >
+              {editorOpen ? (
+                <Panels model={model} focusReady={revealed} />
+              ) : (
+                <PageHeaderPreview page={previewPage} onIconChange={setSampleIdentity} />
+              )}
+            </Page>
+          </main>
+        </div>
+      )}
+      {phase !== 'ready' && <StartupFrame error={model.startupError} />}
+    </WindowFrame>
+  );
+}
+const Panels = memo(function Panels({ model, focusReady }) {
+  useModel(model, navigation);
+  return model.navigation.tabs.map((tab) => (
+    <div
+      className="tab-panel"
+      key={tab.id}
+      id={'tab-panel-' + tab.id}
+      hidden={tab.id !== model.navigation.activeTab?.id}
+    >
+      {tab.panes.map((item) => (
+        <NoteView
+          key={item.id}
+          model={model}
+          tabId={tab.id}
+          paneId={item.id}
+          pageId={model.navigation.page(item)}
+          visible={tab.id === model.navigation.activeTab?.id}
+          focusReady={focusReady}
+          active={
+            tab.id === model.navigation.activeTab?.id &&
+            item.id === tab.activePaneId
+          }
+        />
       ))}
     </div>
-  );
+  ));
 });
-const Status = memo(function Status({ model }) {
-  useModel(model, statusState);
-  return (
-    <div className="status-line" role="status">
-      {model.status}
-      {model.navigationError && (
-        <Button
-          disabled={model.frozen}
-          onClick={() => void model.retryNavigation()}
-        >
-          Retry navigation
-        </Button>
-      )}
-    </div>
-  );
-});
-const Panels = memo(function Panels({ model }) {
-  useModel(model, navigation);
-  return !model.ready ? (
-    <div className="empty-state">
-      <p>Connecting…</p>
-    </div>
-  ) : model.navigation.tabs.length ? (
-    model.navigation.tabs.map((tab) => (
-      <div
-        className="tab-panel"
-        key={tab.id}
-        id={'tab-panel-' + tab.id}
-        role="tabpanel"
-        hidden={tab.id !== model.navigation.activeTab?.id}
-        aria-labelledby={'tab-' + tab.id}
-      >
-        {tab.panes.map((item) => (
-          <NoteView
-            key={item.id}
-            model={model}
-            tabId={tab.id}
-            paneId={item.id}
-            pageId={model.navigation.page(item)}
-            visible={tab.id === model.navigation.activeTab?.id}
-            active={
-              tab.id === model.navigation.activeTab?.id &&
-              item.id === tab.activePaneId
-            }
-          />
-        ))}
-      </div>
-    ))
-  ) : (
-    <div className="empty-state">
-      <h1>A space for your thoughts</h1>
-      <p>Create a page to start writing.</p>
-    </div>
-  );
-});
-export function mountWorkspace(target, options) {
+export function mountWorkspace(target, {
+  onStartupPhase,
+  titlebarOverlay = false,
+  sidebar = <WorkspaceSidebar />,
+  ...options
+}) {
   let revision = 0;
   const listeners = new Set();
   const model = new WindowWorkspace({
@@ -380,6 +289,14 @@ export function mountWorkspace(target, options) {
   model.surfaces = new SurfaceRegistry(model, target.ownerDocument);
   model.prepareViews = (nav) => model.surfaces.prepare(nav);
   const root = createRoot(target);
-  root.render(<App model={model} />);
+  root.render(
+    <App
+      model={model}
+      onStartupPhase={onStartupPhase}
+      ownerDocument={target.ownerDocument}
+      titlebarOverlay={titlebarOverlay}
+      sidebar={sidebar}
+    />
+  );
   return { model, root };
 }

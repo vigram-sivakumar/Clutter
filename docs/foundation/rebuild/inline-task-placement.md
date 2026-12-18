@@ -30,7 +30,7 @@ retry after an uncertain acknowledgement, duplicate placement refusal and
 restoration of task title and completion. Both scoped tests passed. Core and
 runtime type checks, package boundaries and the desktop web bundle passed.
 The full suite recorded 222 passes and 17 tests blocked by the sandbox's
-localhost listener restriction. macOS interaction verification is pending.
+localhost listener restriction. The later scoped user acceptance is recorded below.
 
 ## Editor workflow
 
@@ -77,12 +77,13 @@ accepted roots. The pinned Node v24.22.1 suite passed 223 of 240 tests. The othe
 17 could not start their localhost listener in this sandbox. Strict TypeScript
 and package-boundary checks passed. The macOS bundle compiled and passed
 signature verification. The same listener restriction blocked its launch,
-so native focus, pointer behavior and reopen still require Mac observation.
+so that run did not establish native focus, pointer behavior or reopen.
+The subsequent user acceptance is recorded below.
 
 ## User acceptance
 
 On 2026-12-16 the user replied “done proceed to next” after the scoped Mac
 test checklist was presented. Record that as the user's acceptance of the
 inline-task capability, not an independently observed native result or
-installed-data/shipping qualification. Direct single-file image insertion
-is the next agreed capability.
+installed-data/shipping qualification. Image insertion was subsequently
+implemented and accepted in its own report.

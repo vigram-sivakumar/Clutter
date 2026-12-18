@@ -1,7 +1,8 @@
 # Body-block selection71
 
 17 November2026. First3C capability after completed Mac formatting70/client68
-milestones. One keyboard capability complete in source; scoped Mac check pending.
+milestones. The user confirmed the requested keyboard check, recorded below.
+Marquee, handles and reorder were subsequently added on this selection model.
 
 | Input/state | Behavior |
 | --- | --- |
@@ -43,26 +44,21 @@ to nearest surviving parent at their unchanged indent; content and formatting re
 Adapters choose their different selection destinations on the same normal context/
 Core/history/save path. No alternate semantic writer or CLI/MCP deletion owner.
 
-## Scope and next pointer capability
+## Scope and completed keyboard checklist
 
-This delivers keyboard A01–A05 and reusable explicit selection/deletion behavior.
-Marquee/own-row geometry/Shift-additive hit-testing, handles and group/hierarchical
-reordering are NEXT on this same model, not implemented here and not placeholders.
-Do not call whole3C complete. Future pointer adapters set explicit IDs; descendant
-move/indent scope must remain independent of flat membership. Native table-cell
-selection remains a separate mode when tables are implemented.
+This record covers keyboard selection. Pointer adapters now share the same explicit
+block selection. Descendant move scope remains separate from flat membership.
+Tables use the library cell selection type. See the current
+[checkpoint](../START-HERE.md) and [interaction decisions](stage3-ux.md).
 
-## First scoped Mac check
-
-Apply71 over70; `npm run desktop -- --new`, no npm install. Give a note a visible
-title and two body paragraphs. Place caret in the SECOND paragraph.
+The scoped check used a visible title and two body paragraphs, starting with
+the caret in the second paragraph.
 
 1. Cmd+A once: only second paragraph text selected.
 2. Cmd+A again: both BODY blocks highlighted as blocks, title unselected.
 3. Next separate check: Escape clears highlights with no caret; click body text to
    resume normal typing. In title, repeated Cmd+A must select title text only.
-4. Later check explicit deletion, Undo/Redo and Save/reopen; no completed formatting/
-   client milestone replay. Same accepted path is checked by real peer regressions.
+4. Deletion, Undo/Redo and save/reopen have separate automated coverage described below.
 
 Native pointer/pixel/IME/Windows qualification is not inferred from Linux checks.
 
@@ -89,6 +85,7 @@ separate. Marquee/handles/reordering tests are not claimed from keyboard coverag
 
 User says the requested two-stage Cmd+A/body/title check works. User reports delayed,
 faded initial caret blinks after deleting then clicking editor.72 preserves no-caret
-bulk-delete behavior and corrects text re-entry/selection-guard timing. Read
+bulk-delete behavior and attempted a timing correction. The final build 75 native
+result is recorded in [the caret report](inactive-caret-74.md). Read
 [caret restore72](caret-restore-72.md). The assistant's alternate show-caret-on-delete
 proposal was not applied. No whole3C/native pointer completion inferred.

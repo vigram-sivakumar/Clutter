@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
 import { SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
@@ -17,6 +19,14 @@ if (
 )
   throw Error('BUNDLED_PINNED_RUNTIME_REQUIRED');
 const m = readSession(directory, resources);
+const developmentUrl = process.env.CLUTTER_DEVELOPMENT_URL
+  ? new URL(process.env.CLUTTER_DEVELOPMENT_URL) : null;
+if (developmentUrl && (
+  developmentUrl.protocol !== 'http:' ||
+  developmentUrl.hostname !== '127.0.0.1' ||
+  developmentUrl.pathname !== '/' || developmentUrl.search ||
+  developmentUrl.hash || developmentUrl.username || developmentUrl.password
+)) throw Error('INVALID_DEVELOPMENT_URL');
 const origin = `http://127.0.0.1:${m.port}`,
   flags = { failSaves: false, failProtection: false, failViewState: false };
 let core,
@@ -74,6 +84,34 @@ const server = createServer(
       const url = new URL(req.url, origin);
       if (url.origin !== origin)
         return reply({ error: 'FORBIDDEN_ORIGIN' }, 403);
+      const developmentPaths = {
+        '/app.js': '/app.js',
+        '/style.css': '/style.css',
+        '/__dev/events': '/esbuild',
+        '/__dev/command': '/command.json',
+      };
+      if (developmentUrl && req.method === 'GET' &&
+          Object.hasOwn(developmentPaths, url.pathname) && !url.search) {
+        const abort = new AbortController();
+        res.once('close', () => abort.abort());
+        const response = await fetch(
+          new URL(developmentPaths[url.pathname], developmentUrl),
+          {
+            signal: abort.signal,
+            headers: {
+              accept: url.pathname === '/__dev/events'
+                ? 'text/event-stream' : '*/*',
+            },
+          }
+        );
+        res.writeHead(response.status, {
+          'content-type': response.headers.get('content-type') ?? 'text/plain',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        });
+        await pipeline(Readable.fromWeb(response.body), res);
+        return;
+      }
       if (
         req.method === 'GET' &&
         ['/', '/app.js', '/style.css'].includes(url.pathname) &&
@@ -151,7 +189,8 @@ const server = createServer(
         pending.delete(request);
       }
     } catch (e) {
-      reply({ error: e.message }, 400);
+      if (!res.headersSent && !res.destroyed)
+        reply({ error: e.message }, 400);
     }
   }
 );

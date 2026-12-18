@@ -8,7 +8,8 @@ These contracts describe the target, not today's application.
 
 The latest stage3 interaction decisions are consolidated in
 [Stage3 UX](rebuild/stage3-ux.md). They include final corrections and deferred scope;
-they are requirements, not implemented/tested editor behavior.
+use the [checkpoint](START-HERE.md) and [verification record](NATIVE-TEST-PROGRESS.md)
+for implementation and test status.
 
 ## Product principles and release boundary
 
@@ -83,8 +84,7 @@ The product-behaviour document owns the detailed rules behind P-25 through P-33.
 The sync document owns cross-device scope and the distinction from local API
 concurrency. Do not infer a full Notion-style database product from typed properties.
 
-Inventory current capabilities as keep/redesign/retire/unresolved before production
-implementation. Complete the editor matrix across text/blocks, positions, nesting,
+For each new capability, cover the relevant editor matrix across text/blocks, positions, nesting,
 forward/backward selections, modifiers, widgets/tables, composition and focus.
 Engine defaults and older Markdown indentation rules are evidence, not automatic
 new-product decisions.
@@ -92,20 +92,23 @@ new-product decisions.
 The user has settled the listed product directions, not every UX detail or storage
 mechanism. Retention budgets, field vocabulary/default visibility, task-aware
 cross-device consistency, provider winner ordering, comment delivery phase and
-performance budgets remain explicit design work in the decision register.
+performance budgets remain explicit design work for the relevant feature.
 
 ## Editing-model clarification — 2026-11-14
 
-The user explicitly clarified that the current implementation is Markdown-oriented
-and is not a 100% interaction template for new candidates. The [R02 specification](editor-interaction-spec.md)
-separates shared reliability/Clutter semantics from source/structured profiles.
+The user clarified that the earlier Markdown app was a reference for UX rather
+than a complete interaction template for the structured editor. The
+[initial interaction catalogue](editor-interaction-spec.md) distinguishes shared
+reliability and Clutter semantics from model-specific proposals.
 Model-specific Enter/Tab/Backspace/selection rules are evaluated for UX rather
 than required to reproduce current Markdown mechanics. This clarification does
 not waive reliable selection, identity, undo, accessibility or preservation.
 
-P-36 detailed authorization UX/security boundary is owned by local-security-api-spec.md;
-integration-access-cases.json specifies its acceptance cases (not-run).
+P-36 remains the product access requirement. Its implementation boundary is
+recorded in [architecture](../architecture.md); installed security qualification
+remains open.
 
-P-37 current scope is detailed in greenfield-scope.md and supersedes old migration/cutover planning gates.
+P-37 defines the greenfield scope. The [working rules](AGENTS.md) apply it to
+implementation and handover.
 
 P-38/P-39 ownership, browser limits and conformance requirements: [shared platform contract](shared-platform-contract.md).

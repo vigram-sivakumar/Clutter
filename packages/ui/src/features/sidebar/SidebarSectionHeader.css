@@ -1,0 +1,42 @@
+/* Object type specific classes */
+.section-header {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  color: var(--entry-muted-foreground);
+}
+.section-header::first-letter {
+  text-transform: capitalize;
+}
+
+.section-header .entry__content {
+  gap: 0;
+}
+/* actions */
+.section-header__caret {
+  /* The title gives way to the caret, never the other way round. */
+  flex-shrink: 0;
+  opacity: 0;
+  /* transition: opacity 120ms ease; */
+}
+
+.section-header:is(:hover, :focus-visible, :has(:focus-visible)) .section-header__caret {
+  opacity: 1;
+}
+
+.section-header__content {
+  display: flex;
+  align-items: center;
+  /* A flex item of `.entry__content`: without this its automatic minimum is its content's full
+     (nowrap) width, so the title inside it never gets a constrained box. */
+  min-width: 0;
+}
+.section-header__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.section-header__content-toggle {
+  cursor: pointer;
+  /* transition: color 120ms ease; */
+}

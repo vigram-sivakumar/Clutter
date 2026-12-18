@@ -1,5 +1,5 @@
 import { pageContent } from '@clutter/editor/browser';
-import { EditorWorkspace } from './workspace.mjs';
+import { EditorWorkspace } from './editor-workspace.mjs';
 import { WindowNavigation } from './navigation.mjs';
 /** Window-local navigation/lifecycle. Core owns accepted page content. */
 export class WindowWorkspace {
@@ -38,6 +38,7 @@ export class WindowWorkspace {
     this.next = undefined;
     this.status = 'Connecting…';
     this.ready = !stateStore;
+    this.startupError = null;
     this.navigationBusy = false;
     this.navigationError = false;
     this.focusTarget = 'editor';
@@ -163,7 +164,11 @@ export class WindowWorkspace {
       this.ready = true;
       this.notify('Ready');
       release?.();
-    })();
+    })().catch((error) => {
+      this.startupError = 'Could not connect. Your Space was not replaced.';
+      this.notify(this.startupError);
+      throw error;
+    });
     return this.loading;
   }
   checkpoint(navigation = this.pendingNavigation ?? this.navigation) {

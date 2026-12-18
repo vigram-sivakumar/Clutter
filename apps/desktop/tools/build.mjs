@@ -30,6 +30,7 @@ import {
 import { prepareLockedTools } from './locks.mjs';
 import { setLoopbackPolicy } from './plist.mjs';
 import { fetchLockedCargo } from './cargo-cache.mjs';
+import { watchFrontend, runDevelopment } from './development.mjs';
 const source = resolve(dirname(fileURLToPath(import.meta.url)), '..'),
   root = resolve(source, '../..');
 const [base, node, license, ...args] = process.argv.slice(2);
@@ -49,13 +50,39 @@ const run = (label, command, arguments_, options = {}) => {
   });
   return typeof output === 'string' ? output.trim() : '';
 };
-const latest = join(base, 'latest.json');
+const development = args.includes('--dev');
+const latest = join(base, development ? 'development.json' : 'latest.json');
+let watcher;
+const developmentState = { stopping: false, restarting: false };
+const nativeDigest = hash(Buffer.concat([
+  readFileSync(join(source, 'src-tauri/src/main.rs')),
+  readFileSync(join(source, 'src-tauri/src/macos_termination.rs')),
+  readFileSync(join(source, 'src-tauri/tauri.conf.json')),
+]));
 let current;
 try {
-  if (args.includes('--reopen')) {
+  if (development && existsSync(latest)) {
+    const previous = readJSON(latest);
+    if (previous.uiPid) {
+      try {
+        process.kill(previous.uiPid, 0);
+        throw Error('Close the existing development session before starting another.');
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+      }
+    }
+  }
+  if (args.includes('--reopen') ||
+      (development && existsSync(latest) && !args.includes('--new'))) {
     if (!existsSync(latest)) throw Error('NO_FOUNDATION_SESSION');
     current = readJSON(latest);
     readSession(current.session, current.resources);
+    if (development && current.nativeDigest !== nativeDigest)
+      throw Error('Native host changed. Run npm run desktop -- --new once to rebuild it.');
+    if (development && Object.entries(current.runtimeInputs ?? {}).some(
+      ([name, digest]) => !existsSync(resolve(root, name)) ||
+        hash(readFileSync(resolve(root, name))) !== digest
+    )) throw Error('Core or runtime changed. Run npm run desktop -- --new once to rebuild it.');
     if (current.uiPid) {
       try {
         process.kill(current.uiPid, 0);
@@ -244,6 +271,12 @@ try {
       resources,
       session,
       windowId: randomUUID(),
+      ...(development ? {
+        nativeDigest,
+        runtimeInputs: Object.fromEntries(
+          graph.nodeInputs.map((name) => [name, inputs[name]])
+        ),
+      } : {}),
     };
     privateJSON(latest, current);
     privateJSON(join(directory, 'build-report.json'), {
@@ -261,9 +294,56 @@ try {
       performance: 'not-run',
     });
   }
-  const endpoint = await ensureOwner(current.resources, current.session),
-    m = readSession(current.session, current.resources);
-  const selectedWindow = windowArguments(args).windowId;
+  if (args.includes('--no-launch')) {
+    console.log('Built and signature-verified. Native launch was not requested.');
+    process.exit(0);
+  }
+  const m = readSession(current.session, current.resources);
+  const stopDevelopmentOwner = async () => {
+    try {
+      const statusResponse = await fetch('http://127.0.0.1:' + m.port + '/status', {
+        headers: { authorization: 'Bearer ' + m.tokens.automation },
+        signal: AbortSignal.timeout(1000),
+      });
+      if (!statusResponse.ok) throw Error('DEVELOPMENT_OWNER_IDENTITY');
+      const status = await statusResponse.json();
+      if (status.spaceId !== m.spaceId || status.bundleId !== m.bundleId ||
+          status.runtimeBundled !== true)
+        throw Error('DEVELOPMENT_OWNER_IDENTITY');
+      const response = await fetch('http://127.0.0.1:' + m.port + '/control', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + m.tokens.admin,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ action: 'stop' }),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (!response.ok) throw Error('DEVELOPMENT_OWNER_STOP_REFUSED');
+      // Wait for the exact owner's listener to close before reconnecting.
+      for (let attempt = 0; attempt < 40; attempt++) {
+        try {
+          await fetch('http://127.0.0.1:' + m.port + '/status', {
+            signal: AbortSignal.timeout(200),
+          });
+        } catch { return; }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw Error('DEVELOPMENT_OWNER_STILL_STOPPING');
+    } catch (error) {
+      if (error.cause?.code !== 'ECONNREFUSED') throw error;
+    }
+  };
+  if (development) {
+    await stopDevelopmentOwner();
+    watcher = await watchFrontend(join(base, 'development-web'), () => {
+      developmentState.restarting = true;
+    });
+  }
+  const endpoint = await ensureOwner(current.resources, current.session, {
+    developmentUrl: watcher?.url,
+  });
+  const selectedWindow = windowArguments(args.filter((arg) => arg !== '--dev')).windowId;
   const windowsDirectory = windowDirectory(base, current.session);
   const requested = selectedWindow
     ? readWindowRecord(windowsDirectory, selectedWindow)
@@ -276,45 +356,57 @@ try {
     initialPageId: requested?.initialPageId ?? null,
     windowsDirectory,
     bootNonce: randomUUID(),
+    ...(development ? { development: true } : {}),
   };
   host.script = bootstrap(host, {
     caretTrace: process.env.CLUTTER_CARET_TRACE === '1',
   });
   const config = join(base, 'host-' + randomUUID() + '.json');
   privateJSON(config, host);
-  const executable = join(
-    current.app,
-    'Contents/MacOS/clutter-foundation-desktop'
-  );
-  const child = spawn(executable, ['--host-config', config], {
-    detached: true,
-    stdio: 'ignore',
-  });
-  child.on('error', () =>
-    console.error('Native window could not start; existing session retained.')
-  );
-  child.unref();
-  current.uiPid = child.pid;
-  privateJSON(latest, current);
-  console.log(
-    JSON.stringify(
-      {
-        status: 'native-window-launched-not-qualified',
-        runtime: process.version,
-        owner: 'headless-existing-Core',
-        session: 'same-disposable-session',
-        native: 'awaiting-user-observation',
-        next: 'Use the new window only after its editor is ready. No old profiling suite is needed.',
-        report: latest,
-      },
-      null,
-      2
-    )
-  );
+  if (development) {
+    try {
+      await runDevelopment(current, config, latest, watcher, developmentState);
+    } finally {
+      await stopDevelopmentOwner();
+    }
+    // Successful dev launch is established by the supervised app, not spawning.
+  } else {
+    const executable = join(
+      current.app,
+      'Contents/MacOS/clutter-foundation-desktop'
+    );
+    const child = spawn(executable, ['--host-config', config], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    child.on('error', () =>
+      console.error('Native window could not start; existing session retained.')
+    );
+    child.unref();
+    current.uiPid = child.pid;
+    privateJSON(latest, current);
+    console.log(
+      JSON.stringify(
+        {
+          status: 'native-window-launched-not-qualified',
+          runtime: process.version,
+          owner: 'headless-existing-Core',
+          session: 'same-disposable-session',
+          native: 'awaiting-user-observation',
+          next: 'Use the new window only after its editor is ready. No old profiling suite is needed.',
+          report: latest,
+        },
+        null,
+        2
+      )
+    );
+  }
 } catch (e) {
   console.error('Structured setup stopped: ' + e.message);
   console.error(
     'No native pass inferred. Existing sessions and previous builds retained.'
   );
   process.exitCode = 1;
+} finally {
+  await watcher?.dispose();
 }

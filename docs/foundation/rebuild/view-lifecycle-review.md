@@ -1,6 +1,10 @@
 # Stable workspace and view lifecycle review
 
-## Current continuation — quit cancellation, 2026-12-16
+## Quit cancellation — 2026-12-16
+
+This report records the lifecycle corrections and scoped observations.
+The test controls used below are now fixtures. Current launch instructions
+are in [development](../../development.md).
 
 The user authorized lifecycle closeout after the Stage3 editor capabilities.
 This continuation covers existing close/quit/recovery behavior; tab/pane closing
@@ -286,15 +290,14 @@ fault gate or native build changed. Native pending-operation qualification remai
 open; no deterministic native hold mechanism is added by this review.
 
 The user explicitly approved the macOS lifecycle adapter in reply to the scoped
-exception question. It is implemented in the native composition, with actual
-native input still pending. An application-owned NSObject delegate proxy retains
+exception question. It is implemented in the native composition, with the scoped six-step native pass recorded below. An application-owned NSObject delegate proxy retains
 the existing framework delegate, preserves its optional-selector reporting and
 forwards its other callbacks. Public applicationShouldTerminate returns Later
 while the existing all-window guard prepares; its allow/refuse result is sent
 through replyToApplicationShouldTerminate on main. No framework class method is
 mutated. Core/editor still own saved/protected semantics.
 
-The native Windows coordinator now joins application/system quit requests,
+The native window coordinator now joins application/system quit requests,
 requires every window and outstanding opening request, rejects stale nonces and
 clears peer permissions after refusal. Four native Rust state tests pass for
 joined requests, refusal/retry, an opening window and ordinary window-scoped
@@ -329,9 +332,8 @@ No new faults are armed automatically by delivering this build. Ordinary logout/
 shutdown requests share the source hook, but their OS timing/deadlines are not
 qualified by a Dock test. Native pending-operation timing remains an open gate.
 
-The focused check is complete. The next checkpoint is agreeing on the familiar
-UI reuse plan with the user before implementation. The Stage 3 plan describes
-the proposed editor host, familiar shell and shared chrome slices.
+The focused check is complete. Familiar UI integration is underway. See the
+[current UI plan](stage3-implementation-plan.md) for remaining work.
 
 ## Historical review and outcome56
 
@@ -437,11 +439,9 @@ make these invariants enforceable and check actual native presentation.
 
 ## Implementation order and acceptance
 
-This work remains stage2 architecture correction; stage3 UX discussion still precedes
-stage3 code. Implement one coherent slice: scoped operation coordinator + stable pane/
-surface lifecycle + narrow subscriptions + metadata/close integration. Avoid shipping
-another partial New Page-only change. Core/editor semantic ownership and native host
-remain intact; expose a small browser view lifecycle adapter only if necessary.
+The build 56 architecture correction combined a scoped operation coordinator,
+stable pane/surface lifecycle, narrow subscriptions, metadata and close integration.
+Core/editor semantic ownership and the native host remained intact.
 
 Automated checks must deliberately hold creation, registration, context and view
 preparation independently. Verify sibling DOM identity, contenteditable, focus and
@@ -472,5 +472,6 @@ No new dependencies, second body store or semantic/native/runtime change.
 pass. Additional production-bundle tests observe PM staging before reveal and stable
 shell/pane/PM identity under delayed creation/registration/editor-open. The disabled
 mutation assertion allows legitimate Back/Forward history availability changes; it
-rejects unrelated shell/tool disable cycles. Native visual/IME/layout/caret/scroll
-is still pending; no no-flicker/performance qualification is inferred from jsdom.
+rejects unrelated shell/tool disable cycles. These tests did not establish
+native presentation. Later scoped user observations are summarized in the
+[verification record](../NATIVE-TEST-PROGRESS.md).

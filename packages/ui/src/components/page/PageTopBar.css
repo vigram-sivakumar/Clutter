@@ -1,0 +1,35 @@
+.page-topbar {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-block-size: calc(var(--height-md) + 2 * var(--space-8));
+  padding: var(--space-8);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.page-topbar__leading,
+.page-topbar__trailing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-topbar__leading {
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.page-topbar__history {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+.page-topbar__trailing {
+  gap: var(--space-4);
+  color: var(--foreground-tertiary);
+}

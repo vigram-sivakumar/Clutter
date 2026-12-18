@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { CoreClient } from '@clutter/core';
 import { runCli, runMcp } from '@clutter/desktop-runtime/stdio';
 import { readSession } from './session.mjs';
-export async function ensureOwner(resources, directory) {
+export async function ensureOwner(resources, directory, { developmentUrl } = {}) {
   const m = readSession(directory, resources),
     url = `http://127.0.0.1:${m.port}`;
   const status = async () => {
@@ -33,7 +33,11 @@ export async function ensureOwner(resources, directory) {
   const child = spawn(
     join(resources, 'runtime/node'),
     [join(resources, 'owner.mjs'), resources, directory],
-    { detached: true, stdio: ['ignore', 'ignore', fd] }
+    {
+      detached: true,
+      stdio: ['ignore', 'ignore', fd],
+      env: { ...process.env, CLUTTER_DEVELOPMENT_URL: developmentUrl ?? '' },
+    }
   );
   closeSync(fd);
   child.on('error', () => {});

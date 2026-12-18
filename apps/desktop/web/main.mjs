@@ -24,6 +24,7 @@ const client = new CoreClient(async (command) => {
 const { model } = mountWorkspace(document.querySelector('#app'), {
   client,
   ...config,
+  onStartupPhase: (event) => globalThis.__clutterHostEvent?.({ event }),
   openWindow:
     typeof globalThis.__clutterOpenWindow === 'function'
       ? (request) => globalThis.__clutterOpenWindow(request)
@@ -47,10 +48,9 @@ async function windowState(request) {
   if (!r.ok || !result.ok) throw Error('WINDOW_STATE_UNAVAILABLE');
   return result.value;
 }
-let ready = false;
 let syncing = false;
 const sync = async () => {
-  if (syncing || !ready || model.frozen) return;
+  if (syncing || !model.ready || model.frozen) return;
   syncing = true;
   try {
     await model.sync();
@@ -80,13 +80,5 @@ globalThis.clutterWindow = {
     return result;
   },
 };
-model
-  .start()
-  .then(() => {
-    ready = true;
-    globalThis.__clutterHostEvent?.({ event: 'ready' });
-  })
-  .catch(() => {
-    model.notify('Could not connect. Your Space was not replaced.');
-    globalThis.__clutterHostEvent?.({ event: 'error' });
-  });
+// WindowWorkspace publishes failures for the rendered startup error frame.
+void model.start().catch(() => {});

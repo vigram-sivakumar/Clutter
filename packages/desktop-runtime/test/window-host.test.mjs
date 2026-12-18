@@ -51,9 +51,12 @@ test('window bridge scopes native requests/replies and close nonces; child initi
     windowId: 'child',
     bootNonce: 'childnonce',
     initialPageId: 'note',
+    titlebarOverlay: true,
   });
   assert.equal(c.__clutterHost.windowId, 'child');
   assert.equal(c.__clutterHost.initialPageId, 'note');
+  assert.equal(c.__clutterHost.titlebarOverlay, true);
+  assert.equal(host().context.__clutterHost.titlebarOverlay, false);
   const first = c.__clutterOpenWindow({ pageId: 'note', requestId: 'op' });
   assert.equal(
     c.__clutterOpenWindow({ pageId: 'note', requestId: 'op' }),
@@ -142,4 +145,22 @@ test('developer window reopen is explicitly scoped to its existing session and v
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+test('native development quit requests are exposed only to a development host', () => {
+  assert.equal(host().context.__clutterDevQuit, undefined);
+  const messages = [];
+  const context = vm.createContext({
+    location: {
+      origin: 'http://127.0.0.1:12345',
+      pathname: '/',
+      set href(value) {
+        messages.push(JSON.parse(new URL(value).searchParams.get('m')));
+      },
+    },
+  });
+  vm.runInContext(bootstrap({ ...config, development: true }), context);
+  context.__clutterDevQuit();
+  assert.deepEqual(messages, [{
+    event: 'dev-quit', windowId: 'parent', bootNonce: 'nonce',
+  }]);
 });

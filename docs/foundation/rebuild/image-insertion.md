@@ -2,7 +2,8 @@
 
 Stage 3D implements the approved Image slash action, without an intermediate
 block or upload/URL chooser. Generic PDF, image-URL and YouTube embeds remain
-deferred. The temporary root task ledger records current acceptance status.
+deferred. The scoped user acceptance is recorded below. The
+[verification summary](../NATIVE-TEST-PROGRESS.md) records remaining checks.
 
 ## Accepted content and immutable media
 

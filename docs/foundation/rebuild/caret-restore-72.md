@@ -24,21 +24,14 @@ never need a temporary AllSelection shield. Actual document changes retain stabl
 node/body selection protection; no extra manager, private binding patch or Y fork.
 
 This addresses source transition timing. Native event trace/paint was not captured
-in Linux; do not claim actual WebKit blink/colour fixed until the Mac retest. No
+in Linux. The native retest below failed. No
 production delay, forced cursor colour, synthetic blinking CSS or OS-specific path.
 
-## First Mac retest
+## Subsequent result
 
-Apply72 over71 and `npm run desktop -- --new`; no dependency install. Give note title
-and body text, select all BODY blocks with Cmd+A twice, Delete. No caret yet is expected.
-
-Click once in the empty body paragraph/its whitespace. A clear normal caret should
-appear immediately; type immediately. Repeat once to check no delayed/faded initial
-blinks. Native appearance/typing result is the requested retest. If it still occurs,
-report that rather than marking pixel behaviour passed from model tests.
-
-Object67 Enter/delete, title exclusion and flat explicit deletion remain unchanged.
-Marquee/handles/reorder are still next on this same selection model, not delivered72.
+Build 72 did not resolve the native first-click blink. The diagnostic trace is
+recorded in [build 73](caret-capture-73.md), and the later accepted transition
+in [the build 74/75 record](inactive-caret-74.md).
 
 ## Verification and mandatory completion review
 
@@ -51,14 +44,13 @@ leave accepted document head unchanged. Existing actual-change Undo/Redo, remote
 selection protection, object and production UI regressions remain passing.
 
 Hit coordinates are controlled through the public test API; jsdom does not paint
-native blinking/colour. Native retest still required. One shared resume helper replaces
+native blinking/colour. One shared resume helper replaces
 late-only click logic; createViewSelectionGuard replaces old unscoped guard function,
 no leftover alias or second history/selection owner. No CSS/schema/Core/runtime/native/
 UI component/dependency/lock change; formatting and delete policy unchanged.
 
-## Native retest72 — issue remains OPEN
+## Failed native retest 72
 
 User still observes2–3 rapid blinks before normal cadence. Clarification: ONLY first
-click after deletion of ALL body blocks. Do not mark72 a native renderer fix. Next
-[73 native capture](caret-capture-73.md) observes that exact one-click transition;
-no additional speculative caret behavior change or full research/profiling gate.
+click after deletion of ALL body blocks. This was a failed native correction,
+followed by the trace and accepted build 75 correction linked above.

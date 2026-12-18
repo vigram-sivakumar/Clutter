@@ -1,6 +1,7 @@
 # Stable inactive body caret74
 
-17 November2026. Applies over73. Preserves agreed no-caret bulk deletion UX.
+17 November2026. Records builds 74 and 75 following the build 73 trace.
+The user passed the build 75 first-click retest. No-caret bulk deletion is preserved.
 
 ## Trace finding and correction
 
@@ -25,7 +26,8 @@ Build 74 failed the Mac retest. After deleting all body blocks, the first click
 left the caret without its normal blink. Clicking outside and back restored it.
 Build 75 restores the editable text selection before focusing the editor. If the
 inactive editor already held focus, it releases and reacquires focus once during
-that click. This is a targeted focus workaround. The native blink is pending retest.
+that click. The user subsequently reported PASS on the requested build 75
+first-click retest. This is scoped native confirmation of that transition.
 
 ## Completion review
 
@@ -35,7 +37,8 @@ The transient shield is internal, synchronous and never saved; accepted content 
 still authoritative through one Core/SpaceService. Empty body keyboard routing uses
 existing public handleKeyDown handlers because PM skips edit handlers when noneditable.
 Superseded transparent-caret rule and guard roundtrips are removed. First-click native
-paint remains uncertain; source tests cannot establish blink cadence.
+paint was not established by these source tests; the build 75 user observation
+above supplies the scoped native result.
 
 New regressions exercise actual mounted EditorViews, save/reconcile and real MCP
 write/CLI read, including every intermediate guarded transaction remaining inactive.
@@ -55,5 +58,4 @@ The pointer regression covers entry from focused and unfocused inactive states a
 from a focused block selection. Existing CLI/MCP clients see the same accepted
 document after focus returns. TypeScript and the 57-source boundary audit passed.
 The existing editor selection adapter owns the transition. Core, save, history and
-platform boundaries remain as designed. Test the first click again on the Mac
-before treating the blink issue as resolved. Build with `npm run desktop -- --new`.
+platform boundaries remain as designed. The build 75 user retest passed as recorded above.

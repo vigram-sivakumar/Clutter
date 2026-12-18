@@ -1,42 +1,20 @@
 # Real client acceptance68
 
-17 November2026. Verification-only delivery after user67 scoped separator PASS.
-No editor feature/native/dependency/build change. Use the already open67 synthetic
-app and its current session. No npm install or desktop --new command for this check.
+17 November2026. Verification-only delivery after the scoped separator pass.
+The completed native result is recorded below.
 
-## First step
+## Checked workflow
 
-Run `node tools/check-clients.mjs --prepare` from Clutter Structured.
+The development helper `tools/check-clients.mjs` created a synthetic note through
+the bundled CLI, updated it through MCP, and checked stale expected-head conflicts
+and unchanged accepted roots. Both clients read the same document. The user
+opened that note through the development controls, added the UI marker and saved.
+The helper then verified the saved marker through both clients. After a window
+close and same-session reopen, both clients and the user confirmed the same content.
 
-The runner creates ONE synthetic note titled **Client check 68** through the current
-bundle's real CLI, updates via MCP after initialize/tools-list handshake, checks CLI
-and MCP each reject stale expectedHead with CONFLICT and unchanged accepted root,
-then updates via CLI and reads identical accepted roots through both clients.
-It uses the existing bundled launcher/runtime/owner, not source adapters/test mocks,
-direct HTTP commands, SQLite writes, a fallback service or another access connection.
-
-In the test app click **Refresh pages**, open **Client check 68**. Confirm title and
-three body lines: CLI CREATED, MCP UPDATED, CLI UPDATED. Append **UI VERIFIED** at the
-body bottom without removing existing text; click Save. Return the scoped result.
-The runner has not established visible UI convergence merely by writing the note.
-
-## Next steps after that observation
-
-1. Run `node tools/check-clients.mjs --verify`. Both clients must read all original
-   markers plus UI VERIFIED in the BODY and the same accepted head/document.
-2. Close the test app window using the red button, then `npm run desktop:reopen`.
-   Do NOT use --new, which creates another synthetic Space. Confirm the same note,
-   all four markers and its saved content remain visible.
-3. Run `node tools/check-clients.mjs --verify-reopen`. Requires earlier save verification,
-   same bundle/Space/session, old recorded window process gone, a different live
-   process in latest locator and unchanged accepted document through both clients.
-4. Return result AND visual reopen observation. That closes this dedicated Mac client
-   milestone; proceed to already-agreed formatting. No host benchmarking restart.
-
-Do not type extra content between verify and verify-reopen; unchanged head is part
-of the check. Changed accepted head is reported accurately, not silently replaced.
-If another original window is still open, close it normally before checking reopen;
-the helper does not terminate processes or bypass native pending-work protection.
+The visible test controls used for this check are now fixtures. Use
+[current development instructions](../../development.md) for the live app.
+This report records completed evidence rather than a launch or UI setup guide.
 
 ## Reports and failure handling
 
@@ -76,5 +54,4 @@ User supplied verify and verify-reopen JSON: CLI/MCP read/write, both conflicts,
 UI marker and accepted-root equality PASS; windowProcessReplaced true. Before/after
 screenshots show Client check68 with all four expected body lines including UI
 VERIFIED. Dedicated Mac client save/window-context reopen milestone is complete.
-Owner was retained; no owner restart/disk-recovery claim. Proceed to agreed formatting.
-Observation docs are queued for the next delivery after68; no code or tests changed.
+The owner was retained. This observation did not test owner restart or disk recovery.

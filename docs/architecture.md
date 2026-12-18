@@ -20,6 +20,9 @@ its backend entry. Editor never imports UI/runtime. The browser bundle excludes 
 SQLite and backend codec modules. Public package entries and source graph checks make
 these directions visible. Shared modules contain real implementations, not empty stubs.
 
+Follow the [required repository structure](../AGENTS.md#required-repository-structure)
+for file placement, names, and the dependency direction between features and shared UI.
+
 Core's catalogue defines runtime validation and inferred command types together. The
 new page.list read uses the same admitted/serialized Core path as peer operations.
 It returns current accepted heads/title/kind/sequence, ordered by page identity with
@@ -75,6 +78,131 @@ persistence), automation tied to that app, old Foundation demo entry/package nam
 duplicate draft-only DesktopSession, proof-only native host, research executables and
 obsolete app architecture/governance documentation. Selected mechanisms moved once;
 useful media/stdio test fixtures moved into runtime tests. Git history is the archive.
+
+## Mandatory architecture rules
+
+Confirmed by the user on 2026-12-18. These rules formalize the existing
+Structured foundation and apply to every implementation, import, fix, and
+refactor.
+
+### Authority when using Markdown main
+
+Use this document for Structured architecture, root AGENTS for file placement,
+and the [working rules](foundation/AGENTS.md) for implementation and verification.
+The [product contracts](foundation/product-contracts.md), [Stage 3 UX](foundation/rebuild/stage3-ux.md),
+and [table contract](foundation/table-interaction-contract.md) own approved behavior.
+
+Markdown main is a reference for layout, components, tokens, CSS, labels, and
+interactions. Evaluate its code and tests against the Structured contracts
+before adapting them. Its folder structure, domain services, persistence,
+editor controllers, and agent instructions belong to that implementation.
+The implementation target here is the Structured package and ownership map above.
+Resolve a conflict in behavior or architecture with the user before changing
+an accepted contract. A reference implementation or passing test alone confers
+no authority to change that contract.
+
+### Existing owners every change must respect
+
+1. **Shared document operations.** UI, CLI, and MCP are clients of the same
+   Core command catalog and operation path. A new document or task operation
+   belongs in Core and its existing ports. Each adapter handles its transport and
+   presentation. Core validates requests, permissions, revisions, and domain
+   rules. Keep retry identity, uncertain outcomes, and conflicts with their
+   existing owners.
+2. **Editing and history.** ProseMirror/Yjs and the existing EditorSession
+   path own editable content, selection, and context history. React owns
+   surrounding UI. Use the retained surface and session lifecycle when
+   composing the page. Durable edits follow the existing Core/session path.
+3. **Windows and context.** WindowNavigation and WindowWorkspace own tabs,
+   panes, and navigation. Capture the clicked resource or originating editing
+   context when invoking an action. Async results must respect target identity,
+   lifecycle, and the current publication/focus policy. Close and quit guard
+   pending work in all retained contexts.
+4. **Storage and platform.** Desktop runtime implements the existing storage
+   and transport ports. Tauri and native adapters own OS mechanisms. Route
+   product semantics to their shared owner. Shared UI, editor, and Core keep
+   their declared package and platform boundaries.
+5. **UI composition.** Reuse shared components, tokens, interactions, overlays,
+   and resource menu definitions. Features supply product-specific content and
+   callbacks. Follow the [shared resource menu rules](#shared-resource-menus)
+   for labels, availability, grouping, and ordering. A window or local display
+   action uses its UI owner. Its scope determines whether a Core command is
+   appropriate.
+
+### Required review for each task
+
+Before implementation, identify the live entry point, existing owner, affected
+callers, relevant contracts, and checks. For code adapted from main, inspect its
+imports, hooks, controllers, styles, assets, and tests. Map each dependency to
+a Structured owner or a suitable shared component. Bring over only the pieces
+needed for the authorized task and resolve legacy coupling at that boundary.
+
+During an authorized UI preview, keep sample state with its feature. When live
+wiring is in scope, reuse the existing operation or implement the missing
+operation in Core before enabling the document-changing action.
+
+Before reporting completion, review the actual diff for duplicated semantics,
+state, write paths, histories, and imported legacy dependencies. Verify the
+affected entry points and run `npm run check:boundaries` for source changes.
+The checker enforces package directions, shared UI independence, and retired
+source/dependency removal. Source review and behavior checks cover ownership
+and semantics beyond those mechanical checks. Extend the existing checker
+when a change introduces a new mechanically enforceable boundary.
+
+Record evidence and remaining checks in the existing task ledger. Scale checks
+to the changed behavior and distinguish source, automated, and native results.
+A change to accepted architecture needs the user's explicit decision and a
+coordinated update to the affected owners, contracts, tests, and documentation.
+
+## Shared resource menus
+
+Define shared menu actions in `packages/ui/src/features/resource-actions/`.
+`resourceActions.ts` owns the action IDs, labels, icons, groups and default
+order. `resourceMenuProfiles.ts` lists the action IDs each resource type
+offers. Edit a profile to add or remove an action from all menus for that
+resource type. Edit the catalog to change a shared label, icon, group, or
+default position. The catalog sets the group order and the order of actions
+within each group.
+
+Create, the Space selector, and Help have launcher profiles in
+`resourceMenuProfiles.ts`. Their builders use the same catalog order and
+group dividers. Launcher handlers receive no resource ID. The sidebar controls
+the triggers and open state. The Space selector shows the current Space
+before the catalog actions in the shared menu body.
+Apply this structure when bringing menus over from Markdown main. Use main
+to check labels, icons, order, and interaction behavior.
+
+The page title section has a separate profile for Change icon, Cover image,
+Description, and Properties. The visible icon opens the picker directly.
+Change icon appears in the title-section menu when the sample has no icon.
+The title-section and note profiles use the same catalog and menu builder.
+
+`buildResourceMenu.ts` applies the profile to the catalog order, adds
+dividers between visible groups, and binds each enabled action to the
+supplied resource ID. The item's current state and available handler
+determine availability. Sidebar, page topbar and collection use this
+builder and the shared Menu and Overlay components. Each screen owns
+its trigger, menu placement and focus return.
+
+When the same note and capabilities are available, every single-note menu uses
+the same items and order. Put any approved screen-specific exception in the
+shared menu rules. Pass the clicked note's ID for a context menu, even when
+another note is open. Build multi-selection menus from the actions that
+explicitly support a batch and apply to the entire selection. Keep controls
+such as the Folders heading's Sort by menu with the UI whose state they change.
+
+Menu action IDs identify UI intent. A handler for a real note change calls
+the existing Core command. Add any missing data operation to Core before
+enabling it in production. The app, CLI and MCP use that same operation
+subject to their permissions. Core checks the resource state at execution.
+Opening a tab belongs to the window, and revealing a file belongs to the
+platform host. Sample operations belong with the sample data and operate in
+the current window session.
+
+When adding, removing, or renaming a resource action, edit its shared
+definition and verify the affected menu entry points. Check that the action
+is enabled only when it is available, calls the intended resource once, and
+uses the same Core path as other authorized clients for a saved change.
 
 ## Tab-owned navigation (P-40, implemented54)
 
@@ -162,8 +290,8 @@ wins on reopen. The bridge validates IDs, correlates request/reply and binds nat
 events to window ID/boot nonce. Native close guards are per-window; quitting waits
 for all live window guards, and refusal resumes already-frozen peers. Shared UI
 retains save/protection decisions. Native request replay and close barriers avoid
-untracked asynchronous window creation. Native compilation and OS behavior remain
-pending actual Mac validation; JS bridge tests do not qualify Rust/Tauri execution.
+untracked asynchronous window creation. Scoped native observations are recorded
+in the [verification record](foundation/NATIVE-TEST-PROGRESS.md).
 
 Child locator files contain only windowId/initialPageId, scoped under developer
 session identity and written privately before reveal. Explicit developer reopen by
@@ -186,11 +314,12 @@ children at their existing indent as detached rows under the old parent/free roo
 These are visual list relationships, not semantic task ownership. History stays in
 the one retained context, including foreign-text protection for list containers.
 
-## Declarative insertion policy65
+## Declarative insertion policy
 
 Editor block-definitions.mjs owns declarative node type/attrs, menu identity and
-empty/nonEmpty/focus policy. Current66 defaults convert empty AND filled text
-blocks in place, retaining content/ID/indent and mapped caret; Separator retains63.
+empty/nonEmpty/focus policy. The defaults convert empty and filled text blocks in place, retaining
+content, block identity, indentation and mapped selection. Separators use
+the selected-object policy described below.
 insertionPolicies is a mount/workspace prop forwarded to the replica. No UI/OS switch
 implements those rules. Invalid config is rejected before edits; definitions are
 immutable snapshots, not a second content store.
@@ -199,8 +328,7 @@ createInsertionTransaction is the common PM transaction builder. Slash is a thin
 live-query/range adapter. Stable conversion identity preserves child references;
 shared block-structure selectors serve lists/insertion. Dispatcher handles insertion
 history boundaries for any entry point. Core still validates accepted roots and owns
-entity/media semantics; future task/image commands must satisfy those atomic rules
-before a registry entry is enabled. A policy does not implement an unbuilt feature.
+entity/media semantics; task and image preparation use the shared Core admission and ownership rules.
 React renders choices, PM owns editable DOM, OS mechanisms stay in desktop adapters.
 
 66 moves all body text Tab/Shift+Tab into one block-indentation transform/plugin;
@@ -257,8 +385,7 @@ ordinary toolbar input state and survives the focus interval. Disposal removes l
 BodyBlockSelection is the single PM view selection for explicit flat block IDs,
 document-ordered and title-filtered; an empty instance is inactive/no-caret mode.
 It maps by canonical IDs, produces only selected blocks for copy, and never stores
-membership in Y/Core, React body state or document attrs. Keyboard is the first
-adapter; future marquee/handles use the same public selection constructor.
+membership in Y/Core, React body state or document attrs. Keyboard, marquee and handles use the same public selection constructor.
 
 OriginHistoryContext bookmarks and existing public Y transaction selection guard
 recognize this mode (no second Undo manager/accepted writer). bodyBlockInteractions
@@ -266,15 +393,15 @@ handles select-all stages, title isolation, Escape/click/typing/delete behavior;
 formatting text-range toolbar hides when mode switches. deleteBlocks is shared with
 single-object deletion, reparenting only surviving children to nearest surviving
 ancestor while preserving indentation/content/format. Object67 retains its body-caret
-destination; bulk mode remains no-caret until text click. Schema/Core/runtime/native
-sources unchanged. Marquee/handles/group drag and table-cell modes are not implemented
-by this keyboard adapter or inferred from its tests.
+destination; bulk mode remains no-caret until text click. Marquee and handles use this selection model. Handle reordering uses the
+shared block move planner. Table cells retain the library's separate cell
+selection type.
 
 ## Text re-entry and Y selection-guard scope72
 
 The body-block adapter transitions to normal text on mouse-down, resolving public PM
-hit positions through TextSelection.near (empty block boundary included). Focus comes
-before a single visible pointer selection; default native dragging/multi-click keeps
+hit positions through TextSelection.near (empty block boundary included). The inactive-body adapter restores editable text selection before focusing
+the view; default native dragging/multi-click keeps
 running. handleClick uses the same fallback helper, not a second cursor algorithm.
 Body whitespace cannot select title; atomic-object/nested modes keep their handlers.
 
@@ -298,11 +425,11 @@ no notes/IDs/URLs/tokens/literal characters. This is diagnostic, can affect timi
 and establishes event sequence rather than pixels/latency. Default bootstrap origin
 guard still applies. Remove temporary hook after diagnosis unless a justified dev tool.
 
-## Current caret checkpoint74
+## Native caret result
 
-[Trace finding, source correction and native retest](foundation/rebuild/inactive-caret-74.md). The actual73 log
-shows pre-click presentation oscillation, no post-click selection-write loop.74 keeps
-empty/no-caret body noneditable with existing keyboard commands and preserves that
-presentation through the Y guard. Removes transparent-caret CSS. One shared editor/
-Core/history/save path; native74 blink confirmation pending before marquee. Build
-changed source with `npm run desktop -- --new`; no install or old milestone replay.
+[The caret record](foundation/rebuild/inactive-caret-74.md) documents the
+failed earlier attempts and the build 75 correction. The user passed the
+build 75 macOS retest. The inactive-body view restores an editable text
+selection before focus, releasing and reacquiring focus when that view
+already holds it. That scoped observation is recorded separately from
+automated model and event tests.

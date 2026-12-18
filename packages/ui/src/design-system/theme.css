@@ -1,0 +1,203 @@
+/* Smooth transitions on explicit theme switches — not on first paint.
+   Put data-themeable on the root layout wrapper (and on portal roots if needed). */
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning [data-themeable],
+html.theme-transitioning [data-themeable] *,
+html.theme-transitioning [data-themeable]::before,
+html.theme-transitioning [data-themeable]::after,
+html.theme-transitioning [data-themeable] *::before,
+html.theme-transitioning [data-themeable] *::after {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+/*
+Brand       cobalt blue
+Links       blueberry blue
+Code        raspberry
+Danger      cherry
+Highlight   warm golden yellow
+Neutrals    charcoal / gray
+*/
+
+/* ─── Dark mode (default) ──────────────────────────────────────────────── */
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --accent: var(--brand-400);
+
+  /* Surface */
+  --surface-primary: var(--neutral-900);
+  --surface-secondary: var(--neutral-875);
+  --surface-tertiary: var(--neutral-800);
+  --surface-raised: var(--neutral-890);
+  --surface-brand: var(--accent);
+  /* Persistent accent badges are independent of selection and reveal. */
+  --surface-accent-subtle: color-mix(
+    in srgb,
+    var(--surface-brand) 22%,
+    transparent
+  );
+
+  /* Translucent surface */
+  --surface-layer: rgba(255, 255, 255, 0.035);
+  --surface-highlight: rgba(255, 210, 0, 0.26);
+
+  /* Text & icons */
+  --foreground-primary: var(--neutral-75);
+  --foreground-secondary: var(--neutral-250);
+  --foreground-tertiary: var(--neutral-400);
+  --foreground-on-brand: var(--neutral-900);
+  --foreground-accent: var(--brand-400);
+  --foreground-code: var(--red-450);
+
+  /* Border */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --border-structural: var(--neutral-700);
+  --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
+  --border-inset-strong: inset 0 0 0 1px var(--border-strong);
+  --border-accent: var(--accent);
+
+  /* Elevated surface rims, independent of elevation. */
+  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
+  --ring-inner: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+  /* Global decoration */
+  --underline-neutral: rgba(255, 255, 255, 0.15);
+  --underline-accent: color-mix(in srgb, var(--accent) 50%, transparent);
+
+  /* Interactive states */
+  --state-base: 255 255 255;
+  --state-hover-strength: 4%;
+
+  --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
+  --surface-selected: rgb(var(--state-base) / 6%);
+  /* Subtle block selection, marquee and transient reveal; independent of text selection. */
+  --surface-selected-accent: color-mix(
+    in srgb,
+    var(--surface-brand) 10%,
+    transparent
+  );
+
+  /* Danger */
+  --surface-danger: var(--red-600);
+  --foreground-on-danger: white;
+  --foreground-danger: var(--red-400);
+
+  /* Calendar */
+  --calendar-accent: var(--red-400);
+  --foreground-on-calendar: var(--neutral-900);
+
+  /* Text selection */
+  --surface-selection: color-mix(
+    in srgb,
+    var(--surface-brand) 38%,
+    transparent
+  );
+
+  /* Elevation and surface finish (boundary remains independent). */
+  --shadow-sm:
+    0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07),
+    0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01);
+  --shadow-md:
+    0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09),
+    0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01);
+  --shadow-lg:
+    0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1),
+    0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02);
+  --shadow-doc:
+    0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 8px 16px -10px rgba(0, 0, 0, 0.08);
+}
+
+/* ─── Light mode ───────────────────────────────────────────────────────── */
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --accent: var(--brand-600);
+
+  /* Surface */
+  --surface-primary: var(--neutral-0);
+  --surface-secondary: var(--neutral-50);
+  --surface-tertiary: var(--neutral-75);
+  --surface-raised: var(--neutral-25);
+  --surface-brand: var(--accent);
+  --surface-accent-subtle: color-mix(
+    in srgb,
+    var(--surface-brand) 20%,
+    transparent
+  );
+
+  /* Translucent surface */
+  --surface-layer: rgba(40, 40, 40, 0.04);
+  --surface-highlight: rgba(255, 230, 0, 0.42);
+
+  /* Text & icons */
+  --foreground-primary: var(--neutral-875);
+  --foreground-secondary: var(--neutral-650);
+  --foreground-tertiary: var(--neutral-500);
+  --foreground-on-brand: var(--neutral-0);
+  --foreground-accent: var(--brand-700);
+  --foreground-code: var(--red-750);
+
+  /* Border */
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-strong: rgba(0, 0, 0, 0.12);
+  --border-structural: var(--neutral-150);
+  --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
+  --border-inset-strong: inset 0 0 0 1px var(--border-strong);
+  --border-accent: var(--accent);
+
+  /* Elevated surface rims, independent of elevation. */
+  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --ring-inner: inset 0 0 0 1px #ffffff;
+
+  /* Global decoration */
+  --underline-neutral: rgb(
+    from var(--foreground-tertiary) r g b / var(--opacity-low)
+  );
+  --underline-accent: color-mix(in srgb, var(--accent) 50%, transparent);
+
+  /* Interactive states */
+  --state-base: 0 0 0;
+  --state-hover-strength: 4%;
+
+  --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
+  --surface-selected: rgb(var(--state-base) / 6%);
+  /* Subtle block selection, marquee and transient reveal; independent of text selection. */
+  --surface-selected-accent: color-mix(
+    in srgb,
+    var(--surface-brand) 10%,
+    transparent
+  );
+
+  /* Danger */
+  --surface-danger: var(--red-500);
+  --foreground-on-danger: white;
+  --foreground-danger: var(--red-700);
+
+  /* Calendar */
+  --calendar-accent: var(--red-700);
+  --foreground-on-calendar: var(--neutral-0);
+
+  /* Text selection */
+  --surface-selection: color-mix(
+    in srgb,
+    var(--surface-brand) 38%,
+    transparent
+  );
+
+  /* Elevation and surface finish (boundary remains independent). */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05);
+  --shadow-doc:
+    0px 3px 6px -4px rgba(0, 0, 0, 0.035),
+    0px 8px 16px -10px rgba(0, 0, 0, 0.025);
+}

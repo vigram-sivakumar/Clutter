@@ -11,7 +11,7 @@ control. During a focus handoff there can be an interval where neither reports f
 hiding toolbar then unmounts the very control taking focus. Native select popups can
 also temporarily leave activeElement on body/null. Original automated test immediately
 focused controls and therefore did not expose that interval. User Mac events were
-not instrumented; native confirmation of correction is still required.
+not instrumented. The later native result is recorded below.
 
 One shared interaction flag is claimed during document pointer capture inside toolbar,
 or a focus transfer targeting it. Meaningful outside pointer/focus, Escape and normal
@@ -21,10 +21,9 @@ inputs or second toolbar. Existing PM range remains mapped through transactions;
 React URL draft is retained because its control stays mounted. Apply/Remove use the
 same formatting executor/context history and accepted Core/SQLite as69.
 
-## Scoped Mac check
+## Completed Mac checklist
 
-Apply70 over69 and `npm run desktop -- --new`; no install. Prior synthetic sessions
-keep original bundles. Type Alpha beta gamma in the new note body and select Alpha.
+This checklist records the tested interaction scope.
 
 1. Open **Text colour**. Toolbar/dropdown must stay usable; choose Red. Only Alpha
    changes colour and selected range stays. This is the first retest.
@@ -35,10 +34,6 @@ keep original bundles. Type Alpha beta gamma in the new note body and select Alp
 4. Clicking/focusing outside dismisses normally. Escape dismisses while retaining
    text selection. Undo/Redo/Save preserve accepted formats;69 semantic rules unchanged.
 
-Do not mark all native controls passed from the first Red check alone. Continue scoped
-checks one at a time before3C.68 dedicated real Mac client milestone stays complete;
-real peer formatting regressions still run for this task's mandatory completion review.
-
 ## Verification and completion review
 
 210 full Linux tests PASS; strict Core/runtime TS and54-source boundaries PASS.
@@ -48,7 +43,8 @@ update. It covers all three selectors, link typing/draft retention/Apply/Remove,
 original range and accepted saved formats, plus genuine outside pointer/focus dismissal.
 Existing real CLI/MCP formatting/invalid-format/history regressions PASS. Original
 focused formatting subset16 tests passed; final full run includes extended removal.
-Native popup/pointer behavior remains pending user retest; no Windows/IME claim.
+The subsequent user observations below provide scoped Mac confirmation.
+Windows and IME require separate qualification.
 
 Mandatory review: one shared focus lifecycle replaces instantaneous-focus-only
 visibility. No alternate command/save/history, copied range, OS/per-control branches
@@ -58,16 +54,14 @@ adapter, related regression and progress/evidence docs changed.
 
 ## Actual user70 result
 
-User reports “all the formats pass.” Formatting controls, including previously
-reported colour/link interactions, are now native PASS. Final Undo/Redo and
-Save/window-reopen formatting persistence check remains separately unconfirmed.
-Record that next, then3C. Include this observation in the next source delivery;
-no code or tests changed for recording feedback.
+User reported “all the formats pass,” confirming the previously reported
+colour and link interactions. The following observation supplied the remaining
+persistence check.
 
 ## Final formatting acceptance — COMPLETE
 
 User PASS after requested Bold+text-colour, Undo twice/Redo twice, Save, red-button
 close and same-session reopen retaining text/formats. Combined with all-controls
-PASS above, formatting capability is complete. NEXT3C Ctrl+A/body block selection
-per consolidated UX; do not repeat completed tests for bookkeeping. Observation
-update queued for next delivery after70. No owner restart/shipping inference.
+PASS above, the scoped formatting capability is complete. Body-block selection
+was subsequently implemented in [build 71](body-selection-71.md). This check did
+not include owner restart or shipping qualification.

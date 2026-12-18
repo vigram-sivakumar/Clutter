@@ -1,0 +1,47 @@
+.view {
+  --sidebar-bottom-fade-height: var(--scroll-viewport-clearance);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Allocate 4px of the existing 16px section gap inside the scrollport
+     so the first Entry's outward focus ring can paint without clipping. */
+  gap: var(--space-12);
+  flex: 1;
+  min-height: 0;
+  overflow: visible;
+}
+.view--navigation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding-inline: var(--sidebar-padding-inline);
+}
+.view--content {
+  --scroll-viewport-bottom-inset: var(--sidebar-bottom-fade-height);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  gap: var(--space-8);
+  padding-inline: var(--sidebar-padding-inline);
+  padding-top: var(--space-4);
+  padding-bottom: var(--sidebar-bottom-fade-height);
+}
+
+.view--navigation .section--expanded {
+  padding-bottom: var(--space-0);
+}
+
+/* Creates a gradient fade at the bottom */
+.view::before {
+  content: '';
+  position: absolute;
+  left: var(--sidebar-padding-inline);
+  right: var(--sidebar-padding-inline);
+  bottom: 0;
+  height: var(--sidebar-bottom-fade-height);
+  pointer-events: none;
+  background: var(--surface-secondary);
+  -webkit-mask-image: var(--scroll-fade-mask);
+  mask-image: var(--scroll-fade-mask);
+  z-index: 2;
+}

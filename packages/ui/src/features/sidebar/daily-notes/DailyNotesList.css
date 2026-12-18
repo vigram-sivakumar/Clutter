@@ -1,0 +1,50 @@
+.daily-note__title {
+  color: inherit;
+}
+
+.daily-note__title--placeholder {
+  color: var(--foreground-tertiary);
+}
+
+.daily-notes-earlier-disclosure .entry__meta {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  white-space: nowrap;
+}
+
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action {
+  height: auto;
+  padding: 0;
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+
+.daily-notes-earlier-disclosure__action .button__content {
+  gap: var(--space-0);
+}
+
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+  background: transparent;
+  color: var(--foreground-secondary);
+}
+
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled)[data-hover-suppressed]:hover {
+  color: var(--foreground-tertiary);
+}
+
+.daily-notes-earlier-disclosure__action:focus-visible {
+  outline: 2px solid var(--border-accent);
+  outline-offset: -2px;
+}
+
+.daily-notes-earlier-disclosure__divider {
+  flex: 1;
+  min-width: 0;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.entry.daily-notes-upcoming-disclosure {
+  --entry-foreground: var(--foreground-tertiary);
+}

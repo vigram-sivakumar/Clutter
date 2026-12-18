@@ -1,0 +1,54 @@
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--height-xs);
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  flex-shrink: 0;
+  cursor: pointer;
+  color: var(--foreground-tertiary);
+  vertical-align: top;
+  --checkbox-unchecked-fill: var(--neutral-75);
+
+  transition:
+    opacity 150ms ease,
+    color 150ms ease;
+}
+
+.checkbox--checked {
+  color: var(--accent);
+}
+
+[data-theme='dark'] .checkbox {
+  --checkbox-unchecked-fill: var(--neutral-950);
+}
+
+.checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect,
+.checkbox[aria-checked='false']:not(:disabled):is(:hover, :focus-visible)
+  svg
+  rect {
+  fill: var(--checkbox-unchecked-fill);
+}
+
+.checkbox[aria-checked='true']:not(:disabled):is(:hover, :focus-visible) {
+  color: color-mix(
+    in srgb,
+    var(--surface-brand),
+    rgb(var(--state-base)) var(--state-hover-strength)
+  );
+}
+
+.checkbox:focus-visible {
+  outline-offset: 0;
+}
+
+.checkbox:disabled,
+.checkbox--disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}

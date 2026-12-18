@@ -1,0 +1,279 @@
+:root {
+  /* Neutral: achromatic graphite, perceptually ordered. */
+  --neutral-0: #ffffff;
+  --neutral-25: #fafafa;
+  --neutral-50: #f7f7f7;
+  --neutral-75: #f0f0f0;
+  --neutral-100: #e9e9e9;
+  --neutral-150: #dddddd;
+  --neutral-200: #cfcfcf;
+  --neutral-250: #c2c2c2;
+  --neutral-300: #b4b4b4;
+  --neutral-400: #979797;
+  --neutral-450: #818181;
+  --neutral-500: #696969;
+  --neutral-600: #515151;
+  --neutral-650: #454545;
+  --neutral-700: #3a3a3a;
+  --neutral-800: #272727;
+  --neutral-850: #222222;
+  --neutral-875: #1e1e1e;
+  --neutral-890: #1c1c1c;
+  --neutral-900: #1a1a1a;
+  --neutral-950: #141414;
+
+  /* Brand: azure to cobalt, ordered from light to dark. */
+  --brand-50: #eff7ff;
+  --brand-100: #dbecff;
+  --brand-200: #b3d7fd;
+  --brand-300: #8bc1fa;
+  --brand-400: #60aaf6;
+  --brand-500: #498ee9;
+  --brand-600: #3472db;
+  --brand-700: #2a58a9;
+  --brand-800: #1f3f7a;
+  --brand-900: #15284e;
+  --brand-950: #101d39;
+
+  /* Red: cherry to deep wine, ordered by perceptual lightness. */
+  --red-50: #fff1f2;
+  --red-100: #ffe0e3;
+  --red-200: #fbc2c9;
+  --red-300: #f58b96;
+  --red-400: #ec4c5a;
+  --red-450: #d95662;
+  --red-500: #d43b4d;
+  --red-600: #cf3544;
+  --red-700: #c93648;
+  --red-750: #b63f4e;
+  --red-800: #a52a3a;
+  --red-900: #711b2a;
+  --red-950: #45101b;
+
+  /* Opacity */
+  --opacity-low: 30%;
+  --opacity-medium: 50%;
+  --opacity-high: 75%;
+  --opacity-disabled: var(--opacity-medium);
+
+  /* Shared smoothstep alpha curve; each fade supplies its own surface and height. */
+  --scroll-fade-mask: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.043) 12.5%,
+    rgba(0, 0, 0, 0.156) 25%,
+    rgba(0, 0, 0, 0.316) 37.5%,
+    rgba(0, 0, 0, 0.5) 50%,
+    rgba(0, 0, 0, 0.684) 62.5%,
+    rgba(0, 0, 0, 0.844) 75%,
+    rgba(0, 0, 0, 0.957) 87.5%,
+    black 100%
+  );
+
+  /* Motion */
+  --duration-interaction: 120ms;
+  --easing-interaction: ease;
+
+  /* Layout slides — the sidebar collapse/expand and the side cover hide/show
+     share one duration and one directional easing pair: the spring curve when
+     space is being claimed (expand/show), the calmer no-overshoot curve when
+     it is given up (collapse/hide). Declared on :root so every layout
+     component inherits them. */
+  --layout-transition-duration: 320ms;
+  --layout-transition-expand-easing: cubic-bezier(0.45, 0, 0.15, 1);
+  --layout-transition-collapse-easing: cubic-bezier(0.45, 0, 0.15, 1);
+
+  /* Spacing scale (single source of truth) */
+  --space-0: 0px;
+  --space-1: 1px;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-30: 30px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --scroll-viewport-clearance: var(--space-48);
+  --space-64: 64px;
+  --space-96: 96px;
+  --space-128: 128px;
+
+  /* Radius */
+  --radius-xs: var(--space-4);
+  --radius-sm: var(--space-6);
+  --radius-md: var(--space-8);
+  --radius-lg: var(--space-10);
+  --radius-xl: var(--space-12);
+  --radius-xxl: var(--space-16);
+  --badge-radius: var(--radius-xs);
+
+  /* Height */
+  --height-xs: var(--space-20);
+  --height-sm: var(--space-24);
+  --height-md: var(--space-28);
+  --height-lg: var(
+    --space-30
+  ); /* Default for most of the interactive elements */
+  --height-xl: var(--space-32);
+
+  /* Markdown */
+  /* Indentation unit: one tab = this value; one space = this value / 4.
+     Source of truth for markdown indentation rendering (see
+     design-system/markdownIndent.ts). */
+  --md-indent: 28px;
+  --md-marker-width: 20px;
+  --md-marker-height: var(--lh-md-body);
+  --md-marker-text-gap: var(--space-8);
+  /* Source-backed list marks include their separator in the layout box.
+     The visual slot occupies only the first marker-width of that box. */
+  --md-list-marker-width: calc(
+    var(--md-marker-width) + var(--md-marker-text-gap)
+  );
+  --md-underline-offset: 20%;
+  --md-underline-thickness: 0.05em;
+
+  --md-block-radius: var(--radius-md);
+  --md-block-radius-xs: var(--radius-xs);
+
+  /* Shared semantic block surfaces. Keep the card overhang derived from
+     the text selection edge and the smaller object halo. */
+  --md-block-selection-inline: var(--space-6);
+  --md-block-selection-block: var(--space-2);
+  --md-block-object-selection-inline: var(--space-2);
+  --md-block-card-overhang: max(
+    0px,
+    calc(
+      var(--md-block-selection-inline) - var(--md-block-object-selection-inline)
+    )
+  );
+
+  /* Content width — the shared side-inset every page body (editor,
+     collection, title section) centers within; --editor-width-max/
+     --collection-width-max are the per-body-type caps layered on top. */
+  --content-width: calc(100% - 80px);
+  --editor-width-max: 720px;
+
+  /* Collection width — same side-inset as every other body (--content-width),
+     wider cap: collection Table rows (the columns' own widths,
+     buildNoteTableColumns) need ~920px minimum before columns compress. */
+  --collection-width-max: 1280px;
+
+  /* icon size */
+  /* Inline emoji retain their existing 14px glyph size in compact controls. */
+  --icon-emoji-inline: 14px;
+  --icon-md: var(--space-16);
+  --icon-sm: var(--space-12);
+  /* Keep aligned with shared/icon/iconDefaults.ts (AppIcon.css.test.ts enforces parity). */
+  --icon-stroke: 1.1px;
+  --icon-wrapper: var(--space-20);
+
+  /* Gap between buttons */
+  --btn-gap-lg: var(--space-8); /* Use it for secondary buttons group */
+  --btn-gap-md: var(
+    --space-6
+  ); /* Use it when one of the buttons in a group will be always selected. For example, tabs */
+  --btn-gap-sm: var(--space-4);
+  --btn-gap-xs: var(--space-2); /* Use it for icon-only ghost variant buttons */
+
+  /* Dialog width */
+  --dialog-width-sm: 240px;
+  --dialog-width-md: 320px; /* Default */
+
+  /* Z-index */
+  --z-overlay: 1000;
+  /* Above every overlay (Overlay, ImageOverlay at +1): a toast must stay readable over them. */
+  --z-toast: calc(var(--z-overlay) + 2);
+
+  /* Horizontal-rule mask shapes: the wavy rule (16x6 tile, 1.2px round-capped stroke) and the dotted rule (6x2 tile, one 2px dot).
+     Painted with `mask-image` + `mask-repeat: repeat-x` over a `background-color`, so a rule's colour is a real token (a mask
+     cannot inherit `currentColor`; the white in the SVG only marks what shows). The editor's rules and PageDivider share these. */
+  --hr-wavy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6'%3E%3Cpath d='M0 3 C4 3, 4 1, 8 1 S12 3, 16 3' fill='none' stroke='white' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --hr-dotted-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='2'%3E%3Ccircle cx='1' cy='1' r='1' fill='white'/%3E%3C/svg%3E");
+
+  /* Typography */
+
+  --font-sans:
+    ui-sans-serif, -apple-system, 'system-ui', 'Segoe UI', Helvetica, Arial,
+    sans-serif;
+
+  /* Markdown italic text (editor and note preview). Swap the family here to change italics only. */
+  --font-italic: 'EB Garamond', var(--font-sans);
+  /* Size of Markdown italic text relative to the text around it (editor and note preview), so the italic face looks balanced. */
+  --font-italic-scale: 1.2;
+  /* Default (subpixel) smoothing keeps italics from looking thin; the rest of the app is antialiased (base.css). */
+  --font-italic-smoothing: antialiased;
+  /* Weight of Markdown italic text; italics inside bold text or a heading keep that weight instead. */
+  --font-italic-weight: var(--fw-medium);
+
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Markdown typography */
+  --text-md-title: 32px;
+  --text-md-heading-1: 26px;
+  --text-md-heading-2: 22px;
+  --text-md-heading-3: 20px;
+  --text-md-heading-4: 18px;
+  --text-md-heading-5: 16px;
+  --text-md-heading-6: 14px;
+  --text-md-body: 15px;
+
+  /* Application typography */
+  --text-ui-title: 20px;
+  --text-ui-body: 13px;
+  --text-ui-control: 13px;
+  --text-ui-caption: 12px;
+
+  /* Line height */
+  --lh-md-title: 40px;
+  --lh-md-heading-1: 32px;
+  --lh-md-heading-2: 28px;
+  --lh-md-heading-3: 28px;
+  --lh-md-heading-4: 24px;
+  --lh-md-heading-5: 24px;
+  --lh-md-heading-6: 24px;
+  --lh-md-body: 24px;
+
+  --lh-ui-title: 28px;
+  --lh-ui-body: 20px;
+  --lh-ui-control: 20px;
+  --lh-ui-caption: 16px;
+
+  /* Letter spacing */
+  --ls-md-title: -0.02em;
+  --ls-md-heading-1: -0.015em;
+  --ls-md-heading-2: -0.01em;
+  --ls-md-heading-3: -0.005em;
+  --ls-md-heading-4: 0;
+  --ls-md-heading-5: 0;
+  --ls-md-heading-6: 0;
+  --ls-md-body: 0;
+  --ls-ui: 0;
+
+  /* Font weight */
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600; /* Use it for label & caption */
+  --fw-bold: 700;
+  --fw-extrabold: 800;
+
+  /* App shell — docked sidebar rail (spacer, panel, topbar column must match) */
+  --app-sidebar-width: 280px;
+}
+
+/* Markdown italic font setting off (markdownItalicFontPreference.ts): italics keep `font-style: italic` but fall back to
+   the normal family at the normal size. These two tokens are read only by the editor's and the note preview's italic rules. */
+:root[data-markdown-italic-font='off'] {
+  --font-italic: var(--font-sans);
+  --font-italic-scale: 1;
+  --font-italic-weight: var(--fw-regular);
+  --font-italic-smoothing: antialiased;
+}

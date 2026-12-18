@@ -1,5 +1,88 @@
 # Clutter Structured continuation
 
+## Mandatory architecture rules
+
+Every task must follow the [Structured architecture rules](docs/architecture.md#mandatory-architecture-rules).
+They apply to new implementation, imported components, fixes, and refactors.
+Read the current Structured instructions and relevant product contracts, then
+trace the live entry point and existing owner before proposing or changing code.
+Markdown main supplies design and interaction references. Its architecture and
+agent instructions govern its own checkout. Adapt reusable code to Structured's
+owners, package directions, and command path. Review imported dependencies and
+the final diff against these rules and run the applicable boundary and behavior
+checks. Changes to accepted architecture require an explicit user decision
+and a coordinated update to its implementation, tests, and documentation.
+
+## Required repository structure
+
+Before creating or moving a file, find the folder that already owns that work.
+Use the map below for all new work. Ask before creating a new top-level package
+or changing what an existing package owns.
+
+| Folder | What belongs there |
+| --- | --- |
+| `apps/desktop/` | The desktop window, native integration, and desktop build and launch code |
+| `packages/ui/` | The React interface shared across desktop and future browser hosts |
+| `packages/editor/` | The editable document, block types, selection, and editing history |
+| `packages/core/` | The rules and commands that the app, CLI, and MCP share |
+| `packages/desktop-runtime/` | Desktop storage, process coordination, and the connection to the CLI and MCP |
+| `docs/` | Architecture, product decisions, and development instructions |
+| `tools/` | Repo-wide checks and development scripts |
+
+### Where frontend files go
+
+- Put reusable controls in `packages/ui/src/components/`. Button, Entry,
+  Calendar, Overlay, and Menu belong here. Shared controls take content and
+  callbacks from their callers. Feature-specific actions stay in the feature.
+- Put screen-specific views, actions, and UI state in
+  `packages/ui/src/features/<feature>/`. Sidebar layout and rows shared by
+  multiple sidebar views live in `features/sidebar/`. The individual views
+  live in `notes/`, `daily-notes/`, `tasks/`, and `tags/` under that folder.
+  Keep temporary example records in the owning feature's `samples/` folder.
+  When adding emoji to mock data, use fruit, vegetable, or food emoji.
+- Put shared keyboard, focus, and scrolling behavior in
+  `packages/ui/src/interaction/`. Dependencies run from features to shared
+  UI. Shared components, interactions, and design tokens must stay independent
+  of features and native hosts.
+- Put theme values and design tokens in `packages/ui/src/design-system/`.
+  Keep component CSS beside its component. Register shared component CSS
+  through `packages/ui/src/style.css`, independently of feature stylesheets.
+  A feature stylesheet imports only styles owned by that feature. Keep
+  `style.css` as the stylesheet entry for both watched and packaged builds.
+- Keep the app entry at `packages/ui/src/app.jsx`. Platform code belongs in
+  the host. The shared UI receives the host settings or callbacks it needs.
+- Define shared menu actions once in `features/resource-actions/`. Choose the
+  actions each launcher or resource offers in `resourceMenuProfiles.ts`.
+  Create, sidebar resource menus, page topbar menus, and collection menus
+  use the catalog and shared ordering rules. Screens own the trigger and
+  where the menu appears. Real data changes use the Core commands shared
+  by the app, CLI, and MCP.
+  Use Markdown main as a reference for appearance and behavior. Follow
+  Structured's architecture and naming rules when bringing that UI over.
+  Follow the [required resource menu rules](docs/architecture.md#shared-resource-menus).
+
+### Naming files and folders
+
+Choose names that tell someone what they will find or what the file does.
+
+| What you are naming | Rule | Examples |
+| --- | --- | --- |
+| Folders | Use lowercase words joined by hyphens. Use the feature or responsibility as the name. | `daily-notes`, `count-badge` |
+| UI components and their CSS | Start each word with a capital letter. Use the same name for the file, the main component, and its stylesheet. | `CountBadge.jsx` and `CountBadge.css`, `TagsSidebarView.jsx` |
+| Shared behavior, data, and helpers in the UI | Start with a lowercase word and capitalize later words. Start React hook names with `use`. | `menuContext.ts`, `useOverlayInteractions.ts`, `sidebarSamples.mjs` |
+| Icons and stylesheets that collect several files | Use lowercase words joined by hyphens. | `caret-down.jsx`, `sidebar-styles.css` |
+| Tests | Use the name of what the test covers and put `.test` before the file extension. | `development.test.mjs` |
+
+Use `.jsx` or `.tsx` for a component file that renders markup, `.ts` for
+TypeScript without markup, and `.mjs` for plain JavaScript modules in the
+existing Node and workspace code. Follow the language already used by nearby
+files. Prefer names tied to actual behavior, such as `folderSortMenu` for
+the choices that change folder order. Keep existing filenames during unrelated work.
+
+When a file moves, update its imports, stylesheet references, tests, and any
+active setup instructions that point to it. Run `npm run check:boundaries`
+and verify the affected entry point before calling the move complete.
+
 ## Mandatory branch handover
 
 Use library-provided behavior wherever available. Before implementing an interaction,
@@ -25,37 +108,7 @@ docs/foundation/table-interaction-contract.md. docs/foundation/AGENTS.md owns wo
 The user authorized complete removal of old architecture, not a compatibility project.
 Do not resurrect the retired CM6/full-or-compact Markdown/vault/persistence pipeline.
 
-Stage3 execution order and acceptance: docs/foundation/rebuild/stage3-implementation-plan.md.
-74 analyzes the actual73 native trace:156 events,12,002ms,dropped0. The report
-is usable; no recollection needed. Save/sync repeatedly left/re-entered block mode
-and transparent/normal caret colour BEFORE the first post-delete click at5025ms.
-One focus/selection restoration at5026ms; normal caret state by5027ms, no subsequent
-JS focus/selection writes through12002ms. This does NOT establish a post-click JS
-reset loop or measure native caret paint.72 remains native FAIL.
-
-74 removes the live transparent caret from empty/no-caret body mode: editor becomes
-noneditable but keeps keyboard focus/tabindex. Public key handlers still own commands;
-selected nonempty body blocks keep normal copy behavior. Text click restores editable
-TextSelection. Existing Y guard uses an internal AllSelection-derived presentation
-shield, preserving body mode/editability through remote restores and preventing its
-own selection dispatches re-entering protection. Saved BodyBlockSelection model,
-Core/history/save and object67 semantics unchanged. Redundant already-focused focus
-call and transparent caret CSS removed. No blink animation, timers, native OS branch,
-private binding mutation, dependency change or second semantic owner.
-
-Build 74 failed the Mac retest. After deleting all body blocks, the first click
-left the caret without its normal blink. Clicking outside and back restored it.
-Build 75 restores the editable text selection before focusing the editor. If the
-inactive editor already held focus, it releases and reacquires focus once during
-that click. This is a targeted focus workaround. The native blink is pending retest.
-
-MANDATORY ON EVERY CHANGE: follow the completion review in docs/foundation/AGENTS.md.
-This includes the integration-evidence requirements: required framework styles/assets
-must reach the emitted app, and native presentation claims need native evidence.
-Remove superseded paths; check for duplicate owners/implementations and boundary
-violations; verify UI/CLI/MCP share the accepted Core/persistence path. Record relevant
-real CLI/MCP checks and distinguish automated evidence from actual Mac observations.
-Do not declare completion without this review, even for a small correction.
-
-Build 75 caret retest passed on macOS. Build 76 uses shared block selection for
-multiline title paste. See the current checkpoint and stage3 UX rules.
+Read the [implementation plan](docs/foundation/rebuild/stage3-implementation-plan.md)
+for remaining UI work. Apply the
+[completion review](docs/foundation/AGENTS.md#mandatory-completion-review--every-change)
+on each change. The checkpoint records implemented and accepted capabilities.

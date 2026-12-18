@@ -1,8 +1,9 @@
 import ts from 'typescript';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { resolve, relative, dirname, join } from 'node:path';
+import { resolve, relative, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoPath = (path) => relative(root, path).split(sep).join('/');
 const allowed = {
   core: [],
   editor: ['core'],
@@ -16,24 +17,15 @@ const walk = (directory) =>
   );
 for (const [owner, targets] of Object.entries(allowed)) {
   for (const file of walk(join(root, 'packages', owner, 'src')).filter((p) =>
-    /\.(ts|mts|mjs|jsx)$/.test(p)
+    /\.(?:[cm]?[jt]s|[jt]sx)$/.test(p)
   )) {
     const text = readFileSync(file, 'utf8');
-    const ast = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.Latest,
-      true,
-      file.endsWith('.jsx')
-        ? ts.ScriptKind.JSX
-        : file.endsWith('.mjs')
-          ? ts.ScriptKind.JS
-          : ts.ScriptKind.TS
-    );
+    const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const sharedUi = /^packages\/ui\/src\/(?:components|design-system|interaction)\//.test(repoPath(file));
     const check = (spec) => {
       let target;
       if (spec.startsWith('.'))
-        target = relative(root, resolve(dirname(file), spec));
+        target = repoPath(resolve(dirname(file), spec));
       else if (spec.startsWith('@clutter/'))
         target = 'packages/' + spec.slice('@clutter/'.length);
       else {
@@ -43,6 +35,8 @@ for (const [owner, targets] of Object.entries(allowed)) {
       }
       if (target.startsWith('docs/') || target.startsWith('apps/'))
         throw Error('Invalid composition dependency: ' + file + ' -> ' + spec);
+      if (sharedUi && target.startsWith('packages/ui/src/features/'))
+        throw Error('Shared UI imports a feature: ' + file + ' -> ' + spec);
       const packageName = target.split('/')[1];
       if (packageName !== owner && !targets.includes(packageName))
         throw Error('Invalid package dependency: ' + file + ' -> ' + spec);

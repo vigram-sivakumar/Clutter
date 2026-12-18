@@ -13,15 +13,24 @@ import {
   privateJSON,
 } from '../../packages/desktop-runtime/src/host/session.mjs';
 const source = dirname(fileURLToPath(import.meta.url));
-export async function pack(resources, nodePath) {
-  for (const name of ['web', 'runtime', 'bin'])
-    mkdirSync(join(resources, name), { recursive: true });
-  copyFileSync(nodePath, join(resources, 'runtime/node'));
-  chmodSync(join(resources, 'runtime/node'), 0o755);
-  const browser = await build({
+const emojiCatalogue = {
+  name: 'emoji-catalogue',
+  setup(build) {
+    build.onLoad({ filter: /[/\\]emojibase-data[/\\]en[/\\]data\.json$/ }, ({ path }) => {
+      const entries = JSON.parse(readFileSync(path, 'utf8'));
+      const projected = entries.map(({ hexcode, emoji, label, group, tags, skins }) => ({
+        hexcode, emoji, label, group, tags,
+        skins: skins?.map(({ tone, emoji }) => ({ tone, emoji })),
+      }));
+      return { loader: 'json', contents: JSON.stringify(projected), watchFiles: [path] };
+    });
+  },
+};
+export function browserOptions(entry, output) {
+  return {
     absWorkingDir: resolve(source, '../..'),
-    entryPoints: [join(source, 'web/main.mjs')],
-    outfile: join(resources, 'web/app.js'),
+    entryPoints: [entry],
+    outfile: output,
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -29,16 +38,24 @@ export async function pack(resources, nodePath) {
     minify: true,
     define: { 'process.env.NODE_ENV': '"production"' },
     metafile: true,
-  });
+    plugins: [emojiCatalogue],
+  };
+}
+export function checkBrowserGraph(inputs) {
+  if (inputs.some((p) =>
+    /docs\/foundation|sqlite|node:|host\/|editor\/(?:src\/)?(backend|engine|page-codec|page-model|qualified-replica)\.mjs/.test(p)
+  )) throw Error('INVALID_BROWSER_GRAPH');
+}
+export async function pack(resources, nodePath) {
+  for (const name of ['web', 'runtime', 'bin'])
+    mkdirSync(join(resources, name), { recursive: true });
+  copyFileSync(nodePath, join(resources, 'runtime/node'));
+  chmodSync(join(resources, 'runtime/node'), 0o755);
+  const browser = await build(browserOptions(
+    join(source, 'web/main.mjs'), join(resources, 'web/app.js')
+  ));
   const browserInputs = Object.keys(browser.metafile.inputs);
-  if (
-    browserInputs.some((p) =>
-      /docs\/foundation|sqlite|node:|host\/|editor\/(?:src\/)?(backend|engine|page-codec|page-model|qualified-replica)\.mjs/.test(
-        p
-      )
-    )
-  )
-    throw Error('INVALID_BROWSER_GRAPH');
+  checkBrowserGraph(browserInputs);
   const nodeInputs = [];
   for (const name of ['owner', 'launcher']) {
     const result = await build({

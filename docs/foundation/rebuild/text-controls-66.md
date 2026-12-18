@@ -12,11 +12,11 @@ placement;66 text conversion and body-wide indentation remain current.
 | Text command in empty or filled text block | Convert in place; remove only /command; preserve remaining inline content, ID, indent, parentage and mapped caret; focus ready to type |
 | Tab / Shift+Tab in paragraph, H1–H6, ordered/unordered item | One shared transform moves explicit subtree; preserves type/text/selection; root Shift+Tab does nothing |
 | Title / separator / objects | Do not initiate body indentation; table mode keeps separate contract |
-| Separator command |63: above empty / below filled, retain current block and caret |
+| Separator command | Convert empty source or insert after filled source and select the object, per build 67 |
 
 block-definitions.mjs defaults text to convert/convert/inserted. insertionPolicies
-still supports convert/before/after plus inserted/retain, validated against supported
-types. createInsertionTransaction is the sole executor; replica dispatcher owns
+supports convert/before/after plus inserted/selected/inside/retain, validated against
+supported types. createInsertionTransaction is the sole executor; replica dispatcher owns
 focus/history boundaries. Shared block-indentation.mjs replaces list-only Tab logic;
 block-structure.mjs owns graph selectors. No compatibility alias or second indent
 state. List Enter/Backspace behavior is unchanged. UI/CLI/MCP keep one accepted Core,
@@ -36,8 +36,8 @@ dependencies/locks or runtime ownership changed. No Mac/Windows/IME/shipping pas
 
 ## Scoped Mac acceptance
 
-Apply over65; `npm run desktop -- --new` builds changed source in a fresh synthetic
-Space. No install. Prior sessions keep their original bundles.
+This checklist describes text conversion and the still-open C01 visual check.
+See [current development commands](../../development.md) for launch instructions.
 
 1. Type text in a body paragraph; Tab twice, use /h2. Same text/block becomes H2 at
    the same indent; caret ready. Shift+Tab twice visibly returns it to left edge.
@@ -45,9 +45,7 @@ Space. No install. Prior sessions keep their original bundles.
    Undo/Redo and Save/reopen preserve accepted type/content/indent.
 3. C01: indent ordered AND unordered items, Backspace at start. Paragraph must visibly
    retain that indent; further Backspaces visibly outdent one level each.
-4. Separator63 remains unchanged; title does not receive body indentation. Continue
-   outstanding list key checks without claiming a whole list pass from one case.
+4. Title does not receive body indentation. Separator behavior follows
+   [selected objects](object-selection-67.md).
 
-NEXT after editor check: dedicated real Mac CLI/MCP read/write/conflict/save/reopen
-acceptance before formatting. Ctrl+A/body block selection stays queued3C.
 Mandatory every-change architecture/client review is in ../AGENTS.md and root AGENTS.

@@ -259,6 +259,7 @@ fn create_window(
         "url":url.origin().ascii_serialization(), "token":config["token"],
         "spaceId":config["spaceId"], "windowId":window_id, "bootNonce":boot,
         "initialPageId":config["initialPageId"],
+        "titlebarOverlay":cfg!(target_os = "macos"),
         "allowDuplicateNoteInTab":config["allowDuplicateNoteInTab"].as_bool().unwrap_or(false)
     });
     let script = format!(
@@ -278,12 +279,22 @@ fn create_window(
             first_navigation: true,
         },
     );
-    let built = WebviewWindowBuilder::new(app, label.clone(), WebviewUrl::External(url))
+    let builder = WebviewWindowBuilder::new(app, label.clone(), WebviewUrl::External(url))
         .title("Clutter Structured")
-        .inner_size(1100., 780.)
+        .inner_size(1020., 920.)
+        .min_inner_size(600., 500.)
+        .resizable(true)
+        .decorations(true)
+        .theme(None)
         .visible(false)
         .incognito(true)
-        .initialization_script(script)
+        .initialization_script(script);
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(16., 32.));
+    let built = builder
         .on_navigation(move |url| {
             if url.scheme() == "clutter-structured53" && url.host_str() == Some("event") {
                 if let Some((_, body)) = url.query_pairs().find(|(key, _)| key == "m") {
@@ -293,10 +304,14 @@ fn create_window(
                                 return false;
                             }
                             match message["event"].as_str() {
-                                Some("ready" | "error") => {
+                                Some("loading" | "ready" | "error") => {
                                     if let Some(window) = handle.get_webview_window(&nav_label) {
-                                        let _ = window.show();
-                                        let _ = window.set_focus();
+                                        if matches!(window.is_visible(), Ok(false))
+                                            && matches!(window.is_minimized(), Ok(false))
+                                            && window.show().is_ok()
+                                        {
+                                            let _ = window.set_focus();
+                                        }
                                     }
                                 }
                                 Some("open-window") => open_child(
@@ -308,6 +323,9 @@ fn create_window(
                                 ),
                                 Some("close") => {
                                     close_reply(&handle, &nav_label, &message, &nav_windows)
+                                }
+                                Some("dev-quit") if nav_config["development"] == true => {
+                                    handle.exit(0);
                                 }
                                 _ => {}
                             }
@@ -406,6 +424,15 @@ fn main() {
     let exit_windows = windows.clone();
     tauri::Builder::default()
         .setup(move |app| {
+            // Only the private frontend and our native windows may use titlebar gestures.
+            app.add_capability(
+                tauri::ipc::CapabilityBuilder::new("workspace-titlebar")
+                    .local(false)
+                    .remote(config["url"].as_str().unwrap().to_owned())
+                    .windows(["main", "window_*"])
+                    .permission("core:window:allow-start-dragging")
+                    .permission("core:window:allow-internal-toggle-maximize"),
+            )?;
             #[cfg(target_os = "macos")]
             macos_termination::install(app.handle(), windows.clone())?;
             create_window(

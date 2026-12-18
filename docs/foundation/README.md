@@ -9,8 +9,8 @@ current rebuild handoff. Old CM6/Markdown architecture, executable host experime
 proof applications and obsolete documentation are retired to Git history. They are
 not another implementation or a requirement to preserve old code.
 
-The accepted F010 direction is implemented as a first development product entry:
-Tauri + shared React UI + PM/Y editor + portable TypeScript Core + SQLite/media runtime.
-The rest of feature/schema/UI and installed security/durability/format/scale/release
-qualification remain open. See [rebuild steps](rebuild/README.md) and
+The app uses Tauri, shared React UI, ProseMirror/Yjs, portable TypeScript Core,
+and a SQLite/media runtime. The current checkpoint distinguishes implemented
+features, sample UI, accepted observations and remaining work. See the
+[implementation records](rebuild/README.md) and
 [verification ledger](NATIVE-TEST-PROGRESS.md). No migration or legacy compatibility.

@@ -15,13 +15,16 @@ npm run desktop
 
 The native runner currently targets macOS ARM64 with the existing Rust1.90.0/Xcode
 pins. It prepares its own pinned Node runtime. No historical experiment cache is
-required. `npm run desktop:reopen` reopens the same development Space. This is a
+required. `npm run desktop` watches frontend changes and reuses its development
+Space on later runs. Ctrl+C or Ctrl+X requests guarded shutdown.
+`npm run desktop:reopen` reopens the last fixed bundle for packaged checks. This is a
 synthetic-content development entry, not a data-bearing release. Tests need
 Node24.22.1; the native bootstrap itself supports developer Node24.11.
 
-The development UI supports page creation/list/open, paragraph editing, current-tab
-navigation with Back/Forward, explicit new-tab/in-tab split menus, retained sessions,
-context-specific undo/redo, saved tab layouts and protected close across hidden views.
-It is intentionally incomplete: full editor components, task/media/property UI,
-complete navigation and installed persistence/security/distribution remain next.
-There are no existing-user migration or legacy-compatibility requirements.
+The current app shows the themed workspace, sample sidebars, shared resource
+menus, and any restored block editor. Sample actions are local to the window.
+Creation, navigation and recovery controls remain available to integration
+tests while their replacement UI is built. Core and editor capabilities
+include context history, shared peer updates, saved navigation and protected
+close. See the [checkpoint](docs/foundation/START-HERE.md) for scoped completion
+and pending native and release checks.

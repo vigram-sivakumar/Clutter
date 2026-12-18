@@ -1,0 +1,23 @@
+import React from 'react';
+import { Button } from '../button/Button.jsx';
+import { AppIcon } from '../icon/AppIcon.jsx';
+
+export function PageTopBar({ leading, menu, trailing, titlebarOverlay = false }) {
+  return (
+    <div className="page-topbar" data-tauri-drag-region={titlebarOverlay ? 'deep' : undefined}>
+      <div className="page-topbar__leading">
+        <div className="page-topbar__history" role="group" aria-label="Page history">
+          <Button isIconOnly size="medium" variant="ghost" disabled aria-label="Back">
+            <AppIcon icon="arrowLeft" />
+          </Button>
+          <Button isIconOnly size="medium" variant="ghost" disabled aria-label="Forward">
+            <AppIcon icon="arrowRight" />
+          </Button>
+        </div>
+        {leading}
+      </div>
+      {menu && <div className="page-topbar__menu">{menu}</div>}
+      {trailing && <div className="page-topbar__trailing">{trailing}</div>}
+    </div>
+  );
+}

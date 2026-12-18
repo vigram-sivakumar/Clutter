@@ -1,11 +1,10 @@
 # Editor interaction requirements
 
-Current context: the structured architecture is selected and the first product entry53
-is implemented. This retained requirement/profile catalogue describes the target;
-it is not a request to compare hosts or preserve the retired CM6/Markdown application.
-Confirmed table policy in table-interaction-contract.md overrides older proposals.
-Unconfirmed defaults below remain proposals for R2, not approved behavior. Current
-implementation/verification status is START-HERE.md and NATIVE-TEST-PROGRESS.md.
+This is the retained initial interaction catalogue from the architecture review.
+It supplies reliability cases and model-specific proposals. Current approved
+interactions are in [Stage 3 UX](rebuild/stage3-ux.md) and the
+[table contract](table-interaction-contract.md), which supersede conflicting
+proposals here. Use [the checkpoint](START-HERE.md) for implementation status.
 
 ## Purpose and authority
 
@@ -22,17 +21,15 @@ Three distinct layers prevent the comparison from favouring today's code:
 | Clutter semantics     | Task pages/single location, cut moves/copy duplicates, conversion, read-only embeds and date/reminder rules            | Same product result across candidates, independent of syntax/storage                                            |
 | Editing-model profile | Source newline versus paragraph split, marker deletion versus node join, Tab policy, cell Enter and Markdown shortcuts | Declare exact behaviour and evaluate UX deliberately; do not demand identical document internals or key results |
 
-The [case catalogue](editor-interaction-cases.json) is the authoritative set of
+The [case catalogue](editor-interaction-cases.json) records the original set of
 initial fixtures/actions/expected results for this revision: **72 cases**, including
 **60 shared required contracts, 10 model-specific proposals and two confirmed table-profile contracts**. It is a test
 specification, not an executable harness or a pass report. The required label
 means product-derived/common correctness obligation; it does not claim the user
 personally approved each keyboard default. Open choices are in Q-01 through Q-09.
 
-This draft completes the first R02 specification deliverable. R02 policy review
-is still open. Freeze relevant proposals/questions before running them as binding
-product acceptance. R03 can draft conditional schema/API alternatives in parallel,
-but cannot silently resolve an editor-policy question by choosing a convenient schema.
+The case catalogue is a seed specification. Its proposed key behavior is not
+authority to replace a later approved interaction.
 
 ## Fixture vocabulary and test record
 
@@ -216,57 +213,30 @@ task page, backward selection and table interactions cannot be hidden as optiona
 because a candidate lacks an extension. Comment UI tests depend on comment delivery
 phase; its identity/history fixture obligation remains in schema qualification.
 
-## Policy review ledger
+## Policy decisions and remaining questions
 
-These questions are bounded to newly specified interactions. They do not reopen
-confirmed properties/task/page/archive/sync decisions. The proposed alternatives
-below are not implementation permission; cite the ledger item until resolved.
+Later approved behavior replaces the original research questions as follows.
 
-| ID   | Decision still open                                                       | Concrete proposal / safe boundary                                                                                                                                                                                                                                      | Blocks                                                                        |
-| ---- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Q-01 | Target paragraph/block/list splitting/joining and cross-block replacement | Evaluate declared source and structured profiles independently; structured proposals EI-062–EI-065/EI-072 preserve outside content/identity and source EI-061 stays literal. No exact-key equality requirement.                                                        | Freezing corresponding R02 cases and destructive structural commands          |
-| Q-02 | Task title Enter/empty-title/Backspace and body boundary                  | EI-070 proposes a fresh adjacent task with empty body/default fields; protect original body. Never delete a task page body just because its title emptied. Empty demotion/merge needs explicit product choice.                                                         | Task title keymaps, selection-to-entity mapping and schema/API inverse detail |
-| Q-03 | Plain paragraph Tab, list/code indentation and focus escape               | Propose Tab focus navigation in plain paragraphs, context indent/outdent for lists/code and an always-accessible escape. Source profile may choose text indentation. Specify units/caps per profile.                                                                   | Final keymaps, focus/accessibility tests                                      |
-| Q-04 | Navigation/addition confirmed 2026-11-14; broader table UX still open     | [Table contract](table-interaction-contract.md) supersedes Enter paragraph-split and final-Tab growth proposals. EI-068/EI-069 are now confirmed. Handles, in-cell breaks and caret-end navigation are required; merged cells/menus/range bindings remain unqualified. | Native retest and remaining table schema/accessibility/history qualification  |
-| Q-05 | Cross-document cut lifecycle, undo owner and external clipboard           | Preserve task identity and accessibility until move succeeds; clipboard expiry/failure must not lose it. Choose the move context/inverse policy and supported cross-Space/device behaviour; copy creates new IDs.                                                      | Task move transaction/clipboard protocol and cross-document undo              |
-| Q-06 | Undo of recurrence completion after next occurrence changed               | One idempotent completion/generation operation; never delete independent edits to the next task during undo. Define refusal/narrowing and redo identities explicitly.                                                                                                  | Completion inverse/API and history semantics                                  |
-| Q-07 | Interactive undo across a remote winning snapshot                         | Protect pending input/history first; propose a visible history boundary if safe rebase cannot preserve local undo. Retained overwritten versions remain accessible; never silently undo remote state as local typing.                                                  | Provider-to-view/history integration, not basic local-only typing             |
-| Q-08 | Explicit discard during failed-save close                                 | Default preserves work/cancels close until protected. Existing implementation offers explicit close-and-lose; target P-07 does not yet define that exception. Do not inherit it silently.                                                                              | Destructive lifecycle override, not the normal close path                     |
-| Q-09 | Markdown-looking input shortcuts and source/rich modes                    | Declare triggers, Escape/literal entry and reversible grouping per profile. No automatic requirement for source mode or PM input rules.                                                                                                                                | Shortcut UX; does not decide native storage format                            |
+| Original question | Current authority or remaining scope |
+| --- | --- |
+| Q-01, text and list editing | [Stage 3 UX](rebuild/stage3-ux.md) defines the approved title, body, list and block behavior. |
+| Q-02, task title editing | [Inline tasks](rebuild/inline-task-placement.md) records Enter, empty-title conversion and Backspace. Task-page body preservation remains required. |
+| Q-03, indentation | [Text controls](rebuild/text-controls-66.md) defines shared body indentation. The earlier plain-paragraph focus-navigation proposal is superseded. |
+| Q-04, table interaction | [Table contract](table-interaction-contract.md) owns navigation and library cell-selection/clearing. Merged cells, resizing and additional menus remain outside this implementation. |
+| Q-05, cross-document cut | Clipboard lifetime, move context/inverse ownership and cross-Space/device behavior still need a scoped design. Preserve identity until a move succeeds. |
+| Q-06, recurrence undo | Define the inverse when a generated occurrence has independent edits. Never delete those edits to undo completion. |
+| Q-07, remote winning snapshots | Local peer editing/history has implemented checks. Provider snapshot replacement still needs its own preservation and rebase qualification. |
+| Q-08, failed-save close | The current [lifecycle guard](rebuild/view-lifecycle-review.md) waits for save or protection and refuses unsafe close. No inherited close-and-lose exception is approved. |
+| Q-09, input shortcuts | Any additional Markdown-looking triggers, literal escape and reversible grouping need an agreed UI slice. The selected app is a structured editor. |
 
-A follow-up product review can settle these one at a time with concrete examples.
-Exploratory prototypes may compare unresolved profiles before approval, provided
-results are labelled exploratory and not product acceptance. Do not ask the user
-to select an engine or abstract model before showing its relevant experience.
-Record date/decision/rationale here or in a linked superseding record; update affected
-catalogue cases and their authority before declaring R02 policy approved. Unaffected
-schema/API drafting may proceed conditionally. Do not ask the same broad question
-again merely because another chat starts.
+## Execution and evidence
 
-## Execution, evidence and acceptance
+Use Core semantic and inverse tests, actual editor/DOM integration and relevant
+macOS observations for input, focus, IME, menus, clipboard and media controls.
+Source-only tests cannot establish native presentation. Record pass, fail,
+blocked or not applicable with a reason at the exact tested scope.
 
-Run core semantic/inverse tests for shared intent, browser integration for model/DOM
-mapping, then actual macOS/WKWebView for input, focus, IME, native menus, clipboard,
-accessibility and media controls. Source-only transaction tests and Linux WebKit
-are preliminary. No runtime or native acceptance is implied by this R02 delivery;
-R01's existing baseline assertions are separate evidence of older implementation.
-
-Use pass/fail/blocked/not-applicable with a reason and count actual expanded cases.
-A case whose policy/profile is undecided is blocked for product acceptance, not a
-candidate failure. A required feature unsupported by a candidate is a capability
-gap, not an approved not-applicable result. Publish all configuration patches,
-remaining regressions and candidate limitations; avoid overall engine rankings
-from non-equivalent compositions or counting only easy paragraph cases.
-
-R02 advances to approved specification only after relevant policy decisions and
-explicit variant instances are frozen. R07 records execution later; R08 selects
-technology from that evidence. R03 must specify canonical identity, mapping and
-command/inverse contracts that make these behaviours possible, without silently
-binding the product to Markdown mechanics or PM internals.
-
-## R06 qualification preparation
-
-R06 qualification plan (historical reference retired to Git history) defines native evidence and
-stop conditions without duplicating these seed oracles. Its instance catalogue (historical reference retired to Git history)
-expands timing and native/race probes; all are not-run. Q-01–Q-09 remain open for
-binding acceptance. The user allows full implementation replacement.
+The initial catalogue is not a pass report. Preserve its reliability cases when
+adding capabilities, and resolve any remaining proposed behavior with the user
+before treating it as product acceptance. Host selection is complete and is not
+an outstanding research prerequisite.

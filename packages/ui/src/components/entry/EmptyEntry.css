@@ -1,0 +1,19 @@
+/* Muted, like an entry's own secondary text: an empty list is a hint, not a row to read. */
+.empty-entry {
+  --entry-foreground: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+
+/* An empty-state sentence is prose, not a title: it wraps onto as many lines as it needs instead
+   of ellipsizing, and the row grows with it (at least one line of text). */
+.empty-entry {
+  height: auto;
+  min-height: 1lh;
+}
+.empty-entry .entry__content {
+  height: auto;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}

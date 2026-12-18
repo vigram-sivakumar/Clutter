@@ -1,0 +1,110 @@
+.sidebar {
+  --sidebar-padding-inline: var(--space-12);
+  --sidebar-entry-icon-foreground: var(--foreground-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  height: 100%;
+  min-width: 0;
+  padding-block: var(--space-16) var(--sidebar-padding-inline);
+  background: var(--surface-secondary);
+}
+
+.sidebar__controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--foreground-tertiary);
+  padding-inline-end: var(--sidebar-padding-inline);
+}
+
+.sidebar--tabs {
+  padding-inline: var(--sidebar-padding-inline);
+}
+
+.sidebar--content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+}
+
+.sidebar__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-6);
+  color: var(--foreground-tertiary);
+  padding-inline: var(--sidebar-padding-inline);
+  width: 100%;
+}
+
+.sidebar__footer-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+.sidebar__controls > .button {
+  position: relative;
+  z-index: 3;
+}
+
+.sidebar .count-badge--on-sidebar-hover {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.sidebar:hover .count-badge--on-sidebar-hover,
+.sidebar:has(:focus-visible) .count-badge--on-sidebar-hover {
+  opacity: 1;
+}
+.sidebar__space {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.sidebar__space > .entry__content {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.sidebar__space-title {
+  display: block;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--fw-medium);
+}
+
+.sidebar__space .app-icon {
+  color: var(--foreground-primary);
+}
+
+.sidebar__note-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar__space-initial {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(
+    in srgb,
+    var(--surface-tertiary),
+    rgb(var(--state-base)) 4%
+  );
+  color: var(--foreground-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  font-weight: var(--fw-bold);
+}

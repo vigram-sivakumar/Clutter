@@ -8,7 +8,9 @@ import { windowArguments } from './host/window-records.mjs';
 const source = dirname(fileURLToPath(import.meta.url)),
   root = resolve(source, '../..'),
   args = process.argv.slice(2);
-windowArguments(args);
+const packaged = args.includes('--packaged');
+const runnerArgs = args.filter((arg) => arg !== '--packaged');
+windowArguments(runnerArgs);
 if (args.includes('--check')) {
   console.log(
     JSON.stringify(
@@ -58,15 +60,21 @@ if (args.includes('--check')) {
         base,
         runtime.binary,
         runtime.license,
-        ...args,
+        ...runnerArgs,
+        ...(!packaged && !args.includes('--reopen') ? ['--dev'] : []),
       ],
-      { cwd: root, stdio: 'inherit' }
+      { cwd: root, stdio: 'inherit', detached: true }
     );
+    const interrupt = () => child.kill('SIGINT');
+    process.on('SIGINT', interrupt);
+    process.on('SIGTERM', interrupt);
     child.on('error', () => {
       console.error('Pinned build runner could not start.');
       process.exitCode = 1;
     });
     child.on('exit', (code) => {
+      process.off('SIGINT', interrupt);
+      process.off('SIGTERM', interrupt);
       process.exitCode = code ?? 1;
     });
   } catch (e) {

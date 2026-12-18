@@ -1,0 +1,17 @@
+.section-header[data-section='overdue'] .section-header__title {
+  color: var(--foreground-danger);
+  font-weight: var(--fw-medium);
+}
+
+.task__due-date {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  min-width: 40px;
+  text-align: right;
+}
+
+.task-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,32 @@
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--height-md);
+  padding-left: var(--space-6);
+}
+.calendar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.calendar-month,
+.calendar-year {
+  color: var(--foreground-secondary);
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+  font-weight: var(--fw-medium);
+}
+
+.calendar-year {
+  opacity: var(--opacity-low);
+}
+.calendar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0);
+}
+.week-navigation {
+  width: var(--height-xs);
+}

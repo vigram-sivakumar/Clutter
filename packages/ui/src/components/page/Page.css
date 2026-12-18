@@ -1,0 +1,46 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: var(--ring-outer), var(--shadow-doc);
+}
+
+.page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--ring-inner);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.page__document {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-primary);
+}
+
+.page__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  container: clutter-page / inline-size;
+}
+
+.page__content[data-scroll-viewport] {
+  overflow-x: hidden;
+  overflow-y: auto;
+}

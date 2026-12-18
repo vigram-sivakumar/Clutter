@@ -2,7 +2,8 @@
 
 17 November2026. Implements agreed F01–F07 after actual Mac client acceptance68 PASS.
 One capability; Ctrl+A/marquee/tasks/images/tables and deferred AI app integration
-are not bundled into formatting. Native visual check remains pending.
+were outside build 69. The subsequent [toolbar correction and native acceptance](toolbar-focus-70.md)
+complete the scoped formatting check.
 
 | Action | Stored scope |
 | --- | --- |
@@ -48,14 +49,13 @@ still require their own platform tests. Ignore rules target only reported genera
 paths and local secrets/state; no user Mac file was deleted or inspected for secrets.
 Active-app/current-note AI integration is recorded as deferred in rebuild/README.md.
 
-## Scoped Mac acceptance
+## Original acceptance checklist
 
-Apply69 over68, build `npm run desktop -- --new`. No npm install. Use the new synthetic
-Space, since prior app bundles are immutable and do not load changed source.
+This checklist records the tested interaction scope.
 
 1. Type **Alpha beta gamma** in a body paragraph. Select **Alpha**. Toolbar appears
    directly above the selection. Click Bold: only Alpha becomes bold, selection
-   remains on Alpha and the caret/range does not jump. This is the FIRST check.
+   remains on Alpha and the caret/range does not jump.
 2. Same range: Italic/Underline/Strikethrough, text colour and highlight. Block background
    affects the whole paragraph. Default clears only the chosen colour/background.
 3. Link opens toolbar URL field; valid URL applies to same range, invalid javascript
@@ -64,8 +64,7 @@ Space, since prior app bundles are immutable and do not load changed source.
    behavior. Later select a range across paragraph/heading/list to check containing
    block background and range scope; no old list/selection/host research replay.
 
-Record scoped result one step at a time. Then next already-agreed capability is3C
-body block selection/Ctrl+A; do not add an independent temporary select-all path.
+The final control and persistence observations are recorded in [build 70](toolbar-focus-70.md).
 
 ## Verification69
 
@@ -75,7 +74,7 @@ with unchanged selection, Undo/Redo/save, body-only shortcuts, mixed block backg
 conversion/outdent retention, semantic atoms, invalid JSON and raw-Y formats, actual
 CLI/MCP write/read/peer history and production React/PM toolbar controls/link field,
 selection/focus/save/context reopen. Linux geometry assertions do not establish native
-pixels; Mac toolbar placement/pointer check remains the next scoped user action.
+pixels. Native observations are recorded below and in build 70.
 
 Review found one stored-format vocabulary, one transaction executor, one React toolbar
 adapter and the existing context/Core/SQLite paths. Targeted ignore verification covers

@@ -97,7 +97,7 @@ async function protectionEvidence(plan) {
     'RECOVERY_NOTE_MUST_BE_IN_ONE_HIDDEN_TAB');
   const { state, navigation, tab, pane, windowId } = matches[0];
   // Reuse the UI's scope implementation without opening a context or a view.
-  const { EditorWorkspace } = await import('../packages/ui/src/workspace.mjs');
+  const { EditorWorkspace } = await import('../packages/ui/src/editor-workspace.mjs');
   const workspace = new EditorWorkspace({ client: null, spaceId: plan.spaceId,
     pageId: note.pageId, windowId });
   const { contextId } = await workspace.scope(navigation.viewKey(tab, pane));

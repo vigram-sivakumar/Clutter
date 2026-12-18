@@ -28,11 +28,13 @@ export function bootstrap(config, { caretTrace = false } = {}) {
     bootNonce: config.bootNonce,
     initialPageId: config.initialPageId ?? null,
     allowDuplicateNoteInTab: config.allowDuplicateNoteInTab ?? false,
+    development: config.development === true,
+    titlebarOverlay: config.titlebarOverlay === true,
   };
   return `(() => {
  const config=globalThis.__clutterNativeWindowConfig??${JSON.stringify(publicConfig)};
  if(location.origin!==${JSON.stringify(url.origin)}||location.pathname!=='/')return;
- Object.defineProperty(globalThis,'__clutterHost',{value:Object.freeze({url:config.url,token:config.token,spaceId:config.spaceId,windowId:config.windowId,initialPageId:config.initialPageId??null,allowDuplicateNoteInTab:config.allowDuplicateNoteInTab??false})});
+ Object.defineProperty(globalThis,'__clutterHost',{value:Object.freeze({url:config.url,token:config.token,spaceId:config.spaceId,windowId:config.windowId,initialPageId:config.initialPageId??null,allowDuplicateNoteInTab:config.allowDuplicateNoteInTab??false,titlebarOverlay:config.titlebarOverlay===true})});
  const emit=m=>{location.href='clutter-structured53://event/?m='+encodeURIComponent(JSON.stringify({...m,windowId:config.windowId,bootNonce:config.bootNonce}));};
  const pending=new Map();
  Object.defineProperty(globalThis,'__clutterHostReply',{value:m=>{const p=pending.get(m?.requestId);if(!p)return;clearTimeout(p.timer);pending.delete(m.requestId);m.ok?p.resolve(m.value):p.reject(Error('NATIVE_WINDOW_UNAVAILABLE'));}});
@@ -43,9 +45,10 @@ export function bootstrap(config, { caretTrace = false } = {}) {
    const timer=setTimeout(()=>{pending.delete(request.requestId);reject(Error('WINDOW_OUTCOME_UNKNOWN'));},30000);
    pending.set(request.requestId,{promise,resolve,reject,timer});emit({event:'open-window',pageId:request.pageId,requestId:request.requestId});return promise;
  }});
- Object.defineProperty(globalThis,'__clutterHostEvent',{value:m=>{if(['ready','error'].includes(m?.event))emit({event:m.event});}});
+ Object.defineProperty(globalThis,'__clutterHostEvent',{value:m=>{if(['loading','ready','error'].includes(m?.event))emit({event:m.event});}});
  Object.defineProperty(globalThis,'__clutterClose',{value:async guardNonce=>{let safe=false;try{safe=(await globalThis.clutterWindow?.prepareClose())?.safe===true;}catch{}emit({event:'close',guardNonce,safe});}});
  Object.defineProperty(globalThis,'__clutterResume',{value:()=>globalThis.clutterWindow?.resume()});
+ ${config.development === true ? "Object.defineProperty(globalThis,'__clutterDevQuit',{value:()=>emit({event:'dev-quit'})});" : ''}
  ${caretTrace ? caretTraceSource() : ''}
  })();`;
 }

@@ -1,4 +1,8 @@
 import { screenshotPng } from './fixtures/image-data.mjs';
+import { SpaceService } from '@clutter/core';
+import { qualifiedEngine } from '@clutter/editor/backend';
+import { SqliteStore } from '@clutter/desktop-runtime/sqlite';
+import { build } from 'esbuild';
 import { MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
 import { pageContent } from '../../editor/src/schema.mjs';
 import test, { before, after } from 'node:test';
@@ -15,7 +19,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
@@ -31,13 +35,32 @@ import {
 import { verifyArchive, lock } from '../../../apps/desktop/tools/runtime.mjs';
 import { bootstrap } from '../../../apps/desktop/host/bootstrap.mjs';
 import { setLoopbackPolicy } from '../../../apps/desktop/tools/plist.mjs';
+import { WindowStateStore } from '../src/host/view-state.mjs';
+import { ensureOwner } from '../src/host/launcher.mjs';
+import { watchFrontend } from '../../../apps/desktop/tools/development.mjs';
 const base = mkdtempSync(join(tmpdir(), 'clutter-desktop48-test-')),
   resources = join(base, 'Resources'),
   sessions = [];
-let graph;
+let graph, appWithTestControls;
 before(async () => {
   graph = await pack(resources, process.execPath);
   manifest(resources);
+  const { outputFiles } = await build({
+    absWorkingDir: fileURLToPath(new URL('../../../', import.meta.url)),
+    entryPoints: ['apps/desktop/web/main.mjs'],
+    alias: {
+      '@clutter/ui/app': fileURLToPath(
+        new URL('./fixtures/development-controls.jsx', import.meta.url)
+      ),
+    },
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: 'safari17',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    write: false,
+  });
+  appWithTestControls = outputFiles[0].text;
 });
 after(async () => {
   for (const dir of sessions) {
@@ -94,12 +117,67 @@ const command = (m, extra = {}) => ({
 test('selected app bundles one shared UI/Core graph without experiment or legacy product imports', () => {
   for (const input of [...graph.browserInputs, ...graph.nodeInputs])
     assert.doesNotMatch(input, /docs\/foundation|apps\/app\//);
-  assert(graph.browserInputs.some((n) => n.includes('ui/src/workspace.mjs')));
+  assert(
+    graph.browserInputs.some((n) => n.includes('ui/src/editor-workspace.mjs'))
+  );
+  assert.ok(
+    !graph.browserInputs.some((input) => input.endsWith('development-controls.jsx'))
+  );
   assert(graph.nodeInputs.some((n) => n.includes('core/src/core.ts')));
   assert.equal(
     graph.browserInputs.filter((n) => /yjs\/dist\/yjs\.mjs$/.test(n)).length,
     1
   );
+});
+test('development owner serves the watched frontend through its existing origin and keeps peer writes shared', async () => {
+  const dir = await session();
+  const watcher = await watchFrontend(join(base, 'live-frontend'));
+  let stream;
+  try {
+    const endpoint = await ensureOwner(resources, dir, { developmentUrl: watcher.url });
+    const m = readSession(dir, resources);
+    const script = await (await fetch(endpoint.url + '/app.js')).text();
+    assert.match(script, /__dev\/events/);
+    const styles = await (await fetch(endpoint.url + '/style.css')).text();
+    assert.match(styles, /data-theme=dark/);
+    watcher.requestQuit(1);
+    assert.deepEqual(await (await fetch(endpoint.url + '/__dev/command')).json(), {
+      quit: 1,
+    });
+    const denied = await fetch(endpoint.url + '/__dev/command', {
+      headers: { origin: 'https://example.invalid' },
+    });
+    assert.equal(denied.status, 403);
+    stream = new AbortController();
+    const events = await fetch(endpoint.url + '/__dev/events', { signal: stream.signal });
+    assert.match(events.headers.get('content-type'), /text\/event-stream/);
+    stream.abort();
+    const created = await run(dir, [], JSON.stringify({
+      apiVersion: 1, method: 'page.create', spaceId: m.spaceId,
+      pageId: 'development-note', operationId: 'create-development-note',
+      kind: 'note', content: pageContent('Development', 'One Core'), properties: {},
+    }));
+    // Use the same real transport as the packaged UI for command admission.
+    const response = await fetch(endpoint.url + '/api', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + m.tokens.ui, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        apiVersion: 1, method: 'page.create', spaceId: m.spaceId,
+        pageId: 'ui-development-note', operationId: 'create-ui-development-note',
+        kind: 'note', content: pageContent('Development', 'One Core'), properties: {},
+      }),
+    });
+    assert.equal((await response.json()).ok, true);
+    const read = await run(dir, [], JSON.stringify({
+      apiVersion: 1, method: 'page.read', spaceId: m.spaceId, pageId: 'ui-development-note',
+    }));
+    assert.equal(read.code, 0, read.err);
+    assert.match(read.out, /One Core/);
+    assert.equal(created.code, 0, created.err);
+  } finally {
+    stream?.abort();
+    try { await control(dir, 'stop'); } finally { await watcher.dispose(); }
+  }
 });
 test('parallel app-closed launchers attach to one reserved owner; CLI, MCP and UI read the same accepted page', async () => {
   const dir = await session(),
@@ -281,20 +359,12 @@ test('local transport denies foreign origins, bad tokens, admin mutations and ov
   });
   assert.equal(huge.status, 400);
 });
-async function browserWindow(
-  dir,
-  windowId = 'window54',
-  {
-    allowDuplicateNoteInTab = false,
-    initialPageId = null,
-    onOpenWindow = null,
-  } = {}
+function renderBundledBrowser(
+  config,
+  { onOpenWindow, request = fetch, systemTheme, withControls = false, fontsReady } = {}
 ) {
-  const m = readSession(dir, resources),
-    start = await run(dir);
-  assert.equal(start.code, 0, start.err);
-  const url = `http://127.0.0.1:${m.port}`,
-    errors = [],
+  const { url } = config;
+  const errors = [],
     events = [],
     console = new VirtualConsole();
   console.on('jsdomError', (e) => errors.push(e.message));
@@ -308,12 +378,25 @@ async function browserWindow(
     }
   );
   Object.defineProperty(dom.window, 'crypto', { value: globalThis.crypto });
+  if (fontsReady) Object.defineProperty(dom.window.document, 'fonts', {
+    value: { ready: fontsReady },
+  });
   Object.assign(dom.window, {
     structuredClone,
     AbortSignal,
     TextEncoder,
     TextDecoder,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
   });
+  if (systemTheme) {
+    dom.window.matchMedia = (query) => {
+      assert.equal(query, '(prefers-color-scheme: dark)');
+      return systemTheme;
+    };
+  }
   dom.window.Range.prototype.getClientRects = () => [];
   dom.window.Range.prototype.getBoundingClientRect = () => ({
     left: 0,
@@ -326,7 +409,7 @@ async function browserWindow(
   // Browser Response.json produces objects in the browser realm. Node fetch's
   // objects would fail the Core JSON plain-object guard across jsdom realms.
   dom.window.fetch = async (address, options = {}) => {
-    const response = await fetch(address, {
+    const response = await request(address, {
       ...options,
       headers: { ...options.headers, origin: url },
     });
@@ -336,17 +419,14 @@ async function browserWindow(
       json: async () => dom.window.JSON.parse(await response.text()),
     };
   };
-  dom.window.__clutterHost = {
-    url,
-    spaceId: m.spaceId,
-    token: m.tokens.ui,
-    windowId,
-    allowDuplicateNoteInTab,
-    initialPageId,
-  };
+  dom.window.__clutterHost = config;
   if (onOpenWindow) dom.window.__clutterOpenWindow = onOpenWindow;
   dom.window.__clutterHostEvent = (e) => events.push(e);
-  dom.window.eval(readFileSync(join(resources, 'web/app.js'), 'utf8'));
+  dom.window.eval(
+    withControls
+      ? appWithTestControls
+      : readFileSync(join(resources, 'web/app.js'), 'utf8')
+  );
   const doc = dom.window.document;
   const wait = async (check) => {
     for (let n = 0; n < 250; n++) {
@@ -362,11 +442,1190 @@ async function browserWindow(
     [...doc.querySelectorAll('button')].find(
       (b) => b.textContent === text && !b.closest('[hidden]')
     );
+  const active = () =>
+    doc.querySelector('[data-pane][data-active=true] .ProseMirror');
+  const type = async (text, element = active()) => {
+    element.focus();
+    element.querySelector('p').textContent = text;
+    const selection = dom.window.getSelection();
+    selection.selectAllChildren(element.querySelector('p'));
+    selection.collapseToEnd();
+    await new Promise((ok) => setTimeout(ok, 30));
+  };
+  const saved = async () => {
+    button('Save').click();
+    await wait(() => doc.querySelector('[role=status]').textContent === 'Saved');
+  };
+  return { dom, doc, wait, button, active, type, saved, events, errors };
+}
+
+test('bundled startup reveals the static sidebar and restored editor together in the system theme', async (t) => {
+  const store = SqliteStore.createDisposable();
+  t.after(() => {
+    store.close();
+    rmSync(store.directory, { recursive: true, force: true });
+  });
+  const service = new SpaceService(store, qualifiedEngine, {
+    newGrant: () => crypto.randomUUID(),
+  });
+  const layout = new WindowStateStore(store.directory);
+  const config = {
+    url: 'http://127.0.0.1:12345',
+    spaceId: store.spaceId,
+    token: 'test-ui',
+    windowId: 'first-shell-window',
+    titlebarOverlay: true,
+  };
+  const firstLayout = Promise.withResolvers();
+  const principal = {
+    spaceId: store.spaceId, peerId: 'ui', scopes: ['read', 'write'],
+  };
+  // Exercise the emitted UI with real Core, SQLite, and layout storage in process.
+  // The fetch transport is the only stand-in in this test.
+  const request = async (address, options) => {
+    const command = JSON.parse(options.body);
+    if (new URL(address).pathname === '/view-state') {
+      if (command.action === 'read') await firstLayout.promise;
+      return Response.json({ ok: true, value: layout.execute(command) });
+    }
+    assert.equal(new URL(address).pathname, '/api');
+    return Response.json(await service.execute(command, principal));
+  };
+  const appearance = (matches) => Object.assign(new EventTarget(), { matches });
+  let systemTheme = appearance(false);
+  let ui = renderBundledBrowser(config, { request, systemTheme });
+  try {
+    await ui.wait(() => ui.events[0]?.event === 'loading');
+    assert.equal(
+      ui.doc.querySelector('[role=progressbar]').getAttribute('aria-label'),
+      'Opening Clutter…'
+    );
+    assert.equal(ui.doc.querySelector('.sidebar'), null);
+    const dragRegion = ui.doc.querySelector('[data-tauri-drag-region]');
+    assert.ok(dragRegion);
+    assert.equal(dragRegion.childElementCount, 0);
+    assert.equal(ui.doc.documentElement.dataset.theme, 'light');
+    assert.equal(typeof ui.dom.window.clutterWindow.prepareClose, 'function');
+    firstLayout.resolve();
+    await ui.wait(() => ui.events.some((event) => event.event === 'ready'));
+    assert.equal(ui.doc.querySelector('[role=progressbar]'), null);
+    const workspace = ui.doc.querySelector('.workspace');
+    assert.ok(workspace);
+    assert.equal(workspace.parentElement.previousElementSibling, dragRegion);
+    assert.equal(ui.doc.querySelector('[data-tauri-drag-region]'), dragRegion);
+    const sidebar = workspace.querySelector('aside[aria-label=Sidebar]');
+    assert.ok(sidebar);
+    const toggle = workspace.querySelector('button[aria-label="Toggle sidebar"]');
+    assert.equal(toggle.disabled, false);
+    const sidebarSlot = ui.doc.getElementById(toggle.getAttribute('aria-controls'));
+    assert.equal(sidebar.parentElement, sidebarSlot);
+    const resizeHandle = workspace.querySelector('.sidebar-resize-handle');
+    assert.ok(resizeHandle, 'the workspace mounts a sidebar resize handle');
+    assert.equal(sidebarSlot.nextElementSibling, resizeHandle);
+    assert.equal(resizeHandle.nextElementSibling, workspace.querySelector('.page-area'));
+    const emptyPage = workspace.querySelector('.page-area > .page');
+    assert.ok(emptyPage, 'the empty Page frame is mounted in the live workspace');
+    const emptyContent = emptyPage.querySelector('.page__content');
+    const topBar = emptyPage.querySelector('.page-topbar');
+    assert.ok(topBar, 'the Page topbar is mounted in a fresh workspace');
+    assert.equal(topBar.nextElementSibling, emptyContent);
+    const historyButtons = [...topBar.querySelectorAll('.page-topbar__leading .page-topbar__history button')];
+    assert.deepEqual(historyButtons.map((button) => button.getAttribute('aria-label')), ['Back', 'Forward']);
+    assert.deepEqual(historyButtons.map((button) => button.querySelector('[data-icon]')?.dataset.icon), [
+      'arrowLeft', 'arrowRight',
+    ]);
+    for (const button of historyButtons) {
+      assert.ok(button.disabled);
+      assert.ok(button.classList.contains('button--medium'));
+      assert.ok(button.classList.contains('button--ghost'));
+    }
+    const breadcrumb = topBar.querySelector('.page-topbar__leading [aria-current="page"]');
+    assert.ok(breadcrumb, 'the sample crumb appears beside the history buttons');
+    assert.equal(breadcrumb.querySelector('.page-breadcrumb__title').textContent, 'Project kickoff');
+    assert.equal(breadcrumb.getAttribute('title'), 'Space / Projects / Project kickoff');
+    assert.ok(breadcrumb.querySelector('[data-icon=caretDown] svg'));
+    assert.equal(breadcrumb.querySelector('.emoji-icon').textContent, '🍊');
+    assert.ok(breadcrumb.matches('button[aria-haspopup=menu]'));
+    assert.equal(breadcrumb.getAttribute('aria-expanded'), 'false');
+    const locationMenu = () => ui.doc.querySelector('[role=menu][aria-label="Page location"]');
+    breadcrumb.querySelector('[data-icon=caretDown] svg').dispatchEvent(
+      new ui.dom.window.MouseEvent('click', { bubbles: true }),
+    );
+    await ui.wait(() => !!locationMenu());
+    assert.equal(breadcrumb.getAttribute('aria-expanded'), 'true');
+    const locations = [...locationMenu().querySelectorAll('[role=menuitem]')];
+    assert.deepEqual(locations.map((item) => item.querySelector('.menu__item-label').textContent), [
+      'Space', 'Projects', 'Project kickoff',
+    ]);
+    assert.ok(locations.every((item) => item.getAttribute('aria-disabled') === 'true'));
+    assert.equal(locationMenu().querySelector('[aria-current=page] [data-icon=tick]').dataset.icon, 'tick');
+    locations[1].click();
+    assert.ok(locationMenu());
+    locationMenu().closest('.overlay').querySelector('.overlay__backdrop').click();
+    await ui.wait(() => !locationMenu());
+    assert.equal(breadcrumb.getAttribute('aria-expanded'), 'false');
+    breadcrumb.focus();
+    breadcrumb.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    breadcrumb.click();
+    await ui.wait(() => !!locationMenu() && ui.doc.activeElement === locationMenu());
+    locationMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !locationMenu() && ui.doc.activeElement === breadcrumb);
+    const pageMore = topBar.querySelector('.page-topbar__trailing button[aria-label="More actions"]');
+    assert.ok(pageMore, 'the Page topbar has a trailing More actions button');
+    assert.equal(pageMore.getAttribute('aria-haspopup'), 'menu');
+    assert.equal(pageMore.getAttribute('aria-expanded'), 'false');
+    assert.ok(pageMore.classList.contains('button--medium'));
+    assert.ok(pageMore.querySelector('[data-icon=moreVertical] svg'));
+    const headerPreview = emptyContent.firstElementChild;
+    assert.ok(headerPreview?.matches('header.page-header'));
+    assert.equal(headerPreview.nextElementSibling, null);
+    assert.ok(emptyContent.hasAttribute('data-scroll-viewport'));
+    assert.equal(headerPreview.querySelector('h1').textContent, 'Project kickoff');
+    assert.equal(headerPreview.querySelector('[aria-hidden=true] .emoji-icon').textContent, '🍊');
+    const headerMore = headerPreview.querySelector('button[aria-label="Title section actions"]');
+    assert.ok(headerMore, 'the title section has its own More actions button');
+    assert.ok(headerMore.previousElementSibling.matches('button.page-header__identity'));
+    assert.ok(headerMore.matches('.button--large.button--outline-fill'));
+    const headerMenuIcon = headerMore.querySelector('[data-icon=moreHorizontal] svg');
+    assert.equal(headerMenuIcon.getAttribute('width'), '16');
+    assert.equal(headerMenuIcon.getAttribute('height'), '16');
+    assert.equal(headerMore.getAttribute('aria-expanded'), 'false');
+    const headerMenu = () => ui.doc.querySelector('[role=menu][aria-label="Title section actions"]');
+    headerMore.focus();
+    headerMore.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    headerMore.click();
+    await ui.wait(() => !!headerMenu() && ui.doc.activeElement === headerMenu());
+    assert.equal(headerMore.getAttribute('aria-expanded'), 'true');
+    assert.equal(pageMore.getAttribute('aria-expanded'), 'false');
+    const headerChoices = [...headerMenu().querySelectorAll('[role=menuitem]')];
+    assert.deepEqual(headerChoices.map((item) => item.querySelector('.menu__item-label').textContent), [
+      'Cover image', 'Description', 'Properties',
+    ]);
+    assert.deepEqual(headerChoices.map((item) => item.querySelector('[data-icon]').dataset.icon), [
+      'image', 'description', 'info',
+    ]);
+    assert.ok(headerChoices.every((item) => item.getAttribute('aria-disabled') === 'true'));
+    headerChoices[0].click();
+    assert.ok(headerMenu());
+    headerMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !headerMenu() && ui.doc.activeElement === headerMore);
+    const picker = () => ui.doc.querySelector('[role=dialog][aria-label="Choose icon"]');
+    const iconButton = () => headerPreview.querySelector('button[aria-label="Change icon"]');
+    iconButton().click();
+    await ui.wait(() => !!picker());
+    assert.deepEqual([...picker().querySelectorAll('[role=tab]')].map((tab) => tab.textContent), ['Emoji', 'Image']);
+    assert.ok(picker().querySelector('[role=tablist].tabs--small'));
+    assert.ok(picker().querySelector('.icon-picker__tabs .button--small[aria-label="Remove icon"]'));
+    const searchEmoji = picker().querySelector('input[aria-label="Search emoji"]');
+    await ui.wait(() => ui.doc.activeElement === searchEmoji);
+    const setInputValue = (input, value) => {
+      Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+    };
+    setInputValue(searchEmoji, 'mango');
+    await ui.wait(() => picker().querySelectorAll('.emoji-tray__item').length === 1);
+    picker().querySelector('button[aria-label="mango"]').click();
+    await ui.wait(() => !picker() && iconButton().textContent === '🥭');
+    assert.equal(breadcrumb.querySelector('.emoji-icon').textContent, '🥭');
+
+    const openImageTab = async () => {
+      await ui.wait(() => !!picker());
+      picker().querySelector('button[role=tab][aria-controls$="-image-panel"]').click();
+      await ui.wait(() => !picker().querySelector('[id$="-image-panel"]').hidden);
+    };
+    iconButton().click();
+    await openImageTab();
+    const originalImage = ui.dom.window.Image;
+    let validationImage;
+    ui.dom.window.Image = function TestImage() {
+      validationImage = new originalImage();
+      return validationImage;
+    };
+    const urlInput = picker().querySelector('input[aria-label="Image URL"]');
+    assert.ok(urlInput.closest('.input--no-icon.input--border'));
+    const imageForm = urlInput.closest('form');
+    const imageDivider = imageForm.querySelector('.icon-picker__footer-divider');
+    assert.ok(imageDivider?.nextElementSibling.matches('.icon-picker__image-footer'));
+    assert.ok(picker().querySelector('.icon-picker__panels > .icon-picker__panel[hidden]'));
+    const submitLink = (value) => {
+      setInputValue(urlInput, value);
+      urlInput.closest('form').dispatchEvent(new ui.dom.window.Event('submit', {
+        bubbles: true, cancelable: true,
+      }));
+    };
+    submitLink('file:///not-an-icon.png');
+    await ui.wait(() => !!picker().querySelector('[role=alert]'));
+    assert.equal(validationImage, undefined);
+    submitLink('https://example.test/preview.png');
+    assert.equal(validationImage.src, 'https://example.test/preview.png');
+    validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+    await ui.wait(() => !picker() && !!iconButton().querySelector('img'));
+    assert.equal(breadcrumb.querySelector('img').src, 'https://example.test/preview.png');
+
+    iconButton().click();
+    await ui.wait(() => !!picker());
+    picker().querySelector('button[aria-label="Remove icon"]').click();
+    await ui.wait(() => !picker() && !iconButton());
+    assert.ok(breadcrumb.querySelector('[data-icon=note]'));
+    headerMore.click();
+    await ui.wait(() => !!headerMenu());
+    [...headerMenu().querySelectorAll('[role=menuitem]')].find(
+      (item) => item.textContent.trim() === 'Change icon'
+    ).click();
+    await openImageTab();
+    assert.equal(headerMenu(), null);
+    const fileInput = picker().querySelector('input[type=file]');
+    const localSrc = 'blob:http://127.0.0.1:12345/test-icon';
+    const revoked = [];
+    ui.dom.window.URL.createObjectURL = () => localSrc;
+    ui.dom.window.URL.revokeObjectURL = (src) => revoked.push(src);
+    Object.defineProperty(fileInput, 'files', {
+      value: [new ui.dom.window.File(['test image'], 'icon.png', { type: 'image/png' })],
+    });
+    fileInput.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+    assert.equal(validationImage.src, localSrc);
+    validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+    ui.dom.window.Image = originalImage;
+    await ui.wait(() => !picker() && iconButton()?.querySelector('img')?.src === localSrc);
+    assert.equal(breadcrumb.querySelector('img').src, localSrc);
+    iconButton().click();
+    await ui.wait(() => !!picker());
+    picker().querySelector('button[aria-label="Remove icon"]').click();
+    await ui.wait(() => !picker() && revoked.includes(localSrc));
+    assert.equal(topBar.getAttribute('data-tauri-drag-region'), 'deep');
+    assert.equal(sidebar.closest('[data-tauri-drag-region]'), null);
+    assert.equal(toggle.nextElementSibling, sidebarSlot);
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    assert.ok(toggle.querySelector('[data-icon=sidebar] svg'));
+    toggle.focus();
+    toggle.click();
+    await ui.wait(() => toggle.getAttribute('aria-pressed') === 'false');
+    assert.equal(workspace.dataset.sidebarCollapsed, 'true');
+    assert.ok(sidebarSlot.hasAttribute('inert'));
+    assert.equal(ui.doc.activeElement, toggle);
+    assert.equal(workspace.querySelector('.page-area > .page'), emptyPage);
+    toggle.click();
+    await ui.wait(() => !sidebarSlot.hasAttribute('inert'));
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(workspace.querySelector('.sidebar'), sidebar);
+    let measuredWidth = 280;
+    sidebarSlot.getBoundingClientRect = () => ({ width: measuredWidth });
+    let capturedPointer;
+    resizeHandle.setPointerCapture = (pointer) => { capturedPointer = pointer; };
+    const point = (type, x, pointerId = 1) => resizeHandle.dispatchEvent(new ui.dom.window.PointerEvent(type, {
+      bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 240, pointerId,
+    }));
+    const sidebarWidth = () => workspace.style.getPropertyValue('--sidebar-preferred-width');
+    point('pointerdown', 288);
+    assert.equal(capturedPointer, 1);
+    point('pointermove', 500, 2);
+    assert.equal(sidebarWidth(), '');
+    point('pointermove', 348);
+    await ui.wait(() => sidebarWidth() === '340px');
+    assert.ok(resizeHandle.hasAttribute('data-resizing'));
+    point('pointermove', 688);
+    await ui.wait(() => sidebarWidth() === '500px');
+    point('lostpointercapture', 688);
+    await ui.wait(() => !resizeHandle.hasAttribute('data-resizing'));
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    measuredWidth = 500;
+    point('pointerdown', 508);
+    point('pointermove', 50);
+    await ui.wait(() => sidebarWidth() === '280px');
+    point('pointercancel', 50);
+    await ui.wait(() => !resizeHandle.hasAttribute('data-resizing'));
+
+    Object.defineProperty(ui.dom.window, 'innerWidth', { value: 600, configurable: true });
+    measuredWidth = 280;
+    point('pointerdown', 288);
+    point('pointermove', 450);
+    await ui.wait(() => sidebarWidth() === '300px');
+    point('pointerup', 450);
+    await ui.wait(() => !resizeHandle.hasAttribute('data-resizing'));
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    const slide = Promise.withResolvers();
+    sidebarSlot.getAnimations = () => [{ transitionProperty: 'flex-basis', finished: slide.promise }];
+    point('pointerdown', 308);
+    point('pointerup', 309);
+    await ui.wait(() => toggle.getAttribute('aria-pressed') === 'false');
+    assert.ok(workspace.hasAttribute('data-sidebar-sliding'));
+    slide.resolve();
+    await ui.wait(() => !workspace.hasAttribute('data-sidebar-sliding'));
+    sidebarSlot.getAnimations = () => [];
+    point('pointerdown', 4);
+    point('pointermove', 30);
+    point('pointerup', 30);
+    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    point('pointerdown', 4);
+    point('pointerup', 4);
+    await ui.wait(() => toggle.getAttribute('aria-pressed') === 'true');
+    assert.equal(sidebarWidth(), '300px');
+    assert.equal(workspace.querySelector('.page-area > .page'), emptyPage);
+    const create = sidebar.querySelector('button[aria-label=Create]');
+    assert.equal(create.disabled, false);
+    assert.equal(create.getAttribute('aria-haspopup'), 'menu');
+    assert.equal(create.getAttribute('aria-expanded'), 'false');
+    assert.ok(create.classList.contains('button--medium'));
+    assert.deepEqual([...create.querySelectorAll('[data-icon]')].map((icon) => icon.dataset.icon), [
+      'notePencil',
+    ]);
+    const createMenu = () => ui.doc.querySelector('[role=menu][aria-label="Create new"]');
+    const createLabels = [
+      'Note', 'Today’s daily note', 'Task', 'Folder', 'Tag', 'Template', 'Upload',
+    ];
+    const creationChoices = () => [...createMenu().querySelectorAll('[role=menuitem]')];
+    create.focus();
+    create.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    create.click();
+    await ui.wait(() => !!createMenu() && ui.doc.activeElement === createMenu());
+    assert.equal(create.getAttribute('aria-expanded'), 'true');
+    assert.ok(create.classList.contains('button--active'));
+    assert.ok(createMenu().classList.contains('menu--medium'));
+    assert.equal(createMenu().querySelector('.menu__group-title').textContent, 'Create new');
+    assert.deepEqual(creationChoices().map((item) => item.querySelector('.menu__item-label').textContent), createLabels);
+    assert.deepEqual(creationChoices().map((item) => item.querySelector('[data-icon]').dataset.icon), [
+      'note', 'calendarToday', 'circleTick', 'folder', 'tag', 'template', 'upload',
+    ]);
+    assert.ok(creationChoices().every((item) => item.getAttribute('aria-disabled') === 'true'));
+    assert.equal(createMenu().querySelectorAll('[role=separator]').length, 1);
+    assert.equal(createMenu().querySelector('[role=separator]').nextElementSibling.querySelector('.menu__item-label').textContent, 'Template');
+    creationChoices()[0].click();
+    assert.ok(createMenu(), 'unavailable creation choices cannot launch a flow');
+    assert.equal(sidebar.querySelector('[role=tab][aria-selected=true]').getAttribute('aria-label'), 'Notes');
+    createMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !createMenu() && ui.doc.activeElement === create);
+    assert.equal(create.getAttribute('aria-expanded'), 'false');
+    assert.equal(create.classList.contains('button--active'), false);
+    create.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    create.click();
+    await ui.wait(() => !!createMenu() && ui.doc.activeElement === createMenu());
+    createMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'ArrowDown', bubbles: true, cancelable: true,
+    }));
+    assert.equal(createMenu().getAttribute('aria-activedescendant'), null);
+    createMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Tab', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !createMenu() && ui.doc.activeElement.getAttribute('aria-label') === 'Notes');
+    create.dispatchEvent(new ui.dom.window.PointerEvent('pointerdown', { bubbles: true }));
+    create.click();
+    await ui.wait(() => !!createMenu());
+    createMenu().closest('.overlay').querySelector('.overlay__backdrop').click();
+    await ui.wait(() => !createMenu());
+    assert.equal(sidebar.querySelector('button[aria-label=Search]').disabled, true);
+    const tabs = [...sidebar.querySelectorAll('[role=tab]')];
+    assert.deepEqual(tabs.map((tab) => tab.getAttribute('aria-label')), [
+      'Notes', 'Daily Notes', 'Tasks, due today or overdue', 'Tags',
+    ]);
+    const selected = sidebar.querySelector('[role=tab][aria-selected=true]');
+    assert.equal(selected, tabs[0]);
+    const panel = sidebar.querySelector('[role=tabpanel]');
+    assert.equal(panel.id, selected.getAttribute('aria-controls'));
+    assert.equal(panel.getAttribute('aria-labelledby'), selected.id);
+    assert.deepEqual(
+      [...sidebar.querySelectorAll('.sidebar__navigation')].map((row) => row.textContent),
+      ['New', 'Inbox', 'Templates', 'Assets']
+    );
+    assert.ok(sidebar.querySelector('[data-icon=calendarToday] svg'));
+    assert.deepEqual(
+      [...sidebar.querySelectorAll('.section-header__title')].map((header) => header.textContent),
+      ['Favorites', 'Folders']
+    );
+    const footer = sidebar.querySelector('.sidebar__footer');
+    const spaceSelector = footer.querySelector('.sidebar__space');
+    const spaceMenu = () => ui.doc.querySelector('[role=menu][aria-label=Spaces]');
+    assert.equal(spaceSelector.querySelector('.sidebar__space-title').textContent, 'Space');
+    assert.ok(spaceSelector.querySelector('.entry__trailing [data-icon=caretDown] svg'));
+    assert.equal(spaceSelector.getAttribute('aria-expanded'), 'false');
+    assert.equal(spaceMenu(), null);
+    const spaceAnchorTop = ui.dom.window.innerHeight - 50;
+    spaceSelector.getBoundingClientRect = () => ({
+      top: spaceAnchorTop, bottom: spaceAnchorTop + 30,
+      left: 24, right: 110, width: 86, height: 30,
+    });
+    spaceSelector.focus();
+    spaceSelector.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !!spaceMenu() && ui.doc.activeElement === spaceMenu());
+    const spaceSurface = spaceMenu().closest('.overlay__surface');
+    assert.equal(spaceSurface.style.bottom, '56px');
+    assert.equal(spaceSurface.style.left, '24px');
+    assert.equal(spaceSelector.getAttribute('aria-expanded'), 'true');
+    assert.ok(spaceSelector.classList.contains('entry-force-hover'));
+    const spaceRows = [...spaceMenu().querySelectorAll('[role=menuitem], [role=separator]')];
+    const [currentSpace, newSpace, divider, settings] = spaceRows;
+    assert.deepEqual(spaceRows.map((row) => row.querySelector('.menu__item-label')?.textContent), [
+      'Space', 'New space', undefined, 'Settings',
+    ]);
+    assert.equal(divider.getAttribute('role'), 'separator');
+    assert.equal(currentSpace.getAttribute('aria-current'), 'true');
+    assert.ok(currentSpace.querySelector('[data-icon=tick] svg'));
+    assert.equal(currentSpace.querySelector('.entry__leading').innerHTML, spaceSelector.querySelector('.entry__leading').innerHTML);
+    assert.equal(currentSpace.classList.contains('entry-disabled'), false);
+    assert.ok([currentSpace, newSpace, settings].every((row) => row.getAttribute('aria-disabled') === 'true'));
+    newSpace.click();
+    settings.click();
+    assert.ok(spaceMenu());
+    spaceMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !spaceMenu() && ui.doc.activeElement === spaceSelector);
+    assert.equal(spaceSelector.getAttribute('aria-expanded'), 'false');
+    spaceSelector.click();
+    await ui.wait(() => !!spaceMenu());
+    spaceMenu().closest('.overlay').querySelector('.overlay__backdrop').click();
+    await ui.wait(() => !spaceMenu());
+    const footerActions = [...footer.querySelectorAll('button')];
+    assert.deepEqual(footerActions.map((button) => button.getAttribute('aria-label')), ['Help', 'Archive']);
+    const [help, archive] = footerActions;
+    assert.ok(archive.querySelector('[data-icon=archive] svg'));
+    assert.equal(archive.disabled, true);
+    assert.equal(help.disabled, false);
+    assert.equal(help.getAttribute('aria-haspopup'), 'menu');
+    assert.equal(help.getAttribute('aria-expanded'), 'false');
+    assert.ok(help.querySelector('[data-icon=question] svg'));
+    const helpMenu = () => ui.doc.querySelector('[role=menu][aria-label=Help]');
+    assert.equal(helpMenu(), null);
+    help.getBoundingClientRect = () => ({
+      top: spaceAnchorTop, bottom: spaceAnchorTop + 30,
+      left: 180, right: 212, width: 32, height: 30,
+    });
+    help.focus();
+    help.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    help.click();
+    await ui.wait(() => !!helpMenu() && ui.doc.activeElement === helpMenu());
+    assert.equal(help.getAttribute('aria-expanded'), 'true');
+    assert.ok(help.classList.contains('button--active'));
+    assert.ok(helpMenu().classList.contains('menu--medium'));
+    const helpSurface = helpMenu().closest('.overlay__surface');
+    assert.equal(helpSurface.style.bottom, '56px');
+    assert.equal(helpSurface.style.left, '180px');
+    const helpItems = [...helpMenu().querySelectorAll('[role=menuitem]')];
+    assert.deepEqual(helpItems.map((item) => item.querySelector('.menu__item-label').textContent), [
+      'Keyboard shortcuts', 'Markdown guide', 'Contact Us', 'Privacy Policy',
+    ]);
+    assert.deepEqual(helpItems.map((item) => item.querySelector('[data-icon]').dataset.icon), [
+      'keyboard', 'option', 'chat', 'lock',
+    ]);
+    assert.equal(helpMenu().querySelector('[role=separator]'), null);
+    assert.ok(helpItems.every((item) => item.getAttribute('aria-disabled') === 'true'));
+    for (const item of helpItems) item.click();
+    assert.ok(helpMenu());
+    helpMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !helpMenu() && ui.doc.activeElement === help);
+    assert.equal(help.getAttribute('aria-expanded'), 'false');
+    help.click();
+    await ui.wait(() => !!helpMenu());
+    helpMenu().closest('.overlay').querySelector('.overlay__backdrop').click();
+    await ui.wait(() => !helpMenu());
+    assert.deepEqual(
+      [...sidebar.querySelectorAll('.sidebar--tabs button:not(:disabled)')],
+      tabs
+    );
+    const entry = (label) => [...panel.querySelectorAll('.entry-interactive')].find(
+      (row) => row.querySelector('.entry__content')?.textContent === label
+    );
+    const favorites = entry('Favorites');
+    assert.equal(favorites.getAttribute('aria-expanded'), 'true');
+    favorites.click();
+    await ui.wait(() => favorites.getAttribute('aria-expanded') === 'false');
+    assert.equal(favorites.closest('.section').querySelector('.section__content'), null);
+    const project = entry('Projects');
+    const design = entry('Design explorations');
+    const projectCount = project.querySelector('.entry__meta .count-badge');
+    assert.equal(projectCount.textContent, '12');
+    assert.equal(projectCount.getAttribute('aria-label'), '12 items');
+    assert.equal(entry('Ideas').querySelector('.count-badge'), null);
+    const actionLabels = (row) => [...row.querySelectorAll('.entry__actions button')].map((button) => {
+      assert.ok(button.classList.contains('button--xs'));
+      assert.equal(button.disabled, button.getAttribute('aria-haspopup') !== 'menu');
+      return button.getAttribute('aria-label');
+    });
+    assert.deepEqual(actionLabels(entry('Folders')), ['New folder', 'Folders actions']);
+    assert.deepEqual(actionLabels(project), ['New note', 'More actions']);
+    assert.deepEqual(actionLabels(entry('Project kickoff')), ['More actions']);
+    assert.equal(entry('Workspace layout sketches'), undefined);
+    design.focus();
+    const arrow = (target, key) => target.dispatchEvent(new ui.dom.window.KeyboardEvent(
+      'keydown', { key, bubbles: true, cancelable: true }
+    ));
+    const openMenu = () => ui.doc.querySelector('body > .overlay [role=menu]');
+    const menuItem = (label) => [...openMenu().querySelectorAll('[role=menuitem]')]
+      .find((item) => item.querySelector('.menu__item-label').textContent === label);
+    const foldersMenuTrigger = entry('Folders').querySelector('button[aria-label="Folders actions"]');
+    const nativeClick = (target) => target.dispatchEvent(new ui.dom.window.MouseEvent(
+      'click', { bubbles: true, cancelable: true }
+    ));
+    const openRowMenu = async (row) => {
+      nativeClick(row.querySelector('button[aria-label="More actions"]'));
+      await ui.wait(() => !!openMenu());
+    };
+    const closeRowMenu = async () => {
+      ui.doc.querySelector('body > .overlay .overlay__backdrop').click();
+      await ui.wait(() => !openMenu());
+    };
+    const previewActions = () => [...openMenu().querySelectorAll('[role=menuitem]')].map((item) => {
+      assert.equal(item.getAttribute('aria-disabled'), 'true');
+      return item.querySelector('.menu__item-label').textContent;
+    });
+    foldersMenuTrigger.focus();
+    arrow(foldersMenuTrigger, 'Enter');
+    nativeClick(foldersMenuTrigger);
+    await ui.wait(() => ui.doc.activeElement === openMenu());
+    assert.ok(openMenu().closest('.overlay').querySelector('.overlay__backdrop [data-tauri-drag-region]'));
+    assert.equal(openMenu().querySelector('.menu__group-title').textContent, 'Sort by');
+    assert.equal(menuItem('Created').getAttribute('aria-disabled'), 'true');
+    assert.equal(openMenu().getAttribute('aria-activedescendant'), menuItem('Name').id);
+    arrow(openMenu(), 'ArrowDown');
+    await ui.wait(() => openMenu()?.getAttribute('aria-activedescendant') === menuItem('Manual').id);
+    arrow(openMenu(), 'Escape');
+    await ui.wait(() => !openMenu() && ui.doc.activeElement === foldersMenuTrigger);
+
+    nativeClick(foldersMenuTrigger);
+    await ui.wait(() => !!openMenu());
+    const menuDragRegion = openMenu().closest('.overlay')
+      .querySelector('.overlay__backdrop [data-tauri-drag-region]');
+    const mouse = (target, type, coordinates = {}, detail = 1) => {
+      const Event = type === 'pointerdown'
+        ? ui.dom.window.PointerEvent
+        : ui.dom.window.MouseEvent;
+      return target.dispatchEvent(new Event(type, {
+        bubbles: true, cancelable: true, button: 0, detail,
+        screenX: 20, screenY: 20, clientX: 20, clientY: 20,
+        ...coordinates,
+      }));
+    };
+    const press = (target, coordinates, detail) => {
+      assert.equal(mouse(target, 'pointerdown', coordinates, detail), true);
+      assert.equal(mouse(target, 'mousedown', coordinates, detail), true);
+    };
+    const release = (target, coordinates, detail) => {
+      assert.equal(mouse(target, 'mouseup', coordinates, detail), true);
+      assert.equal(mouse(target, 'click', coordinates, detail), true);
+    };
+    // A window drag can finish on the backdrop after the window moves.
+    press(menuDragRegion);
+    assert.ok(openMenu());
+    release(menuDragRegion.closest('.overlay__backdrop'), { screenX: 80, screenY: 40 });
+    assert.ok(openMenu());
+    press(menuDragRegion);
+    release(menuDragRegion);
+    // Allow React's discrete event commit, without waiting out a double-click timer.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(!openMenu(), 'a stationary drag-region click dismisses without delay');
+    assert.equal(ui.doc.querySelector('[data-tauri-drag-region]'), dragRegion);
+    // The next press still reaches the persistent host strip unchanged.
+    press(dragRegion, {}, 2);
+    release(dragRegion, {}, 2);
+    assert.equal(mouse(dragRegion, 'dblclick', {}, 2), true);
+
+    const menuSurface = () => ui.doc.querySelector('body > .overlay .overlay__surface');
+    foldersMenuTrigger.getBoundingClientRect = () => ({
+      top: 720, bottom: 740, left: 40, right: 60, width: 20, height: 20,
+    });
+    nativeClick(foldersMenuTrigger);
+    await ui.wait(() => !!menuSurface());
+    menuSurface().getBoundingClientRect = () => ({ width: 220, height: 100 });
+    ui.dom.window.dispatchEvent(new ui.dom.window.Event('resize'));
+    await ui.wait(() => menuSurface().style.bottom === '54px');
+    assert.equal(menuSurface().style.top, '');
+    menuItem('Name').click();
+    await ui.wait(() => !openMenu());
+    assert.ok(entry('Ideas').compareDocumentPosition(project) & ui.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    nativeClick(foldersMenuTrigger);
+    await ui.wait(() => !!openMenu());
+    menuItem('Manual').click();
+    await ui.wait(() => !openMenu());
+    assert.ok(project.compareDocumentPosition(entry('Ideas')) & ui.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+
+    project.focus();
+    arrow(project, 'Shift');
+    project.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => ui.doc.activeElement === openMenu());
+    assert.ok(ui.doc.querySelector('body > [data-menu-point]'));
+    await ui.wait(() => openMenu()?.getAttribute('aria-activedescendant') === menuItem('Sort by').id);
+    arrow(openMenu(), 'Enter');
+    await ui.wait(() => !!openMenu() && !!menuItem('Name'));
+    assert.equal(openMenu().querySelector('.menu__group-title').textContent, 'Sort by');
+    arrow(openMenu(), 'Escape');
+    await ui.wait(() => !!openMenu() && !!menuItem('Sort by'));
+    arrow(openMenu(), 'Escape');
+    await ui.wait(() => !openMenu() && ui.doc.activeElement === project);
+    assert.equal(ui.doc.querySelector('[data-menu-point]'), null);
+    assert.equal(project.classList.contains('entry-selected'), false);
+
+    const brief = entry('Project brief');
+    const briefMenuTrigger = brief.querySelector('button[aria-label="More actions"]');
+    entry('Project kickoff').click();
+    await ui.wait(() => entry('Project kickoff').classList.contains('entry-selected'));
+    nativeClick(briefMenuTrigger);
+    await ui.wait(() => !!openMenu());
+    menuItem('Add to favorites').click();
+    await ui.wait(() => !openMenu());
+    favorites.click();
+    await ui.wait(() => favorites.getAttribute('aria-expanded') === 'true');
+    assert.ok(favorites.closest('.section').textContent.includes('Project brief'));
+    const menuAppearance = () => [...openMenu().querySelectorAll('[role=menuitem], [role=separator]')]
+      .map((row) => ({
+        role: row.getAttribute('role'),
+        label: row.textContent,
+        disabled: row.getAttribute('aria-disabled'),
+        icon: row.querySelector('[data-icon]')?.dataset.icon,
+      }));
+    await openRowMenu(entry('Project kickoff'));
+    const noteMenuPreview = menuAppearance().map((row) =>
+      row.role === 'menuitem' ? { ...row, disabled: 'true' } : row
+    );
+    await closeRowMenu();
+    pageMore.getBoundingClientRect = () => ({
+      left: 540, right: 568, top: 16, bottom: 44, width: 28, height: 28,
+    });
+    pageMore.focus();
+    arrow(pageMore, 'Enter');
+    nativeClick(pageMore);
+    await ui.wait(() => ui.doc.activeElement === openMenu());
+    assert.equal(openMenu().getAttribute('aria-label'), 'Page actions');
+    assert.ok(pageMore.classList.contains('button--active'));
+    assert.equal(pageMore.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(menuAppearance(), noteMenuPreview);
+    menuSurface().getBoundingClientRect = () => ({ width: 224, height: 300 });
+    ui.dom.window.dispatchEvent(new ui.dom.window.Event('resize'));
+    await ui.wait(() => menuSurface().style.left === '344px');
+    assert.equal(menuSurface().style.top, '50px');
+    menuItem('Remove from favorites').click();
+    assert.ok(openMenu(), 'preview actions do not dispatch or dismiss');
+    arrow(openMenu(), 'Escape');
+    await ui.wait(() => !openMenu() && ui.doc.activeElement === pageMore);
+    assert.equal(pageMore.getAttribute('aria-expanded'), 'false');
+    assert.equal(pageMore.classList.contains('button--active'), false);
+    nativeClick(pageMore.querySelector('[data-icon=moreVertical] svg'));
+    await ui.wait(() => !!openMenu());
+    await closeRowMenu();
+
+    const favoriteBrief = entry('Project brief');
+    assert.notEqual(favoriteBrief, brief);
+    nativeClick(favoriteBrief.querySelector('button[aria-label="More actions"]'));
+    await ui.wait(() => !!openMenu());
+    assert.ok(menuItem('Remove from favorites'));
+    const favoriteMenu = menuAppearance();
+    ui.doc.querySelector('body > .overlay .overlay__backdrop').click();
+    await ui.wait(() => !openMenu());
+    favorites.click();
+    await ui.wait(() => favorites.getAttribute('aria-expanded') === 'false');
+    nativeClick(briefMenuTrigger);
+    await ui.wait(() => !!openMenu());
+    assert.ok(menuItem('Remove from favorites'));
+    assert.deepEqual(menuAppearance(), favoriteMenu);
+    ui.doc.querySelector('body > .overlay .overlay__backdrop').click();
+    await ui.wait(() => !openMenu());
+    brief.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true, clientX: 40, clientY: 80,
+    }));
+    await ui.wait(() => !!openMenu());
+    assert.deepEqual(menuAppearance(), favoriteMenu);
+    ui.doc.querySelector('body > .overlay .overlay__backdrop').click();
+    await ui.wait(() => !openMenu());
+    assert.equal(brief.classList.contains('entry-selected'), false);
+    assert.ok(entry('Project kickoff').classList.contains('entry-selected'));
+
+    arrow(design, 'ArrowRight');
+    await ui.wait(() => !!entry('Workspace layout sketches'));
+    arrow(design, 'ArrowRight');
+    assert.equal(ui.doc.activeElement, entry('Workspace layout sketches'));
+    arrow(ui.doc.activeElement, 'ArrowLeft');
+    assert.equal(ui.doc.activeElement, design);
+    arrow(design, 'ArrowLeft');
+    await ui.wait(() => !entry('Workspace layout sketches'));
+    project.querySelector('button[aria-label="Collapse folder"]').click();
+    await ui.wait(() => !entry('Design explorations'));
+    project.querySelector('button[aria-label="Expand folder"]').click();
+    await ui.wait(() => !!entry('Design explorations'));
+    assert.equal(entry('Project retrospective'), undefined);
+    entry('2 more').click();
+    await ui.wait(() => !!entry('Project retrospective'));
+    assert.equal(projectCount.textContent, '12');
+    entry('Project retrospective').click();
+    await ui.wait(() => entry('Project retrospective').classList.contains('entry-selected'));
+    const [notes, dailyNotes, tasks, tags] = tabs;
+    notes.focus();
+    notes.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'ArrowRight', bubbles: true, cancelable: true,
+    }));
+    assert.equal(ui.doc.activeElement, dailyNotes);
+    assert.equal(notes.getAttribute('aria-selected'), 'true');
+    dailyNotes.click();
+    await ui.wait(() => dailyNotes.getAttribute('aria-selected') === 'true');
+    create.click();
+    await ui.wait(() => !!createMenu());
+    assert.deepEqual(creationChoices().map((item) => item.querySelector('.menu__item-label').textContent), createLabels);
+    assert.equal(dailyNotes.getAttribute('aria-selected'), 'true');
+    create.click();
+    await ui.wait(() => !createMenu());
+    assert.equal(panel.getAttribute('aria-labelledby'), dailyNotes.id);
+    assert.ok(panel.querySelector('.view--navigation .calendar'));
+    const emptyDailyNote = panel.querySelector('[data-daily-date][aria-current=date]');
+    assert.equal(emptyDailyNote.querySelector('.daily-note__title--placeholder')?.textContent, 'Start typing…');
+    assert.ok(emptyDailyNote.querySelector('.date-label'));
+    const earlier = panel.querySelector('button.daily-notes-earlier-disclosure__action');
+    const upcoming = entry('Show upcoming');
+    const currentDate = panel.querySelector('.view--content [data-daily-date]').dataset.dailyDate;
+    assert.deepEqual(actionLabels(panel.querySelector('[data-daily-date]')), ['More actions']);
+    await openRowMenu(panel.querySelector('[data-daily-date]'));
+    assert.deepEqual(previewActions(), [
+      'Change icon', 'Save as template', 'Reveal in Finder', 'Copy path', 'Move to archive',
+    ]);
+    await closeRowMenu();
+    const currentMonth = currentDate.slice(0, 7);
+    const listedDates = () => [...panel.querySelectorAll('.view--content [data-daily-date]')]
+      .map((row) => row.dataset.dailyDate);
+    assert.equal(earlier.textContent.trim(), 'Show earlier');
+    assert.ok(listedDates().every((date) => date.startsWith(currentMonth)));
+    earlier.closest('.entry').querySelector('.daily-notes-earlier-disclosure__divider').click();
+    assert.equal(earlier.getAttribute('aria-expanded'), 'false');
+    earlier.focus();
+    earlier.click();
+    await ui.wait(() => earlier.getAttribute('aria-expanded') === 'true');
+    assert.equal(ui.doc.activeElement, earlier);
+    assert.ok(listedDates()[0].slice(0, 7) < currentMonth);
+    assert.equal(upcoming.getAttribute('aria-expanded'), 'false');
+    upcoming.click();
+    await ui.wait(() => upcoming.getAttribute('aria-expanded') === 'true');
+    assert.ok(listedDates().at(-1).slice(0, 7) > currentMonth);
+    upcoming.click();
+    await ui.wait(() => upcoming.getAttribute('aria-expanded') === 'false');
+    assert.ok(listedDates().every((date) => date.slice(0, 7) <= currentMonth));
+    const calendar = panel.querySelector('[role=grid]');
+    const weekStart = calendar.querySelector('.calendar-cell').dataset.rovingNavigationItem;
+    assert.equal(calendar.querySelectorAll('[role=columnheader]').length, 7);
+    assert.equal(calendar.querySelectorAll('[role=gridcell]').length, 7);
+    assert.ok(calendar.querySelector('button[aria-current=date]'));
+    assert.ok(calendar.querySelector('[aria-current=date] .calendar-cell__dot'));
+    panel.querySelector('[aria-label="Next period"]').click();
+    await ui.wait(() => calendar.querySelector('.calendar-cell').dataset.rovingNavigationItem !== weekStart);
+    assert.equal(calendar.querySelector('[aria-current=date]'), null);
+    const today = listedDates().find((date) =>
+      panel.querySelector(`[data-daily-date="${date}"][aria-current=date]`)
+    );
+    panel.querySelector('[aria-label="Today"]').click();
+    await ui.wait(() => !!calendar.querySelector('[aria-current=date]'));
+    await ui.wait(() => panel.querySelector(`[data-daily-date="${today}"].entry-selected`));
+    const days = [...calendar.querySelectorAll('.calendar-cell')];
+    days[0].focus();
+    days[0].dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'ArrowRight', bubbles: true, cancelable: true,
+    }));
+    assert.equal(ui.doc.activeElement, days[1]);
+    assert.ok(calendar.querySelector('[aria-selected=true] [aria-current=date]'));
+    panel.querySelector('[aria-label="Show month"]').click();
+    await ui.wait(() => calendar.querySelectorAll('[role=gridcell]').length === 42);
+    assert.equal(panel.querySelector('[aria-label="Show week"]').getAttribute('aria-expanded'), 'true');
+    const monthLabel = calendar.getAttribute('aria-label');
+    panel.querySelector('[aria-label="Next period"]').click();
+    await ui.wait(() => calendar.getAttribute('aria-label') !== monthLabel);
+    const upcomingDay = [...calendar.querySelectorAll('.calendar-cell:not(.calendar-cell--outside-month)')]
+      .find((day) => day.querySelector('.calendar-cell__dot'));
+    assert.ok(upcomingDay);
+    upcomingDay.click();
+    await ui.wait(() => upcoming.getAttribute('aria-expanded') === 'true');
+    assert.ok(panel.querySelector(`[data-daily-date="${upcomingDay.dataset.rovingNavigationItem}"].entry-selected`));
+    panel.querySelector('[aria-label="Show week"]').click();
+    await ui.wait(() => calendar.querySelectorAll('[role=gridcell]').length === 7);
+    tasks.click();
+    await ui.wait(() => tasks.getAttribute('aria-selected') === 'true');
+    assert.equal(panel.getAttribute('aria-labelledby'), tasks.id);
+    assert.ok(tasks.querySelector('.tab__indicator'));
+    const taskShortcuts = [...panel.querySelectorAll('.sidebar__navigation')];
+    assert.deepEqual(taskShortcuts.map((row) => row.querySelector('.entry__content').textContent),
+      ['New', 'Inbox', 'Tasks']);
+    const taskCount = taskShortcuts[2].querySelector('.count-badge');
+    assert.equal(taskCount.textContent, '18');
+    assert.deepEqual(
+      [...panel.querySelectorAll('.section-header__title')].map((header) => header.textContent),
+      ['Today', 'Overdue', 'Upcoming', 'Unplanned']
+    );
+    const todayTasks = panel.querySelector('[data-section=today]').closest('.section');
+    const overdueTasks = panel.querySelector('[data-section=overdue]').closest('.section');
+    const taskRows = todayTasks.querySelectorAll('[data-entry-row-navigation]');
+    assert.ok(taskRows[0].querySelector('.task__due-date').textContent);
+    assert.equal(taskRows[1].querySelector('.task__due-date'), null);
+    assert.deepEqual(actionLabels(taskRows[0]), ['More actions']);
+    await openRowMenu(taskRows[0]);
+    assert.deepEqual(previewActions(), ['Edit', 'Show in note', 'Due date', 'Duplicate', 'Delete']);
+    assert.ok(menuItem('Due date').querySelector('.entry__meta').textContent);
+    await closeRowMenu();
+    taskRows[0].focus();
+    arrow(taskRows[0], 'ArrowDown');
+    assert.equal(ui.doc.activeElement, taskRows[1]);
+    const upcomingTasks = entry('Upcoming');
+    upcomingTasks.click();
+    await ui.wait(() => upcomingTasks.getAttribute('aria-expanded') === 'false');
+    assert.equal(upcomingTasks.closest('.section').querySelector('.section__content'), null);
+    upcomingTasks.click();
+    await ui.wait(() => !!entry('2 more'));
+    entry('2 more').click();
+    await ui.wait(() => !!entry('Show less'));
+    assert.equal(upcomingTasks.closest('.section').querySelectorAll('[role=checkbox]').length, 12);
+    for (const checkbox of [...todayTasks.querySelectorAll('[role=checkbox]')]) {
+      checkbox.click();
+      await ui.wait(() => !checkbox.isConnected);
+    }
+    assert.ok(todayTasks.textContent.includes('You’re all clear for today'));
+    assert.ok(tasks.querySelector('.tab__indicator'));
+    for (const checkbox of [...overdueTasks.querySelectorAll('[role=checkbox]')]) {
+      checkbox.click();
+      await ui.wait(() => !checkbox.isConnected);
+    }
+    assert.equal(panel.querySelector('[data-section=overdue]'), null);
+    assert.equal(tasks.getAttribute('aria-label'), 'Tasks');
+    assert.equal(tasks.querySelector('.tab__indicator'), null);
+    assert.equal(taskCount.textContent, '14');
+    notes.click();
+    await ui.wait(() => notes.getAttribute('aria-selected') === 'true');
+    assert.equal(panel.getAttribute('aria-labelledby'), notes.id);
+    assert.ok(entry('Project retrospective').classList.contains('entry-selected'));
+    assert.equal(entry('Favorites').getAttribute('aria-expanded'), 'false');
+    tasks.click();
+    await ui.wait(() => !!entry('Show less'));
+    assert.ok(panel.textContent.includes('You’re all clear for today'));
+    tags.click();
+    await ui.wait(() => tags.getAttribute('aria-selected') === 'true');
+    assert.equal(panel.getAttribute('aria-labelledby'), tags.id);
+    assert.deepEqual([...panel.querySelectorAll('.sidebar__navigation')].map((row) => row.textContent), ['New']);
+    assert.deepEqual([...panel.querySelectorAll('.section-header__title')].map((row) => row.textContent), ['Pinned', 'Others']);
+    const tagRow = (label) => [...panel.querySelectorAll('.tag__title')]
+      .find((title) => title.textContent === label)?.closest('.entry');
+    const designTag = tagRow('design');
+    const designTagCaret = designTag.querySelector('[aria-label="Expand tag"]');
+    assert.ok(designTag.querySelector('.emoji-icon'));
+    assert.equal(designTag.querySelector('.count-badge').textContent, '1');
+    assert.deepEqual(actionLabels(designTag), ['New note', 'More actions']);
+    await openRowMenu(designTag);
+    assert.deepEqual(previewActions(), ['Rename', 'Change icon', 'Unpin', 'Delete']);
+    await closeRowMenu();
+    assert.ok(tagRow('reading').querySelector('[data-icon=tag] svg'));
+    assert.equal(tagRow('roadmap').querySelector('.count-badge'), null);
+    assert.ok(tagRow('roadmap').querySelector('[aria-label="Expand tag"]').disabled);
+    const tidy = panel.querySelector('button[aria-label="Tidy unused tags"]');
+    assert.ok(tidy.disabled);
+    assert.ok(tidy.querySelector('[data-icon=brush] svg'));
+    const follows = (before, after) =>
+      before.compareDocumentPosition(after) & ui.dom.window.Node.DOCUMENT_POSITION_FOLLOWING;
+    assert.ok(follows(tagRow('roadmap'), tidy));
+    assert.ok(follows(tagRow('research'), tidy));
+    assert.ok(follows(tidy, tagRow('someday')));
+    assert.equal(entry('Project kickoff'), undefined);
+    designTagCaret.click();
+    await ui.wait(() => !!entry('Project kickoff'));
+    assert.equal(designTagCaret.getAttribute('aria-expanded'), 'true');
+    assert.equal(panel.querySelectorAll('.tag-context-entry__text').length, 2);
+    const tagContext = panel.querySelector('.tag-context-entry__text').closest('.entry');
+    assert.ok(tagContext.querySelector('[data-icon=squiggleLine] svg'));
+    assert.deepEqual(actionLabels(tagContext), ['More actions']);
+    tagContext.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true, clientX: 40, clientY: 80,
+    }));
+    await ui.wait(() => !!openMenu());
+    assert.deepEqual(previewActions(), ['Show in note']);
+    await closeRowMenu();
+    await openRowMenu(entry('Project kickoff'));
+    assert.deepEqual(menuAppearance(), favoriteMenu);
+    menuItem('Remove from favorites').click();
+    await ui.wait(() => !openMenu());
+    await openRowMenu(entry('Project kickoff'));
+    assert.ok(menuItem('Add to favorites'));
+    menuItem('Add to favorites').click();
+    await ui.wait(() => !openMenu());
+    designTag.focus();
+    arrow(designTag, 'ArrowRight');
+    assert.equal(ui.doc.activeElement, entry('Project kickoff'));
+    arrow(ui.doc.activeElement, 'ArrowDown');
+    assert.equal(ui.doc.activeElement, tagContext);
+    arrow(tagContext, 'ArrowLeft');
+    assert.equal(ui.doc.activeElement, designTag);
+    arrow(designTag, 'ArrowLeft');
+    await ui.wait(() => !entry('Project kickoff'));
+    arrow(designTag, 'ArrowRight');
+    await ui.wait(() => !!entry('Project kickoff'));
+    entry('Project kickoff').click();
+    await ui.wait(() => entry('Project kickoff').classList.contains('entry-selected'));
+    entry('Others').click();
+    await ui.wait(() => !tagRow('research'));
+    assert.ok(tagRow('someday'));
+    dailyNotes.click();
+    await ui.wait(() => dailyNotes.getAttribute('aria-selected') === 'true');
+    assert.equal(panel.querySelector('.daily-notes-earlier-disclosure__action').getAttribute('aria-expanded'), 'true');
+    tags.click();
+    await ui.wait(() => !!tagRow('design'));
+    assert.ok(entry('Project kickoff').classList.contains('entry-selected'));
+    assert.equal(entry('Others').getAttribute('aria-expanded'), 'false');
+    assert.equal(workspace.querySelector('.ProseMirror, .page-bar, .editor-tools'), null);
+    systemTheme.matches = true;
+    systemTheme.dispatchEvent(new Event('change'));
+    assert.equal(ui.doc.documentElement.dataset.theme, 'dark');
+    assert.equal(ui.doc.querySelector('.workspace'), workspace);
+    assert.equal(ui.doc.querySelector('.sidebar'), sidebar);
+    assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+    assert.deepEqual(ui.errors, []);
+    ui.dom.window.close();
+
+    // Exercise the existing commands through the test-only controls.
+    ui = renderBundledBrowser(config, {
+      request,
+      systemTheme: appearance(true),
+      withControls: true,
+    });
+    await ui.wait(() => !!ui.button('+ New page'));
+    ui.button('+ New page').click();
+    await ui.wait(() => !!ui.active());
+    const first = ui.doc.querySelector('.page-link[aria-current=page]')
+      .dataset.page;
+    await ui.type('Saved from the Notes sidebar');
+    await ui.saved();
+
+    ui.button('+ New page').click();
+    await ui.wait(() =>
+      ui.active()?.textContent === '' &&
+      ui.doc.querySelectorAll('.page-link').length === 2
+    );
+    const firstRow = ui.doc.querySelector('.page-link[data-page="' + first + '"]');
+    firstRow.focus();
+    assert.equal(ui.doc.activeElement, firstRow);
+    firstRow.click();
+    await ui.wait(
+      () => ui.active()?.textContent === 'Saved from the Notes sidebar'
+    );
+    assert.equal(firstRow.getAttribute('aria-current'), 'page');
+    const read = await service.execute(
+      { apiVersion: 1, method: 'page.read', spaceId: store.spaceId, pageId: first },
+      { ...principal, peerId: 'automation' }
+    );
+    assert.equal(
+      read.value.content.value.content[1].content[0].text,
+      'Saved from the Notes sidebar'
+    );
+
+    assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+    assert.deepEqual(ui.errors, []);
+    ui.dom.window.close();
+    systemTheme = appearance(true);
+    let openStarted = false;
+    const openEditor = Promise.withResolvers();
+    const fonts = Promise.withResolvers();
+    ui = renderBundledBrowser(config, {
+      systemTheme,
+      fontsReady: fonts.promise,
+      request: async (address, options) => {
+        if (JSON.parse(options.body).method === 'editor.open') {
+          openStarted = true;
+          await openEditor.promise;
+        }
+        return request(address, options);
+      },
+    });
+    await ui.wait(() => ui.events.some((event) => event.event === 'loading'));
+    const loader = ui.doc.querySelector('[role=progressbar]');
+    assert.ok(loader);
+    // Hold restoration, then hold first layout after the real editor attaches.
+    await ui.wait(() => openStarted);
+    assert.equal(ui.active(), null);
+    assert.equal(ui.doc.querySelector('[role=progressbar]'), loader);
+    openEditor.resolve();
+    await ui.wait(() => ui.active()?.textContent === 'Saved from the Notes sidebar');
+    const editor = ui.active();
+    assert.ok(editor.closest('.workspace').hasAttribute('inert'));
+    assert.ok(editor.closest('.page-area > .page'));
+    assert.ok(editor.closest('.note-scroll'));
+    assert.equal(editor.closest('.page__content').hasAttribute('data-scroll-viewport'), false);
+    assert.equal(editor.closest('.page__content').querySelector('.page-header'), null);
+    const restoredTopBar = editor.closest('.page__content').previousElementSibling;
+    assert.ok(restoredTopBar.matches('.page-topbar'));
+    assert.equal(restoredTopBar.querySelectorAll('.page-topbar__history button:disabled').length, 2);
+    assert.ok(restoredTopBar.querySelector('button[aria-label="More actions"]'));
+    const restoredSidebar = ui.doc.querySelector('.sidebar');
+    assert.ok(restoredSidebar?.closest('[inert]'));
+    assert.equal(ui.doc.querySelector('[role=progressbar]'), loader);
+    assert.notEqual(ui.doc.activeElement, editor);
+    assert.deepEqual(ui.events.map(({ event }) => event), ['loading']);
+    fonts.resolve();
+    await ui.wait(() => ui.events.some((event) => event.event === 'ready'));
+    assert.equal(ui.doc.documentElement.dataset.theme, 'dark');
+    assert.equal(ui.active(), editor);
+    assert.equal(ui.doc.querySelector('.sidebar'), restoredSidebar);
+    assert.equal(ui.doc.querySelector('[role=progressbar]'), null);
+    assert.equal(editor.closest('[inert]'), null);
+    assert.equal(editor.closest('[data-tauri-drag-region]'), null);
+    restoredSidebar.querySelector('[aria-label="Daily Notes"]').click();
+    await ui.wait(() => !!restoredSidebar.querySelector('.calendar'));
+    const calendarBeforeToggle = restoredSidebar.querySelector('.calendar');
+    const restoredToggle = ui.doc.querySelector('button[aria-label="Toggle sidebar"]');
+    restoredToggle.click();
+    await ui.wait(() => restoredSidebar.parentElement.hasAttribute('inert'));
+    assert.equal(ui.active(), editor);
+    restoredToggle.click();
+    await ui.wait(() => !restoredSidebar.parentElement.hasAttribute('inert'));
+    assert.equal(restoredSidebar.querySelector('.calendar'), calendarBeforeToggle);
+    assert.equal(ui.active(), editor);
+    restoredSidebar.querySelector('.calendar-cell[aria-current=date]').click();
+    await ui.wait(() => !!restoredSidebar.querySelector('[data-daily-date].entry-selected'));
+    assert.equal(ui.active(), editor);
+    restoredSidebar.querySelector('[aria-label="Tasks, due today or overdue"]').click();
+    await ui.wait(() => !!restoredSidebar.querySelector('[data-section=today]'));
+    const sampleCheckbox = restoredSidebar.querySelector('[role=checkbox]');
+    sampleCheckbox.click();
+    await ui.wait(() => !sampleCheckbox.isConnected);
+    assert.equal(ui.active(), editor);
+    assert.equal(editor.textContent, 'Saved from the Notes sidebar');
+    restoredSidebar.querySelector('button[aria-label="Tags"]').click();
+    await ui.wait(() => !!restoredSidebar.querySelector('.tag__title'));
+    restoredSidebar.querySelector('button[aria-label="Expand tag"]:not(:disabled)').click();
+    await ui.wait(() => !!restoredSidebar.querySelector('.tag-context-entry__text'));
+    assert.equal(ui.active(), editor);
+    assert.equal(editor.textContent, 'Saved from the Notes sidebar');
+    assert.equal(
+      ui.doc.querySelector('.page-bar, .tab-strip, .editor-tools'),
+      null
+    );
+    systemTheme.matches = false;
+    systemTheme.dispatchEvent(new Event('change'));
+    assert.equal(ui.doc.documentElement.dataset.theme, 'light');
+    assert.equal(ui.active(), editor);
+    assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+    assert.deepEqual(ui.errors, []);
+    ui.dom.window.close();
+    ui = renderBundledBrowser({ ...config, titlebarOverlay: false }, { request });
+    await ui.wait(() => ui.events.some((event) => event.event === 'ready'));
+    assert.equal(ui.doc.querySelector('.native-window-shell, [data-tauri-drag-region]'), null);
+    assert.ok(ui.doc.querySelector('.sidebar'));
+    assert.equal(ui.active().textContent, 'Saved from the Notes sidebar');
+    assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  } finally {
+    firstLayout.resolve();
+    ui.dom.window.close();
+  }
+  const styles = readFileSync(join(resources, 'web/style.css'), 'utf8');
+  assert.match(styles, /\.startup-frame\s*\{/);
+  assert.match(styles, /\.workspace__sidebar-slot\s*>\s*\.sidebar\s*\{/);
+  assert.match(styles, /\.native-window-shell \.page-area\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*2;/);
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/Page.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageTopBar.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageBreadcrumb.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageHeader.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/icon-picker/IconPicker.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/input/Input.css')));
+  assert.match(styles, /\.icon-picker\s*\{[^}]*inline-size:\s*fit-content;/);
+  assert.match(styles, /\.icon-picker__card\s*\{[^}]*--icon-picker-radius:\s*var\(--radius-xl\);[^}]*padding-block-end:\s*var\(--space-12\);[^}]*border-radius:\s*var\(--icon-picker-radius\);/);
+  const iconPickerTabsStyles = styles.match(/\.icon-picker__tabs\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(iconPickerTabsStyles, /--icon-picker-tab-inset:\s*var\(--space-6\);/);
+  assert.match(iconPickerTabsStyles, /(?:^|;)\s*padding:\s*var\(--icon-picker-tab-inset\);/);
+  assert.match(styles, /\.icon-picker__tabs \.tab,\s*\.icon-picker__tabs\s*>\s*\.button\s*\{[^}]*border-radius:\s*calc\(var\(--icon-picker-radius\)\s*-\s*var\(--icon-picker-tab-inset\)\);/);
+  assert.match(styles, /\.tabs--small \.tab\s*\{[^}]*height:\s*var\(--height-sm\);[^}]*font-size:\s*var\(--text-ui-caption\);/);
+  assert.match(styles, /\.icon-picker__panels\s*\{\s*display:\s*grid;/);
+  assert.match(styles, /\.icon-picker__image\s*\{[^}]*gap:\s*var\(--space-12\);/);
+  assert.match(styles, /\.icon-picker__hint,\s*\.icon-picker__image-error\s*\{[^}]*text-align:\s*center;/);
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/emoji-tray/EmojiTray.css')));
+  assert.match(styles, /\.page-header\s*\{[^}]*inline-size:\s*var\(--content-width\);[^}]*max-inline-size:\s*var\(--editor-width-max\);/);
+  assert.match(styles, /\.page-header__title\s*\{[^}]*font-size:\s*var\(--text-md-title\);/);
+  const headerMenuButtonStyles = styles.match(/\.page-header__controls > \.page-header__menu\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(headerMenuButtonStyles, /appearance:\s*none;/);
+  assert.match(headerMenuButtonStyles, /display:\s*inline-flex;/);
+  assert.match(headerMenuButtonStyles, /block-size:\s*var\(--space-16\);/);
+  assert.match(headerMenuButtonStyles, /inline-size:\s*var\(--height-sm\);/);
+  assert.match(styles, /\.sidebar__controls\s*\{/);
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('features/sidebar/SidebarResizeHandle.css')));
+  const collapsedHandle = styles.match(/\[data-sidebar-collapsed=true\] > \.sidebar-resize-handle\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(collapsedHandle, /inset-inline-start:\s*0;/);
+  assert.match(collapsedHandle, /inline-size:\s*var\(--space-20\);/);
+  const collapsedBar = styles.match(/\[data-sidebar-collapsed=true\] > \.sidebar-resize-handle \.sidebar-resize-handle__bar\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(collapsedBar, /inset-inline-start:\s*auto;/);
+  assert.match(collapsedBar, /inset-inline-end:\s*calc\(var\(--space-6\)\s*\/\s*2\);/);
+  assert.match(styles, /\[data-sidebar-sliding\] > \.sidebar-resize-handle\s*\{\s*visibility:\s*hidden;/);
+  assert.match(styles, /\.app-icon\s*\{/);
+  assert.match(styles, /\.count-badge--small\s*\{/);
+  assert.match(styles, /\.checkbox\s*\{/);
+  assert.match(styles, /\.task__due-date\s*\{/);
+  assert.match(styles, /\.entry:is\(:hover,\s*:focus-visible,\s*:has\(:focus-visible\)\)\s+\.tree-entry-leading--has-caret\s+\.tree-entry-leading__caret/);
+  assert.match(styles, /\.tags-tidy-divider__line\s*\{/);
+  assert.match(styles, /\.overlay__backdrop\s*\{/);
+  assert.match(styles, /\.menu__item-label\s*\{/);
+  assert.match(styles, /--overlay-collision-padding/);
+  assert.match(styles, /\.sidebar:has\(:focus-visible\) \.count-badge--on-sidebar-hover/);
+  assert.match(styles, /\.calendar-week-row\s*\{/);
+  assert.match(styles, /\.calendar-cell--today\s*\{/);
+  assert.match(styles, /\.daily-note__title--placeholder\s*\{\s*color:\s*var\(--foreground-tertiary\)/);
+  assert.match(styles, /prefers-reduced-motion:\s*reduce/);
+});
+
+test('bundled startup error replaces the loader and leaves the close guard available', async () => {
+  const layout = Promise.withResolvers();
+  const ui = renderBundledBrowser({
+    url: 'http://127.0.0.1:12345', spaceId: 'test-space',
+    token: 'test-ui', windowId: 'failed-shell-window',
+    titlebarOverlay: true,
+  }, { request: () => layout.promise });
+  try {
+    await ui.wait(() => ui.events[0]?.event === 'loading');
+    const closing = ui.dom.window.clutterWindow.prepareClose();
+    layout.resolve(Response.json({}, { status: 503 }));
+    await ui.wait(() => ui.events.some((event) => event.event === 'error'));
+    assert.equal(
+      ui.doc.querySelector('[role=alert]').textContent,
+      'Could not connect. Your Space was not replaced.'
+    );
+    assert.equal(
+      ui.doc.querySelector('[role=progressbar], .empty-state, .sidebar'),
+      null
+    );
+    assert.deepEqual(ui.events.map(({ event }) => event), ['loading', 'error']);
+    assert.ok(ui.doc.querySelector('[data-tauri-drag-region]'));
+    assert.equal((await closing).safe, true);
+    assert.deepEqual(ui.errors, []);
+  } finally {
+    ui.dom.window.close();
+  }
+});
+
+async function browserWindow(
+  dir,
+  windowId = 'window54',
+  {
+    allowDuplicateNoteInTab = false,
+    initialPageId = null,
+    onOpenWindow = null,
+  } = {}
+) {
+  const m = readSession(dir, resources),
+    start = await run(dir);
+  assert.equal(start.code, 0, start.err);
+  const url = `http://127.0.0.1:${m.port}`;
+  const { dom, doc, wait, button, active, type, saved, events, errors } =
+    renderBundledBrowser({
+      url, spaceId: m.spaceId, token: m.tokens.ui, windowId,
+      allowDuplicateNoteInTab, initialPageId,
+    }, { onOpenWindow, withControls: true });
   const panes = () => [
     ...doc.querySelectorAll('.tab-panel:not([hidden]) [data-pane]'),
   ];
-  const active = () =>
-    doc.querySelector('[data-pane][data-active=true] .ProseMirror');
   const tabs = () => [...doc.querySelectorAll('[role=tab]')];
   await wait(() => events.some((e) => e.event === 'ready'));
   await wait(() => button('+ New page') && !button('+ New page').disabled);
@@ -390,20 +1649,6 @@ async function browserWindow(
     [...row.querySelectorAll('[role=menuitem]')]
       .find((b) => b.textContent === action)
       .click();
-  };
-  const type = async (text, element = active()) => {
-    element.focus();
-    element.querySelector('p').textContent = text;
-    const selection = dom.window.getSelection();
-    selection.selectAllChildren(element.querySelector('p'));
-    selection.collapseToEnd();
-    await new Promise((ok) => setTimeout(ok, 30));
-  };
-  const saved = async () => {
-    button('Save').click();
-    await wait(
-      () => doc.querySelector('[role=status]').textContent === 'Saved'
-    );
   };
   const close = async () => {
     const r = await dom.window.clutterWindow.prepareClose();
@@ -1816,6 +3061,8 @@ test('served editor CSS includes framework hidden-selection rules and resolves p
   assert.ok(graph.styleInputs.some((p) => p.endsWith('prosemirror-tables/style/tables.css')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('prosemirror-view/style/prosemirror.css')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('editor/src/style.css')));
+  assert.ok(graph.styleInputs.some((p) => p.endsWith('design-system/tokens.css')));
+  assert.ok(graph.styleInputs.some((p) => p.endsWith('design-system/theme.css')));
   const css = readFileSync(join(resources, 'web/style.css'), 'utf8');
   assert.doesNotMatch(css, /@import/);
   assert.doesNotMatch(css, /table-selection-handle-layer/);
@@ -1826,13 +3073,38 @@ test('served editor CSS includes framework hidden-selection rules and resolves p
     const style = document.createElement('style');
     style.textContent = '.ProseMirror { caret-color: #292a2c; }\n' + css;
     document.head.append(style);
+    const html = document.documentElement;
+    const { getComputedStyle } = dom.window;
+    const windowShell = document.createElement('div');
+    windowShell.className = 'window-shell';
+    windowShell.innerHTML = '<div class="sidebar"></div><main class="page-area"><div class="tab-panel"><section class="editor-pane"></section></div></main>';
+    document.body.append(windowShell);
+    const shellSurface = windowShell.querySelector('.sidebar');
+    const documentPane = windowShell.querySelector('.editor-pane');
+    const background = (element) => getComputedStyle(element).background.replaceAll(' ', '');
+    assert.equal(background(html), 'var(--surface-secondary,var(--neutral-50))');
+    const rules = [...style.sheet.cssRules];
+    const darkFallback = rules.find((rule) => rule.conditionText === '(prefers-color-scheme: dark)');
+    assert.ok([...darkFallback.cssRules].some((rule) =>
+      rule.selectorText === ':root:not([data-theme])' && rule.style.background === 'var(--neutral-875)'
+    ));
+    const themeSurface = () =>
+      dom.window.getComputedStyle(html).getPropertyValue('--surface-primary').trim();
+    html.dataset.theme = 'light';
+    assert.equal(themeSurface(), 'var(--neutral-0)');
+    assert.equal(getComputedStyle(html).getPropertyValue('--surface-secondary').trim(), 'var(--neutral-50)');
+    html.dataset.theme = 'dark';
+    assert.equal(themeSurface(), 'var(--neutral-900)');
+    assert.equal(getComputedStyle(html).getPropertyValue('--surface-secondary').trim(), 'var(--neutral-875)');
+    assert.equal(background(windowShell), 'var(--surface-secondary)');
+    assert.equal(background(shellSurface), 'var(--surface-secondary)');
+    assert.equal(background(documentPane), 'var(--surface-primary)');
     const root = document.createElement('div');
     root.className = 'ProseMirror ProseMirror-hideselection';
     document.body.append(root);
     const caret = dom.window.getComputedStyle(root).caretColor.replaceAll(' ', '');
     assert.ok(['transparent', 'rgba(0,0,0,0)'].includes(caret));
     // The native range overlay is a pseudo-element and has no jsdom pixel renderer.
-    const rules = [...style.sheet.cssRules];
     assert.ok(rules.some((rule) => rule.selectorText?.includes('.ProseMirror-hideselection *::selection') &&
       rule.style.background === 'transparent'));
     root.classList.remove('ProseMirror-hideselection');
@@ -1924,7 +3196,7 @@ for (const method of ['page.create', 'editor.open'])
       const original = ui.active(), sourcePage = ui.panes()[0].dataset.page;
       const knownContexts = new Set();
       if (method === 'editor.open') {
-        const { EditorWorkspace } = await import('../../../packages/ui/src/workspace.mjs');
+        const { EditorWorkspace } = await import('../../../packages/ui/src/editor-workspace.mjs');
         const { WindowNavigation } = await import('../../../packages/ui/src/navigation.mjs');
         const state = readJSON(join(dir, 'window-state', hash(windowId) + '.json'));
         const navigation = new WindowNavigation(() => {}, JSON.parse(state.value));

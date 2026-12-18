@@ -5,8 +5,8 @@
 User reported PASS for title focus/Enter, Backspace boundary, Shift+Enter, Enter
 before existing content, ordered Undo/Redo and multiline paste feedback; then
 confirmed save/close/reopen retained title and body. Recorded17 November2026.
-One capability is finished and checked before starting the next. This is the real
-application's minimal working UI; final Clutter components/layout come later.
+This report records build 60. Later blocks, sidebar and reusable UI work are
+summarized in [the current checkpoint](../START-HERE.md).
 
 ## Implemented
 
@@ -33,7 +33,7 @@ is the public write shape alongside properties. The Y root envelope is
 `clutter-page-y-v2`, schema2; page map keys are content/properties, plus the separately
 protected root links map. No scalar title is stored. Reads derive plain title from
 structured text/note-reference/date nodes. Old roots/contracts are refused, never
-silently converted. Use a fresh synthetic Space; prior bundles/sessions stay intact.
+silently converted. This report describes the schema at the build 60 checkpoint.
 
 Body blocks have stable blockId, indent and optional parentId. Free indented roots
 are allowed; duplicate IDs, invalid/forward/cyclic or closed-branch parentage and
@@ -68,9 +68,8 @@ a risk to watch during the following bounded check, not a claimed fixed bug.
 
 ## Completed scoped Mac checklist — user PASS
 
-Build changed source using `npm run desktop -- --new`. Use synthetic text only.
-All steps below were confirmed by the user. Retained as the test record; do not
-replay for bookkeeping:
+All steps below were confirmed by the user against build 60. This is the
+completed test record, using the development controls available at that time:
 
 1. New page: caret starts at New note. Type Title check. Tab/sidebar update without
    replacing/flickering the editor. Enter moves into empty body; type Body check.
@@ -83,5 +82,5 @@ replay for bookkeeping:
    no visible caret, scroll to content, highlight stays until ANY click.
 
 If a step fails, record the step and exact observed behavior and fix this capability
-before adding3B. CLI/MCP automated integration has already passed; do not make the
-user replay a large old suite for bookkeeping. No native result is inferred yet.
+within that capability. Later implementation and verification status is recorded
+in the checkpoint linked above.

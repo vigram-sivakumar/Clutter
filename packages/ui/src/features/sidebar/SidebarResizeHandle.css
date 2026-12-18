@@ -1,0 +1,57 @@
+.sidebar-resize-handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--workspace-sidebar-width) + var(--space-2));
+  inline-size: var(--space-12);
+  z-index: 3;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sidebar-resize-handle__bar {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: var(--space-6);
+  block-size: var(--space-48);
+  border-radius: var(--space-6);
+  background: var(--border-strong);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.sidebar-resize-handle:is(:hover, [data-resizing]) .sidebar-resize-handle__bar {
+  opacity: 1;
+}
+
+.workspace[data-sidebar-collapsed='true'] > .sidebar-resize-handle {
+  inset-inline-start: 0;
+  inline-size: var(--space-20);
+  cursor: e-resize;
+}
+
+.workspace[data-sidebar-collapsed='true'] > .sidebar-resize-handle .sidebar-resize-handle__bar {
+  inset-inline-start: auto;
+  inset-inline-end: calc(var(--space-6) / 2);
+}
+
+.workspace[data-sidebar-sliding] > .sidebar-resize-handle {
+  visibility: hidden;
+}
+
+.workspace:has(> .sidebar-resize-handle[data-resizing]),
+.workspace:has(> .sidebar-resize-handle[data-resizing]) * {
+  cursor: col-resize !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-resize-handle__bar {
+    transition: none;
+  }
+}

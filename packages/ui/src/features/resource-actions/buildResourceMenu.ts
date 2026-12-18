@@ -1,0 +1,172 @@
+import type {
+  OverflowMenuItemConfig,
+  OverflowMenuPanelConfig,
+} from '../../components/menu/OverflowMenu.tsx';
+import {
+  menuActions,
+  type CreateActionId,
+  type HelpActionId,
+  type MenuActionId,
+  type ResourceActionId,
+  type ResourceMenuState,
+  type SpaceActionId,
+} from './resourceActions.ts';
+import {
+  createMenuProfile,
+  helpMenuProfile,
+  pageHeaderMenuProfile,
+  resourceMenuProfiles,
+  spaceMenuProfile,
+  type ResourceKind,
+} from './resourceMenuProfiles.ts';
+
+interface ResourceMenuTarget extends ResourceMenuState {
+  readonly id: string;
+  readonly kind: ResourceKind;
+}
+
+type PanelChoice = Omit<OverflowMenuPanelConfig['items'][number], 'submenu'> & {
+  submenu?: never;
+};
+
+interface ResourceActionPanel {
+  panel: Omit<OverflowMenuPanelConfig, 'items'> & { items: PanelChoice[] };
+  onSelect(resourceId: string, itemId: string): void;
+}
+
+export type ResourceActionHandlers = Partial<
+  Record<ResourceActionId, ((resourceId: string) => void) | ResourceActionPanel>
+>;
+
+function resolveValue<T>(
+  value: T | ((state: ResourceMenuState) => T),
+  target: ResourceMenuState
+): T {
+  return typeof value === 'function'
+    ? (value as (state: ResourceMenuState) => T)(target)
+    : value;
+}
+
+function buildMenuItems<Id extends MenuActionId>(
+  profile: readonly Id[],
+  state: ResourceMenuState,
+  hasHandler: (id: Id) => boolean
+) {
+  const items: (OverflowMenuItemConfig & { id: Id })[] = [];
+  let previousGroup: (typeof menuActions)[number]['group'] | undefined;
+
+  for (const action of menuActions) {
+    const id = profile.find((id) => id === action.id);
+    if (id === undefined) continue;
+    const enabled = hasHandler(id);
+    if (action.requiresHandler && !enabled) continue;
+
+    const item: (typeof items)[number] = {
+      id,
+      label: resolveValue(action.label, state),
+      icon: resolveValue(action.icon, state),
+    };
+    if (!enabled) item.disabled = true;
+    if (action.variant) item.variant = action.variant;
+    if (action.trailing) item.trailing = action.trailing(state);
+    if (previousGroup && action.group !== previousGroup)
+      item.separatorBefore = true;
+    previousGroup = action.group;
+    items.push(item);
+  }
+  return items;
+}
+
+export function buildResourceMenu(
+  target: ResourceMenuTarget,
+  handlers: ResourceActionHandlers = {}
+) {
+  return buildTargetMenu(target, resourceMenuProfiles[target.kind], handlers);
+}
+
+export function buildPageHeaderMenu(
+  target: ResourceMenuTarget,
+  onChangeIcon?: () => void
+) {
+  const profile = onChangeIcon
+    ? pageHeaderMenuProfile
+    : pageHeaderMenuProfile.filter((id) => id !== 'change-icon');
+  const menu = buildTargetMenu(target, profile, { 'change-icon': onChangeIcon });
+  const changeIcon = menu.items.find(({ id }) => id === 'change-icon');
+  if (changeIcon) changeIcon.opensInlineEdit = true;
+  return menu;
+}
+
+function buildTargetMenu(
+  target: ResourceMenuTarget,
+  profile: readonly ResourceActionId[],
+  handlers: ResourceActionHandlers
+) {
+  const resourceId = target.id;
+  const items = buildMenuItems<ResourceActionId>(
+    profile,
+    target,
+    (id) => Boolean(handlers[id])
+  );
+  const selections = new Map<string, () => void>();
+  for (const item of items) {
+    const handler = handlers[item.id];
+    if (typeof handler === 'function') {
+      selections.set(item.id, () => handler(resourceId));
+    } else if (handler) {
+      item.panel = {
+        ...handler.panel,
+        items: handler.panel.items.map((choice) => {
+          const id = `${item.id}:${choice.id}`;
+          if (!choice.disabled) {
+            selections.set(id, () => handler.onSelect(resourceId, choice.id));
+          }
+          return { ...choice, id };
+        }),
+      };
+    }
+  }
+
+  return {
+    items,
+    onSelect(id: string) {
+      selections.get(id)?.();
+    },
+  };
+}
+
+function buildLauncherMenu<Id extends MenuActionId>(
+  profile: { title: string; actions: readonly Id[] },
+  handlers: Partial<Record<Id, () => void>>
+) {
+  const { title, actions } = profile;
+  const items = buildMenuItems(actions, {}, (id) => Boolean(handlers[id]));
+  return {
+    items,
+    menuLabel: title,
+    onSelect(id: string) {
+      const item = items.find((item) => item.id === id);
+      if (item && !item.disabled) handlers[item.id]?.();
+    },
+  };
+}
+
+export function buildCreateMenu(
+  handlers: Partial<Record<CreateActionId, () => void>> = {}
+) {
+  const menu = buildLauncherMenu(createMenuProfile, handlers);
+  if (menu.items[0]) menu.items[0].groupTitle = menu.menuLabel;
+  return menu;
+}
+
+export function buildSpaceMenu(
+  handlers: Partial<Record<SpaceActionId, () => void>> = {}
+) {
+  return buildLauncherMenu(spaceMenuProfile, handlers);
+}
+
+export function buildHelpMenu(
+  handlers: Partial<Record<HelpActionId, () => void>> = {}
+) {
+  return buildLauncherMenu(helpMenuProfile, handlers);
+}

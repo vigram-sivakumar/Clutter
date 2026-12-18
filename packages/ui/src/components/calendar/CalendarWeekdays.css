@@ -1,0 +1,19 @@
+.calendar-weekdays-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.calendar-weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--height-md);
+  border-radius: var(--radius-sm);
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  letter-spacing: var(--ls-ui);
+  font-weight: var(--fw-regular);
+}

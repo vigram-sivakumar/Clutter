@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { SurfaceRegistry } from '../../ui/src/surfaces.mjs';
+import { SurfaceRegistry } from '../../ui/src/surface-registry.mjs';
 import { WindowNavigation } from '../../ui/src/navigation.mjs';
 
 test('surface leases bound detached DOM without discarding retained contexts; active/preparing views cannot be evicted', async () => {

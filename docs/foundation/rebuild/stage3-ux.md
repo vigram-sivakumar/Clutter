@@ -298,14 +298,3 @@ one shared React web UI; PM owns editable DOM; no React body mirror or separate
 title/task save pipeline; stable view/context identity; independent view histories;
 safe close/protection across all retained work. Old Markdown/CM6 code is not a
 compatibility constraint. Do not reopen the completed host-selection research.
-
-## 13. Historical documentation checkpoint (58/59)
-
-- At that checkpoint, no stage3 application/schema/editor implementation had started.
-- Delivered57 remains the current application baseline. Its114 passing Linux checks
-  are historical implementation checks, not tests of these new UX decisions.
-- User reports56 flicker stopped and57's scoped split-policy/new-window check works.
-  Do not infer broader app-quit/refusal, IME, shipping or installed-data qualification.
-- This documentation checkpoint changes no application source, dependency locks,
-  native code, build outputs or sessions. No app test/build replay is needed for it.
-- [Resume checkpoint](../START-HERE.md) tells the next agent where to continue.

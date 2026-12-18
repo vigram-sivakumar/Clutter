@@ -55,10 +55,7 @@ of a selected last object safely reaches body text. Production React/PM/Core/SQL
 checks actual menu selection class/focus, Enter paragraph and accepted order.
 No native pointer hit-testing, pixels, Windows/IME or shipping qualification claimed.
 
-## Next scoped Mac check
-
-Apply67 over66. Run `npm run desktop -- --new` for changed source; prior synthetic
-sessions keep their old bundles. No dependency install.
+## Reference checklist
 
 1. In filled paragraph or list use /separator. Source text stays; divider highlighted,
    no text caret. Enter starts normal paragraph below; type immediately.
@@ -68,12 +65,12 @@ sessions keep their old bundles. No dependency install.
    reuse an empty paragraph if already there. Deleting sole separator leaves empty
    body paragraph with caret, never title.
 
-Record scoped result before moving to dedicated real Mac CLI/MCP read/write/conflict/
-save/reopen acceptance, then formatting. Ctrl+A/body block selection remains3C.
+Later client acceptance, formatting and body selection have their own
+[verification records](../NATIVE-TEST-PROGRESS.md).
 
 ## User observation after67
 
 User says PASS after the requested first Mac check: filled text/list separator is
 selected, Enter starts normal paragraph below and typing works. Record this scoped
 pass; click/Delete/Backspace/Undo matrix is not independently confirmed by that reply.
-Next is [dedicated real client acceptance68](client-acceptance-68.md), before formatting.
+The subsequent [real client acceptance](client-acceptance-68.md) also passed.

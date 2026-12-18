@@ -72,13 +72,13 @@ connection failures and one obsolete slash-menu count expectation (10 choices
 became 13 with presets). The expectation was corrected. The final editor/runtime
 run passed **175/175**, including all five table checks and the slash-menu case.
 Those local-owner failures were unresolved at that checkpoint. They were later
-fixed at the launcher entry boundary: the full suite now passes **254/254**.
+fixed at the launcher entry boundary, whose full-suite run passed **254/254**.
 See [root cause and evidence](../../development.md#launcher-entry-regression--2026-12-16).
 Strict TypeScript, package-boundary (68 shared files) and diff checks passed.
 The final Mac bundle compiled/ad-hoc signed, passed signature verification and
-reported `native-window-launched-not-qualified`. Actual Mac table interaction
-acceptance remains pending. These automated checks do not establish macOS
-caret paint, OS gestures or accessibility.
+reported `native-window-launched-not-qualified`. That build result did not
+establish native interaction. The subsequent user observations below supply
+scoped Mac acceptance.
 
 ## Mac acceptance
 
@@ -167,8 +167,7 @@ of that correction. This is user observation, not a pixel/input pass inferred fr
 the build or jsdom regression; no native Windows qualification is implied.
 
 The user separately confirmed marquee and handle selection delete only the table,
-preserving nearby text. Rectangular multi-cell selection and selected-cell
-clearing remain unimplemented. The user subsequently approved Delete/Backspace
+preserving nearby text. The user subsequently approved Delete/Backspace
 clearing contents while retaining grid, selection and no-caret mode, and requires
 library behavior with no custom replacement. Installed prosemirror-tables1.8.5
 provides selection and clearing. The user explicitly chose to retain the existing
@@ -246,7 +245,7 @@ After removal, `npm test` passed257/257 without failures/skips/force-exit;
 TypeScript,68-file boundaries,diff checks and dot-free Mac compilation/signature/
 launch passed. No new native interaction acceptance is inferred from removal.
 
-Retain only this future design note: one dot, at bottom-right for cell ranges,
+The deferred design note is one dot, at bottom-right for cell ranges,
 bottom-center for rows and right-center for columns. It can extend/shrink the
 library selection. Final visuals belong to future reusable-component work; no
 continuation is authorized until the user returns to this feature. The separate

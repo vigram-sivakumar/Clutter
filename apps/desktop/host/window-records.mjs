@@ -18,8 +18,8 @@ export function windowArguments(args) {
     if (a === '--window-id') {
       windowId = args[++n];
       if (!id(windowId)) throw Error('INVALID_WINDOW_ID');
-    } else if (['--check', '--reopen', '--new'].includes(a)) flags.push(a);
-    else throw Error('USE_CHECK_REOPEN_NEW_OR_WINDOW_ID');
+    } else if (['--check', '--reopen', '--new', '--no-launch'].includes(a)) flags.push(a);
+    else throw Error('USE_CHECK_REOPEN_NEW_NO_LAUNCH_OR_WINDOW_ID');
   }
   if (
     (flags.includes('--new') && flags.includes('--reopen')) ||

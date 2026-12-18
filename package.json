@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node apps/desktop/run.mjs",
     "desktop": "node apps/desktop/run.mjs",
+    "desktop:build": "node apps/desktop/run.mjs --packaged",
     "desktop:reopen": "node apps/desktop/run.mjs --reopen",
     "desktop:check": "node apps/desktop/run.mjs --check",
     "test": "node tools/test.mjs",

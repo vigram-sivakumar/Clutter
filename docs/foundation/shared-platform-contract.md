@@ -4,8 +4,7 @@ Confirmed by user2026-11-16. Mac ships first; Windows and browser boundaries mus
 be designed now. Separate native UI implementations for each OS are not desired.
 Do not choose two wrappers merely because they are available: a split host needs
 a demonstrated benefit that justifies extra maintenance. No such benefit is yet
-established. Tauri/Electron remain primary shipping candidates; Swift/WK is a
-native comparison baseline, not the intended separate native UI strategy.
+established. The current desktop host is Tauri. Host comparison is closed.
 
 ## Ownership
 
@@ -29,7 +28,7 @@ CLI and MCP are Core clients independently of UI/host availability.
 
 Keep shared UI, semantic Core, API/protocol, runtime/backend adapters and native
 composition roots in explicit modules with dependency rules. Preserve existing
-foundation-runtime package while identifying platform-only dependencies in its
+desktop-runtime package while keeping platform-only dependencies in its
 adapters; no generic rename/cleanup project or placeholder Windows implementation
 is required now. Do not scatter process.platform conditionals or native imports
 through shared components/domain code. Compose capabilities at host startup.
@@ -59,7 +58,6 @@ clipboard/accessibility behaviour and browser sandbox APIs need actual tests.
   split shell requires evidence/ADR, explicit additional work and user review of
   that tradeoff. Swift control results cannot override the shared-UI requirement.
 
-Current H01 app artifacts already share one web UI/Core. This confirmed requirement
-changes candidate suitability/implementation boundaries; it does not change frozen
-H01 metrics, workload recipes, dependency pins or past artifact/evidence hashes.
+The selected implementation shares one web UI and Core. Earlier host comparison
+artifacts are historical evidence, not current runtime dependencies.
 Greenfield P-37 still removes legacy-user/data migration, not future schema safety.

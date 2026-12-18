@@ -1,0 +1,19 @@
+.startup-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-24);
+  background: var(--surface-secondary);
+}
+
+.startup-frame__message {
+  max-width: 420px;
+  color: var(--foreground-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  text-align: center;
+  user-select: text;
+}

@@ -1,0 +1,35 @@
+.tag-context-entry__icon {
+  color: var(--sidebar-entry-icon-foreground);
+}
+
+.tag__title,
+.tag-context-entry__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tags-tidy-divider .entry__meta {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  white-space: nowrap;
+}
+
+.tags-tidy-divider .button.tags-tidy-divider__action {
+  height: auto;
+  padding: 0;
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+
+.tags-tidy-divider__action .button__content {
+  gap: var(--space-2);
+}
+
+.tags-tidy-divider__line {
+  flex: 1;
+  min-width: 0;
+  height: 1px;
+  background: var(--border-subtle);
+}

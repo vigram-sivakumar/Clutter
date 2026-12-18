@@ -1,7 +1,7 @@
 # Component follow-ups
 
 This ledger tracks deferred visual/component issues, separately from the confirmed
-editing model and its behavioral checks. Include it in the next source delivery.
+editing model and its behavioral checks. Update it when new source evidence or a scoped visual observation changes an issue.
 
 ## C01 — converted paragraph must visibly retain indentation
 
@@ -25,5 +25,5 @@ that same indent visible; each subsequent Backspace visibly outdents one level.
 Verify following children and marker spacing separately; saved indent/hierarchy
 remain canonical attrs, not inferred from pixels. Native visual check still required.
 
-Other pending behavior, including Ctrl+A A01–A05, lives in stage3-ux.md under its
-proper3C scope. C01 does not authorize implementing it inside a CSS correction.
+Other confirmed interactions are in [editor decisions](rebuild/stage3-ux.md).
+Use the [checkpoint](START-HERE.md) for implementation status.
