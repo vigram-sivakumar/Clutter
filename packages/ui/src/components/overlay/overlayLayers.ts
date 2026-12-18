@@ -196,7 +196,8 @@ export function reconcileModalBackground(): void {
     );
     const activeRoots = [...active];
     const blockOutside = (node: HTMLElement): void => {
-      if (active.has(node) || node.matches('script, style, link, template'))
+      // Window feedback is portaled above dialogs and must remain announced.
+      if (active.has(node) || node.matches('script, style, link, template, .toast-host'))
         return;
       // React may mount an explicitly autofocused portal before layout
       // registration. Reconcile it on registration, not on its first focus.

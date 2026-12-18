@@ -1,3 +1,4 @@
+import { purgeSpaceFiles } from './purge-space-files.mjs';
 import { hash } from './media-formats.mjs';
 import { directories, publish, readObject, syncDirectory } from './media-files.mjs';
 import type { AssetFileHost } from './media-files.mjs';
@@ -22,6 +23,8 @@ import {
   parseCommand,
   parseAssetLinks,
   parseAssetMeta,
+  parseSpaceAvatar,
+  parseSpaceCreatedAt,
 } from '../../core/src/contracts.ts';
 import type {
   Mutation,
@@ -30,10 +33,13 @@ import type {
   AssetMeta,
   AssetLink,
   Space,
+  SpaceAvatar,
+  SpaceDeletion,
 } from '../../core/src/contracts.ts';
 import type {
   Root,
   ProfileSpaceStore,
+  SpaceOperation,
   Stored,
   SpaceStore,
   RootChange,
@@ -41,7 +47,7 @@ import type {
   RecoveryRoot,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -120,13 +126,13 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
           ? 'PRAGMA fullfsync=ON; PRAGMA checkpoint_fullfsync=ON; '
           : '') +
-          'PRAGMA busy_timeout=0; PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;'
+          'PRAGMA busy_timeout=0; PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON; PRAGMA foreign_keys=ON;'
       );
       if (this.db.prepare('PRAGMA journal_mode=WAL').get()?.journal_mode !== 'wal')
         throw new Fault('UNSUPPORTED_STORE');
@@ -141,18 +147,27 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9) {
         atomic(this.db, () => {
-          this.db.exec(profileSpaceSchema);
-          // Preserve the Space v4 would have reopened.
-          this.db.exec(`INSERT INTO profile_workspace
-            SELECT 1,space_id FROM spaces ORDER BY display_name,space_id LIMIT 1`);
+          if (version === 4) {
+            this.db.exec(profileSpaceSchema);
+            // Preserve the Space v4 would have reopened.
+            this.db.exec(`INSERT INTO profile_workspace
+              SELECT 1,space_id FROM spaces ORDER BY display_name,space_id LIMIT 1`);
+          }
+          if (version === 4 || version === 5) this.db.exec(profileAvatarSchema);
+          if (version === 4 || version === 5 || version === 6) this.db.exec(profileLifecycleSchema);
+          if (version !== 8 && version !== 9) this.db.exec(profileAvatarReceiptSchema);
+          if (version !== 9) this.db.exec(profileDeletionSchema);
+          this.db.exec(profileCreationTimeSchema);
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
+        this.finishSpaceDeletions();
         return;
       }
       this.verify(existingDisposableId);
+      this.finishSpaceDeletions();
     } catch (error) {
       this.db.close();
       throw error;
@@ -229,36 +244,22 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (typeof hash !== 'string') throw new Fault('BROKEN_STORE');
       readObject({ dir: this.directory }, hash, parseAssetMeta(metadata));
     }
-    for (const space of spaces) this.storeFor(space.spaceId).verify();
+    for (const space of this.listSpaces()) this.storeFor(space.spaceId).verify();
   }
 
-  private insertSpace(spaceId: string, displayName: string): Space {
-    this.db.prepare('INSERT INTO spaces VALUES (?,?)').run(spaceId, displayName);
+  private insertSpace(spaceId: string, displayName: string, createdAt: string | null = null): Space {
+    this.db.prepare('INSERT INTO spaces(space_id,display_name,created_at) VALUES (?,?,?)').run(spaceId, displayName, createdAt);
     this.db.prepare(
       'INSERT INTO profile_workspace VALUES (1,?) ON CONFLICT(singleton) DO NOTHING'
     ).run(spaceId);
-    return { spaceId, displayName };
+    this.db.prepare('INSERT INTO profile_journal VALUES (1,?) ON CONFLICT(singleton) DO NOTHING').run(spaceId);
+    return { spaceId, displayName, createdAt };
   }
 
-  createSpace(name: string, operation?: { id: string; actorId: string }): Space {
-    const displayName = name.trim();
-    if (!displayName) throw new Fault('INVALID_SPACE_NAME');
+  private writeProfile<T>(write: () => T): T {
     if (this.failed || this.uncertain) throw new Fault('STORE_UNAVAILABLE');
     try {
-      return atomic(this.db, () => {
-        const prior = operation && this.db.prepare(
-          'SELECT space_id,display_name,actor_id FROM space_creations WHERE operation_id=?'
-        ).get(operation.id);
-        if (prior) {
-          if (prior.actor_id !== operation?.actorId) throw new Fault('OPERATION_NOT_OWNED');
-          if (prior.display_name !== displayName) throw new Fault('OPERATION_ID_REUSED');
-          return { spaceId: String(prior.space_id), displayName };
-        }
-        const created = this.insertSpace(randomUUID(), displayName);
-        if (operation) this.db.prepare('INSERT INTO space_creations VALUES (?,?,?,?)')
-          .run(operation.id, created.spaceId, displayName, operation.actorId);
-        return created;
-      });
+      return atomic(this.db, write);
     } catch (error) {
       if (error instanceof CommitUnknown) {
         this.failed = true;
@@ -268,19 +269,212 @@ export class SqliteProfile implements ProfileSpaceStore {
     }
   }
 
+  private saveAvatar(spaceId: string, avatar: SpaceAvatar | null): void {
+    if (!avatar) {
+      this.db.prepare('DELETE FROM space_avatars WHERE space_id=?').run(spaceId);
+      return;
+    }
+    const hash = 'hash' in avatar ? avatar.hash : null;
+    if ('hash' in avatar)
+      this.registerAsset(spaceId, avatar.hash, { mime: avatar.mime, bytes: avatar.bytes });
+    this.db.prepare(`INSERT INTO space_avatars VALUES (?,?,?)
+      ON CONFLICT(space_id) DO UPDATE SET value=excluded.value,hash=excluded.hash`)
+      .run(spaceId, stable(avatar), hash);
+  }
+
+  registerAsset(spaceId: string, hash: string, metadata: AssetMeta): void {
+    const meta = parseAssetMeta(metadata);
+    const old = this.db.prepare('SELECT mime,bytes FROM asset_objects WHERE hash=?').get(hash);
+    if (old && stable(old) !== stable(meta)) throw new Fault('ASSET_METADATA_MISMATCH');
+    readObject({ dir: this.directory }, hash, meta);
+    this.db.prepare('INSERT OR IGNORE INTO asset_objects VALUES(?,?,?)').run(hash, meta.mime, meta.bytes);
+    this.db.prepare('INSERT OR IGNORE INTO space_assets VALUES(?,?)').run(spaceId, hash);
+  }
+
+  async publishAvatarImage(mime: string, bytes: Uint8Array): Promise<Extract<SpaceAvatar, { hash: string }>> {
+    if (this.failed || this.uncertain) throw new Fault('STORE_UNAVAILABLE');
+    parseAssetMeta({ mime, bytes: bytes.length });
+    const result = await publish({ dir: this.directory, phase: async () => {} }, { mime }, Buffer.from(bytes));
+    return { type: 'image', hash: result.digest, mime, bytes: result.meta.bytes };
+  }
+
+  readAvatarImage(spaceId: string, hash: string): { mime: string; bytes: Uint8Array } {
+    const avatar = this.findSpace(spaceId)?.avatar;
+    if (!avatar || !('hash' in avatar) || avatar.hash !== hash)
+      throw new Fault('AVATAR_NOT_FOUND');
+    const { mime, bytes } = avatar;
+    return { mime, bytes: readObject({ dir: this.directory }, hash, { mime, bytes }) };
+  }
+
+  assertSpaceCreationAvailable(operation: SpaceOperation): void {
+    const retired = this.db.prepare('SELECT actor_id FROM retired_space_creations WHERE operation_id=?').get(operation.id);
+    if (retired) throw new Fault(retired.actor_id === operation.actorId ? 'SPACE_DELETED' : 'OPERATION_NOT_OWNED');
+  }
+
+  createSpace(name: string, operation?: SpaceOperation, avatar?: SpaceAvatar, createdAt: string | null = null): Space {
+    const displayName = name.trim();
+    if (!displayName) throw new Fault('INVALID_SPACE_NAME');
+    parseSpaceCreatedAt(createdAt);
+    return this.writeProfile(() => {
+      if (operation) this.assertSpaceCreationAvailable(operation);
+      const savedAvatar = avatar ? stable(avatar) : null;
+      const prior = operation && this.db.prepare(
+        'SELECT space_id,display_name,actor_id,avatar,created_at FROM space_creations WHERE operation_id=?'
+      ).get(operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation?.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.display_name !== displayName || prior.avatar !== savedAvatar)
+          throw new Fault('OPERATION_ID_REUSED');
+        return { spaceId: String(prior.space_id), displayName, createdAt: parseSpaceCreatedAt(prior.created_at), ...(avatar ? { avatar } : {}) };
+      }
+      const created = this.insertSpace(randomUUID(), displayName, createdAt);
+      if (avatar) this.saveAvatar(created.spaceId, avatar);
+      if (operation) this.db.prepare('INSERT INTO space_creations(operation_id,space_id,display_name,actor_id,avatar,created_at) VALUES (?,?,?,?,?,?)')
+        .run(operation.id, created.spaceId, displayName, operation.actorId, savedAvatar, created.createdAt);
+      return { ...created, ...(avatar ? { avatar } : {}) };
+    });
+  }
+
+  updateSpaceAvatar(spaceId: string, avatar: SpaceAvatar | null, operation: SpaceOperation): Space {
+    return this.writeProfile(() => {
+      const space = this.findSpace(spaceId);
+      if (!space) throw new Fault('SPACE_NOT_FOUND');
+      const savedAvatar = avatar ? stable(avatar) : null;
+      const prior = this.db.prepare('SELECT * FROM space_updates WHERE operation_id=?').get(operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.space_id !== spaceId || prior.avatar !== savedAvatar)
+          throw new Fault('OPERATION_ID_REUSED');
+        return JSON.parse(String(prior.result)) as Space;
+      }
+      this.saveAvatar(spaceId, avatar);
+      const result = { spaceId, displayName: space.displayName, createdAt: space.createdAt, ...(avatar ? { avatar } : {}) };
+      this.db.prepare('INSERT INTO space_updates VALUES (?,?,?,?,?)')
+        .run(operation.id, spaceId, operation.actorId, savedAvatar, stable(result));
+      return result;
+    });
+  }
+
+  private spaceOperation(
+    request: { method: string; spaceId: string; name?: string },
+    operation: SpaceOperation,
+    change: (space: Space) => void
+  ): Space {
+    return this.writeProfile(() => {
+      const fingerprint = stable(request);
+      const prior = this.db.prepare('SELECT * FROM space_operations WHERE operation_id=?').get(operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.request !== fingerprint) throw new Fault('OPERATION_ID_REUSED');
+        return JSON.parse(String(prior.result)) as Space;
+      }
+      const space = this.findSpace(request.spaceId);
+      if (!space) throw new Fault('SPACE_NOT_FOUND');
+      change(space);
+      const result = this.findSpace(request.spaceId)!;
+      this.db.prepare('INSERT INTO space_operations VALUES (?,?,?,?)')
+        .run(operation.id, operation.actorId, fingerprint, stable(result));
+      return result;
+    });
+  }
+
+  renameSpace(spaceId: string, name: string, operation: SpaceOperation): Space {
+    const displayName = name.trim();
+    if (!displayName || displayName.length > 4096) throw new Fault('INVALID_SPACE_NAME');
+    return this.spaceOperation({ method: 'rename', spaceId, name: displayName }, operation, () => {
+      this.db.prepare('UPDATE spaces SET display_name=? WHERE space_id=?').run(displayName, spaceId);
+    });
+  }
+
+  deleteSpace(spaceId: string, confirmationName: string, operation: SpaceOperation): SpaceDeletion {
+    const prior = this.db.prepare('SELECT * FROM space_deletions WHERE operation_id=?').get(operation.id);
+    if (prior) {
+      if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+      if (prior.space_id !== spaceId || prior.confirmation_hash !== digest(confirmationName))
+        throw new Fault('OPERATION_ID_REUSED');
+    } else {
+      this.writeProfile(() => {
+        const space = this.findSpace(spaceId);
+        if (!space) throw new Fault('SPACE_NOT_FOUND');
+        if (space.displayName !== confirmationName) throw new Fault('SPACE_NAME_MISMATCH');
+        this.db.prepare('INSERT INTO space_deletions VALUES (?,?,?,?,?,0)')
+          .run(operation.id, spaceId, operation.actorId, digest(confirmationName),
+            this.journalSpaceId() === spaceId ? 1 : 0);
+        this.db.prepare('INSERT INTO deleted_space_assets SELECT space_id,hash FROM space_assets WHERE space_id=?').run(spaceId);
+        this.db.prepare(`INSERT INTO retired_space_creations
+          SELECT operation_id,actor_id FROM space_creations WHERE space_id=?`).run(spaceId);
+        this.db.prepare("DELETE FROM space_operations WHERE json_extract(request,'$.spaceId')=?").run(spaceId);
+        // Delete references before the rows they protect. The transaction is one atomic content purge.
+        for (const table of ['space_avatars', 'space_updates', 'space_creations', 'asset_refs',
+          'heads', 'protections', 'revisions', 'roots', 'commits', 'space_assets', 'profile_workspace'])
+          this.db.prepare('DELETE FROM ' + table + ' WHERE space_id=?').run(spaceId);
+        this.db.prepare('DELETE FROM spaces WHERE space_id=?').run(spaceId);
+        this.db.prepare(`DELETE FROM asset_objects WHERE hash IN
+          (SELECT hash FROM deleted_space_assets WHERE space_id=?)
+          AND NOT EXISTS (SELECT 1 FROM space_assets WHERE space_assets.hash=asset_objects.hash)`).run(spaceId);
+        const next = this.listSpaces()[0];
+        if (next) this.db.prepare('INSERT OR IGNORE INTO profile_workspace VALUES (1,?)').run(next.spaceId);
+      });
+      this.spaces.delete(spaceId);
+    }
+    try {
+      this.finishSpaceDeletions();
+    } catch {
+      throw new Fault('OUTCOME_UNKNOWN');
+    }
+    return { spaceId, operationId: operation.id, deleted: true };
+  }
+
+  private finishSpaceDeletions(): void {
+    for (const row of this.db.prepare('SELECT * FROM space_deletions WHERE complete=0').all()) {
+      const spaceId = String(row.space_id);
+      const assets = this.db.prepare('SELECT hash FROM deleted_space_assets WHERE space_id=?')
+        .all(spaceId).map(row => String(row.hash));
+      purgeSpaceFiles(this.directory, spaceId, row.legacy_journal === 1, assets,
+        hash => Boolean(this.db.prepare('SELECT 1 FROM space_assets WHERE hash=?').get(hash)));
+      this.writeProfile(() => {
+        this.db.prepare('DELETE FROM deleted_space_assets WHERE space_id=?').run(spaceId);
+        this.db.prepare('UPDATE space_deletions SET complete=1 WHERE space_id=?').run(spaceId);
+      });
+    }
+    const checkpoint = this.db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+    if (checkpoint?.busy) throw new Fault('STORE_UNAVAILABLE');
+  }
+
+  isSpaceListed(spaceId: string): boolean {
+    return Boolean(this.findSpace(spaceId));
+  }
+
   listSpaces(): Space[] {
     return this.db.prepare(
-      'SELECT space_id AS spaceId,display_name AS displayName FROM spaces ORDER BY display_name,space_id'
-    ).all().map(({ spaceId, displayName }) => ({
-      spaceId: String(spaceId),
-      displayName: String(displayName),
-    }));
+      `SELECT s.space_id,s.display_name,s.created_at,a.value,a.hash FROM spaces s
+        LEFT JOIN space_avatars a ON a.space_id=s.space_id
+        ORDER BY s.display_name,s.space_id`
+    ).all().map((row) => this.spaceSummary(row));
+  }
+
+  journalSpaceId(): string | undefined {
+    const row = this.db.prepare('SELECT space_id FROM profile_journal WHERE singleton=1').get();
+    return row && String(row.space_id);
   }
 
   startupSpace(): Space | undefined {
-    const row = this.db.prepare(`SELECT s.space_id,s.display_name FROM profile_workspace w
-      JOIN spaces s ON s.space_id=w.space_id WHERE w.singleton=1`).get();
-    return row && { spaceId: String(row.space_id), displayName: String(row.display_name) };
+    const row = this.db.prepare('SELECT space_id FROM profile_workspace WHERE singleton=1').get();
+    return row && this.findSpace(String(row.space_id));
+  }
+
+  findSpace(spaceId: string): Space | undefined {
+    const row = this.db.prepare(`SELECT s.space_id,s.display_name,s.created_at,a.value,a.hash FROM spaces s
+      LEFT JOIN space_avatars a ON a.space_id=s.space_id WHERE s.space_id=?`).get(spaceId);
+    return row && this.spaceSummary(row);
+  }
+
+  private spaceSummary(row: Record<string, unknown>): Space {
+    const space = { spaceId: String(row.space_id), displayName: String(row.display_name), createdAt: parseSpaceCreatedAt(row.created_at) };
+    if (row.value === null) return space;
+    const avatar = parseSpaceAvatar(JSON.parse(String(row.value)));
+    if (('hash' in avatar ? avatar.hash : null) !== row.hash) throw new Fault('BROKEN_STORE');
+    return { ...space, avatar };
   }
 
   space(spaceId: string): SpaceStore {
@@ -288,10 +482,9 @@ export class SqliteProfile implements ProfileSpaceStore {
   }
 
   private storeFor(spaceId: string): SqliteStore {
+    if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
     const open = this.spaces.get(spaceId);
     if (open) return open;
-    if (!this.db.prepare('SELECT 1 FROM spaces WHERE space_id=?').get(spaceId))
-      throw new Fault('SPACE_NOT_FOUND');
     const store = new SqliteStore(this, this.db, spaceId, this.hooks);
     this.spaces.set(spaceId, store);
     return store;
@@ -510,6 +703,7 @@ export class SqliteStore implements SpaceStore {
     bytes: Uint8Array
   ): Promise<{ hash: string; meta: AssetMeta }> {
     if (command.spaceId !== this.spaceId) throw new Fault('FORBIDDEN');
+    if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');
     try {
       const result = await publish(this.fileHost, command, Buffer.from(bytes));
       return { hash: result.digest, meta: parseAssetMeta(result.meta) };
@@ -573,6 +767,7 @@ export class SqliteStore implements SpaceStore {
   }
   outcome(command: Mutation, actorId = ''): Receipt | undefined {
     if (command.spaceId !== this.spaceId) throw new Fault('FORBIDDEN');
+    if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');
     if (this.owner.failed) throw new Fault('STORE_UNAVAILABLE');
     const operation = this.spaceId + ':' + command.operationId;
     const row = this.db
@@ -650,22 +845,8 @@ export class SqliteStore implements SpaceStore {
               .prepare('SELECT COALESCE(MAX(sequence),0)+1 AS n FROM commits WHERE space_id=?')
               .get(this.spaceId)!.n
           );
-          for (const [hash, meta] of Object.entries(options.objects ?? {})) {
-            parseAssetMeta(meta);
-            const old = this.db
-              .prepare('SELECT mime,bytes FROM asset_objects WHERE hash=?')
-              .get(hash);
-            if (old && stable(old) !== stable(meta))
-              throw new Fault('ASSET_METADATA_MISMATCH');
-            // Verify published bytes before allowing any SQL reference.
-            readObject(this.fileHost, hash, meta);
-            this.db
-              .prepare('INSERT OR IGNORE INTO asset_objects VALUES(?,?,?)')
-              .run(hash, meta.mime, meta.bytes);
-            this.db
-              .prepare('INSERT OR IGNORE INTO space_assets VALUES(?,?)')
-              .run(this.spaceId, hash);
-          }
+          for (const [hash, meta] of Object.entries(options.objects ?? {}))
+            this.owner.registerAsset(this.spaceId, hash, meta);
           const receipt = {
             operationId: command.operationId,
             pageId: command.pageId,

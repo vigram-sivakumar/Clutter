@@ -1,4 +1,4 @@
-// Private disposable-session discovery only. Never a document or mutation authority.
+// Private installed/development connection discovery. No document authority.
 import {
   constants as C,
   mkdtempSync,
@@ -12,14 +12,79 @@ import {
   lstatSync,
   renameSync,
   fsyncSync,
+  linkSync,
+  unlinkSync,
 } from 'node:fs';
-import { join, dirname, basename } from 'node:path';
-import { tmpdir } from 'node:os';
+import { join, dirname, basename, resolve } from 'node:path';
+import { tmpdir, homedir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { syncDirectory } from '../media-files.mjs';
 export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+export const PROFILE_IDENTIFIER = 'com.clutter.structured.desktop.dev';
+export function profileRoot(env = process.env, platform = process.platform, home = homedir()) {
+  // Explicit override supports isolated profiles and portable integration tests.
+  if (env.CLUTTER_PROFILE_ROOT) return resolve(env.CLUTTER_PROFILE_ROOT);
+  if (platform === 'darwin') return join(home, 'Library', 'Application Support', PROFILE_IDENTIFIER);
+  if (platform === 'win32') return join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), PROFILE_IDENTIFIER);
+  return join(env.XDG_DATA_HOME ?? join(home, '.local', 'share'), PROFILE_IDENTIFIER);
+}
+function privateDirectory(directory) {
+  const stat = lstatSync(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink() || realpathSync(directory) !== directory ||
+      (process.platform !== 'win32' && ((stat.mode & 0o077) || stat.uid !== process.getuid())))
+    throw Error('PRIVATE_DIRECTORY_REQUIRED');
+}
+function createPrivateOnce(path, value) {
+  const temp = path + '.' + randomUUID() + '.part';
+  privateJSON(temp, value);
+  try {
+    try { linkSync(temp, path); syncDirectory(dirname(path)); }
+    catch (error) { if (error.code !== 'EEXIST') throw error; }
+  } finally { unlinkSync(temp); }
+  return readJSON(path);
+}
+/** Stable per-profile connection. The kernel listener elects the sole owner. */
+export async function profileConnection(resources, root = profileRoot()) {
+  verifyBundle(resources);
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  privateDirectory(root);
+  const directory = join(root, 'connection');
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  privateDirectory(directory);
+  mkdirSync(join(directory, 'pending'), { recursive: true, mode: 0o700 });
+  const probe = createServer();
+  await new Promise((ok, no) => { probe.once('error', no); probe.listen({ host: '127.0.0.1', port: 0, exclusive: true }, ok); });
+  const port = probe.address().port;
+  await new Promise(ok => probe.close(ok));
+  createPrivateOnce(join(directory, 'session.json'), {
+    format: 'clutter-profile-connection-v1', id: randomUUID(), directory,
+    profileDir: join(root, 'profile'), spaceId: null, port,
+    tokens: { ui: randomUUID(), automation: randomUUID(), admin: randomUUID() },
+  });
+  createPrivateOnce(join(directory, 'access.json'), {
+    token: randomUUID(), scopes: ['read', 'write'],
+  });
+  readSession(directory, resources);
+  return directory;
+}
+export function readAccess(directory) {
+  const access = readJSON(join(directory, 'access.json'));
+  if (!access || Object.keys(access).sort().join() !== 'scopes,token' ||
+      (access.token !== null && !/^[a-f0-9-]{36}$/.test(access.token)) ||
+      !Array.isArray(access.scopes) || !access.scopes.length ||
+      access.scopes.some(scope => !['read', 'write'].includes(scope)) || !access.scopes.includes('read'))
+    throw Error('INVALID_INTEGRATION_ACCESS');
+  return access;
+}
+export function setAccess(directory, { enabled, readOnly = false }) {
+  privateDirectory(directory);
+  privateJSON(join(directory, 'access.json'), {
+    token: enabled ? randomUUID() : null,
+    scopes: readOnly ? ['read'] : ['read', 'write'],
+  });
+}
 export function privateJSON(path, value) {
   const temp = path + '.' + randomUUID() + '.part';
   const fd = openSync(
@@ -104,6 +169,20 @@ export async function createSession(resources, { profileDir } = {}) {
   return directory;
 }
 export function readSession(directory, resources) {
+  // Installed connections live beside the one profile, independently of tmpdir.
+  if (basename(directory) === 'connection') {
+    privateDirectory(dirname(directory));
+    privateDirectory(directory);
+    const m = readJSON(join(directory, 'session.json'));
+    if (m.format !== 'clutter-profile-connection-v1' || m.directory !== directory ||
+        m.profileDir !== join(dirname(directory), 'profile') || m.spaceId !== null ||
+        !/^[a-f0-9-]{36}$/.test(m.id) || !Number.isInteger(m.port) || m.port < 1024 || m.port > 65535 ||
+        !m.tokens || Object.keys(m.tokens).sort().join() !== 'admin,automation,ui' ||
+        Object.values(m.tokens).some(t => typeof t !== 'string' || !/^[a-f0-9-]{36}$/.test(t)))
+      throw Error('INVALID_PROFILE_CONNECTION');
+    privateDirectory(join(directory, 'pending'));
+    return { ...m, bundleId: verifyBundle(resources) };
+  }
   if (
     realpathSync(directory) !== directory ||
     dirname(directory) !== realpathSync(tmpdir()) ||

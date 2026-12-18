@@ -2,7 +2,7 @@ import React, {
   memo, useCallback, useEffect, useRef, useState, useSyncExternalStore,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { mountWorkspace as mountProductWorkspace } from '../../../ui/src/app.jsx';
+import { createWorkspace as createProductWorkspace } from '../../../ui/src/app.jsx';
 export { mountWelcome } from '../../../ui/src/app.jsx';
 
 function useModel(model, select) {
@@ -358,26 +358,30 @@ function EditorControls({ model }) {
 }
 
 // Only the integration test bundle resolves @clutter/ui/app to this fixture.
-export function mountWorkspace(target, options) {
-  const mounted = mountProductWorkspace(target, { ...options, sidebar: null });
-  const { model } = mounted;
-  const document = target.ownerDocument;
-  const observer = new document.defaultView.MutationObserver(() => {
-    const workspace = target.querySelector('.workspace:not([inert])');
-    if (!workspace) return;
-    observer.disconnect();
-    const controls = document.createElement('div');
-    workspace.prepend(controls);
-    createRoot(controls).render(
-      <>
-        <Sidebar model={model} />
-        <PageBar model={model} />
-        <Tabs model={model} />
-        <Status model={model} />
-        <EditorControls model={model} />
-      </>
-    );
-  });
-  observer.observe(target, { childList: true, subtree: true, attributeFilter: ['inert'] });
-  return mounted;
+export function createWorkspace(target, options) {
+  const { model, mount } = createProductWorkspace(target, { ...options, sidebar: null });
+  return {
+    model,
+    mount(root) {
+      const document = target.ownerDocument;
+      const observer = new document.defaultView.MutationObserver(() => {
+        const workspace = target.querySelector('.workspace:not([inert])');
+        if (!workspace) return;
+        observer.disconnect();
+        const controls = document.createElement('div');
+        workspace.prepend(controls);
+        createRoot(controls).render(
+          <>
+            <Sidebar model={model} />
+            <PageBar model={model} />
+            <Tabs model={model} />
+            <Status model={model} />
+            <EditorControls model={model} />
+          </>
+        );
+      });
+      observer.observe(target, { childList: true, subtree: true, attributeFilter: ['inert'] });
+      return mount(root);
+    },
+  };
 }

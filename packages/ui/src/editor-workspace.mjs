@@ -2,15 +2,7 @@ import { renderFormattingToolbar } from './formatting-toolbar.mjs';
 import { renderSlashMenu } from './slash-menu.mjs';
 import { EditorSession, EditingContextRegistry, sha256, toBase64, fromBase64, MAX_ASSET_BYTES, isImageMime } from '@clutter/core';
 import { createEditorReplica, browserCodec, OrderedHistory } from '@clutter/editor/browser';
-// A native picker may leave File.type empty for less common image formats.
-// Use its extension as a MIME hint, without a format allowlist or conversion.
-function imageFileMime(file) {
-  if (isImageMime(file.type?.toLowerCase())) return file.type.toLowerCase();
-  const extension = file.name.split('.').at(-1)?.toLowerCase();
-  const alias = { jpg: 'jpeg', jpe: 'jpeg', tif: 'tiff', svg: 'svg+xml', ico: 'vnd.microsoft.icon' };
-  const candidate = 'image/' + (alias[extension] ?? extension);
-  return isImageMime(candidate) ? candidate : 'image/x-unknown';
-}
+import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 function chooseImageFile(document) {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -581,6 +573,20 @@ export class EditorWorkspace {
     this.safeToRelease = false;
     for (const { view } of this.views.values())
       view.setProps({ editable: () => this.isEditable() });
+  }
+  async discardAfterSpaceDeletion() {
+    this.freeze();
+    await Promise.allSettled([...this.mountTasks]);
+    for (const id of [...this.views.keys()]) this.unmount(id);
+    await Promise.all([...this.contexts.values()].map(session =>
+      session.discardAfterSpaceDeletion(this.spaceId)));
+    this.contexts.clear();
+    this.imagePreparations.clear();
+    this.taskCommands.clear();
+    this.taskActions.clear();
+    this.histories.clear();
+    this.bookmarks.clear();
+    this.viewports.clear();
   }
   // Called only after prepareClose succeeds. Unsafe sessions are never auto-disposed.
   async releaseAfterClose() {

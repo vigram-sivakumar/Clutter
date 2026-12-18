@@ -1,5 +1,5 @@
-import { CoreClient } from '@clutter/core';
-import { mountWelcome, mountWorkspace } from '@clutter/ui/app';
+import { CoreClient, fromBase64 } from '@clutter/core';
+import { createWorkspace, mountWelcome } from '@clutter/ui/app';
 const config = globalThis.__clutterHost;
 if (
   !config ||
@@ -14,6 +14,7 @@ const client = new CoreClient(async (command) => {
     headers: {
       authorization: 'Bearer ' + config.token,
       'content-type': 'application/json',
+      'x-clutter-window-id': config.windowId,
     },
     body: JSON.stringify(command),
     signal: AbortSignal.timeout(10000),
@@ -25,6 +26,8 @@ const target = document.querySelector('#app');
 const onStartupPhase = (event) => globalThis.__clutterHostEvent?.({ event });
 let welcomeRoot;
 let model;
+let workspaceRoot;
+let switching;
 let creation;
 let closing = false;
 
@@ -35,7 +38,7 @@ async function requestWorkspace(request) {
       authorization: 'Bearer ' + config.token,
       'content-type': 'application/json',
     },
-    body: JSON.stringify(request),
+    body: JSON.stringify({ ...request, windowId: config.windowId }),
     signal: AbortSignal.timeout(10000),
   });
   const result = await response.json();
@@ -43,51 +46,253 @@ async function requestWorkspace(request) {
   return result.value;
 }
 
-function startWorkspace(space = null) {
-  welcomeRoot?.unmount();
-  welcomeRoot = null;
-  ({ model } = mountWorkspace(target, {
+function buildWorkspace(space, initialPageId) {
+  return createWorkspace(target, {
     client,
     ...config,
     ...(space ? {
       spaceId: space.spaceId,
       spaceName: space.displayName,
       deferInitialEditor: true,
+      initialPageId,
+      onSwitchSpace: switchSpace,
+      onCreateSpace: createProfileSpace,
+      onUpdateSpace: updateSpaceAvatar,
+      onRenameSpace: (spaceId, name, operationId) => changeProfileSpace({
+        apiVersion: 1, method: 'space.rename', spaceId, name, operationId,
+      }),
+      onDeleteSpace: deleteProfileSpace,
+      readAvatar: readSpaceAvatar,
     } : {}),
     browseUnsplash,
     openUnsplashLink: globalThis.__clutterOpenUnsplashLink,
     onStartupPhase,
     openWindow:
       typeof globalThis.__clutterOpenWindow === 'function'
-        ? (request) => globalThis.__clutterOpenWindow(request)
+        ? (request) => globalThis.__clutterOpenWindow(space
+          ? { ...request, spaceId: space.spaceId }
+          : request)
         : null,
     stateStore: {
-      load: () => windowState({ action: 'read' }),
-      save: (record) => windowState({ action: 'write', ...record }),
+      load: () => windowState({ action: 'read' }, space?.spaceId),
+      save: (record) => windowState({ action: 'write', ...record }, space?.spaceId),
     },
-  }));
+  });
+}
+
+function showWorkspace(workspace) {
+  welcomeRoot?.unmount();
+  welcomeRoot = null;
+  model = workspace.model;
+  workspaceRoot = workspace.mount(workspaceRoot);
+}
+
+function startWorkspace(space = null, initialPageId = null) {
+  const workspace = buildWorkspace(space, initialPageId);
+  showWorkspace(workspace);
   // WindowWorkspace publishes failures for the rendered startup error frame.
   void model.start().catch(() => {});
 }
 
-async function start() {
+async function createProfileSpace(name, operationId, avatar) {
+  if (closing || creation || switching) return 'This window is busy. Try again.';
+  const source = model;
+  const request = client.execute({
+    apiVersion: 1, method: 'space.create', name, operationId, ...(avatar ? { avatar } : {}),
+  });
+  creation = request;
+  let result;
+  try {
+    result = await request;
+  } finally {
+    creation = undefined;
+  }
+  if (!result.ok) return result.error.code === 'OUTCOME_UNKNOWN'
+    ? 'Couldn’t confirm creation. Try again.'
+    : 'Couldn’t create the space. Try again.';
+
+  const error = await switchSpace(result.value);
+  if (error) {
+    void source.refreshSpaces();
+    return { error: 'Space created. ' + error, created: true };
+  }
+}
+
+async function updateSpaceAvatar(spaceId, operationId, avatar) {
+  return changeProfileSpace({
+    apiVersion: 1, method: 'space.update', spaceId, operationId, patch: { avatar },
+  });
+}
+
+async function changeProfileSpace(command) {
+  if (closing || creation || switching) return 'This window is busy. Try again.';
+  const source = model;
+  const request = client.execute(command);
+  creation = request;
+  try {
+    const result = await request;
+    if (!result.ok) return result.error.code === 'OUTCOME_UNKNOWN'
+      ? 'Couldn’t confirm the change. Try again.' : 'Couldn’t save the change. Try again.';
+    await source.refreshSpaces();
+  } finally {
+    creation = undefined;
+  }
+}
+
+async function deleteProfileSpace(spaceId, confirmationName, operationId) {
+  if (closing || creation || switching) return 'This window is busy. Try again.';
+  const source = model;
+  const request = client.execute({
+    apiVersion: 1, method: 'space.delete', spaceId, confirmationName, operationId,
+  });
+  creation = request;
+  let result;
+  try {
+    result = await request;
+  } finally {
+    creation = undefined;
+  }
+  if (!result.ok) {
+    if (result.error.code === 'SPACE_NAME_MISMATCH')
+      return 'The Space name has changed. Enter its current name to confirm.';
+    return result.error.code === 'OUTCOME_UNKNOWN'
+      ? 'Couldn’t confirm deletion. Try again.' : 'Couldn’t delete the Space. Try again.';
+  }
+  await source.refreshSpaces();
+}
+
+let eventsController;
+let eventsStopped = false;
+let deletionActions = Promise.resolve();
+
+async function connectWindowEvents() {
+  let connected;
+  const ready = new Promise(resolve => { connected = resolve; });
+  void (async () => {
+    while (!eventsStopped) {
+      eventsController = new AbortController();
+      try {
+        const response = await fetch(config.url + '/window-events', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + config.token, 'content-type': 'application/json' },
+          body: JSON.stringify({ windowId: config.windowId, spaceId: model?.spaceId ?? null }),
+          signal: eventsController.signal,
+        });
+        if (!response.ok || !response.body) throw Error('WINDOW_CONNECTION_UNAVAILABLE');
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let newline;
+          while ((newline = buffer.indexOf('\n')) !== -1) {
+            const event = JSON.parse(buffer.slice(0, newline));
+            buffer = buffer.slice(newline + 1);
+            if (event.type === 'connected') connected();
+            if (event.type === 'space-deleted' && ['close', 'switch'].includes(event.action)) {
+              deletionActions = deletionActions.then(() => applyDeletionAction(event)).catch(() => {
+                model?.notify('Could not finish the window change. Reconnecting…');
+                eventsController?.abort();
+              });
+            }
+          }
+        }
+      } catch {
+        if (!eventsStopped) model?.notify('Reconnecting to Clutter…');
+      }
+      if (!eventsStopped) await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  })();
+  return ready;
+}
+
+async function applyDeletionAction(event) {
+  await creation?.catch(() => {});
+  await switching?.catch(() => {});
+  if (model?.spaceId !== event.spaceId) return;
+  const source = model;
+  switching = (async () => {
+    await source.discardAfterSpaceDeletion();
+    source.surfaces.destroy();
+    workspaceRoot?.unmount();
+    workspaceRoot = undefined;
+    model = undefined;
+    if (event.action === 'close') {
+      clearInterval(poll);
+      closing = true;
+      if (typeof globalThis.__clutterCloseWindow === 'function') globalThis.__clutterCloseWindow();
+      else globalThis.close();
+    } else {
+      await start(event.nextSpaceId);
+    }
+  })().finally(() => { switching = undefined; });
+  return switching;
+}
+
+addEventListener('pagehide', () => {
+  eventsStopped = true;
+  eventsController?.abort();
+});
+
+async function readSpaceAvatar(spaceId, hash) {
+  const result = await client.execute({ apiVersion: 1, method: 'space.avatar.read', spaceId, hash });
+  if (result.ok) return new Blob([fromBase64(result.value.payload)], { type: result.value.mime });
+}
+
+async function switchSpace(space) {
+  if (model?.spaceId === space.spaceId) return;
+  if (closing || creation || switching || !model?.ready) return 'This window is busy. Try again.';
+  const source = model;
+  switching = (async () => {
+    const result = await source.prepareClose();
+    if (!result.safe) {
+      return 'Could not switch Spaces. Pending work needs to be saved or protected.';
+    }
+
+    let workspace;
+    try {
+      workspace = buildWorkspace(space);
+      await workspace.model.start();
+      try {
+        await requestWorkspace({ action: 'select', spaceId: space.spaceId });
+      } catch (error) {
+        // The owner may have saved the selection even if its reply was lost.
+        const selected = await requestWorkspace({ action: 'read', initialSpaceId: null });
+        if (selected?.spaceId !== space.spaceId) throw error;
+      }
+    } catch {
+      workspace?.model.surfaces.destroy();
+      await source.resumeAfterRefusedClose();
+      return 'Could not open that Space. This window is still in ' + source.spaceName + '.';
+    }
+    showWorkspace(workspace);
+  })().finally(() => { switching = undefined; });
+  return switching;
+}
+
+async function start(initialSpaceId = config.initialSpaceId ?? null) {
   if (config.spaceId !== null) {
     startWorkspace();
     return;
   }
   onStartupPhase('loading');
   try {
-    const space = await requestWorkspace({ action: 'read' });
+    const space = await requestWorkspace({ action: 'read', initialSpaceId });
     if (closing) return;
-    if (space) startWorkspace(space);
-    else {
+    if (space) {
+      const initialPageId = initialSpaceId === null || space.spaceId === initialSpaceId
+        ? config.initialPageId : null;
+      startWorkspace(space, initialPageId);
+    } else {
       welcomeRoot = mountWelcome(target, {
         titlebarOverlay: config.titlebarOverlay,
-        onCreate(name) {
+        onCreate(name, operationId, avatar) {
           if (closing) throw Error('WINDOW_CLOSING');
           if (!creation) {
-            creation = requestWorkspace({ action: 'create', name })
-              .then(startWorkspace)
+            creation = requestWorkspace({ action: 'create', name, operationId, ...(avatar ? { avatar } : {}) })
+              .then((space) => startWorkspace(space))
               .finally(() => { creation = undefined; });
           }
           return creation;
@@ -118,14 +323,14 @@ async function browseUnsplash(request, signal) {
   if (!response.ok || !result.ok) throw Error(result.error || 'failed');
   return result.value;
 }
-async function windowState(request) {
+async function windowState(request, spaceId) {
   const r = await fetch(config.url + '/view-state', {
     method: 'POST',
     headers: {
       authorization: 'Bearer ' + config.token,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ ...request, windowId: config.windowId }),
+    body: JSON.stringify({ ...request, windowId: config.windowId, spaceId }),
     signal: AbortSignal.timeout(10000),
   });
   const result = await r.json();
@@ -137,9 +342,14 @@ const sync = async () => {
   if (syncing || !model?.ready || model.frozen) return;
   syncing = true;
   try {
-    await model.sync();
+    const source = model;
+    if (source.spaceName !== undefined) {
+      await source.refreshSpaces();
+      if (!source.spaces.some(space => space.spaceId === source.spaceId)) return;
+    }
+    await source.sync();
   } catch {
-    model.notify('Connection unavailable. Pending work is retained.');
+    model?.notify('Connection unavailable. Pending work is retained.');
   } finally {
     syncing = false;
   }
@@ -155,16 +365,27 @@ addEventListener('keydown', (e) => {
 globalThis.clutterWindow = {
   resume: async () => {
     closing = false;
+    if (switching) await switching;
     if (model && !(await model.resumeAfterRefusedClose())) return;
     clearInterval(poll);
     poll = setInterval(sync, 1000);
   },
   prepareClose: async () => {
     closing = true;
-    if (creation) await creation.catch(() => {});
+    if (creation) {
+      await creation.catch(() => {});
+      if (!closing) return { safe: false };
+    }
+    if (switching) {
+      await switching;
+      if (!closing) return { safe: false };
+    }
     const result = model ? await model.prepareClose() : { safe: true };
     if (result.safe) clearInterval(poll);
     return result;
   },
 };
-void start();
+void (async () => {
+  if (config.spaceId === null) await connectWindowEvents();
+  await start();
+})();

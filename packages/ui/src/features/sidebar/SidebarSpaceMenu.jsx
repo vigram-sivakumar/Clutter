@@ -5,31 +5,47 @@ import { OverflowMenuBody } from '../../components/menu/OverflowMenu';
 import { MenuItem } from '../../components/menu/MenuItem';
 import { Overlay } from '../../components/overlay/Overlay';
 import { buildSpaceMenu } from '../resource-actions/buildResourceMenu.ts';
+import { CreateSpaceDialog } from '../space-creation/CreateSpaceDialog';
+import { SettingsDialog } from '../settings/SettingsDialog';
+import { SpaceAvatar } from '../../components/space-avatar/SpaceAvatar';
 
-const spaceMenu = buildSpaceMenu();
-
-function spaceInitial(name) {
-  return (
-    <span className="sidebar__space-initial" aria-hidden="true">
-      {Array.from(name)[0]?.toUpperCase()}
-    </span>
-  );
-}
-
-export function SidebarSpaceMenu({ name, activeSpaceId, spaces }) {
+export function SidebarSpaceMenu({ name, activeSpaceId, spaces, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState(null);
   const anchorRef = useRef(null);
   const suppressReturnFocusRef = useRef(false);
-  const avatar = spaceInitial(name);
-  const title = <span className="sidebar__space-title">{name}</span>;
-  const entries = spaces?.length ? spaces : [{ spaceId: activeSpaceId, displayName: name }];
+  const currentSpace = spaces?.find(({ spaceId }) => spaceId === activeSpaceId) ??
+    { spaceId: activeSpaceId, displayName: name };
+  const entries = spaces?.length ? spaces : [currentSpace];
+
+  function openDialog(mode) {
+    suppressReturnFocusRef.current = true;
+    setDialog(mode);
+  }
+  const spaceMenu = buildSpaceMenu({
+    'new-space': onCreateSpace && (() => openDialog('in-app')),
+    'open-settings': onUpdateSpace && (() => openDialog('settings')),
+  });
+
+  async function saveSpace(name, operationId, avatar) {
+    const result = await onCreateSpace(name, operationId, avatar);
+    if (!result) setDialog(null);
+    return result;
+  }
+
+  const renderAvatar = (space) => (
+    <span className="sidebar__space-avatar" aria-hidden="true">
+      <SpaceAvatar avatar={space.avatar} name={space.displayName} spaceId={space.spaceId} readImage={readAvatar} />
+    </span>
+  );
+  const title = <span className="sidebar__space-title">{currentSpace.displayName}</span>;
 
   return (
     <>
       <Entry
         ref={anchorRef}
         className="sidebar__space"
-        leading={avatar}
+        leading={renderAvatar(currentSpace)}
         trailing={<AppIcon icon="caretDown" size={12} />}
         forceHover={open}
         aria-haspopup="menu"
@@ -52,11 +68,17 @@ export function SidebarSpaceMenu({ name, activeSpaceId, spaces }) {
           onOpenChange={setOpen}
           suppressReturnFocusRef={suppressReturnFocusRef}
         >
-          {entries.map(({ spaceId, displayName }) => {
+          {entries.map((space) => {
+            const { spaceId, displayName } = space;
             const current = spaceId === activeSpaceId;
+            const select = !current && onSwitchSpace ? () => {
+              setOpen(false);
+              onSwitchSpace(space);
+            } : undefined;
             return (
-              <MenuItem key={spaceId ?? 'active-space'} aria-current={current ? 'true' : undefined}
-                disabled={!current} leading={spaceInitial(displayName)}
+              <MenuItem key={spaceId ?? 'active-space'} className="space-menu__current"
+                aria-current={current ? 'true' : undefined} disabled={!current && !select}
+                leading={renderAvatar(space)} onClick={select}
                 trailing={current ? <AppIcon icon="tick" /> : undefined}>
                 <span className="sidebar__space-title">{displayName}</span>
               </MenuItem>
@@ -64,6 +86,26 @@ export function SidebarSpaceMenu({ name, activeSpaceId, spaces }) {
           })}
         </OverflowMenuBody>
       </Overlay>
+      {dialog === 'in-app' && (
+        <CreateSpaceDialog
+          variant="in-app"
+          onSave={saveSpace}
+          onClose={() => setDialog(null)}
+          returnFocusRef={anchorRef}
+        />
+      )}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          spaces={entries}
+          activeSpaceId={activeSpaceId}
+          readAvatar={readAvatar}
+          onUpdateSpace={onUpdateSpace}
+          onRenameSpace={onRenameSpace}
+          onDeleteSpace={onDeleteSpace}
+          onClose={() => setDialog(null)}
+          returnFocusRef={anchorRef}
+        />
+      )}
     </>
   );
 }

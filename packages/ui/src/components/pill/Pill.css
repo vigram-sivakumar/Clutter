@@ -1,0 +1,58 @@
+.pill {
+  --pill-base: var(--surface-tertiary);
+  --pill-surface: color-mix(
+    in srgb,
+    var(--surface-tertiary) 98%,
+    rgb(var(--state-base)) 2%
+  );
+  --pill-height: 22px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  /* Never wider than the line it sits on: a pill longer than that shrinks, and its label truncates
+     (`.pill__label`). Short pills are untouched — nothing shrinks until the line runs out of room. */
+  flex-shrink: 1;
+  /* Explicit now that the pill no longer clips (the dismiss badge overhangs it): a flex item's automatic minimum
+     would otherwise be its full text width. */
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: var(--pill-height);
+
+  color: var(--foreground-secondary);
+  background-color: var(--pill-surface);
+  border-radius: var(--badge-radius);
+  padding-block: 0;
+  padding-inline: 6px;
+  line-height: var(--lh-ui-body);
+  white-space: nowrap;
+  font-size: var(--text-ui-body);
+
+  -webkit-font-smoothing: auto;
+}
+
+/* Compact variant: metadata and page chrome. */
+.pill.pill--small {
+  --pill-height: 20px;
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+/* The pill's text. Block-level, so `text-overflow` applies (a bare text node in the pill's flex box never
+   gets an ellipsis); `min-width: 0` lets it shrink below its text. */
+.pill__label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.entry-interactive:not(.entry-disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus) .pill,
+.entry-force-hover:not(.entry-disabled) .pill {
+  background: color-mix(
+    in srgb,
+    var(--pill-surface),
+    rgb(var(--state-base)) 6%
+  );
+}

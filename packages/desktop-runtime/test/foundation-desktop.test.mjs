@@ -385,6 +385,7 @@ function renderBundledBrowser(
   Object.assign(dom.window, {
     structuredClone,
     AbortSignal,
+    AbortController,
     TextEncoder,
     TextDecoder,
     ResizeObserver: class {
@@ -418,8 +419,19 @@ function renderBundledBrowser(
     return {
       ok: response.ok,
       status: response.status,
+      body: response.body,
       json: async () => dom.window.JSON.parse(await response.text()),
     };
+  };
+  let closeRequested = false;
+  dom.window.__clutterCloseWindow = () => {
+    void (async () => {
+      const result = await dom.window.clutterWindow.prepareClose();
+      if (result.safe) {
+        closeRequested = true;
+        dom.window.dispatchEvent(new dom.window.Event('pagehide'));
+      } else errors.push('Deletion window close was refused');
+    })();
   };
   dom.window.__clutterHost = config;
   if (onOpenWindow) dom.window.__clutterOpenWindow = onOpenWindow;
@@ -429,6 +441,11 @@ function renderBundledBrowser(
       ? appWithTestControls
       : readFileSync(join(resources, 'web/app.js'), 'utf8')
   );
+  const nativeClose = dom.window.close.bind(dom.window);
+  dom.window.close = () => {
+    dom.window.dispatchEvent(new dom.window.Event('pagehide'));
+    nativeClose();
+  };
   const doc = dom.window.document;
   const wait = async (check) => {
     for (let n = 0; n < 250; n++) {
@@ -458,10 +475,11 @@ function renderBundledBrowser(
     button('Save').click();
     await wait(() => doc.querySelector('[role=status]').textContent === 'Saved');
   };
-  return { dom, doc, wait, button, active, type, saved, events, errors };
+  return { dom, doc, wait, button, active, type, saved, events, errors,
+    get closeRequested() { return closeRequested; } };
 }
 
-test('bundled welcome, peer Space creation and saved workspace reopen share the profile', async (t) => {
+test('bundled welcome, in-app Space creation, peer commands and guarded per-window switching share the profile', async (t) => {
   const profileDir = join(realpathSync(base), 'welcome-profile');
   const dir = await createSession(resources, { profileDir });
   sessions.push(dir);
@@ -487,8 +505,45 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
     body: JSON.stringify({ action: 'create', name: 'Wrong client' }),
   });
   assert.equal(rejected.ok, false);
-  let ui = renderBundledBrowser(config);
-  t.after(() => ui?.dom.window.close());
+  let selectionFailure;
+  let firstCreatedAt;
+  const firstCreateReply = Promise.withResolvers();
+  const createRequests = [];
+  let ui = renderBundledBrowser(config, {
+    async request(address, options) {
+      const command = JSON.parse(options.body);
+      if (address.endsWith('/workspace') && command.action === 'create') {
+        const response = await fetch(address, options);
+        const created = await response.clone().json();
+        assert.equal(created.ok, true);
+        firstCreatedAt = created.value.createdAt;
+        return response;
+      }
+      if (address.endsWith('/api') && command.method === 'space.create') {
+        createRequests.push(command);
+        if (createRequests.length === 1) {
+          const response = await fetch(address, options);
+          assert.equal((await response.json()).ok, true);
+          await firstCreateReply.promise;
+          throw Error('Lost response after durable Space creation');
+        }
+      }
+      if (selectionFailure && address.endsWith('/workspace') &&
+          command.action === 'select') {
+        if (selectionFailure === 'lost-reply') {
+          const response = await fetch(address, options);
+          assert.equal(response.ok, true);
+          await response.json();
+        }
+        return Response.json({ error: 'INJECTED_SELECTION_FAILURE' }, { status: 400 });
+      }
+      return fetch(address, options);
+    },
+  });
+  t.after(() => {
+    firstCreateReply.resolve();
+    ui?.dom.window.close();
+  });
   const welcomeAction = () => ui.doc.querySelector('button[aria-label="Create a new space"]');
   await ui.wait(welcomeAction);
   assert.ok(ui.doc.querySelector('.gradient-grainy'));
@@ -503,9 +558,26 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
   await ui.wait(() => ui.doc.activeElement?.id === 'space-details-name');
   ui.button('Create').click();
   await ui.wait(() => ui.doc.querySelector('.space-details__name--shake'));
+  const avatarButton = () => ui.doc.querySelector('button[aria-label="Change avatar"]');
+  const avatarPicker = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
+  async function previewAvatar(initial, label) {
+    await ui.wait(() => avatarButton()?.textContent === initial &&
+      !avatarButton().disabled && avatarButton().getAttribute('aria-disabled') !== 'true');
+    avatarButton().click();
+    await ui.wait(avatarPicker);
+    const emoji = label
+      ? avatarPicker().querySelector('button[aria-label="' + label + '"]')
+      : avatarPicker().querySelector('.emoji-tray__grid button');
+    const glyph = emoji.textContent;
+    emoji.click();
+    await ui.wait(() => !avatarPicker() && avatarButton()?.querySelector('.emoji-icon')?.textContent === glyph);
+    return glyph;
+  }
   const name = ui.doc.querySelector('#space-details-name');
+  assert.equal(avatarButton(), null);
   Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(name, 'Studio');
   name.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  const studioEmoji = await previewAvatar('S');
   ui.button('Create').click();
   await ui.wait(() => ui.doc.querySelector('.workspace:not([inert])'));
   assert.equal(ui.doc.querySelector('.welcome-screen'), null);
@@ -557,8 +629,8 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
   assert.deepEqual(resultFor(2), secondSpace);
   const listed = resultFor(3);
   assert.deepEqual(listed.value.spaces, [
-    { spaceId: secondSpace.value.spaceId, displayName: 'CLI Test Space' },
-    { spaceId, displayName: 'Studio' },
+    { spaceId: secondSpace.value.spaceId, displayName: 'CLI Test Space', createdAt: secondSpace.value.createdAt },
+    { spaceId, displayName: 'Studio', createdAt: firstCreatedAt, avatar: { type: 'emoji', emoji: studioEmoji } },
   ]);
   assert.deepEqual(JSON.parse((await run(dir, [], JSON.stringify(listSpaces))).out), listed);
   const conflicting = await run(dir, [], JSON.stringify({ ...createSpace, name: 'Different Space' }));
@@ -566,7 +638,7 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
   assert.equal(JSON.parse(conflicting.out).error.code, 'OPERATION_ID_REUSED');
 
   const created = await run(dir, [], JSON.stringify(command({ spaceId }, {
-    method: 'page.create', operationId: 'welcome-first-note',
+    method: 'page.create', operationId: 'welcome-first-note', pageId: 'studio-note',
     kind: 'note', content: pageContent('First note', 'Saved in Studio'), properties: {},
   })));
   assert.equal(created.code, 0, created.out);
@@ -576,7 +648,222 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
   await ui.wait(firstNote);
   firstNote().click();
   await ui.wait(() => ui.active()?.textContent.includes('Saved in Studio'));
+  const studioPane = ui.active().closest('[data-pane]').dataset.pane;
+  const secondId = secondSpace.value.spaceId;
+  const otherNote = {
+    apiVersion: 1, spaceId: secondId, method: 'page.create', operationId: 'welcome-second-note',
+    pageId: 'second-note', kind: 'note', content: pageContent('Second note', 'Saved in CLI Test Space'),
+    properties: {},
+  };
+  const secondNote = await run(dir, [], JSON.stringify(otherNote));
+  assert.equal(secondNote.code, 0, secondNote.out);
+
+  const routing = await run(dir, ['--mcp'], [
+    initialize,
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    callTool(2, { apiVersion: 1, method: 'page.read', pageId: 'second-note', spaceId: secondId }),
+    callTool(3, { apiVersion: 1, method: 'page.read', pageId: 'second-note', spaceId }),
+  ].map(JSON.stringify).join('\n') + '\n');
+  assert.equal(routing.code, 0, routing.err);
+  const routed = routing.out.trim().split('\n').map(JSON.parse);
+  const routeResult = (id) => JSON.parse(routed.find((frame) => frame.id === id).result.content[0].text);
+  assert.equal(routeResult(2).value.title, 'Second note');
+  assert.equal(routeResult(3).error.code, 'NOT_FOUND');
+
+  const peer = renderBundledBrowser({ ...config, windowId: 'other-window' });
+  t.after(() => peer.dom.window.close());
+  const selected = (browser) => browser.doc.querySelector('.sidebar__space-title')?.textContent;
+  const choose = async (name) => {
+    ui.doc.querySelector('.sidebar__space').click();
+    await ui.wait(() => spaceRow(name)?.getAttribute('aria-disabled') === null);
+    spaceRow(name).click();
+  };
+  await peer.wait(() => selected(peer) === 'Studio' && !!peer.active());
+  await control(dir, { failSaves: true, failProtection: true });
+  await ui.type('Studio pending edit');
+  await choose('CLI Test Space');
+  await ui.wait(() => ui.doc.querySelector('.sidebar__space-error')?.textContent.includes('Pending work'));
+  assert.equal(selected(ui), 'Studio');
+  assert.equal(ui.active().querySelector('p').textContent, 'Studio pending edit');
+  assert.equal(ui.active().getAttribute('contenteditable'), 'true');
+
+  await control(dir, { failSaves: false, failProtection: false });
+  selectionFailure = 'write-failed';
+  await choose('CLI Test Space');
+  await ui.wait(() => ui.doc.querySelector('.sidebar__space-error')?.textContent.includes('Could not open that Space'));
+  assert.equal(selected(ui), 'Studio');
+  assert.equal(ui.active().getAttribute('contenteditable'), 'true');
+  selectionFailure = 'lost-reply';
+
+  await choose('CLI Test Space');
+  await ui.wait(() => selected(ui) === 'CLI Test Space' &&
+    ui.active()?.textContent.includes('Saved in CLI Test Space'));
+  selectionFailure = undefined;
+  const secondPane = ui.active().closest('[data-pane]').dataset.pane;
+  assert.notEqual(secondPane, studioPane);
+  assert.equal(firstNote(), undefined);
+  assert.equal(selected(peer), 'Studio');
+
+  const child = renderBundledBrowser({
+    ...config, windowId: 'child-window', initialPageId: 'second-note', initialSpaceId: secondId,
+  });
+  t.after(() => child.dom.window.close());
+  await child.wait(() => selected(child) === 'CLI Test Space' &&
+    child.active()?.textContent.includes('Saved in CLI Test Space'));
+
+  await choose('Studio');
+  await ui.wait(() => selected(ui) === 'Studio' && ui.active()?.querySelector('p')?.textContent === 'Studio pending edit');
+  assert.equal(ui.active().closest('[data-pane]').dataset.pane, studioPane);
+  await choose('CLI Test Space');
+  await ui.wait(() => selected(ui) === 'CLI Test Space' &&
+    ui.active()?.closest('[data-pane]').dataset.pane === secondPane);
+
+  const dialog = () => ui.doc.querySelector('[role="dialog"][aria-label="New space"]');
+  const closeButton = () => dialog()?.querySelector('button[aria-label="Close"]');
+  const createError = () => dialog()?.querySelector('[role="alert"]')?.textContent;
+  async function openNewSpace() {
+    ui.doc.querySelector('.sidebar__space').click();
+    const newSpace = () => [...ui.doc.querySelectorAll('[role=menuitem]')]
+      .find((row) => row.textContent === 'New space');
+    await ui.wait(() => newSpace()?.getAttribute('aria-disabled') === null);
+    newSpace().click();
+    await ui.wait(() => dialog()?.contains(ui.doc.activeElement) &&
+      ui.doc.activeElement.id === 'space-details-name');
+  }
+  await openNewSpace();
+  assert.equal(dialog().querySelector('h2').textContent, 'New space');
+  assert.equal(welcomeAction(), null);
+  assert.equal(ui.button('Go back'), undefined);
+  ui.doc.activeElement.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(dialog());
+  closeButton().click();
+  await ui.wait(() => !dialog());
+  assert.equal(createRequests.length, 0);
+  assert.equal(selected(ui), 'CLI Test Space');
+
+  await control(dir, { failSaves: true, failProtection: true });
+  await ui.type('Pending before new Space');
+  await openNewSpace();
+  ui.button('Create').click();
+  await ui.wait(() => dialog()?.querySelector('.space-details__name--shake'));
+  assert.equal(createRequests.length, 0);
+  const newName = ui.doc.activeElement;
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(newName, '  Design  ');
+  newName.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  await previewAvatar('D');
+  avatarButton().click();
+  await ui.wait(avatarPicker);
+  avatarPicker().querySelector('button[aria-label="Remove avatar"]').click();
+  await ui.wait(() => !avatarPicker() && avatarButton()?.textContent === 'D');
+  const designEmoji = await previewAvatar('D');
+  assert.equal(createRequests.length, 0);
+  ui.button('Create').click();
+  await ui.wait(() => ui.button('Creating…')?.disabled && createRequests.length === 1);
+  assert.ok(closeButton().disabled);
+  dialog().querySelector('form').dispatchEvent(new ui.dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(createRequests.length, 1);
+  const closingDuringCreate = ui.dom.window.clutterWindow.prepareClose();
+  await ui.dom.window.clutterWindow.resume();
+  firstCreateReply.resolve();
+  assert.equal((await closingDuringCreate).safe, false);
+  await ui.wait(() => createError()?.includes('confirm creation'));
+  assert.equal(selected(ui), 'CLI Test Space');
+
+  ui.button('Create').click();
+  await ui.wait(() => createError()?.includes('Space created.') && createError().includes('Pending work'));
+  assert.equal(selected(ui), 'CLI Test Space');
+  assert.equal(ui.active()?.querySelector('p')?.textContent, 'Pending before new Space');
+  await control(dir, { failSaves: false, failProtection: false });
+  ui.button('Create').click();
+  await ui.wait(() => selected(ui) === 'Design' && !dialog());
+  assert.equal(selected(peer), 'Studio');
+  assert.equal(selected(child), 'CLI Test Space');
+  assert.equal(createRequests.length, 3);
+  assert.deepEqual(createRequests[0], {
+    apiVersion: 1, method: 'space.create', name: 'Design', operationId: createRequests[0].operationId,
+    avatar: { type: 'emoji', emoji: designEmoji },
+  });
+  assert.deepEqual(createRequests, Array(3).fill(createRequests[0]));
+
+  const cliSpaces = JSON.parse((await run(dir, [], JSON.stringify(listSpaces))).out);
+  assert.equal(cliSpaces.value.spaces.filter((space) => space.displayName === 'Design').length, 1);
+  const design = cliSpaces.value.spaces.find((space) => space.displayName === 'Design');
+  assert.deepEqual(design.avatar, { type: 'emoji', emoji: designEmoji });
+
+  const settings = () => ui.doc.querySelector('[role="dialog"][aria-label="Settings"]');
+  const openSettings = async () => {
+    ui.doc.querySelector('.sidebar__space').click();
+    const item = () => [...ui.doc.querySelectorAll('[role=menuitem]')].find((row) => row.textContent === 'Settings');
+    await ui.wait(() => item()?.getAttribute('aria-disabled') === null);
+    item().click();
+    await ui.wait(settings);
+  };
+  await openSettings();
+  const settingsTab = (name) => [...settings().querySelectorAll('[role=tab]')]
+    .find((tab) => tab.querySelector('.settings-sidebar__name')?.textContent === name);
+  assert.deepEqual([...settings().querySelectorAll('.section-header__title')].map((header) => header.textContent),
+    ['Spaces']);
+  assert.equal(settings().querySelectorAll('[role=tab]').length, 3);
+  assert.equal(settingsTab('Design').querySelector('.pill').textContent, 'Current');
+  assert.equal(settingsTab('Design').getAttribute('aria-selected'), 'true');
+  assert.equal(settings().querySelector('[role=tabpanel] input').value, 'Design');
+  assert.ok(settings().querySelector('[role=tabpanel] input').readOnly);
+  assert.doesNotMatch(settings().textContent, /Location/);
+  assert.ok(settings().querySelector('button[aria-label="Edit space name"]'));
+  assert.equal(settingsTab('Studio').hasAttribute('title'), false);
+  settingsTab('Studio').click();
+  await ui.wait(() => settings().querySelector('[role=tabpanel] input')?.value === 'Studio');
+  assert.equal(settingsTab('Studio').getAttribute('aria-selected'), 'true');
+  assert.equal(settingsTab('Design').getAttribute('aria-current'), 'true');
+  assert.equal(selected(ui), 'Design');
+  settingsTab('Design').click();
+  await ui.wait(() => settings().querySelector('[role=tabpanel] input')?.value === 'Design');
+  avatarButton().click();
+  await ui.wait(avatarPicker);
+  avatarPicker().querySelector('button[aria-label="Remove avatar"]').click();
+  await ui.wait(() => !avatarPicker() && avatarButton()?.textContent === 'D');
+  const savedEmoji = await previewAvatar('D', 'rocket');
+  await ui.wait(() => ui.doc.querySelector('.sidebar__space .emoji-icon')?.textContent === savedEmoji);
+  settings().querySelector('button[aria-label="Close settings"]').click();
+  await ui.wait(() => !settings() && ui.doc.activeElement === ui.doc.querySelector('.sidebar__space'));
+
+  const avatarPayload = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
+  const updateAvatar = {
+    apiVersion: 1, method: 'space.update', spaceId: secondId, operationId: 'test-avatar-image',
+    patch: { avatar: { type: 'image', mime: 'image/png', payload: avatarPayload } },
+  };
+  const uploaded = JSON.parse((await run(dir, [], JSON.stringify(updateAvatar))).out);
+  assert.equal(uploaded.ok, true);
+  const readAvatar = { apiVersion: 1, method: 'space.avatar.read', spaceId: secondId, hash: uploaded.value.avatar.hash };
+  assert.equal(JSON.parse((await run(dir, [], JSON.stringify(readAvatar))).out).value.payload, avatarPayload);
+  assert.equal(JSON.parse((await run(dir, [], JSON.stringify({ ...readAvatar, spaceId }))).out).error.code, 'AVATAR_NOT_FOUND');
+  const finalSpaces = JSON.parse((await run(dir, [], JSON.stringify(listSpaces))).out);
+  assert.deepEqual(finalSpaces.value.spaces.find((space) => space.spaceId === design.spaceId).avatar,
+    { type: 'emoji', emoji: savedEmoji });
+  const mcpSpaces = await run(dir, ['--mcp'], [
+    initialize,
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    callTool(4, listSpaces),
+    callTool(5, updateAvatar),
+    callTool(6, readAvatar),
+  ].map(JSON.stringify).join('\n') + '\n');
+  assert.equal(mcpSpaces.code, 0, mcpSpaces.err);
+  const responses = mcpSpaces.out.trim().split('\n').map(JSON.parse);
+  const mcpResult = (id) => JSON.parse(responses.find((item) => item.id === id).result.content[0].text);
+  assert.deepEqual(mcpResult(4), finalSpaces);
+  assert.deepEqual(mcpResult(5), uploaded);
+  assert.equal(mcpResult(6).value.payload, avatarPayload);
+
+  await choose('CLI Test Space');
+  await ui.wait(() => selected(ui) === 'CLI Test Space' &&
+    ui.active()?.querySelector('p')?.textContent === 'Pending before new Space');
+  assert.equal(ui.active().closest('[data-pane]').dataset.pane, secondPane);
+
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.equal((await peer.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.equal((await child.dom.window.clutterWindow.prepareClose()).safe, true);
+  child.dom.window.close();
+  peer.dom.window.close();
   ui.dom.window.close();
   ui = null;
   const stopped = await control(dir, 'stop');
@@ -588,6 +875,7 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
   const reopened = JSON.parse((await run(reopenedDir)).out);
   assert.equal(reopened.spaceId, spaceId);
   assert.deepEqual(JSON.parse((await run(reopenedDir, [], JSON.stringify(createSpace))).out), secondSpace);
+  assert.equal(JSON.parse((await run(reopenedDir, [], JSON.stringify(readAvatar))).out).value.payload, avatarPayload);
   const reopenedSession = readSession(reopenedDir, resources);
   const initialEditor = Promise.withResolvers();
   let workspaceWasVisible;
@@ -607,7 +895,9 @@ test('bundled welcome, peer Space creation and saved workspace reopen share the 
   assert.equal(ui.doc.querySelector('.welcome-screen'), null);
   assert.equal(ui.doc.querySelector('.ProseMirror'), null);
   initialEditor.resolve();
-  await ui.wait(() => ui.active()?.textContent.includes('Saved in Studio'));
+  await ui.wait(() => selected(ui) === 'CLI Test Space' &&
+    ui.active()?.querySelector('p')?.textContent === 'Pending before new Space');
+  assert.equal(ui.active().closest('[data-pane]').dataset.pane, secondPane);
   assert.equal(ui.errors.length, 0, ui.errors.join('\n'));
 });
 
@@ -3411,7 +3701,7 @@ test('served editor CSS includes framework hidden-selection rules and resolves p
   assert.ok(!graph.browserInputs.some((p) => p.endsWith('editor/src/table-selection-handles.mjs')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('prosemirror-tables/style/tables.css')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('prosemirror-view/style/prosemirror.css')));
-  assert.ok(graph.styleInputs.some((p) => p.endsWith('editor/src/style.css')));
+  assert.ok(graph.styleInputs.some((p) => p.endsWith('editor/src/Editor.css')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('design-system/tokens.css')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('design-system/theme.css')));
   const css = readFileSync(join(resources, 'web/style.css'), 'utf8');
@@ -3767,3 +4057,344 @@ test('native refusal helper scopes faults and reset to one disposable session an
     }
   }
 });
+
+test('Space Settings rename and typed permanent deletion share CLI/MCP and invalidate peer drafts through Welcome', async (t) => {
+  const profileDir = join(realpathSync(base), 'lifecycle-profile');
+  const dir = await createSession(resources, { profileDir });
+  sessions.push(dir);
+  const session = readSession(dir, resources);
+  const execute = async (command) => JSON.parse((await run(dir, [], JSON.stringify({
+    apiVersion: 1, ...command,
+  }))).out);
+  const first = (await execute({ method: 'space.create', name: 'Studio', operationId: 'lifecycle-studio' })).value;
+  const second = (await execute({ method: 'space.create', name: 'Home', operationId: 'lifecycle-home' })).value;
+  const created = await execute(command({ spaceId: first.spaceId }, {
+    method: 'page.create', operationId: 'lifecycle-note', pageId: 'lifecycle-note', kind: 'note',
+    content: pageContent('Retained note', 'Original content'), properties: {},
+  }));
+  assert.equal(created.ok, true);
+  const otherNote = await execute(command({ spaceId: second.spaceId }, {
+    method: 'page.create', operationId: 'home-note', pageId: 'home-note', kind: 'note',
+    content: pageContent('Other Space note', 'Other Space saved content'), properties: {},
+  }));
+  assert.equal(otherNote.ok, true);
+  const owner = JSON.parse((await run(dir)).out);
+  const config = {
+    url: owner.url, token: session.tokens.ui, spaceId: null,
+    initialSpaceId: first.spaceId, initialPageId: 'lifecycle-note', windowId: 'lifecycle-main',
+  };
+  const ui = renderBundledBrowser(config);
+  const peer = renderBundledBrowser({ ...config, windowId: 'lifecycle-peer' });
+  const otherWindow = renderBundledBrowser({
+    ...config, initialSpaceId: second.spaceId, initialPageId: 'home-note', windowId: 'lifecycle-other-space',
+  });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); otherWindow.dom.window.close(); });
+  const selected = (window) => window.doc.querySelector('.sidebar__space-title')?.textContent;
+  await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Original content');
+  await peer.wait(() => peer.active()?.querySelector('p')?.textContent === 'Original content');
+  await otherWindow.wait(() => otherWindow.active()?.querySelector('p')?.textContent === 'Other Space saved content');
+  const otherEditor = otherWindow.active();
+  const retainedEditor = ui.active();
+  ui.doc.querySelector('.sidebar__space').click();
+  await ui.wait(() => [...ui.doc.querySelectorAll('[role=menuitem]')].some(row => row.textContent === 'Settings'));
+  [...ui.doc.querySelectorAll('[role=menuitem]')].find(row => row.textContent === 'Settings').click();
+  const settings = () => ui.doc.querySelector('[role=dialog][aria-label=Settings]');
+  await ui.wait(settings);
+  const edit = () => settings().querySelector('button[aria-label="Edit space name"]');
+  const input = () => settings().querySelector('input.space-page__input');
+  const displayedId = () => settings().querySelector('.space-page__id');
+  const copyId = () => settings().querySelector('button[aria-label="Copy space ID"]');
+  const copiedIds = [];
+  let clipboardRefused = false;
+  Object.defineProperty(ui.dom.window.navigator, 'clipboard', { configurable: true, value: {
+    async writeText(value) {
+      if (clipboardRefused) throw Error('Clipboard denied');
+      copiedIds.push(value);
+    },
+  } });
+  assert.equal(displayedId().textContent, first.spaceId);
+  assert.equal(settings().textContent.includes(first.createdAt), false);
+  assert.equal(displayedId().title, first.spaceId);
+  assert.ok(copyId().classList.contains('button--ghost'));
+  const copyToast = () => ui.doc.querySelector('.toast');
+  clipboardRefused = true;
+  copyId().click();
+  await ui.wait(() => copyToast()?.textContent === 'Couldn’t copy the space ID. Try again.');
+  assert.equal(copyToast().getAttribute('role'), 'alert');
+  assert.deepEqual(copiedIds, []);
+  await new Promise(resolve => setTimeout(resolve, 5100));
+  await ui.wait(() => !copyToast());
+  clipboardRefused = false;
+  copyId().click();
+  await ui.wait(() => copyToast()?.textContent === 'Space ID copied to clipboard');
+  assert.equal(copyId().querySelector('[data-icon]').getAttribute('data-icon'), 'copy');
+  assert.equal(copyToast().getAttribute('role'), 'status');
+  assert.ok(copyToast().classList.contains('toast--bottom-center'));
+  assert.equal(Boolean(copyToast().closest('[inert]')), false);
+  assert.deepEqual(copiedIds, [first.spaceId]);
+  settings().querySelector('[role=tab][aria-label=Home]').click();
+  await ui.wait(() => displayedId()?.textContent === second.spaceId);
+  assert.equal(selected(ui), 'Studio');
+  copyId().click();
+  await ui.wait(() => copiedIds.length === 2 && copyToast()?.textContent === 'Space ID copied to clipboard');
+  assert.deepEqual(copiedIds, [first.spaceId, second.spaceId]);
+  assert.equal(ui.doc.querySelector('.toast[role=alert]'), null);
+  settings().querySelector('[role=tab][aria-label=Studio]').click();
+  await ui.wait(() => displayedId()?.textContent === first.spaceId);
+  const enterName = async (name, key) => {
+    edit().click();
+    await ui.wait(() => ui.doc.activeElement === input() && !input().readOnly);
+    Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input(), name);
+    input().dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+    await ui.wait(() => input().value === name);
+    input().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key, bubbles: true }));
+  };
+  await enterName('Cancelled', 'Escape');
+  await ui.wait(() => input().readOnly);
+  assert.equal(input().value, 'Studio');
+  await enterName('Design', 'Enter');
+  await ui.wait(() => selected(ui) === 'Design' && input().value === 'Design' && edit());
+  await peer.wait(() => selected(peer) === 'Design');
+  assert.equal(ui.active(), retainedEditor);
+  assert.equal((await execute({ method: 'space.list' })).value.spaces.find(space => space.spaceId === first.spaceId).displayName, 'Design');
+
+  const deleteButton = () => [...settings().querySelectorAll('button')].find(button => button.textContent === 'Delete space');
+  const confirmation = () => ui.doc.querySelector('[role=dialog][aria-label="Delete space?"]');
+  const confirmButton = () => [...confirmation().querySelectorAll('button')].find(button => button.textContent === 'Delete space');
+  const typeConfirmation = async (name) => {
+    const field = confirmation().querySelector('input');
+    Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(field, name);
+    field.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+    await ui.wait(() => field.value === name);
+  };
+  deleteButton().click();
+  await ui.wait(confirmation);
+  assert.match(confirmation().textContent, /Permanently delete this space, including all notes and files/);
+  assert.equal(confirmButton().disabled, false);
+  assert.equal(confirmation().querySelector('input').placeholder, 'Design');
+  confirmButton().click();
+  await ui.wait(() => confirmation().querySelector('input')?.classList.contains('input__field--shake'));
+  assert.equal(ui.doc.activeElement, confirmation().querySelector('input'));
+  assert.equal(confirmation().querySelector('input').getAttribute('aria-invalid'), 'true');
+  await typeConfirmation('design');
+  assert.equal(confirmButton().disabled, false);
+  confirmButton().click();
+  await ui.wait(() => confirmation().querySelector('input')?.classList.contains('input__field--shake'));
+  assert.equal((await execute({ method: 'space.list' })).value.spaces.length, 2);
+  [...confirmation().querySelectorAll('button')].find(button => button.textContent === 'Cancel').click();
+  await ui.wait(() => !confirmation());
+
+  await control(dir, { failSaves: true, failProtection: true });
+  await peer.type('Draft deliberately deleted with its Space');
+  await otherWindow.type('Unrelated Space unsaved draft');
+  deleteButton().click();
+  await ui.wait(confirmation);
+  assert.equal(confirmation().querySelector('input').value, '');
+  await typeConfirmation('Design');
+  await ui.wait(() => !confirmButton().disabled);
+  confirmButton().click();
+  await ui.wait(() => ui.closeRequested);
+  await peer.wait(() => peer.closeRequested);
+  assert.equal(ui.doc.querySelector('.workspace'), null);
+  assert.equal(peer.doc.querySelector('.workspace'), null);
+  assert.equal(peer.doc.body.textContent.includes('Draft deliberately deleted'), false);
+  await otherWindow.wait(() => otherWindow.doc.querySelector('.sidebar__space-title')?.textContent === 'Home');
+  assert.equal(otherWindow.active(), otherEditor);
+  assert.equal(otherWindow.active().querySelector('p').textContent, 'Unrelated Space unsaved draft');
+  otherWindow.doc.querySelector('.sidebar__space').click();
+  await otherWindow.wait(() => otherWindow.doc.querySelector('[role=menu]'));
+  await otherWindow.wait(() => ![...otherWindow.doc.querySelectorAll('[role=menuitem]')]
+    .some(row => row.querySelector('.sidebar__space-title')?.textContent === 'Design'));
+  otherWindow.doc.querySelector('.sidebar__space').click();
+  assert.equal((await execute({ method: 'space.list' })).value.spaces.length, 1);
+  const deletedRead = await execute({ method: 'page.read', spaceId: first.spaceId, pageId: 'lifecycle-note' });
+  assert.equal(deletedRead.ok, false);
+  const lateWrite = await execute(command({ spaceId: first.spaceId }, {
+    method: 'page.create', operationId: 'late-write', pageId: 'late-note', kind: 'note',
+    content: pageContent('Late note', 'Must not reappear'), properties: {},
+  }));
+  assert.equal(lateWrite.ok, false);
+  const preserved = await execute({ method: 'page.read', spaceId: second.spaceId, pageId: 'home-note' });
+  assert.equal(preserved.ok, true);
+  assert.equal(preserved.value.content.value.content.find(block => block.type === 'paragraph').content[0].text,
+    'Other Space saved content');
+  const discoveryFrames = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'deletion-audit', version: '1' } } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command',
+      arguments: { apiVersion: 1, method: 'space.list' } } },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'clutter_command',
+      arguments: { apiVersion: 1, method: 'page.read', spaceId: first.spaceId, pageId: 'lifecycle-note' } } },
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'clutter_command',
+      arguments: { apiVersion: 1, method: 'page.read', spaceId: second.spaceId, pageId: 'home-note' } } },
+  ];
+  const discovery = await run(dir, ['--mcp'], discoveryFrames.map(JSON.stringify).join('\n') + '\n');
+  assert.equal(discovery.code, 0, discovery.err);
+  const discoveryReplies = discovery.out.trim().split('\n').map(JSON.parse);
+  const discoveryValue = id => JSON.parse(discoveryReplies.find(reply => reply.id === id).result.content[0].text);
+  assert.deepEqual(discoveryValue(2), await execute({ method: 'space.list' }));
+  assert.equal(discoveryValue(3).ok, false);
+  assert.deepEqual(discoveryValue(4), preserved);
+  await control(dir, { failSaves: false, failProtection: false });
+  assert.equal((await otherWindow.dom.window.clutterWindow.prepareClose()).safe, true);
+  await otherWindow.dom.window.clutterWindow.resume();
+  const savedOther = await execute({ method: 'page.read', spaceId: second.spaceId, pageId: 'home-note' });
+  assert.equal(savedOther.value.content.value.content.find(block => block.type === 'paragraph').content[0].text,
+    'Unrelated Space unsaved draft');
+
+  const cliRename = { apiVersion: 1, method: 'space.rename', spaceId: second.spaceId,
+    name: 'Renamed by CLI', operationId: 'rename-from-cli' };
+  const cliRenamed = await execute(cliRename);
+  assert.equal(cliRenamed.ok, true);
+  await otherWindow.wait(() => selected(otherWindow) === 'Renamed by CLI');
+  assert.equal(otherWindow.active(), otherEditor);
+
+  const deleteLast = { apiVersion: 1, method: 'space.delete', spaceId: second.spaceId,
+    operationId: 'delete-last', confirmationName: 'Renamed by CLI' };
+  assert.equal((await execute({ ...deleteLast, confirmationName: 'Home' })).error.code, 'SPACE_NAME_MISMATCH');
+  const deleted = await execute(deleteLast);
+  assert.equal(deleted.ok, true);
+  await otherWindow.wait(() => otherWindow.doc.querySelector('button[aria-label="Create a new space"]'));
+  assert.equal(ui.doc.querySelector('.workspace'), null);
+  const initialize = {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'space-lifecycle', version: '1' } },
+  };
+  const mcp = await run(dir, ['--mcp'], [
+    initialize, { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command', arguments: deleteLast } },
+  ].map(JSON.stringify).join('\n') + '\n');
+  assert.equal(mcp.code, 0, mcp.err);
+  const replies = mcp.out.trim().split('\n').map(JSON.parse);
+  const value = id => JSON.parse(replies.find(reply => reply.id === id).result.content[0].text);
+  assert.deepEqual(value(2), deleted);
+  const noResurrection = await execute({ method: 'space.create', name: 'Studio', operationId: 'lifecycle-studio' });
+  assert.equal(noResurrection.error.code, 'SPACE_DELETED');
+  otherWindow.doc.querySelector('button[aria-label="Create a new space"]').click();
+  await otherWindow.wait(() => otherWindow.doc.querySelector('#space-details-name'));
+  const newName = otherWindow.doc.querySelector('#space-details-name');
+  Object.getOwnPropertyDescriptor(otherWindow.dom.window.HTMLInputElement.prototype, 'value').set.call(newName, 'New after deletion');
+  newName.dispatchEvent(new otherWindow.dom.window.Event('input', { bubbles: true }));
+  otherWindow.button('Create').click();
+  await otherWindow.wait(() => selected(otherWindow) === 'New after deletion');
+  const currentSpaces = (await execute({ method: 'space.list' })).value.spaces;
+  assert.equal(currentSpaces.length, 1);
+  assert.notEqual(currentSpaces[0].spaceId, first.spaceId);
+  assert.notEqual(currentSpaces[0].spaceId, second.spaceId);
+  const selection = await fetch(owner.url + '/workspace', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.tokens.ui },
+    body: JSON.stringify({ action: 'read', windowId: 'lifecycle-other-space', initialSpaceId: null }),
+  });
+  assert.equal((await selection.json()).value.spaceId, currentSpaces[0].spaceId);
+  const mcpSpace = (await execute({ method: 'space.create', name: 'MCP deletion target', operationId: 'mcp-delete-target' })).value;
+  const mcpDeletion = { apiVersion: 1, method: 'space.delete', spaceId: mcpSpace.spaceId,
+    confirmationName: 'MCP deletion target', operationId: 'mcp-initiated-delete' };
+  const mcpDeleted = await run(dir, ['--mcp'], [
+    initialize, { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'clutter_command', arguments: mcpDeletion } },
+  ].map(JSON.stringify).join('\n') + '\n');
+  assert.equal(mcpDeleted.code, 0, mcpDeleted.err);
+  const mcpReceipt = JSON.parse(mcpDeleted.out.trim().split('\n').map(JSON.parse)
+    .find(reply => reply.id === 7).result.content[0].text);
+  assert.equal(mcpReceipt.ok, true);
+  assert.deepEqual(await execute(mcpDeletion), mcpReceipt);
+  assert.equal((await execute({ method: 'space.list' })).value.spaces.some(space => space.spaceId === mcpSpace.spaceId), false);
+  assert.equal(selected(otherWindow), 'New after deletion');
+  assert.deepEqual(otherWindow.errors, []);
+  assert.deepEqual(ui.errors, []);
+  assert.deepEqual(peer.errors, []);
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.equal((await peer.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.equal((await otherWindow.dom.window.clutterWindow.prepareClose()).safe, true);
+});
+
+for (const source of ['ui', 'cli', 'mcp']) {
+  test('deletion from ' + source + ' keeps one of five windows and uses its MRU, list and Welcome fallbacks', async (t) => {
+    const profileDir = join(realpathSync(base), 'window-lifecycle-' + source);
+    const dir = await createSession(resources, { profileDir });
+    sessions.push(dir);
+    const m = readSession(dir, resources);
+    const execute = async command => JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, ...command }))).out);
+    const first = (await execute({ method: 'space.create', name: 'Alpha', operationId: 'alpha' })).value;
+    const recent = (await execute({ method: 'space.create', name: 'Recent', operationId: 'recent' })).value;
+    const target = (await execute({ method: 'space.create', name: 'Target', operationId: 'target' })).value;
+    const owner = JSON.parse((await run(dir)).out);
+    const windows = [];
+    const keeperIndex = source === 'ui' ? 2 : 0;
+    t.after(() => { for (const window of windows) window.dom.window.close(); });
+    const selected = window => window.doc.querySelector('.sidebar__space-title')?.textContent;
+    for (let index = 0; index < 5; index++) {
+      const window = renderBundledBrowser({
+        url: owner.url, token: m.tokens.ui, spaceId: null,
+        initialSpaceId: index === keeperIndex ? recent.spaceId : target.spaceId,
+        initialPageId: null, windowId: 'lifecycle-' + source + '-' + index,
+      });
+      windows.push(window);
+      await window.wait(() => selected(window) === (index === keeperIndex ? 'Recent' : 'Target'));
+    }
+    const keeper = windows[keeperIndex];
+    keeper.doc.querySelector('.sidebar__space').click();
+    const targetRow = () => [...keeper.doc.querySelectorAll('[role=menuitem]')]
+      .find(row => row.querySelector('.sidebar__space-title')?.textContent === 'Target');
+    await keeper.wait(targetRow);
+    targetRow().click();
+    await keeper.wait(() => selected(keeper) === 'Target');
+
+    const deletion = { apiVersion: 1, method: 'space.delete', spaceId: target.spaceId,
+      confirmationName: 'Target', operationId: 'delete-target' };
+    const initialize = { jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'window-lifecycle', version: '1' } } };
+    const viaMcp = async command => {
+      const result = await run(dir, ['--mcp'], [
+        initialize, { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_command', arguments: command } },
+      ].map(JSON.stringify).join('\n') + '\n');
+      assert.equal(result.code, 0, result.err);
+      const reply = result.out.trim().split('\n').map(JSON.parse).find(reply => reply.id === 2);
+      return JSON.parse(reply.result.content[0].text);
+    };
+    if (source === 'ui') {
+      keeper.doc.querySelector('.sidebar__space').click();
+      const settingsRow = () => [...keeper.doc.querySelectorAll('[role=menuitem]')].find(row => row.textContent === 'Settings');
+      await keeper.wait(settingsRow);
+      settingsRow().click();
+      await keeper.wait(() => keeper.doc.querySelector('[role=dialog][aria-label=Settings]'));
+      [...keeper.doc.querySelector('[aria-label=Settings]').querySelectorAll('button')]
+        .find(button => button.textContent === 'Delete space').click();
+      const confirmation = () => keeper.doc.querySelector('[role=dialog][aria-label="Delete space?"]');
+      await keeper.wait(confirmation);
+      const input = confirmation().querySelector('input');
+      Object.getOwnPropertyDescriptor(keeper.dom.window.HTMLInputElement.prototype, 'value').set.call(input, 'Target');
+      input.dispatchEvent(new keeper.dom.window.Event('input', { bubbles: true }));
+      [...confirmation().querySelectorAll('button')].find(button => button.textContent === 'Delete space').click();
+    } else {
+      assert.equal((source === 'cli' ? await execute(deletion) : await viaMcp(deletion)).ok, true);
+    }
+    await keeper.wait(() => selected(keeper) === 'Recent');
+    assert.equal(keeper.closeRequested, false);
+    for (const [index, window] of windows.entries()) {
+      if (index !== keeperIndex) await window.wait(() => window.closeRequested);
+      assert.deepEqual(window.errors, []);
+    }
+    const list = await execute({ method: 'space.list' });
+    assert.deepEqual(list.value.spaces.map(space => space.displayName), ['Alpha', 'Recent']);
+
+    const next = { apiVersion: 1, method: 'space.delete', spaceId: recent.spaceId,
+      confirmationName: 'Recent', operationId: 'delete-recent' };
+    assert.equal((await execute(next)).ok, true);
+    await keeper.wait(() => selected(keeper) === 'Alpha');
+    assert.equal(keeper.closeRequested, false);
+    assert.deepEqual(await viaMcp(next), await execute(next));
+    assert.equal(keeper.closeRequested, false);
+
+    assert.equal((await viaMcp({ apiVersion: 1, method: 'space.delete', spaceId: first.spaceId,
+      confirmationName: 'Alpha', operationId: 'delete-alpha' })).ok, true);
+    await keeper.wait(() => keeper.doc.querySelector('button[aria-label="Create a new space"]'));
+    assert.equal(keeper.closeRequested, false);
+    assert.equal(windows.filter(window => !window.closeRequested).length, 1);
+    assert.deepEqual((await execute({ method: 'space.list' })).value.spaces, []);
+    assert.deepEqual(keeper.errors, []);
+  });
+}

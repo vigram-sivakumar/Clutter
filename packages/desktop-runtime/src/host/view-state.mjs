@@ -3,6 +3,9 @@ import { mkdirSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { hash, privateJSON, readJSON } from './session.mjs';
 import { syncDirectory } from '../media-files.mjs';
+export const isWindowId = (value) =>
+  typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+
 export class WindowStateStore {
   constructor(directory, beforeWrite = () => {}) {
     this.directory = join(directory, 'window-state');
@@ -14,7 +17,45 @@ export class WindowStateStore {
     }
     syncDirectory(directory);
   }
-  execute(request) {
+  stateFile(key) {
+    const dir = lstatSync(this.directory);
+    if (!dir.isDirectory() || dir.isSymbolicLink())
+      throw Error('INVALID_WINDOW_STATE_DIRECTORY');
+    return join(this.directory, hash(key) + '.json');
+  }
+  selection(windowId) {
+    if (!isWindowId(windowId)) throw Error('INVALID_WINDOW_STATE_REQUEST');
+    try {
+      const selected = readJSON(this.stateFile('space:' + windowId));
+      if (selected?.windowId !== windowId ||
+          (selected.spaceId !== null && !isWindowId(selected.spaceId)) ||
+          (selected.history !== undefined && (!Array.isArray(selected.history) ||
+            !selected.history.every(isWindowId) || new Set(selected.history).size !== selected.history.length)))
+        throw Error('WINDOW_STATE_UNREADABLE');
+      return selected;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  selectedSpace(windowId) {
+    return this.selection(windowId)?.spaceId ?? undefined;
+  }
+  recentSpaces(windowId) {
+    const selected = this.selection(windowId);
+    return selected?.history ?? (selected?.spaceId ? [selected.spaceId] : []);
+  }
+  selectSpace(windowId, spaceId) {
+    if (!isWindowId(windowId) || !isWindowId(spaceId))
+      throw Error('INVALID_WINDOW_STATE_REQUEST');
+    const previous = this.selection(windowId);
+    const visits = [previous?.spaceId, ...(previous?.history ?? [])].filter(Boolean);
+    const history = [...new Set([spaceId, ...visits])];
+    const next = { windowId, spaceId, history };
+    if (JSON.stringify(previous) === JSON.stringify(next)) return;
+    this.beforeWrite();
+    privateJSON(this.stateFile('space:' + windowId), next);
+  }
+  execute(request, spaceId) {
     const allowed =
       request?.action === 'read'
         ? ['action', 'windowId']
@@ -22,15 +63,13 @@ export class WindowStateStore {
     if (
       !request ||
       Object.keys(request).sort().join() !== allowed.sort().join() ||
-      typeof request.windowId !== 'string' ||
-      !/^[a-zA-Z0-9_-]{1,128}$/.test(request.windowId) ||
+      !isWindowId(request.windowId) ||
       !['read', 'write'].includes(request.action)
     )
       throw Error('INVALID_WINDOW_STATE_REQUEST');
-    const dir = lstatSync(this.directory);
-    if (!dir.isDirectory() || dir.isSymbolicLink())
-      throw Error('INVALID_WINDOW_STATE_DIRECTORY');
-    const path = join(this.directory, hash(request.windowId) + '.json');
+    const path = this.stateFile(
+      spaceId ? 'view:' + spaceId + ':' + request.windowId : request.windowId
+    );
     let current;
     try {
       current = readJSON(path);

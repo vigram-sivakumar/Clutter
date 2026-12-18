@@ -40,6 +40,7 @@
   padding-block: var(--space-4);
   scroll-padding-block: var(--space-4);
   overflow-y: auto;
+  overscroll-behavior: contain;
   overflow-x: hidden;
   padding-inline: var(--space-12);
 }

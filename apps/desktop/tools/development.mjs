@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 export async function watchFrontend(directory, onJavaScriptChange = () => {}, {
   entry = resolve(root, 'apps/desktop/web/dev-main.mjs'),
-  stylesheet = resolve(root, 'packages/ui/src/style.css'),
+  stylesheet = resolve(root, 'packages/ui/src/App.css'),
 } = {}) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const command = join(directory, 'command.json');

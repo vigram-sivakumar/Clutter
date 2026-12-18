@@ -17,7 +17,7 @@ const scalar = <T>(
   json: Record<string, unknown>,
   check: (x: unknown) => boolean
 ): Schema<T> => ({ json, parse: (x) => (check(x) ? (x as T) : bad()) });
-const literal = <T extends string | number>(value: T) =>
+const literal = <T extends string | number | boolean>(value: T) =>
   scalar<T>({ const: value }, (x) => x === value);
 const text = (max: number, pattern?: string) =>
   scalar<string>(
@@ -303,12 +303,38 @@ const taskPlacement = object({
 export type TaskPlacement = Infer<typeof taskPlacement>;
 export const parseTaskPlacement = taskPlacement.parse;
 const spaceName = text(4096, '\\S');
-const space = object({ spaceId: id, displayName: spaceName });
+const emojiValue = scalar<string>({ type: 'string', minLength: 1, maxLength: 64 }, (value) =>
+  typeof value === 'string' && value.length <= 64 &&
+  /^(?:[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\p{Mark}\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}[\p{Mark}\p{Emoji_Modifier}]*)*)$/u.test(value)
+);
+const emojiAvatar = object({ type: literal('emoji'), emoji: emojiValue });
+const linkedAvatar = object({ type: literal('image'), src: httpsUrl(unsplashImageHosts) });
+const avatarUpload = object({ type: literal('image'), mime: imageMime, payload: mediaBinary });
+const avatarAsset = object({ type: literal('image'), hash: head, mime: imageMime, bytes: assetBytes });
+const avatarInput = union(emojiAvatar, linkedAvatar, avatarUpload);
+const avatar = union(emojiAvatar, linkedAvatar, avatarAsset);
+export type SpaceAvatarInput = Infer<typeof avatarInput>;
+export type SpaceAvatar = Infer<typeof avatar>;
+export const parseSpaceAvatar = avatar.parse;
+const utcTimestamp = scalar<string>(
+  { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
+  value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
+);
+const spaceCreatedAt = union(utcTimestamp, literalNull());
+export const parseSpaceCreatedAt = spaceCreatedAt.parse;
+const space = object({ spaceId: id, displayName: spaceName, createdAt: spaceCreatedAt, avatar: optional(avatar) });
 export type Space = Infer<typeof space>;
 export const parseSpace = space.parse;
-const spaceCreation = object({ spaceId: id, displayName: spaceName, operationId: id });
+const spaceCreation = object({ spaceId: id, displayName: spaceName, createdAt: spaceCreatedAt, avatar: optional(avatar), operationId: id });
 export type SpaceCreation = Infer<typeof spaceCreation>;
 export const parseSpaceCreation = spaceCreation.parse;
+const spaceDeletion = object({ spaceId: id, operationId: id, deleted: literal(true) });
+export type SpaceDeletion = Infer<typeof spaceDeletion>;
+export const parseSpaceDeletion = spaceDeletion.parse;
+const spaceAvatarFile = object({ spaceId: id, hash: head, mime: imageMime, payload: mediaBinary, bytes: assetBytes });
+export type SpaceAvatarFile = Infer<typeof spaceAvatarFile>;
+export const parseSpaceAvatarFile = spaceAvatarFile.parse;
 export type SpaceList = { spaces: Space[] };
 export function parseSpaceList(value: unknown): SpaceList {
   const x = value as SpaceList;
@@ -324,7 +350,15 @@ export const catalogue = {
     method: literal('space.create'),
     operationId: id,
     name: spaceName,
+    avatar: optional(avatarInput),
   }),
+  'space.rename': object({ ...base, method: literal('space.rename'), operationId: id, name: spaceName }),
+  'space.delete': object({ ...base, method: literal('space.delete'), operationId: id, confirmationName: spaceName }),
+  'space.update': object({
+    ...base, method: literal('space.update'), operationId: id,
+    patch: object({ avatar: union(avatarInput, literalNull()) }),
+  }),
+  'space.avatar.read': object({ ...base, method: literal('space.avatar.read'), hash: head }),
   'task.update': object({
     ...base,
     method: literal('task.update'),
@@ -440,7 +474,11 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type SpaceCommand = Extract<Command, { spaceId: string }>;
+export type ProfileCommand = Extract<Command, { method: `space.${string}` }>;
+export type SpaceCommand = Extract<Exclude<Command, ProfileCommand>, { spaceId: string }>;
+export function isProfileCommand(command: Command): command is ProfileCommand {
+  return command.method.startsWith('space.');
+}
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
 export type EditorProtect = Extract<Command, { method: 'editor.protect' }>;
@@ -532,9 +570,13 @@ export type MediaFile = AssetDescriptor & {
 };
 export type ResultFor<C extends Command> = C extends { method: 'space.list' }
   ? SpaceList
-  : C extends { method: 'space.create' }
+  : C extends { method: 'space.create' | 'space.update' | 'space.rename' }
     ? SpaceCreation
-    : PageResultFor<C>;
+    : C extends { method: 'space.delete' }
+      ? SpaceDeletion
+    : C extends { method: 'space.avatar.read' }
+      ? SpaceAvatarFile
+      : PageResultFor<C>;
 type PageResultFor<C extends Command> = C extends { method: 'page.list' }
   ? PageList
   : C extends { method: 'media.list' }
@@ -567,7 +609,9 @@ export type Reply<
     | MediaSnapshot
     | MediaFile
     | SpaceList
-    | SpaceCreation,
+    | SpaceCreation
+    | SpaceAvatarFile
+    | SpaceDeletion,
 > =
   | { ok: true; value: T }
   | { ok: false; error: { code: string; operationId?: string } };

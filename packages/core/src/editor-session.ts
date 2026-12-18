@@ -317,6 +317,16 @@ export class EditorSession {
       return false;
     }
   }
+  async discardAfterSpaceDeletion(spaceId: string): Promise<void> {
+    if (spaceId !== this.options.spaceId) throw new Fault('FORBIDDEN');
+    if (this.disposed) return;
+    this.disposed = true;
+    this.unsubscribe();
+    await this.settle();
+    this.pending = undefined;
+    this.pendingProtection = undefined;
+    this.replica.destroy();
+  }
   destroy(): void {
     if (this.tasks) throw new Fault('CONTEXT_BUSY');
     if (!this.canClose) throw new Fault('UNPROTECTED_CHANGES');

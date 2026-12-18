@@ -54,11 +54,13 @@ or changing what an existing package owns.
   `packages/ui/src/interaction/`. Dependencies run from features to shared
   UI. Shared components, interactions, and design tokens must stay independent
   of features and native hosts.
-- Put theme values and design tokens in `packages/ui/src/design-system/`.
+- Put theme values, design tokens, and global CSS in
+  `packages/ui/src/design-system/`. Global browser defaults belong in
+  `base.css`. The editor package owns document styling in `Editor.css`.
   Keep component CSS beside its component. Register shared component CSS
-  through `packages/ui/src/style.css`, independently of feature stylesheets.
+  through `packages/ui/src/App.css`, independently of feature stylesheets.
   A feature stylesheet imports only styles owned by that feature. Keep
-  `style.css` as the stylesheet entry for both watched and packaged builds.
+  `App.css` as the stylesheet entry for both watched and packaged builds.
 - Keep the app entry at `packages/ui/src/app.jsx`. Platform code belongs in
   the host. The shared UI receives the host settings or callbacks it needs.
 - Define shared menu actions once in `features/resource-actions/`. Choose the

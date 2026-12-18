@@ -10,6 +10,8 @@ import {
   writeFileSync,
   readdirSync,
   mkdtempSync,
+  mkdirSync,
+  unlinkSync,
   symlinkSync,
   rmSync,
   existsSync,
@@ -20,9 +22,11 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { WindowStateStore } from '../src/host/view-state.mjs';
 import { SqliteProfile, SqliteStore } from '../src/sqlite-store.ts';
 import {
   SpaceService,
+  ProfileSpaces,
   CoreClient,
   parseCommand,
   commandSchema,
@@ -34,6 +38,8 @@ import {
   fromBase64,
 } from '../../core/src/index.ts';
 import { qualifiedEngine } from '../../editor/src/engine.mjs';
+import { decode } from '../../editor/src/page-codec.mjs';
+import * as Y from 'yjs';
 const here = dirname(fileURLToPath(import.meta.url)),
   root = join(here, '../../..');
 const body = (text = 'initial', title = 'Page') =>
@@ -303,7 +309,8 @@ test('schema 4 profile upgrades preserve the saved Space and its note', async (t
   profile.close();
 
   const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  legacy.exec('DROP TABLE profile_workspace; DROP TABLE space_creations; PRAGMA user_version=4;');
+  removeCreationTimeColumns(legacy);
+  legacy.exec('DROP TABLE deleted_space_assets; DROP TABLE space_deletions; DROP TABLE retired_space_creations; DROP TABLE space_operations; DROP TABLE profile_journal; DROP TABLE space_avatars; DROP TABLE space_updates; DROP TABLE profile_workspace; DROP TABLE space_creations; PRAGMA user_version=4;');
   legacy.close();
 
   profile = SqliteProfile.reopen(directory);
@@ -314,6 +321,32 @@ test('schema 4 profile upgrades preserve the saved Space and its note', async (t
   profile.createSpace('Alphabetically first', { id: 'test-create', actorId: 'automation' });
   assert.deepEqual(profile.startupSpace(), saved);
 });
+test('schema 5 profile upgrades keep earlier creation receipts and add Space avatars', (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-profile-avatar-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => {
+    profile.close();
+    rmSync(fixture, { recursive: true, force: true });
+  });
+  const operation = { id: 'old-operation', actorId: 'automation' };
+  const original = profile.createSpace('Home', operation);
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  removeCreationTimeColumns(legacy);
+  legacy.exec('DROP TABLE deleted_space_assets; DROP TABLE space_deletions; DROP TABLE retired_space_creations; DROP TABLE space_operations; DROP TABLE profile_journal; DROP TABLE space_avatars; DROP TABLE space_updates; ALTER TABLE space_creations DROP COLUMN avatar; PRAGMA user_version=5;');
+  legacy.close();
+
+  profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(profile.createSpace('Home', operation), original);
+  const avatar = { type: 'emoji', emoji: '📚' };
+  const update = { id: 'new-avatar', actorId: 'automation' };
+  assert.deepEqual(profile.updateSpaceAvatar(original.spaceId, avatar, update), { ...original, avatar });
+  profile.updateSpaceAvatar(original.spaceId, null, { ...update, id: 'remove-avatar' });
+  assert.deepEqual(profile.updateSpaceAvatar(original.spaceId, avatar, update), { ...original, avatar });
+  assert.deepEqual(profile.startupSpace(), original);
+});
+
 test('all adapters receive the same conflict/outcome semantics; operation IDs are immutable', async (t) => {
   const x = await seeded(t);
   const c = update(x.v.spaceId, x.head);
@@ -747,6 +780,7 @@ test('MCP requires initialization and rejects malformed, oversized and truncated
     );
   const input = [
     '{bad}',
+    JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
     JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     '{',
   ].join('\n');
@@ -1207,4 +1241,291 @@ test('table presets and append transforms validate through real CLI/MCP and surv
     assert.equal(page.head, head);
     assert.equal(page.content.value.content[2].content.length, 5);
   } finally { store.close(); }
+});
+
+test('permanent Space deletion validates confirmation, purges scoped data and replays without resurrection', async (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-profile-delete-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const createOperation = { id: 'original-create', actorId: 'automation' };
+  const original = profile.createSpace('Studio', createOperation);
+  const second = profile.createSpace('Home');
+  const originalStore = profile.space(original.spaceId);
+  const service = new SpaceService(originalStore, qualifiedEngine, { newGrant: () => 'deletion-audit-grant' });
+  const dataPrincipal = { spaceId: original.spaceId, scopes: ['read', 'write'], peerId: 'automation' };
+  const data = command => service.execute({ apiVersion: 1, spaceId: original.spaceId, ...command }, dataPrincipal);
+  let saved = ok(await data(create(original.spaceId)));
+  ok(await data(create(original.spaceId, {
+    pageId: 'second-note', operationId: 'second-note', content: body('Second note data'),
+  })));
+  ok(await data(create(original.spaceId, {
+    pageId: 'task-page', operationId: 'task-page', kind: 'task', content: body('Task data'),
+  })));
+  const associatedAssets = [];
+  for (const [attachmentId, mime, bytes] of [
+    ['note-image', 'image/png', screenshotPng(6, 5)],
+    ['note-document', 'application/pdf', readFileSync(new URL('./fixtures/tiny.pdf', import.meta.url))],
+  ]) {
+    saved = ok(await data({
+      method: 'media.import', pageId: 'p', operationId: attachmentId, expectedHead: saved.head,
+      attachmentId, name: attachmentId, mime, role: 'body', payload: toBase64(bytes),
+    }));
+    associatedAssets.push(ok(await data({ method: 'media.read', pageId: 'p', attachmentId })).hash);
+  }
+  const opened = ok(await data({ method: 'editor.open', pageId: 'p', contextId: 'delete-protection' }));
+  const draft = decode({ pageId: 'p', kind: 'notes', bytes: fromBase64(opened.payload), hash: opened.head });
+  const vector = Y.encodeStateVector(draft);
+  draft.getMap('page').get('content').toArray()[1].toArray()[0].insert(0, 'Protected draft data ');
+  const protectionUpdate = toBase64(Y.encodeStateAsUpdate(draft, vector));
+  draft.destroy();
+  ok(await data({
+    method: 'editor.protect', pageId: 'p', contextId: 'delete-protection', operationId: 'delete-protection',
+    grant: opened.grant, baseHead: opened.head, generation: 1, update: protectionUpdate,
+  }));
+  assert.ok(originalStore.recovery('p', 'delete-protection', 'automation'));
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  removeCreationTimeColumns(legacy);
+  for (const table of ['roots', 'commits', 'revisions', 'protections', 'asset_refs', 'space_assets'])
+    assert.ok(legacy.prepare('SELECT count(*) AS count FROM ' + table + ' WHERE space_id=?').get(original.spaceId).count > 0, table);
+  legacy.exec('DROP TABLE deleted_space_assets; DROP TABLE space_deletions; DROP TABLE retired_space_creations; DROP TABLE space_operations; DROP TABLE profile_journal; ALTER TABLE space_updates DROP COLUMN result; PRAGMA user_version=6;');
+  legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  let core = new ProfileSpaces(profile);
+  const principal = { scopes: ['read', 'write'], peerId: 'automation' };
+  const client = new CoreClient(command => core.execute(command, principal));
+  const avatarUpdate = { apiVersion: 1, method: 'space.update', spaceId: original.spaceId,
+    operationId: 'avatar-before-rename', patch: { avatar: { type: 'emoji', emoji: '🍊' } } };
+  const avatarReceipt = ok(await client.execute(avatarUpdate));
+  const rename = { apiVersion: 1, method: 'space.rename', spaceId: original.spaceId, operationId: 'rename', name: '  Design  ' };
+  const renamed = ok(await client.execute(rename));
+  assert.equal(renamed.spaceId, original.spaceId);
+  assert.equal(renamed.displayName, 'Design');
+  assert.equal(stable(ok(await client.execute(avatarUpdate))), stable(avatarReceipt));
+  assert.equal(stable(ok(await client.execute(rename))), stable(renamed));
+  assert.equal((await client.execute({ ...rename, name: 'Conflict' })).error.code, 'OPERATION_ID_REUSED');
+
+  const shared = await profile.publishAvatarImage('image/png', screenshotPng(4, 3));
+  profile.updateSpaceAvatar(original.spaceId, shared, { id: 'shared-original', actorId: 'automation' });
+  profile.updateSpaceAvatar(second.spaceId, shared, { id: 'shared-other', actorId: 'automation' });
+  const unique = await profile.publishAvatarImage('image/png', screenshotPng(5, 4));
+  profile.updateSpaceAvatar(original.spaceId, unique, { id: 'unique-original', actorId: 'automation' });
+  const state = new WindowStateStore(directory);
+  state.selectSpace('one', original.spaceId);
+  state.execute({ action: 'write', windowId: 'one', revision: 1, value: 'deleted-view-state' });
+  state.execute({ action: 'write', windowId: 'two', revision: 1, value: 'retained-view-state' }, second.spaceId);
+  const retainedState = readFileSync(state.stateFile('view:' + second.spaceId + ':two'));
+  mkdirSync(join(directory, 'pending'));
+  writeFileSync(join(directory, 'pending', 'draft.json'), 'deleted-recovery-payload');
+
+  const deletion = { apiVersion: 1, method: 'space.delete', spaceId: original.spaceId,
+    operationId: 'delete', confirmationName: 'Design' };
+  assert.equal((await core.execute(deletion, { scopes: ['read'], peerId: 'automation' })).error.code, 'FORBIDDEN');
+  assert.equal((await client.execute({ ...deletion, confirmationName: 'Studio' })).error.code, 'SPACE_NAME_MISMATCH');
+  assert.equal(profile.space(original.spaceId).load(saved.pageId).head, saved.head);
+  const deleted = ok(await client.execute(deletion));
+  assert.deepEqual(deleted, { spaceId: original.spaceId, operationId: 'delete', deleted: true });
+  assert.equal(stable(ok(await client.execute(deletion))), stable(deleted));
+  assert.equal((await core.execute(deletion, { ...principal, peerId: 'other' })).error.code, 'OPERATION_NOT_OWNED');
+  assert.equal((await client.execute({ ...deletion, confirmationName: 'Other' })).error.code, 'OPERATION_ID_REUSED');
+  assert.equal(stable(profile.listSpaces()), stable([{ ...second, avatar: shared }]));
+  assert.equal(profile.startupSpace().spaceId, second.spaceId);
+  assert.throws(() => profile.space(original.spaceId), /SPACE_NOT_FOUND/);
+  assert.equal(existsSync(join(directory, 'media/objects', unique.hash)), false);
+  for (const hash of associatedAssets)
+    assert.equal(existsSync(join(directory, 'media/objects', hash)), false);
+  assert.equal(existsSync(join(directory, 'media/objects', shared.hash)), true);
+  assert.equal(profile.readAvatarImage(second.spaceId, shared.hash).bytes.length, shared.bytes);
+  assert.equal(existsSync(join(directory, 'pending')), false);
+  assert.equal(existsSync(state.stateFile('one')), false);
+  assert.equal(state.selectedSpace('one'), undefined);
+  assert.deepEqual(readFileSync(state.stateFile('view:' + second.spaceId + ':two')), retainedState);
+  assert.equal((await client.execute({ apiVersion: 1, method: 'space.create', name: 'Studio',
+    operationId: createOperation.id })).error.code, 'SPACE_DELETED');
+  assert.throws(() => parseCommand({ ...deletion, method: 'space.restore' }), /INVALID_REQUEST/);
+
+  profile.close();
+  const scopedAudit = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  for (const table of ['spaces', 'space_creations', 'space_updates', 'space_avatars', 'roots', 'commits',
+    'heads', 'revisions', 'protections', 'asset_refs', 'space_assets'])
+    assert.equal(scopedAudit.prepare('SELECT count(*) AS count FROM ' + table + ' WHERE space_id=?')
+      .get(original.spaceId).count, 0, table);
+  assert.equal(scopedAudit.prepare("SELECT count(*) AS count FROM space_operations WHERE json_extract(request,'$.spaceId')=?")
+    .get(original.spaceId).count, 0);
+  assert.equal(scopedAudit.prepare('SELECT count(*) AS count FROM spaces WHERE space_id=?').get(second.spaceId).count, 1);
+  scopedAudit.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile);
+  ok(await client.execute({ ...deletion, spaceId: second.spaceId, confirmationName: 'Home', operationId: 'delete-home' }));
+  assert.equal(existsSync(join(directory, 'media/objects', shared.hash)), false);
+  assert.deepEqual(profile.listSpaces(), []);
+  profile.close();
+  const database = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  for (const table of ['spaces', 'space_creations', 'space_updates', 'space_avatars', 'space_operations',
+    'roots', 'commits', 'heads', 'revisions', 'protections', 'asset_refs', 'space_assets', 'asset_objects'])
+    assert.equal(database.prepare('SELECT count(*) AS count FROM ' + table).get().count, 0, table);
+  assert.equal(database.prepare('SELECT count(*) AS count FROM deleted_space_assets').get().count, 0);
+  database.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile);
+  assert.deepEqual(profile.listSpaces(), []);
+  assert.equal(profile.startupSpace(), undefined);
+  assert.equal(stable(ok(await client.execute(deletion))), stable(deleted));
+  assert.ok(profile.createSpace('New after deletion').spaceId);
+});
+
+test('interrupted permanent deletion resumes file cleanup on reopen without following unsafe journals', async (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-delete-resume-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Studio');
+  const external = join(fixture, 'outside');
+  mkdirSync(external);
+  writeFileSync(join(external, 'keep.txt'), 'Other data');
+  symlinkSync(external, join(directory, 'pending'), 'dir');
+  const operation = { id: 'delete-interrupted', actorId: 'automation' };
+  assert.throws(() => profile.deleteSpace(space.spaceId, 'Studio', operation), /OUTCOME_UNKNOWN/);
+  assert.equal(profile.findSpace(space.spaceId), undefined);
+  assert.equal(readFileSync(join(external, 'keep.txt'), 'utf8'), 'Other data');
+  profile.close();
+  unlinkSync(join(directory, 'pending'));
+  profile = SqliteProfile.reopen(directory);
+  assert.equal(profile.deleteSpace(space.spaceId, 'Studio', operation).deleted, true);
+  assert.equal(readFileSync(join(external, 'keep.txt'), 'utf8'), 'Other data');
+});
+
+test('schema 7 avatar receipts preserve their original names after rename', (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-avatar-receipt-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const original = profile.createSpace('Studio');
+  const operation = { id: 'old-avatar-change', actorId: 'automation' };
+  const avatar = { type: 'emoji', emoji: '🍊' };
+  const receipt = profile.updateSpaceAvatar(original.spaceId, avatar, operation);
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  removeCreationTimeColumns(legacy);
+  legacy.exec(`DROP TABLE deleted_space_assets; DROP TABLE space_deletions; DROP TABLE retired_space_creations;
+    CREATE TABLE removed_spaces (space_id TEXT PRIMARY KEY REFERENCES spaces(space_id));
+    ALTER TABLE space_updates DROP COLUMN result; PRAGMA user_version=7;`);
+  legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  profile.renameSpace(original.spaceId, 'Design', { id: 'rename-after-upgrade', actorId: 'automation' });
+  assert.equal(stable(profile.updateSpaceAvatar(original.spaceId, avatar, operation)), stable(receipt));
+  assert.equal(profile.findSpace(original.spaceId).displayName, 'Design');
+});
+
+test('schema 8 retained removals return to the list without deleting unconfirmed content', (t) => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-delete-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Previously removed');
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  removeCreationTimeColumns(legacy);
+  legacy.exec(`DROP TABLE deleted_space_assets; DROP TABLE space_deletions; DROP TABLE retired_space_creations;
+    CREATE TABLE removed_spaces (space_id TEXT PRIMARY KEY REFERENCES spaces(space_id));
+    DELETE FROM profile_workspace; PRAGMA user_version=8;`);
+  legacy.prepare('INSERT INTO removed_spaces VALUES (?)').run(space.spaceId);
+  legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(profile.listSpaces(), [space]);
+  assert.equal(profile.startupSpace().spaceId, space.spaceId);
+});
+
+
+// Reconstruct the actual older schema before exercising its upgrade path.
+function removeCreationTimeColumns(db) {
+  db.exec(`ALTER TABLE spaces DROP COLUMN created_at;
+    ALTER TABLE space_creations DROP COLUMN created_at;
+    UPDATE space_updates SET result=json_remove(result,'$.createdAt');
+    UPDATE space_operations SET result=json_remove(result,'$.createdAt');`);
+}
+
+test('Core assigns immutable Space creation time across retries, updates and reopen', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-space-created-at-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  let now = '2026-12-18T10:11:12.345Z';
+  let core = new ProfileSpaces(profile, () => now);
+  const principal = { peerId: 'automation', scopes: ['read', 'write'] };
+  const create = { apiVersion: 1, method: 'space.create', name: 'Studio', operationId: 'creation-time' };
+  const created = ok(await core.execute(create, principal));
+  assert.equal(created.createdAt, now);
+  now = '2027-01-01T00:00:00.000Z';
+  assert.deepEqual(ok(await core.execute(create, principal)), created);
+  const renamed = ok(await core.execute({ apiVersion: 1, method: 'space.rename',
+    spaceId: created.spaceId, name: 'Design', operationId: 'time-rename' }, principal));
+  assert.equal(renamed.createdAt, created.createdAt);
+  const updated = ok(await core.execute({ apiVersion: 1, method: 'space.update',
+    spaceId: created.spaceId, operationId: 'time-avatar', patch: { avatar: { type: 'emoji', emoji: '🍊' } } }, principal));
+  assert.equal(updated.createdAt, created.createdAt);
+  assert.equal((await core.execute({ ...create, operationId: 'forged-time', createdAt: now }, principal)).error.code, 'INVALID_REQUEST');
+  assert.equal((await core.execute({ apiVersion: 1, method: 'space.update', spaceId: created.spaceId,
+    operationId: 'overwrite-time', patch: { createdAt: now } }, principal)).error.code, 'INVALID_REQUEST');
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, () => now);
+  assert.equal(ok(await core.execute({ apiVersion: 1, method: 'space.list' }, principal)).spaces[0].createdAt, created.createdAt);
+  assert.deepEqual(ok(await core.execute(create, principal)), created);
+  const { parseSpace } = await import('../../core/src/contracts.ts');
+  for (const invalid of ['not-a-date', '2026-02-30T00:00:00.000Z', '2026-12-18T10:11:12.345+00:00', 123])
+    assert.throws(() => parseSpace({ spaceId: created.spaceId, displayName: 'Design', createdAt: invalid }), /INVALID_REQUEST/);
+});
+
+test('schema 9 creation time migration preserves unknown dates and historical receipts', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-space-time-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const operation = { id: 'legacy-create', actorId: 'automation' };
+  const original = profile.createSpace('Legacy', operation);
+  const avatarOperation = { id: 'legacy-avatar', actorId: 'automation' };
+  const avatar = { type: 'emoji', emoji: '🍊' };
+  const avatarReceipt = profile.updateSpaceAvatar(original.spaceId, avatar, avatarOperation);
+  const renameOperation = { id: 'legacy-rename', actorId: 'automation' };
+  const renamed = profile.renameSpace(original.spaceId, 'Renamed', renameOperation);
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  removeCreationTimeColumns(legacy);
+  legacy.exec('PRAGMA user_version=9'); legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(profile.listSpaces(), [renamed]);
+  assert.equal(profile.findSpace(original.spaceId).createdAt, null);
+  assert.equal(stable(profile.createSpace('Legacy', operation, undefined, '2026-12-18T10:11:12.345Z')), stable(original));
+  assert.equal(stable(profile.updateSpaceAvatar(original.spaceId, avatar, avatarOperation)), stable(avatarReceipt));
+  assert.equal(stable(profile.renameSpace(original.spaceId, 'Renamed', renameOperation)), stable(renamed));
+  const created = ok(await new ProfileSpaces(profile, () => '2026-12-18T10:11:12.345Z').execute({
+    apiVersion: 1, method: 'space.create', name: 'New', operationId: 'new-after-upgrade',
+  }, { peerId: 'automation', scopes: ['read', 'write'] }));
+  assert.equal(created.createdAt, '2026-12-18T10:11:12.345Z');
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  assert.equal(profile.findSpace(original.spaceId).createdAt, null);
+  assert.equal(profile.findSpace(created.spaceId).createdAt, created.createdAt);
+});
+
+test('creation timestamp migration rolls back on invalid historical metadata', t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-time-rollback-'));
+  const directory = join(fixture, 'profile');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Preserved');
+  profile.renameSpace(space.spaceId, 'Still preserved', { id: 'rename', actorId: 'automation' });
+  profile.close();
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  removeCreationTimeColumns(legacy);
+  legacy.exec("UPDATE space_operations SET result='{'; PRAGMA user_version=9;");
+  legacy.close();
+  assert.throws(() => SqliteProfile.reopen(directory), /malformed JSON/);
+  const audit = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  try {
+    assert.equal(audit.prepare('PRAGMA user_version').get().user_version, 9);
+    assert.equal(audit.prepare('PRAGMA table_info(spaces)').all().some(column => column.name === 'created_at'), false);
+    assert.equal(audit.prepare('PRAGMA table_info(space_creations)').all().some(column => column.name === 'created_at'), false);
+    assert.equal(audit.prepare('SELECT display_name FROM spaces WHERE space_id=?').get(space.spaceId).display_name, 'Still preserved');
+  } finally { audit.close(); }
 });

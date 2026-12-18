@@ -5212,7 +5212,7 @@ test('table no-caret modes carry the framework hidden-selection contract through
   // jsdom does not reproduce native DOM-range normalization or pixel painting.
   // CSS must implement visible=false; the model flag alone cannot hide WebKit paint.
   const bundled = buildSync({
-    entryPoints: [fileURLToPath(new URL('../../ui/src/style.css', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL('../../ui/src/App.css', import.meta.url))],
     bundle: true, write: false, target: 'safari17',
   });
   const css = bundled.outputFiles[0].text;

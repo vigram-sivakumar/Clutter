@@ -52,9 +52,25 @@ Markdown vault, filesystem-note index or Persistence Gate. Temporary marked
 development fixtures create real pages through page.create. The shared profile storage API uses one SQLite content
 database and one writer connection for multiple logical Spaces, with media
 beside the database. Pages, history, receipts, recovery and media grants are
-scoped to a Space. Fresh macOS development builds resolve their per-user
-app-data profile and create the first Space from its name. Standalone installed
-startup, physical alias fencing, security, durability and distribution remain open. See the
+scoped to a Space. Core assigns each new Space an immutable `createdAt` UTC
+ISO timestamp. Schema 10 stores it with the Space and its creation receipt;
+retries, renames and avatar edits preserve it. Older Spaces expose null because
+their actual creation time was not recorded. Core/CLI/MCP expose the metadata;
+the graphical UI currently keeps it hidden. Space profiles include an optional avatar. The Core
+catalogue accepts emoji, supported image links, and uploaded image bytes.
+Uploaded avatars share the immutable media store with note attachments.
+The profile transaction records the Space-scoped asset reference and
+operation receipt together. Avatar reads require the owning Space and
+the current avatar hash. Fresh macOS development builds resolve their per-user
+app-data profile and create the first Space from its name. Installed startup and
+CLI/MCP discover the same private per-profile connection, and can attach to or
+start that one owner without a window. Its kernel-exclusive listener and the
+existing SQLite fence prevent a second writer. Device-local credentials can be
+rotated or revoked and may grant reads only. Runtime rechecks credentials per
+request and Core enforces the admitted scopes. A bundle change may stop an idle
+owner only; live windows or requests refuse handover. OS account ownership is
+the local trust boundary. Physical alias fencing, broader security/durability
+qualification and distribution remain open. See the
 [storage comparison and verification](foundation/rebuild/space-storage-research.md).
 Structured canonical roots are not .md; Markdown remains a future interchange path
 with explicit loss reporting, not a retained full/compact renderer or dual writer.
@@ -160,6 +176,20 @@ to the changed behavior and distinguish source, automated, and native results.
 A change to accepted architecture needs the user's explicit decision and a
 coordinated update to the affected owners, contracts, tests, and documentation.
 
+### Window disposition after Space deletion
+
+The runtime owner tracks live window connections independently of content data.
+After the shared Core deletion succeeds, it sends a close disposition to windows
+showing that Space. When every open window showed it, retain the initiating UI
+window, or the first connected affected window for a headless deletion. The
+survivor uses its own most-recent available Space, then the first listed Space,
+then Welcome. The existing window-state store persists visited Space IDs.
+
+Shared UI disposes the deleted Space’s editing contexts before following the
+disposition. Native window closure uses the scoped bridge and ordinary close
+guard. WindowNavigation and WindowWorkspace retain their tab, pane, history
+and view responsibilities. CLI and MCP adapters retain their transport role.
+
 ## Shared resource menus
 
 Define shared menu actions in `packages/ui/src/features/resource-actions/`.
@@ -256,12 +286,16 @@ save policy. Detached views retain contexts and in-memory selection/viewport boo
 Navigation snapshots retain IDs for visited notes even after forward-history branching.
 
 A UI-injected window-state port loads/checkpoints versioned layout/ID/history JSON.
-The desktop runtime stores opaque snapshots in the private development session,
-not the semantic Space document database. It never decides navigation policy or
+The desktop runtime stores opaque snapshots in the private development session or local profile,
+outside the Space content database. It never decides navigation policy or
 stores copied bodies/titles/credentials in those UI snapshots. The endpoint is UI-only
 within the existing private authenticated owner; revisions are monotonic and exact
 retries idempotent. Files use private atomic writes and directory synchronization.
-This is a mechanism, not a second Core or a new user-facing per-Space access code.
+Profile windows retain a selected Space ID and a separate layout for each Space.
+A switch reuses the window close guard before publishing the target shell and
+mounting its editor. Failed guards keep the original workspace open. The first
+Space keeps its existing layout file keys. UI, CLI and MCP content commands
+route by explicit Space ID to a scoped service backed by the shared database.
 
 New identities are checkpointed before their views become editable, and the window
 close guard waits for navigation/creation writes plus protection of all retained
@@ -329,8 +363,9 @@ retains save/protection decisions. Native request replay and close barriers avoi
 untracked asynchronous window creation. Scoped native observations are recorded
 in the [verification record](foundation/NATIVE-TEST-PROGRESS.md).
 
-Child locator files contain only windowId/initialPageId, scoped under developer
-session identity and written privately before reveal. Explicit developer reopen by
+Child locator files contain the window ID, initial page ID and, for profile
+windows, the source Space ID. They are scoped under developer session identity and
+written privately before reveal. Explicit developer reopen by
 window ID preserves protected-context addressability. Finished automatic window
 restoration/recents and installed Windows support remain later UX/platform work.
 No Core/editor/storage format/dependency graph change is required by this slice.

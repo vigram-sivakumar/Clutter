@@ -1,5 +1,0 @@
-/* The renderer depends on these framework rules for selection visibility,
-   whitespace and structural node presentation. Keep the pinned upstream source
-   authoritative; the product stylesheet owns colours and spacing overrides. */
-@import 'prosemirror-view/style/prosemirror.css';
-@import 'prosemirror-tables/style/tables.css';

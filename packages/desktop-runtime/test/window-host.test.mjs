@@ -1,3 +1,7 @@
+import { WindowLifecycle } from '../src/host/window-lifecycle.mjs';
+import { WindowStateStore } from '../src/host/view-state.mjs';
+import { purgeSpaceFiles } from '../src/purge-space-files.mjs';
+import { directories } from '../src/media-files.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -100,6 +104,8 @@ test('window bridge scopes native requests/replies and close nonces; child initi
   });
   c.__clutterResume();
   assert.equal(c.resumed, true);
+  c.__clutterCloseWindow();
+  assert.deepEqual(messages.at(-1), { event: 'close-window', windowId: 'child', bootNonce: 'childnonce' });
   const unknown = c.__clutterOpenWindow({
     pageId: 'note',
     requestId: 'unknown',
@@ -146,6 +152,23 @@ test('developer window reopen is explicitly scoped to its existing session and v
     rmSync(base, { recursive: true, force: true });
   }
 });
+test('profile window bridge captures the Space of the originating note', async () => {
+  const { context, messages } = host({
+    ...config, spaceId: null, initialSpaceId: 'previous-space',
+  });
+  assert.equal(context.__clutterHost.initialSpaceId, 'previous-space');
+  await assert.rejects(
+    context.__clutterOpenWindow({ pageId: 'note', requestId: 'op' }),
+    /INVALID_WINDOW_REQUEST/
+  );
+  const child = context.__clutterOpenWindow({
+    pageId: 'note', requestId: 'op', spaceId: 'current-space',
+  });
+  assert.equal(messages[0].spaceId, 'current-space');
+  context.__clutterHostReply({ requestId: 'op', ok: true, value: { windowId: 'child' } });
+  assert.equal((await child).windowId, 'child');
+});
+
 test('native development quit requests are exposed only to a development host', () => {
   assert.equal(host().context.__clutterDevQuit, undefined);
   const messages = [];
@@ -163,4 +186,75 @@ test('native development quit requests are exposed only to a development host', 
   assert.deepEqual(messages, [{
     event: 'dev-quit', windowId: 'parent', bootNonce: 'nonce',
   }]);
+});
+
+test('Space deletion closes matching live windows and retains the initiating or first connected survivor', () => {
+  const events = new Map();
+  const lifecycle = new WindowLifecycle({ exists: () => true, fallback: () => 'previous' });
+  const open = (id, spaceId) => {
+    events.set(id, []);
+    return lifecycle.connect(id, spaceId, event => events.get(id).push(event), () => {});
+  };
+  const a = open('a', 'A');
+  open('b', 'B');
+  open('c', 'B');
+  lifecycle.deleted('B', 'b');
+  assert.equal(events.get('a').length, 1);
+  assert.equal(events.get('b').at(-1).action, 'close');
+  assert.equal(events.get('c').at(-1).action, 'close');
+  lifecycle.deleted('A', 'a');
+  assert.equal(events.get('a').at(-1).action, 'switch');
+  assert.equal(events.get('a').at(-1).nextSpaceId, 'previous');
+  a();
+  lifecycle.stop();
+
+  const all = new WindowLifecycle({ exists: () => true, fallback: () => null });
+  for (const id of ['first', 'initiator', 'third', 'fourth', 'fifth']) {
+    events.set(id, []);
+    all.connect(id, 'B', event => events.get(id).push(event), () => {});
+  }
+  all.deleted('B', 'initiator');
+  assert.equal(events.get('initiator').at(-1).action, 'switch');
+  assert.equal(events.get('initiator').at(-1).nextSpaceId, null);
+  for (const id of ['first', 'third', 'fourth', 'fifth'])
+    assert.equal(events.get(id).at(-1).action, 'close');
+  all.deleted('B', 'initiator');
+  assert.equal(events.get('initiator').length, 2);
+  all.stop();
+
+  const headless = new WindowLifecycle({ exists: () => true, fallback: () => 'next' });
+  for (const id of ['first', 'second']) {
+    events.set(id, []);
+    headless.connect(id, 'B', event => events.get(id).push(event), () => {});
+  }
+  headless.deleted('B');
+  assert.equal(events.get('first').at(-1).action, 'switch');
+  assert.equal(events.get('second').at(-1).action, 'close');
+  headless.stop();
+});
+
+test('window Space history persists MRU visits and removes a purged Space without losing prior visits', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'clutter-window-space-history-'));
+  try {
+    directories({ dir: directory }, { create: true });
+    let store = new WindowStateStore(directory);
+    store.selectSpace('one', 'A');
+    store.selectSpace('one', 'B');
+    store.selectSpace('one', 'C');
+    store.selectSpace('one', 'B');
+    store.selectSpace('two', 'C');
+    assert.deepEqual(store.recentSpaces('one'), ['B', 'C', 'A']);
+    store = new WindowStateStore(directory);
+    assert.deepEqual(store.recentSpaces('one'), ['B', 'C', 'A']);
+    purgeSpaceFiles(directory, 'B', false, [], () => false);
+    assert.equal(store.selectedSpace('one'), undefined);
+    assert.deepEqual(store.recentSpaces('one'), ['C', 'A']);
+    assert.equal(store.selectedSpace('two'), 'C');
+    writeFileSync(store.stateFile('space:legacy'), JSON.stringify({ windowId: 'legacy', spaceId: 'A' }), { mode: 0o600 });
+    assert.deepEqual(store.recentSpaces('legacy'), ['A']);
+    store.selectSpace('legacy', 'B');
+    assert.deepEqual(store.recentSpaces('legacy'), ['B', 'A']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

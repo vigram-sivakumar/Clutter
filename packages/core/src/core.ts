@@ -2,6 +2,7 @@ import { admitImport, validateAssociations } from './media-policy.mjs';
 import {
   Fault,
   parseCommand,
+  isProfileCommand,
   toBase64,
   fromBase64,
   stable,
@@ -485,7 +486,7 @@ export class SpaceService {
     let c: SpaceCommand, peerId: string;
     try {
       const command = parseCommand(value);
-      if (!('spaceId' in command)) throw new Fault('INVALID_REQUEST');
+      if (isProfileCommand(command)) throw new Fault('INVALID_REQUEST');
       c = command;
       peerId = principal.peerId ?? '';
       const read =

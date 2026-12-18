@@ -1,16 +1,17 @@
-// Node composition: one existing SpaceService, no document/task/save reducers here.
+import { WindowLifecycle } from './window-lifecycle.mjs';
+// Node composition: route each command to its SpaceService.
 import { createServer } from 'node:http';
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Fault, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
+import { Fault, parseCommand, isProfileCommand, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
 import { SqliteProfile, SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
 import { MediaIngress } from '../media-ingress.mjs';
-import { privateJSON, readJSON, readSession } from './session.mjs';
-import { WindowStateStore } from './view-state.mjs';
+import { privateJSON, readJSON, readSession, readAccess } from './session.mjs';
+import { isWindowId, WindowStateStore } from './view-state.mjs';
 import { createUnsplashService } from '../integrations/unsplash.mjs';
 import { UnsplashRequestError } from '../integrations/UnsplashRequestError.ts';
 import { syncDirectory } from '../media-files.mjs';
@@ -32,17 +33,35 @@ if (developmentUrl && (
 )) throw Error('INVALID_DEVELOPMENT_URL');
 const origin = `http://127.0.0.1:${m.port}`,
   flags = { failSaves: false, failProtection: false, failViewState: false };
-let core,
-  vault,
-  profile,
-  profileSpaces,
-  activeSpace,
-  openingSpace,
-  ingress,
-  windowStates,
-  ready = false,
-  draining = false;
+let vault, profile, profileSpaces, windowStates, ready = false, draining = false;
+const windows = new WindowLifecycle({
+  exists: spaceId => Boolean(profile?.findSpace(spaceId)),
+  fallback: windowId => {
+    const spaces = profile.listSpaces();
+    return windowStates.recentSpaces(windowId).find(id => spaces.some(space => space.spaceId === id))
+      ?? spaces[0]?.spaceId ?? null;
+  },
+});
+const routes = new Map();
 const pending = new Set();
+const deletingSpaces = new Set();
+const spaceRequests = new Map();
+const nativeClaims = new Set();
+
+function inSpace(spaceId, work) {
+  if (deletingSpaces.has(spaceId)) throw new Fault('SPACE_DELETING');
+  let active = spaceRequests.get(spaceId);
+  if (!active) {
+    active = new Set();
+    spaceRequests.set(spaceId, active);
+  }
+  const request = Promise.resolve().then(work);
+  active.add(request);
+  return request.finally(() => {
+    active.delete(request);
+    if (!active.size) spaceRequests.delete(spaceId);
+  });
+}
 const unsplash = createUnsplashService();
 const storeHooks = {
   beforeCommit(c) {
@@ -50,18 +69,45 @@ const storeHooks = {
     if (flags.failProtection && c.method === 'editor.protect') throw Error('INJECTED_PROTECTION_FAILURE');
   },
 };
-const principal = (peerId) => ({
-  spaceId: activeSpace?.spaceId ?? m.spaceId,
-  peerId,
-  scopes: ['read', 'write'],
+const principal = (peerId, spaceId, scopes = ['read', 'write']) => ({
+  spaceId, peerId, scopes,
 });
-async function execute(c, peerId) {
-  if (c?.method === 'space.list' || c?.method === 'space.create')
-    return profileSpaces
-      ? profileSpaces.execute(c, principal(peerId))
-      : { ok: false, error: { code: 'PROFILE_REQUIRED' } };
-  if (!core) return { ok: false, error: { code: 'SPACE_REQUIRED' } };
-  return core.execute(c, principal(peerId));
+async function execute(input, peerId, initiatingWindowId, scopes) {
+  try {
+    const command = parseCommand(input);
+    if (isProfileCommand(command)) {
+      if (!profileSpaces) return { ok: false, error: { code: 'PROFILE_REQUIRED' } };
+      if (command.method === 'space.delete') {
+        if (deletingSpaces.has(command.spaceId)) throw new Fault('SPACE_DELETING');
+        deletingSpaces.add(command.spaceId);
+        try {
+          await Promise.allSettled([...(spaceRequests.get(command.spaceId) ?? [])]);
+          const result = await profileSpaces.execute(command, principal(peerId, undefined, scopes));
+          if (result.ok) {
+            routes.delete(command.spaceId);
+            try {
+              windows.deleted(command.spaceId, initiatingWindowId);
+            } catch {
+              return { ok: false, error: { code: 'OUTCOME_UNKNOWN', operationId: command.operationId } };
+            }
+          }
+          return result;
+        } finally {
+          deletingSpaces.delete(command.spaceId);
+        }
+      }
+      return await ('spaceId' in command
+        ? inSpace(command.spaceId, () => profileSpaces.execute(command, principal(peerId, undefined, scopes)))
+        : profileSpaces.execute(command, principal(peerId, undefined, scopes)));
+    }
+    const spaceId = profile ? command.spaceId : m.spaceId;
+    return await inSpace(spaceId, async () => {
+      const { service } = await (profile ? routeProfileSpace(spaceId) : routes.get(spaceId));
+      return service.execute(command, principal(peerId, spaceId, scopes));
+    });
+  } catch (error) {
+    return { ok: false, error: { code: error instanceof Fault ? error.code : 'INTERNAL_ERROR' } };
+  }
 }
 function openProfile(directory) {
   const marker = join(dirname(directory), basename(directory) + '.json');
@@ -91,56 +137,84 @@ function openProfile(directory) {
     throw error;
   }
 }
-async function attachSpace(store, space, stateDirectory) {
+function ensureDirectory(directory) {
+  try {
+    mkdirSync(directory, { mode: 0o700 });
+    syncDirectory(dirname(directory));
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+}
+async function attachSpace(store, spaceId, pendingDirectory) {
   const service = new SpaceService(store, qualifiedEngine, {
     newGrant: () => randomUUID(),
     onCoverSelected: (cover) => unsplash.reportSelection(cover),
   });
-  const queue = new MediaIngress({
-    directory: join(stateDirectory, 'pending'),
-    spaceId: space.spaceId,
+  const ingress = new MediaIngress({
+    directory: pendingDirectory,
+    spaceId,
     peerId: 'ui',
-    execute: (c) => service.execute(c, {
-      spaceId: space.spaceId, peerId: 'ui', scopes: ['read', 'write'],
-    }),
+    execute: (command) => service.execute(command, principal('ui', spaceId)),
   });
-  const state = new WindowStateStore(stateDirectory, () => {
-    if (flags.failViewState) throw Error('WINDOW_STATE_WRITE_FAILED');
-  });
-  await queue.replay();
-  ingress = queue;
-  windowStates = state;
-  activeSpace = space;
-  core = service;
+  await ingress.replay();
+  return { service, ingress };
 }
-function useProfileSpace(space) {
-  if (!openingSpace) {
-    openingSpace = attachSpace(profile.space(space.spaceId), space, m.profileDir)
-      .finally(() => { openingSpace = undefined; });
-  }
-  return openingSpace;
+function routeProfileSpace(spaceId) {
+  if (!profile.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+  const attached = routes.get(spaceId);
+  if (attached) return attached;
+  const store = profile.space(spaceId);
+  // Keep the first Space's existing journal and replay it under the same ID.
+  const suffix = spaceId === profile.journalSpaceId() ? '' : '-' + spaceId;
+  const directory = join(m.profileDir, 'pending' + suffix);
+  ensureDirectory(directory);
+  const route = attachSpace(store, spaceId, directory).catch((error) => {
+    routes.delete(spaceId);
+    throw error;
+  });
+  routes.set(spaceId, route);
+  return route;
 }
 async function workspace(request) {
-  if (request?.action === 'read' && Object.keys(request).length === 1) {
-    const space = profile.startupSpace();
-    if (!activeSpace && space) await useProfileSpace(space);
-    return { ok: true, value: activeSpace ?? null };
+  if (!isWindowId(request?.windowId)) throw new Fault('INVALID_WINDOW_ID');
+  const { action, windowId } = request;
+  if (action === 'read' && Object.keys(request).length === 3 &&
+      (request.initialSpaceId === null || isWindowId(request.initialSpaceId))) {
+    const candidates = [windowStates.selectedSpace(windowId), request.initialSpaceId,
+      ...windowStates.recentSpaces(windowId)];
+    const spaceId = candidates.find(id => id && profile.isSpaceListed(id));
+    const space = spaceId ? profile.findSpace(spaceId) : profile.startupSpace();
+    if (space) windowStates.selectSpace(windowId, space.spaceId);
+    windows.select(windowId, space?.spaceId ?? null);
+    return { ok: true, value: space ?? null };
   }
-  if (request?.action !== 'create' || Object.keys(request).length !== 2 ||
-      typeof request.name !== 'string' || !request.name.trim())
+  if (action === 'select' && Object.keys(request).length === 3 &&
+      isWindowId(request.spaceId)) {
+    const space = profile.findSpace(request.spaceId);
+    if (!space || !profile.isSpaceListed(request.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    windowStates.selectSpace(windowId, space.spaceId);
+    windows.select(windowId, space.spaceId);
+    return { ok: true, value: space };
+  }
+  if (action !== 'create' || Object.keys(request).some(
+        (key) => !['action', 'windowId', 'name', 'avatar', 'operationId'].includes(key)
+      ) || typeof request.name !== 'string' || !request.name.trim())
     throw new Fault('INVALID_SPACE_REQUEST');
-  // A lost result or an interrupted attach can retry the first Space without
-  // creating a duplicate. This entry point is only for first-run setup.
-  let space = activeSpace ?? profile.startupSpace();
+  // This entry point is for first-run setup. Creation and its receipt are
+  // durable if the window loses the response before it can open the Space.
+  let space = profile.startupSpace();
   if (!space) {
-    const created = profileSpaces.execute({
-      apiVersion: 1, method: 'space.create', operationId: 'first-space', name: request.name,
+    const created = await profileSpaces.execute({
+      apiVersion: 1, method: 'space.create', operationId: request.operationId ?? 'first-space', name: request.name,
+      avatar: request.avatar,
     }, principal('ui'));
-    if (!created.ok) throw new Fault(created.error.code);
     space = profile.startupSpace();
+    if (!created.ok && !(created.error.code === 'OPERATION_ID_REUSED' && space))
+      throw new Fault(created.error.code);
   }
-  if (!activeSpace) await useProfileSpace(space);
-  return { ok: true, value: activeSpace };
+  if (space) windowStates.selectSpace(windowId, space.spaceId);
+  windows.select(windowId, space?.spaceId ?? null);
+  return { ok: true, value: space };
 }
 async function body(req, limit = MAX_COMMAND_FRAME_BYTES) {
   let size = 0;
@@ -156,6 +230,7 @@ async function stop() {
   if (draining) return;
   draining = true;
   ready = false;
+  windows.stop();
   await Promise.allSettled([...pending]);
   if (profile) profile.close();
   else vault?.close();
@@ -232,13 +307,15 @@ const server = createServer(
         res.end(readFileSync(join(resources, 'web', name)));
         return;
       }
-      const token = Object.entries(m.tokens).find(
-        ([, t]) => req.headers.authorization === 'Bearer ' + t
+      const access = m.format === 'clutter-profile-connection-v1' ? readAccess(directory) : null;
+      const tokens = access ? { ...m.tokens, automation: access.token } : m.tokens;
+      const token = Object.entries(tokens).find(
+        ([, t]) => t && req.headers.authorization === 'Bearer ' + t
       )?.[0];
       if (!token) return reply({ error: 'FORBIDDEN' }, 403);
       if (req.method === 'GET' && url.pathname === '/status')
         return reply({
-          spaceId: activeSpace?.spaceId ?? m.spaceId,
+          spaceId: profile?.startupSpace()?.spaceId ?? m.spaceId,
           ...(profile ? { sessionId: m.id } : {}),
           bundleId: m.bundleId,
           instanceId,
@@ -258,6 +335,13 @@ const server = createServer(
           void stop();
           return;
         }
+        if (c.action === 'stop-if-idle') {
+          if (windows.windows.size || nativeClaims.size || pending.size)
+            return reply({ error: 'OWNER_HAS_ACTIVE_WINDOWS_OR_REQUESTS' }, 409);
+          reply({ ok: true });
+          void stop();
+          return;
+        }
         if (
           c.action === 'flags' &&
           c.flags &&
@@ -271,6 +355,17 @@ const server = createServer(
         return reply({ error: 'INVALID_CONTROL' }, 400);
       }
       if (token === 'admin') return reply({ error: 'FORBIDDEN' }, 403);
+      if (url.pathname === '/native-window' && token === 'ui' && profile) {
+        const value = await body(req, 4096);
+        if (!value || Object.keys(value).join() !== 'preferredWindowId' ||
+            (value.preferredWindowId !== null && !isWindowId(value.preferredWindowId)))
+          return reply({ error: 'INVALID_WINDOW_REQUEST' }, 400);
+        const preferred = value.preferredWindowId;
+        const windowId = preferred && !nativeClaims.has(preferred) && !windows.windows.has(preferred)
+          ? preferred : randomUUID();
+        nativeClaims.add(windowId);
+        return reply({ windowId });
+      }
       if (url.pathname === '/unsplash' && !url.search && token === 'ui') {
         if (draining) return reply({ error: 'OWNER_STOPPING' }, 503);
         const disconnect = new AbortController();
@@ -287,19 +382,45 @@ const server = createServer(
         }
         return;
       }
+      if (url.pathname === '/window-events' && token === 'ui' && profile) {
+        const value = await body(req, 4096);
+        if (!value || Object.keys(value).sort().join() !== 'spaceId,windowId' ||
+            !isWindowId(value.windowId) || (value.spaceId !== null && !isWindowId(value.spaceId)))
+          return reply({ error: 'INVALID_WINDOW_REQUEST' }, 400);
+        res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+        const release = windows.connect(value.windowId, value.spaceId,
+          event => res.write(JSON.stringify(event) + '\n'), () => res.end());
+        res.once('close', () => { release(); nativeClaims.delete(value.windowId); });
+        return;
+      }
       const request = (async () => {
-        const c = await body(req, url.pathname === '/workspace' ? 4096 : MAX_COMMAND_FRAME_BYTES);
+        const c = await body(req);
         if (draining) throw Error('OWNER_STOPPING');
         if (url.pathname === '/workspace' && token === 'ui' && profile)
           return workspace(c);
         if (url.pathname === '/api')
-          return execute(c, token === 'ui' ? 'ui' : 'automation');
-        if (url.pathname === '/view-state' && token === 'ui')
-          return windowStates
-            ? { ok: true, value: windowStates.execute(c) }
-            : { ok: false, error: 'SPACE_REQUIRED' };
-        if (url.pathname === '/media' && token === 'ui')
-          return ingress ? ingress.submit(c) : { ok: false, error: { code: 'SPACE_REQUIRED' } };
+          return execute(c, token === 'ui' ? 'ui' : 'automation', token === 'ui' ? req.headers['x-clutter-window-id'] : undefined,
+            token === 'automation' ? access?.scopes : undefined);
+        if (url.pathname === '/view-state' && token === 'ui') {
+          const { spaceId, ...state } = c;
+          if (spaceId !== undefined && (!profile || typeof spaceId !== 'string' ||
+              !profile.findSpace(spaceId))) throw new Fault('SPACE_NOT_FOUND');
+          const namespace = spaceId === profile?.journalSpaceId() ? undefined : spaceId;
+          return { ok: true, value: windowStates.execute(state, namespace) };
+        }
+        if (url.pathname === '/media' && token === 'ui') {
+          try {
+            const command = parseCommand(c);
+            if (!('spaceId' in command)) throw new Fault('INVALID_MEDIA_INGRESS');
+            return await inSpace(command.spaceId, async () => {
+              const route = profile ? routeProfileSpace(command.spaceId) : routes.get(m.spaceId);
+              const { ingress } = await route;
+              return ingress.submit(command);
+            });
+          } catch (error) {
+            return { ok: false, error: { code: error instanceof Fault ? error.code : 'INTERNAL_ERROR' } };
+          }
+        }
         throw Error('NOT_FOUND');
       })();
       pending.add(request);
@@ -327,23 +448,20 @@ server.listen(
   { host: '127.0.0.1', port: m.port, exclusive: true },
   async () => {
     try {
-      if (m.profileDir) {
-        profile = openProfile(m.profileDir);
+      if (m.profileDir) profile = openProfile(m.profileDir);
+      windowStates = new WindowStateStore(m.profileDir ?? directory, () => {
+        if (flags.failViewState) throw Error('WINDOW_STATE_WRITE_FAILED');
+      });
+      if (profile) {
         profileSpaces = new ProfileSpaces(profile);
-        try {
-          mkdirSync(join(m.profileDir, 'pending'), { mode: 0o700 });
-          syncDirectory(m.profileDir);
-        } catch (error) {
-          if (error.code !== 'EEXIST') throw error;
-        }
-        const space = profile.startupSpace();
-        if (space) await useProfileSpace(space);
-        ready = true;
-        return;
+        await Promise.all(profile.listSpaces().map(({ spaceId }) => routeProfileSpace(spaceId)));
+      } else {
+        vault = SqliteStore.reopenDisposable(m.vaultDir, storeHooks);
+        if (vault.spaceId !== m.spaceId) throw Error('WRONG_SPACE');
+        const route = attachSpace(vault, m.spaceId, join(directory, 'pending'));
+        routes.set(m.spaceId, route);
+        await route;
       }
-      vault = SqliteStore.reopenDisposable(m.vaultDir, storeHooks);
-      if (vault.spaceId !== m.spaceId) throw Error('WRONG_SPACE');
-      await attachSpace(vault, { spaceId: m.spaceId }, directory);
       ready = true;
     } catch {
       if (profile) profile.close();

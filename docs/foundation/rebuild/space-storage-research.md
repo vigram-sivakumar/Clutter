@@ -87,7 +87,17 @@ entry point. It upgrades marked development databases from schema 3 and
 preserves their Space ID, pages, media and receipts. Fresh development
 builds can start with an empty profile in the development app's data directory.
 The profile marker makes a missing initialized profile an error on reopen.
-Standalone launch and routing between multiple Spaces remain future work.
+The installed follow-up now launches without a development session and shares
+one private per-profile connection across desktop, CLI and MCP. Core routes
+content by explicit Space ID. CLI/MCP access supports revocation and read-only
+grants. See [command usage](../../development.md#cli-and-mcp-space-commands).
+Release distribution and broader security/durability qualification remain open.
+
+Schema 10 adds nullable creation timestamps to Spaces and creation receipts.
+The Core creation path supplies an immutable UTC ISO value. Historical metadata
+receipts gain an explicit null field during the same migration transaction;
+existing Spaces never receive an invented migration-time creation date. The
+timestamp is exposed through Core, CLI and MCP without a graphical date field.
 
 The runtime regression test creates two Spaces in a shared database without
 mounting an editor. Both Spaces use the same page, attachment and operation
@@ -144,3 +154,21 @@ create/reopen behavior. Native macOS window chrome remains unverified.
    histories. Qualify sync separately with two offline replicas, duplicate
    and out-of-order deliveries, and provider-specific access and recovery
    tests before supporting either provider.
+
+## Permanent Space deletion
+
+The user replaced the retained-removal prototype with permanent deletion.
+The shared Core `space.delete` command requires a target Space ID, exact current
+display name, and operation ID. Settings uses the same command through a typed
+confirmation. Deletion removes scoped content, task roots, history, recovery,
+avatar, media references, and unshared asset files. Minimal deletion receipts
+and retired creation-operation identifiers prevent replay from restoring
+deleted content. A durable cleanup queue spans the SQL/filesystem boundary.
+
+The runtime drains admitted requests for the target Space before deletion and
+rejects later accesses. Open views discard their deleted Space’s contexts. Windows showing the deleted
+Space close, with one survivor retained when every window showed that Space.
+The survivor opens its own most-recent available Space, the first listed Space,
+or Welcome in that order. Its recent visits live in its window-selection record. Other Spaces retain their data and shared
+asset files. Schema 9 upgrades earlier profiles and makes previously hidden
+Spaces visible for explicit confirmation.

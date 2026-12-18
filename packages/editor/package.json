@@ -7,7 +7,7 @@
     "./browser": "./src/browser.mjs",
     "./backend": "./src/backend.mjs",
     "./schema": "./src/schema.mjs",
-    "./style.css": "./src/style.css"
+    "./Editor.css": "./src/Editor.css"
   },
   "dependencies": {
     "@clutter/core": "0.0.1",

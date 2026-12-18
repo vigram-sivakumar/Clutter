@@ -1,159 +1,82 @@
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { CallToolRequestSchema, ListToolsRequestSchema, ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
-/** Shared bounded stdio framing; no page rules, storage, or runtime discovery. */
-type RecordValue = Record<string, unknown>;
-const record = (v: unknown): RecordValue =>
-  v !== null && typeof v === 'object' && !Array.isArray(v)
-    ? (v as RecordValue)
-    : {};
+
+export type McpTool = Tool & { execute: (value: unknown) => Promise<unknown> };
 export type McpOptions = {
   execute: (command: unknown) => Promise<unknown>;
   schema: unknown;
   name: string;
   toolName?: string;
   isError?: (value: unknown) => boolean;
-  strictVersion?: boolean;
+  tools?: McpTool[];
 };
-export async function runMcpFrames({
-  execute,
-  schema,
-  name,
-  toolName = 'lab_command',
-  isError = () => false,
-  strictVersion = false,
+/** The official SDK owns protocol negotiation, dispatch and bounded framing. */
+export async function runMcpFrames({ execute, schema, name,
+  toolName = 'clutter_command', isError = () => false, tools = [],
 }: McpOptions): Promise<void> {
-  let phase = 'new',
-    chunks: Buffer[] = [],
-    size = 0;
-  const reply = (x: unknown) => process.stdout.write(JSON.stringify(x) + '\n');
-  async function handle(value: unknown) {
-    const m = record(value);
-    if (
-      m.jsonrpc !== '2.0' ||
-      typeof m.method !== 'string' ||
-      (m.id !== undefined &&
-        typeof m.id !== 'string' &&
-        typeof m.id !== 'number')
-    ) {
-      reply({
-        jsonrpc: '2.0',
-        id: null,
-        error: { code: -32600, message: 'Invalid request' },
-      });
-      return;
-    }
-    if (m.id === undefined) {
-      if (m.method === 'notifications/initialized' && phase === 'initializing')
-        phase = 'ready';
-      return;
-    }
-    const env = { jsonrpc: '2.0', id: m.id },
-      params = record(m.params);
-    const error = (code: number, message: string) =>
-      reply({ ...env, error: { code, message } });
-    if (m.method === 'initialize') {
-      if (
-        phase !== 'new' ||
-        typeof params.protocolVersion !== 'string' ||
-        !params.clientInfo ||
-        !params.capabilities ||
-        (strictVersion && params.protocolVersion !== '2025-11-25')
-      )
-        return error(-32602, 'Invalid initialize');
-      phase = 'initializing';
-      return reply({
-        ...env,
-        result: {
-          protocolVersion: '2025-11-25',
-          capabilities: { tools: {} },
-          serverInfo: { name, version: '0.1.0' },
-        },
-      });
-    }
-    if (m.method === 'ping') return reply({ ...env, result: {} });
-    if (phase !== 'ready')
-      return error(-32000, 'Initialize and send initialized first');
-    if (m.method === 'tools/list')
-      return reply({
-        ...env,
-        result: {
-          tools: [
-            {
-              name: toolName,
-              description:
-                'Synthetic disposable qualification operations; no production access',
-              inputSchema: schema,
-            },
-          ],
-        },
-      });
-    if (m.method !== 'tools/call') return error(-32601, 'Method not found');
-    if (params.name !== toolName) return error(-32602, 'Unknown tool');
+  const definitions: McpTool[] = [{
+    name: toolName,
+    description: 'Advanced Clutter Core command. Acts on saved data in the local profile. Writes require write access and stable operation IDs. Prefer named tools for Space actions.',
+    inputSchema: schema as Tool['inputSchema'], execute,
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  }, ...tools];
+  const server = new Server({ name, version: '0.1.0' }, {
+    capabilities: { tools: {} },
+    instructions: 'List Spaces to discover IDs. Scope content commands explicitly. Retry uncertain writes with identical inputs and the same operationId. Permanent Space deletion requires its exact current name.',
+  });
+  let initialized = false;
+  const pending = new Set<Promise<unknown>>();
+  server.oninitialized = () => { initialized = true; };
+  const ready = () => {
+    if (!initialized || !server.getClientVersion())
+      throw new McpError(-32000, 'Initialize and send initialized first');
+  };
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    ready();
+    return { tools: definitions.map(({ execute: _execute, ...tool }) => tool) };
+  });
+  server.setRequestHandler(CallToolRequestSchema, async request => {
+    ready();
+    const tool = definitions.find(tool => tool.name === request.params.name);
+    if (!tool) throw new McpError(ErrorCode.InvalidParams, 'Unknown tool');
     try {
-      const result = await execute(params.arguments);
-      reply({
-        ...env,
-        result: {
-          content: [{ type: 'text', text: JSON.stringify(result) }],
-          isError: isError(result),
-        },
-      });
-    } catch (e) {
-      reply({
-        ...env,
-        result: {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                error: e instanceof Error ? e.message : 'INVALID_COMMAND',
-              }),
-            },
-          ],
-          isError: true,
-        },
-      });
+      const work = Promise.resolve().then(() => tool.execute(request.params.arguments));
+      pending.add(work);
+      let value;
+      try { value = await work; } finally { pending.delete(work); }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(value) }],
+        ...(value && typeof value === 'object' && !Array.isArray(value) ? { structuredContent: value as Record<string, unknown> } : {}),
+        isError: isError(value) };
+    } catch (error) {
+      return { content: [{ type: 'text' as const, text: JSON.stringify({ ok: false,
+        error: { code: error instanceof Error ? error.message : 'INVALID_COMMAND' } }) }], isError: true };
     }
-  }
-  try {
-    for await (const chunk of process.stdin) {
-      let start = 0, end: number;
-      while ((end = chunk.indexOf(10, start)) !== -1) {
-        const part = chunk.subarray(start, end);
-        size += part.length;
-        if (size > MAX_COMMAND_FRAME_BYTES) throw Error('FRAME_LIMIT');
-        chunks.push(part);
-        const line = Buffer.concat(chunks, size).toString('utf8');
-        chunks = [];
-        size = 0;
-        start = end + 1;
-        let value;
-        try {
-          value = JSON.parse(line);
-        } catch {
-          reply({
-            jsonrpc: '2.0',
-            id: null,
-            error: { code: -32700, message: 'Parse error' },
-          });
-          continue;
-        }
-        await handle(value);
-      }
-      const tail = chunk.subarray(start);
-      size += tail.length;
-      if (size > MAX_COMMAND_FRAME_BYTES) throw Error('FRAME_LIMIT');
-      if (tail.length) chunks.push(tail);
-    }
-    if (size)
-      reply({
-        jsonrpc: '2.0',
-        id: null,
-        error: { code: -32700, message: 'Truncated frame' },
-      });
-  } catch (e) {
-    process.stderr.write(
-      (e instanceof Error ? e.message : 'FRAME_ERROR') + '\n'
-    );
-    process.exitCode = 1;
-  }
+  });
+  const transport = new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: MAX_COMMAND_FRAME_BYTES });
+  server.onerror = error => {
+    if (/maximum size/.test(error.message)) {
+      process.stderr.write('FRAME_LIMIT\n'); process.exitCode = 1;
+    } else void transport.send({ jsonrpc: '2.0',
+      error: { code: ErrorCode.ParseError, message: 'Invalid protocol frame' } });
+  };
+  // EOF is a process lifecycle boundary. The SDK owns all message buffering.
+  let lastByte = 10;
+  process.stdin.on('data', chunk => { if (chunk.length) lastByte = Buffer.from(chunk).at(-1) ?? 10; });
+  let finish!: () => void;
+  const stopped = new Promise<void>(resolve => { finish = resolve; });
+  server.onclose = () => finish();
+  process.stdin.once('end', async () => {
+    if (lastByte !== 10) void transport.send({ jsonrpc: '2.0',
+      error: { code: ErrorCode.ParseError, message: 'Truncated frame' } });
+    await new Promise<void>(resolve => setImmediate(resolve));
+    await Promise.allSettled([...pending]);
+    // Let the SDK publish fulfilled request results before closing transport.
+    await new Promise<void>(resolve => setImmediate(resolve));
+    await server.close();
+  });
+  await server.connect(transport);
+  await stopped;
 }

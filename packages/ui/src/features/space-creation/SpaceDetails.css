@@ -5,7 +5,6 @@
   width: 100%;
   gap: var(--space-24);
   padding: var(--welcome-card-padding);
-  padding-bottom: var(--space-32);
 
   background: var(--surface-primary);
   border-radius: var(--radius-lg);
@@ -18,6 +17,14 @@
   gap: var(--space-8);
   width: 100%;
 }
+.space-details__modal-title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+  color: var(--foreground-secondary);
+  font-weight: var(--fw-medium);
+}
 .space-details__main {
   display: flex;
   flex-direction: column;
@@ -28,8 +35,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 40px;
   height: 40px;
   flex-shrink: 0;
+  padding: 0;
+  border: 0;
   aspect-ratio: 1;
   border-radius: var(--radius-lg);
   /* Avatar initial glyph size is independent of text roles. */
@@ -40,7 +50,33 @@
 
   user-select: none;
   -webkit-user-select: none;
-
+  cursor: pointer;
+}
+.space-details__avatar-picker > .icon-picker-trigger__visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+/* AppIcon's wrapper is a fixed small box (slotSize isn't wired to CSS) that squeezes the svg to fit,
+   so the avatar's icon needs its wrapper sized like the page header's big icon does. */
+.space-details__avatar-picker .app-icon {
+  width: 40px;
+  height: 40px;
+}
+/* SpaceAvatar's image is a fixed 20px (its sidebar size); here it fills the avatar box. */
+.space-details__avatar-picker .space__avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.space-details__avatar-picker .space__initial {
+  width: auto;
+  color: inherit;
+  font-size: inherit;
+  background: none;
 }
 .space-details__input {
   color: var(--foreground-primary);
@@ -63,7 +99,12 @@
 .space-details .space-details__back {
   padding-inline: 0;
 }
-.space-details__back:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-badge {
+.space-details__back:is(
+    :hover,
+    :focus-visible,
+    :where(html[data-overlay-input='keyboard'] .overlay) :focus
+  )
+  .icon-badge {
   scale: 1;
 }
 /* The name card's "that name can't be used" feedback: the same quick shake as the rejected-text fields, a little
@@ -103,4 +144,11 @@
   .space-details__name--shake {
     animation: space-details-flag 320ms ease-in-out;
   }
+}
+
+.space-details__error {
+  color: var(--foreground-danger);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  letter-spacing: var(--ls-ui);
 }

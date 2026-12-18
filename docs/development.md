@@ -12,8 +12,8 @@ blanket npm audit fix or install a new dependency graph to hide a missing lock e
 
 | Command | Purpose |
 | --- | --- |
-| npm run desktop | Start the watched desktop session; reuse its test Space on later runs |
-| npm run desktop -- --new | Build a new native host and create a fresh watched test Space |
+| npm run desktop | Start the watched desktop session and reopen its saved workspace |
+| npm run desktop -- --new | Build a new native host for the existing development profile |
 | npm run desktop:build -- --new | Build and launch a fixed bundle for packaged checks |
 | npm run desktop:build -- --new --no-launch | Compile/package/signature-verify without launching a window |
 | npm run desktop:reopen | Reopen the last fixed bundle and its Space |
@@ -104,13 +104,160 @@ preparing a restored editor. Save and recovery controls used in earlier
 capability checks are retained in test fixtures. See the current
 checkpoint before reproducing a historical UI checklist.
 
+## CLI and MCP Space commands
+
+The bundled command uses its own pinned Node runtime. It connects to the
+app-managed profile and can start its owner without an app window or a
+development session path. The default macOS profile stays under
+`~/Library/Application Support/com.clutter.structured.desktop.dev/profile`.
+Desktop startup and the CLI use the same private `connection` directory beside
+that profile. `CLUTTER_PROFILE_ROOT` selects an isolated root for qualification;
+it must be a canonical private directory.
+
+From a built app, run `Contents/Resources/CoreData/bin/clutter --help`. Run that
+executable with `cli install` to create a command wrapper in `~/.local/bin`, or
+use `cli install --directory DIRECTORY`. This explicit action refuses existing
+files and prints PATH guidance when needed. It does not edit shell profiles.
+The app does not yet expose a graphical command-installation action.
+
+```sh
+clutter spaces list
+clutter spaces create "Work" --emoji "🍊"
+clutter spaces rename SPACE_ID "Studio"
+clutter spaces avatar SPACE_ID --file /absolute/path/avatar.png
+clutter spaces avatar SPACE_ID --clear
+clutter pages list --space SPACE_ID --json
+clutter spaces delete SPACE_ID --confirm-name "Studio" --no-input
+```
+
+Find the Space ID below its name in Settings; the adjacent copy button copies
+the full value. Names must be unique to serve as a CLI target. Prefer IDs in scripts. Omit a new
+name in an interactive terminal to receive a prompt. Permanent deletion requires
+the exact current name at the prompt or through `--confirm-name`. The adapter
+forwards the same Core command used by Settings. Mutations accept
+`--operation-id ID`. If a result is uncertain, retry identical inputs with that
+ID; a new ID is a new operation. CLI errors include the assigned operation ID.
+JSON mode emits the result value on success and
+`{ "ok": false, "error": { "code": "...", "message": "..." } }` on failure,
+with an optional operation ID. Exit status is zero for success and nonzero for
+failure. `--json` and `--no-input` never prompt. Help works offline.
+
+Space creation, list, rename and avatar-update results include `createdAt` as a
+UTC ISO string such as `2026-12-18T10:11:12.345Z`. Core assigns it once; exact
+retries return the original value. Clients cannot supply or edit it. For Spaces
+created before recording began it is `null`. Human CLI output labels unknown
+dates as `Unknown`; JSON and MCP retain null. The date is not shown in Settings
+or other graphical UI yet.
+
+Bare `clutter` in a terminal starts a persistent command session. Use the same
+commands without the executable prefix. `spaces use "Work"` selects its
+terminal context; `pages list` can then use that Space. It never switches an
+app window. Use `help` and `exit`, Tab completion and command history. Context
+lasts for that terminal session. If another client deletes it, the next scoped
+command clears the context and requires another selection.
+
+Configure an MCP client to launch `clutter` with the single argument `mcp`.
+When PATH is unavailable to that client, supply the absolute executable path.
+No development token, temporary directory or per-Space enrollment is needed.
+Named tools are `clutter_space_list`, `clutter_space_create`,
+`clutter_space_rename`, `clutter_space_delete`, `clutter_space_update` and
+`clutter_space_avatar_read`. Input schemas derive from the Core catalogue.
+Writes require a caller-supplied `operationId`; deletion also requires
+`confirmationName`. `clutter_command` retains advanced raw Core access.
+Results include JSON text and structured content, with `isError` for rejected
+operations. The official SDK owns protocol negotiation and bounded stdio.
+
+```sh
+clutter access status
+clutter access enable --read-only
+clutter access enable
+clutter access revoke
+```
+
+These controls manage one connection for the local user/device across Spaces.
+Enable rotates its credential, requiring existing clients to reconnect.
+Revocation takes effect on the next request; already admitted work can finish.
+Private OS-owned files are the local trust boundary. Another process running
+as that user is trusted. This slice does not add individual AI-client identities
+or a graphical permissions screen. Installed qualification is macOS ARM64.
+Windows distribution, notarization and broader installed security and durability
+gates remain open.
+
+An idle owner from another bundle can hand over after pending work has drained.
+An open window prevents automatic handover. Quit those windows before launching
+a different build. A foreign endpoint never creates a fallback writer.
+
+### Development JSON transport
+
 The shared CLI and MCP catalogue includes profile-scoped `space.list` and
 `space.create`. Use a running local-profile session. Send `{"apiVersion":1,"method":"space.list"}`
 to list Spaces. To create a Space, send
 `{"apiVersion":1,"method":"space.create","operationId":"cli-test-space","name":"CLI Test Space"}`.
 Repeating the same operation ID and name from the same integration returns
-the original Space. The sidebar's Space menu refreshes through `space.list`
-and keeps the current Space selected. Switching Spaces is a separate capability.
+the original Space. Use the sidebar’s Space menu to switch the current window.
+The window first saves or protects pending work, then restores its own saved
+layout for the selected Space. The selection persists when reopening the window
+or rebuilding against the same development profile. CLI and MCP note commands
+use their explicit `spaceId`, independently of the Space selected in a window.
+The sidebar’s **New space** uses `space.create` and the same guarded switch.
+A refused switch leaves the created Space in the profile. Retrying the same
+form submission reuses its operation ID.
+
+For Space avatars, both creation dialogs and the Space menu’s Settings use
+the page icon picker. The shared commands accept the following shapes through
+CLI JSON or the MCP `clutter_command` tool:
+
+- Create with an emoji: `{"apiVersion":1,"method":"space.create","operationId":"create-studio","name":"Studio","avatar":{"type":"emoji","emoji":"🎨"}}`.
+- Replace an avatar: `{"apiVersion":1,"method":"space.update","spaceId":"SPACE_ID","operationId":"studio-avatar-1","patch":{"avatar":{"type":"emoji","emoji":"📚"}}}`.
+- Remove the avatar and restore the initial by setting `patch.avatar` to `null`.
+- For uploads, use `{"type":"image","mime":"image/png","payload":"BASE64_IMAGE_BYTES"}` as the avatar.
+  The result and `space.list` return the hash and image metadata. Use
+  `space.avatar.read` with the Space ID and hash to retrieve its current image.
+  HTTPS image URLs on the existing Unsplash image hosts are also accepted as
+  `{"type":"image","src":"https://images.unsplash.com/..."}`.
+
+Space Settings uses main’s pencil editing and the shared confirmation components.
+Enter or leaving the name field saves a changed name. Escape cancels editing.
+Rename preserves the Space ID and updates open windows without recreating their
+editors.
+
+**Delete space** opens a confirmation that requires the exact current name.
+The current name is the input placeholder. The Delete button stays available
+before a match. An empty or incorrect submission focuses and shakes the input
+using the shared rejection animation. The button is busy during deletion.
+The page says “Permanently delete this space, including all notes and files.”
+Deletion purges the Space’s notes, tasks, revisions, protected drafts, avatar,
+file references, unshared media bytes, ingress journals and saved navigation.
+Windows displaying the deleted Space dispose its editing contexts, including
+provisional edits, and close through the normal native close guard. A window
+displaying another Space continues its existing workspace.
+
+When every open window displays the deleted Space, keep the UI window that
+initiated deletion and close the others. For CLI or MCP deletion, retain the
+first connected affected window. The survivor opens its most recently visited
+Space that still exists, then the first available Space in the list, then Welcome.
+The runtime tracks live window connections and applies this same decision for
+all deletion clients. Per-window recent Spaces persist in the existing selection
+record. Ordinary close/save protection still applies outside permanent deletion.
+
+CLI JSON and MCP use these same Core commands:
+
+- Rename with `{"apiVersion":1,"method":"space.rename","spaceId":"SPACE_ID","operationId":"rename-studio-1","name":"Design"}`.
+- Delete with `{"apiVersion":1,"method":"space.delete","spaceId":"SPACE_ID","operationId":"delete-studio-1","confirmationName":"Design"}`.
+
+The confirmation name is checked in Core against the target ID. A rename during
+confirmation requires the updated name. Retry an uncertain deletion with its
+original operation ID and confirmation name. The minimal deletion receipt and
+retired creation-operation IDs prevent a retry from recreating deleted content.
+A durable cleanup queue finishes interrupted filesystem deletion on reopen.
+
+Schema 9 replaces the earlier retained-removal prototype. Previously hidden
+Spaces become visible again for explicit permanent-delete confirmation. The
+removed/restore commands are retired. Schemas 4 through 8 upgrade through the
+existing store path. The original journal identity remains stable when the
+startup Space changes.
+
+Uploaded image bytes use the existing content-addressed media objects.
 
 ## Capability and verification records
 

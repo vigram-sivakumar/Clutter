@@ -10,10 +10,20 @@ import type {
   TaskPlacement,
   UnsplashCover,
   Space,
+  SpaceAvatar,
+  SpaceDeletion,
 } from './contracts.ts';
+export type SpaceOperation = { id: string; actorId: string };
 export interface ProfileSpaceStore {
   listSpaces(): Space[];
-  createSpace(displayName: string, operation?: { id: string; actorId: string }): Space;
+  findSpace(spaceId: string): Space | undefined;
+  assertSpaceCreationAvailable(operation: SpaceOperation): void;
+  renameSpace(spaceId: string, name: string, operation: SpaceOperation): Space;
+  deleteSpace(spaceId: string, confirmationName: string, operation: SpaceOperation): SpaceDeletion;
+  createSpace(displayName: string, operation?: SpaceOperation, avatar?: SpaceAvatar, createdAt?: string | null): Space;
+  updateSpaceAvatar(spaceId: string, avatar: SpaceAvatar | null, operation: SpaceOperation): Space;
+  publishAvatarImage(mime: string, bytes: Uint8Array): Promise<Extract<SpaceAvatar, { hash: string }>>;
+  readAvatarImage(spaceId: string, hash: string): { mime: string; bytes: Uint8Array };
 }
 export type Root = {
   pageId: string;

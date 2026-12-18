@@ -5,6 +5,16 @@ Read the root [AGENTS.md](../../AGENTS.md), [architecture](../architecture.md),
 [product contracts](product-contracts.md). The root `WORK_IN_PROGRESS.md`
 records the active branch, uncommitted work, checks, and next action.
 
+Installed CLI/MCP Space commands now discover the same local profile as the
+desktop app and can start its owner without a window. Direct commands, the
+persistent terminal session, named MCP Space tools and local read-only/revocation
+controls share the existing Core. See [usage and remaining scope](../development.md#cli-and-mcp-space-commands).
+Space metadata now includes immutable Core-assigned `createdAt` timestamps,
+persisted with creation receipts in schema 10 and accessible through CLI/MCP.
+Older dates are unknown (null), and the date stays hidden in graphical UI.
+Explicit visible-window switching commands and graphical CLI installation remain
+future work; terminal Space selection stays independent of desktop windows.
+
 ## Current UI work
 
 The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a
@@ -27,9 +37,27 @@ local UI behavior. Live note/task commands will be connected incrementally.
 The top Create button opens the shared catalog’s Create menu. New note is
 connected in the profile workspace.
 The footer Space selector shows all Spaces in a local profile, including ones
-created through the shared CLI or MCP command. It marks the current Space and
-previews New space and Settings from the shared catalog. Space switching
-remains future work.
+created through the shared CLI or MCP command. Selecting another Space checks
+pending work before changing this window. Reopening restores its chosen Space
+and each Space retains the window’s saved note layout. CLI and MCP note
+commands address the Space named by their `spaceId`. **New space** in the
+footer opens the same name form used by Welcome and skips the introduction.
+Creating a Space opens it in the current window through the switch guard.
+Both forms use the page icon picker to choose an emoji or image avatar.
+The sidebar displays the saved avatar. Open **Settings** in the Space menu
+to browse the Spaces-only sidebar and replace or remove a selected Space’s
+avatar. Browsing its Settings page keeps the window’s selected workspace.
+Use the pencil to rename a Space. **Delete space** asks for the current Space
+name before permanently deleting its notes, files, history and recovery data.
+Windows showing the deleted Space close after disposing its editing contexts.
+When all open windows show it, retain the initiating UI window, or the first
+connected affected window for CLI/MCP deletion. That survivor opens its most
+recently visited available Space, then the first listed Space, then Welcome. Core exposes rename and permanent deletion through CLI and
+MCP. Previously hidden Spaces return to the list on upgrade so their permanent
+deletion can be confirmed explicitly. Settings shows the selected Space ID below
+its name, using the main Location-row layout. A ghost copy button copies the
+full ID and shows main's bottom-center toast with “Space ID copied to clipboard”.
+The copy icon stays unchanged. Settings omits folder locations.
 The footer Help button previews Keyboard shortcuts, Markdown guide, Contact Us,
 and Privacy Policy from the same catalog.
 

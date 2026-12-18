@@ -1,0 +1,152 @@
+.workspace {
+  --workspace-sidebar-width: min(var(--sidebar-preferred-width, var(--app-sidebar-width)), 50vw);
+  --sidebar-toggle-inline-start: var(--space-16);
+  --sidebar-slide-easing: var(--layout-transition-expand-easing);
+  display: flex;
+  height: 100%;
+  position: relative;
+}
+.native-window-shell .workspace {
+  --sidebar-toggle-inline-start: calc(72px + var(--space-12));
+}
+.workspace[data-sidebar-collapsed='true'] {
+  --sidebar-slide-easing: var(--layout-transition-collapse-easing);
+}
+.workspace__sidebar-slot {
+  flex: 0 0 var(--workspace-sidebar-width);
+  min-width: 0;
+  overflow: clip;
+  transition: flex-basis var(--layout-transition-duration) var(--sidebar-slide-easing);
+}
+.workspace__sidebar-slot > .sidebar {
+  width: var(--workspace-sidebar-width);
+}
+.workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot {
+  flex-basis: 0px;
+}
+.workspace:has(> .sidebar-resize-handle[data-resizing]) > .workspace__sidebar-slot {
+  transition: none;
+}
+.workspace[inert] {
+  isolation: isolate;
+}
+.window-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--surface-secondary);
+}
+.window-drag-region {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--space-48);
+  z-index: 2;
+  user-select: none;
+}
+.window-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.page-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-inline-end: var(--space-8);
+  margin-block: var(--space-8);
+  transition: margin-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+}
+.native-window-shell .page-area {
+  /* The Page topbar owns dragging over the Page so its controls receive clicks. */
+  position: relative;
+  z-index: 2;
+}
+.workspace > .page-area .page-topbar {
+  transition: padding-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+}
+.workspace[data-sidebar-collapsed='true'] > .page-area {
+  margin-inline-start: var(--space-8);
+}
+.workspace[data-sidebar-collapsed='true'] > .page-area .page-topbar {
+  padding-inline-start: calc(var(--sidebar-toggle-inline-start) + var(--height-md));
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace__sidebar-slot,
+  .page-area,
+  .workspace > .page-area .page-topbar {
+    transition: none;
+  }
+}
+.native-window-shell .startup-frame {
+  padding-block-start: calc(var(--space-64) + var(--space-24));
+}
+.workspace-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tab-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+}
+.tab-panel[hidden] {
+  display: none;
+}
+.tab-panel > .editor-pane,
+.surface-staging > .editor-pane {
+  position: relative;
+  display: flex;
+  flex: 1 0 280px;
+  flex-direction: column;
+  min-width: 260px;
+  background: var(--surface-primary);
+}
+.tab-panel > .editor-pane + .editor-pane {
+  border-inline-start: 1px solid var(--border-subtle);
+}
+.note-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.note-scroll > .editor-content {
+  flex: 1 0 auto;
+  padding: 10px 36px 0;
+}
+.note-scroll h1 {
+  font-size: var(--text-md-title);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-md-title);
+  letter-spacing: var(--ls-md-title);
+  margin: 25px 0 20px;
+}
+.tab-panel .editor-content .ProseMirror {
+  min-height: 320px;
+}
+
+/* Prepare actual editor surfaces with layout before attaching them. */
+.surface-staging {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout paint;
+}
+.surface-staging > .editor-pane {
+  flex: none;
+}
+
+.editor-surface {
+  position: relative;
+}

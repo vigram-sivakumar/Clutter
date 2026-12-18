@@ -10,6 +10,9 @@ import {
   parseUnsplashCover,
   parseSpaceCreation,
   parseSpaceList,
+  parseSpaceAvatarFile,
+  parseSpaceDeletion,
+  stable,
 } from './contracts.ts';
 import type {
   Command,
@@ -48,9 +51,39 @@ export class CoreClient {
           parseSpaceList(v);
           return r as Reply<ResultFor<C>>;
         }
-        if (c.method === 'space.create') {
-          const created = parseSpaceCreation(v);
-          if (created.operationId !== c.operationId || created.displayName !== c.name.trim())
+        if (c.method === 'space.delete') {
+          const deleted = parseSpaceDeletion(v);
+          if (deleted.spaceId !== c.spaceId || deleted.operationId !== c.operationId)
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'space.rename') {
+          const saved = parseSpaceCreation(v);
+          if (saved.operationId !== c.operationId || saved.spaceId !== c.spaceId ||
+              (c.method === 'space.rename' && saved.displayName !== c.name.trim()))
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'space.create' || c.method === 'space.update') {
+          const saved = parseSpaceCreation(v);
+          if (saved.operationId !== c.operationId ||
+              (c.method === 'space.create' && saved.displayName !== c.name.trim()) ||
+              (c.method === 'space.update' && saved.spaceId !== c.spaceId))
+            throw Error('INVALID_REPLY');
+          const avatar = c.method === 'space.create' ? c.avatar : c.patch.avatar;
+          const expected = avatar ?? undefined;
+          if (avatar && 'payload' in avatar) {
+            const bytes = fromBase64(avatar.payload);
+            const asset = { type: 'image', hash: await sha256(bytes), mime: avatar.mime, bytes: bytes.length };
+            if (stable(asset) !== stable(saved.avatar)) throw Error('INVALID_REPLY');
+          } else if (stable(expected) !== stable(saved.avatar)) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'space.avatar.read') {
+          const file = parseSpaceAvatarFile(v);
+          const bytes = fromBase64(file.payload);
+          if (file.spaceId !== c.spaceId || file.hash !== c.hash ||
+              bytes.length !== file.bytes || (await sha256(bytes)) !== file.hash)
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }

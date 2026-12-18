@@ -112,7 +112,7 @@ fn respond(app: &AppHandle, label: &str, request: &str, result: Value) {
     }
 }
 // Private developer locator: IDs only, no token/body/save policy. Persist before reveal.
-fn record_window(config: &Value, window_id: &str, page: &str) -> Result<(), String> {
+fn record_window(config: &Value, window_id: &str) -> Result<(), String> {
     let directory = PathBuf::from(
         config["windowsDirectory"]
             .as_str()
@@ -127,8 +127,12 @@ fn record_window(config: &Value, window_id: &str, page: &str) -> Result<(), Stri
         options.mode(0o600);
     }
     let mut file = options.open(path).map_err(|_| "WINDOW_RECORD_CREATE")?;
-    let bytes = serde_json::to_vec(&json!({"windowId":window_id,"initialPageId":page}))
-        .map_err(|_| "WINDOW_RECORD_JSON")?;
+    let bytes = serde_json::to_vec(&json!({
+        "windowId":window_id,
+        "initialPageId":config["initialPageId"],
+        "initialSpaceId":config["initialSpaceId"]
+    }))
+    .map_err(|_| "WINDOW_RECORD_JSON")?;
     file.write_all(&bytes).map_err(|_| "WINDOW_RECORD_WRITE")?;
     file.sync_all().map_err(|_| "WINDOW_RECORD_SYNC")?;
     File::open(directory)
@@ -181,7 +185,11 @@ fn open_child(
 ) {
     let page = message["pageId"].as_str().unwrap_or("").to_owned();
     let request = message["requestId"].as_str().unwrap_or("").to_owned();
-    if !id(&page) || !id(&request) {
+    let space = message["spaceId"].as_str().map(str::to_owned);
+    if !id(&page)
+        || !id(&request)
+        || (config["spaceId"].is_null() && !space.as_deref().is_some_and(id))
+    {
         return;
     }
     let key = (source.to_owned(), request.clone());
@@ -223,8 +231,9 @@ fn open_child(
         child["windowId"] = json!(child_id);
         child["bootNonce"] = json!(format!("{root_nonce}_{number}"));
         child["initialPageId"] = json!(page);
+        child["initialSpaceId"] = json!(space);
         child["rootNonce"] = json!(root_nonce);
-        let result = record_window(&child, &child_id, child["initialPageId"].as_str().unwrap())
+        let result = record_window(&child, &child_id)
             .and_then(|_| {
                 create_window(
                     &app,
@@ -285,7 +294,7 @@ fn create_window(
     let public = json!({
         "url":url.origin().ascii_serialization(), "token":config["token"],
         "spaceId":config["spaceId"], "windowId":window_id, "bootNonce":boot,
-        "initialPageId":config["initialPageId"],
+        "initialPageId":config["initialPageId"], "initialSpaceId":config["initialSpaceId"],
         "titlebarOverlay":cfg!(target_os = "macos"),
         "allowDuplicateNoteInTab":config["allowDuplicateNoteInTab"].as_bool().unwrap_or(false)
     });
@@ -359,6 +368,13 @@ fn create_window(
                                 ),
                                 Some("close") => {
                                     close_reply(&handle, &nav_label, &message, &nav_windows)
+                                }
+                                Some("close-window") => {
+                                    if let Some(window) = handle.get_webview_window(&nav_label) {
+                                        std::thread::spawn(move || {
+                                            let _ = window.close();
+                                        });
+                                    }
                                 }
                                 #[cfg(target_os = "macos")]
                                 Some("open-unsplash-link") => {
@@ -450,14 +466,28 @@ fn create_window(
 }
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let index = args
-        .iter()
-        .position(|a| a == "--host-config")
-        .expect("HOST_CONFIG_REQUIRED");
-    let path = args.get(index + 1).expect("HOST_CONFIG_REQUIRED");
+    let generated;
+    let path = if let Some(index) = args.iter().position(|a| a == "--host-config") {
+        args.get(index + 1).expect("HOST_CONFIG_REQUIRED")
+    } else {
+        // Installed app startup composes the same Node owner used by CLI/MCP.
+        let executable = std::env::current_exe().expect("APP_EXECUTABLE_REQUIRED");
+        let contents = executable.parent().and_then(Path::parent).expect("APP_CONTENTS_REQUIRED");
+        let resources = contents.join("Resources/CoreData");
+        let output = std::process::Command::new(resources.join("runtime/node"))
+            .arg(resources.join("native-start.mjs"))
+            .arg(&resources)
+            .output().expect("PROFILE_START_FAILED");
+        assert!(output.status.success(), "PROFILE_START_FAILED {}", String::from_utf8_lossy(&output.stderr));
+        generated = String::from_utf8(output.stdout).expect("HOST_CONFIG_PATH_REQUIRED").trim().to_owned();
+        &generated
+    };
     assert!(fs::metadata(path).expect("HOST_CONFIG_READ").len() < 1048576);
     let config: Value = serde_json::from_slice(&fs::read(path).expect("HOST_CONFIG_READ"))
         .expect("HOST_CONFIG_JSON");
+    if !args.iter().any(|a| a == "--host-config") {
+        fs::remove_file(path).expect("HOST_CONFIG_CLEANUP");
+    }
     let url: tauri::Url = config["url"]
         .as_str()
         .expect("HOST_URL")

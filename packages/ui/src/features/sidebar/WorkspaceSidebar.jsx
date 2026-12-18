@@ -46,9 +46,21 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selectedPageId, onOpen, onCreate }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
   const [activeView, setActiveView] = useState('notes');
+  const [switchError, setSwitchError] = useState();
+  const [switching, setSwitching] = useState(false);
+
+  async function selectSpace(space) {
+    setSwitchError(undefined);
+    setSwitching(true);
+    try {
+      setSwitchError(await onSwitchSpace(space));
+    } finally {
+      setSwitching(false);
+    }
+  }
   const [notesState, setNotesState] = useState({
     sections: { favorites: true, folders: true },
     folders: { 'sample-projects': true },
@@ -138,7 +150,18 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
       contentProps={tabPanelProps(tabsId, activeView, panelId)}
       footer={
         <>
-          <SidebarSpaceMenu name={spaceName ?? 'Space'} activeSpaceId={spaceId} spaces={spaces} />
+          {switchError && <p className="sidebar__space-error" role="alert">{switchError}</p>}
+          <SidebarSpaceMenu
+            name={spaceName ?? 'Space'}
+            activeSpaceId={spaceId}
+            spaces={spaces}
+            onSwitchSpace={onSwitchSpace && !switching ? selectSpace : undefined}
+            onCreateSpace={!switching ? onCreateSpace : undefined}
+            onUpdateSpace={!switching ? onUpdateSpace : undefined}
+            onRenameSpace={onRenameSpace}
+            onDeleteSpace={onDeleteSpace}
+            readAvatar={readAvatar}
+          />
           <div className="sidebar__footer-actions">
             <SidebarHelpMenu />
             <SidebarAction label="Archive" icon="archive" />

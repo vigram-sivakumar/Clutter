@@ -142,6 +142,8 @@ export class WindowWorkspace {
     const result = await this.client.execute({ apiVersion: 1, method: 'space.list' });
     if (!result.ok || JSON.stringify(result.value.spaces) === JSON.stringify(this.spaces)) return;
     this.spaces = result.value.spaces;
+    const current = this.spaces.find(space => space.spaceId === this.spaceId);
+    if (current) this.spaceName = current.displayName;
     this.changed();
   }
   start() {
@@ -727,6 +729,18 @@ export class WindowWorkspace {
         this.closing = null;
       });
     return this.closing;
+  }
+  async discardAfterSpaceDeletion() {
+    this.frozen = true;
+    this.cancelLayoutWrite();
+    for (const editor of this.editors.values()) editor.freeze();
+    await this.loading?.catch(() => {});
+    await this.creating?.catch(() => {});
+    await Promise.allSettled([...this.preparing]);
+    await this.navigationTail;
+    await Promise.all([...this.editors.values()].map(editor => editor.discardAfterSpaceDeletion()));
+    this.coverWrites.clear();
+    this.editors.clear();
   }
   async resumeAfterRefusedClose() {
     // Another window can refuse quit while this window is still preparing.

@@ -24,7 +24,8 @@ import { OverlayBackdropChrome } from './components/overlay/Overlay';
 import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useMaxWidth } from './interaction/useMaxWidth';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
-import { WelcomeScreenDialog } from './features/welcome-screen/WelcomeScreenDialog';
+import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
+import { ToastProvider } from './components/toast/ToastProvider';
 
 const COVER_HIDE_BREAKPOINT = 720;
 const COVER_SIDEBAR_BREAKPOINT = 920;
@@ -148,7 +149,7 @@ function WelcomeWindow({ ownerDocument, titlebarOverlay, onCreate, error }) {
       {error ? <StartupFrame error={error} /> : (
         <>
           <GradientGrainy />
-          <WelcomeScreenDialog onCreate={onCreate} />
+          <CreateSpaceDialog variant="welcome" onSave={onCreate} />
         </>
       )}
     </WindowFrame>
@@ -157,11 +158,11 @@ function WelcomeWindow({ ownerDocument, titlebarOverlay, onCreate, error }) {
 
 export function mountWelcome(target, options) {
   const root = createRoot(target);
-  root.render(<WelcomeWindow {...options} ownerDocument={target.ownerDocument} />);
+  root.render(<ToastProvider><WelcomeWindow {...options} ownerDocument={target.ownerDocument} /></ToastProvider>);
   return root;
 }
 
-function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName }) {
+function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
   const pageId = useModel(model, activePageId);
@@ -187,6 +188,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if (image?.isLocal) return () => ownerDocument.defaultView.URL.revokeObjectURL(image.src);
   }, [sampleIdentity.image, ownerDocument]);
   useSystemTheme(ownerDocument);
+  useEffect(() => () => model.surfaces.destroy(), [model]);
   useEffect(() => {
     onStartupPhase?.(phase);
   }, [onStartupPhase, phase]);
@@ -275,8 +277,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 ref={sidebarSlot}
               >
                 {spaceName && sidebar.type === WorkspaceSidebar
-                  ? <WorkspaceSidebar spaceName={spaceName} spaceId={model.spaceId}
+                  ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
                       spaces={spaces} pages={pages} selectedPageId={pageId}
+                      onSwitchSpace={onSwitchSpace} onCreateSpace={onCreateSpace}
+                      onUpdateSpace={onUpdateSpace} onRenameSpace={onRenameSpace} onDeleteSpace={onDeleteSpace} readAvatar={readAvatar}
                       onOpen={(id) => model.open(id)} onCreate={() => model.create()} />
                   : sidebar}
               </div>
@@ -339,10 +343,16 @@ const Panels = memo(function Panels({ model, focusReady, heading }) {
     </div>
   ));
 });
-export function mountWorkspace(target, {
+export function createWorkspace(target, {
   onStartupPhase,
   titlebarOverlay = false,
   spaceName,
+  onSwitchSpace,
+  onCreateSpace,
+  onUpdateSpace,
+  onRenameSpace,
+  onDeleteSpace,
+  readAvatar,
   sidebar = <WorkspaceSidebar />,
   ...options
 }) {
@@ -363,16 +373,28 @@ export function mountWorkspace(target, {
   model.snapshot = () => revision;
   model.surfaces = new SurfaceRegistry(model, target.ownerDocument);
   model.prepareViews = (nav) => model.surfaces.prepare(nav);
-  const root = createRoot(target);
-  root.render(
-    <App
-      model={model}
-      onStartupPhase={onStartupPhase}
-      ownerDocument={target.ownerDocument}
-      titlebarOverlay={titlebarOverlay}
-      spaceName={spaceName}
-      sidebar={sidebar}
-    />
-  );
-  return { model, root };
+  return {
+    model,
+    mount(root = createRoot(target)) {
+      root.render(
+        <ToastProvider>
+        <App
+          model={model}
+          onStartupPhase={onStartupPhase}
+          ownerDocument={target.ownerDocument}
+          titlebarOverlay={titlebarOverlay}
+          spaceName={spaceName}
+          onSwitchSpace={onSwitchSpace}
+          onCreateSpace={onCreateSpace}
+          onUpdateSpace={onUpdateSpace}
+          onRenameSpace={onRenameSpace}
+          onDeleteSpace={onDeleteSpace}
+          readAvatar={readAvatar}
+          sidebar={sidebar}
+        />
+        </ToastProvider>
+      );
+      return root;
+    },
+  };
 }

@@ -19,7 +19,7 @@ export function useImageSelection(onSelect, { resolveLink } = {}) {
     setLoading(false);
   }, [cancelPending]);
 
-  function loadImage(src, isLocal) {
+  function loadImage(src, isLocal, file) {
     cancelPending();
     setError('');
     setLoading(true);
@@ -40,7 +40,7 @@ export function useImageSelection(onSelect, { resolveLink } = {}) {
       onReady: () => {
         if (pending.current !== cancel) return;
         pending.current = null;
-        onSelect({ src, isLocal });
+        onSelect({ src, isLocal }, file);
       },
       onFailure: () => {
         cancel();
@@ -118,7 +118,7 @@ export function useImageSelection(onSelect, { resolveLink } = {}) {
   function chooseFile(event) {
     const image = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
-    if (image) loadImage(URL.createObjectURL(image), true);
+    if (image) loadImage(URL.createObjectURL(image), true, image);
   }
 
   return { link, linkField, error, loading, changeLink, saveLink, chooseFile, reset };

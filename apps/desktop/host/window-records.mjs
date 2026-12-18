@@ -40,9 +40,12 @@ export function readWindowRecord(directory, windowId) {
   const record = readJSON(join(directory, windowId + '.json'));
   if (
     !record ||
-    Object.keys(record).sort().join() !== 'initialPageId,windowId' ||
+    !['initialPageId,windowId', 'initialPageId,initialSpaceId,windowId'].includes(
+      Object.keys(record).sort().join()
+    ) ||
     record.windowId !== windowId ||
-    !id(record.initialPageId)
+    !id(record.initialPageId) ||
+    (record.initialSpaceId != null && !id(record.initialSpaceId))
   )
     throw Error('INVALID_WINDOW_RECORD');
   return record;

@@ -57,11 +57,11 @@ export async function pack(resources, nodePath) {
   const browserInputs = Object.keys(browser.metafile.inputs);
   checkBrowserGraph(browserInputs);
   const nodeInputs = [];
-  for (const name of ['owner', 'launcher']) {
+  for (const name of ['owner', 'launcher', 'native-start']) {
     const result = await build({
       absWorkingDir: resolve(source, '../..'),
       entryPoints: [
-        resolve(
+        name === 'native-start' ? join(source, 'host/native-start.mjs') : resolve(
           source,
           '../../packages/desktop-runtime/src/host',
           name + '.mjs'
@@ -72,6 +72,7 @@ export async function pack(resources, nodePath) {
       format: 'esm',
       platform: 'node',
       target: 'node24',
+      banner: { js: "import { createRequire as clutterCreateRequire } from 'node:module'; const require = clutterCreateRequire(import.meta.url);" },
       metafile: true,
     });
     nodeInputs.push(...Object.keys(result.metafile.inputs));
@@ -84,7 +85,7 @@ export async function pack(resources, nodePath) {
   );
   const styles = await build({
     absWorkingDir: resolve(source, '../..'),
-    entryPoints: [resolve(source, '../../packages/ui/src/style.css')],
+    entryPoints: [resolve(source, '../../packages/ui/src/App.css')],
     outfile: join(resources, 'web/style.css'),
     bundle: true,
     platform: 'browser',
@@ -109,6 +110,7 @@ export function manifest(resources) {
       'runtime/node',
       'owner.mjs',
       'launcher.mjs',
+      'native-start.mjs',
       'bin/clutter',
       'web/app.js',
       'web/style.css',

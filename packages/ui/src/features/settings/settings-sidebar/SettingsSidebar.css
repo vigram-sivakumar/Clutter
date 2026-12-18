@@ -1,0 +1,20 @@
+.settings-sidebar {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-width: 200px;
+  width: 240px;
+
+  /* Shrinks much faster than the page (flex-shrink 1), so the sidebar gives up width first, down to its 200px floor. */
+  flex-shrink: 8;
+  padding: var(--space-12);
+  background-color: var(--surface-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.settings-sidebar__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

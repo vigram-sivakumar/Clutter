@@ -13,7 +13,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
 import { pack, manifest } from '../pack.mjs';
 import {
   createSession,
@@ -21,6 +20,9 @@ import {
   privateJSON,
   readJSON,
   hash,
+  profileConnection,
+  profileRoot,
+  PROFILE_IDENTIFIER,
 } from '../../../packages/desktop-runtime/src/host/session.mjs';
 import { ensureOwner } from '../../../packages/desktop-runtime/src/host/launcher.mjs';
 import { bootstrap } from '../host/bootstrap.mjs';
@@ -62,6 +64,7 @@ const nativeDigest = hash(Buffer.concat([
   readFileSync(join(source, 'src-tauri/tauri.conf.json')),
 ]));
 let current;
+const previousOwner = existsSync(latest) ? readJSON(latest) : null;
 try {
   if (development && existsSync(latest)) {
     const previous = readJSON(latest);
@@ -264,26 +267,36 @@ try {
       const identifier = JSON.parse(
         readFileSync(join(source, 'src-tauri/tauri.conf.json'), 'utf8')
       ).identifier;
-      const appData = join(homedir(), 'Library', 'Application Support', identifier);
+      if (identifier !== PROFILE_IDENTIFIER) throw Error('PROFILE_IDENTIFIER_MISMATCH');
+      const appData = profileRoot();
       mkdirSync(appData, { recursive: true, mode: 0o700 });
       profileDir = join(realpathSync(appData), 'profile');
     }
-    const session = await createSession(resources, { profileDir });
-    if (existsSync(latest)) {
+    const previous = existsSync(latest) ? readJSON(latest) : null;
+    let previousProfile = previous?.profileDir;
+    if (development && profileDir && previous && previousProfile === undefined) {
+      try {
+        previousProfile = readSession(previous.session, previous.resources).profileDir;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        // Older build records put the profile path only in the temporary session.
+      }
+    }
+    const reuseWindow = development && profileDir && previousProfile === profileDir;
+    const session = profileDir ? await profileConnection(resources) : await createSession(resources);
+    if (previous) {
       const history = join(base, 'history');
       mkdirSync(history, { recursive: true });
-      privateJSON(
-        join(history, 'run-' + randomUUID() + '.json'),
-        readJSON(latest)
-      );
+      privateJSON(join(history, 'run-' + randomUUID() + '.json'), previous);
     }
     current = {
       format: 'clutter-structured-run53',
       app,
       resources,
       session,
-      windowId: randomUUID(),
+      windowId: reuseWindow ? previous.windowId : randomUUID(),
       ...(development ? {
+        ...(profileDir ? { profileDir } : {}),
         nativeDigest,
         runtimeInputs: Object.fromEntries(
           graph.nodeInputs.map((name) => [name, inputs[name]])
@@ -311,22 +324,24 @@ try {
     process.exit(0);
   }
   const m = readSession(current.session, current.resources);
-  const stopDevelopmentOwner = async () => {
+  const stopDevelopmentOwner = async (previous = false) => {
+    // A rebuild can change bundles while the previous owner is still running.
+    const stopped = previous && previousOwner ? readSession(previousOwner.session, previousOwner.resources) : m;
     try {
-      const statusResponse = await fetch('http://127.0.0.1:' + m.port + '/status', {
-        headers: { authorization: 'Bearer ' + m.tokens.automation },
+      const statusResponse = await fetch('http://127.0.0.1:' + stopped.port + '/status', {
+        headers: { authorization: 'Bearer ' + stopped.tokens.ui },
         signal: AbortSignal.timeout(1000),
       });
       if (!statusResponse.ok) throw Error('DEVELOPMENT_OWNER_IDENTITY');
       const status = await statusResponse.json();
-      if ((m.profileDir ? status.sessionId !== m.id : status.spaceId !== m.spaceId) ||
-          status.bundleId !== m.bundleId ||
+      if ((stopped.profileDir ? status.sessionId !== stopped.id : status.spaceId !== stopped.spaceId) ||
+          status.bundleId !== stopped.bundleId ||
           status.runtimeBundled !== true)
         throw Error('DEVELOPMENT_OWNER_IDENTITY');
-      const response = await fetch('http://127.0.0.1:' + m.port + '/control', {
+      const response = await fetch('http://127.0.0.1:' + stopped.port + '/control', {
         method: 'POST',
         headers: {
-          authorization: 'Bearer ' + m.tokens.admin,
+          authorization: 'Bearer ' + stopped.tokens.admin,
           'content-type': 'application/json',
         },
         body: JSON.stringify({ action: 'stop' }),
@@ -336,7 +351,7 @@ try {
       // Wait for the exact owner's listener to close before reconnecting.
       for (let attempt = 0; attempt < 40; attempt++) {
         try {
-          await fetch('http://127.0.0.1:' + m.port + '/status', {
+          await fetch('http://127.0.0.1:' + stopped.port + '/status', {
             signal: AbortSignal.timeout(200),
           });
         } catch { return; }
@@ -348,7 +363,7 @@ try {
     }
   };
   if (development) {
-    await stopDevelopmentOwner();
+    await stopDevelopmentOwner(true);
     watcher = await watchFrontend(join(base, 'development-web'), () => {
       developmentState.restarting = true;
     });
@@ -367,6 +382,7 @@ try {
     spaceId: m.spaceId,
     windowId: requested?.windowId ?? current.windowId,
     initialPageId: requested?.initialPageId ?? null,
+    initialSpaceId: requested?.initialSpaceId ?? null,
     windowsDirectory,
     bootNonce: randomUUID(),
     ...(development ? { development: true } : {}),

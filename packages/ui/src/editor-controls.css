@@ -1,0 +1,94 @@
+.slash-menu-host {
+  position: fixed;
+  z-index: 100;
+  width: 240px;
+}
+.slash-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.slash-menu button {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 5px;
+  color: var(--foreground-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.slash-menu button[aria-selected='true'],
+.slash-menu button:hover {
+  background: var(--surface-hover);
+}
+
+.formatting-toolbar-host {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+}
+.formatting-toolbar-host[hidden] {
+  display: none;
+}
+.formatting-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--foreground-primary);
+  box-shadow: var(--shadow-md);
+  max-width: min(680px, calc(100vw - 16px));
+}
+.formatting-toolbar button {
+  padding: 5px 8px;
+}
+.formatting-toolbar button[aria-pressed='true'] {
+  background: var(--surface-selected);
+}
+.formatting-toolbar label {
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.formatting-toolbar select,
+.formatting-toolbar input {
+  color: inherit;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 4px;
+}
+.formatting-toolbar form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-basis: 100%;
+}
+.formatting-toolbar [role='alert'] {
+  color: var(--foreground-danger);
+}
+
+.formatting-toolbar button[aria-label='Bold'] {
+  font-weight: 700;
+}
+.formatting-toolbar button[aria-label='Italic'] {
+  font-style: italic;
+}
+.formatting-toolbar button[aria-label='Underline'] {
+  text-decoration: underline;
+}
+.formatting-toolbar button[aria-label='Strikethrough'] {
+  text-decoration: line-through;
+}

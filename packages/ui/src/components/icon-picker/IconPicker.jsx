@@ -8,7 +8,9 @@ import { IconPickerImage } from './IconPickerImage.jsx';
 const tabLabels = { emoji: 'Emoji', image: 'Image' };
 const defaultTabs = ['emoji', 'image'];
 
-function IconPickerContent({ tabs, hasIcon, onSelect, onSelectImage, onRemove, onClose, tone, setTone }) {
+function IconPickerContent({
+  tabs, hasIcon, onSelect, onSelectImage, onRemove, removeLabel = 'Remove icon', onClose, tone, setTone,
+}) {
   const [tab, setTab] = useState(tabs[0]);
   const showTabs = tabs.length > 1;
   const emojiOnly = !showTabs && tab === 'emoji';
@@ -39,7 +41,7 @@ function IconPickerContent({ tabs, hasIcon, onSelect, onSelectImage, onRemove, o
             ))}
           </Tabs>
           {onRemove && (
-            <Button size="small" aria-label="Remove icon" disabled={!hasIcon} onClick={onRemove}>Remove</Button>
+            <Button size="small" aria-label={removeLabel} disabled={!hasIcon} onClick={onRemove}>Remove</Button>
           )}
         </div>
       )}
