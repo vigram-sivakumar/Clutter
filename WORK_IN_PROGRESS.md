@@ -24,6 +24,8 @@ which this slice depends. No folder implementation or main merge was requested.
 - Reviewed and published implementation is
   `8e308d4bb99fcf990c883e5aaf0e77f107e445b3`, containing the 91-file checkpoint.
   The normal push to `origin/work/structured-ui-shell` succeeded.
+- Latest reviewed and published source also includes development contract fix
+  `2f4a905eb60ebdd3a70b662fbe29beaed0e06dbc`; its normal push succeeded.
 - Main at the independent Markdown checkout was read-only, clean and unchanged
   at `06007769a6b6ce950bf464fcd2807b384b9ec8a2`.
 - This documentation-only follow-up records the published result and replaces
@@ -73,8 +75,9 @@ which this slice depends. No folder implementation or main merge was requested.
 
 ## Verification
 
-Verification ran on the worktree committed as the implementation revision above.
-The follow-up changes only this ledger.
+Space verification ran on the worktree committed as the implementation revision
+above. The later development fix passed the full 307-test suite as recorded below.
+This handover follow-up changes only the ledger.
 
 - Pinned Node 24.22.1 through `tools/test.mjs` passed **306 tests**, with zero
   failures, cancellations or skips. The local-only final log is
@@ -114,7 +117,7 @@ The follow-up changes only this ledger.
   See [native progress](docs/foundation/NATIVE-TEST-PROGRESS.md) and the existing
   [stage plan](docs/foundation/rebuild/stage3-implementation-plan.md).
 
-## Active follow-up — development contract mismatch
+## Completed follow-up — development contract mismatch
 
 - User reports previously created Spaces missing. Read-only inspection of the
   running development owner returned three saved Spaces from the original
@@ -160,6 +163,7 @@ The follow-up changes only this ledger.
   system temporary directory. Boundaries (356 source files) and whitespace
   checks passed; normal UI/CSS watching and guarded supervisor checks remain green.
   The new regression proves contract skew is refused before a frontend restart.
-- Current fix is source-reviewed and verified. Publish the development-fence
-  correction, then continue with the future work listed above. Leave the
-  running development app available for user review.
+- The development-fence correction is source-reviewed, verified and published
+  as `2f4a905e`. The working app uses the same preserved profile, and the list is
+  accepted by its matching client. No implementation work remains in this fix.
+  Leave it running for user review, then continue the future work listed above.
