@@ -22,6 +22,15 @@ It verifies immediate stationary-click dismissal, drag exclusion and unchanged
 press/release routing. Core/runtime types and the 294-source boundary audit pass.
 Native WebKit drag and double-click behavior still need scoped observation.
 
+The page and cover parity work passed all 279 Structured tests on its
+reviewed source tree. The bundled checks cover attribution, top-cover pane
+placement, failure and retry, and cancelling a crop. TypeScript, dependency
+boundaries, and diff checks passed. Five locked macOS Rust tests passed,
+including the cover download scope. Disposable macOS WebKit fixtures
+verified credit truncation and insets, side collapse with fixed image width,
+top-cover scrolling, and PNG export. The complete download flow in the
+packaged desktop app remains open.
+
 ## Recorded native observations
 
 | Capability | Recorded observation | Scope and source |

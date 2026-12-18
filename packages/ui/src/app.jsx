@@ -21,6 +21,11 @@ import { WorkspaceSidebar } from './features/sidebar/WorkspaceSidebar.jsx';
 import { SidebarResizeHandle } from './features/sidebar/SidebarResizeHandle.jsx';
 import { SidebarToggle } from './features/sidebar/SidebarToggle.jsx';
 import { OverlayBackdropChrome } from './components/overlay/Overlay';
+import { usePageScrollClearance } from './interaction/usePageScrollClearance';
+import { useMaxWidth } from './interaction/useMaxWidth';
+
+const COVER_HIDE_BREAKPOINT = 720;
+const COVER_SIDEBAR_BREAKPOINT = 920;
 
 function useModel(model, select) {
   const snapshot = useCallback(() => select(model), [model, select]);
@@ -45,10 +50,13 @@ const NoteView = memo(function NoteView({
   active,
   visible,
   focusReady,
+  heading,
 }) {
   const target = useRef(null),
     viewRef = useRef(null);
   const key = JSON.stringify([tabId, paneId]);
+  const viewport = useRef(null);
+  usePageScrollClearance(viewport, visible);
   useModel(model, lifecycle);
   useModel(model, focusState);
   const ownsFocus = () =>
@@ -87,8 +95,9 @@ const NoteView = memo(function NoteView({
       }
       onPointerDown={() => model.selectPane(tabId, paneId, false, true)}
     >
-      <div className="note-scroll" data-block-selection-canvas="">
-        <div className="editor-content" ref={target} />
+      <div ref={viewport} className="note-scroll" data-scroll-viewport="">
+        {heading}
+        <div className="editor-content" ref={target} data-block-selection-canvas="" />
       </div>
     </section>
   );
@@ -123,6 +132,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState();
   const [sidebarSliding, setSidebarSliding] = useState(false);
+  const compact = useMaxWidth(ownerDocument.defaultView, COVER_HIDE_BREAKPOINT);
+  const narrow = useMaxWidth(ownerDocument.defaultView, COVER_SIDEBAR_BREAKPOINT);
+  const coverSuppressed = compact || (narrow && Boolean(sidebar && sidebarVisible));
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
   const sidebarToggle = useRef(null);
@@ -236,8 +248,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
               topBar={topBar}
               onIconChange={setSampleIdentity}
               model={model}
+              coverSuppressed={coverSuppressed}
+              titlebarOverlay={titlebarOverlay}
             >
-              {editorOpen && <Panels model={model} focusReady={revealed} />}
+              {editorOpen && ((heading) => <Panels model={model} focusReady={revealed} heading={heading} />)}
             </PageWithCover>
           </main>
         </div>
@@ -246,7 +260,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar })
     </WindowFrame>
   );
 }
-const Panels = memo(function Panels({ model, focusReady }) {
+const Panels = memo(function Panels({ model, focusReady, heading }) {
   useModel(model, navigation);
   return model.navigation.tabs.map((tab) => (
     <div
@@ -264,6 +278,7 @@ const Panels = memo(function Panels({ model, focusReady }) {
           pageId={model.navigation.page(item)}
           visible={tab.id === model.navigation.activeTab?.id}
           focusReady={focusReady}
+          heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}
           active={
             tab.id === model.navigation.activeTab?.id &&
             item.id === tab.activePaneId

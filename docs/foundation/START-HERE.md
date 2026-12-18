@@ -41,13 +41,14 @@ browses the Editorial feed, supports search and shuffle, and shows a loader
 while fetching the photo list. Search disables autocorrection and spell checking.
 The 200 px thumbnails appear individually as they decode. The Link source
 accepts Unsplash photo page links. A saved note can set or remove an Unsplash
-cover through its title actions. The photo and credit persist through Core. Local uploads stay in
-the sample preview. Cover placement and visibility are window UI state.
-The preview starts with the cover on the right. Its menu can move it above the title, hide it, replace it, or remove
-it. Show cover image in the title-section menu reveals a hidden cover.
-Cover choices live in the sample page preview. Description and Properties
-are disabled previews. A restored editor displays its own title and keeps
-its pane and scroll area.
+cover through its title actions. The photo and credit persist through Core.
+Local uploads stay in the sample preview. Right covers slide closed and
+give the editor space in narrow windows. Top covers scroll with the title
+and editor. Cover placement, visibility, and crop position are window
+preferences. Show cover image in the title-section menu reveals a hidden
+cover. Retry, Change, and Remove are available if an image fails to load.
+The photographer credit follows the same single-line layout as Markdown main.
+Description and Properties remain previews.
 The old visible development controls are now test fixtures. The editor still
 mounts through the retained surface lifecycle. The user confirmed a saved
 note restored after reopening the initial UI branch.

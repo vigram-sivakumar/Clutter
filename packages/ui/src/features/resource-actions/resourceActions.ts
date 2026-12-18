@@ -68,8 +68,7 @@ const resourceDefinitions = [
   { id: 'change-cover-image', label: 'Change cover image', icon: 'image', group: 'identity' },
   { id: 'cover-right', label: 'Right', icon: 'positionRight', group: 'view' },
   { id: 'cover-top', label: 'Top', icon: 'positionTop', group: 'view' },
-  { id: 'hide-cover-image', label: 'Hide', icon: 'hide', group: 'lifecycle' },
-  { id: 'remove-cover-image', label: 'Remove', icon: 'trash', group: 'lifecycle', variant: 'danger' },
+  { id: 'reposition-cover-image', label: 'Reposition', icon: 'move', group: 'view', requiresHandler: true },
   { id: 'add-description', label: 'Description', icon: 'description', group: 'identity' },
   { id: 'add-property', label: 'Properties', icon: 'info', group: 'identity' },
   { id: 'edit', label: 'Edit', icon: 'edit', group: 'identity' },
@@ -131,6 +130,8 @@ const resourceDefinitions = [
     group: 'location',
   },
   { id: 'copy-path', label: 'Copy path', icon: 'link', group: 'location' },
+  { id: 'copy-cover-image', label: 'Copy image', icon: 'copy', group: 'location', requiresHandler: true },
+  { id: 'copy-cover-url', label: 'Copy URL', icon: 'link', group: 'location', requiresHandler: true },
   {
     id: 'download',
     label: 'Download',
@@ -138,6 +139,8 @@ const resourceDefinitions = [
     group: 'location',
     requiresHandler: true,
   },
+  { id: 'hide-cover-image', label: 'Hide', icon: 'hide', group: 'lifecycle' },
+  { id: 'remove-cover-image', label: 'Remove', icon: 'trash', group: 'lifecycle', variant: 'danger' },
   {
     id: 'archive',
     label: 'Move to archive',

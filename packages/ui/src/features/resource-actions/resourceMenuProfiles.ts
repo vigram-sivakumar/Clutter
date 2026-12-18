@@ -37,7 +37,8 @@ export const pageHeaderMenuProfile = [
 ] as const satisfies readonly ResourceActionId[];
 
 export const pageCoverMenuProfile = [
-  'change-cover-image', 'cover-right', 'cover-top', 'hide-cover-image', 'remove-cover-image',
+  'change-cover-image', 'cover-right', 'cover-top', 'reposition-cover-image',
+  'copy-cover-image', 'copy-cover-url', 'download', 'hide-cover-image', 'remove-cover-image',
 ] as const satisfies readonly ResourceActionId[];
 
 /** Profiles choose membership. The catalog supplies the order and dividers. */

@@ -393,8 +393,9 @@ function renderBundledBrowser(
   });
   if (systemTheme) {
     dom.window.matchMedia = (query) => {
-      assert.equal(query, '(prefers-color-scheme: dark)');
-      return systemTheme;
+      if (query === '(prefers-color-scheme: dark)') return systemTheme;
+      assert.match(query, /^\(max-width: (720|920)px\)$/);
+      return new dom.window.EventTarget();
     };
   }
   dom.window.Range.prototype.getClientRects = () => [];
@@ -790,7 +791,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     }
     await ui.wait(() => validationImage.src === 'https://example.test/cover.png');
     validationImage.dispatchEvent(new ui.dom.window.Event('load'));
-    const cover = () => emptyPage.querySelector('.page-cover');
+    const cover = () => ui.doc.querySelector('.page-area > .page .page-cover');
     const coverMenu = () => ui.doc.querySelector('[role=menu][aria-label="Cover actions"]');
     const openCoverMenu = async () => {
       cover().querySelector('button[aria-label="Cover actions"]').click();
@@ -804,11 +805,18 @@ test('bundled startup reveals the static sidebar and restored editor together in
     await ui.wait(() => !coverMenu() && cover().parentElement.matches('.page__content'));
     await openCoverMenu();
     menuChoice(coverMenu(), 'Hide').click();
-    await ui.wait(() => !cover());
+    await ui.wait(() => cover()?.hasAttribute('data-hidden'));
     headerMore.click();
     await ui.wait(() => !!headerMenu());
     menuChoice(headerMenu(), 'Show cover image').click();
-    await ui.wait(() => !!cover() && !headerMenu());
+    await ui.wait(() => cover() && !cover().hasAttribute('data-hidden') && !headerMenu());
+    cover().querySelector('img').dispatchEvent(new ui.dom.window.Event('error'));
+    await ui.wait(() => cover()?.hasAttribute('data-load-failed'));
+    const retry = ui.doc.querySelector('.page-cover-recovery button');
+    assert.equal(retry.textContent, 'Retry');
+    retry.click();
+    await ui.wait(() => cover()?.querySelector('img') && !cover().hasAttribute('data-load-failed'));
+    assert.equal(cover().querySelector('img').src, 'https://example.test/cover.png');
     await openCoverMenu();
     menuChoice(coverMenu(), 'Change cover image').click();
     await ui.wait(() => !!coverPicker());
@@ -1628,6 +1636,41 @@ test('bundled startup reveals the static sidebar and restored editor together in
     }, principal);
     assert.equal(covered.value.cover.src, unsplashPhoto.src);
     assert.equal(ui.active(), editor, 'cover selection should preserve the mounted editor');
+    const credit = ui.doc.querySelector('.page-cover__credit');
+    assert.ok(credit.querySelector('[data-icon=signature]'));
+    assert.equal(credit.querySelector('.cover-attribution__name').title, 'Test Photographer');
+    assert.equal(new URL(credit.querySelector('.cover-attribution__name').href).searchParams.get('utm_source'), 'clutter');
+    await openCoverMenu();
+    menuChoice(coverMenu(), 'Top').click();
+    const noteScroll = editor.closest('.note-scroll');
+    await ui.wait(() => noteScroll.querySelector('.page-cover') && !coverMenu());
+    assert.equal(noteScroll.firstElementChild.matches('.page-cover'), true);
+    assert.equal(ui.active(), editor, 'moving a cover should retain its editor');
+    const topImage = noteScroll.querySelector('.page-cover__image');
+    topImage.dispatchEvent(new ui.dom.window.Event('load'));
+    await ui.wait(() => topImage.isConnected);
+    await openCoverMenu();
+    await ui.wait(() => !!menuChoice(coverMenu(), 'Reposition'));
+    menuChoice(coverMenu(), 'Reposition').click();
+    await ui.wait(() => topImage.closest('[data-repositioning]'));
+    const coverPointer = (type, y) => {
+      const event = new ui.dom.window.MouseEvent(type, { bubbles: true, button: 0, clientY: y });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      topImage.dispatchEvent(event);
+    };
+    Object.defineProperties(topImage, {
+      naturalWidth: { value: 600 },
+      naturalHeight: { value: 800 },
+      getBoundingClientRect: { value: () => ({ width: 600, height: 200 }) },
+      setPointerCapture: { value: () => {} },
+    });
+    coverPointer('pointerdown', 100);
+    coverPointer('pointermove', 200);
+    coverPointer('pointerup', 200);
+    await ui.wait(() => topImage.style.objectPosition === '50% 42.5%');
+    topImage.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await ui.wait(() => topImage.style.objectPosition === '50% 50%');
+    assert.equal(topImage.closest('[data-repositioning]'), null);
     restoredSidebar.querySelector('[aria-label="Daily Notes"]').click();
     await ui.wait(() => !!restoredSidebar.querySelector('.calendar'));
     const calendarBeforeToggle = restoredSidebar.querySelector('.calendar');

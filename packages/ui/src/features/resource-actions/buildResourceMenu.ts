@@ -105,9 +105,13 @@ export function buildPageHeaderMenu(
 export function buildPageCoverMenu(
   target: ResourceMenuTarget,
   placement: 'above' | 'side',
-  handlers: ResourceActionHandlers
+  handlers: ResourceActionHandlers,
+  contextOnly = false
 ) {
-  const menu = buildTargetMenu(target, pageCoverMenuProfile, handlers);
+  const profile = contextOnly
+    ? pageCoverMenuProfile.filter((id) => id === 'copy-cover-image' || id === 'copy-cover-url')
+    : pageCoverMenuProfile;
+  const menu = buildTargetMenu(target, profile, handlers);
   for (const item of menu.items) {
     if (item.id === 'change-cover-image') item.opensInlineEdit = true;
     if (item.id === 'cover-right') {

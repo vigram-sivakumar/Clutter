@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '../../components/button/Button.jsx';
 import { Page } from '../../components/page/Page.jsx';
 import { loadImageElement } from '../../components/image-picker/loadImageElement';
 import { unsplashCoverUrl, unsplashInitialDisplayUrl } from '../../components/image-picker/unsplashImageUrls';
@@ -8,21 +9,30 @@ import { PageCoverPicker } from './PageCoverPicker.jsx';
 import { PageHeaderPreview } from './PageHeaderPreview.jsx';
 import { PageHeaderActions } from './PageHeaderActions.jsx';
 
-export function PageWithCover({ page, topBar, onIconChange, model, children }) {
+const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
+
+export function PageWithCover({ page, topBar, onIconChange, model, coverSuppressed, titlebarOverlay, children }) {
   const savedNote = Boolean(children);
   const [preview, setPreview] = useState(null);
-  const [presentation, setPresentation] = useState({ pageId: page.id, placement: 'side', hidden: false });
+  const [layouts, setLayouts] = useState(() => new Map());
+  const [failedCover, setFailedCover] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [picker, setPicker] = useState(null);
-  const layout = presentation.pageId === page.id ? presentation : { pageId: page.id, placement: 'side', hidden: false };
+  const layout = layouts.get(page.id) ?? defaultLayout;
   const { placement, hidden } = layout;
   const savedCover = useMemo(() => page.cover ? { src: page.cover.src, unsplash: page.cover } : null, [page.cover]);
   const cover = savedNote ? savedCover : preview;
   const headerActions = useRef(null);
   const coverActions = useRef(null);
   const focusAfterPlacement = useRef(false);
-  const visibleCover = cover && !hidden;
+  const coverFailed = cover !== null && failedCover === cover;
+  const coverHidden = hidden || (placement === 'side' && coverSuppressed);
+  const visibleCover = cover && !coverHidden && !coverFailed;
   const fromCover = picker?.origin === 'cover';
   const pickerOpen = picker?.pageId === page.id && picker.open;
+  const reportCoverFailure = useCallback((failed) => {
+    setFailedCover((current) => failed ? cover : current === cover ? null : current);
+  }, [cover]);
 
   useEffect(() => {
     if (preview?.isLocal) return () => URL.revokeObjectURL(preview.src);
@@ -34,10 +44,17 @@ export function PageWithCover({ page, topBar, onIconChange, model, children }) {
     coverActions.current?.focus({ preventScroll: true });
   }, [placement]);
 
+  function updateLayout(change) {
+    setLayouts((current) => new Map(current).set(page.id, {
+      ...(current.get(page.id) ?? defaultLayout),
+      ...change,
+    }));
+  }
+
   function changePlacement(next) {
     if (placement === next) return;
     focusAfterPlacement.current = getLastInputModality() === 'keyboard';
-    setPresentation({ ...layout, placement: next });
+    updateLayout({ placement: next });
   }
 
   function closePicker() {
@@ -47,6 +64,7 @@ export function PageWithCover({ page, topBar, onIconChange, model, children }) {
   async function selectCover(image, { signal } = {}) {
     if (image.unsplash) {
       const probe = new Image();
+      probe.crossOrigin = 'anonymous';
       probe.referrerPolicy = 'no-referrer';
       const ready = await new Promise((resolve) => {
         if (signal?.aborted) { resolve(false); return; }
@@ -67,7 +85,7 @@ export function PageWithCover({ page, topBar, onIconChange, model, children }) {
     }
     if (savedNote) await model.setCover(page.id, image.unsplash);
     else setPreview(image);
-    setPresentation({ ...layout, hidden: false });
+    updateLayout({ hidden: false, positions: defaultLayout.positions });
     if (!fromCover || !image.unsplash) closePicker();
   }
 
@@ -75,14 +93,17 @@ export function PageWithCover({ page, topBar, onIconChange, model, children }) {
     if (getLastInputModality() === 'keyboard') {
       headerActions.current?.focus({ preventScroll: true });
     }
-    setPresentation({ ...layout, hidden: true });
+    updateLayout({ hidden: true });
   }
 
   async function removeCover() {
     try {
+      const returnToTitle = !pickerOpen && getLastInputModality() === 'keyboard';
       if (savedNote) await model.setCover(page.id, null);
       else setPreview(null);
-      if (!pickerOpen) hideCover();
+      if (returnToTitle) headerActions.current?.focus({ preventScroll: true });
+      setFailedCover(null);
+      updateLayout(defaultLayout);
       closePicker();
     } catch {
       model.notify('Could not remove the cover. Try again.');
@@ -95,16 +116,25 @@ export function PageWithCover({ page, topBar, onIconChange, model, children }) {
 
   const titleActions = {
     'add-cover-image': () => openPicker('header'),
-    'show-cover-image': hidden && cover ? () => setPresentation({ ...layout, hidden: false }) : undefined,
+    'show-cover-image': hidden && cover && !coverFailed
+      ? () => updateLayout({ hidden: false }) : undefined,
   };
 
-  const coverView = visibleCover && (
+  const coverView = cover && (
     <PageCover
+      key={JSON.stringify([page.id, cover.src, attempt])}
       image={cover}
       resource={page}
       placement={placement}
+      hidden={coverHidden}
+      position={layout.positions[placement]}
+      onSavePosition={(position) => updateLayout({ positions: { ...layout.positions, [placement]: position } })}
+      onLoadFailureChange={reportCoverFailure}
+      hasEmoji={!savedNote && Boolean(page.emoji)}
+      titlebarOverlay={titlebarOverlay}
       triggerRef={coverActions}
       openExternal={model.openUnsplashLink}
+      notify={(message) => model.notify(message)}
       handlers={{
         'change-cover-image': () => openPicker('cover'),
         'cover-right': () => changePlacement('side'),
@@ -115,22 +145,47 @@ export function PageWithCover({ page, topBar, onIconChange, model, children }) {
     />
   );
 
+  const recovery = coverFailed && (
+    <div className="page-cover-recovery" role="status">
+      Couldn’t load the cover image.
+      <Button size="small" variant="primary" isLink onClick={() => {
+        setFailedCover(null);
+        setAttempt((current) => current + 1);
+      }}>Retry</Button>
+      <Button size="small" variant="primary" isLink onClick={() => openPicker('header')}>Change</Button>
+      <Button size="small" variant="primary" isLink onClick={removeCover}>Remove</Button>
+    </div>
+  );
+
   return (
-    <Page topBar={topBar} cover={coverView} coverPlacement={placement} scrollable={!savedNote}>
+    <Page
+      topBar={topBar}
+      cover={savedNote && placement === 'above' ? null : coverView}
+      coverPlacement={placement}
+      scrollable={!savedNote}
+    >
       {savedNote ? (
-        <div className="page-cover-title-actions">
-          <PageHeaderActions resource={page} triggerRef={headerActions} handlers={titleActions} hasCover={Boolean(cover)} />
-        </div>
+        children(
+          <>
+            {placement === 'above' && coverView}
+            <div className="page-cover-title-actions">
+              <PageHeaderActions resource={page} triggerRef={headerActions} handlers={titleActions} hasCover={Boolean(cover) && !coverFailed} />
+            </div>
+            {recovery}
+          </>
+        )
       ) : (
-        <PageHeaderPreview
-          page={page}
-          onIconChange={onIconChange}
-          actionsButton={headerActions}
-          hasCover={Boolean(cover)}
-          coverActions={titleActions}
-        />
+        <>
+          <PageHeaderPreview
+            page={page}
+            onIconChange={onIconChange}
+            actionsButton={headerActions}
+            hasCover={Boolean(cover) && !coverFailed}
+            coverActions={titleActions}
+          />
+          {recovery}
+        </>
       )}
-      {children}
       <PageCoverPicker
         key={page.id}
         open={pickerOpen}

@@ -36,6 +36,7 @@
 @import './components/page/PageBreadcrumb.css';
 @import './components/page/PageHeader.css';
 @import './components/page/PageTopBar.css';
+@import './components/cover-attribution/CoverAttribution.css';
 @import './features/page/page-styles.css';
 
 :root {
@@ -179,6 +180,7 @@ button:focus-visible {
 }
 .tab-panel > .editor-pane,
 .surface-staging > .editor-pane {
+  position: relative;
   display: flex;
   flex: 1 0 280px;
   flex-direction: column;
@@ -189,14 +191,21 @@ button:focus-visible {
   border-inline-start: 1px solid var(--border-subtle);
 }
 .note-scroll {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow: auto;
-  padding: 10px 36px 80px;
+}
+.note-scroll > .editor-content {
+  flex: 1 0 auto;
+  padding: 10px 36px 0;
 }
 .note-scroll h1 {
-  font-size: 32px;
-  letter-spacing: -0.7px;
+  font-size: var(--text-md-title);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-md-title);
+  letter-spacing: var(--ls-md-title);
   margin: 25px 0 20px;
 }
 .tab-panel .editor-content .ProseMirror {

@@ -227,6 +227,15 @@ display image before replacing the current cover. Shared image presentation
 keeps the loaded tier on screen while a larger image decodes. Resizing changes
 display URLs without modifying the stored photo reference or its credit.
 
+The Page cover menu uses the shared action catalog and cover profile.
+The top cover sits in the active note pane's scroll area. The side cover
+collapses around its fixed-width image. Placement, visibility, and crop
+positions belong to the window UI. The cover credit stays on one line and
+opens the photographer's profile and Unsplash through the existing host
+link action. Export produces a PNG of the displayed image. The desktop
+download handler accepts cover downloads from its own window origin and
+saves them to Downloads.
+
 ## Tab-owned navigation (P-40, implemented54)
 
 WindowNavigation is the shared UI owner of tabs, split panes, active selection and

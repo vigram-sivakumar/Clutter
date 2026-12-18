@@ -27,6 +27,9 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  position: relative;
+  z-index: 2;
+  border-radius: inherit;
   background: var(--surface-primary);
 }
 
@@ -47,4 +50,40 @@
 .page__content[data-scroll-viewport] {
   overflow-x: hidden;
   overflow-y: auto;
+  gap: var(--space-32);
+}
+
+.page__content[data-scroll-viewport],
+.note-scroll[data-scroll-viewport] {
+  --page-scroll-threshold: var(--space-96);
+  --page-scroll-clearance: var(--page-scroll-threshold);
+}
+
+:is(.page__content, .note-scroll)[data-page-scrollable] {
+  --page-scroll-clearance: calc(25vh + var(--space-128));
+  --scroll-viewport-bottom-inset: var(--space-48);
+}
+
+.page__content[data-scroll-viewport]::after,
+.note-scroll[data-scroll-viewport]::after {
+  content: '';
+  flex: 0 0 var(--page-scroll-clearance);
+  pointer-events: none;
+}
+
+.page__content[data-scroll-viewport]::after {
+  flex-basis: calc(var(--page-scroll-clearance) - var(--space-32));
+}
+
+.page__document:has(> .page__content[data-page-scrollable])::before,
+.editor-pane:has(> .note-scroll[data-page-scrollable])::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--space-8) 1px;
+  height: var(--space-48);
+  background: var(--surface-primary);
+  -webkit-mask-image: var(--scroll-fade-mask);
+  mask-image: var(--scroll-fade-mask);
+  pointer-events: none;
+  z-index: 2;
 }

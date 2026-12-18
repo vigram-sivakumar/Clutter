@@ -4,10 +4,10 @@ use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::DownloadEvent, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(target_os = "macos")]
 mod macos_termination;
 
@@ -245,6 +245,32 @@ fn open_child(
         respond(&app, &source, &request, response);
     });
 }
+fn is_cover_download(
+    source: &tauri::Url,
+    window_url: &tauri::Url,
+    destination: &Path,
+    download_dir: &Path,
+) -> bool {
+    if source.scheme() != "blob"
+        || source.origin() != window_url.origin()
+        || destination.parent() != Some(download_dir)
+    {
+        return false;
+    }
+    destination
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name == "cover.png"
+                || name
+                    .strip_prefix("cover (")
+                    .and_then(|suffix| suffix.strip_suffix(").png"))
+                    .is_some_and(|number| {
+                        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+                    })
+        })
+}
+
 fn create_window(
     app: &AppHandle,
     label: String,
@@ -253,6 +279,7 @@ fn create_window(
 ) -> Result<(), String> {
     let address = config["url"].as_str().ok_or("HOST_URL")?.to_owned();
     let url: tauri::Url = address.parse().map_err(|_| "HOST_URL")?;
+    let download_window_url = url.clone();
     let window_id = config["windowId"].as_str().ok_or("WINDOW_ID")?.to_owned();
     let boot = config["bootNonce"].as_str().ok_or("BOOT_NONCE")?.to_owned();
     let public = json!({
@@ -295,6 +322,14 @@ fn create_window(
         .hidden_title(true)
         .traffic_light_position(tauri::LogicalPosition::new(16., 32.));
     let built = builder
+        .on_download(move |webview, event| match event {
+            DownloadEvent::Requested { url, destination } => {
+                webview.app_handle().path().download_dir().is_ok_and(|directory| {
+                    is_cover_download(&url, &download_window_url, destination, &directory)
+                })
+            }
+            _ => true,
+        })
         .on_navigation(move |url| {
             if url.scheme() == "clutter-structured53" && url.host_str() == Some("event") {
                 if let Some((_, body)) = url.query_pairs().find(|(key, _)| key == "m") {
@@ -480,6 +515,23 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cover_downloads_accept_only_window_blobs_in_downloads() {
+        let window_url = tauri::Url::parse("http://127.0.0.1:43100/").unwrap();
+        let image = tauri::Url::parse("blob:http://127.0.0.1:43100/image").unwrap();
+        let foreign = tauri::Url::parse("blob:http://127.0.0.1:43101/image").unwrap();
+        let download_dir = Path::new("/user/Downloads");
+        let allowed = |url, name: &str| {
+            is_cover_download(url, &window_url, &download_dir.join(name), download_dir)
+        };
+        assert!(allowed(&image, "cover.png"));
+        assert!(allowed(&image, "cover (2).png"));
+        assert!(!allowed(&foreign, "cover.png"));
+        assert!(!allowed(&window_url, "cover.png"));
+        assert!(!allowed(&image, "../cover.png"));
+        assert!(!allowed(&image, "anything-else.png"));
+    }
+
     fn guarded() -> Windows {
         let mut windows = Windows::default();
         for label in ["main", "child"] {
