@@ -293,7 +293,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       canCreateFolder={(...input) => model.canCreateFolder(...input)}
                       onCreateFolder={(...input) => model.createFolder(...input)}
                       onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}
+                      onFavoriteFolder={(...input) => model.setFolderFavorite(...input)}
                       onMoveFolder={(...input) => model.moveFolder(...input)}
+                      onDropFolder={(...input) => model.dropFolder(...input)}
                       onPrepareMoveUndo={(moved, original) => model.prepareFolderMoveUndo(moved, original)}
                       listFolders={model.listFolders} resourceMetadata={resourceMetadata} collectionViews={collectionViews}
                       onSort={(parent, key) => model.setCollectionSort(parent, key)}

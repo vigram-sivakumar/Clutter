@@ -39,7 +39,7 @@ export class ProfileSpaces {
         } };
       }
       if (command.method === 'folder.list')
-        return { ok: true, value: { folders: this.store.listFolders(command.spaceId, command.area, command.parentFolderId) } };
+        return { ok: true, value: { folders: this.store.listFolders(command.spaceId, command.area, command.parentFolderId, command.status) } };
       if (command.method === 'folder.icon.read') {
         const { spaceId, folderId, hash } = command;
         const image = this.store.readFolderIcon(spaceId, folderId, hash);
@@ -57,6 +57,13 @@ export class ProfileSpaces {
           command.expectedRevision, command.sort, command.manualOrder, operation);
         return { ok: true, value: { ...view, operationId: operation.id } };
       }
+      if (command.method === 'folder.delete')
+        return { ok: true, value: this.store.deleteFolder(command.spaceId, command.folderId, command.expectedRevision, command.confirmationName, operation) };
+      if (command.method === 'folder.archive' || command.method === 'folder.trash' || command.method === 'folder.restore') {
+        const action = command.method.slice('folder.'.length) as 'archive' | 'trash' | 'restore';
+        const folder = this.store.changeFolderLifecycle(command.spaceId, command.folderId, command.expectedRevision, action, operation, parseSpaceCreatedAt(this.now())!);
+        return { ok: true, value: { ...folder, operationId: operation.id } };
+      }
       if (command.method === 'folder.create') {
         const name = command.name.trim();
         if (/[\u0000-\u001f\u007f]/u.test(name)) throw new Fault('INVALID_FOLDER_NAME');
@@ -72,14 +79,15 @@ export class ProfileSpaces {
       }
       if (command.method === 'folder.move') {
         const folder = this.store.moveFolder(command.spaceId, command.folderId, command.expectedRevision,
-          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!);
+          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!, command.position);
         return { ok: true, value: { ...folder, operationId: operation.id } };
       }
       if (command.method === 'folder.rename' || command.method === 'folder.update') {
         if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
-        const input: { name?: string; description?: string | null; icon?: SpaceAvatarInput | null } =
+        const input: { name?: string; description?: string | null; icon?: SpaceAvatarInput | null; favorite?: boolean } =
           command.method === 'folder.rename' ? { name: command.name } : command.patch;
         const patch: FolderPatch = {};
+        if (input.favorite !== undefined) patch.favorite = input.favorite;
         if (input.name !== undefined) {
           const name = input.name.trim();
           if (/[\u0000-\u001f\u007f]/u.test(name)) throw new Fault('INVALID_FOLDER_NAME');

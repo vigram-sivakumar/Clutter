@@ -9,7 +9,7 @@ import { SidebarEntryActions } from '../SidebarEntryActions.jsx';
 
 // Main's folder row, using Structured's existing tree leading and menu controls.
 export function Folder({ title, icon, folderId, revision, onEdit, onMove, onUpdateIcon, readIcon, count, addLabel, onAddClick, menu, isEmpty,
-  isExpanded, onExpandToggle, ...entryProps }) {
+  hasCaret = true, isExpanded, onExpandToggle, ...entryProps }) {
   const menuTrigger = useRef(null);
   const [iconTarget, setIconTarget] = useState(null);
   const [iconError, setIconError] = useState();
@@ -63,6 +63,7 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onUpda
       leading={(
         <IdentityImageContext.Provider value={() => iconImage ?? null}>
           <TreeEntryLeading icon="folder" itemType="folder" emoji={icon?.emoji}
+            hasCaret={hasCaret}
             iconImage={iconImage} isEmpty={isEmpty} isExpanded={isExpanded}
             onExpandToggle={onExpandToggle} />
         </IdentityImageContext.Provider>

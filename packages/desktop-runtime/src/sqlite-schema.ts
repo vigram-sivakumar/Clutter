@@ -1,4 +1,21 @@
-export const schemaVersion = 13;
+export const schemaVersion = 15;
+
+export const profileFolderLifecycleColumns = `
+  ALTER TABLE folders ADD COLUMN archived_at TEXT;
+  ALTER TABLE folders ADD COLUMN trashed_at TEXT;
+`;
+export const profileFolderLifecycleSchema = `
+  CREATE TABLE IF NOT EXISTS folder_retired_operations (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    operation_id TEXT NOT NULL, actor_id TEXT NOT NULL, request_hash TEXT NOT NULL,
+    kind TEXT NOT NULL, result TEXT, PRIMARY KEY(space_id,operation_id)
+  );
+  CREATE TABLE IF NOT EXISTS unreferenced_assets (hash TEXT PRIMARY KEY NOT NULL);
+`;
+
+export const profileFolderFavoriteSchema = `
+  ALTER TABLE folders ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1));
+`;
 
 /** Existing dates are unknown. Never substitute migration time for creation. */
 export const profileCreationTimeSchema = `
@@ -230,6 +247,9 @@ export const profileSchema = `
   ${profileCreationTimeSchema}
   ${profileFolderSchema}
   ${profileFolderEditSchema}
+  ${profileFolderFavoriteSchema}
+  ${profileFolderLifecycleColumns}
+  ${profileFolderLifecycleSchema}
   CREATE TABLE asset_refs (
     space_id TEXT NOT NULL,
     page_id TEXT NOT NULL,

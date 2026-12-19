@@ -145,3 +145,15 @@ export async function publish(store, c, bytes) {
   syncDirectory(dirs.staging);
   return { digest, meta };
 }
+
+/** Durable deletion queues own candidates; this owner validates paths and removes only unshared objects. */
+export function purgeAssetFiles(directory, hashes, isShared) {
+  const { objects } = directories({ dir: directory });
+  for (const digest of hashes) {
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('INVALID_ASSET_HASH');
+    if (isShared(digest)) continue;
+    try { unlinkSync(join(objects, digest)); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  syncDirectory(objects);
+}

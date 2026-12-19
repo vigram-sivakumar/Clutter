@@ -351,10 +351,15 @@ const folderMetadata = {
   area: folderArea,
   description: optional(text(4096)),
 };
+const folderStatus = union(literal('active'), literal('archived'), literal('trashed'));
+export type FolderStatus = Infer<typeof folderStatus>;
+export type FolderStatusFilter = FolderStatus | 'all';
 const folderFields = {
   ...folderMetadata, folderId: id, spaceId: id,
   createdAt: utcTimestamp, updatedAt: utcTimestamp, revision: sequence,
   icon: optional(avatar),
+  favorite: optional(boolean),
+  status: optional(folderStatus), archivedAt: optional(utcTimestamp), trashedAt: optional(utcTimestamp),
 };
 export const parseFolder = object(folderFields).parse;
 export const parseFolderCreation = object({ ...folderFields, operationId: id }).parse;
@@ -363,6 +368,8 @@ export const parseFolderIconFile = object({
 }).parse;
 export type Folder = ReturnType<typeof parseFolder>;
 export type FolderCreation = ReturnType<typeof parseFolderCreation>;
+export const parseFolderDeletion = object({ spaceId: id, folderId: id, operationId: id, deleted: literal(true), deletedFolders: sequence }).parse;
+export type FolderDeletion = ReturnType<typeof parseFolderDeletion>;
 export type FolderIconFile = ReturnType<typeof parseFolderIconFile>;
 export type FolderList = { folders: Folder[] };
 export type FolderArea = Folder['area'];
@@ -376,6 +383,7 @@ export function parseFolderList(value: unknown): FolderList {
 }
 const folderPatchFields = object({
   name: optional(folderName),
+  favorite: optional(boolean),
   description: optional(union(text(4096), literalNull())),
   icon: optional(union(avatarInput, literalNull())),
 });
@@ -421,6 +429,10 @@ export type CollectionViews = ReturnType<typeof parseCollectionViews>;
 export type CollectionViewUpdate = ReturnType<typeof parseCollectionViewUpdate>;
 export type CollectionSort = CollectionView['sort'];
 
+const folderPosition = object({ anchorFolderId: id, edge: union(literal('before'), literal('after')), expectedViewRevision: nonnegative });
+export const parseFolderPosition = folderPosition.parse;
+export type FolderPosition = ReturnType<typeof parseFolderPosition>;
+
 export const catalogue = {
   'resource.metadata.list': object({ ...base, method: literal('resource.metadata.list') }),
   'resource.opened': object({ ...base, method: literal('resource.opened'), operationId: id, resourceType, resourceId: id }),
@@ -429,7 +441,7 @@ export const catalogue = {
     parentFolderId: union(id, literalNull()), sort: collectionSort, manualOrder: optional(arrayOf(resourceRef, 10000)),
     expectedRevision: nonnegative, operationId: id }),
   'folder.list': object({ ...base, method: literal('folder.list'), area: folderArea,
-    parentFolderId: optional(union(id, literalNull())) }),
+    parentFolderId: optional(union(id, literalNull())), status: optional(union(folderStatus, literal('all'))) }),
   'folder.create': object({ ...base, method: literal('folder.create'), operationId: id,
     ...folderMetadata, icon: optional(avatarInput) }),
   'folder.rename': object({ ...base, method: literal('folder.rename'), operationId: id,
@@ -437,7 +449,12 @@ export const catalogue = {
   'folder.update': object({ ...base, method: literal('folder.update'), operationId: id,
     folderId: id, expectedRevision: sequence, patch: folderUpdatePatch }),
   'folder.move': object({ ...base, method: literal('folder.move'), operationId: id,
-    folderId: id, expectedRevision: sequence, destinationSpaceId: id, parentFolderId: union(id, literalNull()) }),
+    folderId: id, expectedRevision: sequence, destinationSpaceId: id, parentFolderId: union(id, literalNull()),
+    position: optional(folderPosition) }),
+  'folder.archive': object({ ...base, method: literal('folder.archive'), folderId: id, expectedRevision: sequence, operationId: id }),
+  'folder.trash': object({ ...base, method: literal('folder.trash'), folderId: id, expectedRevision: sequence, operationId: id }),
+  'folder.restore': object({ ...base, method: literal('folder.restore'), folderId: id, expectedRevision: sequence, operationId: id }),
+  'folder.delete': object({ ...base, method: literal('folder.delete'), folderId: id, expectedRevision: sequence, operationId: id, confirmationName: folderName }),
   'folder.icon.read': object({ ...base, method: literal('folder.icon.read'), folderId: id, hash: head }),
   'space.list': object({ apiVersion: literal(1), method: literal('space.list') }),
   'space.create': object({
@@ -668,9 +685,9 @@ export type ResultFor<C extends Command> = C extends { method: 'resource.metadat
   : C extends { method: 'collection.view.list' } ? CollectionViews
   : C extends { method: 'collection.view.update' } ? CollectionViewUpdate
   : FolderResultFor<C>;
-type FolderResultFor<C extends Command> = C extends { method: 'folder.list' }
+type FolderResultFor<C extends Command> = C extends { method: 'folder.delete' } ? FolderDeletion : C extends { method: 'folder.list' }
   ? FolderList
-  : C extends { method: 'folder.create' | 'folder.rename' | 'folder.update' | 'folder.move' }
+  : C extends { method: 'folder.create' | 'folder.rename' | 'folder.update' | 'folder.move' | 'folder.archive' | 'folder.trash' | 'folder.restore' }
     ? FolderCreation
     : C extends { method: 'folder.icon.read' }
       ? FolderIconFile

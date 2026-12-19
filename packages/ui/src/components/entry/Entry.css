@@ -205,12 +205,6 @@
   background-color: var(--surface-selected-accent);
 }
 
-/* The original row of an in-progress drag: invisible but still laid out (never visibility/display), so no
-   row moves; its ghost, a separate element in <body>, carries the visible copy. */
-.entry--drag-source {
-  opacity: 0;
-}
-
 /* Compact rows change their labels, not their leading emoji. */
 .entry.menu__item > .entry__leading,
 .entry.picker-list__item > .entry__leading,

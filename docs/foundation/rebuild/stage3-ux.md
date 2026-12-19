@@ -410,3 +410,36 @@ alone must not activate the app's keyboard focus styling. Genuine Tab/Shift+Tab,
 arrow navigation and shortcut keys keep their existing behavior. Native browser
 focus-visible heuristics remain in use; do not blur rows or globally suppress
 focus rings.
+
+
+## Single-folder drag and drop — 19 December 2026
+
+Reuse main's current single-item interaction and visual components. No multi-
+select or animation improvements in this slice. Dragging starts after4px from
+a row or folder caret/icon; action controls remain clicks. The preview follows
+the pointer freely in both axes inside/outside the sidebar, retaining its grab
+point without horizontal pinning. Before/after drops
+are allowed under every sort and make only the destination level Manual from
+its drawn order; inside moves preserve its sort. Expanded-folder after positions
+follow their whole subtree, with horizontal depth choice at shared boundaries.
+Keep the ghost/source opacity, row highlight and insertion line from main.
+Edge scrolling and temporary More reveal after500ms are included; collapsed
+folders do not automatically open. Release applies the last shown valid target.
+Cancellation writes nothing and restores temporary visuals/reveal. Current scope
+is folder trees in the open Space. Reuse Move for reparenting and Core ordering
+policy for placement, with one accepted move/position receipt and transaction.
+
+
+## Folder Favorites — 19 December 2026
+
+Reuse main's flat Favorites shortcut and the same Folder/Entry/icon/menu controls
+as the folder tree. Add to favorites and Remove from favorites use one saved
+folder flag through Core folder.update; keep the original tree location. Show
+this Space's favorites alphabetically, without a shortcut disclosure or child
+count. Nested folders appear independently of parent expansion; a parent does
+not favorite its children. Shortcut and tree menus share actions, with separate
+open-menu keys. Favorite status persists, refreshes across windows and follows
+the folder when moved across Spaces. Deleting the Space removes its Favorites.
+Section collapse state stays per window. Notes favorites and favorite reordering
+are deferred. No new success toast/loader. Errors reuse Toast; uncertain actions
+retain an exact retry and participate in the existing close guard.

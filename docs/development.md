@@ -238,6 +238,31 @@ control; an existing sibling name requires another destination or a rename.
 
 ### Folder commands
 
+Folder Favorites use `folder.update` with `patch: { favorite: true }` (or false),
+`expectedRevision` and a stable `operationId`. The menu, CLI and named MCP share
+this command; a retry sets an explicit value rather than toggling the stored flag.
+The CLI conveniences are:
+
+```sh
+clutter folders favorite <folder-id> --space "Studio" --revision <revision>
+clutter folders unfavorite <folder-id> --space "Studio" --revision <revision>
+```
+
+Named MCP uses `clutter_folder_update` with the same folder/Space IDs, revision,
+operation ID and `patch.favorite`. Folder listing includes favorite status.
+Schema14 adds a checked default-false column without rewriting existing folder
+IDs, dates, activity, sort settings or old receipts. A historical receipt without
+the field means false; new folder results and current listings include the flag.
+Favorite edits use existing folder metadata revision/last-edited semantics.
+Flags follow folder identity when moved within or between Spaces; children are
+independent. Space deletion removes them with its folder data. No separate saved
+Favorites array exists. The UI derives this Space's alphabetical shortcuts from
+its folders and reuses the same row, icon loader and catalog actions without a
+caret or child count. Section expansion remains window-local. Note Favorites and
+manual favorite ordering are outside this slice. Uncertain menu writes retain an
+exact Retry and participate in the existing close guard.
+
+
 ```sh
 clutter folders create Projects --space "Studio"
 clutter folders create Research --space "Studio" --parent <folder-id>
@@ -478,3 +503,43 @@ build containing the launcher correction compiled, was ad-hoc signed, passed
 signature verification and reported `native-window-launched-not-qualified`.
 These results describe the launcher correction at that checkpoint. They do not
 establish additional native editor acceptance or release qualification.
+
+
+### Single-folder sidebar drag
+
+Drag a folder row or its caret/icon past4px. Row actions keep their normal click
+behavior. The floating preview follows both pointer axes at its original grab
+point, inside and outside the sidebar; it has no sidebar horizontal lock. A line places before/after a sibling; a highlighted folder accepts an
+inside move. Positions work under every sort and switch only that destination
+level to Manual, seeded from its currently displayed order. Inside moves keep
+the destination sort. An expanded folder's after-position follows its entire
+subtree; the pointer's horizontal position chooses nesting at shared boundaries.
+
+The shared main ghost/feedback styles and edge scrolling are reused. Hovering
+More for500ms temporarily reveals rows until the drag ends. Collapsed folders
+do not open on hover. Escape, pointer cancel, blur and unmount cancel; no order
+is written until a valid release. Multi-select and animation improvements are
+deferred. Dragging currently targets folders in the open Space.
+
+The shared pointer hook captures on the stable document root after the drag
+threshold, keeping capture off the visual source row. Release, Escape,
+cancellation, lost capture, blur and unmount relinquish it. This preserves native
+WebKit destination-hover recovery without retaining hover on the source during
+drag or after invalid release. Entry and TreeEntryLeading use their normal hover/
+focus styles; no source-specific caret/action/background exceptions, hover state,
+synthetic events or delayed cleanup are needed.
+
+CLI and named MCP use the same optional positioning on folder.move:
+
+```sh
+clutter folders move FOLDER_ID --space SPACE_ID --root --revision 1 \
+  --before ANCHOR_FOLDER_ID --view-revision 0 --operation-id POSITION_OPERATION_ID
+```
+
+Use --parent instead of --root for a nested destination. --after is the other
+edge; supply exactly one edge and the destination view revision from folders
+sorts (zero if absent). MCP clutter_folder_move accepts position with
+anchorFolderId, edge (before/after) and expectedViewRevision. Reuse the entire
+request on an uncertain result. Move, destination Manual sort/order, source-order
+cleanup and receipt commit together. A stale view/invalid anchor changes nothing.
+Same-parent positioning leaves folder revision and edit time unchanged.

@@ -19,3 +19,4 @@ export function publish(
   command: { mime: string },
   bytes: Buffer
 ): Promise<{ digest: string; meta: AssetMeta }>;
+export function purgeAssetFiles(directory: string, hashes: readonly string[], isShared: (hash: string) => boolean): void;

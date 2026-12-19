@@ -111,6 +111,15 @@ transactionally. Current folders hold subfolders and icon metadata; note-folder
 placement is not present yet and must extend this atomic transfer when introduced.
 Area conversion and durable folder activity remain separate capabilities.
 
+folder.move accepts optional position (anchorFolderId, edge, expectedViewRevision).
+Core's placeResource applies the current sibling sort and placement; the existing
+profile transaction materializes those siblings and atomically commits hierarchy,
+destination Manual/order, old-parent order cleanup and the original actor-bound
+receipt. Same-parent placement does not edit the folder. UI, CLI and MCP share
+this operation; there is no drag-specific writer or second transaction coordinator.
+The pure folderMoveError policy supplies both hover eligibility and transactional
+validation, while database constraints remain final. No schema change is needed.
+
 Schema 13 separates item dates, activity and container views. Existing folder
 createdAt/updatedAt remain authoritative. PageOperations supplies a validated UTC
 commit timestamp; the existing root/head transaction writes page_metadata only

@@ -18,10 +18,13 @@ import type {
   ResourceRef,
   CollectionView,
   CollectionSort,
+  FolderPosition,
+  FolderStatusFilter,
+  FolderDeletion,
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
-export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null };
+export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 export interface ProfileSpaceStore {
   listResourceMetadata(spaceId: string): ResourceMetadata[];
   recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
@@ -29,11 +32,13 @@ export interface ProfileSpaceStore {
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,
     expectedRevision: number, sort: CollectionSort, manualOrder: ResourceRef[] | undefined, operation: SpaceOperation): CollectionView;
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
-    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string): Folder;
+    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition): Folder;
   updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
     operation: SpaceOperation, updatedAt: string): Folder;
-  listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null): Folder[];
+  listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null, status?: FolderStatusFilter): Folder[];
   createFolder(input: NewFolder, operation: SpaceOperation, createdAt: string): Folder;
+  changeFolderLifecycle(spaceId: string, folderId: string, expectedRevision: number, action: 'archive' | 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder;
+  deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation): FolderDeletion;
   readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
   listSpaces(): Space[];
   findSpace(spaceId: string): Space | undefined;

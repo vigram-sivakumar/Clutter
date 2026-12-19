@@ -1,4 +1,7 @@
 import React, { useRef } from 'react';
+import { useFolderDrag } from './useFolderDrag.jsx';
+import { FolderDropFeedback } from './folderDropFeedback.jsx';
+import { DragGhost } from '../../../components/drag-ghost/DragGhost';
 import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
 import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
 import { EmptyEntry } from '../../../components/entry/EmptyEntry.jsx';
@@ -17,18 +20,18 @@ import { useSidebarMenus } from '../useSidebarMenus.ts';
 
 const FOLDER_LIMIT = 10;
 
-function visibleFolderRows(items, state, views, parent = null, level = 0) {
+function visibleFolderRows(items, state, views, parent = null, level = 0, revealed = {}) {
   const limitKey = parent ?? 'root';
-  const expanded = state.limits[limitKey] === true;
+  const expanded = state.limits[limitKey] === true || revealed[limitKey] === true;
   const view = views?.find(view => view.parentFolderId === parent);
   const sort = view?.sort ?? state.sorts[limitKey];
   const resources = items.map(item => ({ ...item, resourceType: item.children ? 'folder' : 'page', resourceId: item.id }));
   const ordered = sortResources(resources, sort, view?.manualOrder ?? (views ? [] : resources));
   const rows = (expanded ? ordered : ordered.slice(0, FOLDER_LIMIT)).flatMap(
-    (item) => {
-      const row = { ...item, parent, level };
+    (item, index) => {
+      const row = { ...item, parent, level, tailHidden: !expanded && items.length > FOLDER_LIMIT && index === FOLDER_LIMIT - 1 };
       return item.children && state.folders[item.id]
-        ? [row, ...visibleFolderRows(item.children, state, views, item.id, level + 1)]
+        ? [row, ...visibleFolderRows(item.children, state, views, item.id, level + 1, revealed)]
         : [row];
     }
   );
@@ -45,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0) {
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, onEditFolder, onUpdateFolder, onMoveFolder, collectionViews, onSort }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -58,17 +61,18 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
     setState(value => ({ ...value, sorts: { ...value.sorts, [parent]: pickCollectionSort(value.sorts[parent], key) } }));
   };
   const noteMenu = (item, key) => menu(key, buildNoteMenu(item.id));
-  const folderMenu = (folderId, handlers) =>
+  const folderMenu = (row, handlers, favoriteRow) =>
     menu(
-      folderId,
+      favoriteRow ? `favorite:${row.id}` : row.id,
       buildResourceMenu(
-        { kind: 'folder', id: folderId },
+        { kind: 'folder', id: row.id, favorite: row.favorite === true },
         {
           ...handlers,
+          'toggle-favorite': onFavoriteFolder ? () => onFavoriteFolder(row.id, row.revision, !row.favorite) : undefined,
           'sort-by': {
             panel: {
               title: 'Sort by',
-              items: folderSortMenu(currentSort(folderId)),
+              items: folderSortMenu(currentSort(row.id)),
             },
             onSelect: sortMenuSelection,
           },
@@ -79,7 +83,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
     items: folderSortMenu(currentSort('root'), true),
     onSelect: (action) => sortMenuSelection('root', action),
   });
-  const rows = visibleFolderRows(folders, state, collectionViews);
+  const drag = useFolderDrag({ folders: dropFolders, views: collectionViews, onDrop: onDropFolder });
+  const rows = visibleFolderRows(folders, state, collectionViews, null, 0, drag.revealed);
   const select = (id) => setState((value) => ({ ...value, selected: id }));
   const toggleFolder = (id) =>
     setState((value) => ({
@@ -124,6 +129,35 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
     }
   );
 
+  // Main's Favorites reuse the folder row without a disclosure or child count.
+  // Both placements share resource actions, but each owns its own menu trigger.
+  const renderFolder = (row, favoriteRow = false) => (
+    <Folder
+      key={row.id}
+      {...(!favoriteRow ? drag.rowProps(row) : {})}
+      folderId={row.id}
+      revision={row.revision}
+      onEdit={onEditFolder}
+      onMove={onMoveFolder}
+      onUpdateIcon={onUpdateFolder}
+      title={row.title}
+      icon={row.icon}
+      readIcon={readIcon}
+      navigationId={row.id}
+      level={favoriteRow ? 0 : row.level}
+      selected={state.selected === row.id}
+      onClick={() => select(row.id)}
+      menu={handlers => folderMenu(row, handlers, favoriteRow)}
+      count={favoriteRow ? undefined : row.children.length}
+      addLabel={onNewFolder ? 'New folder' : 'New note'}
+      onAddClick={onNewFolder && (event => onNewFolder(row.id, event.currentTarget))}
+      hasCaret={!favoriteRow}
+      isEmpty={row.children.length === 0}
+      isExpanded={state.folders[row.id]}
+      onExpandToggle={() => toggleFolder(row.id)}
+    />
+  );
+
   return (
     <>
       {favorites.length > 0 && (
@@ -137,7 +171,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
           onExpandedChange={(expanded) => setSection('favorites', expanded)}
           rowNavigation={favoritesNavigation}
         >
-          {favorites.map((item) => (
+          {favorites.map((item) => item.children ? renderFolder(item, true) : (
             <SidebarNoteEntry
               key={item.id}
               item={item}
@@ -151,6 +185,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
       <SidebarSection
         hasHeader
         title="Folders"
+        contentProps={{ ref: drag.rootRef }}
         headerRef={foldersHeader}
         isCollapsible
         isTitleToggle
@@ -177,6 +212,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
             return (
               <ShowMoreEntry
                 key={row.id}
+                capKey={onDropFolder && !row.expanded ? row.limitKey : undefined}
                 navigationId={row.id}
                 level={row.level}
                 hiddenCount={row.hiddenCount}
@@ -203,32 +239,11 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
                 onSelect={() => { select(row.id); onOpenNote?.(row.id); }}
               />
             );
-          return (
-            <Folder
-              key={row.id}
-              folderId={row.id}
-              revision={row.revision}
-              onEdit={onEditFolder}
-              onMove={onMoveFolder}
-              onUpdateIcon={onUpdateFolder}
-              title={row.title}
-              icon={row.icon}
-              readIcon={readIcon}
-              navigationId={row.id}
-              level={row.level}
-              selected={state.selected === row.id}
-              onClick={() => select(row.id)}
-              menu={(handlers) => folderMenu(row.id, handlers)}
-              count={row.children.length}
-              addLabel={onNewFolder ? 'New folder' : 'New note'}
-              onAddClick={onNewFolder && ((event) => onNewFolder(row.id, event.currentTarget))}
-              isEmpty={row.children.length === 0}
-              isExpanded={state.folders[row.id]}
-              onExpandToggle={() => toggleFolder(row.id)}
-            />
-          );
+          return renderFolder(row);
         })}
       </SidebarSection>
+      {drag.drag && <DragGhost session={drag.drag.session} />}
+      <FolderDropFeedback store={drag.store} />
     </>
   );
 }

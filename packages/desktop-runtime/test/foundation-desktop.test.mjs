@@ -26,7 +26,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { pack, manifest } from '../../../apps/desktop/pack.mjs';
+import { pack, manifest, checkBrowserGraph } from '../../../apps/desktop/pack.mjs';
 import {
   createSession,
   readSession,
@@ -2238,7 +2238,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.deepEqual(actionLabels(panel.querySelector('[data-daily-date]')), ['More actions']);
     await openRowMenu(panel.querySelector('[data-daily-date]'));
     assert.deepEqual(previewActions(), [
-      'Change icon', 'Save as template', 'Reveal in Finder', 'Copy path', 'Move to archive',
+      'Change icon', 'Save as template', 'Copy path', 'Move to archive',
     ]);
     await closeRowMenu();
     const currentMonth = currentDate.slice(0, 7);
@@ -3081,6 +3081,9 @@ test('window-state endpoint is UI-only and navigation write failure refuses clos
   }
 });
 test('runtime/bootstrap pins fail closed and no secret is placed in the navigation address', () => {
+  assert.doesNotThrow(() => checkBrowserGraph(['packages/ui/src/components/drag-ghost/DragGhost.tsx']));
+  assert.throws(() => checkBrowserGraph(['packages/desktop-runtime/src/host/session.mjs']), /INVALID_BROWSER_GRAPH/);
+  assert.throws(() => checkBrowserGraph(['host/session.mjs']), /INVALID_BROWSER_GRAPH/);
   assert.equal(lock.version, 'v24.22.1');
   assert.throws(() => verifyArchive(Buffer.from('bad'), 'arm64'), /CHECKSUM/);
   assert.throws(() =>
@@ -5033,4 +5036,193 @@ test('bundled per-level resource sorting persists across windows, preserves manu
   assert.equal((await command({ method: 'page.read', spaceId: space.spaceId, pageId: 'two' })).title, 'M note');
   assert.equal(title(ui, 'M note'), undefined, 'reopening keeps unfiled notes out of folders');
   assert.deepEqual(ui.errors, []); assert.deepEqual(other.errors, []); assert.deepEqual(child.errors, []); assert.deepEqual(noteWindow.errors, []);
+});
+
+test('bundled single-folder drag matches main targets, sort transitions, More reveal and retained retry across windows', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'folder-drag-profile') });
+  sessions.push(dir);
+  const session = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const command = async input => {
+    const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    assert.equal(result.code, 0, result.out + result.err); return JSON.parse(result.out).value;
+  };
+  const space = await command({ method: 'space.create', name: 'Drag', operationId: 'drag-space' });
+  const folder = (name, parentFolderId = null) => command({ method: 'folder.create', spaceId: space.spaceId, area: 'notes', name, parentFolderId, operationId: 'create-' + name });
+  const a = await folder('Alpha'), b = await folder('Beta'), c = await folder('Charlie');
+  const child = await folder('Child', a.folderId); await folder('Nested', b.folderId);
+  for (let n = 0; n < 11; n++) await folder('Other' + String(n).padStart(2, '0'));
+  await command({ method: 'collection.view.update', spaceId: space.spaceId, area: 'notes', parentFolderId: b.folderId,
+    operationId: 'beta-sort', expectedRevision: 0, sort: { key: 'created', descending: true } });
+  const config = { url: owner.url, spaceId: session.spaceId, initialSpaceId: space.spaceId, token: session.tokens.ui, bootNonce: 'drag-ui' };
+  const moves = []; let loseNext = false;
+  const ui = renderBundledBrowser({ ...config, windowId: 'drag-ui' }, { async request(address, options) {
+    if (address.endsWith('/api') && JSON.parse(options.body).method === 'folder.move') {
+      moves.push(JSON.parse(options.body));
+      if (loseNext) { loseNext = false; const response = await fetch(address, options); assert.equal((await response.json()).ok, true); throw Error('lost durable drop'); }
+    }
+    return fetch(address, options);
+  } });
+  const peer = renderBundledBrowser({ ...config, windowId: 'drag-peer' });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); });
+  const rows = browser => [...browser.doc.querySelectorAll('.section__content [data-drag-id]')];
+  const title = (browser, name) => rows(browser).find(row => row.querySelector('.sidebar__note-title')?.textContent === name);
+  const rootNames = browser => rows(browser).filter(row => !row.dataset.dragParent).map(row => row.querySelector('.sidebar__note-title').textContent);
+  await ui.wait(() => rows(ui).length === 10 && rows(peer).length === 10);
+  const proto = ui.dom.window.HTMLElement.prototype, originalRect = proto.getBoundingClientRect;
+  // jsdom does not implement native pointer capture; retain its ownership for lifecycle assertions.
+  const captures = new Map();
+  proto.setPointerCapture = function(id) { captures.set(id, this); };
+  proto.hasPointerCapture = function(id) { return captures.get(id) === this; };
+  proto.releasePointerCapture = function(id) { if (captures.get(id) === this) captures.delete(id); };
+  proto.getBoundingClientRect = function() {
+    if (this.classList.contains('sidebar--content')) return { left: 0, right: 300, top: 0, bottom: 1000, width: 300, height: 1000 };
+    if (this.matches('[data-drag-id], .show-more-entry') && !this.closest('.drag-visuals')) {
+      const siblings = [...ui.doc.querySelectorAll('.section__content [data-drag-id], .section__content .show-more-entry')];
+      const top = 100 + siblings.indexOf(this) * 32;
+      return { left: 0, right: 280, top, bottom: top + 32, width: 280, height: 32 };
+    }
+    return originalRect.call(this);
+  };
+  ui.doc.querySelector('.sidebar--content').style.overflowY = 'auto';
+  const point = (target, type, x, y) => target.dispatchEvent(new ui.dom.window.PointerEvent(type, {
+    bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, pointerId: 3, clientX: x, clientY: y }));
+  const start = row => { const r = row.getBoundingClientRect(); point(row, 'pointerdown', 80, r.top + 16); };
+  const hover = (row, edge = 'inside', x = 80) => { const r = row.getBoundingClientRect(); point(ui.doc, 'pointermove', x, edge === 'before' ? r.top + 1 : edge === 'after' ? r.bottom - 1 : r.top + 16); };
+  const release = () => point(ui.doc, 'pointerup', 80, 0);
+  const cancel = () => { ui.doc.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); release(); };
+  const feedback = () => ui.doc.querySelector('[data-drop-feedback]');
+  start(title(ui, 'Alpha')); hover(title(ui, 'Charlie'), 'before');
+  await ui.wait(() => feedback()?.dataset.dropFeedback === 'insert');
+  assert.equal(captures.get(3) === ui.doc.documentElement, true);
+  assert.ok(ui.doc.querySelector('.drag-snapshot'));
+  assert.equal(title(ui, 'Alpha').getAttribute('data-drag-source'), 'true');
+  assert.ok(title(ui, 'Alpha').hasAttribute('inert'));
+  cancel(); await ui.wait(() => !feedback() && !ui.doc.querySelector('.drag-snapshot'));
+  assert.equal(captures.size, 0);
+  assert.equal(moves.length, 0, 'cancel never submits a move or changes sort');
+  start(title(ui, 'Alpha')); hover(title(ui, 'Charlie'), 'before');
+  await ui.wait(() => feedback()); release();
+  await ui.wait(() => rootNames(ui).slice(0, 3).join('|') === 'Beta|Alpha|Charlie');
+  assert.equal(captures.size, 0);
+  await peer.wait(() => rootNames(peer).slice(0, 3).join('|') === 'Beta|Alpha|Charlie');
+  assert.equal(moves[0].position.edge, 'before');
+  const views = () => command({ method: 'collection.view.list', spaceId: space.spaceId, area: 'notes' });
+  assert.equal((await views()).views.find(view => view.parentFolderId === null).sort.key, 'manual');
+  start(title(ui, 'Alpha')); hover(title(ui, 'Beta'));
+  await ui.wait(() => feedback()?.dataset.dropFeedback === 'inside'); release();
+  await ui.wait(() => !title(ui, 'Alpha'));
+  assert.equal(moves[1].position, undefined);
+  assert.equal((await views()).views.find(view => view.parentFolderId === b.folderId).sort.key, 'created');
+  title(ui, 'Beta').querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => title(ui, 'Alpha'));
+  title(ui, 'Alpha').querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => title(ui, 'Child'));
+  start(title(ui, 'Alpha')); hover(title(ui, 'Child'), 'before');
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(Boolean(feedback()), false, 'a descendant child list is never a drop destination'); cancel();
+  assert.equal(moves.length, 2);
+  start(title(ui, 'Alpha')); hover(title(ui, 'Charlie'), 'before');
+  await ui.wait(() => feedback()?.dataset.dropFeedback === 'insert'); release();
+  await ui.wait(() => rootNames(ui).slice(0, 3).join('|') === 'Beta|Alpha|Charlie');
+  const returned = (await command({ method: 'folder.list', spaceId: space.spaceId, area: 'notes' })).folders;
+  assert.equal(returned.find(folder => folder.folderId === child.folderId).parentFolderId, a.folderId);
+  const more = ui.doc.querySelector('[data-cap-key="root"]'); assert.ok(more);
+  start(title(ui, 'Charlie')); hover(more);
+  await ui.wait(() => rootNames(ui).length === 14);
+  assert.equal(moves.length, 3, 'temporary More reveal writes nothing'); cancel();
+  await ui.wait(() => rootNames(ui).length === 10);
+  loseNext = true;
+  start(title(ui, 'Charlie')); hover(title(ui, 'Beta'), 'before');
+  await ui.wait(() => feedback()?.dataset.dropFeedback === 'insert'); release();
+  const retry = () => [...ui.doc.querySelectorAll('.toast button')].find(button => button.textContent === 'Retry');
+  await ui.wait(retry); retry().click();
+  await ui.wait(() => moves.length === 5 && rootNames(ui)[0] === 'Charlie');
+  assert.deepEqual(moves[3], moves[4], 'lost drop replays the same operation and position');
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []);
+});
+
+test('bundled folder Favorites share actions, durable data, peer refresh and retained exact retry', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'folder-favorites-profile') });
+  sessions.push(dir);
+  const session = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const command = async input => {
+    const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    assert.equal(result.code, 0, result.out + result.err); return JSON.parse(result.out).value;
+  };
+  const space = await command({ method: 'space.create', name: 'Favorites', operationId: 'space' });
+  const elsewhere = await command({ method: 'space.create', name: 'Elsewhere', operationId: 'elsewhere' });
+  const parent = await command({ method: 'folder.create', spaceId: space.spaceId, area: 'notes', parentFolderId: null,
+    name: 'Z Parent', operationId: 'parent', icon: { type: 'emoji', emoji: '🍊' } });
+  const child = await command({ method: 'folder.create', spaceId: space.spaceId, area: 'notes', parentFolderId: parent.folderId,
+    name: 'Apricot', operationId: 'child', icon: { type: 'emoji', emoji: '🍑' } });
+  const config = { url: owner.url, spaceId: session.spaceId, initialSpaceId: space.spaceId, token: session.tokens.ui, bootNonce: 'favorite-ui' };
+  const writes = []; let loseNext = false;
+  const ui = renderBundledBrowser({ ...config, windowId: 'favorite-ui' }, { async request(address, options) {
+    const input = JSON.parse(options.body);
+    if (input.method === 'folder.update' && input.patch.favorite !== undefined) {
+      writes.push(input);
+      if (loseNext) { loseNext = false; const response = await fetch(address, options); assert.equal((await response.json()).ok, true); throw Error('lost favorite response'); }
+    }
+    return fetch(address, options);
+  } });
+  const peer = renderBundledBrowser({ ...config, windowId: 'favorite-peer' });
+  const other = renderBundledBrowser({ ...config, initialSpaceId: elsewhere.spaceId, windowId: 'favorite-other-space' });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); other.dom.window.close(); });
+  const section = (browser, title) => [...browser.doc.querySelectorAll('.section-header__title')].find(node => node.textContent === title)?.closest('.section');
+  const tree = (browser, id) => section(browser, 'Folders')?.querySelector(`[data-drag-id="${id}"]`);
+  const favorite = (browser, name) => [...(section(browser, 'Favorites')?.querySelectorAll('.folder__title') ?? [])]
+    .find(node => node.textContent === name)?.closest('.entry');
+  const choose = async (browser, row, label) => {
+    row.querySelector('button[aria-label="More actions"]').click();
+    const item = () => [...browser.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+    await browser.wait(item); item().click();
+  };
+  await ui.wait(() => tree(ui, parent.folderId) && tree(peer, parent.folderId));
+  assert.equal(Boolean(section(ui, 'Favorites')), false);
+  await choose(ui, tree(ui, parent.folderId), 'Add to favorites');
+  await ui.wait(() => favorite(ui, 'Z Parent'));
+  await peer.wait(() => favorite(peer, 'Z Parent'));
+  assert.equal(section(ui, 'Favorites').querySelectorAll('.folder__title').length, 1);
+  assert.equal(Boolean(tree(ui, parent.folderId)), true, 'favorite remains in original tree');
+  assert.equal(Boolean(favorite(ui, 'Z Parent').querySelector('[aria-label="Expand folder"]')), false, 'shortcut is flat');
+  assert.equal(favorite(ui, 'Z Parent').querySelector('.emoji-icon').textContent, '🍊');
+  assert.equal(favorite(ui, 'Z Parent').querySelector('button[aria-label="New folder"]').disabled, false);
+  await choose(ui, favorite(ui, 'Z Parent'), 'Remove from favorites');
+  await ui.wait(() => !section(ui, 'Favorites'));
+  await peer.wait(() => !section(peer, 'Favorites'));
+  tree(ui, parent.folderId).querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => tree(ui, child.folderId));
+  await choose(ui, tree(ui, child.folderId), 'Add to favorites');
+  await ui.wait(() => favorite(ui, 'Apricot'));
+  await peer.wait(() => favorite(peer, 'Apricot'));
+  assert.equal(Boolean(tree(peer, child.folderId)), false, 'nested shortcut appears while parent stays collapsed');
+  let current = (await command({ method: 'folder.list', spaceId: space.spaceId, area: 'notes' })).folders.find(row => row.folderId === child.folderId);
+  await command({ method: 'folder.update', spaceId: space.spaceId, folderId: child.folderId, expectedRevision: current.revision,
+    operationId: 'metadata', patch: { name: 'Peach', icon: { type: 'emoji', emoji: '🍒' } } });
+  await ui.wait(() => favorite(ui, 'Peach')?.querySelector('.emoji-icon')?.textContent === '🍒');
+  await peer.wait(() => favorite(peer, 'Peach')?.querySelector('.emoji-icon')?.textContent === '🍒');
+  loseNext = true;
+  await choose(ui, tree(ui, parent.folderId), 'Add to favorites');
+  const retry = () => [...ui.doc.querySelectorAll('.toast button')].find(node => node.textContent === 'Retry');
+  await ui.wait(retry);
+  retry().click();
+  await ui.wait(() => favorite(ui, 'Z Parent') && writes.length === 5);
+  assert.deepEqual(writes[3], writes[4], 'uncertain menu action replays exact inputs and operation ID');
+  assert.deepEqual([...section(ui, 'Favorites').querySelectorAll('.folder__title')].map(node => node.textContent), ['Peach', 'Z Parent']);
+  current = (await command({ method: 'folder.list', spaceId: space.spaceId, area: 'notes' })).folders.find(row => row.folderId === child.folderId);
+  await command({ method: 'folder.move', spaceId: space.spaceId, folderId: child.folderId, expectedRevision: current.revision,
+    operationId: 'transfer', destinationSpaceId: elsewhere.spaceId, parentFolderId: null });
+  await ui.wait(() => !favorite(ui, 'Peach'));
+  await peer.wait(() => !favorite(peer, 'Peach'));
+  await other.wait(() => favorite(other, 'Peach'));
+  loseNext = true;
+  await choose(ui, favorite(ui, 'Z Parent'), 'Remove from favorites');
+  await ui.wait(retry);
+  const beforeClose = writes.at(-1);
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.deepEqual(writes.at(-1), beforeClose, 'close guard replays the retained exact favorite action');
+  await ui.wait(() => !section(ui, 'Favorites'));
+  await peer.wait(() => !section(peer, 'Favorites'));
+  assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []); assert.deepEqual(other.errors, []);
 });

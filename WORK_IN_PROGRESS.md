@@ -6,23 +6,606 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
-Implement the approved sidebar focus correction: pointer-focused rows do not keep
-hover actions visible after leaving; modifier-only Command/Control/Alt/Shift
-presses do not change the tracked input mode. Preserve keyboard row/action access,
-selected highlights and open-menu visibility. Preserve all earlier local work.
+Current task: backend folder lifecycle through Core/CLI/named MCP; archive view
+is deferred. User explicitly chose Trash before irreversible deletion. Main is
+read-only; all existing uncommitted work is preserved, no commit/push requested.
+Source: folders currently have no lifecycle or note placement; every note is
+unfiled. Implement folder/subfolder lifecycle and owned icon cleanup now; do not
+claim folder-owned note/task deletion before placement exists. Existing P-13
+requires logical removal and purge to remain distinct.
 
-Phase: complete and published; implemented, self-reviewed and verified. Final Structured run passes all
-328 tests; real-browser, typecheck, boundary and net whitespace checks pass. Main
-is pushed without regression execution as requested. Functional checkpoint
-`e5658b80` contains the authorized pending folder/UI batch plus the shared fix;
-follow-up `171ae257` records verification and removes a nonsemantic CSS trailing
-blank. Published source checkpoint: origin/work/structured-ui-shell171ae257;
-main publication: origin/main49ce08ead. This final ledger-only update records
-those confirmed pushes; Git owns the exact handover commit at branch HEAD.
-Branch `work/structured-ui-shell`, published baseline `99550272`; the worktree is
-already dirty from earlier authorized tasks. The user now authorizes committing and pushing this branch and the shared focus
-fix to main. Main regression execution is explicitly excluded by the latest
-user instruction; preserve this verification limit in its handoff.
+Plan: schema15 adds own archived_at/trashed_at flags and operation tombstones +
+asset cleanup queue. Core resolves effective inherited state (Trash dominates
+archive), preserving independently archived/trashed children through parent
+restore. Explicit folder.archive/trash/restore/delete commands have revision and
+operation guards; delete additionally requires effective Trash and exact name.
+Restore clears own Trash first, otherwise own archive; inherited-only hiding
+requires restoring the ancestor. Inactive folders reject edits, opens, moves,
+new children and sort writes. Hidden siblings retain names until purge, avoiding
+surprise restore collisions. Active folder.list is default; status filter supports
+archived/trashed/all for headless access and later views. Favorite flags, dates,
+hierarchy, sort preferences remain stored through reversible lifecycle changes.
+Purge removes subtree rows, dependent views/activity/manual-order refs and old
+metadata receipts, while minimal hash-based tombstones prevent stale create/edit
+replays from resurrecting data. Unshared current/historical folder icons use a
+durable media cleanup queue; shared assets remain protected. Existing filesystem
+owner performs deletion. No parallel archive tree, writer or UI-only status.
+
+| Impact | Existing owner/extension | Checks |
+| --- | --- | --- |
+| Policy/catalog | Core folder state resolver + commands | own/inherited status, guards, reply validation, exact replay |
+| SQLite/media | ProfileSpaceStore/SqliteProfile + media-files | migration, atomic subtree purge/rollback, receipts/tombstones, retention and cleanup retry |
+| Peers/views | existing folder.list + CLI/MCP + UI refresh | status discovery, authorization/revisions, windows hide inactive rows without a new archive UI |
+| Delivery | matching-runtime guard/profile | test disposable data, preserve live DB, refresh matching native runtime |
+
+User explicitly added archived-date persistence: archivedAt is a stored UTC
+instant (archived_at column), exposed by Core/CLI/MCP, preserved through Trash
+and restart, cleared only by unarchive. Re-archive uses the new action timestamp.
+Inherited hiding does not overwrite a child's own earlier archivedAt.
+
+Phase: implementing after source discovery. Run scoped lifecycle, CLI/MCP,
+shared folder and multi-window integration checks; main regressions remain unrun.
+
+Previous main drag port checkpoint follows.
+
+Latest authorized task: apply all final drag fixes to Markdown main and push it,
+with no regression execution. Clean main f035c6679 matches origin/main after
+fetch. Reusing the main instructions/source review from this same baseline;
+source capture and hybrid pinning are still present there. Port document-root
+capture and lifecycle, ghost/source50% via existing tokens, remove FolderTree's
+hybrid attribute and retire unused hybrid branch/export. Keep main CSS imports,
+aliases, multi-selection, destination/ordering/domain handlers and save paths.
+No Favorites, SQLite or menu-removal work is included. Extend existing drag/
+capture tests for the authorized changed expectations without running tests.
+No test workflow dispatch; hosted verification is still manual-only.
+
+Main port complete and pushed normally to origin/main:
+358788ac37e0e33aa417b24271603f012d4b44de
+"Fix drag capture ownership and free sidebar ghost movement".
+Main HEAD/origin/main match and checkout is clean. Ten scoped files include
+shared hook/visuals, both50% opacity rules, FolderTree hybrid attribute removal,
+existing test expectation migrations, and the existing keyboard-interaction
+record. Both main CSS imports and aliases are preserved. No source-control CSS
+masks were added. Self-review verified folder/collection/task/property consumers,
+existing destination/domain handlers and multi-selection ownership. Source parity
+with the verified Structured hook/visuals, eight-file TS/TSX syntax transformation,
+token50% definition, retired-mode reference search, and staged whitespace checks
+passed. No main regression tests, native runtime checks or verification workflow
+were run, per explicit user instruction. Updated tests remain unexecuted there;
+Structured native/browser evidence is not relabeled as main evidence. Structured
+branch/HEAD and pending changes are preserved and unpushed. No remaining main
+publication work for this request.
+
+Previous Structured root-cause checkpoint follows.
+
+Current task: correct original-row hover background during drag and controls
+reappearing after release outside a valid destination. Previous fix only hid
+caret/actions under the source marker; Entry hover tint remained, and capturing
+on the original row can retain source hover beyond marker removal. Investigate
+capturing on the stable document root using existing public pointer-capture APIs,
+not new hover tracking/timers. Preserve valid-drop hover recovery, free ghost,
+50% opacity, focus, cancellation and Core writes. Main read-only. Check invalid
+drop source appearance before/after alongside valid drop and cancel.
+
+Chrome reproduced the source hover background during capture; its invalid-drop
+cleanup already passed there, so the reported post-release flash was not claimed
+as reproduced in Chrome. Changing the existing capture owner to documentElement
+clears source hover during drag while preserving native release/boundary events.
+Removed the superseded source-action hide rule and TreeEntryLeading source-marker
+exceptions: normal Entry/leading CSS now owns background/caret/actions again.
+No hover-block flags, synthetic events, timers, blur calls or CSS background
+patches. Shared unit asserts document owns capture and visual source does not.
+User reiterated root-cause correction; this owner change replaces symptom masks.
+Implemented and scoped verification complete without the CSS exceptions.
+The capture target/listener/release owner is now documentElement; source stays
+only the snapshot/opacity/inert resource. Entry/TreeEntryLeading returned to
+normal hover/focus rules. No background override, source-control hide override,
+hover latch, synthetic pointer event, timeout or forced blur was introduced.
+
+Evidence against final source:
+- Trusted Chrome + emitted app/Core passes transparent source background and
+  hidden controls during drag/invalid release, ordinary hover after Escape,
+  valid drop controls, free X/Y follow,50% opacity, reorder/reparent, More reveal,
+  auto-scroll and cleanup. /tmp/clutter-neutral-capture-browser.log.
+- Actual WKWebView + temporary Core profile + trusted macOS events passes invalid
+  release, including every sampled animation frame across release (no hover tint,
+  caret or actions), resting icon during drag, valid inside drop, same-row leading/
+  trailing hover and immediate native menu/caret activation. No source CSS masks.
+  /tmp/clutter-neutral-capture-native.log. To make the isolated probe acquire
+  input reliably, its own window is explicitly brought forward after ready; no
+  product/native settings or user data changes were needed.
+-7 shared component/capture lifecycle cases pass, including document ownership,
+  source not owning capture, threshold, clicks, Escape/cancel/blur/loss/unmount.
+  /tmp/clutter-neutral-capture-components.log.
+- Existing built-app drag/peer-window/exact retry case passes1.
+  /tmp/clutter-neutral-capture-integration.log.386-source boundaries and tracked/
+  new-source whitespace pass. No backend/Core/CLI/MCP changes; no full suite.
+- Live development serves the matching watched JS with document-root capture;
+  its native process is alive. Docs updated. Main untouched; no commit/push.
+
+Previous native-probe failures and CSS-only fixes below are historical evidence,
+not the final implementation. User can test the corrected interaction in dev.
+
+Previous free-follow checkpoint follows.
+
+Current task: remove sidebar-only horizontal pinning of the floating folder
+preview. Existing folder drag already requests allowDragOutsideContainer=true,
+but its data-drag-ghost-follow=outside-container overrides that while inside the
+sidebar width. Remove that feature setting and retire the now-unused hybrid
+follow attribute/branch/export; use the existing free-follow path everywhere.
+Keep the original grab point, dimensions,50% opacities, source-control suppression,
+pointer capture, targets/indent geometry, More/scroll, cancellation and Core writes.
+Main is read-only; no backend/schema/native change or new gesture owner.
+Trusted Chrome regression against the emitted app failed before the change:
+the ghost remained horizontally pinned inside (/tmp/clutter-free-ghost-before.log).
+Removed the folder's hybrid-mode attribute and unused export/branch/import in
+the shared visuals. Existing allowDragOutsideContainer=true now controls the
+free-follow path throughout the gesture. Dimensions/grab math and generic
+non-free-follow sessions are preserved. No new API or state. Docs updated.
+Phase: implemented and scoped verification complete. Trusted Chrome emitted-app
+checks report zero horizontal error for inside/outside/return movement, retain
+both50% opacities, source caret/action suppression, cancellation/ordinary hover,
+post-drop destination controls, reorder/reparent, More reveal and auto-scroll.
+Log: /tmp/clutter-free-ghost-after.log. Existing bundled single-folder drag/peer
+window/exact-retry integration passes1 (/tmp/clutter-free-ghost-integration.log).
+386-file boundaries and tracked/new-source whitespace checks pass. The running
+owner serves the matching watched JS bundle without the retired hybrid mode,
+and its native UI process is alive. Shared CSS/source-control/capture/Core paths
+are preserved; main is untouched. Native Mac manual acceptance is not claimed.
+No commit/push requested or performed. User can try free-follow in the dev app.
+
+Previous source-controls checkpoint follows.
+
+Current task: suppress original dragged-row caret/actions while pointer capture
+retains hover after the pointer moves away. Trace: usePointerDrag captures at
+threshold (required for the verified WebKit post-drop fix), dragVisuals marks the
+source inert/data-drag-source, Entry and TreeEntryLeading still match its hover.
+Current DragGhost CSS hides actions only in the floating clone. Fix the existing
+shared drag/leading presentation owners; retain pointer capture and restore the
+ordinary folder icon during drag. No new hover state or listeners, Core/storage
+changes, opacity changes, or main edits. Original/ghost opacity remains50%.
+Acceptance: source actions/caret hidden, icon visible while captured; ordinary
+hover and destination controls work after release/cancel. Reuse emitted-browser
+pointer checks; add a scoped style assertion at the failing boundary before edit.
+
+Source regression reproduced with trusted Chrome pointer events in the actual
+emitted app + disposable Core profile: while pointer is on another row, captured
+source retains actions opacity1, caret1 and icon0 after transitions settle.
+Before-fix log: /tmp/clutter-source-controls-chrome-before-settled.log. Shared
+DragGhost CSS now hides original actions as well as clone actions; existing
+TreeEntryLeading hover/focus reveal is ineligible for data-drag-source so the
+resting icon remains visible. No pointer-capture or focus-owner change. A native
+probe did not establish its drop target in this run (timeout before source-style
+measurement); do not count it as a native pass.
+
+Scoped verification complete: trusted emitted-app Chrome case now records source
+actions hidden/caret0/icon1 during drag, ordinary actions/caret restored after
+Escape and hover, and destination caret/actions1 after drop without leaving.
+Ghost/source remain50%; cancellation, reorder, reparent, More reveal and edge
+scroll cases still pass. Log: /tmp/clutter-source-controls-after.log. Shared
+component/interaction suite7 passes (/tmp/clutter-source-controls-components.log),
+386-file boundaries and whitespace pass. Served CSS200 contains both source
+suppression rules, so the running dev app has the change. Main and Core/native
+pointer lifecycle remain unchanged; no commit/push. Native Mac acceptance is
+pending because the isolated native probe did not establish its drag target;
+Chrome evidence is not reported as native evidence. Development docs updated.
+
+Previous opacity/Favorites checkpoints follow.
+
+Latest UI adjustment: user now requests floating ghost50% as well as the
+original sidebar source row50%. Shared DragGhost.css uses --opacity-medium for
+both .drag-snapshot and [data-drag-source='true']. Other sidebar rows and drop
+highlight fill remain unchanged. This supersedes the floating30%/source50% trial.
+Main is read-only. CSS-only adjustment; source/served-style and whitespace checks,
+no regression tests. Served CSS200 confirms both50%; whitespace check passes.
+
+Previous folder Favorites checkpoint follows.
+
+Current task: implement persisted folder Favorites using main's existing flat
+shortcut pattern; notes remain future work. Inspected main FavoriteList/Folder,
+Structured Folder/NotesSidebarList/WorkspaceSidebar, Core folder.update, guarded
+SQL folder edits/receipts, client refresh and resourceWrites/close protection.
+Main is read-only. Preserve all pending drag and menu-removal changes.
+
+Decision: extend existing folder metadata with favorite (default false), the
+existing folder.update patch/expectedRevision/operationId, and SQLite folders
+with a checked boolean column (schema14 additive migration). Reuse updateFolder;
+no second favorites list/state/write path, command, table or service. CLI adds
+folders favorite/unfavorite conveniences over folder.update; named MCP uses
+clutter_folder_update patch.favorite. Existing folder edit revision/last-edited
+semantics apply. Identity-based flag follows same/cross-Space moves and is deleted
+with its folder/Space. A parent does not favorite its children.
+
+UI: existing catalog Add/Remove from favorites; derive shortcuts from saved
+folders in this Space, including nested folders. Reuse Folder, Entry, tree-leading
+hasCaret=false, icon loader, existing menu profiles and roving navigation; shortcut
+and tree have distinct menu keys but identical resource handlers. Keep the folder
+in its original tree. Favorites alphabetical by existing Core sort; no drag,
+manual favorite ordering or note favorites in this slice. Existing section
+collapse persistence stays window-local. Async menu action uses retained exact
+retry/close protection and existing error Toast, no success toast or loader.
+
+| Impact | Existing owner extension | Required evidence |
+| --- | --- | --- |
+| Contract/persistence | folder.update, FolderPatch, folders row/schema14 | default/migration, set/clear, revision/scope/idempotency, reopen, moves/deletion |
+| UI/navigation | Folder/NotesSidebarList/WorkspaceSidebar + WindowWorkspace | same menu/icons, one flat shortcut, correct remove target, peer-window refresh, conflict/retry/close |
+| CLI/MCP | existing parser and clutter_folder_update | named commands/tool schema, shared result, exact replay and denied writes |
+| Delivery | existing matching-runtime guard and profile | preserve DB identity/content; current UI/owner use matching schema |
+
+Phase: implemented and scoped verification complete; running dev app is ready.
+Final self-review confirms one shared folder.update/FolderPatch/write transaction
+and receipt owner for UI/CLI/MCP, one stored favorite flag, and one Folder row/
+menu/icon implementation reused for both placements. No new state store,
+service, command catalogue method, named MCP tool, native endpoint, dependency,
+CSS override or content write path. Existing drag/pending-write protections and
+all previous authorized changes are retained. Notes favorites are deferred.
+
+Final checks:13 runtime/migration/edit/move cases,3 built-app integration cases
+and1 real installed CLI/named MCP case pass (17 scoped cases). The CLI case also
+checks human Favorite column/Yes output. Typecheck,386-source boundaries and
+whitespace checks pass. No full suite or main regressions were run. User native
+interaction/visual acceptance remains pending; no unrun checks are reported as
+passes. Documentation/checkpoint/UX records and this ledger are updated. No
+commit or push was requested/performed. Next: user can test Add/Remove from
+favorites in the running app, then continue the remaining folder workflows.
+
+The development app was closed through its normal save guard, rebuilt with the
+matching Core/runtime/schema14 and relaunched on its existing profile. Source
+runtime input hashes match; HTTP app.js matches the watched bundle and contains
+setFolderFavorite; native process is alive. Build/signature verification passes
+(/tmp/clutter-favorites-native.log). Profile comparison confirms the same path,
+three Space records, five folder IDs/names/parents/icons/created dates and one
+page ID. A strict post-launch comparison found one folder revision/last-edited
+change while the interactive app was running; current stored data has one
+favorite. No live write was issued by these checks and no state was overwritten;
+do not describe that interactive period as byte-for-byte unchanged metadata.
+The isolated schema13 migration test separately verifies unchanged dates/views/
+activity/receipts at upgrade. Temporary private comparison was removed.
+No native click/visual acceptance is claimed for Favorites; behavior is verified
+through the real emitted app/Core integration, and the native build is running.
+Main remains untouched. No commit/push requested or performed.
+ Core folder.update
+now accepts favorite, checked against its acknowledged reply. SQLite schema14
+adds the default-false column and uses named columns for folder inserts. Legacy
+receipts remain readable without favorite; no fingerprint rewrite. Existing
+schema11/12 downgrade fixtures now remove the new column when simulating their
+old schemas. UI derives favorites, shares Folder rendering/handlers, uses flat
+leading and scoped menu keys. CLI exposes favorite/unfavorite and lists Yes/No.
+No new Core method or named MCP tool was introduced.
+
+Evidence:13 focused runtime/migration/folder-edit/move tests pass, installed CLI
+and named MCP favorite integration passes1, built-app Favorites/create-edit/drag
+integration passes3 (including three-window Space transfer, lost-reply Retry and
+close-guard exact replay). Typecheck and386-source boundaries pass. The first
+migration assertion compared differing object prototypes; corrected it to stable
+full-value comparison, preserving every data-field assertion. Logs:
+/tmp/clutter-favorites-runtime-final.log; /tmp/clutter-favorites-cli.log;
+/tmp/clutter-favorites-ui-final.log. Main remains clean and untouched.
+Run scoped Structured checks and feature integration tests;
+prior instruction skipping regressions applied to the main port, which remains
+untouched. No broad repeated suite unless failures or shared risks justify it.
+
+Previous catalog removal checkpoint follows.
+
+Current task: remove Reveal in Finder from the Structured shared menu catalog
+and every resource profile. Source trace found the unused definition, membership
+in note/folder/daily-note/asset profiles, and expected menu lists in two test
+files; no handler, native operation or Core command exists to retire. Extend the
+existing catalog owner only. Preserve Copy path and every other action/group;
+location dividers now begin with Copy path. Main is outside this request.
+Impact: resource-actions definitions/profiles and existing menu expectations;
+Core/storage/CLI/MCP, shared components and CSS remain unchanged. Preserve all
+pending drag work. Review source and menu membership, syntax and boundaries;
+do not run regression suites. Phase: implemented and source-reviewed.
+Removed the definition and all four profile memberships; updated existing menu
+expectations, including the location divider moving to Copy path. Project-wide
+search in packages/apps/docs finds no remaining Finder action references.
+Catalog/profile syntax checks, whitespace review and386-file boundary check pass.
+No regression tests were run; adjusted expectations remain unexecuted. No Core,
+CLI/MCP, native handler, component or CSS change was needed. Main remains clean
+and unchanged since f035c6679; no commit/push was requested for this removal.
+
+Previous hover/main-port checkpoint follows.
+
+Investigate and fix hover affordances staying hidden on the destination folder
+after a drop while the pointer remains over that row. Caret/actions must respond
+without requiring an exit/re-entry. Preserve approved single-item dragging,
+keyboard/menu focus behavior, cancellation, click suppression and Core writes.
+No animation or multi-select changes. User now authorizes applying the identical
+shared-hook correction to Markdown main and pushing main, with no regression
+tests run there. Structured branch work must remain intact and unpushed.
+
+Git: work/structured-ui-shell at1d9f878b with the previous authorized drag/drop
+implementation uncommitted. Preserve that work. Its332-test/Chrome/native-build
+results below verify the preceding source, not this newly reported hover bug.
+Main port authorized from clean main49ce08ead, matching origin/main after fetch.
+Source review: main hook is the same pre-fix implementation plus its direct CSS
+import. Preserve that import. Affected main consumers: FolderTree, PropertyList,
+useTaskDragToToday and useCollectionMoveDrag. All use this owner; no consumer or
+write-path duplication is needed. Main test environment lacks pointer capture;
+add the API boundary double to existing Vitest setup and lifecycle assertions.
+Execution of main regressions is explicitly prohibited by the user. Existing
+manual-only GitHub workflow will not dispatch tests on push.
+
+Phase: implemented and scoped verification complete; ready for user testing.
+
+Main port checkpoint (subsequent user request): applied the identical shared-hook
+fix to main, preserving its pointerDrag.css import. Updated existing Vitest setup
+with the missing pointer-capture boundary API and extended existing lifecycle
+assertions (threshold, release/Escape, lost capture, cancel/blur and unmount).
+Self-reviewed main's four affected drag consumers; no per-feature hover or
+content mutation changes. Permanent scoped evidence is in main's existing
+keyboard-interaction design-system document. Source parity, esbuild syntax
+transformation of the three changed TS/TSX files, and staged whitespace checks
+passed. No regression tests, native checks or verification workflow were run
+on main, as explicitly requested; updated tests remain unexecuted there.
+Main commit f035c66793e8b7d5c01f0fc85d15789b01ab77c5
+("Fix post-drop hover through shared pointer capture") was pushed normally to
+origin/main from49ce08ead. Main checkout is clean; HEAD and origin/main match.
+Structured branch/HEAD and pending changes are preserved; it was not pushed.
+
+Native pointer capture begins at the existing4px threshold and releases on drop,
+Escape, cancel, unexpected loss, blur and unmount. CSS hover/focus remains the
+single owner of Entry/TreeEntryLeading affordances. No forceHover fallback,
+synthetic hover events, animation or backend change was added.
+
+| Impact | Owner | Required check |
+| --- | --- | --- |
+| Drop completion | usePointerDrag + dragVisuals lifecycle | pointer released, no ghost/source inert leak, accidental click still suppressed |
+| Hover after DOM update | existing Entry/TreeEntryLeading/Folder rows | same-row leading/trailing hover resumes without leaving |
+| Focus | shared native focus/navigation | mouse focus stays distinct from keyboard/menu affordances |
+| Backend | unchanged move/resourceWrites/Core | no extra move, order, activity or saved-state mutation to recover hover |
+
+Native reproduction established in a separate public WKWebView, real emitted
+app + temporary Core profile, using trusted macOS mouse events. Before drop,
+destination actions/caret reveal normally. After inside drop, native mousemove
+reaches the destination/leading/trailing children but computed caret/actions stay
+0; leaving and re-entering restores1. Reproduced with source both above and below
+destination, so a destination shifting vertically is not required. No live user
+data is mutated. Logs: /tmp/clutter-drop-hover-native-2.log and
+/tmp/clutter-drop-hover-native-below.log. Chrome same-row checks pass
+(/tmp/clutter-drop-hover-chrome.log), so Chrome alone cannot verify this fix.
+A diagnostic hidden-ghost run still fails, ruling out visible ghost interception
+(/tmp/clutter-drop-hover-native-no-ghost.log). Native flags are restored normally.
+Safari WebDriver is unavailable because remote automation is disabled; no Safari
+setting was changed. Existing macOS event-posting access permits the isolated
+WKWebView check without enabling permissions. Temporary probes are Git-ignored.
+
+Further isolation: suppressing source inert, hiding the ghost, disabling selection
+lock or allowing the click default did not restore hover; removing a sibling
+without dragging did not break hover. A diagnostic native pointer capture run
+restored hover, then the actual source change passed the same WebKit case.
+Use the supported Element setPointerCapture/hasPointerCapture/releasePointerCapture
+APIs (Safari17 build target); React exposes the native pointer event/element.
+Reviewed public API/spec behavior:
+https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture
+https://www.w3.org/TR/pointerevents/#implicit-release-of-pointer-capture
+The browser supplies capture and boundary events; application integration only
+owns acquisition/cleanup. No alternate gesture or hover implementation.
+
+Verification so far: shared component suite7 passed including capture threshold,
+plain/nested clicks, suppressed release click, drop, Escape-before-pointerup,
+pointercancel, blur, unexpected lost capture and unmount cleanup. The first
+new fixture dispatched release click after awaiting a timer; corrected it to
+native synchronous click timing and reran all7 green. Existing emitted-app
+folder drag/peer-window/retained-retry case passes1. Typecheck and386-file boundary
+check pass. Native source-above-destination real move now reveals caret/actions
+with same-row movement and a trusted caret click expands the moved child.
+Logs: /tmp/clutter-hover-components.log; /tmp/clutter-hover-integration.log;
+/tmp/clutter-drop-hover-native-fixed-above.log. Main was read-only during that check; see subsequent authorized main port above.
+
+Final verification:
+- Native WKWebView + emitted app + real temporary Core profile: source both above
+  and below destination passes same-row centre/leading/trailing hover (caret and
+  actions opacity1, no inert/ghost leak). Trusted clicks immediately open the
+  destination More actions menu and expand its caret after drop. Logs:
+  /tmp/clutter-drop-hover-native-fixed-above.log;
+  /tmp/clutter-drop-hover-native-fixed-below-controls.log;
+  /tmp/clutter-drop-hover-native-final-controls.log.
+- Chrome trusted gestures pass existing ghost/source opacity, suppression,
+  cancellation, reorder, inside move, move-out, More reveal and edge scroll,
+  plus post-drop leading/trailing hover. /tmp/clutter-hover-chrome-fixed.log.
+-7 component tests and1 built-app integration case pass; typecheck and386-file
+  boundaries pass. Whitespace checks include the untracked shared pointer hook.
+- The live development owner serves200 for app.js; bytes match the watched
+  bundle containing capture acquisition/release/lost-capture handling, and the
+  current UI process is alive. The existing guarded watcher delivered the change.
+  No live user database test writes or profile rebuild were needed.
+- Main was clean/read-only at that checkpoint, before the port above. Existing drag/Core/CLI/MCP implementation is
+  preserved; this fix changes only shared pointer presentation lifecycle, its
+  focused tests and docs/ledger. No new command, state owner, package or native
+  dependency; pointer/focus styling stays in existing CSS. No main tests ran.
+
+Previous332-test full run predates this hover fix; it was not repeated. Current
+claims are the scoped native/browser and8 automated checks above. User acceptance
+of the running app remains outstanding. No commit/push is requested or performed.
+Next: user can test the delivered drop/leading/trailing interaction; continue
+approved folder work after feedback.
+
+Approved integration: extend existing folder.move with optional position
+(anchorFolderId, before/after, expectedViewRevision). Same-parent placement only
+changes the view; cross-parent placement changes hierarchy+destination Manual
+order in the same existing SQLite transaction/receipt. Main's UI uses separate
+writes; adapt mechanism to our existing revision/retry/close guarantees. Core
+resource-sort owns the pure order transform; runtime materializes current siblings
+and commits through the existing profile port. No new database/schema owner.
+Plain Move remains compatible. Successful moves prune old sibling position.
+UI and CLI/MCP all submit this catalogue operation, not independent placement.
+
+| Impact | Owner / extension | Verification |
+| --- | --- | --- |
+| Drag mechanics/visuals | main usePointerDrag, DragGhost/feedback/CSS, shared scroll helpers | threshold, controls, source opacity, cancellation, click suppression |
+| Folder target UI | existing NotesSidebarList + adapted main single-folder target/tracking | inside/edges/subtree/outdent, More500ms, edge scroll, no multi-selection |
+| Atomic placement | folder.move optional position, Core pure ordering, existing SQLite transaction | any sort→Manual, move+order rollback, stale revisions/anchors, exact replay |
+| Peers/lifecycle | existing WindowWorkspace resourceWrites and close guard | retained retry, no lost drop, other-window refresh, CLI/named MCP |
+| Packaging | App.css/shared UI + matching native runtime rebuild | boundary/type/full checks, real browser gestures, same profile retained |
+
+### Implementation and verification checkpoint
+
+- Extended folder.move's existing catalogue/port/receipt with optional position;
+  CLI --before/--after plus --view-revision and named MCP expose it. No schema
+  version/table change. Core placeResource computes the currently displayed
+  sibling sequence; shared folderMoveError supplies UI eligibility and storage
+  validation. Runtime rechecks the anchor/view/folder revisions and atomically
+  updates hierarchy, destination Manual/order and old-parent order cleanup.
+- Same-parent placement preserves folder revision/edited date. Cross-Space
+  positioning transfers subtree metadata/views through the existing move. Exact
+  receipts are checked before current-state validation; replay survives scope
+  changes/restart. Plain Move inputs retain their historical receipt fingerprint.
+- Ported main pointer/selection-lock, frame/auto-scroll helpers, DragGhost/
+  dragVisuals, DropFeedback and their CSS. Existing scrollViewportBounds was
+  extended with main's clipping helpers rather than copied into a second owner.
+  Adapted only the single-folder target/tracking path onto NotesSidebarList.
+  Target updates rerender the feedback host, not the folder tree every frame.
+  Temporary More reveal stays outside persisted window state. No multi-select
+  engine/marquee/grouped payload is wired. Retired unused entry--drag-source
+  opacity0 styling so shared data-drag-source owns original-row presentation.
+- WindowWorkspace extends its existing Move/resourceWrites path for drops,
+  retaining an uncertain admitted request and exact Retry/close replay. Failure
+  feedback uses the existing Toast actions API/arrow-down-right glyph; no new
+  success toast or loader. Controls and caret behavior retain the imported APIs.
+- Initial packaging check exposed its unanchored host/ regex matching drag-ghost/.
+  Fixed the actual directory-segment boundary and added positive/negative browser
+  graph assertions. Backend host paths still fail closed; no check is disabled.
+- Focused storage/CLI/MCP cases pass: rollback after a genuine SQLite trigger
+  failure, stale views/anchors, read-only refusal, same-parent dates/revisions,
+  cross-parent/cross-Space placement and exact replay. Rollback fixture follows
+  existing close/inject/reopen pattern because the live profile holds its lock.
+  Logs: /tmp/clutter-drag-storage.log; /tmp/clutter-drag-focused-final.log
+  (earlier failure retained); /tmp/clutter-drag-integration.log (early fixture failures).
+- Emitted-app integration passes: root order, other-window refresh, inside move
+  preserving destination sort, nested move-out with subtree IDs, invalid child
+  list target, temporary More reveal/cancel and exact unknown-outcome Retry.
+  Log: /tmp/clutter-drag-ui-final.log (1 pass). A fixture initially mistook the
+  valid enclosing-folder outdent boundary for an invalid descendant drop;
+  corrected its target and kept explicit subtree-boundary assertions. Temporary
+  diagnostic logging was removed. Early failed DOM-node assertions were costly
+  to format; final assertions use booleans/scalars, not recursive DOM dumps.
+- Shared component/geometry cases pass6 tests, including expanded-subtree after
+  boundaries, horizontal depth and capped boundary rules
+  (/tmp/clutter-drag-components-final.log). No main regression tests ran.
+- Chrome headless drove trusted pointer/keyboard events against the actual packed
+  application and real temporary Core/profile, not a replacement drag renderer.
+  Verified70% ghost,30% source, inert source, hidden clone actions,2px line,
+  cancel-without-write, Name→Manual, inside/cross-parent placement, temporary
+  More reveal, edge scrolling and scroll cancellation, with zero browser errors.
+  Logs: /tmp/clutter-drag-browser-final.log and /tmp/clutter-drag-browser-scroll.log.
+  Temporary profiles/processes for these successful browser checks were removed.
+- Final unfiltered `npm test` passes **332 tests**, zero failures/cancellations/
+  skips, on pinned Node24.22.1/macOS in192.2 seconds
+  (/tmp/clutter-drag-full.log). Typecheck and boundaries386 pass. Existing
+  editor, Space, date/sort persistence and installed CLI/MCP cases remain green.
+- Final tracked and new-file whitespace checks pass. Removed one copied CSS
+  trailing blank line; current emitted CSS hash is identical before/after that
+  cleanup. No semantic runtime change followed the full-suite run. Two owned
+  interrupted test owners were stopped through their test-session admin endpoint;
+  no user development owner was force-terminated.
+- Ordinary macOS quit/save guard completed; old native PID exited. Matching
+  native build/launch succeeded (/tmp/clutter-drag-native.log), same profile path
+  and all3 Space IDs/dates,5 folder IDs/dates and1 page ID retained. Runtime
+  source hashes include the new policy module and match; served JS/CSS hashes
+  match current build. Private identity snapshot removed. No reset/forced quit
+  or live-data test drag. Native WebKit gesture/paint acceptance is not inferred
+  from Chrome/jsdom/build evidence. Main remains clean/read-only at49ce08ead.
+- Source/completion review: same Core move port and SQLite writer, shared pure
+  order/eligibility rules, existing pending resource/close owner; no UI SQL,
+  second selection/history owner, copied Markdown services, platform-specific
+  UI or DnD-only content command. Current implementation stays on the Structured
+  branch; no main update, commit or push is requested for this task.
+
+Completed requested single-folder drag/drop implementation. Next action: report
+that the matching development app is running and ready for user interaction.
+Animations and multi-select remain deferred. No commit/push or main update was
+requested for this implementation; all changes remain in the authorized branch.
+
+## Main single-item drag investigation — findings
+
+- Source path: app/layouts/sidebar/Sidebar.tsx passes shared view preferences and
+  callbacks into features/notes/sidebar/FolderTree.tsx. Its drag host uses shared
+  usePointerDrag, DragGhost/dragVisuals, useDropTargetTracking/dropTargetStore,
+  dropTarget/DropFeedback and executeDrop. Single-item payloads have no items
+  array; sidebarDragGroup returns that same payload when there is no selection.
+- Start: primary-button row press, drag threshold4px (Euclidean distance). Folder
+  caret is an allowed grab surface; ordinary nested controls and editing rows
+  cannot start it. Plain click/keyboard activation remain unchanged. Real drags
+  suppress the release click. Escape, pointer cancel, window blur and unmount
+  clear visuals/listeners; cancellation does not commit a drop.
+- Visual owner: shared snapshot ghost keeps the source's layout position; overlay
+  and feedback do not intercept pointers. DragGhost.css uses70% snapshot opacity,
+  tertiary fill, large shadow and radius-lg (10px). Shared data-drag-source CSS
+  dims the original using opacity-low (30%) and disables pointer interaction;
+  dragVisuals also adds inert. Clone actions/borders/focus rings are stripped.
+  Source rows still carry the older entry--drag-source opacity0 rule. The existing
+  built artifact (18 December, not a fresh qualification of current HEAD) puts
+  data-drag-source after that equal-specificity class, so its30% rule wins there.
+  Reuse the actual shared visual owner/CSS; verify the current bundle/native
+  cascade during implementation rather than importing competing old styling.
+- Feedback CSS: a2px accent insertion line, or a1.5px accent outline/tinted
+  rounded target row for inside. Layers are fixed, pointer-events none, feedback
+  just below the ghost. Body cursor becomes grabbing; the shared selection lock
+  applies only during an actual drag and restores prior styles afterward.
+  Within the sidebar's column the single ghost stays horizontally aligned and
+  tracks pointer Y; outside it follows both axes with its original grip. There
+  is no ghost movement/drop animation, and sibling order is not preview-shuffled.
+  End/cancel removes the overlay/indicator and restores source interaction.
+- Targets: folder top/bottom25% means insertion; center50% means inside only when
+  the move is eligible. Without an inside target the row halves mean before/after.
+  Inside the current parent is a no-op. Self/descendant and invalid destinations
+  are filtered, and move eligibility is rechecked on release. No-op adjacent
+  positions and the boundary after a capped list's last visible item are omitted.
+- An expanded folder's after-position follows its entire visible subtree, not
+  its header. At shared subtree endings, horizontal pointer position chooses
+  the nesting depth. Blank space below the tree resolves to the end of the top
+  level, using the same insertion rules. Release uses the last shown target.
+- **Correction to prior unaccepted proposal:** single-item positional drops work
+  under any sort, not Manual only. Source: dropTarget.canJoin explicitly bypasses
+  the Manual restriction for single payloads; sidebarOrderActions.placeSiblingInLevel
+  starts from currently displayed order and stores Manual+order together.
+  ADR055 explicitly amends the old Manual-only rule. FolderTree.reorder tests
+  cover Name/date-to-Manual, destination-only switching and plain inside moves.
+  Some older test comments still say Manual only; actual code, newer assertions
+  and the accepted amendment agree on any-sort positional drops.
+- Plain inside-folder movement leaves destination sort unchanged. Same-parent
+  reordering only writes presentation order. Cross-parent positional drop runs
+  existing Move first and places only after success; failed move writes no order.
+  Successful moves forget old-parent saved positions. Main keeps that view state
+  in its CollectionViewConfigStore, independent of Markdown content/Gate writes.
+- Auto-scroll uses shared dragAutoScroll/dragFrameLoop and existing scroll owner.
+  Hovering collapsed N-more for500ms temporarily reveals hidden rows for the
+  current drag; clear on completion/cancel and preserve prior user expansion.
+  No collapsed-folder hover-open path was found in FolderTree/tracking; folder
+  opening is still the caret behavior. Do not add hover-opening as assumed parity.
+- Scope exclusions: do not wire ItemSelection/marquee, checkbox/modifier multi-
+  selection, grouped payloads/execution or count badges. Main also supports notes,
+  assets, reserved destinations and Collection Views; these depend on capabilities
+  deferred in Structured and must not be enabled as inactive targets.
+
+## Prior investigation recommendation — now implemented above
+
+Reuse actual shared pointer/selection-lock mechanics and CSS, DragGhost/
+dragVisuals and DropFeedback/CSS; adapt main's target calculation, tracking,
+temporary cap reveal and scroll helpers onto existing Structured folder rows.
+Keep the current Entry, caret, disclosure, single selection and feature placement.
+Existing scrollViewportBounds already has its Structured owner; reuse it rather
+than import a second scroll-policy implementation. Do not copy the1000-line
+FolderTree's Markdown services, main CollectionViewConfigStore or selection engine.
+
+Existing Core collection.view.update can atomically store Manual+manualOrder
+with revision/receipt guards. folder.move already validates/reparents subtrees.
+Current contracts do not offer a single move-with-position operation: exact
+cross-parent placement spans two guarded writes. Before wiring that path, define
+safe common Core coordination/atomicity and retry semantics, preserving the
+window mutation/close owner and identical CLI/MCP access. This is a real wiring
+gap, not a reason to create a UI-owned storage writer or claim two calls are atomic.
+The approved extension is implemented and verified at the checkpoint above.
+
+Evidence reviewed (not run): ADR055; FolderTree.drag/reorder.test.tsx;
+executeDrop.test.ts; usePointerDrag tests; shared drag visual, auto-scroll and target
+sources. No regression/native/browser tests run against main in this investigation.
+No native drag acceptance or test pass is inferred from this source review.
+
+Next action: report main's single-item UX and reuse/integration findings. User
+asked to investigate and report; do not start implementation. Main was read-only during that check; see subsequent authorized main port above.
 
 ## Sidebar focus correction — approved scope and checks
 
@@ -141,7 +724,7 @@ drag ordering remain future work; no new implementation is started here.
   modifier-only presses. Keep normal Tab/arrow navigation and nested-action access.
 - Review: presentation owners are shared Entry CSS and shared input modality;
   Core, SQLite, CLI/MCP, page history and persistent selection are not involved.
-  Main remains read-only. Only this ledger changes during this investigation.
+  Main was read-only during that check; see subsequent authorized main port above. Only this ledger changes during this investigation.
 - Investigation complete; implementation and verification are tracked above.
   Inbox view and note-folder placement remain deferred.
 
@@ -288,7 +871,7 @@ drag ordering remain future work; no new implementation is started here.
   Undo/completion and short messages/styles. Current runtime-input hashes match
   source; the native process started after the latest watched JS. Normal guarded
   watcher reload delivered the UI; no forced restart, profile reset or new
-  backend build. Main remains clean/read-only. Tests used temporary profiles;
+  backend build. Main was clean/read-only at that checkpoint, before the port above. Tests used temporary profiles;
   no live folder Undo or clipboard action was performed against user data.
 - Permanent UX/usage docs updated. Native toast spacing, gesture/focus and paint
   are not inferred from DOM/build evidence. Next action: user reviews the running
@@ -884,7 +1467,7 @@ This handover follow-up changes only the ledger.
 
 - User requests comparison of every main-derived component, starting with Entry,
   preserving purposeful Structured behavior. Baseline includes uncommitted folder
-  create/list work above. Main remains read-only. Review component implementations,
+  create/list work above. Main was read-only during that check; see subsequent authorized main port above. Review component implementations,
   dependencies, CSS registration and actual consumers, not raw text equality alone.
 - Inventory maps Structured UI to main by component name and known renamed owners.
   Normalize TypeScript/JSX and import paths for comparison, inspect remaining
@@ -962,7 +1545,7 @@ source and DOM passes.
   Icon selection reuses the current page/Space IconPicker with same menu anchor.
 - Verify rename collision and stale update rejection, stable IDs and dates,
   image read scope, replacement/removal, reopening and actual CLI/MCP parity,
-  plus UI focus/dialog lifecycle and two-window convergence. Main remains read-only.
+  plus UI focus/dialog lifecycle and two-window convergence. Main was read-only during that check; see subsequent authorized main port above.
 - Implemented catalogue/client validation for `folder.rename` and `folder.update`.
   Schema 12 adds transactional operation receipts with schema 11 and earlier
   upgrade coverage. Writes guard the expected revision, preserve identity,

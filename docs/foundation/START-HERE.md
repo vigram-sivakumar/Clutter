@@ -38,10 +38,19 @@ The top Create button opens the shared catalog’s Create menu. New note is
 connected in the profile workspace.
 Notes folders support creation, combined metadata editing, icon picking and
 movement within or between Spaces through the same Core as CLI and MCP.
+Folder Favorites persist on their folder records and refresh across windows.
+Add/remove them through the same folder menu in the tree or flat Favorites
+shortcut. Shortcuts keep the folder icon and actions; nested folders can be
+favorited without expanding their parents. Notes favorites remain sample-only.
+The flag follows the folder ID across moves and is removed with its Space.
+CLI favorite/unfavorite and MCP folder.update use the same guarded Core patch.
 Each level has persistent Name/Created/Last edited/Last opened/Manual ordering;
 item dates and opened activity are accessible through shared resource commands.
 Disclosure, Show more and sidebar layout restore per window/Space; sort/manual
-settings refresh across windows. Drag-to-reorder remains the next UI slice. Move
+settings refresh across windows. Single-folder dragging reorders/reparents through folder.move with optional
+position; positional drops under any sort make the destination Manual. Shared
+main visuals, temporary More reveal, scrolling and cancellation are retained.
+Multi-select and animation improvements remain deferred. Move
 uses the imported tree/search picker and New folder overlay. Its move toast has
 an arrow-down-right leading icon and trailing Undo, using the same guarded Core
 move to restore the original Space/parent. Current folders

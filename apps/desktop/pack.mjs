@@ -43,7 +43,7 @@ export function browserOptions(entry, output) {
 }
 export function checkBrowserGraph(inputs) {
   if (inputs.some((p) =>
-    /docs\/foundation|sqlite|node:|host\/|editor\/(?:src\/)?(backend|engine|page-codec|page-model|qualified-replica)\.mjs/.test(p)
+    /docs\/foundation|sqlite|node:|(?:^|\/)host\/|editor\/(?:src\/)?(backend|engine|page-codec|page-model|qualified-replica)\.mjs/.test(p)
   )) throw Error('INVALID_BROWSER_GRAPH');
 }
 export async function pack(resources, nodePath) {

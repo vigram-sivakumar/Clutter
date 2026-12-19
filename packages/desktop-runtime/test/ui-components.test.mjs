@@ -355,3 +355,120 @@ test('ported PickerList reuses tree disclosure and Search retains the shared cle
   assert.deepEqual(Array.from(ui.dom.window.calls.selected), ['design']);
   assert.deepEqual(ui.errors, []);
 });
+
+test('single-folder drop geometry preserves main expanded-subtree boundaries and nesting depth', async () => {
+  const output = await build({ stdin: { resolveDir: resolve('packages/ui/src'), loader: 'js', contents: `
+    import { collectFolderDragRows, resolveFolderDropTarget } from './features/sidebar/notes/folderDropTarget.mjs';
+    window.rows = collectFolderDragRows; window.target = resolveFolderDropTarget;
+  ` }, bundle: true, write: false, format: 'iife', platform: 'browser' });
+  const dom = new JSDOM('<div id="rows"></div>', { runScripts: 'outside-only' });
+  try {
+    const { window } = dom, root = window.document.querySelector('#rows');
+    window.eval(output.outputFiles[0].text);
+    for (const [id, parentId, level] of [['a', '', 0], ['child', 'a', 1], ['deep', 'child', 2], ['b', '', 0], ['c', '', 0]]) {
+      const row = window.document.createElement('div'); row.className = 'entry';
+      row.dataset.dragId = id; row.dataset.dragParent = parentId;
+      row.style.setProperty('--tree-level', String(level)); row.style.paddingLeft = (8 + level * 24) + 'px';
+      const top = 100 + root.children.length * 32;
+      row.getBoundingClientRect = () => ({ left: 0, right: 280, width: 280, height: 32, top, bottom: top + 32 });
+      root.append(row);
+    }
+    const target = (x, y, source = { id: 'c', parentId: null }, canMove = () => true) => window.target({
+      pointer: { x, y }, source, rows: window.rows(root), canMove });
+    assert.equal(target(80, 101).edge, 'before');
+    assert.equal(target(80, 116).kind, 'inside');
+    assert.equal(target(80, 131), null, 'an expanded header has no after position');
+    const deep = target(80, 195);
+    assert.equal(deep.parentId, 'child'); assert.equal(deep.rowId, 'deep');
+    const outer = target(12, 195);
+    assert.equal(outer.parentId, null); assert.equal(outer.rowId, 'a'); assert.equal(outer.line.y, 196);
+    assert.equal(target(80, 165, { id: 'a', parentId: null }, parent => parent !== 'a' && parent !== 'child'), null);
+    const a = root.children[0]; a.dataset.dragTailHidden = 'true';
+    assert.equal(target(12, 195).parentId, 'a', 'a capped outer boundary is skipped while the valid inner boundary remains');
+    a.dataset.dragTailHidden = 'false';
+    assert.equal(target(80, 227, { id: 'c', parentId: null }), null, 'adjacent no-op insertion is omitted');
+  } finally { dom.window.close(); }
+});
+
+test('shared pointer drag captures on the document only during a drag and releases on every exit', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { usePointerDrag } from './interaction/usePointerDrag';
+      const root = createRoot(document.querySelector('#root'));
+      window.calls = { released: 0, cancelled: 0, clicked: 0 };
+      window.unmount = () => root.unmount();
+      function Harness() {
+        const drag = usePointerDrag({ onRelease() { window.calls.released++; }, onCancel() { window.calls.cancelled++; } });
+        return <div id="source" data-active={Boolean(drag.drag)}
+          onPointerDown={event => drag.press(event, 'folder')}
+          onClick={() => window.calls.clicked++}>Folder<button>Action</button></div>;
+      }
+      root.render(<Harness />);
+    ` },
+    bundle: true, write: false, format: 'iife', platform: 'browser',
+  });
+  const errors = [], console = new VirtualConsole();
+  console.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console });
+  try {
+    const { window } = dom, doc = window.document, captures = new Map();
+    window.HTMLElement.prototype.setPointerCapture = function(id) { captures.set(id, this); };
+    window.HTMLElement.prototype.hasPointerCapture = function(id) { return captures.get(id) === this; };
+    window.HTMLElement.prototype.releasePointerCapture = function(id) { if (captures.get(id) === this) captures.delete(id); };
+    const wait = async check => {
+      for (let n = 0; n < 100 && !check(); n++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(Boolean(check()), true, errors.join('\n'));
+    };
+    window.eval(output.outputFiles[0].text);
+    await wait(() => doc.querySelector('#source'));
+    const source = doc.querySelector('#source');
+    const point = (target, type, x = 10, pointerId = 7) => target.dispatchEvent(new window.PointerEvent(type, {
+      bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId, clientX: x, clientY: 10,
+    }));
+    const begin = async () => {
+      point(source, 'pointerdown');
+      assert.equal(captures.size, 0, 'a click has no capture');
+      point(doc, 'pointermove', 12);
+      assert.equal(captures.size, 0, 'sub-threshold movement remains a click');
+      point(doc, 'pointermove', 20);
+      await wait(() => source.dataset.active === 'true');
+      assert.equal(captures.get(7) === doc.documentElement, true);
+      assert.equal(source.hasPointerCapture(7), false, 'visual source does not own captured-pointer hover');
+    };
+    const ended = async () => {
+      await wait(() => source.dataset.active === 'false');
+      assert.equal(captures.size, 0);
+      assert.equal(doc.documentElement.hasAttribute('data-pointer-drag'), false);
+      assert.equal(doc.body.style.cursor, '');
+    };
+    point(source.querySelector('button'), 'pointerdown');
+    point(doc, 'pointermove', 30); point(doc, 'pointerup', 30);
+    assert.equal(captures.size, 0, 'nested actions keep their pointer');
+    source.click(); assert.equal(window.calls.clicked, 1);
+    await begin(); point(doc, 'pointerup', 20);
+    source.click(); // Native release click is synchronous, before the suppression timer expires.
+    await ended();
+    assert.equal(window.calls.clicked, 1, 'release click remains suppressed');
+    assert.equal(window.calls.released, 1);
+    await begin();
+    doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await ended();
+    assert.equal(window.calls.cancelled, 1, 'Escape releases capture before pointerup');
+    point(doc, 'pointerup', 20);
+    await begin(); point(doc, 'pointercancel', 20); await ended();
+    await begin(); window.dispatchEvent(new window.Event('blur')); await ended();
+    await begin();
+    captures.delete(7);
+    point(doc.documentElement, 'lostpointercapture', 20);
+    await ended();
+    assert.equal(window.calls.cancelled, 4, 'pointer cancel, blur and unexpected lost capture cancel once');
+    assert.equal(window.calls.released, 1, 'cancellation never drops');
+    await begin(); window.unmount();
+    assert.equal(captures.size, 0);
+    assert.equal(doc.documentElement.hasAttribute('data-pointer-drag'), false);
+    assert.equal(window.calls.cancelled, 5);
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});

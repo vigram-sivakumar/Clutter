@@ -123,12 +123,6 @@ const resourceDefinitions = [
     group: 'view',
     requiresHandler: true,
   },
-  {
-    id: 'reveal-in-finder',
-    label: 'Reveal in Finder',
-    icon: 'folder',
-    group: 'location',
-  },
   { id: 'copy-path', label: 'Copy path', icon: 'link', group: 'location' },
   { id: 'copy-cover-image', label: 'Copy image', icon: 'copy', group: 'location', requiresHandler: true },
   { id: 'copy-cover-url', label: 'Copy URL', icon: 'link', group: 'location', requiresHandler: true },

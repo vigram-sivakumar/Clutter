@@ -45,6 +45,12 @@ function avatar(options) {
   return undefined;
 }
 const messages = {
+  FOLDER_INACTIVE: 'Restore this folder and its ancestors before editing or moving it.',
+  FOLDER_PARENT_INACTIVE: 'Restore the archived or trashed parent first.',
+  FOLDER_NOT_INACTIVE: 'This folder is already active.',
+  FOLDER_NOT_TRASHED: 'Move this folder to Trash before permanently deleting it.',
+  FOLDER_NAME_MISMATCH: 'The confirmation must exactly match the current folder name.',
+  FOLDER_DELETED: 'That folder was permanently deleted; its old operations cannot recreate it.',
   FOLDER_NOT_FOUND: 'That folder no longer exists in this Space.',
   CONFLICT: 'The folder has changed. List folders and use its current revision.',
   FOLDER_NAME_EXISTS: 'A folder with that name already exists in this location.',
@@ -83,15 +89,15 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     } else if (value.sort) {
       write([value.parentFolderId ?? 'Root', value.sort.key, value.sort.descending, value.revision].map(clean).join('\t'));
     } else if (value.folders) {
-      write(value.folders.length ? 'FOLDER ID\tREVISION\tPARENT ID\tNAME' : 'No folders here yet.');
-      for (const folder of value.folders) write([folder.folderId, folder.revision, folder.parentFolderId ?? 'Root', folder.name].map(clean).join('\t'));
+      write(value.folders.length ? 'FOLDER ID\tREVISION\tPARENT ID\tNAME\tFAVORITE\tSTATUS\tARCHIVED AT\tTRASHED AT' : 'No folders here yet.');
+      for (const folder of value.folders) write([folder.folderId, folder.revision, folder.parentFolderId ?? 'Root', folder.name, folder.favorite ? 'Yes' : 'No', folder.status ?? 'active', folder.archivedAt ?? '-', folder.trashedAt ?? '-'].map(clean).join('\t'));
     } else if (value.folderId && value.name) {
-      write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name].map(clean).join('\t'));
+      write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name, value.favorite ? 'Yes' : 'No', value.status ?? 'active', value.archivedAt ?? '-', value.trashedAt ?? '-'].map(clean).join('\t'));
     } else if (value.pages) {
       write(value.pages.length ? 'PAGE ID\tKIND\tTITLE' : 'No pages in this Space.');
       for (const page of value.pages) write([page.pageId, page.kind, page.title || 'Untitled'].map(clean).join('\t'));
       if (value.next) write('Next page token ' + clean(value.next));
-    } else if (value.deleted) write('Space deleted.');
+    } else if (value.deleted) write(value.folderId ? 'Folder permanently deleted.' : 'Space deleted.');
     else if (value.displayName) write([value.displayName, value.spaceId, value.createdAt ?? 'Unknown'].map(clean).join('\t'));
     else write(JSON.stringify(value, null, 2));
   };
@@ -185,10 +191,10 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   const folderOptions = command => command.option('--space <id>', 'Space ID or unique name')
     .option('--area <area>', 'notes, assets, or templates', 'notes');
   action(folderOptions(folders.command('list')).option('--parent <id>', 'List immediate children of a folder ID')
-    .option('--root', 'List only root folders'), async (_, options) => {
+    .option('--root', 'List only root folders').option('--status <status>', 'active, archived, trashed or all', 'active'), async (_, options) => {
     if (options.root && options.parent) throw failure('INVALID_ARGUMENT', 'Choose --root or --parent.');
     const space = await target(options.space, options);
-    result(await execute({ apiVersion: 1, method: 'folder.list', spaceId: space.spaceId, area: options.area,
+    result(await execute({ apiVersion: 1, method: 'folder.list', spaceId: space.spaceId, area: options.area, status: options.status,
       ...(options.root ? { parentFolderId: null } : options.parent ? { parentFolderId: options.parent } : {}) }));
   });
   action(avatarFlags(folderOptions(folders.command('create [name]')))
@@ -203,16 +209,44 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const folderRevision = command => command.option('--space <id>', 'Space ID or unique name')
     .requiredOption('--revision <number>', 'Expected folder revision from folders list; keep it on retry', Number);
+  for (const actionName of ['archive', 'trash', 'restore']) {
+    action(folderRevision(folders.command(actionName + ' <folder>'))
+      .description(actionName === 'restore' ? 'Restore own Trash state first, otherwise own archive state' : 'Apply ' + actionName + ' to this folder and its subtree'), async ([folderId], options) => {
+      const space = await target(options.space, options);
+      result(await execute({ ...base('folder.' + actionName, options, space.spaceId), folderId, expectedRevision: options.revision }));
+    }, true);
+  }
+  action(folderRevision(folders.command('delete <folder>'))
+    .description('Permanently delete a trashed folder subtree and its unshared files')
+    .option('--confirm-name <name>', 'Exact current folder name, required noninteractively'), async ([folderId], options) => {
+    const space = await target(options.space, options);
+    const confirmationName = options.confirmName ?? await prompt('Permanently delete this trashed folder and its contents. Type the folder name to confirm.', options);
+    result(await execute({ ...base('folder.delete', options, space.spaceId), folderId, expectedRevision: options.revision, confirmationName }));
+  }, true);
+  for (const [name, favorite] of [['favorite', true], ['unfavorite', false]]) {
+    action(folderRevision(folders.command(name + ' <folder>'))
+      .description(favorite ? 'Add a folder to Favorites' : 'Remove a folder from Favorites'), async ([folderId], options) => {
+      const space = await target(options.space, options);
+      result(await execute({ ...base('folder.update', options, space.spaceId), folderId,
+        expectedRevision: options.revision, patch: { favorite } }));
+    }, true);
+  }
   action(folderRevision(folders.command('move <folder>'))
     .description('Move a folder and its subfolders, preserving IDs and area')
     .option('--to-space <id>', 'Destination Space ID or unique name; defaults to the source Space')
-    .option('--parent <id>', 'Destination folder ID').option('--root', 'Move outside folders'), async ([folderId], options) => {
+    .option('--parent <id>', 'Destination folder ID').option('--root', 'Move outside folders')
+    .option('--before <id>', 'Place before this destination sibling').option('--after <id>', 'Place after this destination sibling')
+    .option('--view-revision <number>', 'Expected destination sort revision; zero before first setting', Number), async ([folderId], options) => {
     if (Boolean(options.root) === Boolean(options.parent))
       throw failure('INVALID_ARGUMENT', 'Choose exactly one destination: --parent <folder-id> or --root.');
+    if ((options.before && options.after) || ((options.before || options.after) ? options.viewRevision === undefined : options.viewRevision !== undefined))
+      throw failure('INVALID_ARGUMENT', 'Use one of --before/--after with --view-revision.');
     const source = await target(options.space, options);
     const destination = options.toSpace ? await target(options.toSpace, options) : source;
     result(await execute({ ...base('folder.move', options, source.spaceId), folderId,
-      expectedRevision: options.revision, destinationSpaceId: destination.spaceId, parentFolderId: options.parent ?? null }));
+      expectedRevision: options.revision, destinationSpaceId: destination.spaceId, parentFolderId: options.parent ?? null,
+      ...((options.before || options.after) ? { position: { anchorFolderId: options.before ?? options.after,
+        edge: options.before ? 'before' : 'after', expectedViewRevision: options.viewRevision } } : {}) }));
   }, true);
   action(folderRevision(folders.command('rename <folder> <name>')), async ([folderId, name], options) => {
     const space = await target(options.space, options);

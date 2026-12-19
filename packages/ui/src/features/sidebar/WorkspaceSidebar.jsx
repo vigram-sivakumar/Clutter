@@ -7,7 +7,7 @@ import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 import { DailyNotesView } from './daily-notes/DailyNotesView';
 import { editFolderLabels } from './notes/NewFolderContent.jsx';
 import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
-import { folderNameKey } from '@clutter/core';
+import { folderNameKey, sortResources } from '@clutter/core';
 import { useToast } from '../../components/toast/ToastProvider';
 import { NewFolderDialog } from './notes/NewFolderDialog.jsx';
 import { FolderMoveDialog } from './notes/FolderMoveDialog.jsx';
@@ -52,7 +52,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], canCreateFolder, onCreateFolder, onUpdateFolder, onMoveFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -83,19 +83,29 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
     folderTrigger.current = trigger;
     setFolderDialog({ parentFolderId: folder.parentFolderId, folder });
   }
-  const liveFolders = useMemo(() => {
+  const { tree: liveFolders, favorites: liveFavorites } = useMemo(() => {
     const metadata = new Map(resourceMetadata.map(item => [item.resourceType + ':' + item.resourceId, item]));
     const rows = new Map(folders.map(folder => [folder.folderId, {
       ...metadata.get('folder:' + folder.folderId),
-      id: folder.folderId, title: folder.name, icon: folder.icon, revision: folder.revision, children: [],
+      id: folder.folderId, title: folder.name, icon: folder.icon, revision: folder.revision,
+      favorite: folder.favorite === true, resourceType: 'folder', resourceId: folder.folderId, children: [],
     }]));
     const root = [];
     for (const folder of folders) {
       const siblings = folder.parentFolderId ? rows.get(folder.parentFolderId)?.children : root;
       siblings?.push(rows.get(folder.folderId));
     }
-    return root;
+    return { tree: root, favorites: sortResources([...rows.values()].filter(row => row.favorite), { key: 'name', descending: false }) };
   }, [folders, resourceMetadata]);
+  function favoriteFolder(...input) {
+    const retry = async () => {
+      try { await onFavoriteFolder(...input); }
+      catch (error) { toast.show({ title: error.message, durationMs: 8000,
+        leading: <AppIcon icon="favouriteOutline" />,
+        actions: error.uncertain ? (dismiss, size) => <Button size={size} variant="ghost" onClick={() => { dismiss(); void retry(); }}>Retry</Button> : undefined }); }
+    };
+    void retry();
+  }
   const [switchError, setSwitchError] = useState();
   const [switching, setSwitching] = useState(false);
 
@@ -116,11 +126,12 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
     favorites: sampleFavorites,
     selected: null,
   });
-  const notesState = sidebarState ? { ...sidebarState, sorts: {}, favorites: [] } : sampleNotesState;
+  const notesState = sidebarState ? { ...sidebarState, sorts: {}, favorites: liveFavorites }
+    : live ? { ...sampleNotesState, favorites: liveFavorites } : sampleNotesState;
   const setNotesState = update => {
     if (!onSidebarStateChange) { setSampleNotesState(update); return; }
     onSidebarStateChange(previous => {
-      const next = typeof update === 'function' ? update({ ...previous, sorts: {}, favorites: [] }) : update;
+      const next = typeof update === 'function' ? update({ ...previous, sorts: {}, favorites: liveFavorites }) : update;
       return { ...previous, sections: next.sections, folders: next.folders, limits: next.limits, selected: next.selected };
     });
   };
@@ -241,7 +252,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
         >
           <NotesSidebarList
             folders={live ? liveFolders : sampleFolders}
-            state={live ? { ...notesState, favorites: [] } : notesState}
+            state={notesState}
             setState={setNotesState}
             buildNoteMenu={buildNoteMenu}
             onNewFolder={onCreateFolder && showFolderDialog}
@@ -250,7 +261,10 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
             readIcon={readFolderIcon}
             onEditFolder={onUpdateFolder && showEditDialog}
             onUpdateFolder={onUpdateFolder}
+            onFavoriteFolder={onFavoriteFolder && favoriteFolder}
             onMoveFolder={listFolders && onMoveFolder && showFolderMove}
+            dropFolders={folders}
+            onDropFolder={live ? onDropFolder : undefined}
             collectionViews={live ? collectionViews : undefined}
             onSort={onSort && (async (parent, key) => {
               try { await onSort(parent, key); }

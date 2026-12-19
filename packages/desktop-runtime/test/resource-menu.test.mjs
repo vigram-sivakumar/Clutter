@@ -18,7 +18,6 @@ test('resource menu derives note items, dividers and availability from one actio
       'duplicate',
       'move-to',
       'create-template',
-      'reveal-in-finder',
       'copy-path',
       'archive',
     ]
@@ -27,7 +26,7 @@ test('resource menu derives note items, dividers and availability from one actio
     menu.items
       .filter(({ separatorBefore }) => separatorBefore)
       .map(({ id }) => id),
-    ['toggle-favorite', 'reveal-in-finder', 'archive']
+    ['toggle-favorite', 'copy-path', 'archive']
   );
   assert.deepEqual(
     menu.items.filter(({ disabled }) => !disabled).map(({ label }) => label),
@@ -99,7 +98,6 @@ test('resource menu profiles share catalog order and offer only their own action
       [
         'change-icon',
         'create-template',
-        'reveal-in-finder',
         'copy-path',
         'archive',
       ],
@@ -112,7 +110,7 @@ test('resource menu profiles share catalog order and offer only their own action
     ['tag-line', ['open-in-note']],
     [
       'asset',
-      ['rename', 'move-to', 'reveal-in-finder', 'copy-path', 'archive'],
+      ['rename', 'move-to', 'copy-path', 'archive'],
     ],
   ];
   for (const [kind, expected] of cases) {

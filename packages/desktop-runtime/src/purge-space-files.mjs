@@ -2,21 +2,11 @@ import { privateJSON } from './host/session.mjs';
 import { lstatSync, readdirSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { hash } from './media-formats.mjs';
-import { directories, syncDirectory } from './media-files.mjs';
+import { purgeAssetFiles, syncDirectory } from './media-files.mjs';
 
 // Inputs come from committed deletion records. Paths stay inside the profile.
 export function purgeSpaceFiles(directory, spaceId, legacyJournal, assets, isShared) {
-  const { objects } = directories({ dir: directory });
-  for (const digest of assets) {
-    if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('INVALID_ASSET_HASH');
-    if (isShared(digest)) continue;
-    try {
-      unlinkSync(join(objects, digest));
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
-  }
-  syncDirectory(objects);
+  purgeAssetFiles(directory, assets, isShared);
   const journal = join(directory, legacyJournal ? 'pending' : 'pending-' + spaceId);
   try {
     const stat = lstatSync(journal);

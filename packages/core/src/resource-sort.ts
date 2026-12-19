@@ -1,3 +1,4 @@
+import { Fault } from './contracts.ts';
 import type { CollectionSort, ResourceRef } from './contracts.ts';
 
 export const defaultCollectionSort: CollectionSort = { key: 'manual', descending: false };
@@ -26,4 +27,18 @@ export function sortResources<T extends ResourceRef & {
     if (!left || !right) return left ? -1 : right ? 1 : byName(a, b);
     return (sort.descending ? -1 : 1) * left.localeCompare(right) || byName(a, b);
   });
+}
+
+/** Insert against the currently drawn sibling sequence, preserving all other positions. */
+export function placeResource<T extends ResourceRef & { title: string; createdAt?: string | null; lastEditedAt?: string | null; lastOpenedAt?: string | null }>(
+  siblings: readonly T[], resource: ResourceRef, anchor: ResourceRef, edge: 'before' | 'after',
+  sort: CollectionSort = defaultCollectionSort, manualOrder: readonly ResourceRef[] = []
+): ResourceRef[] {
+  const ordered = sortResources(siblings, sort, manualOrder)
+    .filter(item => resourceOrderId(item) !== resourceOrderId(resource));
+  const index = ordered.findIndex(item => resourceOrderId(item) === resourceOrderId(anchor));
+  if (index < 0 || resourceOrderId(resource) === resourceOrderId(anchor)) throw new Fault('INVALID_ORDER');
+  const result: ResourceRef[] = ordered.map(({ resourceType, resourceId }) => ({ resourceType, resourceId }));
+  result.splice(index + (edge === 'after' ? 1 : 0), 0, resource);
+  return result;
 }

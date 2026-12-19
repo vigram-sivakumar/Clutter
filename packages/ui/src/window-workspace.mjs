@@ -262,10 +262,25 @@ export class WindowWorkspace {
     this.preparing.add(task);
     return task;
   }
-  moveFolder(folderId, expectedRevision, destinationSpaceId, parentFolderId) {
+  moveFolder(folderId, expectedRevision, destinationSpaceId, parentFolderId, position) {
     if (this.frozen) throw Error('Wait until the window is ready.');
     return this.submitFolderChange({ apiVersion: 1, method: 'folder.move', spaceId: this.spaceId,
-      folderId, expectedRevision, destinationSpaceId, parentFolderId });
+      folderId, expectedRevision, destinationSpaceId, parentFolderId, ...(position ? { position } : {}) });
+  }
+  setFolderFavorite(folderId, expectedRevision, favorite) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const task = this.submitFolderChange({ apiVersion: 1, method: 'folder.update', spaceId: this.spaceId,
+      folderId, expectedRevision, patch: { favorite } });
+    // A menu action has no form to retain an unresolved write after dismissal.
+    const entry = this.resourceWrites.get('folder:' + folderId);
+    if (entry) entry.retryOnClose = true;
+    return task;
+  }
+  dropFolder(folderId, expectedRevision, parentFolderId, position) {
+    const task = this.moveFolder(folderId, expectedRevision, this.spaceId, parentFolderId, position);
+    const entry = this.resourceWrites.get('folder:' + folderId);
+    if (entry) entry.retryOnClose = true;
+    return task;
   }
   prepareFolderMoveUndo(moved, original) {
     const operationId = this.nextId();
@@ -308,6 +323,7 @@ export class WindowWorkspace {
           FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_NOT_FOUND: 'This folder is no longer available.',
           FOLDER_PARENT_NOT_FOUND: 'This destination is no longer available.',
+          INVALID_ORDER: 'This destination changed. Try again.',
           FOLDER_CYCLE: 'Choose a destination outside this folder and its subfolders.',
           SPACE_NOT_FOUND: 'This Space is no longer available.',
           INVALID_FOLDER_NAME: 'Enter a folder name without control characters.',

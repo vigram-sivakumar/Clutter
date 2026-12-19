@@ -7,3 +7,6 @@ export * from './client.ts';
 export * from './editor-session.ts';
 export * from './context-registry.ts';
 export { sha256 } from './root-envelope.ts';
+export * from './folder-placement.ts';
+
+export { resolveFolderStatuses } from './folder-lifecycle.ts';

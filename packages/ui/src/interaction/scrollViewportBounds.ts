@@ -71,3 +71,13 @@ export function scrollViewportBounds(
     bottom: bounds.bottom - inset.bottom * scale,
   };
 }
+
+export function clipScrollBounds(bounds: ScrollViewportBounds, width: number, height: number): ScrollViewportBounds | null {
+  const clipped = {left:Math.max(0,bounds.left),right:Math.min(width,bounds.right),
+    top:Math.max(0,bounds.top),bottom:Math.min(height,bounds.bottom)};
+  return clipped.right-clipped.left>2 && clipped.bottom-clipped.top>2 ? clipped : null;
+}
+export function visibleUsableScrollBounds(scroller: HTMLElement): ScrollViewportBounds | null {
+  const win = scroller.ownerDocument.defaultView;
+  return win ? clipScrollBounds(scrollViewportBounds(scroller),win.innerWidth,win.innerHeight) : null;
+}

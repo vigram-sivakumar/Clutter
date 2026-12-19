@@ -1,4 +1,4 @@
-import { parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
+import { parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
@@ -118,10 +118,22 @@ export class CoreClient {
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
+        if (c.method === 'folder.delete') {
+          const result = parseFolderDeletion(v);
+          if (result.spaceId !== c.spaceId || result.folderId !== c.folderId || result.operationId !== c.operationId) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.archive' || c.method === 'folder.trash' || c.method === 'folder.restore') {
+          const folder = parseFolderCreation(v);
+          if (folder.folderId !== c.folderId || folder.spaceId !== c.spaceId || folder.operationId !== c.operationId || folder.revision !== c.expectedRevision + 1 ||
+              (c.method === 'folder.archive' && !folder.archivedAt) || (c.method === 'folder.trash' && !folder.trashedAt)) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'folder.list') {
           const { folders } = parseFolderList(v);
           if (new Set(folders.map(folder => folder.folderId)).size !== folders.length ||
               folders.some(folder => folder.spaceId !== c.spaceId || folder.area !== c.area ||
+                ((c.status ?? 'active') !== 'all' && (folder.status ?? 'active') !== (c.status ?? 'active')) ||
                 (c.parentFolderId !== undefined && folder.parentFolderId !== c.parentFolderId)))
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
@@ -156,6 +168,8 @@ export class CoreClient {
             throw Error('INVALID_REPLY');
           if (c.method === 'folder.update' && c.patch.description !== undefined &&
               folder.description !== (c.patch.description?.trim() || undefined)) throw Error('INVALID_REPLY');
+          if (c.method === 'folder.update' && c.patch.favorite !== undefined &&
+              folder.favorite !== c.patch.favorite) throw Error('INVALID_REPLY');
           if (c.method === 'folder.update' && c.patch.icon !== undefined) {
             const icon = c.patch.icon;
             const expected = icon && 'payload' in icon
