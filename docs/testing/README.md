@@ -272,7 +272,8 @@ visibility. The shared input-mode tracker ignores modifier-only presses without
 blurring the row or consuming shortcuts. These remain shared UI responsibilities,
 with no feature-local focus state or persistence/editor changes.
 
-Source and dependency review performed by the implementing agent (self-review).
+Source checkpoint: `0ece3bd2e` (base `06007769a`). Source and dependency review
+performed by the implementing agent (self-review).
 Entry selector assertions were migrated and portable input-mode/Tab coverage
 was added. **Main regression tests, full verification and native gesture/paint
 checks were not run, following the user's explicit instruction to implement and
