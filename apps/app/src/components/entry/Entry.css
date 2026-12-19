@@ -145,7 +145,8 @@
 /* Ordinary Entry actions remain sequentially reachable when visually
    collapsed, including section headers outside a navigation group.
    Reverse Tab may enter an action before the primary row. Preserve the
-   zero-width resting slot and reveal it when focus enters the entry. */
+   zero-width resting slot and reveal it for keyboard focus. Pointer focus
+   alone must not leave actions visible after the pointer exits the entry. */
 .entry:where(:not(.entry-disabled, [tabindex='-1'])) .entry__trailing:has(.entry__actions):not(:has(.entry__meta)) {
   display: flex;
   margin-left: calc(-1 * var(--btn-gap-md));
@@ -153,18 +154,21 @@
 .entry:where(:not(.entry-disabled, [tabindex='-1'])) .entry__actions {
   visibility: visible;
 }
-.entry:is(:hover, :focus-visible, :focus-within, .entry-force-hover) .entry__trailing:has(.entry__actions) {
+.entry:is(:hover, :focus-visible, :has(:focus-visible), .entry-force-hover) .entry__trailing:has(.entry__actions),
+:where(html[data-overlay-input='keyboard']) .entry:focus-within .entry__trailing:has(.entry__actions) {
   display: flex;
   margin-left: -2px;
 }
-.entry:focus-within .entry__actions {
+.entry:has(:focus-visible) .entry__actions,
+:where(html[data-overlay-input='keyboard']) .entry:focus-within .entry__actions {
   width: auto;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   overflow: visible;
 }
-.entry-hide-trailing-on-hover:focus-within:has(.entry__actions) .entry__meta {
+.entry-hide-trailing-on-hover:has(:focus-visible):has(.entry__actions) .entry__meta,
+:where(html[data-overlay-input='keyboard']) .entry-hide-trailing-on-hover:focus-within:has(.entry__actions) .entry__meta {
   width: 0;
   opacity: 0;
   visibility: hidden;

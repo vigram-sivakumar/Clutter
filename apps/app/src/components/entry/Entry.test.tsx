@@ -151,7 +151,7 @@ describe('Entry.css — truncation is explicit, not implicit', () => {
     const slots = cssWithoutComments.match(/\.entry__leading,\s*\.entry__trailing\s*\{([^}]*)\}/)?.[1] ?? '';
     const restingActions = cssWithoutComments.match(/\.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
     const revealedActions = cssWithoutComments.match(/\.entry-force-hover:has\(\.entry__actions\) \.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
-    const focusedActions = cssWithoutComments.match(/\.entry:focus-within \.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
+    const focusedActions = cssWithoutComments.match(/:where\(html\[data-overlay-input='keyboard'\]\) \.entry:focus-within \.entry__actions\s*\{([^}]*)\}/)?.[1] ?? '';
 
     expect(slots).toMatch(/overflow:\s*visible;/);
     expect(restingActions).toMatch(/overflow:\s*hidden;/);
@@ -159,9 +159,10 @@ describe('Entry.css — truncation is explicit, not implicit', () => {
     expect(focusedActions).toMatch(/overflow:\s*visible;/);
   });
 
-  it('keeps ordinary header and row actions reachable at rest and reveals nested focus', () => {
+  it('keeps ordinary header and row actions reachable at rest and reveals nested keyboard focus', () => {
     expect(cssWithoutComments).toMatch(/\.entry:where\(:not\(\.entry-disabled, \[tabindex='-1'\]\)\) \.entry__actions\s*\{[^}]*visibility:\s*visible;/);
-    expect(cssWithoutComments).toMatch(/\.entry:focus-within \.entry__actions\s*\{[^}]*width:\s*auto;[^}]*opacity:\s*1;[^}]*visibility:\s*visible;[^}]*pointer-events:\s*auto;/);
+    expect(cssWithoutComments).toMatch(/:where\(html\[data-overlay-input='keyboard'\]\) \.entry:focus-within \.entry__actions\s*\{[^}]*width:\s*auto;[^}]*opacity:\s*1;[^}]*visibility:\s*visible;[^}]*pointer-events:\s*auto;/);
+    expect(cssWithoutComments).not.toMatch(/(?:^|[},])\s*\.entry:focus-within\s+\.entry__actions/);
     expect(cssWithoutComments).toMatch(/\.entry__actions\s*\{[^}]*width:\s*0;[^}]*opacity:\s*0;[^}]*pointer-events:\s*none;/);
   });
 });

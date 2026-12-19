@@ -4,7 +4,7 @@ export type InputModality = 'pointer' | 'keyboard';
 
 /**
  * The most recent kind of user input, tracked once for the whole document (capture phase, so nothing can stop
- * it): a pointer press or right-click, or a key. The same modality is exposed to overlay focus styling because
+ * it): a pointer press or right-click, or a non-modifier key. The same modality is exposed to overlay focus styling because
  * programmatic Tab navigation cannot depend on WebKit inferring :focus-visible. This is not another focus
  * owner or selected-control state: CSS still uses the real DOM :focus.
  */
@@ -59,6 +59,9 @@ export function trackInputModality(): void {
   };
   const keyboard = (event: KeyboardEvent) => {
     pendingNativeTab = isSequentialTab(event) ? event : undefined;
+    // Holding a modifier does not start keyboard navigation. Keep the current
+    // mode and native focus; the next actual key still follows the normal path.
+    if (['Meta', 'Control', 'Alt', 'AltGraph', 'Shift'].includes(event.key)) return;
     setModality('keyboard');
   };
   const focus = (event: FocusEvent) => {

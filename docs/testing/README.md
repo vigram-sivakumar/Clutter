@@ -262,3 +262,19 @@ These are development diagnostics, not acceptance. The final candidate is prepar
 The fresh audits on `f4f897a6a45eb35f31a190c9c44f299cc4d37de8` reported critical [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) in both direct Vite 6.4.5 dependencies; the earlier audits had not reported it. The complete portable command on that clean candidate passed its tooling/architecture stages, entered unfiltered Vitest and was cancelled (exit 130) when the dependency correction superseded it. It is incomplete evidence, not a portable pass.
 
 `b2c4ef141e01dfd205045edc90f440356bff7c33` changes the app and Unsplash manifests/lockfiles only from Vite 6.4.5 to the existing-major patched 6.4.6, including registry-generated archive/integrity. Unrelated dependency entries/order were preserved; no forced audit upgrade, source/configuration/native change or broader dependency update. Clean locked installs succeeded in the isolated root and Worker, the existing Markdown fragment patch verified, Worker tests passed 116/116 and the app production build passed with existing large-chunk warnings. The complete architecture audit passed on the committed correction with no new cycles or ownership violations. Patched root and Unsplash audits pass the high threshold with respectively 12 and one moderate findings; updates remains clean. The correction's [immutable ledger](https://github.com/vigram-sivakumar/Clutter/blob/b2c4ef141e01dfd205045edc90f440356bff7c33/WORK_IN_PROGRESS.md) preserves the failed-audit and review evidence. Final complete portable/native/hosted and real-app checks must target the patched candidate; no earlier run certifies it.
+
+
+## Shared Entry focus correction — 19 December 2026
+
+Pointer focus alone no longer reveals Entry actions after the pointer leaves.
+Visible keyboard focus, nested keyboard controls and an open menu retain action
+visibility. The shared input-mode tracker ignores modifier-only presses without
+blurring the row or consuming shortcuts. These remain shared UI responsibilities,
+with no feature-local focus state or persistence/editor changes.
+
+Source and dependency review performed by the implementing agent (self-review).
+Entry selector assertions were migrated and portable input-mode/Tab coverage
+was added. **Main regression tests, full verification and native gesture/paint
+checks were not run, following the user's explicit instruction to implement and
+push without main regression execution.** This is source-reviewed publication,
+not a claim that those checks passed. Linux behavior is also unverified.
