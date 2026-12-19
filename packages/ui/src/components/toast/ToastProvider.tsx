@@ -5,6 +5,7 @@ import { Toast, hasToastActions, type ToastMessage, type ToastPosition } from '.
 export interface ToastInput {
   /** Plain text or formatted title (see ToastMessage.title). */
   readonly title: ToastMessage['title'];
+  readonly leading?: ToastMessage['leading'];
   readonly children?: ToastMessage['children'];
   readonly layout?: ToastMessage['layout'];
   readonly hasFooterDivider?: boolean;
@@ -88,6 +89,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     const message: ToastMessage = {
       id,
       title: input.title,
+      ...(input.leading !== undefined ? { leading: input.leading } : {}),
       type: input.type ?? 'neutral',
       position,
       ...(input.children !== undefined ? { children: input.children } : {}),

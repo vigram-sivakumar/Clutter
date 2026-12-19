@@ -52,6 +52,11 @@ test('resource menu derives note items, dividers and availability from one actio
 test('folder sorting is supplied by the caller and runs only enabled choices for the bound folder', () => {
   const folder = { kind: 'folder', id: 'projects' };
   const calls = [];
+  const editMenu = buildResourceMenu(folder, { 'edit': id => calls.push(id) });
+  assert.equal(editMenu.items[0].label, 'Edit');
+  assert.ok(!editMenu.items.some(item => item.id === 'rename'));
+  editMenu.onSelect('edit');
+  assert.deepEqual(calls.splice(0), ['projects']);
   const inactive = buildResourceMenu(folder);
   assert.ok(inactive.items.every(({ disabled }) => disabled));
   assert.ok(!inactive.items.some(({ id }) => id === 'sort-by'));

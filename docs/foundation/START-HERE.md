@@ -36,6 +36,19 @@ Sample favorites, task completion, sorting, disclosure, and selection are
 local UI behavior. Live note/task commands will be connected incrementally.
 The top Create button opens the shared catalog’s Create menu. New note is
 connected in the profile workspace.
+Notes folders support creation, combined metadata editing, icon picking and
+movement within or between Spaces through the same Core as CLI and MCP.
+Each level has persistent Name/Created/Last edited/Last opened/Manual ordering;
+item dates and opened activity are accessible through shared resource commands.
+Disclosure, Show more and sidebar layout restore per window/Space; sort/manual
+settings refresh across windows. Drag-to-reorder remains the next UI slice. Move
+uses the imported tree/search picker and New folder overlay. Its move toast has
+an arrow-down-right leading icon and trailing Undo, using the same guarded Core
+move to restore the original Space/parent. Current folders
+contain subfolders and icon metadata; note-folder placement and note transfer
+remain future work. Unfiled notes stay in their Space, accessible through page
+commands and open editors, and do not appear under Folders. The Inbox view is
+deferred. See [folder usage and scope](../development.md#folder-commands).
 The footer Space selector shows all Spaces in a local profile, including ones
 created through the shared CLI or MCP command. Selecting another Space checks
 pending work before changing this window. Reopening restores its chosen Space
@@ -56,8 +69,8 @@ recently visited available Space, then the first listed Space, then Welcome. Cor
 MCP. Previously hidden Spaces return to the list on upgrade so their permanent
 deletion can be confirmed explicitly. Settings shows the selected Space ID below
 its name, using the main Location-row layout. A ghost copy button copies the
-full ID and shows main's bottom-center toast with “Space ID copied to clipboard”.
-The copy icon stays unchanged. Settings omits folder locations.
+full ID and shows main's bottom-center toast with “Space ID copied to clipboard”
+and its clipboard leading icon. The copy button's icon stays unchanged. Settings omits folder locations.
 The footer Help button previews Keyboard shortcuts, Markdown guide, Contact Us,
 and Privacy Policy from the same catalog.
 
@@ -109,10 +122,16 @@ before adding components or menu actions.
 
 ## Verification and remaining checks
 
-The latest recorded UI worktree suite passed 274 tests. That result covers the
-code before this documentation cleanup. See the
-[verification record](NATIVE-TEST-PROGRESS.md) for scoped native observations
-and the capability reports for the underlying evidence.
+The sorting/disclosure worktree (19 December 2026) passed 327 tests on pinned
+Node24.22.1/macOS, including Core/SQLite dates and migration, installed CLI/named
+MCP, emitted-app per-level sorting, manual-order retention, window-local
+disclosure restoration and lifecycle checks. Typecheck and package boundaries
+also pass. A matching signed native development build reopened the same profile
+with its saved Space/folder/page identities and recorded creation dates intact.
+These are build/startup and automated observations; native sort/disclosure/resize
+paint and gestures still need the user's scoped review. See the
+[verification record](NATIVE-TEST-PROGRESS.md) for prior native observations and
+[usage/scope](../development.md#persistent-sorting-and-item-dates).
 
 Native passes include the recorded client read/write/conflict/reopen check,
 formatting, inline tasks, images, tables, and the six-step quit adapter check.

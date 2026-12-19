@@ -1,4 +1,4 @@
-export const schemaVersion = 10;
+export const schemaVersion = 13;
 
 /** Existing dates are unknown. Never substitute migration time for creation. */
 export const profileCreationTimeSchema = `
@@ -96,6 +96,85 @@ export const profileDeletionSchema = `
   );
 `;
 
+export const profileFolderEditSchema = `
+  CREATE TABLE folder_operations (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    operation_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    request TEXT NOT NULL,
+    result TEXT NOT NULL,
+    PRIMARY KEY (space_id,operation_id)
+  );
+`;
+
+export const profileFolderSchema = `
+  CREATE TABLE folders (
+    folder_id TEXT PRIMARY KEY NOT NULL,
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    area TEXT NOT NULL CHECK (area IN ('notes','assets','templates')),
+    parent_folder_id TEXT,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    description TEXT,
+    icon TEXT,
+    icon_hash TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    UNIQUE (space_id,area,folder_id),
+    FOREIGN KEY (space_id,area,parent_folder_id) REFERENCES folders(space_id,area,folder_id),
+    FOREIGN KEY (space_id,icon_hash) REFERENCES space_assets(space_id,hash)
+  );
+  CREATE UNIQUE INDEX folders_sibling_name
+    ON folders(space_id,area,COALESCE(parent_folder_id,''),name_key);
+  CREATE INDEX folders_by_parent ON folders(space_id,area,parent_folder_id,name_key,folder_id);
+  CREATE TABLE folder_creations (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    operation_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    request TEXT NOT NULL,
+    result TEXT NOT NULL,
+    PRIMARY KEY (space_id,operation_id)
+  );
+`;
+
+/** Content dates and personal activity/views are separate owners. Legacy page
+ * dates remain unknown; migration time is never a substitute for creation. */
+export const profileResourceSchema = `
+  CREATE TABLE IF NOT EXISTS page_metadata (
+    space_id TEXT NOT NULL, page_id TEXT NOT NULL,
+    created_at TEXT, updated_at TEXT,
+    PRIMARY KEY(space_id,page_id),
+    FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
+  );
+  INSERT OR IGNORE INTO page_metadata SELECT space_id,page_id,NULL,NULL FROM heads;
+  CREATE TABLE IF NOT EXISTS resource_activity (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    resource_type TEXT NOT NULL CHECK(resource_type IN ('folder','page')),
+    resource_id TEXT NOT NULL, opened_at TEXT NOT NULL,
+    PRIMARY KEY(space_id,resource_type,resource_id)
+  );
+  CREATE TABLE IF NOT EXISTS collection_views (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    area TEXT NOT NULL CHECK(area IN ('notes','assets','templates')),
+    parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
+    descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision>=1), PRIMARY KEY(space_id,area,parent_id)
+  );
+  CREATE TABLE IF NOT EXISTS resource_operations (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    operation_id TEXT NOT NULL, actor_id TEXT NOT NULL, request TEXT NOT NULL, result TEXT NOT NULL,
+    PRIMARY KEY(space_id,operation_id)
+  );
+  CREATE TRIGGER IF NOT EXISTS folder_activity_delete AFTER DELETE ON folders BEGIN
+    DELETE FROM resource_activity WHERE space_id=OLD.space_id AND resource_type='folder' AND resource_id=OLD.folder_id;
+    DELETE FROM collection_views WHERE space_id=OLD.space_id AND area=OLD.area AND parent_id=OLD.folder_id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS page_activity_delete AFTER DELETE ON heads BEGIN
+    DELETE FROM resource_activity WHERE space_id=OLD.space_id AND resource_type='page' AND resource_id=OLD.page_id;
+  END;
+`;
+
 export const profileSchema = `
   CREATE TABLE identity (
     format TEXT NOT NULL,
@@ -149,6 +228,8 @@ export const profileSchema = `
   ${profileAvatarReceiptSchema}
   ${profileDeletionSchema}
   ${profileCreationTimeSchema}
+  ${profileFolderSchema}
+  ${profileFolderEditSchema}
   CREATE TABLE asset_refs (
     space_id TEXT NOT NULL,
     page_id TEXT NOT NULL,
@@ -185,4 +266,5 @@ export const profileSchema = `
     FOREIGN KEY (space_id, page_id, root_hash) REFERENCES roots(space_id, page_id, root_hash),
     FOREIGN KEY (space_id, page_id, base_head) REFERENCES roots(space_id, page_id, root_hash)
   );
+  ${profileResourceSchema}
 `;

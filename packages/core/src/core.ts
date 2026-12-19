@@ -7,9 +7,11 @@ import {
   fromBase64,
   stable,
   parseAssetLinks,
+  parseSpaceCreatedAt,
 } from './contracts.ts';
 import type {
   SpaceCommand,
+  Mutation,
   PageSnapshot,
   PageList,
   Receipt,
@@ -32,8 +34,10 @@ import type {
   Stored,
   Root,
   RootChange,
+  CommitOptions,
 } from './ports.ts';
 export type ContextOptions = {
+  now?: () => string;
   newGrant: () => string;
   onCoverSelected?: (cover: UnsplashCover) => Promise<void>;
 };
@@ -69,6 +73,10 @@ class PageOperations {
         throw new Fault('BROKEN_ASSET_INDEX');
       this.validateLinks(root, links);
     });
+  }
+  private commit(command: Mutation, changes: readonly RootChange[], options: CommitOptions = {}): Promise<Receipt> {
+    const timestamp = parseSpaceCreatedAt(this.options?.now?.() ?? new Date().toISOString())!;
+    return this.vault.commit(command, changes, { ...options, timestamp });
   }
   private links(root: Root): AssetLinks {
     return parseAssetLinks(this.engine.assetLinks?.(root) ?? {});
@@ -322,12 +330,12 @@ class PageOperations {
     if (c.method === 'page.create') {
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
       const root = this.engine.create(c.pageId, c.kind, c);
-      return this.vault.commit(c, this.pageChanges(root));
+      return this.commit(c, this.pageChanges(root));
     }
     const previous = this.page(c.pageId, c.method === 'editor.protect');
     if (c.method === 'media.prepare') {
       const published = await this.vault.publishAsset(c, fromBase64(c.payload));
-      return this.vault.commit(c, [], {
+      return this.commit(c, [], {
         objects: { [published.hash]: published.meta },
         preparation: { root: previous, hash: published.hash },
       });
@@ -360,7 +368,7 @@ class PageOperations {
         completed: c.completed ?? task.completed,
         pageEnabled: !c.restoreFrom && (c.convert === 'page' || task.pageEnabled),
       });
-      return this.vault.commit(c, [this.change(root, previous.head)]);
+      return this.commit(c, [this.change(root, previous.head)]);
     }
     if (
       c.method === 'media.import' ||
@@ -379,7 +387,7 @@ class PageOperations {
         if (!existing) throw new Fault('ATTACHMENT_NOT_FOUND');
         delete links[c.attachmentId];
         const root = this.engine.withAssetLinks(previous, links);
-        return this.vault.commit(c, [this.change(root, previous.head)]);
+        return this.commit(c, [this.change(root, previous.head)]);
       }
       if (c.method === 'media.import') {
         try {
@@ -401,7 +409,7 @@ class PageOperations {
         objects = { [published.hash]: published.meta };
       links[c.attachmentId] = { hash: published.hash, name: c.name, role };
       const root = this.engine.withAssetLinks(previous, links);
-      return this.vault.commit(c, [this.change(root, previous.head, objects)], {
+      return this.commit(c, [this.change(root, previous.head, objects)], {
         objects,
       });
     }
@@ -413,7 +421,7 @@ class PageOperations {
       const update = fromBase64(c.update);
       if (c.method === 'editor.apply') {
         const root = this.engine.applyUpdate(previous, base, update);
-        return this.vault.commit(c, this.pageChanges(root, previous), { actorId });
+        return this.commit(c, this.pageChanges(root, previous), { actorId });
       }
       if (
         c.pending &&
@@ -435,7 +443,7 @@ class PageOperations {
         if (withPending.head !== root.head)
           throw new Fault('PENDING_NOT_PROTECTED');
       }
-      return this.vault.commit(c, [], {
+      return this.commit(c, [], {
         actorId,
         protection: {
           contextId: c.contextId,
@@ -451,7 +459,7 @@ class PageOperations {
     if (Object.keys(c.patch).length === 0) throw new Fault('EMPTY_PATCH');
     const fields = this.engine.project(previous);
     const root = this.engine.update(previous, { ...fields, ...c.patch });
-    const receipt = await this.vault.commit(c, this.pageChanges(root, previous));
+    const receipt = await this.commit(c, this.pageChanges(root, previous));
     if (c.patch.cover && c.patch.cover.photoId !== fields.cover?.photoId) {
       const cover = c.patch.cover;
       // Provider reporting follows an accepted selection, outside the save path.

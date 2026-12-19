@@ -1,0 +1,14 @@
+.popover--small {
+  width: 220px;
+}
+
+.popover--medium {
+  width: 320px;
+}
+
+.popover--large {
+  width: 420px;
+}
+.popover--fit-content {
+  width: fit-content;
+}

@@ -194,6 +194,183 @@ An idle owner from another bundle can hand over after pending work has drained.
 An open window prevents automatic handover. Quit those windows before launching
 a different build. A foreign endpoint never creates a fallback writer.
 
+### Folder Move picker
+
+Open a folder's **More actions → Move to…**. Choose a Space in the header,
+then browse its folder tree or search for flat results with parent paths.
+Arrow clicks expand; choosing a destination moves immediately. The current
+window stays in its original Space. Other windows refresh from the same Core.
+
+The destination directly in the selected Space is labeled **Move to [Space
+name]**, with the shared arrow-down-right icon. Hide this destination when the source
+folder is already directly in that same Space. The source folder, its subfolders
+and its current parent are excluded as destinations. Other eligible folders
+inside that parent stay available; search keeps their full original paths.
+
+Recent destination choices lead their siblings on subsequent openings during
+this window session; durable folder-open activity remains future work. With no
+matching folder, Create opens the existing New folder dialog. Creating saves a
+real destination in the selected Space and immediately chooses it through the
+same Move command, matching main. Creation and movement are separate guarded
+commands: if movement fails, the new folder remains and the picker shows the
+move error/retry without creating another folder.
+
+The move toast shows the arrow-down-right icon and a trailing **Undo** button.
+Undo returns the folder subtree to its original Space and parent through another
+`folder.move`, using the accepted move's revision. It preserves IDs and creation
+dates. A later root edit/move, missing original destination or name conflict is
+rejected by the same Core guards. Undo is available while that transient toast
+is shown; hover/focus pauses its existing 8-second action-toast timer. A confirmed
+inverse reports **Move undone**. Uncertain Undo offers Retry with its original
+operation identity; the close guard also settles an admitted inverse. Switching
+Spaces retires the previous workspace's transient toasts.
+
+CLI/MCP can perform the same inverse using `folders move` / `clutter_folder_move`:
+source the accepted move's destination Space, target its original Space/parent,
+and use the accepted revision with a new operation ID retained for retries.
+There is no independent Undo writer or editor-history operation.
+
+A failed move keeps the picker open. An uncertain result offers **Retry move**
+with the original operation ID, revision and destination. Closing a window waits
+for admitted mutations and refuses an unresolved outcome. Resolve the retry
+before dismissing its picker. A stale source revision requires reopening the
+control; an existing sibling name requires another destination or a rename.
+
+### Folder commands
+
+```sh
+clutter folders create Projects --space "Studio"
+clutter folders create Research --space "Studio" --parent <folder-id>
+clutter folders list --space "Studio"
+clutter folders list --space "Studio" --root
+clutter folders list --space "Studio" --parent <folder-id>
+clutter folders rename <folder-id> "Client projects" --space "Studio" --revision 1
+clutter folders icon <folder-id> --space "Studio" --revision 2 --emoji "🍊"
+clutter folders icon <folder-id> --space "Studio" --revision 3 --file /path/to/icon.png
+clutter folders icon <folder-id> --space "Studio" --revision 4 --clear
+clutter folders description <folder-id> "Client work" --space "Studio" --revision 5
+clutter folders edit <folder-id> --space "Studio" --revision 6 --name "Projects" --description "Planning" --emoji "🍋"
+clutter folders edit <folder-id> --space "Studio" --revision 7 --clear-description --clear-icon
+clutter folders move <folder-id> --space "Studio" --parent <destination-folder-id> --revision 8
+clutter folders move <folder-id> --space "Studio" --to-space "Personal" --root --revision 9
+```
+
+Use a Space ID or unique Space name. Folder placement uses the parent ID from
+`folders list`. The default area is Notes. `--description`, `--emoji`,
+`--image-url` and `--file` set the same metadata as the creation dialog.
+For automation, use `clutter_folder_create` and `clutter_folder_list` in MCP.
+Create takes `spaceId`, `area`, `parentFolderId` (null for root), `name` and
+`operationId`, plus optional `description` and `icon`. Retry an uncertain
+creation with the same operation ID and inputs. List accepts an optional
+`parentFolderId`. Omit it to list the tree or use null for root folders.
+
+Folder listing includes each folder's current revision. All folder edits
+require `--revision` so a change can be rejected if another window/client edited
+the folder first. Keep the same revision, inputs and `--operation-id` when
+retrying an uncertain result. `clutter_folder_rename` takes `folderId`, `spaceId`,
+`expectedRevision`, `name` and `operationId`. `clutter_folder_update` takes those
+identity/revision fields and a nonempty `patch` with optional `name`, `description`
+and `icon`. Omitted fields stay unchanged. Null clears description or icon; an
+empty or whitespace-only description also clears it. Icon accepts an emoji,
+image link or upload. The sidebar Edit dialog and `folders edit` save all changed
+fields in one transaction and advance the revision once. `folders rename`,
+`folders description` (text or `--clear`) and `folders icon` edit one field using
+the same Core path. `clutter_folder_icon_read` reads the current uploaded image by
+Space ID, folder ID and hash. These operations preserve identity, children,
+untouched metadata and original creation time.
+
+Moves use `folder.move` in the same Core. The CLI requires exactly one of
+`--parent <destination-folder-id>` or `--root`. `--to-space` defaults to the
+source Space, and accepts an ID or unique exact name. Folder targets use IDs.
+MCP uses IDs for both Spaces and folders:
+
+```json
+{
+  "spaceId": "SOURCE_SPACE_ID",
+  "folderId": "FOLDER_ID",
+  "expectedRevision": 1,
+  "operationId": "move-projects-1",
+  "destinationSpaceId": "DESTINATION_SPACE_ID",
+  "parentFolderId": "DESTINATION_FOLDER_ID"
+}
+```
+
+Call `clutter_folder_move` with those arguments; `parentFolderId: null` places
+it directly in the destination Space. Advanced raw commands add `apiVersion: 1`
+and `method: "folder.move"`. Retry an uncertain request with all inputs unchanged,
+including the original source Space, revision and operation ID. The CLI generates
+an operation ID when omitted and includes it in errors; scripts should supply
+`--operation-id` explicitly. A successful move returns the moved folder and its
+operation ID. Exact replay returns the original accepted result, even after later
+edits, while its source Space/receipt still exists. Deleting that source Space
+also deletes its scoped receipts.
+
+Movement preserves folder/subfolder IDs, area, names, descriptions, icons and
+creation dates. Cross-Space movement transfers the whole tree and icon grants
+in one transaction and advances each transferred folder's revision. Same-Space
+reparenting advances only the moved root; a same-location request is a receipted
+no-op. Cycles, duplicate sibling names, missing destinations and stale revisions
+leave the source intact. Notes, Assets and Templates remain separate areas.
+Note-folder placement is not implemented yet: this slice moves folder trees and
+icons, with note placement/history to extend that atomic transfer later. Unfiled
+notes remain saved in their Space and accessible through page commands and open
+editors. They are excluded from Folders rather than treated as top-level folder
+children. Their Inbox view is deferred; no synthetic folder is created.
+
+### Persistent sorting and item dates
+
+The Folders menu sorts the Space top level; each folder's Sort by panel sorts
+only its children. All five choices are enabled: Name, Created, Last edited,
+Last opened and Manual. Name starts A–Z; date choices start newest first.
+Selecting an active nonmanual key reverses direction. Unknown/never-opened dates
+stay last. These settings and manual orders survive restart and refresh in other
+windows. Sorting uses actual siblings; the current live tree has only folders
+until note-folder placement is implemented. Manual keeps its saved typed-ID
+order, then unlisted items by name. An unfiled page ID is rejected with
+INVALID_ORDER and cannot add a note to the tree.
+
+```sh
+clutter folders sorts --space "Studio"
+clutter folders sort --space "Studio" --by created --revision 0
+clutter folders sort --space "Studio" --parent FOLDER_ID --by opened --ascending --revision 0
+clutter folders order --space "Studio" --items "folder:FOLDER_ID,folder:ANOTHER_FOLDER_ID" --revision 1
+clutter resources list --space "Studio"
+```
+
+`folders sorts` exposes saved revision values; unsaved containers have revision
+zero. `--area` defaults to notes. Omit `--parent` for the Space top level.
+`folders order --items ""` clears an explicit order. Changing only the sort
+preserves the order. Drag-to-reorder is the next slice; it will use the same
+operation. Retry every mutation with the original inputs, revision and
+`--operation-id`. If sorting is uncertain, select the same key again to retry
+its admitted command. The short toast messages are “Changed elsewhere. Try
+again.”, “Couldn’t confirm the change. Try again.” and “Finish the previous
+change first.”
+
+Named MCP tools `clutter_collection_view_list` and
+`clutter_collection_view_update` expose `spaceId`, `area`, nullable
+`parentFolderId`, `sort: {key, descending}`, `expectedRevision`, `operationId`,
+and optional `manualOrder: [{resourceType: "folder" | "page", resourceId}]`.
+View listing needs only the Space and area. Manual uses descending false.
+`clutter_resource_metadata_list` returns createdAt, lastEditedAt and lastOpenedAt
+for every folder/page in the Space. Unknown historical page dates are null;
+upgrading never substitutes the upgrade time. Existing folder dates are retained.
+
+Last opened changes only for an actual explicit page opening, never for a list,
+passive read, restored/background editor or folder expansion. Folder pages are
+not wired yet; selecting a folder row does not pretend one opened. Future folder
+pages call the same `resource.opened` path as notes. Explicit integrations that
+have opened an item may record it with `clutter resources opened folder FOLDER_ID
+--space SPACE_ID` or MCP `clutter_resource_opened` (Space, resourceType,
+resourceId and operationId). This records activity; it does not open a desktop
+window. Opening never changes the item's edited date or content revision.
+
+Sidebar disclosure is different from shared sorting: expanded folders, section
+collapse, Show more, active sidebar tab, selection, sidebar width and visibility
+save with that window's layout for that Space. Reopening the same window restores
+them; another window keeps its own state. The existing close guard covers their
+checkpoint. These local view controls do not change item activity.
+
 ### Development JSON transport
 
 The shared CLI and MCP catalogue includes profile-scoped `space.list` and

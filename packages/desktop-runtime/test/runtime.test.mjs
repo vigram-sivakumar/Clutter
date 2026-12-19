@@ -1440,7 +1440,8 @@ test('schema 8 retained removals return to the list without deleting unconfirmed
 
 // Reconstruct the actual older schema before exercising its upgrade path.
 function removeCreationTimeColumns(db) {
-  db.exec(`ALTER TABLE spaces DROP COLUMN created_at;
+  db.exec(`DROP TABLE folder_operations; DROP TABLE folder_creations; DROP TABLE folders;
+    ALTER TABLE spaces DROP COLUMN created_at;
     ALTER TABLE space_creations DROP COLUMN created_at;
     UPDATE space_updates SET result=json_remove(result,'$.createdAt');
     UPDATE space_operations SET result=json_remove(result,'$.createdAt');`);
@@ -1475,6 +1476,94 @@ test('Core assigns immutable Space creation time across retries, updates and reo
   const { parseSpace } = await import('../../core/src/contracts.ts');
   for (const invalid of ['not-a-date', '2026-02-30T00:00:00.000Z', '2026-12-18T10:11:12.345+00:00', 123])
     assert.throws(() => parseSpace({ spaceId: created.spaceId, displayName: 'Design', createdAt: invalid }), /INVALID_REQUEST/);
+});
+
+test('combined folder metadata rolls back as one transaction and retries after reopen', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-atomic-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Atomic edits');
+  const principal = { peerId: 'ui', scopes: ['read', 'write'] };
+  const execute = command => new CoreClient(value => new ProfileSpaces(profile).execute(value, principal)).execute(command);
+  const folder = ok(await execute({ apiVersion: 1, method: 'folder.create', spaceId: space.spaceId, area: 'notes',
+    parentFolderId: null, name: 'Original', description: 'Keep description', icon: { type: 'emoji', emoji: '🍊' }, operationId: 'create' }));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec("CREATE TRIGGER reject_folder_icon BEFORE UPDATE OF icon ON folders BEGIN SELECT RAISE(ABORT,'injected failure'); END");
+  db.close();
+  profile = SqliteProfile.reopen(directory);
+  const command = { apiVersion: 1, method: 'folder.update', spaceId: space.spaceId, folderId: folder.folderId,
+    expectedRevision: 1, operationId: 'combined', patch: { name: 'Edited', description: 'New description', icon: { type: 'emoji', emoji: '🍋' } } };
+  assert.equal((await execute(command)).ok, false);
+  const { operationId: _, ...original } = folder;
+  assert.equal(stable(profile.listFolders(space.spaceId, 'notes')), stable([original]));
+  profile.close();
+  const repair = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.equal(repair.prepare('SELECT count(*) AS count FROM folder_operations').get().count, 0);
+  repair.exec('DROP TRIGGER reject_folder_icon'); repair.close();
+  profile = SqliteProfile.reopen(directory);
+  const saved = ok(await execute(command));
+  assert.equal(saved.revision, 2);
+  assert.equal(saved.description, 'New description');
+  assert.equal(saved.name, 'Edited');
+  assert.equal(stable(saved.icon), stable(command.patch.icon));
+  assert.equal(saved.createdAt, original.createdAt);
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(ok(await execute(command)), saved);
+  const { operationId: __, ...persisted } = saved;
+  assert.equal(stable(profile.listFolders(space.spaceId, 'notes')), stable([persisted]));
+  const cleared = ok(await execute({ ...command, expectedRevision: 2, operationId: 'clear-description', patch: { description: null } }));
+  assert.equal(cleared.revision, 3);
+  assert.equal(cleared.description, undefined);
+  assert.equal(cleared.name, saved.name);
+  assert.deepEqual(cleared.icon, saved.icon);
+});
+
+test('schema 11 folder edit migration retains existing hierarchy and guarded metadata after reopen', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-edits-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Folders');
+  const principal = { peerId: 'automation', scopes: ['read', 'write'] };
+  const folder = ok(await new ProfileSpaces(profile).execute({ apiVersion: 1, method: 'folder.create',
+    spaceId: space.spaceId, area: 'notes', parentFolderId: null, name: 'Original', operationId: 'create-folder' }, principal));
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  legacy.exec('DROP TABLE folder_operations; PRAGMA user_version=11;'); legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  const command = { apiVersion: 1, method: 'folder.rename', spaceId: space.spaceId, folderId: folder.folderId,
+    expectedRevision: 1, operationId: 'rename', name: 'Renamed' };
+  const renamed = ok(await new ProfileSpaces(profile).execute(command, principal));
+  assert.equal(renamed.createdAt, folder.createdAt);
+  assert.equal(renamed.revision, 2);
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  assert.equal(profile.listFolders(space.spaceId, 'notes')[0].name, 'Renamed');
+  assert.deepEqual(ok(await new ProfileSpaces(profile).execute(command, principal)), renamed);
+});
+
+test('schema 10 upgrades to persisted folder hierarchy without changing existing Space records', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Preserved', undefined, undefined, '2026-12-18T10:11:12.345Z');
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  legacy.exec('DROP TABLE folder_operations; DROP TABLE folder_creations; DROP TABLE folders; PRAGMA user_version=10;');
+  legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  const core = new ProfileSpaces(profile);
+  const principal = { peerId: 'ui', scopes: ['read', 'write'] };
+  const request = { apiVersion: 1, method: 'folder.create', spaceId: space.spaceId, area: 'notes',
+    parentFolderId: null, operationId: 'new-folder', name: 'Projects' };
+  const folder = ok(await core.execute(request, principal));
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  assert.deepEqual(profile.findSpace(space.spaceId), space);
+  assert.equal(profile.listFolders(space.spaceId, 'notes')[0].folderId, folder.folderId);
+  assert.deepEqual(ok(await new ProfileSpaces(profile).execute(request, principal)), folder);
 });
 
 test('schema 9 creation time migration preserves unknown dates and historical receipts', async t => {
@@ -1528,4 +1617,239 @@ test('creation timestamp migration rolls back on invalid historical metadata', t
     assert.equal(audit.prepare('PRAGMA table_info(space_creations)').all().some(column => column.name === 'created_at'), false);
     assert.equal(audit.prepare('SELECT display_name FROM spaces WHERE space_id=?').get(space.spaceId).display_name, 'Still preserved');
   } finally { audit.close(); }
+});
+
+test('folder moves preserve subtree identity and icons across Spaces with durable exact replay', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-move-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const principal = { scopes: ['read', 'write'], peerId: 'mover' };
+  let core = new ProfileSpaces(profile);
+  const client = new CoreClient(command => core.execute(command, principal));
+  const a = profile.createSpace('A'), b = profile.createSpace('B');
+  let serial = 0;
+  const create = (spaceId, name, parentFolderId = null, extra = {}) => client.execute({ apiVersion: 1,
+    method: 'folder.create', spaceId, name, parentFolderId, area: 'notes', operationId: 'create-' + ++serial, ...extra }).then(ok);
+  const source = await create(a.spaceId, 'Projects', null, { description: 'Keep me', icon: { type: 'emoji', emoji: '🍊' } });
+  const image = screenshotPng(5, 4);
+  const child = await create(a.spaceId, 'Design', source.folderId, { icon: { type: 'image', mime: 'image/png', payload: toBase64(image) } });
+  const leaf = await create(a.spaceId, 'Sketches', child.folderId);
+  const destination = await create(b.spaceId, 'Clients');
+  const move = { apiVersion: 1, method: 'folder.move', spaceId: a.spaceId, folderId: source.folderId,
+    expectedRevision: 1, operationId: 'move', destinationSpaceId: b.spaceId, parentFolderId: destination.folderId };
+  code(await core.execute(move, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+  const moved = ok(await client.execute(move));
+  assert.equal(moved.folderId, source.folderId); assert.equal(moved.revision, 2);
+  assert.equal(moved.createdAt, source.createdAt); assert.equal(moved.description, source.description);
+  assert.deepEqual(moved.icon, source.icon);
+  assert.deepEqual(profile.listFolders(a.spaceId, 'notes'), []);
+  const rows = profile.listFolders(b.spaceId, 'notes');
+  for (const original of [child, leaf]) {
+    const saved = rows.find(row => row.folderId === original.folderId);
+    assert.equal(saved.parentFolderId, original.parentFolderId);
+    assert.equal(saved.spaceId, b.spaceId); assert.equal(saved.revision, 2);
+    assert.equal(saved.createdAt, original.createdAt);
+  }
+  assert.deepEqual(Buffer.from(profile.readFolderIcon(b.spaceId, child.folderId, child.icon.hash).bytes), image);
+  assert.throws(() => profile.readFolderIcon(a.spaceId, child.folderId, child.icon.hash), /FOLDER_ICON_NOT_FOUND/);
+  ok(await client.execute({ apiVersion: 1, method: 'folder.rename', spaceId: b.spaceId, folderId: source.folderId,
+    expectedRevision: 2, name: 'Changed later', operationId: 'rename-later' }));
+  assert.deepEqual(ok(await client.execute(move)), moved, 'receipt precedes current location/revision checks');
+  code(await client.execute({ ...move, parentFolderId: null }), 'OPERATION_ID_REUSED');
+  code(await core.execute(move, { ...principal, peerId: 'other' }), 'OPERATION_NOT_OWNED');
+  profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
+  assert.deepEqual(ok(await client.execute(move)), moved);
+  assert.equal(profile.listFolders(b.spaceId, 'notes').find(row => row.folderId === source.folderId).name, 'Changed later');
+  ok(await client.execute({ apiVersion: 1, method: 'space.delete', spaceId: a.spaceId, confirmationName: 'A', operationId: 'delete-source' }));
+  assert.deepEqual(Buffer.from(profile.readFolderIcon(b.spaceId, child.folderId, child.icon.hash).bytes), image,
+    'deleting the old Space retains moved icon bytes');
+});
+
+test('folder moves reject invalid destinations and roll back an entire transfer before replay', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-move-atomic-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const principal = { scopes: ['read', 'write'], peerId: 'mover' };
+  let core = new ProfileSpaces(profile);
+  const execute = command => core.execute(command, principal);
+  const a = profile.createSpace('A'), b = profile.createSpace('B');
+  let serial = 0;
+  const create = (spaceId, name, parentFolderId = null, extra = {}) => execute({ apiVersion: 1,
+    method: 'folder.create', spaceId, name, parentFolderId, area: 'notes', operationId: 'create-' + ++serial, ...extra }).then(ok);
+  const source = await create(a.spaceId, 'Projects');
+  const child = await create(a.spaceId, 'Child', source.folderId, { icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(7, 3)) } });
+  const target = await create(b.spaceId, 'Target');
+  await create(b.spaceId, 'projects', target.folderId);
+  const templates = await create(b.spaceId, 'Templates', null, { area: 'templates' });
+  const base = { apiVersion: 1, method: 'folder.move', spaceId: a.spaceId, folderId: source.folderId,
+    expectedRevision: 1, operationId: 'move', destinationSpaceId: b.spaceId, parentFolderId: null };
+  code(await execute({ ...base, expectedRevision: 99 }), 'CONFLICT');
+  code(await execute({ ...base, destinationSpaceId: a.spaceId, parentFolderId: source.folderId }), 'FOLDER_CYCLE');
+  code(await execute({ ...base, destinationSpaceId: a.spaceId, parentFolderId: child.folderId }), 'FOLDER_CYCLE');
+  code(await execute({ ...base, parentFolderId: target.folderId }), 'FOLDER_NAME_EXISTS');
+  code(await execute({ ...base, parentFolderId: templates.folderId }), 'FOLDER_PARENT_NOT_FOUND');
+  code(await execute({ ...base, parentFolderId: 'missing' }), 'FOLDER_PARENT_NOT_FOUND');
+  code(await execute({ ...base, destinationSpaceId: 'missing' }), 'SPACE_NOT_FOUND');
+  code(await execute({ ...base, operationId: source.operationId }), 'OPERATION_ID_REUSED');
+  const noOp = ok(await execute({ ...base, destinationSpaceId: a.spaceId, operationId: 'noop' }));
+  assert.equal(noOp.revision, 1); assert.equal(noOp.updatedAt, source.updatedAt);
+  const before = profile.listFolders(a.spaceId, 'notes');
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec("CREATE TRIGGER reject_folder_move BEFORE UPDATE OF space_id ON folders BEGIN SELECT RAISE(ABORT,'injected failure'); END");
+  db.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
+  code(await execute(base), 'INTERNAL_ERROR');
+  assert.deepEqual(profile.listFolders(a.spaceId, 'notes'), before);
+  profile.close();
+  const inspection = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.equal(inspection.prepare('SELECT count(*) AS count FROM folder_operations WHERE operation_id=?').get('move').count, 0);
+  assert.equal(inspection.prepare('SELECT count(*) AS count FROM space_assets WHERE space_id=?').get(b.spaceId).count, 0);
+  inspection.exec('DROP TRIGGER reject_folder_move'); inspection.close();
+  profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
+  const moved = ok(await execute(base));
+  assert.equal(moved.parentFolderId, null); assert.equal(moved.revision, 2);
+  profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
+  assert.deepEqual(ok(await execute(base)), moved);
+  assert.deepEqual(profile.listFolders(a.spaceId, 'notes'), []);
+  assert.equal(profile.listFolders(b.spaceId, 'notes').find(row => row.folderId === child.folderId).parentFolderId, source.folderId);
+  const sameSpace = { ...base, spaceId: b.spaceId, destinationSpaceId: b.spaceId, parentFolderId: target.folderId,
+    operationId: 'same-space', expectedRevision: 2 };
+  code(await execute(sameSpace), 'FOLDER_NAME_EXISTS');
+  const alternate = await create(b.spaceId, 'Alternate');
+  assert.equal(ok(await execute({ ...sameSpace, parentFolderId: alternate.folderId })).revision, 3);
+  assert.equal(profile.listFolders(b.spaceId, 'notes').find(row => row.folderId === child.folderId).revision, 2,
+    'same-Space reparent leaves descendants untouched');
+});
+
+test('resource dates, personal opened activity and container sorting persist independently with guarded replay', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-resource-dates-'));
+  const directory = join(fixture, 'profile');
+  let reject = false;
+  let profile = SqliteProfile.create(directory, { beforeCommit: () => { if (reject) throw Error('injected'); } });
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  let now = '2026-12-19T01:00:00.000Z';
+  const principal = { scopes: ['read', 'write'], peerId: 'metadata-test' };
+  let core = new ProfileSpaces(profile, () => now);
+  const client = new CoreClient(command => core.execute(command, principal));
+  const space = profile.createSpace('Dates'), target = profile.createSpace('Destination');
+  const service = new SpaceService(profile.space(space.spaceId), qualifiedEngine, { newGrant: () => 'date-grant', now: () => now });
+  const pageCommand = command => service.execute({ apiVersion: 1, spaceId: space.spaceId, ...command }, { ...principal, spaceId: space.spaceId });
+  const page = ok(await pageCommand({ method: 'page.create', operationId: 'page-create', pageId: 'note', kind: 'note', content: body('First'), properties: {} }));
+  const folder = ok(await client.execute({ apiVersion: 1, method: 'folder.create', spaceId: space.spaceId, area: 'notes', parentFolderId: null,
+    name: 'Projects', operationId: 'folder-create' }));
+  const metadata = () => client.execute({ apiVersion: 1, method: 'resource.metadata.list', spaceId: space.spaceId }).then(ok);
+  const original = (await metadata()).resources;
+  assert.equal(original.length, 2);
+  for (const resource of original) {
+    assert.equal(resource.createdAt, now); assert.equal(resource.lastEditedAt, now); assert.equal(resource.lastOpenedAt, null);
+  }
+  now = '2026-12-19T02:00:00.000Z';
+  ok(await pageCommand({ method: 'page.read', pageId: 'note' }));
+  ok(await pageCommand({ method: 'page.list' }));
+  ok(await pageCommand({ method: 'editor.open', pageId: 'note', contextId: 'prefetched' }));
+  assert.deepEqual((await metadata()).resources, original, 'read/list/editor preparation never counts as opening');
+  const openedCommand = { apiVersion: 1, method: 'resource.opened', spaceId: space.spaceId, resourceType: 'page', resourceId: 'note', operationId: 'opened' };
+  const opened = ok(await client.execute(openedCommand));
+  assert.equal(opened.lastOpenedAt, now); assert.equal(opened.lastEditedAt, original[1].lastEditedAt);
+  assert.equal(ok(await pageCommand({ method: 'page.read', pageId: 'note' })).sequence, page.sequence, 'opening never creates a content revision');
+  now = '2026-12-19T03:00:00.000Z';
+  assert.deepEqual(ok(await client.execute(openedCommand)), opened);
+  code(await core.execute(openedCommand, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+  code(await client.execute({ ...openedCommand, resourceType: 'folder' }), 'OPERATION_ID_REUSED');
+  code(await client.execute({ ...openedCommand, resourceId: 'missing', operationId: 'missing-open' }), 'RESOURCE_NOT_FOUND');
+  reject = true;
+  const edit = { method: 'page.update', pageId: 'note', operationId: 'edit-dated-page', expectedHead: page.head, patch: { content: body('Edited') } };
+  assert.equal((await pageCommand(edit)).ok, false);
+  assert.equal((await metadata()).resources.find(item => item.resourceType === 'page').lastEditedAt, original[1].lastEditedAt);
+  reject = false;
+  ok(await pageCommand(edit));
+  const edited = (await metadata()).resources.find(item => item.resourceType === 'page');
+  assert.equal(edited.createdAt, original[1].createdAt); assert.equal(edited.lastEditedAt, now); assert.equal(edited.lastOpenedAt, opened.lastOpenedAt);
+  const rootView = { apiVersion: 1, method: 'collection.view.update', spaceId: space.spaceId, area: 'notes', parentFolderId: null,
+    expectedRevision: 0, operationId: 'manual-view', sort: { key: 'manual', descending: false },
+    manualOrder: [{ resourceType: 'folder', resourceId: folder.folderId }] };
+  const manual = ok(await client.execute(rootView));
+  const named = ok(await client.execute({ ...rootView, expectedRevision: 1, operationId: 'name-view', manualOrder: undefined, sort: { key: 'name', descending: false } }));
+  assert.deepEqual(named.manualOrder, manual.manualOrder);
+  assert.deepEqual(ok(await client.execute(rootView)), manual);
+  code(await client.execute({ ...rootView, operationId: 'stale-view' }), 'CONFLICT');
+  code(await client.execute({ ...rootView, operationId: 'invalid-order', expectedRevision: 2,
+    manualOrder: [{ resourceType: 'page', resourceId: 'missing' }] }), 'INVALID_ORDER');
+  const pageBeforeInvalidOrder = ok(await pageCommand({ method: 'page.read', pageId: 'note' }));
+  const viewsBeforeInvalidOrder = ok(await client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: space.spaceId, area: 'notes' }));
+  for (const parentFolderId of [null, folder.folderId]) {
+    code(await client.execute({ ...rootView, parentFolderId, expectedRevision: parentFolderId ? 0 : 2,
+      operationId: parentFolderId ? 'unfiled-child-order' : 'unfiled-root-order',
+      manualOrder: [{ resourceType: 'page', resourceId: 'note' }] }), 'INVALID_ORDER');
+  }
+  const unchanged = ok(await client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: space.spaceId, area: 'notes' }));
+  assert.deepEqual(unchanged, viewsBeforeInvalidOrder, 'rejected membership never creates or changes a collection view');
+  assert.equal(ok(await pageCommand({ method: 'page.list' })).pages[0].pageId, 'note');
+  assert.deepEqual(ok(await pageCommand({ method: 'page.read', pageId: 'note' })), pageBeforeInvalidOrder);
+  code(await core.execute({ ...rootView, operationId: 'denied-sort', expectedRevision: 2 }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+  const childView = ok(await client.execute({ ...rootView, parentFolderId: folder.folderId, operationId: 'child-view', manualOrder: [],
+    sort: { key: 'opened', descending: true } }));
+  assert.equal(childView.revision, 1);
+  ok(await client.execute({ ...openedCommand, resourceType: 'folder', resourceId: folder.folderId, operationId: 'folder-opened' }));
+  const folderDates = (await metadata()).resources.find(item => item.resourceType === 'folder');
+  ok(await client.execute({ apiVersion: 1, method: 'folder.move', spaceId: space.spaceId, folderId: folder.folderId, expectedRevision: 1,
+    destinationSpaceId: target.spaceId, parentFolderId: null, operationId: 'move-with-view' }));
+  const movedDates = ok(await client.execute({ apiVersion: 1, method: 'resource.metadata.list', spaceId: target.spaceId })).resources[0];
+  assert.equal(movedDates.createdAt, folderDates.createdAt); assert.equal(movedDates.lastOpenedAt, folderDates.lastOpenedAt);
+  const movedViews = ok(await client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: target.spaceId, area: 'notes' })).views;
+  assert.equal(movedViews[0].parentFolderId, folder.folderId); assert.deepEqual(movedViews[0].sort, childView.sort);
+  profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile, () => now);
+  assert.deepEqual(ok(await client.execute(openedCommand)), opened);
+  assert.deepEqual(ok(await client.execute(rootView)), manual);
+  assert.equal((await metadata()).resources[0].lastEditedAt, edited.lastEditedAt);
+  ok(await client.execute({ apiVersion: 1, method: 'space.delete', spaceId: space.spaceId, confirmationName: 'Dates', operationId: 'purge-dates' }));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  for (const table of ['page_metadata', 'resource_activity', 'collection_views', 'resource_operations'])
+    assert.equal(db.prepare('SELECT count(*) AS count FROM ' + table + ' WHERE space_id=?').get(space.spaceId).count, 0, table);
+  db.close(); profile = SqliteProfile.reopen(directory);
+});
+
+test('schema 12 resource metadata migration preserves folder dates and leaves historical page dates unknown', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-resource-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Preserved');
+  const principal = { scopes: ['read', 'write'], peerId: 'upgrade' };
+  const service = new SpaceService(profile.space(space.spaceId), qualifiedEngine);
+  ok(await service.execute(create(space.spaceId), { ...principal, spaceId: space.spaceId }));
+  const folder = ok(await new ProfileSpaces(profile).execute({ apiVersion: 1, method: 'folder.create', spaceId: space.spaceId,
+    parentFolderId: null, area: 'notes', name: 'Preserved folder', operationId: 'folder' }, principal));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec('DROP TRIGGER folder_activity_delete; DROP TRIGGER page_activity_delete; DROP TABLE page_metadata; DROP TABLE resource_activity; DROP TABLE collection_views; DROP TABLE resource_operations; PRAGMA user_version=12;');
+  db.close(); profile = SqliteProfile.reopen(directory);
+  const resources = profile.listResourceMetadata(space.spaceId);
+  assert.equal(resources.find(item => item.resourceType === 'folder').createdAt, folder.createdAt);
+  const page = resources.find(item => item.resourceType === 'page');
+  assert.equal(page.createdAt, null); assert.equal(page.lastEditedAt, null); assert.equal(page.lastOpenedAt, null);
+  assert.deepEqual(profile.listCollectionViews(space.spaceId, 'notes'), []);
+});
+
+test('shared resource sorts handle all date directions, nulls, typed IDs and retained manual positions', async () => {
+  const { sortResources, pickCollectionSort } = await import('../../core/src/index.ts');
+  const items = [
+    { resourceType: 'page', resourceId: 'same', title: 'Apple', createdAt: null, lastEditedAt: null, lastOpenedAt: null },
+    { resourceType: 'folder', resourceId: 'same', title: 'Zebra', createdAt: '2026-12-19T01:00:00.000Z', lastEditedAt: '2026-12-19T01:00:00.000Z', lastOpenedAt: '2026-12-19T01:00:00.000Z' },
+    { resourceType: 'folder', resourceId: 'new', title: 'Berry', createdAt: '2026-12-19T02:00:00.000Z', lastEditedAt: '2026-12-19T02:00:00.000Z', lastOpenedAt: '2026-12-19T02:00:00.000Z' },
+  ];
+  const labels = values => values.map(item => item.title);
+  assert.deepEqual(labels(sortResources(items, { key: 'name', descending: false })), ['Apple', 'Berry', 'Zebra']);
+  for (const key of ['created', 'updated', 'opened']) {
+    assert.deepEqual(labels(sortResources(items, { key, descending: true })), ['Berry', 'Zebra', 'Apple']);
+    assert.deepEqual(labels(sortResources(items, { key, descending: false })), ['Zebra', 'Berry', 'Apple']);
+    assert.deepEqual(pickCollectionSort(undefined, key), { key, descending: true });
+  }
+  const order = [{ resourceType: 'folder', resourceId: 'same' }, { resourceType: 'page', resourceId: 'same' }];
+  assert.deepEqual(labels(sortResources(items, { key: 'manual', descending: false }, order)), ['Zebra', 'Apple', 'Berry']);
+  assert.deepEqual(labels(sortResources(items, { key: 'name', descending: true }, order)), ['Zebra', 'Berry', 'Apple']);
+  assert.deepEqual(pickCollectionSort({ key: 'opened', descending: true }, 'opened'), { key: 'opened', descending: false });
 });

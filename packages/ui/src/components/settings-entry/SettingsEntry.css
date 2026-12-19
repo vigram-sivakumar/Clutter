@@ -52,7 +52,7 @@
   align-items: start;
   justify-content: center;
   width: 100%;
-  gap: var(--space-8);
+  gap: var(--space-4);
   /* Lets the column shrink below its text's width, so a `truncate` title/description can cut. */
   min-width: 0;
 }

@@ -17,7 +17,9 @@
     background: var(--neutral-875);
   }
 }
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 /* The window stays fixed. Panes and picker grids own their own scrolling. */
@@ -76,15 +78,31 @@ button {
   align-items: center;
   justify-content: center;
 }
-button {
-  font: inherit;
-  cursor: pointer;
-}
-button:disabled {
+button:disabled,
+[aria-disabled='true'] {
   cursor: default;
-  opacity: 0.45;
 }
-button:focus-visible {
+button:focus-visible,
+:where(html[data-overlay-input='keyboard'] .overlay) button:focus {
   outline: 2px solid var(--border-accent);
   outline-offset: 2px;
+}
+
+a {
+  color: var(--foreground-secondary);
+  text-decoration-line: underline;
+  text-decoration-color: var(--foreground-tertiary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 20%;
+}
+
+::selection {
+  background: var(--surface-selection);
+}
+
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

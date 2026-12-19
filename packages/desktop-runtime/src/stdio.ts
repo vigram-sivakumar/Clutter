@@ -35,7 +35,7 @@ export async function runCli(
 }
 /** MCP and the historical proof bridge reuse one framer. */
 export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void> {
-  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read'] as const;
+  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
   const tools: McpTool[] = methods.map(method => {
     const full = catalogue[method].json;
     const properties = { ...(full.properties as Record<string, object>) };
@@ -47,13 +47,23 @@ export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void>
       'space.rename': 'Rename a Space by ID. Reuse operationId on retry.',
       'space.delete': 'Permanently delete a Space including all notes and files. confirmationName must exactly match its current name. Reuse operationId on retry.',
       'space.update': 'Set or clear a Space avatar. Reuse operationId on retry.',
+      'resource.metadata.list': 'Read creation, last-edited and last-opened timestamps for folders and pages in a Space. Unknown historical times are null. Reading does not record an open.',
+      'resource.opened': 'Record an explicit actual page opening for a folder or page, separate from content edits. Do not call for expansion, listing, search, prefetch or passive reads. Does not navigate a desktop window. Reuse operationId and inputs on retry.',
+      'collection.view.list': 'Read saved per-container sort and manual orders in a Space area. An absent container uses Manual with no saved order, revision zero.',
+      'collection.view.update': 'Set a container sort with expectedRevision and operationId. parentFolderId null is the Space top level. Keys: name, created, updated, opened, manual. Manual has descending false. Omit manualOrder to preserve it; supply typed sibling IDs to replace it. Reuse every input on retry.',
+      'folder.list': 'List folders in a Space and area. Omit parentFolderId for all folders, use null for root, or give a parent folder ID for direct children.',
+      'folder.create': 'Create a folder in a Space and area. Use null parentFolderId for the root. Reuse operationId on retry.',
+      'folder.rename': 'Rename a folder by ID and expectedRevision. Preserve ID and contents. Reuse operationId and expectedRevision on retry.',
+      'folder.update': 'Edit any combination of name, description and icon in one update. Omit unchanged fields; null clears description or icon. Supply expectedRevision and reuse the same inputs and operationId on retry.',
+      'folder.move': 'Move a folder subtree within its area, optionally to another Space, preserving IDs. spaceId is the source; destinationSpaceId and nullable parentFolderId select the destination. Rejects cycles, duplicate sibling names and stale revisions. Reuse every input including operationId and expectedRevision on retry. Moving to its current location is a no-op.',
+      'folder.icon.read': 'Read the uploaded icon of a folder by Space ID, folder ID and hash.',
       'space.avatar.read': 'Read the current uploaded Space avatar using its Space ID and hash.',
     };
     return {
       name: 'clutter_' + method.replaceAll('.', '_'), description: descriptions[method],
       inputSchema: { type: 'object', properties,
         required: (full.required as string[]).filter(key => !['apiVersion', 'method'].includes(key)), additionalProperties: false },
-      annotations: { readOnlyHint: method === 'space.list' || method === 'space.avatar.read',
+      annotations: { readOnlyHint: method === 'space.list' || method === 'space.avatar.read' || method === 'folder.list' || method === 'folder.icon.read' || method === 'resource.metadata.list' || method === 'collection.view.list',
         destructiveHint: method === 'space.delete', openWorldHint: false },
       execute: async value => {
         if (!value || typeof value !== 'object' || Array.isArray(value) ||

@@ -1,13 +1,15 @@
 import React, { useRef } from 'react';
 import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
+import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
 import { EmptyEntry } from '../../../components/entry/EmptyEntry.jsx';
-import { Entry } from '../../../components/entry/Entry.jsx';
+import { Button } from '../../../components/button/Button.jsx';
+import { AppIcon } from '../../../components/icon/AppIcon.jsx';
+import { Folder } from './Folder.jsx';
 import { ShowMoreEntry } from '../../../components/entry/ShowMoreEntry.jsx';
-import { CountBadge } from '../../../components/count-badge/CountBadge.jsx';
-import { TreeEntryLeading } from '../../../components/entry/TreeEntryLeading.jsx';
 import { hasModalOverlay } from '../../../components/overlay/hooks/useOverlayInteractions';
 import { buildResourceMenu } from '../../resource-actions/buildResourceMenu.ts';
-import { defaultSampleSort, sampleSortMenu } from './folderSortMenu.mjs';
+import { folderSortMenu } from './folderSortMenu.mjs';
+import { sortResources, pickCollectionSort } from '@clutter/core';
 import { SidebarEntryActions } from '../SidebarEntryActions.jsx';
 import { SidebarNoteEntry } from '../SidebarNoteEntry.jsx';
 import { SidebarSection } from '../SidebarSection.jsx';
@@ -15,23 +17,18 @@ import { useSidebarMenus } from '../useSidebarMenus.ts';
 
 const FOLDER_LIMIT = 10;
 
-function visibleFolderRows(items, state, parent = null, level = 0) {
+function visibleFolderRows(items, state, views, parent = null, level = 0) {
   const limitKey = parent ?? 'root';
   const expanded = state.limits[limitKey] === true;
-  const sort = state.sorts[limitKey];
-  const ordered =
-    sort?.key === 'name'
-      ? [...items].sort(
-          (a, b) =>
-            (sort.descending ? -1 : 1) *
-            a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
-        )
-      : items;
+  const view = views?.find(view => view.parentFolderId === parent);
+  const sort = view?.sort ?? state.sorts[limitKey];
+  const resources = items.map(item => ({ ...item, resourceType: item.children ? 'folder' : 'page', resourceId: item.id }));
+  const ordered = sortResources(resources, sort, view?.manualOrder ?? (views ? [] : resources));
   const rows = (expanded ? ordered : ordered.slice(0, FOLDER_LIMIT)).flatMap(
     (item) => {
       const row = { ...item, parent, level };
       return item.children && state.folders[item.id]
-        ? [row, ...visibleFolderRows(item.children, state, item.id, level + 1)]
+        ? [row, ...visibleFolderRows(item.children, state, views, item.id, level + 1)]
         : [row];
     }
   );
@@ -48,35 +45,30 @@ function visibleFolderRows(items, state, parent = null, level = 0) {
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, onEditFolder, onUpdateFolder, onMoveFolder, collectionViews, onSort }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
   const { favorites, sorts } = state;
+  const currentSort = parent => collectionViews?.find(view => view.parentFolderId === (parent === 'root' ? null : parent))?.sort ?? sorts[parent];
   const sortMenuSelection = (parent, action) => {
     const key = action.slice('sort:'.length);
-    if (key !== 'name' && key !== 'manual') return;
-    setState((value) => {
-      const previous = value.sorts[parent] ?? defaultSampleSort;
-      const descending =
-        key === 'name' && previous.key === key && !previous.descending;
-      return {
-        ...value,
-        sorts: { ...value.sorts, [parent]: { key, descending } },
-      };
-    });
+    if (!['name', 'created', 'updated', 'opened', 'manual'].includes(key)) return;
+    if (onSort) { onSort(parent === 'root' ? null : parent, key); return; }
+    setState(value => ({ ...value, sorts: { ...value.sorts, [parent]: pickCollectionSort(value.sorts[parent], key) } }));
   };
   const noteMenu = (item, key) => menu(key, buildNoteMenu(item.id));
-  const folderMenu = (folderId) =>
+  const folderMenu = (folderId, handlers) =>
     menu(
       folderId,
       buildResourceMenu(
         { kind: 'folder', id: folderId },
         {
+          ...handlers,
           'sort-by': {
             panel: {
               title: 'Sort by',
-              items: sampleSortMenu(sorts[folderId]),
+              items: folderSortMenu(currentSort(folderId)),
             },
             onSelect: sortMenuSelection,
           },
@@ -84,10 +76,10 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu }) {
       )
     );
   const rootMenu = menu('root', {
-    items: sampleSortMenu(sorts.root, true),
+    items: folderSortMenu(currentSort('root'), true),
     onSelect: (action) => sortMenuSelection('root', action),
   });
-  const rows = visibleFolderRows(folders, state);
+  const rows = visibleFolderRows(folders, state, collectionViews);
   const select = (id) => setState((value) => ({ ...value, selected: id }));
   const toggleFolder = (id) =>
     setState((value) => ({
@@ -124,18 +116,10 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu }) {
       onHierarchyKey(id, key, focusItem) {
         const row = rows.find((item) => item.id === id);
         if (!row) return;
-        if (key === 'ArrowRight') {
-          if (!row.children?.length) return;
-          if (!state.folders[id]) toggleFolder(id);
-          else {
-            const child = rows.find((item) => item.parent === id);
-            if (child) focusItem(child.id);
-          }
-        } else if (row.children?.length && state.folders[id]) {
-          toggleFolder(id);
-        } else if (row.parent !== null) {
-          focusItem(row.parent);
-        }
+        navigateTreeRow({ key, parentId: row.parent,
+          childIds: state.folders[id] ? rows.filter(item => item.parent === id).map(item => item.id)
+            : (row.children ?? []).map(item => item.id),
+          expanded: Boolean(state.folders[id]), toggle: () => toggleFolder(id), focus: focusItem });
       },
     }
   );
@@ -175,11 +159,14 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu }) {
         rowNavigation={folderNavigation}
         forceHover={rootMenu.open}
         actions={
+          <>
           <SidebarEntryActions
             addLabel="New folder"
+            onAdd={onNewFolder && ((event) => onNewFolder(null, event.currentTarget))}
             moreLabel="Folders actions"
             menu={rootMenu}
           />
+          </>
         }
       >
         {rows.length === 0 && (
@@ -212,43 +199,33 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu }) {
                 item={row}
                 menu={noteMenu(row, row.id)}
                 level={row.level}
-                selected={state.selected === row.id}
-                onSelect={() => select(row.id)}
+                selected={onOpenNote ? selectedPageId === row.id : state.selected === row.id}
+                onSelect={() => { select(row.id); onOpenNote?.(row.id); }}
               />
             );
-          const actions = folderMenu(row.id);
           return (
-            <Entry
+            <Folder
               key={row.id}
+              folderId={row.id}
+              revision={row.revision}
+              onEdit={onEditFolder}
+              onMove={onMoveFolder}
+              onUpdateIcon={onUpdateFolder}
+              title={row.title}
+              icon={row.icon}
+              readIcon={readIcon}
               navigationId={row.id}
               level={row.level}
               selected={state.selected === row.id}
               onClick={() => select(row.id)}
-              forceHover={actions.open}
-              trailing={
-                row.children.length > 0 && (
-                  <CountBadge
-                    size="small"
-                    className="count-badge--on-sidebar-hover"
-                    count={row.children.length}
-                  />
-                )
-              }
-              actions={
-                <SidebarEntryActions addLabel="New note" menu={actions} />
-              }
-              leading={
-                <TreeEntryLeading
-                  icon="folder"
-                  itemType="folder"
-                  isEmpty={row.children.length === 0}
-                  isExpanded={state.folders[row.id]}
-                  onExpandToggle={() => toggleFolder(row.id)}
-                />
-              }
-            >
-              <span className="sidebar__note-title">{row.title}</span>
-            </Entry>
+              menu={(handlers) => folderMenu(row.id, handlers)}
+              count={row.children.length}
+              addLabel={onNewFolder ? 'New folder' : 'New note'}
+              onAddClick={onNewFolder && ((event) => onNewFolder(row.id, event.currentTarget))}
+              isEmpty={row.children.length === 0}
+              isExpanded={state.folders[row.id]}
+              onExpandToggle={() => toggleFolder(row.id)}
+            />
           );
         })}
       </SidebarSection>

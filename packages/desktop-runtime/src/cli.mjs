@@ -45,6 +45,14 @@ function avatar(options) {
   return undefined;
 }
 const messages = {
+  FOLDER_NOT_FOUND: 'That folder no longer exists in this Space.',
+  CONFLICT: 'The folder has changed. List folders and use its current revision.',
+  FOLDER_NAME_EXISTS: 'A folder with that name already exists in this location.',
+  FOLDER_PARENT_NOT_FOUND: 'That parent folder does not exist in this Space and area.',
+  FOLDER_CYCLE: 'Choose a destination outside this folder and its subfolders.',
+  INVALID_ORDER: 'Manual order must contain unique IDs of items in this location.',
+  RESOURCE_NOT_FOUND: 'That item no longer exists in this Space.',
+  INVALID_FOLDER_NAME: 'Enter a folder name without control characters.',
   SPACE_NOT_FOUND: 'That Space no longer exists. Run clutter spaces list.',
   SPACE_NAME_MISMATCH: 'The confirmation must match the current Space name exactly.',
   FORBIDDEN: 'This connection does not have permission for that action.',
@@ -65,6 +73,20 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     if (value.spaces) {
       write(value.spaces.length ? 'SPACE ID\tNAME\tCREATED AT' : 'No Spaces yet. Run clutter spaces create.');
       for (const space of value.spaces) write([space.spaceId, space.displayName, space.createdAt ?? 'Unknown'].map(clean).join('\t'));
+    } else if (value.resources) {
+      write(value.resources.length ? 'TYPE\tID\tCREATED\tLAST EDITED\tLAST OPENED' : 'No items here yet.');
+      for (const item of value.resources) write([item.resourceType, item.resourceId, item.createdAt ?? 'Unknown',
+        item.lastEditedAt ?? 'Unknown', item.lastOpenedAt ?? 'Never'].map(clean).join('\t'));
+    } else if (value.views) {
+      write('PARENT ID\tSORT\tDESCENDING\tREVISION');
+      for (const view of value.views) write([view.parentFolderId ?? 'Root', view.sort.key, view.sort.descending, view.revision].map(clean).join('\t'));
+    } else if (value.sort) {
+      write([value.parentFolderId ?? 'Root', value.sort.key, value.sort.descending, value.revision].map(clean).join('\t'));
+    } else if (value.folders) {
+      write(value.folders.length ? 'FOLDER ID\tREVISION\tPARENT ID\tNAME' : 'No folders here yet.');
+      for (const folder of value.folders) write([folder.folderId, folder.revision, folder.parentFolderId ?? 'Root', folder.name].map(clean).join('\t'));
+    } else if (value.folderId && value.name) {
+      write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name].map(clean).join('\t'));
     } else if (value.pages) {
       write(value.pages.length ? 'PAGE ID\tKIND\tTITLE' : 'No pages in this Space.');
       for (const page of value.pages) write([page.pageId, page.kind, page.title || 'Untitled'].map(clean).join('\t'));
@@ -159,6 +181,112 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const space = await target(id, options); state.spaceId = space.spaceId; state.name = space.displayName;
     result(space);
   });
+  const folders = program.command('folders').description('Create, list, edit and move folders in a Space');
+  const folderOptions = command => command.option('--space <id>', 'Space ID or unique name')
+    .option('--area <area>', 'notes, assets, or templates', 'notes');
+  action(folderOptions(folders.command('list')).option('--parent <id>', 'List immediate children of a folder ID')
+    .option('--root', 'List only root folders'), async (_, options) => {
+    if (options.root && options.parent) throw failure('INVALID_ARGUMENT', 'Choose --root or --parent.');
+    const space = await target(options.space, options);
+    result(await execute({ apiVersion: 1, method: 'folder.list', spaceId: space.spaceId, area: options.area,
+      ...(options.root ? { parentFolderId: null } : options.parent ? { parentFolderId: options.parent } : {}) }));
+  });
+  action(avatarFlags(folderOptions(folders.command('create [name]')))
+    .option('--parent <id>', 'Parent folder ID, defaults to the Space root')
+    .option('--description <text>', 'Folder description'), async ([name], options) => {
+    const space = await target(options.space, options);
+    name ??= await prompt('Folder name?', options);
+    const icon = avatar(options);
+    result(await execute({ ...base('folder.create', options, space.spaceId), name, area: options.area,
+      parentFolderId: options.parent ?? null, ...(options.description ? { description: options.description } : {}),
+      ...(icon ? { icon } : {}) }));
+  }, true);
+  const folderRevision = command => command.option('--space <id>', 'Space ID or unique name')
+    .requiredOption('--revision <number>', 'Expected folder revision from folders list; keep it on retry', Number);
+  action(folderRevision(folders.command('move <folder>'))
+    .description('Move a folder and its subfolders, preserving IDs and area')
+    .option('--to-space <id>', 'Destination Space ID or unique name; defaults to the source Space')
+    .option('--parent <id>', 'Destination folder ID').option('--root', 'Move outside folders'), async ([folderId], options) => {
+    if (Boolean(options.root) === Boolean(options.parent))
+      throw failure('INVALID_ARGUMENT', 'Choose exactly one destination: --parent <folder-id> or --root.');
+    const source = await target(options.space, options);
+    const destination = options.toSpace ? await target(options.toSpace, options) : source;
+    result(await execute({ ...base('folder.move', options, source.spaceId), folderId,
+      expectedRevision: options.revision, destinationSpaceId: destination.spaceId, parentFolderId: options.parent ?? null }));
+  }, true);
+  action(folderRevision(folders.command('rename <folder> <name>')), async ([folderId, name], options) => {
+    const space = await target(options.space, options);
+    result(await execute({ ...base('folder.rename', options, space.spaceId), folderId, name, expectedRevision: options.revision }));
+  }, true);
+  action(avatarFlags(folderRevision(folders.command('icon <folder>'))).option('--clear', 'Remove the folder icon'), async ([folderId], options) => {
+    const space = await target(options.space, options);
+    const icon = avatar(options);
+    if (icon === undefined) throw failure('INPUT_REQUIRED', 'Choose --emoji, --image-url, --file or --clear.');
+    result(await execute({ ...base('folder.update', options, space.spaceId), folderId,
+      expectedRevision: options.revision, patch: { icon } }));
+  }, true);
+  action(folderRevision(folders.command('description <folder> [text]'))
+    .description('Set or clear a folder description').option('--clear', 'Remove the description'), async ([folderId, text], options) => {
+    if (options.clear && text !== undefined) throw failure('INVALID_ARGUMENT', 'Choose description text or --clear.');
+    if (text === undefined && !options.clear) throw failure('INPUT_REQUIRED', 'Supply description text or --clear.');
+    const space = await target(options.space, options);
+    result(await execute({ ...base('folder.update', options, space.spaceId), folderId,
+      expectedRevision: options.revision, patch: { description: options.clear ? null : text } }));
+  }, true);
+  action(avatarFlags(folderRevision(folders.command('edit <folder>')))
+    .description('Edit folder fields together in one update')
+    .option('--name <name>', 'New folder name').option('--description <text>', 'New description')
+    .option('--clear-description', 'Remove the description').option('--clear-icon', 'Remove the icon'), async ([folderId], options) => {
+    if (options.clearDescription && options.description !== undefined)
+      throw failure('INVALID_ARGUMENT', 'Choose --description or --clear-description.');
+    const patch = {};
+    if (options.name !== undefined) patch.name = options.name;
+    if (options.description !== undefined || options.clearDescription)
+      patch.description = options.clearDescription ? null : options.description;
+    const icon = avatar({ ...options, clear: options.clearIcon });
+    if (icon !== undefined) patch.icon = icon;
+    if (!Object.keys(patch).length) throw failure('INPUT_REQUIRED', 'Choose a name, description or icon to edit.');
+    const space = await target(options.space, options);
+    result(await execute({ ...base('folder.update', options, space.spaceId), folderId,
+      expectedRevision: options.revision, patch }));
+  }, true);
+  action(folderOptions(folders.command('sorts').description('List saved sort and manual order settings')), async (_, options) => {
+    const space = await target(options.space, options);
+    result(await execute({ apiVersion: 1, method: 'collection.view.list', spaceId: space.spaceId, area: options.area }));
+  });
+  const collectionOptions = command => folderOptions(command).option('--parent <id>', 'Sort this folder’s children; omit for top level')
+    .requiredOption('--revision <number>', 'Expected settings revision; zero before the first saved setting', Number);
+  action(collectionOptions(folders.command('sort').description('Set how one level sorts folders'))
+    .requiredOption('--by <key>', 'name, created, updated, opened or manual')
+    .option('--ascending', 'A–Z or oldest first').option('--descending', 'Z–A or newest first'), async (_, options) => {
+    if (options.ascending && options.descending) throw failure('INVALID_ARGUMENT', 'Choose --ascending or --descending.');
+    const space = await target(options.space, options);
+    result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
+      parentFolderId: options.parent ?? null, expectedRevision: options.revision,
+      sort: { key: options.by, descending: options.ascending ? false : options.descending ? true : !['name', 'manual'].includes(options.by) } }));
+  }, true);
+  action(collectionOptions(folders.command('order').description('Save a manual sibling order without dragging'))
+    .requiredOption('--items <items>', 'Comma-separated folder:ID entries; empty text clears the saved order'), async (_, options) => {
+    const space = await target(options.space, options);
+    const manualOrder = options.items ? options.items.split(',').map(value => {
+      const split = value.indexOf(':');
+      if (split < 0) throw failure('INVALID_ARGUMENT', 'Use folder:ID for each entry.');
+      return { resourceType: value.slice(0, split), resourceId: value.slice(split + 1) };
+    }) : [];
+    result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
+      parentFolderId: options.parent ?? null, expectedRevision: options.revision,
+      sort: { key: 'manual', descending: false }, manualOrder }));
+  }, true);
+  const resourceCommands = program.command('resources').description('Read item dates or record explicit page-opening activity');
+  action(resourceCommands.command('list').option('--space <id>', 'Space ID or unique name'), async (_, options) => {
+    const space = await target(options.space, options);
+    result(await execute({ apiVersion: 1, method: 'resource.metadata.list', spaceId: space.spaceId }));
+  });
+  action(resourceCommands.command('opened <type> <id>').description('Record an actual page opening; does not navigate a desktop window')
+    .option('--space <id>', 'Space ID or unique name'), async ([resourceType, resourceId], options) => {
+    const space = await target(options.space, options);
+    result(await execute({ ...base('resource.opened', options, space.spaceId), resourceType, resourceId }));
+  }, true);
   const pages = program.command('pages').description('Read saved pages in an explicit Space');
   action(pages.command('list').option('--space <id>', 'Space ID or unique name')
     .option('--limit <number>', 'Maximum number of pages', Number).option('--after <id>', 'Pagination token'), async (_, options) => {
@@ -204,7 +332,7 @@ export async function runInteractiveCli(options) {
   const { input = process.stdin, output = process.stdout } = options;
   const state = { spaceId: null, name: null };
   output.write('Clutter\nType help for commands, or exit to leave.\n');
-  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'pages list', 'pages read', 'access status', 'help', 'exit'];
+  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages list', 'pages read', 'access status', 'help', 'exit'];
   // Node's public readline owns editing, completion, history and cancellation.
   const rl = createInterface({ input, output, terminal: true,
     completer: line => [completions.filter(value => value.startsWith(line)), line] });

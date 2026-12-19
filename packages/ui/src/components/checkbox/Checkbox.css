@@ -13,7 +13,6 @@
   cursor: pointer;
   color: var(--foreground-tertiary);
   vertical-align: top;
-  --checkbox-unchecked-fill: var(--neutral-75);
 
   transition:
     opacity 150ms ease,
@@ -24,18 +23,23 @@
   color: var(--accent);
 }
 
+.checkbox {
+  --checkbox-unchecked-fill: var(--neutral-75);
+}
+
 [data-theme='dark'] .checkbox {
   --checkbox-unchecked-fill: var(--neutral-950);
 }
 
+/* Both React checkboxes and editor task widgets paint the glyph, not the interaction slot.
+ * The unchecked outline retains its resting colour; only the glyph fill changes. */
 .checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect,
-.checkbox[aria-checked='false']:not(:disabled):is(:hover, :focus-visible)
-  svg
-  rect {
+.checkbox[aria-checked='false']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) svg rect {
   fill: var(--checkbox-unchecked-fill);
 }
 
-.checkbox[aria-checked='true']:not(:disabled):is(:hover, :focus-visible) {
+/* Match the primary button's brand hover recipe; the checkmark stays unchanged. */
+.checkbox[aria-checked='true']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: color-mix(
     in srgb,
     var(--surface-brand),
@@ -43,7 +47,11 @@
   );
 }
 
-.checkbox:focus-visible {
+/* The 16px glyph is centred in a transparent 20px button. A zero
+ * offset leaves a 2px visual gap to the glyph. The 8px button radius
+ * follows the 6px glyph radius plus that gap. Match both shared focus paths. */
+.checkbox:focus-visible,
+:where(html[data-overlay-input='keyboard'] .overlay) .checkbox:focus {
   outline-offset: 0;
 }
 

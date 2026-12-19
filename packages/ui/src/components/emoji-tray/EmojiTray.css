@@ -57,11 +57,12 @@
   cursor: pointer;
 }
 
-.emoji-tray__item:focus-visible {
+.emoji-tray__item:focus-visible,
+:where(html[data-overlay-input='keyboard'] .overlay) .emoji-tray__item:focus {
   outline-offset: -2px;
 }
 
-.emoji-tray__item:is(:hover, :focus-visible) {
+.emoji-tray__item:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   background: var(--surface-hover);
 }
 

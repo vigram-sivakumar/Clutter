@@ -31,6 +31,7 @@
   z-index: 2;
   border-radius: inherit;
   background: var(--surface-primary);
+  padding-bottom: 1px;
 }
 
 .page[data-cover-placement="side"] > .page__document {
@@ -44,6 +45,7 @@
   min-width: 0;
   min-height: 0;
   overflow: clip;
+  position: relative;
   container: clutter-page / inline-size;
 }
 
@@ -55,13 +57,14 @@
 
 .page__content[data-scroll-viewport],
 .note-scroll[data-scroll-viewport] {
+  --scroll-viewport-top-inset: var(--scroll-viewport-clearance);
+  --scroll-viewport-bottom-inset: var(--scroll-viewport-clearance);
   --page-scroll-threshold: var(--space-96);
   --page-scroll-clearance: var(--page-scroll-threshold);
 }
 
 :is(.page__content, .note-scroll)[data-page-scrollable] {
   --page-scroll-clearance: calc(25vh + var(--space-128));
-  --scroll-viewport-bottom-inset: var(--space-48);
 }
 
 .page__content[data-scroll-viewport]::after,
@@ -79,8 +82,8 @@
 .editor-pane:has(> .note-scroll[data-page-scrollable])::after {
   content: '';
   position: absolute;
-  inset: auto var(--space-8) 1px;
-  height: var(--space-48);
+  inset: auto var(--space-12) 1px;
+  height: var(--scroll-viewport-clearance);
   background: var(--surface-primary);
   -webkit-mask-image: var(--scroll-fade-mask);
   mask-image: var(--scroll-fade-mask);

@@ -64,7 +64,7 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 7);
+  assert.equal(tools.length, 17);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -129,6 +129,156 @@ test('installed CLI and named MCP share one owner, guarded Space writes, avatars
   assert.equal((await json(f, ['spaces', 'list'])).spaces.length, 2);
 });
 
+test('installed folder CLI and MCP share hierarchy, scoped icons and exact retry', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Folder Studio']);
+  const other = await json(f, ['spaces', 'create', 'Other Studio']);
+  const png = join(base, 'folder-icon.png');
+  writeFileSync(png, screenshotPng(3, 2));
+  const root = await json(f, ['folders', 'create', 'Projects', '--space', space.spaceId, '--file', png]);
+  assert.equal(root.parentFolderId, null);
+  const client = await mcp(t, f);
+  const call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const request = { spaceId: space.spaceId, parentFolderId: root.folderId, area: 'notes',
+    name: 'Research', operationId: 'research', description: 'Client work' };
+  const nested = (await call('clutter_folder_create', request)).value;
+  assert.equal(nested.parentFolderId, root.folderId);
+  assert.deepEqual((await call('clutter_folder_create', request)).value, nested);
+  assert.equal((await call('clutter_folder_create', { ...request, name: 'Different' })).error.code, 'OPERATION_ID_REUSED');
+  assert.deepEqual((await json(f, ['folders', 'list', '--space', space.spaceId, '--parent', root.folderId])).folders,
+    [Object.fromEntries(Object.entries(nested).filter(([key]) => key !== 'operationId'))]);
+  assert.equal((await json(f, ['folders', 'list', '--space', space.spaceId, '--root'])).folders.length, 1);
+  assert.equal((await json(f, ['folders', 'create', ' projects ', '--space', space.spaceId], 1)).error.code, 'FOLDER_NAME_EXISTS');
+  assert.equal((await call('clutter_folder_create', { ...request, spaceId: other.spaceId })).error.code, 'FOLDER_PARENT_NOT_FOUND');
+  assert.equal((await call('clutter_folder_create', { ...request, area: 'assets', operationId: 'wrong-area' })).error.code, 'FOLDER_PARENT_NOT_FOUND');
+  const icon = { folderId: root.folderId, hash: root.icon.hash, spaceId: space.spaceId };
+  assert.equal((await call('clutter_folder_icon_read', icon)).value.payload, readFileSync(png).toString('base64'));
+  assert.equal((await call('clutter_folder_icon_read', { ...icon, spaceId: other.spaceId })).error.code, 'FOLDER_ICON_NOT_FOUND');
+  const listed = (await call('clutter_folder_list', { spaceId: space.spaceId, area: 'notes' })).value;
+  assert.equal(listed.folders.length, 2);
+  assert.deepEqual(listed, await json(f, ['folders', 'list', '--space', space.spaceId]));
+  await json(f, ['spaces', 'delete', space.spaceId, '--confirm-name', 'Folder Studio']);
+  assert.equal((await call('clutter_folder_list', { spaceId: space.spaceId, area: 'notes' })).error.code, 'SPACE_NOT_FOUND');
+});
+
+test('folder rename and icon changes preserve identity, guard revisions and replay across CLI and MCP', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Folder edits']);
+  const folder = await json(f, ['folders', 'create', 'Projects', '--space', space.spaceId, '--description', 'Keep this']);
+  const child = await json(f, ['folders', 'create', 'Research', '--space', space.spaceId, '--parent', folder.folderId]);
+  const taken = await json(f, ['folders', 'create', 'Taken', '--space', space.spaceId]);
+  const client = await mcp(t, f);
+  const call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const renameArgs = ['folders', 'rename', folder.folderId, 'Client projects', '--space', space.spaceId,
+    '--revision', '1', '--operation-id', 'rename-folder'];
+  const renamed = await json(f, renameArgs);
+  assert.equal(renamed.revision, 2);
+  assert.equal(renamed.createdAt, folder.createdAt);
+  assert.equal(renamed.folderId, folder.folderId);
+  assert.equal(renamed.description, 'Keep this');
+  const collision = await json(f, ['folders', 'rename', taken.folderId, ' client projects ', '--space', space.spaceId,
+    '--revision', '1'], 1);
+  assert.equal(collision.error.code, 'FOLDER_NAME_EXISTS');
+  const request = { spaceId: space.spaceId, folderId: folder.folderId, expectedRevision: 2,
+    operationId: 'folder-emoji', patch: { icon: { type: 'emoji', emoji: '🍊' } } };
+  assert.equal((await call('clutter_folder_update', { ...request, operationId: folder.operationId })).error.code, 'OPERATION_ID_REUSED');
+  const emoji = (await call('clutter_folder_update', request)).value;
+  assert.equal(emoji.revision, 3);
+  assert.equal((await call('clutter_folder_create', { spaceId: space.spaceId, area: 'notes',
+    parentFolderId: null, name: 'Reused', operationId: request.operationId })).error.code, 'OPERATION_ID_REUSED');
+
+  assert.equal(emoji.name, renamed.name);
+  assert.deepEqual(emoji.icon, request.patch.icon);
+  assert.deepEqual((await call('clutter_folder_update', request)).value, emoji);
+  assert.equal((await call('clutter_folder_update', { ...request, patch: { icon: null } })).error.code, 'OPERATION_ID_REUSED');
+  assert.equal((await call('clutter_folder_rename', { spaceId: space.spaceId, folderId: folder.folderId,
+    name: 'Stale', expectedRevision: 2, operationId: 'stale-folder' })).error.code, 'CONFLICT');
+  assert.deepEqual(await json(f, renameArgs), renamed);
+  const png = join(base, 'edited-folder-icon.png'); writeFileSync(png, screenshotPng(4, 3));
+  const image = await json(f, ['folders', 'icon', folder.folderId, '--space', space.spaceId, '--revision', '3', '--file', png]);
+  assert.equal(image.revision, 4);
+  const readArgs = { spaceId: space.spaceId, folderId: folder.folderId, hash: image.icon.hash };
+  assert.equal((await call('clutter_folder_icon_read', readArgs)).value.payload, readFileSync(png).toString('base64'));
+  const removed = await json(f, ['folders', 'icon', folder.folderId, '--space', space.spaceId, '--revision', '4', '--clear']);
+  assert.equal(removed.revision, 5);
+  assert.equal(removed.icon, undefined);
+  assert.equal(removed.createdAt, folder.createdAt);
+  assert.equal((await call('clutter_folder_icon_read', readArgs)).error.code, 'FOLDER_ICON_NOT_FOUND');
+  const listed = (await json(f, ['folders', 'list', '--space', space.spaceId])).folders;
+  assert.equal(listed.find(item => item.folderId === child.folderId).parentFolderId, folder.folderId);
+  assert.equal(listed.find(item => item.folderId === taken.folderId).name, 'Taken');
+  await json(f, ['access', 'enable', '--read-only']);
+  const reader = await mcp(t, f);
+  const denied = value(await reader.callTool({ name: 'clutter_folder_rename', arguments: {
+    spaceId: space.spaceId, folderId: folder.folderId, expectedRevision: 5, name: 'Denied', operationId: 'read-only-rename',
+  } }));
+  assert.equal(denied.error.code, 'FORBIDDEN');
+});
+
+test('combined and independent folder edits share one guarded patch across installed CLI and MCP', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Combined edits']);
+  const folder = await json(f, ['folders', 'create', 'Original', '--space', space.spaceId, '--description', 'Original description']);
+  const common = ['--space', space.spaceId];
+  const args = ['folders', 'edit', folder.folderId, ...common, '--revision', '1', '--name', 'Edited',
+    '--description', ' Combined description ', '--emoji', '🍋', '--operation-id', 'combined-edit'];
+  const edited = await json(f, args);
+  assert.equal(edited.revision, 2);
+  assert.equal(edited.name, 'Edited');
+  assert.equal(edited.description, 'Combined description');
+  assert.deepEqual(edited.icon, { type: 'emoji', emoji: '🍋' });
+  assert.equal(edited.createdAt, folder.createdAt);
+  assert.equal(edited.parentFolderId, folder.parentFolderId);
+  assert.deepEqual(await json(f, args), edited);
+  const client = await mcp(t, f);
+  const tool = (patch, expectedRevision, operationId) => client.callTool({ name: 'clutter_folder_update', arguments: {
+    spaceId: space.spaceId, folderId: folder.folderId, patch, expectedRevision, operationId,
+  } }).then(value);
+  const tools = await client.listTools();
+  const patchSchema = tools.tools.find(tool => tool.name === 'clutter_folder_update').inputSchema.properties.patch;
+  assert.equal(patchSchema.minProperties, 1);
+  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'description', 'icon']);
+  const description = (await tool({ description: 'Only description' }, 2, 'description')).value;
+  assert.equal(description.name, edited.name);
+  assert.equal(description.revision, 3);
+  assert.deepEqual(description.icon, edited.icon);
+  const cleared = await json(f, ['folders', 'description', folder.folderId, ...common, '--revision', '3', '--clear']);
+  assert.equal(cleared.revision, 4);
+  assert.equal(cleared.description, undefined);
+  assert.deepEqual(cleared.icon, edited.icon);
+  const restored = await json(f, ['folders', 'description', folder.folderId, 'New description', ...common, '--revision', '4']);
+  assert.equal(restored.description, 'New description');
+  const iconRemoved = (await tool({ icon: null }, 5, 'clear-icon')).value;
+  assert.equal(iconRemoved.revision, 6);
+  assert.equal(iconRemoved.icon, undefined);
+  assert.equal(iconRemoved.description, restored.description);
+  const nameOnly = await json(f, ['folders', 'rename', folder.folderId, 'Name only', ...common, '--revision', '6']);
+  assert.equal(nameOnly.description, restored.description);
+  assert.equal((await tool({ description: null }, 6, 'stale-description')).error.code, 'CONFLICT');
+  assert.deepEqual(await json(f, args), edited, 'replay returns the original combined receipt after later edits');
+  assert.equal((await json(f, ['command', JSON.stringify({ apiVersion: 1, method: 'folder.update', spaceId: space.spaceId,
+    folderId: folder.folderId, patch: {}, expectedRevision: 7, operationId: 'empty' })], 1)).error.code, 'INVALID_REQUEST');
+  for (const invalid of [
+    ['edit', folder.folderId],
+    ['description', folder.folderId],
+    ['edit', folder.folderId, '--description', 'Conflicting', '--clear-description'],
+    ['edit', folder.folderId, '--clear-icon', '--emoji', '🍊'],
+    ['description', folder.folderId, 'Conflicting', '--clear'],
+  ]) assert.equal((await json(f, ['folders', ...invalid, ...common, '--revision', '7'], 1)).ok, false);
+  const bothCleared = await json(f, ['folders', 'edit', folder.folderId, ...common, '--revision', '7', '--clear-icon', '--clear-description']);
+  assert.equal(bothCleared.revision, 8);
+  assert.equal(bothCleared.description, undefined);
+  assert.equal(bothCleared.icon, undefined);
+  await json(f, ['access', 'enable', '--read-only']);
+  const reader = await mcp(t, f);
+  const denied = value(await reader.callTool({ name: 'clutter_folder_update', arguments: {
+    spaceId: space.spaceId, folderId: folder.folderId, expectedRevision: 8, operationId: 'denied-edit',
+    patch: { name: 'Denied', description: 'Denied', icon: { type: 'emoji', emoji: '🍊' } },
+  } }));
+  assert.equal(denied.error.code, 'FORBIDDEN');
+  assert.equal((await json(f, ['folders', 'list', ...common])).folders[0].name, nameOnly.name);
+});
+
 test('installed access revocation and read-only grants apply to already connected MCP and CLI', async t => {
   const f = fixture();
   await json(f, ['spaces', 'create', 'Keep']);
@@ -173,7 +323,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 7);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 17);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -278,4 +428,112 @@ test('installed page commands preserve explicit Space routing and Core paginatio
   const read = await json(f, ['pages', 'read', 'page-a', '--space', space.spaceId]);
   assert.equal(read.pageId, 'page-a');
   assert.equal((await json(f, ['pages', 'list', '--limit', '1', '--no-input'], 1)).error.code, 'SPACE_REQUIRED');
+});
+
+test('installed CLI and named MCP move the same folder subtree within and between Spaces', async t => {
+  const f = fixture();
+  const a = await json(f, ['spaces', 'create', 'Move A']);
+  const b = await json(f, ['spaces', 'create', 'Move B']);
+  const folder = await json(f, ['folders', 'create', 'Projects', '--space', a.spaceId, '--emoji', '🍊']);
+  const child = await json(f, ['folders', 'create', 'Design', '--space', a.spaceId, '--parent', folder.folderId]);
+  const parent = await json(f, ['folders', 'create', 'Clients', '--space', b.spaceId]);
+  const args = ['folders', 'move', folder.folderId, '--space', a.spaceId, '--to-space', 'Move B',
+    '--parent', parent.folderId, '--revision', '1', '--operation-id', 'cli-move'];
+  for (const flags of [[], ['--root', '--parent', parent.folderId]]) {
+    const rejected = await json(f, ['folders', 'move', folder.folderId, '--space', a.spaceId, '--revision', '1', ...flags], 1);
+    assert.equal(rejected.error.code, 'INVALID_ARGUMENT');
+  }
+  const moved = await json(f, args);
+  assert.equal(moved.folderId, folder.folderId); assert.equal(moved.spaceId, b.spaceId);
+  assert.equal(moved.parentFolderId, parent.folderId); assert.equal(moved.revision, 2);
+  const client = await mcp(t, f);
+  const schema = (await client.listTools()).tools.find(tool => tool.name === 'clutter_folder_move');
+  assert.deepEqual(schema.inputSchema.required, ['spaceId', 'operationId', 'folderId', 'expectedRevision', 'destinationSpaceId', 'parentFolderId']);
+  assert.equal(schema.annotations.readOnlyHint, false);
+  const call = args => client.callTool({ name: 'clutter_folder_move', arguments: args }).then(value);
+  const receipt = { spaceId: a.spaceId, folderId: folder.folderId, expectedRevision: 1, operationId: 'cli-move',
+    destinationSpaceId: b.spaceId, parentFolderId: parent.folderId };
+  assert.deepEqual((await call(receipt)).value, moved);
+  assert.deepEqual(await json(f, args), moved);
+  assert.equal((await json(f, ['folders', 'list', '--space', a.spaceId])).folders.length, 0);
+  const targetRows = (await json(f, ['folders', 'list', '--space', b.spaceId])).folders;
+  assert.equal(targetRows.find(row => row.folderId === child.folderId).parentFolderId, folder.folderId);
+  const rooted = (await call({ ...receipt, spaceId: b.spaceId, operationId: 'mcp-root', expectedRevision: 2, parentFolderId: null })).value;
+  assert.equal(rooted.parentFolderId, null); assert.equal(rooted.revision, 3);
+  assert.equal((await call({ ...receipt, spaceId: b.spaceId, operationId: 'cycle', expectedRevision: 3,
+    parentFolderId: child.folderId })).error.code, 'FOLDER_CYCLE');
+  const inverse = await json(f, ['folders', 'move', folder.folderId, '--space', b.spaceId, '--to-space', a.spaceId,
+    '--root', '--revision', '3', '--operation-id', 'restore-original-location']);
+  assert.equal(inverse.spaceId, a.spaceId); assert.equal(inverse.createdAt, folder.createdAt);
+  assert.deepEqual((await call({ ...receipt, spaceId: b.spaceId, expectedRevision: 3,
+    operationId: 'restore-original-location', destinationSpaceId: a.spaceId, parentFolderId: null })).value, inverse);
+  assert.equal((await json(f, ['folders', 'list', '--space', a.spaceId])).folders.find(item => item.folderId === child.folderId).parentFolderId,
+    folder.folderId, 'UI Undo uses this same guarded inverse, including the subtree');
+  await json(f, ['access', 'enable', '--read-only']);
+  const reader = await mcp(t, f);
+  assert.equal(value(await reader.callTool({ name: 'clutter_folder_move', arguments: {
+    ...receipt, spaceId: b.spaceId, expectedRevision: 3, operationId: 'denied-move', parentFolderId: null,
+  } })).error.code, 'FORBIDDEN');
+});
+
+test('installed sorting, manual order and resource dates share guarded Core operations with named MCP', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Sorted']);
+  const folder = await json(f, ['folders', 'create', 'Projects', '--space', space.spaceId]);
+  const client = await mcp(t, f);
+  const call = (name, args) => client.callTool({ name, arguments: args }).then(value);
+  const initial = await json(f, ['resources', 'list', '--space', space.spaceId]);
+  assert.equal(initial.resources[0].createdAt, folder.createdAt);
+  assert.equal(initial.resources[0].lastEditedAt, folder.updatedAt);
+  assert.equal(initial.resources[0].lastOpenedAt, null);
+  const sortArgs = ['folders', 'sort', '--space', space.spaceId, '--by', 'created', '--revision', '0', '--operation-id', 'sort-created'];
+  const sorted = await json(f, sortArgs);
+  assert.deepEqual(sorted.sort, { key: 'created', descending: true });
+  assert.deepEqual(await json(f, sortArgs), sorted);
+  const fromMcp = await call('clutter_collection_view_list', { spaceId: space.spaceId, area: 'notes' });
+  assert.equal(fromMcp.value.views[0].sort.key, 'created');
+  const manual = (await call('clutter_collection_view_update', { spaceId: space.spaceId, area: 'notes', parentFolderId: null,
+    expectedRevision: 1, operationId: 'manual-order', sort: { key: 'manual', descending: false },
+    manualOrder: [{ resourceType: 'folder', resourceId: folder.folderId }] })).value;
+  const named = await json(f, ['folders', 'sort', '--space', space.spaceId, '--by', 'name', '--descending', '--revision', '2']);
+  assert.deepEqual(named.manualOrder, manual.manualOrder);
+  const cleared = await json(f, ['folders', 'order', '--space', space.spaceId, '--revision', '3', '--items', '']);
+  assert.deepEqual(cleared.manualOrder, []);
+  const reordered = await json(f, ['folders', 'order', '--space', space.spaceId, '--revision', '4', '--items', 'folder:' + folder.folderId]);
+  assert.equal(reordered.manualOrder[0].resourceId, folder.folderId);
+  const viewsBeforeInvalidOrder = await json(f, ['folders', 'sorts', '--space', space.spaceId]);
+  await json(f, ['command', JSON.stringify({ apiVersion: 1, method: 'page.create', spaceId: space.spaceId,
+    pageId: 'unfiled-note', kind: 'note', operationId: 'create-unfiled', properties: {}, content: pageContent('Unfiled', 'Kept in its Space') })]);
+  assert.equal((await json(f, ['folders', 'order', '--space', space.spaceId, '--revision', '5',
+    '--items', 'page:unfiled-note'], 1)).error.code, 'INVALID_ORDER');
+  for (const parentFolderId of [null, folder.folderId]) {
+    const rejected = await call('clutter_collection_view_update', { spaceId: space.spaceId, area: 'notes', parentFolderId,
+      expectedRevision: parentFolderId ? 0 : 5, operationId: parentFolderId ? 'mcp-unfiled-child' : 'mcp-unfiled-root',
+      sort: { key: 'manual', descending: false }, manualOrder: [{ resourceType: 'page', resourceId: 'unfiled-note' }] });
+    assert.equal(rejected.error.code, 'INVALID_ORDER');
+  }
+  assert.deepEqual(await json(f, ['folders', 'sorts', '--space', space.spaceId]), viewsBeforeInvalidOrder);
+  const listed = await json(f, ['command', JSON.stringify({ apiVersion: 1, method: 'page.list', spaceId: space.spaceId })]);
+  assert.deepEqual(listed.pages.map(page => page.pageId), ['unfiled-note']);
+  const readNote = await call('clutter_command', { apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId: 'unfiled-note' });
+  assert.equal(readNote.value.title, 'Unfiled');
+  assert.equal((await json(f, ['folders', 'sort', '--space', space.spaceId, '--by', 'opened', '--revision', '0'], 1)).error.code, 'CONFLICT');
+  const openedArgs = ['resources', 'opened', 'folder', folder.folderId, '--space', space.spaceId, '--operation-id', 'opened-folder'];
+  const opened = await json(f, openedArgs);
+  assert.ok(opened.lastOpenedAt); assert.equal(opened.lastEditedAt, folder.updatedAt);
+  assert.deepEqual(await json(f, openedArgs), opened);
+  const metadata = (await call('clutter_resource_metadata_list', { spaceId: space.spaceId })).value;
+  assert.equal(metadata.resources[0].lastOpenedAt, opened.lastOpenedAt);
+  const folderView = (await call('clutter_collection_view_update', { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
+    expectedRevision: 0, operationId: 'inside-sort', sort: { key: 'opened', descending: true } })).value;
+  assert.equal(folderView.revision, 1);
+  assert.equal((await json(f, ['folders', 'sorts', '--space', space.spaceId])).views.length, 2);
+  await json(f, ['access', 'enable', '--read-only']);
+  const reader = await mcp(t, f);
+  const read = await reader.callTool({ name: 'clutter_resource_metadata_list', arguments: { spaceId: space.spaceId } });
+  assert.equal(value(read).ok, true);
+  assert.equal(value(await reader.callTool({ name: 'clutter_collection_view_update', arguments: {
+    spaceId: space.spaceId, area: 'notes', parentFolderId: null, expectedRevision: 5,
+    operationId: 'denied-sorting', sort: { key: 'name', descending: false },
+  } })).error.code, 'FORBIDDEN');
 });

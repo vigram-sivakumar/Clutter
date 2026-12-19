@@ -5,18 +5,21 @@ import { OverflowMenu } from '../../components/menu/OverflowMenu';
 
 export function SidebarEntryActions({
   addLabel,
+  onAdd,
+  triggerRef,
   moreLabel = 'More actions',
   menu,
 }) {
   return (
     <>
       {addLabel && (
-        <Button size="xs" isIconOnly aria-label={addLabel} disabled>
+        <Button size="xs" isIconOnly aria-label={addLabel} onClick={onAdd} disabled={!onAdd}>
           <AppIcon icon="plus" />
         </Button>
       )}
       <OverflowMenu
         {...menu}
+        triggerRef={triggerRef}
         buttonSize="xs"
         alignment="start"
         buttonProps={{ 'aria-label': moreLabel }}

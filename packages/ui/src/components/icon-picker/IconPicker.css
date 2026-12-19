@@ -140,7 +140,7 @@
   transition: transform 180ms ease;
 }
 
-.icon-picker-trigger:is(:hover, :focus-visible) .icon-picker-trigger__visual {
+.icon-picker-trigger:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-picker-trigger__visual {
   transform: scale(0.94);
 }
 
@@ -149,7 +149,7 @@
     transition: none;
   }
 
-  .icon-picker-trigger:is(:hover, :focus-visible) .icon-picker-trigger__visual {
+  .icon-picker-trigger:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) .icon-picker-trigger__visual {
     transform: none;
   }
 }

@@ -26,14 +26,18 @@
 /* A mouse-focused button may retain focus after the pointer leaves. */
 .entry:is(:hover, :focus-visible, :has(:focus-visible))
   .tree-entry-leading--has-caret
-  .tree-entry-leading__caret {
+  .tree-entry-leading__caret,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus
+  .tree-entry-leading--has-caret .tree-entry-leading__caret {
   opacity: 1;
   pointer-events: auto;
 }
 
 .entry:is(:hover, :focus-visible, :has(:focus-visible))
   .tree-entry-leading--has-caret
-  .tree-entry-leading__icon {
+  .tree-entry-leading__icon,
+:where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus
+  .tree-entry-leading--has-caret .tree-entry-leading__icon {
   opacity: 0;
   pointer-events: none;
 }

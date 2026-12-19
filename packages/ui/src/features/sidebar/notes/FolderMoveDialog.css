@@ -1,0 +1,10 @@
+.folder-move-dialog__status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-inline: var(--space-6);
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}

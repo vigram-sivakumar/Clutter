@@ -55,7 +55,7 @@ export const resourceMenuProfiles = {
     'archive',
   ],
   folder: [
-    'rename',
+    'edit',
     'change-icon',
     'toggle-favorite',
     'move-to',

@@ -1,4 +1,5 @@
 import React from 'react';
+import { hasModalOverlay } from '../overlay/hooks/useOverlayInteractions';
 import {
   Children,
   createContext,
@@ -30,7 +31,7 @@ export function Tabs({
   'aria-label': ariaLabel,
   id,
   panelId,
-  canRecoverFocus = () => true,
+  canRecoverFocus = () => !hasModalOverlay(),
 }) {
   const generatedId = useId();
   const scope = id ?? generatedId;

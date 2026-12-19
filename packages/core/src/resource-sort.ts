@@ -1,0 +1,29 @@
+import type { CollectionSort, ResourceRef } from './contracts.ts';
+
+export const defaultCollectionSort: CollectionSort = { key: 'manual', descending: false };
+export const resourceOrderId = (resource: ResourceRef): string => `${resource.resourceType}:${resource.resourceId}`;
+export function pickCollectionSort(previous: CollectionSort = defaultCollectionSort, key: CollectionSort['key']): CollectionSort {
+  return { key, descending: key === 'manual' ? false
+    : previous.key === key ? !previous.descending : key !== 'name' };
+}
+
+/** One order policy for every container/peer. Null dates stay last in either
+ * direction; ties always use name then typed stable ID. Manual never overwrites
+ * its saved sequence when another sort is selected. */
+export function sortResources<T extends ResourceRef & {
+  title: string; createdAt?: string | null; lastEditedAt?: string | null; lastOpenedAt?: string | null;
+}>(items: readonly T[], sort: CollectionSort = defaultCollectionSort, manualOrder: readonly ResourceRef[] = []): T[] {
+  const ranks = new Map(manualOrder.map((item, index) => [resourceOrderId(item), index]));
+  const byName = (a: T, b: T) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+    || resourceOrderId(a).localeCompare(resourceOrderId(b));
+  return [...items].sort((a, b) => {
+    if (sort.key === 'manual')
+      return (ranks.get(resourceOrderId(a)) ?? Infinity) - (ranks.get(resourceOrderId(b)) ?? Infinity) || byName(a, b);
+    if (sort.key === 'name') return (sort.descending ? -1 : 1) * a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+      || resourceOrderId(a).localeCompare(resourceOrderId(b));
+    const field = sort.key === 'created' ? 'createdAt' : sort.key === 'updated' ? 'lastEditedAt' : 'lastOpenedAt';
+    const left = a[field], right = b[field];
+    if (!left || !right) return left ? -1 : right ? 1 : byName(a, b);
+    return (sort.descending ? -1 : 1) * left.localeCompare(right) || byName(a, b);
+  });
+}

@@ -298,3 +298,115 @@ one shared React web UI; PM owns editable DOM; no React body mirror or separate
 title/task save pipeline; stable view/context identity; independent view histories;
 safe close/protection across all retained work. Old Markdown/CM6 code is not a
 compatibility constraint. Do not reopen the completed host-selection research.
+
+
+## Shared Move destination picker — 18 December 2026
+
+The user approved reusing Markdown main's MoveDestinationPicker and its shared
+card/list/controls throughout Structured. Import the presentation and styles;
+keep destination eligibility and movement in Structured Core and its existing
+window/transport owners.
+
+- Choose the destination Space at the top, then search/browse that Space's
+  folders. This changes the destination context, independently of the current
+  window's active Space.
+- The Space chooser replaces the Move to text heading, beside the close button.
+  Search follows it directly. The destination outside any parent folder is
+  labeled Move to [Space name] with the shared arrow-down-right icon and no secondary
+  label. Hide this row when the folder is already directly in that same Space.
+  Do not add another Home or Top level row. The selector caret hugs
+  the Space name using the sidebar footer selector's intrinsic-width layout.
+- Browse an expandable folder tree using the same Entry, TreeEntryLeading and
+  Caret controls and hierarchy-key behavior as the sidebar. Clicking the arrow
+  expands/collapses; choosing the row selects the destination. A collapsed
+  ancestor hides all descendants. Picker expansion stays local to the picker.
+- Searching presents flat matching results with parent paths and no expansion
+  controls. Clearing search returns to the browsed tree.
+- Exclude the source folder, descendants and current parent as destinations in
+  its source Space. Omitting the current parent must not hide other eligible
+  folders inside it: connect them to their nearest displayed ancestor and keep
+  the full canonical ancestor path in search results.
+- Keep one continuous list without Recent/Folders sections. Sort recently opened
+  or used destinations first within each parent; rank search matches across the
+  selected Space. Unvisited items fall back to alphabetical order. Keep ordering
+  stable for an opening. This supersedes the earlier all-flat browsing choice.
+- The picker remembers successful destination IDs only for this window session.
+  Persistent folder activity remains separate implementation work.
+
+- Choosing a destination moves immediately, matching main; there is no separate
+  Move confirmation button.
+- Folder creation continues through the shared New folder overlay. A picker
+  creation request delegates to that flow rather than creating records itself;
+  its returned folder ID is immediately selected through the same Move handler,
+  matching main. A move failure keeps the created folder and shows move retry.
+
+The shared UI reuses Clutter's picker and sidebar controls, ancestor paths and
+root destinations; Notion is a reference rather than the design system. The agreed flow is wired through the shared Core [folder move command](../../development.md#folder-move-picker). Implementation/verification states belong in
+the active branch ledger.
+
+
+## Persistent container sorting and opened activity — 19 December 2026
+
+The user requested Name, Created, Last edited, Last opened and Manual sorting
+at the top level and within each folder before importing main's sidebar drag
+implementation. Reuse existing menus and its persistent preference-panel
+interaction. Reselecting a nonmanual key reverses direction; Name starts A–Z,
+dates newest first. Missing dates stay last. Manual keeps its saved order when
+switching to another key; typed folder/page identities share one sibling order.
+The choices persist per Space/area/parent and refresh across windows.
+
+The user corrected an accidental response and confirmed Last opened only when
+clicking a name and opening the item as a page. Do not record expansion, list/
+search visibility, background preparation, restored editors or row highlighting
+as page opening. Folder collection navigation remains a separate capability;
+its future actual opening must call the same activity command.
+
+Following the user's restart-persistence question, sidebar active view,
+expanded/collapsed sections and folders, Show more, selection, width and visibility
+save per window and Space through its existing window-state owner. Expansion
+in one window does not expand folders in another. Sort/manual choices and item
+metadata use the shared Core path instead. Drag remains the next UI slice.
+
+
+## Toast feedback and contextual move Undo — 19 December 2026
+
+The user requested a clipboard leading icon for Space ID feedback, an
+arrow-down-right leading icon for folder move feedback, and Undo in the move
+toast's trailing slot. Extend the imported shared Toast with optional decorative
+leading content and use its existing actions slot/shared Button. Preserve the
+main component's timers, pause behavior, priority, positions and ARIA rules.
+
+Use the short generic messages Changed elsewhere. Try again.; Couldn’t confirm
+the change. Try again.; Finish the previous change first. Underlying Core codes,
+revision checks and exact retry identity remain with their existing owners.
+
+Move Undo is contextual: capture original Space/parent and accepted move revision,
+then submit the inverse through the same Core folder.move operation. Retain one
+inverse operation identity for retries; refuse conflicting later edits rather
+than adopting a newer revision. A pending Undo remains protected by the window
+close guard. Clear transient workspace toasts when switching Spaces. This adds
+no global editor Undo/Redo history and no separate storage writer.
+
+
+## Unfiled notes and folder membership — 19 December 2026
+
+The user deferred the Inbox view and requested logic that keeps unfiled notes
+out of the wrong location. A whole-Space page index must not imply folder
+membership. Until note-folder placement is implemented, the live Folders tree
+contains actual folders only, and folder manual ordering rejects unfiled page
+references. Notes remain saved in their Space and available through existing
+page commands and editor navigation. No synthetic Inbox folder or new view is
+introduced in this correction.
+
+
+## Shared row focus feedback — 19 December 2026
+
+The user approved correcting the shared Entry and input-mode owners rather than
+adding a sidebar override. Pointer focus alone does not keep row actions visible
+after leaving. Hover, visible keyboard focus, nested keyboard controls and open
+menus retain their action affordances. Preserve the selected background and DOM
+focus. Modifier-only presses leave the tracked input mode unchanged; Command
+alone must not activate the app's keyboard focus styling. Genuine Tab/Shift+Tab,
+arrow navigation and shortcut keys keep their existing behavior. Native browser
+focus-visible heuristics remain in use; do not blur rows or globally suppress
+focus rings.

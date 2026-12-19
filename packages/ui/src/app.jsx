@@ -41,6 +41,10 @@ const workspacePhase = (m) =>
 const hasOpenEditor = (m) => !m.initialEditorPending && m.navigation.tabs.length > 0;
 const pageSummaries = (m) => m.pages;
 const savedSpaces = (m) => m.spaces;
+const savedFolders = (m) => m.folders;
+const savedResourceMetadata = (m) => m.resourceMetadata;
+const savedCollectionViews = (m) => m.collectionViews;
+const savedSidebarState = (m) => m.sidebarState;
 const activePageId = (m) => m.pageId;
 const activeCover = (m) => m.covers.get(m.pageId);
 const navigation = (m) =>
@@ -169,12 +173,19 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const cover = useModel(model, activeCover);
   const pages = useModel(model, pageSummaries);
   const spaces = useModel(model, savedSpaces);
+  const folders = useModel(model, savedFolders);
+  const resourceMetadata = useModel(model, savedResourceMetadata);
+  const collectionViews = useModel(model, savedCollectionViews);
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
   const [revealed, setRevealed] = useState(false);
-  const [sidebarVisible, setSidebarVisible] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState();
+  const sidebarState = useModel(model, savedSidebarState);
+  const sidebarVisible = sidebarState.visible;
+  const sidebarWidth = sidebarState.width ?? undefined;
+  const setSidebarVisible = update => model.setSidebarState(previous => ({ ...previous,
+    visible: typeof update === 'function' ? update(previous.visible) : update }));
+  const setSidebarWidth = width => model.setSidebarState(previous => ({ ...previous, width }));
   const [sidebarSliding, setSidebarSliding] = useState(false);
   const compact = useMaxWidth(ownerDocument.defaultView, COVER_HIDE_BREAKPOINT);
   const narrow = useMaxWidth(ownerDocument.defaultView, COVER_SIDEBAR_BREAKPOINT);
@@ -278,7 +289,15 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               >
                 {spaceName && sidebar.type === WorkspaceSidebar
                   ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
-                      spaces={spaces} pages={pages} selectedPageId={pageId}
+                      spaces={spaces} folders={folders} selectedPageId={pageId}
+                      canCreateFolder={(...input) => model.canCreateFolder(...input)}
+                      onCreateFolder={(...input) => model.createFolder(...input)}
+                      onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}
+                      onMoveFolder={(...input) => model.moveFolder(...input)}
+                      onPrepareMoveUndo={(moved, original) => model.prepareFolderMoveUndo(moved, original)}
+                      listFolders={model.listFolders} resourceMetadata={resourceMetadata} collectionViews={collectionViews}
+                      onSort={(parent, key) => model.setCollectionSort(parent, key)}
+                      sidebarState={sidebarState} onSidebarStateChange={update => model.setSidebarState(update)}
                       onSwitchSpace={onSwitchSpace} onCreateSpace={onCreateSpace}
                       onUpdateSpace={onUpdateSpace} onRenameSpace={onRenameSpace} onDeleteSpace={onDeleteSpace} readAvatar={readAvatar}
                       onOpen={(id) => model.open(id)} onCreate={() => model.create()} />
@@ -377,7 +396,7 @@ export function createWorkspace(target, {
     model,
     mount(root = createRoot(target)) {
       root.render(
-        <ToastProvider>
+        <ToastProvider key={model.spaceId}>
         <App
           model={model}
           onStartupPhase={onStartupPhase}

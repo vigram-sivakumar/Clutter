@@ -24,7 +24,10 @@ import {
   parseAssetLinks,
   parseAssetMeta,
   parseSpaceAvatar,
+  parseFolder,
   parseSpaceCreatedAt,
+  parseResourceMetadata,
+  parseCollectionView,
 } from '../../core/src/contracts.ts';
 import type {
   Mutation,
@@ -35,10 +38,18 @@ import type {
   Space,
   SpaceAvatar,
   SpaceDeletion,
+  Folder,
+  FolderArea,
+  ResourceMetadata,
+  ResourceRef,
+  CollectionView,
+  CollectionSort,
 } from '../../core/src/contracts.ts';
 import type {
   Root,
   ProfileSpaceStore,
+  NewFolder,
+  FolderPatch,
   SpaceOperation,
   Stored,
   SpaceStore,
@@ -47,7 +58,7 @@ import type {
   RecoveryRoot,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderSchema, profileResourceSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -126,7 +137,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -147,19 +158,24 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12) {
         atomic(this.db, () => {
-          if (version === 4) {
-            this.db.exec(profileSpaceSchema);
-            // Preserve the Space v4 would have reopened.
-            this.db.exec(`INSERT INTO profile_workspace
-              SELECT 1,space_id FROM spaces ORDER BY display_name,space_id LIMIT 1`);
+          if (version !== 10 && version !== 11 && version !== 12) {
+            if (version === 4) {
+              this.db.exec(profileSpaceSchema);
+              // Preserve the Space v4 would have reopened.
+              this.db.exec(`INSERT INTO profile_workspace
+                SELECT 1,space_id FROM spaces ORDER BY display_name,space_id LIMIT 1`);
+            }
+            if (version === 4 || version === 5) this.db.exec(profileAvatarSchema);
+            if (version === 4 || version === 5 || version === 6) this.db.exec(profileLifecycleSchema);
+            if (version !== 8 && version !== 9) this.db.exec(profileAvatarReceiptSchema);
+            if (version !== 9) this.db.exec(profileDeletionSchema);
+            this.db.exec(profileCreationTimeSchema);
           }
-          if (version === 4 || version === 5) this.db.exec(profileAvatarSchema);
-          if (version === 4 || version === 5 || version === 6) this.db.exec(profileLifecycleSchema);
-          if (version !== 8 && version !== 9) this.db.exec(profileAvatarReceiptSchema);
-          if (version !== 9) this.db.exec(profileDeletionSchema);
-          this.db.exec(profileCreationTimeSchema);
+          if (version !== 11 && version !== 12) this.db.exec(profileFolderSchema);
+          if (version !== 12) this.db.exec(profileFolderEditSchema);
+          this.db.exec(profileResourceSchema);
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -306,6 +322,260 @@ export class SqliteProfile implements ProfileSpaceStore {
     return { mime, bytes: readObject({ dir: this.directory }, hash, { mime, bytes }) };
   }
 
+  listResourceMetadata(spaceId: string): ResourceMetadata[] {
+    return this.resourceMetadata(spaceId);
+  }
+
+  private resourceMetadata(spaceId: string, resource?: ResourceRef): ResourceMetadata[] {
+    if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    return this.db.prepare(`SELECT r.*,a.opened_at FROM (
+      SELECT space_id,'folder' AS resource_type,folder_id AS resource_id,created_at,updated_at FROM folders
+      UNION ALL SELECT h.space_id,'page',h.page_id,m.created_at,m.updated_at FROM heads h
+        LEFT JOIN page_metadata m ON m.space_id=h.space_id AND m.page_id=h.page_id
+      ) r LEFT JOIN resource_activity a ON a.space_id=r.space_id
+        AND a.resource_type=r.resource_type AND a.resource_id=r.resource_id
+      WHERE r.space_id=? ${resource ? 'AND r.resource_type=? AND r.resource_id=?' : ''}
+      ORDER BY r.resource_type,r.resource_id`).all(spaceId, ...(resource ? [resource.resourceType, resource.resourceId] : []))
+      .map(row => parseResourceMetadata({
+        spaceId, resourceType: row.resource_type, resourceId: row.resource_id,
+        createdAt: row.created_at, lastEditedAt: row.updated_at, lastOpenedAt: row.opened_at,
+      }));
+  }
+
+  private resourceOperation<T>(spaceId: string, input: unknown, operation: SpaceOperation,
+    parse: (value: unknown) => T, write: () => T): T {
+    return this.writeProfile(() => {
+      if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+      const request = stable(input);
+      const prior = this.db.prepare('SELECT * FROM resource_operations WHERE space_id=? AND operation_id=?').get(spaceId, operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
+        return parse(JSON.parse(String(prior.result)));
+      }
+      const result = write();
+      this.db.prepare('INSERT INTO resource_operations VALUES (?,?,?,?,?)').run(spaceId, operation.id, operation.actorId, request, stable(result));
+      return result;
+    });
+  }
+
+  recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata {
+    return this.resourceOperation(spaceId, { method: 'resource.opened', ...resource }, operation, parseResourceMetadata, () => {
+      const metadata = this.resourceMetadata(spaceId, resource)[0];
+      if (!metadata) throw new Fault('RESOURCE_NOT_FOUND');
+      // One profile's activity is shared across its windows, not content history.
+      const lastOpenedAt = metadata.lastOpenedAt && metadata.lastOpenedAt > openedAt ? metadata.lastOpenedAt : openedAt;
+      this.db.prepare(`INSERT INTO resource_activity VALUES (?,?,?,?) ON CONFLICT(space_id,resource_type,resource_id)
+        DO UPDATE SET opened_at=excluded.opened_at`).run(spaceId, resource.resourceType, resource.resourceId, lastOpenedAt);
+      return { ...metadata, lastOpenedAt };
+    });
+  }
+
+  listCollectionViews(spaceId: string, area: FolderArea): CollectionView[] {
+    if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    return this.db.prepare('SELECT * FROM collection_views WHERE space_id=? AND area=? ORDER BY parent_id').all(spaceId, area)
+      .map(row => parseCollectionView({ spaceId, area, parentFolderId: row.parent_id || null,
+        sort: { key: row.sort_key, descending: Boolean(row.descending) }, manualOrder: JSON.parse(String(row.manual_order)), revision: row.revision }));
+  }
+
+  updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null, expectedRevision: number,
+    sort: CollectionSort, manualOrder: ResourceRef[] | undefined, operation: SpaceOperation): CollectionView {
+    return this.resourceOperation(spaceId, { method: 'collection.view.update', area, parentFolderId, expectedRevision, sort, manualOrder },
+      operation, parseCollectionView, () => {
+        if (parentFolderId) this.assertFolderParent(spaceId, area, parentFolderId);
+        const previous = this.listCollectionViews(spaceId, area).find(view => view.parentFolderId === parentFolderId);
+        if ((previous?.revision ?? 0) !== expectedRevision) throw new Fault('CONFLICT');
+        if (manualOrder) {
+          const seen = new Set<string>();
+          for (const resource of manualOrder) {
+            const key = resource.resourceType + ':' + resource.resourceId;
+            if (seen.has(key)) throw new Fault('INVALID_ORDER');
+            seen.add(key);
+            // A Space-wide page index does not establish folder membership.
+            const sibling = resource.resourceType === 'folder' && this.db.prepare(
+              'SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND folder_id=?')
+              .get(spaceId, area, parentFolderId, resource.resourceId);
+            if (!sibling) throw new Fault('INVALID_ORDER');
+          }
+        }
+        const result = parseCollectionView({ spaceId, area, parentFolderId, sort,
+          manualOrder: manualOrder ?? previous?.manualOrder ?? [], revision: expectedRevision + 1 });
+        this.db.prepare(`INSERT INTO collection_views VALUES (?,?,?,?,?,?,?) ON CONFLICT(space_id,area,parent_id)
+          DO UPDATE SET sort_key=excluded.sort_key,descending=excluded.descending,manual_order=excluded.manual_order,revision=excluded.revision`)
+          .run(spaceId, area, parentFolderId ?? '', sort.key, sort.descending ? 1 : 0, stable(result.manualOrder), result.revision);
+        return result;
+      });
+  }
+
+  private folderFromRow(row: Record<string, unknown>): Folder {
+    return parseFolder({
+      folderId: row.folder_id, spaceId: row.space_id, area: row.area,
+      parentFolderId: row.parent_folder_id, name: row.name,
+      createdAt: row.created_at, updatedAt: row.updated_at, revision: row.revision,
+      ...(row.description === null ? {} : { description: row.description }),
+      ...(row.icon === null ? {} : { icon: JSON.parse(String(row.icon)) }),
+    });
+  }
+
+  listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null): Folder[] {
+    if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    if (parentFolderId) this.assertFolderParent(spaceId, area, parentFolderId);
+    const base = 'SELECT * FROM folders WHERE space_id=? AND area=?';
+    const order = ' ORDER BY name_key,folder_id';
+    const rows = parentFolderId === undefined ? this.db.prepare(base + order).all(spaceId, area)
+      : this.db.prepare(base + ' AND parent_folder_id IS ?' + order).all(spaceId, area, parentFolderId);
+    return rows.map(row => this.folderFromRow(row));
+  }
+
+  private assertFolderParent(spaceId: string, area: FolderArea, parentFolderId: string): void {
+    if (!this.db.prepare('SELECT 1 FROM folders WHERE space_id=? AND area=? AND folder_id=?')
+        .get(spaceId, area, parentFolderId)) throw new Fault('FOLDER_PARENT_NOT_FOUND');
+  }
+
+  createFolder(input: NewFolder, operation: SpaceOperation, createdAt: string): Folder {
+    return this.writeProfile(() => {
+      const { spaceId, area, parentFolderId, name, nameKey, description, icon } = input;
+      const request = stable(input);
+      const edit = this.db.prepare('SELECT actor_id FROM folder_operations WHERE space_id=? AND operation_id=?')
+        .get(spaceId, operation.id);
+      if (edit) throw new Fault(edit.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
+
+      const prior = this.db.prepare('SELECT * FROM folder_creations WHERE space_id=? AND operation_id=?')
+        .get(spaceId, operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
+        return parseFolder(JSON.parse(String(prior.result)));
+      }
+      if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+      if (parentFolderId) this.assertFolderParent(spaceId, area, parentFolderId);
+      if (this.db.prepare("SELECT 1 FROM folders WHERE space_id=? AND area=? AND COALESCE(parent_folder_id,'')=? AND name_key=?")
+          .get(spaceId, area, parentFolderId ?? '', nameKey)) throw new Fault('FOLDER_NAME_EXISTS');
+      const folder = parseFolder({
+        folderId: randomUUID(), spaceId, area, parentFolderId, name, createdAt,
+        updatedAt: createdAt, revision: 1, ...(description ? { description } : {}), ...(icon ? { icon } : {}),
+      });
+      const iconHash = icon && 'hash' in icon ? icon.hash : null;
+      if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
+      this.db.prepare('INSERT INTO folders VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(
+        folder.folderId, spaceId, area, parentFolderId, name, nameKey, description ?? null,
+        icon ? stable(icon) : null, iconHash, createdAt, createdAt, folder.revision);
+      this.db.prepare('INSERT INTO folder_creations VALUES (?,?,?,?,?)')
+        .run(spaceId, operation.id, operation.actorId, request, stable(folder));
+      return folder;
+    });
+  }
+
+  updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
+    operation: SpaceOperation, updatedAt: string): Folder {
+    return this.writeProfile(() => {
+      if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+      const request = stable({ folderId, expectedRevision, patch });
+      const creation = this.db.prepare('SELECT actor_id FROM folder_creations WHERE space_id=? AND operation_id=?')
+        .get(spaceId, operation.id);
+      if (creation) throw new Fault(creation.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
+
+      const prior = this.db.prepare('SELECT * FROM folder_operations WHERE space_id=? AND operation_id=?')
+        .get(spaceId, operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
+        return parseFolder(JSON.parse(String(prior.result)));
+      }
+      const row = this.db.prepare('SELECT * FROM folders WHERE space_id=? AND folder_id=?').get(spaceId, folderId);
+      if (!row) throw new Fault('FOLDER_NOT_FOUND');
+      const folder = this.folderFromRow(row);
+      if (folder.revision !== expectedRevision) throw new Fault('CONFLICT');
+      if (patch.name !== undefined) {
+        if (this.db.prepare("SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND name_key=? AND folder_id<>?")
+            .get(spaceId, folder.area, folder.parentFolderId, patch.nameKey!, folderId)) throw new Fault('FOLDER_NAME_EXISTS');
+        this.db.prepare('UPDATE folders SET name=?,name_key=? WHERE folder_id=?')
+          .run(patch.name, patch.nameKey!, folderId);
+      }
+      if (patch.description !== undefined)
+        this.db.prepare('UPDATE folders SET description=? WHERE folder_id=?').run(patch.description, folderId);
+      if (patch.icon !== undefined) {
+        const icon = patch.icon;
+        const iconHash = icon && 'hash' in icon ? icon.hash : null;
+        if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
+        this.db.prepare('UPDATE folders SET icon=?,icon_hash=? WHERE folder_id=?')
+          .run(icon ? stable(icon) : null, iconHash, folderId);
+      }
+      this.db.prepare('UPDATE folders SET updated_at=?,revision=revision+1 WHERE folder_id=?').run(updatedAt, folderId);
+      const saved = this.folderFromRow(this.db.prepare('SELECT * FROM folders WHERE folder_id=?').get(folderId)!);
+      this.db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)')
+        .run(spaceId, operation.id, operation.actorId, request, stable(saved));
+      return saved;
+    });
+  }
+
+  moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
+    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string): Folder {
+    return this.writeProfile(() => {
+      if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+      const request = stable({ folderId, expectedRevision, destinationSpaceId, parentFolderId });
+      const creation = this.db.prepare('SELECT actor_id FROM folder_creations WHERE space_id=? AND operation_id=?')
+        .get(spaceId, operation.id);
+      if (creation) throw new Fault(creation.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
+      const prior = this.db.prepare('SELECT * FROM folder_operations WHERE space_id=? AND operation_id=?')
+        .get(spaceId, operation.id);
+      if (prior) {
+        if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+        if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
+        return parseFolder(JSON.parse(String(prior.result)));
+      }
+      if (!this.findSpace(destinationSpaceId)) throw new Fault('SPACE_NOT_FOUND');
+      const row = this.db.prepare('SELECT * FROM folders WHERE space_id=? AND folder_id=?').get(spaceId, folderId);
+      if (!row) throw new Fault('FOLDER_NOT_FOUND');
+      const folder = this.folderFromRow(row);
+      if (folder.revision !== expectedRevision) throw new Fault('CONFLICT');
+      if (parentFolderId) this.assertFolderParent(destinationSpaceId, folder.area, parentFolderId);
+      // Materialize before updating Space IDs: every descendant is transferred in
+      // one statement so composite parent foreign keys remain valid throughout.
+      const subtree = `WITH RECURSIVE subtree(folder_id) AS MATERIALIZED (
+        SELECT folder_id FROM folders WHERE space_id=? AND folder_id=?
+        UNION SELECT child.folder_id FROM folders child JOIN subtree parent
+          ON child.parent_folder_id=parent.folder_id WHERE child.space_id=?
+      )`;
+      const descendants = this.db.prepare(subtree + ' SELECT folders.* FROM folders JOIN subtree USING(folder_id)')
+        .all(spaceId, folderId, spaceId);
+      if (parentFolderId && descendants.some(child => child.folder_id === parentFolderId)) throw new Fault('FOLDER_CYCLE');
+      if (this.db.prepare('SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND name_key=? AND folder_id<>?')
+          .get(destinationSpaceId, folder.area, parentFolderId, row.name_key!, folderId)) throw new Fault('FOLDER_NAME_EXISTS');
+      if (spaceId !== destinationSpaceId) {
+        for (const child of descendants) {
+          if (child.icon_hash === null) continue;
+          const icon = parseSpaceAvatar(JSON.parse(String(child.icon)));
+          if ('hash' in icon) this.registerAsset(destinationSpaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
+        }
+        this.db.prepare(subtree + ` UPDATE resource_activity SET space_id=? WHERE space_id=? AND resource_type='folder'
+          AND resource_id IN (SELECT folder_id FROM subtree)`).run(spaceId, folderId, spaceId, destinationSpaceId, spaceId);
+        this.db.prepare(subtree + ` UPDATE collection_views SET space_id=? WHERE space_id=?
+          AND parent_id IN (SELECT folder_id FROM subtree)`).run(spaceId, folderId, spaceId, destinationSpaceId, spaceId);
+        this.db.prepare(subtree + ` UPDATE folders SET space_id=?,
+          parent_folder_id=CASE WHEN folder_id=? THEN ? ELSE parent_folder_id END,
+          updated_at=?,revision=revision+1 WHERE folder_id IN (SELECT folder_id FROM subtree)`)
+          .run(spaceId, folderId, spaceId, destinationSpaceId, folderId, parentFolderId, updatedAt);
+      } else if (folder.parentFolderId !== parentFolderId) {
+        this.db.prepare('UPDATE folders SET parent_folder_id=?,updated_at=?,revision=revision+1 WHERE folder_id=?')
+          .run(parentFolderId, updatedAt, folderId);
+      }
+      const saved = this.folderFromRow(this.db.prepare('SELECT * FROM folders WHERE folder_id=?').get(folderId)!);
+      this.db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)')
+        .run(spaceId, operation.id, operation.actorId, request, stable(saved));
+      return saved;
+    });
+  }
+
+  readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array } {
+    const row = this.db.prepare('SELECT icon FROM folders WHERE space_id=? AND folder_id=? AND icon_hash=?')
+      .get(spaceId, folderId, hash);
+    if (!row) throw new Fault('FOLDER_ICON_NOT_FOUND');
+    const icon = parseSpaceAvatar(JSON.parse(String(row.icon)));
+    if (!('hash' in icon) || icon.hash !== hash) throw new Fault('FOLDER_ICON_NOT_FOUND');
+    return { mime: icon.mime, bytes: readObject({ dir: this.directory }, hash, { mime: icon.mime, bytes: icon.bytes }) };
+  }
+
   assertSpaceCreationAvailable(operation: SpaceOperation): void {
     const retired = this.db.prepare('SELECT actor_id FROM retired_space_creations WHERE operation_id=?').get(operation.id);
     if (retired) throw new Fault(retired.actor_id === operation.actorId ? 'SPACE_DELETED' : 'OPERATION_NOT_OWNED');
@@ -406,7 +676,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         this.db.prepare("DELETE FROM space_operations WHERE json_extract(request,'$.spaceId')=?").run(spaceId);
         // Delete references before the rows they protect. The transaction is one atomic content purge.
         for (const table of ['space_avatars', 'space_updates', 'space_creations', 'asset_refs',
-          'heads', 'protections', 'revisions', 'roots', 'commits', 'space_assets', 'profile_workspace'])
+          'heads', 'protections', 'revisions', 'roots', 'commits', 'folders', 'space_assets', 'profile_workspace'])
           this.db.prepare('DELETE FROM ' + table + ' WHERE space_id=?').run(spaceId);
         this.db.prepare('DELETE FROM spaces WHERE space_id=?').run(spaceId);
         this.db.prepare(`DELETE FROM asset_objects WHERE hash IN
@@ -910,6 +1180,12 @@ export class SqliteStore implements SpaceStore {
                 'INSERT INTO heads VALUES(?,?,?) ON CONFLICT(space_id,page_id) DO UPDATE SET sequence=excluded.sequence'
               )
               .run(this.spaceId, root.pageId, sequence);
+            const change = changes.find(change => change.root.pageId === root.pageId)!;
+            if (change.expectedHead !== root.head) {
+              this.db.prepare(`INSERT INTO page_metadata VALUES (?,?,?,?)
+                ON CONFLICT(space_id,page_id) DO UPDATE SET updated_at=excluded.updated_at`)
+                .run(this.spaceId, root.pageId, options.timestamp ?? null, options.timestamp ?? null);
+            }
           }
           this.hooks.beforeCommit?.(command);
           return receipt;

@@ -1,6 +1,6 @@
-import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, toBase64 } from './contracts.ts';
-import type { Reply, SpaceAvatar, SpaceAvatarFile, SpaceAvatarInput, SpaceCreation, SpaceDeletion, SpaceList } from './contracts.ts';
-import type { Principal, ProfileSpaceStore } from './ports.ts';
+import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64 } from './contracts.ts';
+import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput } from './contracts.ts';
+import type { FolderPatch, Principal, ProfileSpaceStore } from './ports.ts';
 
 /** Profile-level operations share one catalogue and admission path with every client. */
 export class ProfileSpaces {
@@ -18,7 +18,7 @@ export class ProfileSpaces {
     return avatar;
   }
 
-  async execute(value: unknown, principal: Pick<Principal, 'scopes' | 'peerId'>): Promise<Reply<SpaceCreation | SpaceDeletion | SpaceList | SpaceAvatarFile>> {
+  async execute(value: unknown, principal: Pick<Principal, 'scopes' | 'peerId'>): Promise<Reply<ResultFor<ProfileCommand>>> {
     try {
       const command = parseCommand(value);
       if (!isProfileCommand(command)) throw new Fault('INVALID_REQUEST');
@@ -27,6 +27,10 @@ export class ProfileSpaces {
         throw new Fault('FORBIDDEN');
       if (command.method === 'space.list')
         return { ok: true, value: { spaces: this.store.listSpaces() } };
+      if (command.method === 'resource.metadata.list')
+        return { ok: true, value: { resources: this.store.listResourceMetadata(command.spaceId) } };
+      if (command.method === 'collection.view.list')
+        return { ok: true, value: { views: this.store.listCollectionViews(command.spaceId, command.area) } };
       if (command.method === 'space.avatar.read') {
         const image = this.store.readAvatarImage(command.spaceId, command.hash);
         return { ok: true, value: {
@@ -34,7 +38,60 @@ export class ProfileSpaces {
           bytes: image.bytes.length, payload: toBase64(image.bytes),
         } };
       }
+      if (command.method === 'folder.list')
+        return { ok: true, value: { folders: this.store.listFolders(command.spaceId, command.area, command.parentFolderId) } };
+      if (command.method === 'folder.icon.read') {
+        const { spaceId, folderId, hash } = command;
+        const image = this.store.readFolderIcon(spaceId, folderId, hash);
+        return { ok: true, value: { spaceId, folderId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
+      }
       const operation = { id: command.operationId, actorId: principal.peerId ?? '' };
+      if (command.method === 'resource.opened') {
+        const metadata = this.store.recordResourceOpened(command.spaceId,
+          { resourceType: command.resourceType, resourceId: command.resourceId }, operation, parseSpaceCreatedAt(this.now())!);
+        return { ok: true, value: parseResourceOpened({ ...metadata, operationId: operation.id }) };
+      }
+      if (command.method === 'collection.view.update') {
+        if (command.sort.key === 'manual' && command.sort.descending) throw new Fault('INVALID_REQUEST');
+        const view = this.store.updateCollectionView(command.spaceId, command.area, command.parentFolderId,
+          command.expectedRevision, command.sort, command.manualOrder, operation);
+        return { ok: true, value: { ...view, operationId: operation.id } };
+      }
+      if (command.method === 'folder.create') {
+        const name = command.name.trim();
+        if (/[\u0000-\u001f\u007f]/u.test(name)) throw new Fault('INVALID_FOLDER_NAME');
+        if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+        const description = command.description?.trim();
+        const icon = command.icon && await this.prepareAvatar(command.icon);
+        const folder = this.store.createFolder({
+          spaceId: command.spaceId, area: command.area, parentFolderId: command.parentFolderId,
+          name, nameKey: folderNameKey(name),
+          ...(description ? { description } : {}), ...(icon ? { icon } : {}),
+        }, operation, parseSpaceCreatedAt(this.now())!);
+        return { ok: true, value: { ...folder, operationId: operation.id } };
+      }
+      if (command.method === 'folder.move') {
+        const folder = this.store.moveFolder(command.spaceId, command.folderId, command.expectedRevision,
+          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!);
+        return { ok: true, value: { ...folder, operationId: operation.id } };
+      }
+      if (command.method === 'folder.rename' || command.method === 'folder.update') {
+        if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+        const input: { name?: string; description?: string | null; icon?: SpaceAvatarInput | null } =
+          command.method === 'folder.rename' ? { name: command.name } : command.patch;
+        const patch: FolderPatch = {};
+        if (input.name !== undefined) {
+          const name = input.name.trim();
+          if (/[\u0000-\u001f\u007f]/u.test(name)) throw new Fault('INVALID_FOLDER_NAME');
+          patch.name = name;
+          patch.nameKey = folderNameKey(name);
+        }
+        if (input.description !== undefined) patch.description = input.description?.trim() || null;
+        if (input.icon !== undefined) patch.icon = input.icon && await this.prepareAvatar(input.icon);
+        const folder = this.store.updateFolder(command.spaceId, command.folderId,
+          command.expectedRevision, patch, operation, parseSpaceCreatedAt(this.now())!);
+        return { ok: true, value: { ...folder, operationId: operation.id } };
+      }
       if (command.method === 'space.delete')
         return { ok: true, value: this.store.deleteSpace(command.spaceId, command.confirmationName, operation) };
       if (command.method === 'space.rename') {

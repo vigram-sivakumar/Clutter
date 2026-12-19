@@ -6,17 +6,537 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
-The user authorized creation timestamps to be stored and accessible through
-Core, CLI and MCP, hidden in graphical UI, followed by a branch push.
-The implementation is complete, source-reviewed, verified and published.
-Desired behavior is approved; final user acceptance and the qualifications
-listed below remain distinct from automated verification.
+Implement the approved sidebar focus correction: pointer-focused rows do not keep
+hover actions visible after leaving; modifier-only Command/Control/Alt/Shift
+presses do not change the tracked input mode. Preserve keyboard row/action access,
+selected highlights and open-menu visibility. Preserve all earlier local work.
 
-The checkpoint also publishes the earlier implemented Space workflows,
-settings, ID/copy toast, stylesheet organization and installed CLI/MCP work on
-which this slice depends. No folder implementation or main merge was requested.
+Phase: implemented; focused component/menu checks pass, full branch verification
+and browser focus checks in progress. Main port/push is also authorized.
+Branch `work/structured-ui-shell`, published baseline `99550272`; the worktree is
+already dirty from earlier authorized tasks. The user now authorizes committing and pushing this branch and the shared focus
+fix to main. Main regression execution is explicitly excluded by the latest
+user instruction; preserve this verification limit in its handoff.
+
+## Sidebar focus correction — approved scope and checks
+
+- Existing owners: Entry.css controls shared action reveal; inputModality.ts
+  tracks document input mode. Existing row navigation, native focus, sequential
+  Tab helpers and menu forceHover remain the owners of those interactions.
+- Main was checked read-only: both broad rules exist there. Intentional Structured
+  correction replaces unrestricted :focus-within action reveal with visible
+  keyboard focus/scoped keyboard-mode focus. Keep resting sequential action
+  eligibility and the zero-width slot; do not blur rows or install new listeners.
+- Ignore modifier-only keydown for mode changes while still clearing pending Tab
+  provenance. Real Tab/Shift+Tab, arrows, text and shortcut key events retain the
+  existing path. No shortcut is consumed or disabled.
+- Browser-provided :focus-visible/:has are already used by tree-leading CSS;
+  reuse those and the existing document modality fallback for WebKit focus.
+  No new library, focus tracker, interaction replacement or native API needed.
+- Planned verification: emitted modifier regression (first against old behavior),
+  existing UI interaction cases and real Chrome pointer/keyboard CSS checks;
+  typecheck/boundaries/whitespace; watched development delivery. Native WebKit
+  gestures/paint are not inferred from jsdom or Chrome. UI-only change leaves
+  Core/SQLite/CLI/MCP/document history untouched; prior327-test baseline remains
+  applicable only to its earlier source. Tests/build verification still pending.
+
+| Impact | Owner | Required preservation / check |
+| --- | --- | --- |
+| Pointer leave | Entry CSS | focused selected row hides actions outside hover |
+| Keyboard entry | Entry + existing row navigation | Tab/Shift+Tab, arrows and nested actions stay visible/reachable |
+| Modifier keys | shared input modality | modifier-only preserves mode and DOM focus; no preventDefault |
+| Open menu | existing forceHover | actions stay visible while menu owns focus |
+| Packaging | App.css + watched build | current JS/CSS served; no backend rebuild required |
+
+- The new emitted modifier regression failed on original Meta behavior, then
+  passed after the central correction. All 10 focused component/menu cases pass
+  (/tmp/clutter-sidebar-focus-before.log; /tmp/clutter-sidebar-focus-components.log).
+- Shared Entry scopes focus-within reveal to keyboard mode and supports nested
+  focus-visible controls. Modifier-only Meta/Control/Alt/AltGraph/Shift preserve
+  tracked mode/focus while clearing stale Tab provenance. Tab/Shift+Tab, arrows
+  and actual shortcut keys retain their existing handling.
+- Chrome headless check used the real bundled Entry, styles and input tracker,
+  trusted mouse/key delivery and a disposable profile. Old CSS reproduced stuck
+  actions; current CSS hides actions after exit, preserves selection/DOM focus,
+  hides the ring on Command alone, reveals nested actions through Tab and reverse
+  Tab, retains the keyboard ring and forceHover visibility. Log:
+  /tmp/clutter-shared-focus-browser-pass.log. Chrome native Shift focus-visible
+  heuristics remain browser-owned; no global focus-ring suppression is added.
+  Initial harness attempts lacked theme tokens and asserted beyond the reported
+  Command case; the final themed check scopes its ring assertion to Command.
+- Initial full branch run passed327/328. One old keyboard-context-menu fixture
+  used Shift alone as a keyboard-mode signal. Updated it to genuine Shift+F10,
+  preserving keyboard menu focus/selection assertions. Final full run is pending
+  at /tmp/clutter-shared-focus-full-final.log; initial failure is retained in
+  /tmp/clutter-shared-focus-full.log. No production workaround or weakened menu
+  expectation was added for this fixture.
+- Typecheck, boundary check (376 sources) and whitespace pass. Read-only live
+  checks confirm matching runtime inputs, current app.js/style.css hashes and
+  a running native process following the watched UI refresh. This does not claim
+  WebKit gesture/paint acceptance; browser evidence above is Chrome only.
+- User authorized committing/pushing both main and our branch and expressly
+  excluded regression execution on main. Main's minimal port was prepared from
+  clean06007769a in an isolated testing worktree, source-reviewed, with updated
+  Entry assertions and portable tracker coverage authored but not executed.
+  Its temporary ledger was removed in normal commit49ce08ead, after source
+  checkpoint0ece3bd2e. Main was fast-forwarded and **pushed to origin/main at
+  49ce08ead**. No main regression/build/native suite was run. Permanent testing
+  guide records that explicit publication limit and self-review.
+- Review: both checkouts extend their existing shared owners. No new event
+  listeners/state/focus owner, no forced blur, sidebar override, dependency or
+  Core/SQLite/CLI/MCP/history change. Main's pre-existing context-menu modality
+  behavior was retained rather than overwritten with Structured's variant.
+
+Next action: collect final branch test results, commit the authorized pending
+folder/UI batch with this handover, push work/structured-ui-shell, then record
+exact published heads and remaining native-presentation limits.
+
+## Sidebar focus investigation
+
+- Entry.css lines156–167 uses :focus-within to reveal actions and hide metadata.
+  That selector includes focus on the row itself. Clicking leaves DOM focus on
+  the folder after the pointer leaves, so its actions remain visible. Selected
+  row highlighting is separate from this action-reveal rule.
+- inputModality.ts lines67–69 marks every keydown as keyboard input, including
+  modifier-only Meta/Command. Entry.css lines112–116 then draws an outline for
+  the still-focused navigation row when the document has keyboard modality.
+  The screenshot also shows the tree caret because that uses the keyboard-focus
+  presentation rules. No second row selection or note-opening command is needed.
+- Read-only comparison found both broad rules unchanged in Markdown main's
+  Entry.css and shared/interaction/inputModality.ts. Its Entry tests explicitly
+  preserve nested-focus action reachability; a correction must retain keyboard
+  access and open-menu visibility rather than blur the row or remove focus rings.
+- An emitted inputModality module in jsdom confirms pointer mode changes to
+  keyboard on a Meta-only keydown while the same row retains focus. This verifies
+  the event/state cause, not native focus-ring paint. Native observations are
+  the two user-provided screenshots; no automated native gesture was performed.
+- Diagnosed correction, now approved: reveal actions for hover, actual keyboard
+  navigation focus or an open row menu; avoid switching to navigation styling for
+  modifier-only presses. Keep normal Tab/arrow navigation and nested-action access.
+- Review: presentation owners are shared Entry CSS and shared input modality;
+  Core, SQLite, CLI/MCP, page history and persistent selection are not involved.
+  Main remains read-only. Only this ledger changes during this investigation.
+- Investigation complete; implementation and verification are tracked above.
+  Inbox view and note-folder placement remain deferred.
+
+## Unfiled-note placement correction
+
+- Source finding: WorkspaceSidebar appends every note from the whole-Space
+  page.list index to its root folders. No note-folder relationship exists yet.
+  app.jsx supplies that index for page navigation; keep it there, remove only
+  the sidebar's false membership projection and unused pages input.
+- The shared collection.view.update storage adapter likewise admits any note
+  as a root sibling. Restrict supplied manual references to actual folder
+  siblings until genuine note placement exists. Existing retained ordering
+  references are preferences, not membership, and must never create rows.
+- UI, CLI and MCP retain the same Core command and SQLite transaction path;
+  no new DTO/schema/table/Inbox view or parallel placement writer is needed.
+- Regression scope: emitted app excludes unfiled notes at every folder level,
+  preserves folder sorting/disclosure across windows/reopen, and still opens
+  notes through the existing native initial-page route. Shared storage and real
+  installed CLI/named MCP reject unfiled-page order references without changing
+  views or note data. Adapt old assertions that relied on the misplaced rows.
+- Implemented the actual-folder-only projection and sibling guard; no page or
+  relationship data is deleted/rewritten. CLI help now describes supported
+  folder entries. Updated existing permanent scope/usage/UX records.
+- Initial targeted runs exposed test-fixture assumptions: CLI write results
+  include an operationId while reads do not; Core parsed objects have null
+  prototypes/normalized content; reopening must use the same window identity.
+  Fixed assertions to compare before/after read snapshots and retained the real
+  initial-page route/window identity. No production bypass or Inbox UI added.
+- Final focused run passes 4 cases, no skips/failures: emitted welcome/switching
+  and persistent sorting, storage rollback/preservation, real installed CLI and
+  named MCP membership rejection plus retained note access. Log:
+  /tmp/clutter-unfiled-focused-pass.log (Node24.22.1/macOS,32.7s).
+- Final `npm test` passed **327 tests**, zero failures/cancellations/skips on
+  pinned Node24.22.1/macOS in 182.7 seconds. Log:
+  /tmp/clutter-unfiled-full.log. This verifies the current dirty worktree, not a
+  new commit. Final typecheck, boundaries (376 sources) and whitespace pass.
+- Matching native build/launch completed through ordinary macOS quit/save guard;
+  old PID exited and new PID is alive. Same profile path and all 3 Space IDs/dates,
+  5 folder IDs/dates and 1 page ID are preserved. Temporary private comparison
+  file removed. No reset/forced termination or live test mutation.
+- Live app.js/style.css return200 and hashes match the current emitted files;
+  every recorded runtime input hash matches source. The bundle is minified, so
+  artifact verification compares hashes rather than relying on function names.
+  Rebuilt installed CLI help advertises folder-only manual entries. Build log:
+  /tmp/clutter-unfiled-native.log. Native visual acceptance is not inferred.
+- Source/completion review: removed the false root projection and obsolete
+  page-sibling SQL branch; no second index/placement writer, new schema/API,
+  native/CLI/MCP policy fork or editor/history change. Existing folders own
+  sibling membership, Core owns operation admission, SQLite validates in the
+  same transaction. Shared typed sorting remains generic for future placement.
+  Main stayed read-only/clean; earlier local work is retained.
+- Completed this requested logic correction. Next action: report the verified
+  result; Inbox rendering and actual note-folder placement remain future work.
+  No commit, push or additional workflow implementation was requested.
+
+| Impact | Existing owner | Evidence |
+| --- | --- | --- |
+| Folders membership | WorkspaceSidebar actual-folder projection | emitted folder-only tree; dates/sorts/disclosure retained |
+| Sibling order | Core collection.view.update → SQLite adapter | existing unfiled page rejected at root/nested levels; failed write leaves view intact |
+| Note retention | existing Space page index/read/editor navigation | same page read snapshot; CLI/MCP reads; actual host initial-page route and window restoration |
+| Persistence/packaging | existing profile/save guard/build | temporary-profile reopen and live same-profile rebuild/identity comparison verified |
+
+
+## Previous toast/Undo checkpoint and boundary review
+
+- Main's actual Toast.tsx/ToastProvider.tsx/CSS were inspected read-only. They
+  already provide a trailing actions render slot, 8s duration with actions,
+  busy/non-dismissable support, hover/focus pause and scoped dismiss. They do
+  not have a leading slot; add that optional presentation slot to this owner.
+  Keep its existing geometry/tokens/priority/timers. The registered `copy` SVG
+  is already a clipboard drawing; arrowDownRight also exists. No new SVG needed.
+- Short messages: Changed elsewhere. Try again.; Couldn’t confirm the change.
+  Try again.; Finish the previous change first. Keep exact retry/conflict
+  behavior and underlying error codes, not technical keys in user-facing copy.
+- Undo captures the accepted result's revision and current Space plus the
+  original Space/parent. The window owner submits the inverse folder.move;
+  UI, CLI and MCP share that operation. The guard rejects intervening root edits,
+  missing parents/Spaces or name conflicts. Do not create an overwrite/restore
+  writer, stale revision refresh or global editor Undo history.
+- Unknown Undo outcomes retain their exact admitted operation and offer Retry.
+  Window close may replay that already admitted inverse; it never silently
+  abandons it if the transient toast has expired. Scope transient toasts to
+  their workspace lifetime so callbacks do not target a retired window model.
+
+| Impact | Existing owner / change | Evidence to obtain |
+| --- | --- | --- |
+| Leading icon | shared Toast/provider + existing glyphs | emitted copy/move glyph precedes message; main CSS/ARIA and timers retained |
+| Copy feedback | Settings SpacePage | success/failure retain clipboard result, message and alert semantics |
+| Short sort copy | WindowWorkspace UI feedback | three short cases, unchanged revision/exact retry and safe close |
+| Move Undo | window mutation owner + feature toast actions | inverse in same/across Spaces, subtree IDs, retry identity, peer refresh and stale refusal |
+| Workspace lifetime | existing provider/close owners | retired workspace dismisses toast; admitted Undo settles through close guard |
+
+### Toast/Undo implementation checkpoint
+
+- Implemented optional ToastMessage/ToastInput.leading and provider forwarding;
+  the existing horizontal layout gets one decorative nonshrinking leading slot.
+  Settings success/failure use the registered copy clipboard drawing. Move,
+  pending Undo and completion use existing arrowDownRight. No SVG/dependency,
+  replacement toast manager, timer or priority override added.
+- Existing Toast.actions renders its shared small ghost Undo button. Busy Undo
+  uses the existing non-dismissable option; success reports Move undone.
+  Uncertain outcomes offer retained Retry. Undo prepares one immutable inverse
+  operation ID/revision/location in WindowWorkspace; repeated attempts/replay
+  after close settling use the same ID, never a fresh reverse mutation.
+- WindowWorkspace.prepareFolderMoveUndo calls the same resourceWrites/Core
+  folder.move path. A flagged admitted inverse is replayed by the existing close
+  guard; forward Move's unknown-outcome modal still retains its previous refusal
+  behavior. Workspace-keyed ToastProvider retires transient callbacks on a Space
+  switch. Editor history/Core semantics/CLI and MCP contracts are unchanged.
+- The new pending-sort case exposed an existing synchronous exception escaping
+  the old Promise-only feature catch. Fixed the WorkspaceSidebar async adapter
+  so all three short messages reach the same toast owner; no Core policy changed.
+- Extended existing emitted-app cases for clipboard leading/ARIA, move leading,
+  trailing Undo, same/cross-Space inverse and subtree identity, unknown inverse
+  exact retry, stale root refusal, and close replay. Existing named CLI/MCP move
+  case now performs/replays the same inverse. Tests retain main's error-priority
+  rule instead of overriding it for another move's action toast.
+- Clipboard/settings and short-sort cases pass. The Move/real CLI/named MCP
+  inverse rerun passed2 cases after correcting a null-unsafe polling helper and
+  respecting the prior error toast's existing timer. No priority override was
+  introduced to get a pass. Logs: /tmp/clutter-toast-undo-ui.log (initial failure
+  evidence), /tmp/clutter-toast-undo-ui-followup.log, and final targeted
+  /tmp/clutter-toast-undo-inverse.log (2 passes).
+
+### Final toast/Undo verification
+
+- Final `npm test` passed **327 tests**, zero failures/cancellations/skips, on
+  pinned Node24.22.1/macOS in174.6 seconds
+  (`/tmp/clutter-toast-undo-full.log`). Source includes all final code changes.
+  Typecheck, boundaries (376 shared sources) and whitespace pass. Existing
+  editor, navigation, metadata, Space deletion and CLI/MCP regressions remain.
+- Tests verify clipboard leading on success/failure with retained alert/status
+  roles, decorative icon semantics, move arrow/trailing shared Undo Button,
+  same/cross-Space restoration of parent/subtree IDs and creation date, exact
+  inverse replay after a lost durable response, refusal after a later root edit,
+  inverse settling through close, and the three short feedback/retry paths.
+- Source/completion review: optional leading and trailing actions stay in shared
+  Toast; feature supplies glyph/content/callback. WindowWorkspace prepares and
+  retains one inverse folder.move intent and existing resourceWrites/close guard
+  owns admission/retry. Core, storage, permissions and CLI/MCP catalogue are
+  unchanged; actual installed clients exercise/replay the same inverse. No
+  independent restore writer, global editor history or replacement menu/timer.
+- Read-only live checks: app.js/style.css return200 and include leading icons,
+  Undo/completion and short messages/styles. Current runtime-input hashes match
+  source; the native process started after the latest watched JS. Normal guarded
+  watcher reload delivered the UI; no forced restart, profile reset or new
+  backend build. Main remains clean/read-only. Tests used temporary profiles;
+  no live folder Undo or clipboard action was performed against user data.
+- Permanent UX/usage docs updated. Native toast spacing, gesture/focus and paint
+  are not inferred from DOM/build evidence. Next action: user reviews the running
+  copy/move/Undo feedback, then resume the approved next sidebar drag slice.
+  No user acceptance, commit or push is inferred.
+
+## Active sorting decisions, boundaries and evidence
+
+- Approved five keys: name, created, updated, opened, manual. Root and each
+  folder have independent settings. Existing shared Entry/Menu/Sort-by panels
+  remain the UI; main's menu/direction/manual-order semantics are the reference.
+- User corrected an accidental answer, paused, then explicitly confirmed:
+  Last opened updates only when clicking a name and opening the item as a page.
+  Caret expansion, passive reads, background editor preparation, rendering and
+  search must not count. Folder collection pages are not wired yet; do not fake
+  opened dates from selecting/highlighting a row without opening a page.
+- Source: folderSortMenu only enables Name/Manual; NotesSidebarList sorts live
+  data locally and WorkspaceSidebar stores choices transiently. Folder metadata
+  already owns createdAt/updatedAt. Pages lack timestamp metadata. Keep those
+  existing folder fields canonical; add page date storage and separate generic
+  per-profile opened activity, with nullable historical dates rather than making
+  up creation times. Browsing must not mutate content revisions/edited dates.
+- Manual order belongs to a container's ordered typed IDs, not to a date field.
+  Persist the order and view independently of content. No drag UI yet; expose
+  the same operation to CLI/MCP so the next imported drag adapter calls it.
+- Main sources inspected: sidebarSort.ts, core/properties/sidebarSort.ts and
+  buildFolderMenuHandlers.ts. Name defaults A–Z; dates default newest first;
+  reselecting a nonmanual key reverses it. Manual reuses saved order and puts
+  unlisted items after it by name, with deterministic typed-ID tie breaking.
+
+| Impact | Existing owner / intended change | Required evidence |
+| --- | --- | --- |
+| Dates and opened activity | Core metadata contract, profile ports, existing SQLite owner | assigned once, edits advance, read/open separation, retries, migration/reopen/purge |
+| Sort/manual settings | shared Core container view and ordering helper | each-level isolation, direction/null/ties, guarded revision, retained manual order |
+| Page writes/navigation | existing PageOperations commits and WindowWorkspace publication | no body mirror, actual opening only, no background/open-read pollution |
+| UI | existing NotesSidebarList/sort menu and App model subscriptions | all keys enabled, live metadata, per-level persistence/peer refresh, caret preserves activity |
+| CLI/MCP | existing Commander and named-tool adapters | same metadata/view commands, real client results and read-only denial |
+| Packaging | existing guarded dev rebuild | matching backend/frontend, same profile and identities, native claims scoped |
+
+### Sorting implementation checkpoint
+
+- Implemented schema13 page_metadata, resource_activity, collection_views and
+  shared operation receipts in the existing profile owner. Folder dates retain
+  their existing owner; page dates commit with actual changed heads. Unknown
+  legacy page dates remain null, not migration time. Folder moves transfer
+  activity and attached views in the same transaction; Space deletion purges all.
+- Core resource.metadata.list/resource.opened and collection.view.list/update
+  serve UI/CLI/MCP; sortResources owns direction, missing-date, deterministic tie
+  and typed manual order. CLI resources list/opened, folders sorts/sort/order and
+  four catalogue-derived named MCP tools are implemented. No new dependencies.
+- Existing NotesSidebarList/menu use the Core order helper and live metadata;
+  WindowWorkspace loads all keyset page results before sorting. Its existing
+  pending-folder writer was generalized to resourceWrites rather than adding a
+  second pending-mutation owner. Unknown sort reselects replay original inputs;
+  close guards unresolved changes and navigation-admitted activity.
+- Successful explicit user navigation publication records page opening. Passive
+  reads, bootstrap restoration, caret expansion and folder row selection do not.
+  Folder pages are still unwired, so their opened dates remain null until real
+  page navigation or an explicit integration record. No fake folder page added.
+- User asked about restart persistence of sorting and disclosure. Shared sort/
+  manual settings persist per Space/area/parent. Added a validated sidebar snapshot
+  in WindowWorkspace's version2 opaque window-state envelope, alongside the
+  unchanged navigation snapshot. Active view, section/folder disclosure, Show
+  more, selection, width and visibility use the existing checkpoint/close owner
+  per window/Space. Version1 saved navigation is preserved on the next save.
+- Source inspection of OverflowMenu's public panel API showed preference panels
+  intentionally stay open. Kept that behavior and corrected the new test helper
+  to dismiss the panel explicitly; no upstream override or custom menu handler.
+- Passed targeted automated checks on pinned Node24.22.1/macOS: 3 Core/storage
+  date/view/migration/sort cases, 2 installed CLI/MCP cases, 4 existing migration/
+  move cases, and 3 emitted UI cases (create/edit/move plus persistent mixed item
+  sorting, unknown retry, cross-window refresh, nested sorts, opened filtering,
+  manual-order retention and disclosure restoration). Logs:
+  /tmp/clutter-sort-core.log, /tmp/clutter-sort-cli.log,
+  /tmp/clutter-sort-migration-early.log, /tmp/clutter-sort-ui-final.log.
+  Typecheck, boundaries (373 sources) and whitespace pass.
+- Final source review moved explicit new-window activity to the child window's
+  actual initial page publication, not the sender's window-request acknowledgement.
+  Restoration with an existing layout never repeats that initial activity.
+- First full suite found one lifecycle diagnostic still constructing WindowNavigation
+  from the complete saved payload. Added one UI-owned parseWindowState decoder,
+  shared by WindowWorkspace, that read-only diagnostic and its test consumer.
+  Kept navigation policy in WindowNavigation and storage opaque. The previously
+  failing lifecycle check now passes; its missing-locator/security assertion was
+  retained, not weakened. The final focused sorting case also verifies explicit
+  child opening versus restoration (2 cases, /tmp/clutter-sort-final-lifecycle.log).
+  Startup/window endpoint/new-tab/new-window checks passed in
+  /tmp/clutter-sort-window-state.log (4 cases). Typecheck, boundaries (374) and
+  whitespace pass. The full suite is being rerun after these changes.
+### Final sorting/disclosure verification
+
+- Final `npm test` passed **327 tests**, zero failures/cancellations/skips, on
+  pinned Node24.22.1/macOS in 171.4 seconds
+  (`/tmp/clutter-sort-full-final.log`). This is the final sorting/window-state
+  source worktree; earlier lifecycle failure is fixed at its actual reader.
+  `npm run typecheck`, `npm run check:boundaries` (374 shared sources) and
+  `git diff --check` pass. New tests cover model/storage, real installed CLI/MCP,
+  emitted application behavior and lifecycle integration. No dependency changed.
+- Completion review: one catalogue/ProfileSpaces admission path; page metadata
+  joins existing accepted-head transactions through PageOperations' timestamp;
+  personal activity and per-container view persistence use the same profile
+  adapter; UI/CLI/MCP call those commands. Core owns one sort helper. Reused
+  Entry/Menu and preference-panel behavior, no drag gestures or duplicate
+  writer/history/keyboard implementation. Generic pending mutations share
+  WindowWorkspace.resourceWrites and its original close guard.
+- Shared sort/manual preferences and personal opened activity are separate from
+  each window's validated SidebarState. WindowStateStore remains opaque and
+  WindowNavigation still owns only navigation. One parseWindowState codec is
+  used by the model and read-only lifecycle diagnostics. Other windows retain
+  their own disclosure. Main remains read-only/clean and prior dirty work is
+  preserved. No preview state was promoted into fake live dates or records.
+- Requested ordinary native Quit, verified process exit, then ran
+  `npm run desktop -- --new`. No forced kill, alternate profile or database reset.
+  macOS release compilation, local signing and verification succeeded at build
+  `2026-12-19T06-46-12-718Z`; native app is running.
+- Current runtime-input hashes match source. Live app.js returns200 and contains
+  all sort/activity/view controls plus sidebar-state validation. Actual bundled
+  CLI exposes all four new Core commands. Current CoreClient accepts the live
+  metadata/view replies. Read-only before/after comparison confirms the same
+  profile, all three Space IDs, five folder IDs, one page ID and recorded
+  Space/folder creation timestamps preserved. Removed the private comparison
+  record; no user content, IDs or credentials entered Git or this ledger.
+- No native sort, caret, resize or disclosure gesture/paint pass is claimed from
+  compilation or DOM tests. Historical page dates remain null when unrecorded.
+  Folder rows currently select rather than open a page, so selecting/expanding
+  them leaves lastOpenedAt null; future actual folder pages call resource.opened.
+- Next action: user reviews the running five-sort/restart behavior, then import
+  main's actual sidebar drag-to-reorder adapter onto collection.view.update.
+  Folder archive/delete and note placement remain subsequent capabilities.
+  All work stays local/uncommitted; no push or user acceptance inferred.
+
+
+## Current follow-up — exclude the current parent destination
+
+- User reports Folder A offered while moving Folder B already inside A.
+  Approved correction: exclude the current parent from browse/search in the
+  source Space, just as the existing top-level no-op is hidden.
+- Source finding: `FolderMoveDialog.destinationItems` excludes the source and
+  descendants but not parentFolderId. Shared PickerList requires every visible
+  parent to exist, so merely deleting A would also strand valid sibling folders.
+- Fix belongs to that existing feature projection: omit the current parent row,
+  attach its remaining eligible children to their nearest displayed ancestor,
+  and preserve canonical ancestor paths for search. Shared tree/keyboard/Entry
+  components and Core's safe receipted no-op semantics remain unchanged.
+- Boundary/acceptance: extend the existing emitted-app Move case with a nested
+  current parent, a sibling destination and its child. Establish the failure,
+  then verify parent absent in browse/search, siblings browseable, full actual
+  search paths intact, and root movement still works. Test temporary profiles;
+  preserve all prior dirty work. No commit/push or live content mutation.
+- Implemented and source-reviewed in the existing feature projection. Shared
+  controls, keyboard policy, Core/SQLite semantics, CLI/MCP and retry/close owners
+  are unchanged. No alternative writer, legacy helper or new dependency added.
+- Regression before correction failed with New destination still rendered as
+  the parent and the eligible sibling unreachable without choosing/expanding it
+  (`/tmp/clutter-move-current-parent-before.log`). The feature correction now
+  omits it, reconnects eligible children and retains full canonical paths.
+  Adjusted the new zero-results assertion to distinguish existing destination
+  rows from the retained Create row, which also uses picker-list__title.
+- User asks whether creation should use the dialog or create immediately.
+  Recommendation preserves the existing approved flow: prefill search text in
+  New folder, allow icon/description/cancel, then Create saves and immediately
+  selects the resulting destination. No change requested/implemented in that
+  behavior; awaiting discussion does not block this parent-filter correction.
+- Final focused regression passed (1 case, 13.9 seconds, pinned Node24.22.1/
+  macOS; `/tmp/clutter-move-current-parent-final.log`). It covers current-parent
+  omission before/after expansion and in search, eligible sibling/descendant
+  reachability, canonical paths, root move, cross-Space movement and exact retry.
+  Boundaries (371 sources) and whitespace pass. Live app.js returns200 and
+  contains the corrected projection; native process is running. No native
+  gesture/paint pass or full-suite rerun is inferred from these scoped checks.
+- Next action: user reviews the corrected Move choices and the recommendation
+  to retain the creation dialog. All work remains uncommitted; no push.
 
 ## Git and publication
+
+### Active authorized capability — live folder movement
+
+- Baseline remains published `99550272`; all subsequent folder/UI work is
+  uncommitted. The user now authorizes implementing the agreed immediate Move
+  picker, including the same capability through CLI and MCP.
+- Command: `folder.move` with source `spaceId`, `folderId`, `expectedRevision`,
+  `operationId`, `destinationSpaceId`, and nullable destination `parentFolderId`.
+  Keep IDs, names, descriptions, icons and creation dates. Preserve the source
+  area; reject cycles, missing destinations, stale revisions and sibling name
+  collisions. A same-location request is a receipted no-op. Exact retry returns
+  the original result; changed inputs/actor cannot reuse its operation ID.
+- Scope evidence: no note-folder placement exists yet. Transfer folder trees
+  and icon reachability atomically; extend this transaction when note placement
+  exists. Notes-to-Templates conversion and durable folder activity remain
+  separate decisions/work. No claim of populated note transfer is made.
+
+| Boundary | Existing owner / change | Acceptance evidence to add |
+| --- | --- | --- |
+| Contract and admission | Core catalogue, ProfileSpaces, CoreClient | shared validation, read-only denial, reply correlation |
+| Atomic storage | SqliteProfile + schema12 operation receipts | subtree IDs/revisions, icon grants, collision/cycle/stale rejection, rollback/reopen/retry |
+| Peer tools | Commander CLI + SDK MCP catalogue adapter | real CLI and named MCP moves, explicit destination, identical Core result |
+| UI and close guard | WindowWorkspace pending folder mutations + existing picker | actual selection, cross-Space refresh, uncertain retry, safe close, ordinary creation dialog |
+| Packaging | existing runtime hash/watch guard | matching build, no mixed frontend/backend or data reset; native observations scoped honestly |
+
+- Library support: use existing Commander public option/action APIs, MCP SDK
+  catalogue schemas and SQLite transaction/recursive CTE support. Keep existing
+  shared Entry/tree/keyboard/overlay components; no new gesture implementation.
+- Next action: implement the shared contract/store first, then peer adapters
+  and live picker lifecycle, and run targeted and full regression checks.
+
+### Live movement implementation checkpoint
+
+- Implemented `folder.move` across catalogue/ProfileSpaces/CoreClient,
+  SqliteProfile, Commander and named MCP. Uses schema12 receipts, one atomic
+  recursive subtree transfer, root revision guard, unchanged IDs/creation dates,
+  destination icon grants and source-scoped exact replay. No migration added.
+- Replaced FolderMovePreview with feature-owned FolderMoveDialog and removed
+  the fake header launcher/preview creation. The shared picker remains the UI
+  owner. Creation uses the actual existing New folder overlay/Core in the chosen
+  Space and immediately chooses the resulting ID through the same move handler,
+  matching main's reviewed onCreateFolder → onSelect interaction. Creating and
+  moving are separate commands; a move failure leaves that folder and presents
+  the movement error/retry rather than repeating creation.
+- WindowWorkspace now shares its folderEdits retry/close owner across edits and
+  moves. Unknown outcomes keep their original inputs and offer Retry move;
+  controls cannot be dismissed during admission or an unresolved move. Creation
+  image preparation and requests are tracked by the existing preparing owner.
+- Latest user steering supersedes Outside folders: show `Move to [Space name]`
+  with existing `moveRight`; hide it when already directly in that same Space.
+  Cross-Space root destinations remain available. Updated UX/development docs.
+- Targeted checks passed: actual installed CLI/named MCP movement/discovery;
+  two SQLite/Core subtree/replay/rollback/reopen tests; emitted UI movement with
+  lost durable response, guarded close, identical retry, source/destination peer
+  refresh, real destination creation, and the latest root-label/icon conditions.
+  A test fixture initially attempted to inspect an exclusively locked profile;
+  corrected it to close/reopen through its owner before inspection. Production
+  locking was preserved. No failing production behavior was hidden.
+- Typecheck and boundaries (371 sources) pass. Full `npm test` is running on
+  the dirty worktree with pinned Node24.22.1/macOS, log
+  `/tmp/clutter-live-move-full.log`. No native presentation pass is claimed.
+- Next action: finish full regression/source review, then use ordinary guarded
+  development closure/rebuild so frontend and Core match. Preserve the current
+  app-managed profile; stop rather than bypass a refused save guard.
+
+### Final live movement verification and continuation
+
+- `npm test` passed **322 tests**, zero failures/skips, on pinned Node24.22.1
+  and macOS (153.7 seconds, `/tmp/clutter-live-move-full.log`). This includes
+  new Core/SQLite subtree tests and real installed CLI/named MCP movement,
+  existing editor/Space/window regressions, and latest root-label/icon behavior.
+- Final source comparison with Markdown main retained its creation → selection
+  interaction: a real new destination immediately enters the same move handler.
+  That last UI refinement and uncertain-result dismissal regression passed the
+  focused emitted-app case (12.3 seconds,
+  `/tmp/clutter-live-move-final-ui.log`). The full suite precedes this final
+  orchestration refinement; no broader rerun is claimed for that last change.
+- `npm run typecheck`, `npm run check:boundaries` (371 shared sources), and
+  `git diff --check` pass. Reviewed owners: Core catalogue/ProfileSpaces is the
+  shared admission path, SqliteProfile its existing transaction adapter, and
+  WindowWorkspace the shared pending mutation/close owner. No second writer,
+  legacy move service, alternate tree interaction or preview mutation remains.
+  Main stayed clean/read-only, and earlier authorized dirty changes are retained.
+- The initial development command-file quit could not close the stale watched
+  session after its Core fence activated. Used the ordinary application Quit
+  Apple event, verified native process exit, then `npm run desktop -- --new`.
+  The existing save/quit guard remained in charge; no forced kill or data reset.
+- macOS release compilation, local signing and signature verification succeeded
+  at build `2026-12-19T05-55-51-731Z`. The native app is running. Every recorded
+  runtime input hash matches current source. Served app.js/style.css return200
+  and include folder.move, destination fields, moveRight and feature CSS; the
+  old fake launcher is absent. The actual bundled CLI catalogue exposes Move.
+- Read-only before/after comparison confirms the same profile, all three saved
+  Space IDs, three folder IDs and one page ID preserved. Current CoreClient
+  validates those real owner replies. Removed the private temporary identity
+  record; no private content, IDs or credentials were added to Git/ledger.
+- No native move gesture/geometry/keyboard pass is inferred from compilation or
+  DOM tests. Next action: user reviews the running folder More → Move to… flow.
+  Note-folder placement/transfer, persistent activity, area conversion, ordering,
+  archive and folder deletion remain separate capabilities. No commit/push.
 
 - Branch is `work/structured-ui-shell`.
 - Original task baseline is `8a786051f9fd59d7bfed46e68156393f0f3d4427`.
@@ -110,8 +630,9 @@ This handover follow-up changes only the ledger.
   implementation through the same Core/CLI/MCP path. Reuse main's real UI
   components and agree new folder UX before coding that stage.
 - Explicitly targeted visible-window switching commands, graphical CLI
-  installation, individual integration identities/restrictions, export/restore,
-  cross-Space transfer and cloud sync remain future capabilities.
+  installation, individual integration identities/restrictions, export/restore
+  and cloud sync remain future capabilities. Cross-Space moves now belong in
+  the folder/content design requested by the user; implementation is pending.
 - Windows installed support, release notarization, broader security/durability
   qualification and the outstanding native acceptance scopes remain open.
   See [native progress](docs/foundation/NATIVE-TEST-PROGRESS.md) and the existing
@@ -167,3 +688,621 @@ This handover follow-up changes only the ledger.
   as `2f4a905e`. The working app uses the same preserved profile, and the list is
   accepted by its matching client. No implementation work remains in this fix.
   Leave it running for user review, then continue the future work listed above.
+
+## Active discussion — folder and content storage
+
+- Discussion baseline is published `99550272`; application source remains
+  unchanged. This ledger update is uncommitted and no new push is requested.
+- User requirements: cross-Space movement; future cross-Space references;
+  created, edited and opened dates; define archive representation. Latest
+  tentative organization: Notes folders hold subfolders and notes; Assets and
+  Templates use their separate sidebar areas and management hierarchies.
+  Task placement on page conversion is under discussion, not a settled folder rule.
+- Source-reviewed: P-01 requires identity to survive moves; P-26/K01–K09 retain
+  a task's identity and single owning location through page conversion; P-29
+  copies templates on application; P-11 makes backlinks/search rebuildable.
+  Current sqlite-schema.ts keys roots/heads/history/recovery by Space and page.
+  space-storage-research.md already requires both-Space authorization, guarded
+  revisions, retained-editor/history/media policy and transactional local moves.
+  Cross-Space movement is not implemented by adding a folder ID alone.
+- Endorsed model: stable globally unique resource identities with
+  mutable Space ownership and folder placement; separate typed content/media
+  records; lifecycle archive/trash fields; revision-guarded shared Core moves;
+  user/device activity records for opened dates rather than content mutations.
+  Reference resolution must check current ownership and access; a link grants
+  no access. Existing Space-scoped history/access invariants must be preserved
+  or explicitly revised alongside the design, not bypassed by a global lookup.
+- Use separate Notes/Assets/Templates trees. Recommend a shared folder
+  mechanism with a library discriminator and same-library/same-Space parent
+  constraints, with distinct content ownership where required. Do not implement
+  three independent folder services or silently accept this schema proposal.
+- Endorsed task rule, consistent with P-26 and K03/K04: a task created in a
+  note stays owned by that note after page conversion; its existing inline row
+  opens the same task's full page. A standalone task stays in the Tasks inbox.
+  The Tasks view lists tasks from both locations without duplicating ownership.
+  Conversion does not automatically create a sibling note or move the task to
+  the inbox. Explicit task relocation is a separate future operation. Note
+  moves must account for owned tasks, and deletion,
+  archive, access and history retain their existing policy owners.
+- Date semantics, move/history/deletion policy and exact storage tables remain
+  discussion items, not accepted schema. Separate task record/body storage from
+  the fact that its owning placement may be inside a note.
+- Evidence: reviewed current schema, Core ports/contracts, product contracts,
+  task conversion UX and storage research. SQLite official foreign-key and
+  transaction references checked for integrity/atomicity mechanisms. No code
+  changes, tests, migrations or database mutations performed in this discussion.
+- Comparative research supporting the endorsed model:
+  [Amplenote Tasks](https://assets.amplenote.com/help/tasks_view_mode) shows note
+  tasks in an aggregate view, and [ClickUp](https://help.clickup.com/hc/en-us/articles/10552031987735-Intro-to-tasks)
+  separates a home location from other task appearances. Keep one owner per
+  task and use the existing `pageEnabled` distinction for opening as a page.
+  [Drive folders](https://developers.google.com/workspace/drive/api/guides/folder)
+  and [shortcuts](https://support.google.com/drive/answer/9700156) support the
+  distinction between containment, referencing and access. Store stable target
+  IDs and authorize resolution before showing target labels or previews.
+  [Obsidian attachments](https://obsidian.md/help/attachments) distinguish
+  imported files from embeds. In Clutter, distinguish the movable library
+  asset record, a note's use of it, and the immutable bytes held by the existing
+  media store, with historical/reference retention. [Notion templates](https://www.notion.com/help/database-templates)
+  provide reusable content and properties for new pages, consistent with P-29.
+  [Drive file metadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)
+  separates modification time, personal view time and trash state.
+- Proposed first slice: Notes folder create/list/rename/move, with one folder
+  mechanism scoped by Space and area and reusable by Assets/Templates. Use
+  stable IDs from the start. Cross-Space moves are a planned part of the slice,
+  with stable identity, same-area parent validation, subtree cycle protection,
+  both-Space authorization, and explicit transfer of owned tasks and required
+  media reachability. Define the treatment of history, permission changes and
+  unsettled editor writes before enabling transfers of populated folders.
+- Approved naming behavior: permanent IDs identify items across
+  Spaces, renames and moves. Folder names are unique among siblings within the
+  same Space and area, with case-insensitive matching and trimmed input. The
+  same folder name can be reused under other parents or in other areas/Spaces.
+  Note titles and task names can repeat. A folder move with a destination name
+  conflict leaves the source intact and asks for a different name or location.
+  Names are a convenience for commands only when they resolve to one target.
+- Daily Notes were omitted from the initial proposal. User explicitly added them
+  to the planning scope. Proposed: reuse the note document and revision path,
+  give a Daily Note its own stable page ID and stored calendar day, and expose a
+  calendar/list separate from Notes folders. One active Daily Note per Space and
+  calendar day, enforced on creation and restore. Store the day separately from
+  UTC creation/edit/open times, and resolve Today to an explicit day before Core
+  mutation. Recommend preserving main's date identity through archive, transient
+  empty drafts with its Today exception, and a clear conflict when another active
+  note occupies the day. Main's ADR-042 and ADR-059 are UX references; they do not
+  dictate path-based storage or destructive conflict resolution in Structured.
+- Proposed shared version history for notes, Daily Notes, templates and tasks:
+  use existing roots/revisions and preserve the same ID. Store revision timestamp
+  and actor, present grouped checkpoints, retain historical media, and support
+  inspect/compare/pin/export plus guarded restore as a new revision (P-17/P-18).
+  Keep Undo, activity, placement, archive/trash and recovery distinct from a
+  content restore. Restore a Daily Note's contents without changing its day.
+  Restore a template without changing prior notes created from it. A task's
+  page conversion continues the same history. Record task field changes, but
+  recommend an explicit choice before restoring live completion/scheduling fields.
+  When restoring note content, reconcile owned task placements through Core
+  without silently reverting independent task data or re-sending old reminders.
+- Source-reviewed: existing `roots`/`revisions` and `page.read` at a known sequence
+  are groundwork. `task.update.restoreFrom` is a guarded conversion reversal,
+  not a general restore operation. The existing Daily Notes sidebar is a
+  presentation surface. Full list/compare/pin/export/restore workflows, Daily
+  Note date lookup and retention policy are design/implementation work. No app
+  code, migration or data changed in this discussion.
+- The user moved the active scope to Folder planning. Daily Note date conflicts
+  and historical access on cross-Space transfer remain open for their respective
+  slices; neither is a prerequisite for root/subfolder creation and listing.
+
+## Folder rollout plan
+
+- Source-reviewed entry points: Structured's `WorkspaceSidebar.jsx` renders a
+  flat `page.list` for live Notes and uses `NotesSidebarList.jsx` with sample
+  folders in the preview. The shared menu catalogue already has a New folder
+  action and folder profile. There are no live Core folder commands yet.
+- Main's `NewFolderDialog.tsx`, `NewFolderContent.tsx` and associated CSS are
+  the create/rename UI reference. `Sidebar.test.tsx` verifies the root creation
+  entry, optional icon/description, Escape cancellation, and opening the folder
+  collection on success. `Folder.tsx`, `FolderLeading` and `FolderTree.tsx` own
+  row presentation and tree interactions in main. Keep Structured's shared
+  components and navigation ownership when adapting them. Main's path-based
+  persistence and filename validation are not the Structured model.
+- First delivery: create and list real Notes folders at the Space root and
+  under an existing folder. Use one folder table with stable ID, Space and area,
+  nullable parent, normalized sibling-name key, display name, dates/revision,
+  and the metadata needed by the real dialog. Validate same-Space/same-area
+  parents, root and nested sibling uniqueness, exact retry, and empty folder
+  visibility. Expose the same Core create/list path to desktop, CLI and MCP.
+  Wire the existing menu into the imported dialog and real tree. Retain existing
+  root notes and per-window disclosure state. Check persistence across restart
+  and visibility across windows, plus keyboard/focus and collision behavior.
+- Follow with note placement and folder collection actions; rename and same-
+  Space moves with cycle/stale-revision checks; transactional cross-Space moves;
+  then archive, trash/restore and ordering interactions. Decide historical
+  access and retained-editor behavior before transferring populated folders.
+  Reuse the same folder mechanism when Assets and Templates are wired. Daily
+  Notes and Tasks keep the separate ownership model already discussed.
+### Implemented — Folder create/list
+
+- Authorized root and nested creation through one main-derived overlay, live empty
+  state and empty folder rows, shared Core/CLI/MCP. Existing folder name rules apply.
+- All feature changes are uncommitted on `work/structured-ui-shell` above
+  published `99550272`. SQLite schema 11 adds folders and create receipts.
+  Core validates `folder.create`, `folder.list` and scoped `folder.icon.read`.
+  The profile owner uses the existing request gate and transaction. Parent foreign
+  keys enforce Space/area boundaries, a normalized sibling index covers both
+  root and nested names, and uploaded icons use immutable profile assets.
+- The live Notes sidebar uses the shared tree and one main-derived New Folder
+  dialog for the top Create menu, Folders plus and row plus. The dialog and row
+  CSS match main's source files byte for byte; existing shared controls handle
+  overlay, icon selection, focus and keyboard disclosure. It exposes the real
+  empty section and persists empty folder rows. Creation reveals the folder in
+  the sidebar; a full folder collection and note placement are later slices.
+- Verified on pinned Node: installed CLI/MCP parity, root and nested IDs, scoped
+  image read, duplicate and invalid parent errors, exact receipt replay and
+  Space purge; schema 10 migration/reopen preserves existing Space metadata and
+  folder identities. Bundled two-window UI test covers every trigger and live
+  refresh. Existing welcome/Space switching passes after the test follows the
+  actual Notes row. Typecheck, package boundaries (359 source files) and whitespace
+  checks passed. The full suite on pinned Node 24.22.1 passed all 310 tests.
+  A final bundled overlay regression then passed with the additional submit
+  guard, proving that submitting the nested icon picker form does not create a
+  folder. Native window presentation was not manually tested.
+- The current Core and CLI have page list/read and no page-delete command. The
+  installed development `pages --help` confirms this. The requested accidental
+  note was left intact. No live profile writes or user-data migration were used
+  for verification.
+- Create/list is followed by the implemented rename/icon slice below. Folder
+  moves, ordering and note placement remain subsequent capabilities, including
+  the agreed cross-Space ownership rules.
+
+## Completed source and bundled-DOM audit — imported UI parity
+
+- User requests comparison of every main-derived component, starting with Entry,
+  preserving purposeful Structured behavior. Baseline includes uncommitted folder
+  create/list work above. Main remains read-only. Review component implementations,
+  dependencies, CSS registration and actual consumers, not raw text equality alone.
+- Inventory maps Structured UI to main by component name and known renamed owners.
+  Normalize TypeScript/JSX and import paths for comparison, inspect remaining
+  behavior/style deltas, repair omissions and extend focused integration regressions.
+- Impact spans shared controls, overlay/focus/menu interactions, calendar/sidebar,
+  welcome/Space settings, page/cover/image and folder UI. Preserve 200px direct
+  decoded picker images, autocomplete controls, Space ID/toast/delete UX, Core
+  storage wiring, window navigation and editor ownership. Pending product features
+  do not become enabled merely because main has a handler.
+- Entry and the source/style delta inventory were reviewed; scoped corrections
+  and final verification are recorded below.
+
+### Imported UI audit coverage and corrections
+
+Source comparison uses main at `06007769` in its independent checkout. Shared
+TypeScript was normalized against JSX to distinguish implementation differences
+from imports, type erasure and formatting. Renamed calendar, sidebar and Page
+parts were mapped to their actual main owners. All 73 UI stylesheets have an
+import reference, and all 133 imported SVG components retain main's path,
+points and viewBox data. Main's checkout is read-only throughout.
+
+| Reviewed family | Outcome and intentional adaptations |
+| --- | --- |
+| Entry, EntryMenuContext, EmptyEntry, ShowMoreEntry | Entry CSS and shared activation/navigation match; preserve Structured's context-menu return target; restore ShowMore's cap data attribute. |
+| Button, RoundIconButton, Caret, CountBadge | Same shared geometry and state classes; local imports and explicit React only. |
+| Input and description fields | Restore main's trailing slot, icon padding, wrapper class contract, three-row multiline field, auto growth, disabled cursor and Tab-entry caret. Retain Structured's explicit compact plain mode, search appearance and shake feedback. Settings test now targets the native input inside its main-derived wrapper. |
+| Base, tokens and theme | Tokens match; restore missing truncation, pseudo-element box sizing, link/selection appearance and overlay keyboard focus. Remove extra global disabled opacity that overrode shared controls. Preserve system-theme startup and fixed app scrolling. |
+| Page shell, title controls, topbar and breadcrumb | Restore document bottom border, viewport clearances/fade spacing, stable empty title-controls floor, breadcrumb alignment and contained horizontal overflow. Keep shared PM title/body ownership, pane scrolling, split layout and collapse/traffic-light integration. Main's editor DOM and body reducers stay with its own app. |
+| Page cover, attribution, picker and image presentation | Preserve already-portable credit layout and host link handling, Core cover persistence, loaded-image retention, 200px decoded thumbnails and disabled autocomplete. Uploaded preview images and unwired saved-image choices remain at existing scope. |
+| Menu, OverflowMenu, MenuItem, group/point anchors | Main styles and library/DOM keyboard behavior retained; keep explicit return targets and labels plus Space selector children. Collision bounds use the Structured overlay padding owner. |
+| Overlay, Dialog, Confirmation and focus helpers | Preserve nested modal/focus/escape behavior and shell-supplied drag chrome, toast admission and root scroll lock. Main's Markdown-editor focus-scope registration has no Structured consumer and would reference retired editor internals. |
+| Calendar and date helpers | Matched main's date/header/week/month/weekday styles and used date helpers; preserve calendar navigation improvements and injected week start. Restore default focus recovery guard while a modal is open. Unused date helpers/preferences remain outside this slice. |
+| Tabs, Checkbox, EmojiTray, IconPicker | Keep disabled/small tabs, scoped emoji category IDs, responsive overlay bounds and existing image adapter; restore missing keyboard hover/focus styling and modal recovery guard. |
+| Pill | The previous port had only static rendering; import main's full callback-driven variants, activation/removal and CSS with Structured imports. Static callers keep their existing behavior. |
+| Icons, thumbnails and SpaceAvatar | Registry shapes and thumbnail styles match; keep hash-backed authenticated image reads and portable URL handling. Restore Space initial hover surface. Retired missing-folder badges have no profile-storage meaning. |
+| Sidebar frame, navigation, sections, rows and resize | Main Entry-based row geometry and shared sort/menu catalogue retained; sample Tasks/Tags/Daily Notes data remains deliberately limited. Restore missing Tags divider interaction styles. Existing window-local resize/disclosure ownership retained. |
+| Folder rows and NewFolder dialog/content | Preserve imported CSS, main's layout/fields and consistent overlay entry points. Core transaction owns metadata/retry, including image icons. Full folder collection, note placement and moves remain planned. |
+| Welcome and Space creation | Preserve name-only database setup, welcome/in-app variants and approved 320px dialog, with existing avatar and save guards. Legacy folder-location selection is purposefully absent. |
+| Settings, Space page and Toast | Keep Spaces-only navigation, ID/copy/toast, exact-name permanent deletion and existing Core operations. Restore shared SettingsEntry's 4px content gap. Toast CSS and priority/expiry match main. |
+| Startup and shared interactions | Preserve actual staged editor startup, failure reporting, focus recovery, owned scrollports and native adapter boundaries; no old startup/profiling pipeline imported. |
+
+Verification added to existing bundled folder flow checks native textarea semantics
+and persisted description text. A focused built-component regression covers Entry
+keyboard activation/nested controls, Input trailing slot and sequential-focus caret,
+Page title control footprint, and Pill activation/removal isolation. Build CSS checks
+cover delivery of truncation, input slots/background/multiline and Page border rules.
+The first full run exposed a missing React import in the freshly translated Input;
+this was corrected before the final full run. These are DOM/bundle/source checks,
+not a native screenshot or pixel-parity qualification. The work is uncommitted.
+
+Final verification on this uncommitted worktree passed all **311 tests** on pinned
+Node 24.22.1, with no failures/skips. Log: `/tmp/clutter-ui-parity-final.log`.
+The subsequent CSS delivery/interaction checks passed both tests after the final
+Tags divider style correction (`/tmp/clutter-ui-parity-css.log`). Typecheck,
+package boundaries (359 source files) and whitespace checks passed. Main is clean
+and remains at `06007769a`. No user profile writes, commit or push occurred.
+
+Next action: user review of Page/Entry/description presentation in the rebuilt
+development app; then continue the previously planned note-placement capability.
+Native visual comparison remains unobserved and must not be inferred from these
+source and DOM passes.
+
+## Implemented — Folder rename and icon changes
+
+- User authorizes rename followed by emoji/image editing through shared Core,
+  CLI and MCP. Preserve folder identity, parent/children and creation time.
+- Impact: guarded folder metadata commands and transactional receipts in Core
+  and SQLite; expected-revision checks, sibling collisions and retry safety;
+  shared menu handlers and main's rename-dialog variant plus row-anchored
+  IconPicker; CLI/MCP adapters and cross-window refresh. Existing current folder
+  create/list and UI audit changes remain uncommitted and must be preserved.
+- UI decision uses main's existing NewFolderContent rename variant (name-only,
+  Save/Cancel) in the shared dialog. Main also has inline sidebar rename tied to
+  its continuous metadata channel; Structured uses explicit guarded Core writes.
+  Icon selection reuses the current page/Space IconPicker with same menu anchor.
+- Verify rename collision and stale update rejection, stable IDs and dates,
+  image read scope, replacement/removal, reopening and actual CLI/MCP parity,
+  plus UI focus/dialog lifecycle and two-window convergence. Main remains read-only.
+- Implemented catalogue/client validation for `folder.rename` and `folder.update`.
+  Schema 12 adds transactional operation receipts with schema 11 and earlier
+  upgrade coverage. Writes guard the expected revision, preserve identity,
+  hierarchy, description and createdAt, update updatedAt/revision, and return the
+  original receipt for exact retries. Sibling uniqueness remains database-backed.
+- UI menu uses the main-derived name-only rename dialog with Save/Cancel and
+  shake/duplicate feedback. Change icon opens the existing picker at the menu
+  trigger and supports emoji, linked images, uploaded images and removal. Core
+  handles image validation and immutable storage through existing media owners.
+  The window lifecycle tracks image preparation and admitted writes, and retains
+  unresolved commands for an exact retry before allowing a safe close.
+- CLI exposes `folders rename` and `folders icon`, requiring the revision shown
+  by `folders list`; named MCP tools derive schemas from the same catalogue.
+  Shared resource-menu ordering and the audited styles/components are preserved.
+- Focused verification passed four actual runtime/CLI/MCP cases, including
+  metadata persistence/reopen, parent isolation, duplicate and stale revision
+  refusal, read-only access, image read/removal and receipt replay after later
+  edits. The bundled two-window UI regression also passed rename, duplicate
+  feedback, convergence, emoji/remove and real uploaded-image bytes. It drops a
+  successful rename response and verifies the retry sends the identical command.
+- No user database changes, native app restart, main edit, commit or push.
+  Native visual interaction has not been observed for this slice. Typecheck,
+  boundary and whitespace checks passed.
+- Final full regression run passed **313 tests**, zero failures/skips, on pinned
+  Node 24.22.1 (`/tmp/clutter-folder-metadata-final.log`). The final transaction
+  review also added cross-method operation-ID reuse guards. All four focused
+  runtime/CLI/MCP cases passed again with those guards, including create/edit
+  operation-ID collision checks (`/tmp/clutter-folder-edits-verified.log`). The
+  enhanced bundled UI case passed with uploaded PNG bytes and an identical
+  uncertain-rename retry (`/tmp/clutter-folder-edit-ui-final.log`).
+- Source review confirms same Core/catalogue path for all clients, existing
+  profile writer/media store and window save guards. The UI adapts main's
+  existing rename-dialog variant instead of its channel-driven inline rename.
+  Main and user data remain untouched. Native visual behavior is still unobserved.
+- Presentation superseded by the approved Edit dialog refinement below;
+  guarded rename and quick icon commands remain independently callable.
+
+### Approved and implemented — Edit folder dialog
+
+- User approved replacing only the folder Rename menu item with Edit, using the
+  existing main-derived creation dialog with prefilled name, description and
+  emoji/image, Save/Cancel and existing validation/focus. Change icon remains
+  the row-anchored quick action. Dialog CSS is byte-identical to Markdown main;
+  no legacy metadata channel or storage owner was imported.
+- Core `folder.update` accepts a nonempty patch of optional name, description
+  and icon. Omitted fields remain untouched; null clears description/icon.
+  `folder.rename` remains a convenience using the same normalization and storage
+  operation. Metadata, revision, asset reachability and retry receipt commit in
+  one profile transaction. Existing schema 12 needs no further migration.
+- CLI adds `folders edit` for combined changes and `folders description` for
+  independent text/clear, alongside existing rename/icon commands. Named MCP
+  update schema comes from the same catalogue; there is no new semantic writer.
+- Ownership/impact review: catalogue/client validate partial fields; ProfileSpaces
+  normalizes them; existing SqliteProfile transaction persists them; WindowWorkspace
+  owns admission, image preparation and retries; the folder feature stages the
+  draft with existing Dialog/Input/IconPicker/Entry components. App now subscribes
+  directly to the folder collection with the existing selector API. No editor,
+  native-window or history ownership changed.
+- Focused installed CLI/MCP and storage checks passed: combined edits increment
+  once, omitted fields and creation time survive, null clears fields, sibling and
+  revision guards hold, exact receipts replay after later edits, empty/conflicting
+  inputs and read-only writes are refused. An injected SQLite failure after name
+  and description changes rolls back all fields and the receipt; retry after
+  reopening succeeds once. Evidence: `/tmp/clutter-folder-combined-verified.log`
+  (three non-UI cases passed; its UI failure was the test host's missing Blob URL
+  implementation, corrected in the final bundled case).
+- Bundled two-window UI passed: root/nested creation, duplicate rejection,
+  prefilled name/description/icon, combined Save, identical retry after losing
+  the successful response, peer-dialog metadata refresh, same-emoji selection
+  followed immediately by removal, uploaded PNG bytes, reopening an uploaded
+  icon, description-only clearing with image preservation, Cancel and unchanged
+  Save with no mutation. Evidence: `/tmp/clutter-folder-combined-ui-final.log`.
+- Verification found and fixed two integration defects: App previously read
+  folders without subscribing, leaving row revisions stale until the page poll;
+  the Edit image preview needed a source guard until scoped bytes load. Both are
+  exercised in the passing bundled case. Existing Edit catalogue action is reused.
+- Typecheck, package boundaries (359 shared sources), CSS parity and whitespace
+  checks passed. `npm test` completed on pinned Node 24.22.1 on macOS with
+  **315 passed, zero failed/skipped** against this uncommitted worktree
+  (`/tmp/clutter-folder-edit-full.log`, 143.5 seconds). This includes the emitted
+  application, installed CLI, official MCP client and actual temporary SQLite
+  profiles. `npm run typecheck`, `npm run check:boundaries` and `git diff --check`
+  also passed. The required architecture/source review is complete at this scope.
+- Native visual behavior remains unobserved. User/main data remain untouched;
+  no app restart, commit or push. Existing unresolved-command close guards retain
+  their prior scope; no new recovery policy or folder move/delete behavior added.
+- Next action: report the completed Edit folder refinement. User can verify the
+  native presentation in a rebuilt development app; subsequent folder actions
+  remain separate authorized work.
+
+
+### Implemented and verified — shared Move picker import and UX discussion
+
+- Main source at 06007769 is `components/move-destination-picker/MoveDestinationPicker.tsx`.
+  Imported that UI plus its trigger hook, PickerCard, PickerList/types, Search/types,
+  Popover and search-text helper into their corresponding shared UI owners.
+  The user approved: destination Space chooser at the top; main's flat alphabetical
+  folders with parent paths; immediate movement on destination selection. A
+  destination Space change is independent of the current window's workspace.
+  Permanent decisions are in [stage3 UX](docs/foundation/rebuild/stage3-ux.md#shared-move-destination-picker--18-december-2026).
+- Scope complete: shared presentation foundation and UX agreement. Actual Space
+  selector controls, eligible destination queries and Core move commands remain
+  subsequent work. No product Move menu entry is enabled. No Core/storage/CLI/MCP
+  contract, dependency, native lifecycle or editor/history ownership changed.
+
+| Impact | Existing owner / import | Preserved and verified |
+| --- | --- | --- |
+| Destination surface | main MoveDestinationPicker, PickerCard, Popover | same card layout, anchored/centered hosts, dismissal and focus return |
+| Searchable rows | main PickerList/Search, existing Entry/Pill/icons | flat paths, root labels, sections, Show more/less, search and keyboard selection |
+| Tree leading | existing Structured TreeEntryLeading | current main-derived caret composition reused, no duplicate folder leading |
+| Root identity | existing SpaceAvatar with supplied props | destination avatar can change independently of current window identity |
+| CSS delivery | App.css plus main PickerCard/PickerList/Popover CSS | exact copied styles, effective two-line row overrides, scroll fade flag |
+| Actions and data | existing resource catalogue/Core/window owners | move actions stay unwired; real installed CLI/MCP regression remains passing |
+
+- Intentional architecture adapters: relative imports and explicit React imports
+  for the existing build; Space-root terminology and presentation sentinel rather
+  than a vault ID; caller-supplied root avatar rather than main's active-Space
+  context. The optional creation callback requests the existing New folder overlay;
+  no async creation-and-move orchestration or second writer lives in shared UI.
+  Main's MembershipSelector, file paths, reserved-folder conversions and move
+  service were inspected as references and excluded from the port.
+- Styles: PickerCard.css, PickerList.css and Popover.css match main byte-for-byte.
+  MoveDestinationPicker has no stylesheet of its own. Search's browser appearance
+  normalization is already owned by existing Input.css and is reused there.
+  An emitted-style regression caught PickerList being registered before Entry:
+  the base row height overrode two-line rows. It failed before reordering and
+  passes with picker styles after Entry/Menu. Evidence:
+  `/tmp/clutter-move-picker-css-before.log`, `/tmp/clutter-move-picker-ui.log`.
+- Verification: `npm test` on pinned Node 24.22.1/macOS passed **318 tests**, zero
+  failures/skips (`/tmp/clutter-move-picker-full.log`, 145.3 seconds). Four focused
+  emitted-component cases cover the prior shared controls plus the new picker:
+  card/list CSS, row height/alignment, paths/icons/section cap, search/keyboard,
+  root-null selection, injected destination identity, scroll fade flag,
+  anchored/centered hosts, repeated openings, dismissal/focus return, revoked
+  openings, creation delegation, shared tree disclosure and Search clear control.
+  Full regression includes installed CLI/MCP, SQLite and multi-window workflows.
+  `npm run typecheck`, `npm run check:boundaries` (368 shared sources) and
+  `git diff --check` pass. Source architecture/completion review is complete at
+  this presentation-only scope; native visual/geometry behavior is unobserved.
+- Git/user state: preserved prior uncommitted folder/UI work on
+  work/structured-ui-shell at 99550272. New ports and documentation remain local
+  and uncommitted. Main stayed clean/read-only. No user profile changes, native
+  app restart, commit or push.
+- Next action: implement the agreed destination Space selector using the shared
+  controls, then build eligible folder destinations and guarded move through the
+  same Core for UI/CLI/MCP. Agree any remaining movement semantics before enabling
+  moves; preserve IDs/subtrees and validate cross-Space lifecycle behavior.
+
+
+### Implemented and verified — in-app Move picker UX preview
+
+- User explicitly requested rendering/testing the component in the app before
+  implementing movement. Preview is available in Notes through the move-icon
+  button beside Folders (including an empty Space), or a folder's existing
+  More actions → Move to… catalogue entry. This is a preview-only handler.
+- Shared MoveDestinationPicker now composes a destination Space chooser from
+  existing Entry/Menu/Popover/SpaceAvatar controls. PickerCard has optional
+  content/list-key slots, preserving the original layout while resetting search
+  when changing Space. Spaces use IDs; choosing one leaves the window unchanged.
+- FolderMovePreview owns the transient trial. Existing WindowWorkspace Core
+  folder.list and scoped icon reads supply real records, emoji/images and paths.
+  Stale/unmounted reads are ignored and Blob URLs retired. Visual projection
+  excludes a real source and its descendants; this is not Core move validation.
+- Selecting a destination immediately shows the existing preview toast. The
+  existing NewFolderDialog opens for a missing search result, prefilled with the
+  query and explicitly titled Preview. Create previews the destination and
+  persists nothing. The window's data, navigation and original Space stay intact.
+  Current Space is retained while the initial Space list loads.
+
+| Impact | Owner | Verified scope |
+| --- | --- | --- |
+| Space chooser | shared Move picker and existing menu/avatar controls | selected identity, independent destination Space, nested menu, reset search |
+| Card slots/status | existing PickerCard + feature status | main styling, preview notice, loading/error and retry |
+| Preview launch | NotesSidebarList/Folder/WorkspaceSidebar | root button and row menu, captured source and trigger |
+| Data | existing WindowWorkspace Core reads + preview projection | real folder paths, explicit Space scope, no mutation requests |
+| Selection/creation | preview feature + existing Toast/NewFolderDialog | immediate feedback, ephemeral creation, no persisted changes |
+| Architecture | unchanged semantic Core/storage/runtime/CLI/MCP | shared writer/commands and view/history owners retained |
+
+- Verification: full `npm test` passed **319 tests**, zero failures/skips, on
+  pinned Node 24.22.1/macOS (`/tmp/clutter-move-preview-full.log`, 152.7 seconds).
+  That run includes the shared selector and read-only row-menu preview, installed
+  CLI/MCP, SQLite and multi-window behavior. The final small Folders-header launch
+  addition was verified afterward with **five passing focused cases** against
+  the rebuilt current bundle (`/tmp/clutter-move-preview-final-focused.log`).
+- The final emitted-app case checks source-subtree filtering, parent paths,
+  cross-Space browsing without workspace switching, reset search, read error and
+  retry, immediate selection toast, New folder preview, the always-available
+  header launcher and an empty destination Space. It compares all test Space
+  folder records before/after and asserts zero Core mutation requests. Shared
+  picker keyboard/style/focus and menu ordering cases also pass.
+- `npm run typecheck`, `npm run check:boundaries` (370 sources), and final
+  `git diff --check` pass. Source review confirms shared UI has no feature/native
+  imports, no new semantic writer or persisted preview state, and no legacy main
+  move service. Original main PickerCard/PickerList/Popover CSS is preserved;
+  new selector and preview feedback use shared tokens in their own stylesheets.
+- Running dev source/owner compatibility was checked read-only. Its app.js and
+  style.css return 200 and include the preview/selector and matching styles;
+  the native window process started after the latest served JS, confirming the
+  normal guarded watcher reload. No forced close or manual restart was used.
+  Native click/paint/geometry remain unobserved and are the user's requested trial.
+- Existing user/main data and prior dirty work are preserved; tests use temporary
+  profiles. No commit or push. [Preview usage](docs/development.md#folder-move-picker-preview)
+  and approved UX are updated. Core movement/creation remains unwired in preview.
+- Next action: user trials the component via Notes → Folders → Preview Move
+  picker or a folder's Move to… menu. Apply UX feedback before implementing the
+  guarded folder move command shared by UI, CLI and MCP.
+
+
+### Active discussion — cleaner Move picker, recency and Templates
+
+- User supplied a Notion screenshot for learning, explicitly not exact copying.
+  They dislike duplicate information in the preview and propose replacing the
+  Move to heading with the Space chooser, search underneath, then folder rows.
+  The user subsequently confirmed one flat folder list ordered by recently
+  opened or used destinations, explicitly rejecting separate Recent and Folders
+  sections/headings. Moving a Notes folder into Templates remains a question.
+- Source evidence: MoveDestinationPicker hardcodes the title Move to and adds
+  MoveSpaceSelector in a separate beforeList slot. FolderMovePreview independently
+  prepends a root item titled space.displayName, so the Space name repeats.
+  PickerList sorts flat folders alphabetically through flattenDestinations.
+- Confirmed existing data: folders have createdAt and updatedAt, Space ID, area
+  (notes/assets/templates) and same-area/same-Space parent constraints. No folder
+  last-opened field/activity implementation exists. updatedAt tracks folder
+  metadata changes, not editing a note inside it. Preview listFolders currently
+  requests only notes. Page kinds currently support note/task; template content
+  behavior and cross-area conversion are not implemented.
+- Existing endorsed direction remains separate Notes/Assets/Templates trees,
+  shared folder mechanics and user/device activity for opened dates rather than
+  content revisions. Template application makes copies. Do not interpret the
+  physical-folder conversions in Markdown main as accepted Structured semantics.
+- Proposed UI: one Space selector/avatar in the header beside close; search;
+  a pinned Notes root instead of another Space-name row; flat folder rows with
+  parent paths. Use the same surface with Templates as root for template actions.
+  Confirmed sorting is recently opened/used first in one list, with no Recent
+  or Folders sections. A–Z fallback and stable order during an opening remain
+  recommendations. Real recency needs its planned activity
+  data; do not fake last-opened with folder metadata update time.
+- Proposed semantic choice: ordinary Move stays within the source area, including
+  another Space. Template folders can move within Templates. A Notes folder sent
+  to Templates needs an explicit conversion/copy decision for its contents;
+  recommend a separate Save as templates action that keeps original notes.
+  Template semantics remain proposed. The single-list/recency correction is
+  approved and recorded in stage3-ux.md, but not yet implemented in the preview.
+- Latest user question reconsiders flat browsing after noticing expansion arrows
+  in the supplied screenshot. Screenshot evidence supports expandable rows;
+  no claim about other Notion modes was researched or inferred.
+- New recommendation, pending acceptance: tree browsing when search is empty;
+  flat matching results with parent paths when searching. Keep one continuous
+  list without Recent/Folders sections. Arrow expands/collapses without choosing;
+  choosing the row keeps the approved immediate-destination behavior. Sort
+  recency within each parent for browsing, globally among search matches, with
+  stable order while open. Explain this recency tradeoff before superseding the
+  confirmed flat-list decision. Shared PickerList already has tree/search
+  primitives, so use those if approved rather than another picker implementation.
+- Next action: agree tree versus flat browsing and the recency scope, then resolve
+  Notes-to-Templates copy/conversion semantics before changing preview behavior
+  or implementing Core movement. Ledger only changed in this discussion;
+  prior automated/native verification claims retain their recorded scopes.
+
+
+### Implemented and verified — shared sidebar tree behavior in Move
+
+- User explicitly approved proceeding with the hybrid preview: tree browsing,
+  flat matching results with parent paths, existing sidebar caret/expand visuals
+  and behavior, and Clutter's own controls/styles. Do not reproduce Notion UI.
+- Keep one list without Recent/Folders sections. Space selector becomes header
+  beside close; search follows directly; root destination is Notes, not another
+  Space name. Move remains preview-only, and Templates semantics stay undecided.
+- Recency scope: order siblings by destination use, search matches globally by
+  use, with alphabetical fallback and stable ordering while open. Preview can
+  retain destination choices only in window-local transient feature state;
+  persistent folder-open/destination activity remains future Core/UI-state work.
+
+| Impact | Existing owner and change | Verification |
+| --- | --- | --- |
+| Header/root labels | PickerCard/MoveSpaceSelector/preview projection | Space appears once, Notes root, search directly below header |
+| Tree rows | existing PickerList/Entry/TreeEntryLeading/Caret | expand/collapse separate from selection, ancestor visibility, no copied tree UI |
+| Hierarchy keys | existing sidebar policy + shared keyboard hooks | extract the sidebar row-key policy to shared interaction helper and reuse it |
+| Search | existing PickerList + paths/filtering | flat nested matches, caret-free results, recency ranking |
+| Recency | Move comparator + preview feature state | sibling ordering, used destinations remembered for current window only |
+| Data | existing read-only Core reads and preview callbacks | zero mutation calls and unchanged records; no template conversion |
+
+- Existing source issue to cover: PickerList checked only an immediate parent's
+  expansion, which can leave a grandchild visible after collapsing its ancestor.
+  Verify that case while adapting the existing shared tree behavior.
+- Implementation and scoped verification completed below; user UI review is
+  in progress.
+
+- Implemented the cleaned-up header (Space selector plus existing close button),
+  Notes root label, one unsectioned tree list and flat path search. Removed the
+  obsolete flattenDestinations path and beforeList card slot. Preview notice is
+  below the list, so search directly follows the header.
+- Reused Entry/TreeEntryLeading/Caret without a new caret implementation. The
+  sidebar's existing hierarchy-key policy is extracted into navigateTreeRow and
+  used by both sidebar and PickerList, retaining their existing focus hooks.
+  PickerList retains its active row when expanding and uses the existing search
+  preference policy when filtering. The active-row regression caught the need
+  to choose useMenuKeyboard's public retain option for browsing.
+- Fixed the shared PickerList ancestor-visibility bug; tests expand three levels,
+  collapse the top ancestor, and verify all descendants hide and later restore
+  appropriately. Search results have no caret and show parent paths.
+- Destination-use recency is transient in WorkspaceSidebar, keyed by destination
+  Space and captured at picker opening. Order siblings by use and search matches
+  globally, with alphabetical fallback. No real folder-open activity or new
+  persistent state is invented. Creation and movement remain preview-only.
+- Focused emitted app and component checks pass: header uniqueness, no sections,
+  shared tree controls, expansion versus selection, hierarchy keys, nested paths,
+  recency order, independent Space selection, read failure/retry, preview creation,
+  empty Space and zero mutations. Source count 371; typecheck/boundaries/whitespace
+  pass. Full current regression result and user observation are recorded below.
+
+- Final `npm test` passed **319 tests**, zero failures/skips, on pinned Node
+  24.22.1/macOS (`/tmp/clutter-move-tree-full.log`, 161.6 seconds). Four focused
+  component cases also passed (`/tmp/clutter-move-tree-components.log`); the full
+  emitted-app preview case verifies hierarchy browsing, Space changes, recency,
+  search paths, read-only selection/creation and unchanged folder records.
+  Existing sidebar, editor, CLI/MCP, SQLite and multi-window regressions pass.
+- Final typecheck, boundaries (371 shared sources) and whitespace checks passed.
+  Completion/source review confirms the existing caret/row components and shared
+  hierarchy policy, no duplicate writer or new persistence/commands, and removal
+  of the obsolete flat-only Move projection and sectioned Move list.
+- Live development app.js/style.css return 200, include the new recency/header
+  code and styles, and the native process restarted after the latest watched JS.
+  Source function names are minified, so literal function-name probes do not
+  establish their presence; emitted-app behavior tests establish the integration.
+  No manual/forced restart or user-content mutation was performed.
+- User-supplied screenshot now confirms the new Space header/search/root rows
+  and preview footer render in their native app. Native expansion/keyboard
+  interaction remains unobserved; DOM regressions passed. The user asks what
+  Notes / Top level means. It represents parentFolderId=null within Notes,
+  displayed directly in the selected Space's Folders sidebar list. Recommend
+  labeling it Space root without the secondary Top level text. This wording
+  change is proposed only, not implemented or treated as approved.
+- Next action: user reviews the updated component; resolve the root label
+  wording and any further UX feedback before live Core movement. Templates
+  conversion/copy behavior and durable activity remain separate pending decisions.
+
+
+### Implemented and verified — friendly destination label and inline Space caret
+
+- User rejects technical Space root wording and the note icon for a folder
+  destination, and requests a caret immediately beside the Space name like the
+  footer. Changed preview copy to Outside folders, removed Top level, and used
+  the existing folder icon. The null-parent destination identity is unchanged;
+  its selection toast derives the same label from the selected item.
+- Cause of caret spacing was the Move header selector's flex:1 filling all
+  available width. Applied the existing footer selector's flex:0 1 auto,
+  width:auto, min-width:0 and content sizing. Name retains truncation and the
+  footer's medium weight. No absolute-position fix or feature-style import.
+- Owners: FolderMovePreview supplies label/icon; shared MoveSpaceSelector/CSS
+  owns its header layout. Existing Entry/Menu/Popover interactions and the
+  approved tree/search/recency behavior remain. No Core/runtime/storage/CLI/MCP
+  code or dependency changes; no new semantic action or persisted state.
+- Updated existing emitted UI checks rather than adding a test suite. **Five
+  cases passed** on pinned Node24.22.1/macOS
+  (`/tmp/clutter-move-label-caret-final.log`): real selector sizing/shrinkability,
+  folder icon/friendly label without secondary text, tree/search and keyboard,
+  Space selection, preview creation, error/retry, unchanged records and zero
+  mutation commands. Boundary check (371 sources) and whitespace check pass.
+  Full 319-test result remains scoped to the preceding tree refinement; this
+  small copy/style fix received the applicable focused checks.
+- Read-only live asset checks: app.js/style.css return 200 and contain the new
+  label/title class and intrinsic selector sizing. Native process start is after
+  latest watched JS. No forced/manual restart or user-content mutation. Final
+  native caret/text paint awaits the user's visual review; no such pass claimed.
+- UX document and ledger updated. All changes remain local and uncommitted.
+  Next action: user checks the running preview; apply further UI feedback before
+  implementing Core movement. Templates conversion and durable activity remain
+  pending decisions outside this fix.

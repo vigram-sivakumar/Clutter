@@ -1,3 +1,4 @@
+import { parseWindowState } from '../../ui/src/windowState.mjs';
 import { screenshotPng } from './fixtures/image-data.mjs';
 import { SpaceService } from '@clutter/core';
 import { qualifiedEngine } from '@clutter/editor/backend';
@@ -473,11 +474,472 @@ function renderBundledBrowser(
   };
   const saved = async () => {
     button('Save').click();
-    await wait(() => doc.querySelector('[role=status]').textContent === 'Saved');
+    await wait(() => doc.querySelector('.workspace-status').textContent === 'Saved');
   };
   return { dom, doc, wait, button, active, type, saved, events, errors,
     get closeRequested() { return closeRequested; } };
 }
+
+test('bundled Notes sidebar creates and edits folders atomically and refreshes other windows', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'folders-profile') });
+  sessions.push(dir);
+  const m = readSession(dir, resources);
+  const startup = await run(dir);
+  assert.equal(startup.code, 0, startup.err);
+  const owner = JSON.parse(startup.out);
+  const create = await run(dir, [], JSON.stringify({
+    apiVersion: 1, method: 'space.create', operationId: 'create-folder-space', name: 'Folders',
+  }));
+  assert.equal(create.code, 0, create.err);
+  const { spaceId } = JSON.parse(create.out).value;
+  const config = { url: owner.url, spaceId: m.spaceId, initialSpaceId: spaceId, token: m.tokens.ui, bootNonce: 'folder-test' };
+  let createRequests = 0;
+  let loseEditReply = false;
+  const editRequests = [];
+  const folderUpdates = [];
+  const ui = renderBundledBrowser({ ...config, windowId: 'folder-window' }, {
+    async request(address, options) {
+      const command = JSON.parse(options.body);
+      if (address.endsWith('/api') && command.method === 'folder.create') createRequests++;
+      if (address.endsWith('/api') && command.method === 'folder.update' && command.patch.name !== undefined) {
+        editRequests.push(command);
+        if (loseEditReply) {
+          loseEditReply = false;
+          const response = await fetch(address, options);
+          assert.equal((await response.json()).ok, true);
+          throw Error('Lost folder edit response');
+        }
+      }
+      if (command.method === 'folder.update') {
+        const response = await fetch(address, options);
+        folderUpdates.push({ command, result: await response.clone().json() });
+        return response;
+      }
+      return fetch(address, options);
+    },
+  });
+  const other = renderBundledBrowser({ ...config, windowId: 'folder-other-window' });
+  t.after(() => { ui.dom.window.close(); other.dom.window.close(); });
+  const add = () => ui.doc.querySelector('button[aria-label="New folder"]');
+  const dialog = () => ui.doc.querySelector('[role="dialog"][aria-label="New folder"]');
+  const row = name => [...ui.doc.querySelectorAll('.folder__title')].find(node => node.textContent === name)?.closest('.entry');
+  await ui.wait(() => add() && ui.doc.body.textContent.includes('Create a folder to keep your notes organized'));
+  await other.wait(() => other.doc.body.textContent.includes('Create a folder to keep your notes organized'));
+
+  function fill(input, value) {
+    Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  }
+  async function submit(name) {
+    await ui.wait(dialog);
+    fill(dialog().querySelector('input[aria-label="Folder name"]'), name);
+    dialog().querySelector('button[type="submit"]').click();
+    await ui.wait(() => !dialog() && row(name));
+  }
+
+  add().click();
+  await ui.wait(dialog);
+  const description = dialog().querySelector('textarea[aria-label="Description"]');
+  assert.ok(description.closest('.input.input--multiline.input--background'));
+  assert.equal(description.rows, 3);
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLTextAreaElement.prototype, 'value').set.call(description, 'Client work');
+  description.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  fill(dialog().querySelector('input[aria-label="Folder name"]'), 'Projects');
+  dialog().querySelector('button[aria-label="Choose icon"]').click();
+  const imageTab = () => [...ui.doc.querySelectorAll('[role="tab"]')].find(tab => tab.textContent === 'Image');
+  await ui.wait(imageTab);
+  imageTab().click();
+  const imageForm = ui.doc.querySelector('.icon-picker__image');
+  fill(imageForm.querySelector('input[type="url"]'), 'invalid');
+  imageForm.dispatchEvent(new ui.dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  await ui.wait(() => imageForm.textContent.includes('Enter a valid image URL.'));
+  assert.equal(createRequests, 0);
+  [...imageForm.querySelectorAll('button')].find(button => button.textContent === 'Cancel').click();
+  await submit('Projects');
+  assert.equal(row('Projects').querySelector('button[aria-label="Expand folder"]').disabled, true);
+  await other.wait(() => other.doc.querySelector('.folder__title')?.textContent === 'Projects');
+  row('Projects').querySelector('button[aria-label="New folder"]').click();
+  await submit('Research');
+  const list = await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' }));
+  assert.equal(list.code, 0, list.err);
+  const { folders } = JSON.parse(list.out).value;
+  assert.equal(folders.find(folder => folder.name === 'Projects').description, 'Client work');
+  assert.equal(folders.find(folder => folder.name === 'Research').parentFolderId,
+    folders.find(folder => folder.name === 'Projects').folderId);
+
+  ui.doc.querySelector('button[aria-label="Create"]').click();
+  const fromMenu = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim() === 'Folder');
+  await ui.wait(fromMenu);
+  fromMenu().click();
+  await submit('Notes');
+  async function chooseFolderAction(name, action) {
+    row(name).querySelector('button[aria-label="More actions"]').click();
+    const option = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim() === action);
+    await ui.wait(option);
+    assert.equal(option().getAttribute('aria-disabled'), null);
+    option().click();
+  }
+  await chooseFolderAction('Projects', 'Edit');
+  const rename = () => ui.doc.querySelector('[role="dialog"][aria-label="Edit folder"]');
+  await ui.wait(rename);
+  assert.equal(rename().querySelector('input').value, 'Projects');
+  assert.equal(rename().querySelector('textarea').value, 'Client work');
+  assert.ok(rename().querySelector('button[aria-label="Choose icon"]'));
+  fill(rename().querySelector('input'), 'Notes');
+  rename().querySelector('button[type="submit"]').click();
+  await ui.wait(() => rename()?.textContent.includes('Folder name already exists'));
+  fill(rename().querySelector('input'), 'Client projects');
+  const editDescription = rename().querySelector('textarea');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLTextAreaElement.prototype, 'value').set.call(editDescription, 'Updated client work');
+  editDescription.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  rename().querySelector('button[aria-label="Choose icon"]').click();
+  await ui.wait(() => ui.doc.querySelector('.emoji-tray__grid button'));
+  const editEmoji = ui.doc.querySelector('.emoji-tray__grid button').textContent;
+  ui.doc.querySelector('.emoji-tray__grid button').click();
+  await ui.wait(() => !ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]'));
+  loseEditReply = true;
+  rename().querySelector('button[type="submit"]').click();
+  await ui.wait(() => rename()?.textContent.includes('Retry with the same details'));
+  rename().querySelector('button[type="submit"]').click();
+  await ui.wait(() => !rename() && row('Client projects'));
+  assert.equal(editRequests.length, 2);
+  assert.deepEqual(editRequests[0], editRequests[1]);
+  assert.deepEqual(editRequests[0].patch, { name: 'Client projects', description: 'Updated client work', icon: { type: 'emoji', emoji: editEmoji } });
+  await other.wait(() => other.doc.querySelector('.folder__title')?.textContent === 'Client projects');
+  other.doc.querySelector('.folder__title').closest('.entry').querySelector('button[aria-label="More actions"]').click();
+  await other.wait(() => [...other.doc.querySelectorAll('[role="menuitem"]')].some(item => item.textContent.trim() === 'Edit'));
+  [...other.doc.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim() === 'Edit').click();
+  const peerEdit = () => other.doc.querySelector('[role="dialog"][aria-label="Edit folder"]');
+  await other.wait(peerEdit);
+  assert.equal(peerEdit().querySelector('textarea').value, 'Updated client work');
+  assert.equal(peerEdit().querySelector('.new-folder__emoji').textContent, editEmoji);
+  peerEdit().querySelector('button[aria-label="Close"]').click();
+  await other.wait(() => !peerEdit());
+  assert.ok(row('Research'));
+
+  await chooseFolderAction('Client projects', 'Change icon');
+  const picker = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
+  await ui.wait(picker);
+  const emoji = picker().querySelector('.emoji-tray__grid button');
+  const glyph = emoji.textContent;
+  emoji.click();
+  await ui.wait(() => !picker() && row('Client projects').querySelector('.emoji-icon')?.textContent === glyph);
+  await other.wait(() => other.doc.querySelector('.folder__title')?.closest('.entry').querySelector('.emoji-icon')?.textContent === glyph);
+  await chooseFolderAction('Client projects', 'Change icon');
+  await ui.wait(picker);
+  picker().querySelector('button[aria-label="Remove icon"]').click();
+  await ui.wait(() => !picker() || picker().textContent.includes('changed elsewhere'));
+  assert.ok(!picker(), JSON.stringify(folderUpdates));
+  assert.ok(!row('Client projects').querySelector('.emoji-icon'));
+  const updatedList = JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' }))).out).value.folders;
+  const updatedFolder = updatedList.find(folder => folder.name === 'Client projects');
+  assert.equal(updatedFolder.folderId, folders.find(folder => folder.name === 'Projects').folderId);
+  assert.equal(updatedFolder.revision, 4);
+  assert.equal(updatedFolder.description, 'Updated client work');
+  assert.equal(updatedFolder.createdAt, folders.find(folder => folder.name === 'Projects').createdAt);
+
+  await chooseFolderAction('Client projects', 'Change icon');
+  await ui.wait(picker);
+  const imageTabForFolder = [...picker().querySelectorAll('[role="tab"]')].find(tab => tab.textContent === 'Image');
+  imageTabForFolder.click();
+  const originalImage = ui.dom.window.Image;
+  let validationImage;
+  ui.dom.window.Image = function () { validationImage = ui.doc.createElement('img'); return validationImage; };
+  ui.dom.window.URL.createObjectURL = () => 'blob:folder-icon';
+  ui.dom.window.URL.revokeObjectURL = () => {};
+  other.dom.window.URL.createObjectURL = () => 'blob:peer-folder-icon';
+  other.dom.window.URL.revokeObjectURL = () => {};
+  const fileInput = picker().querySelector('input[type=file]');
+  const imageBytes = screenshotPng(3, 2);
+  const file = new ui.dom.window.File([imageBytes], 'folder.png', { type: 'image/png' });
+  file.arrayBuffer = async () => imageBytes.buffer.slice(imageBytes.byteOffset, imageBytes.byteOffset + imageBytes.byteLength);
+  Object.defineProperty(fileInput, 'files', { value: [file] });
+  fileInput.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+  validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => !picker() && !!row('Client projects').querySelector('img'));
+  ui.dom.window.Image = originalImage;
+  const imageList = JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' }))).out).value.folders;
+  const imageFolder = imageList.find(folder => folder.folderId === updatedFolder.folderId);
+  assert.equal(imageFolder.revision, 5);
+  assert.equal(imageFolder.icon.type, 'image');
+  const readIcon = JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.icon.read',
+    spaceId, folderId: imageFolder.folderId, hash: imageFolder.icon.hash }))).out);
+  assert.equal(readIcon.value.payload, imageBytes.toString('base64'));
+
+  await chooseFolderAction('Client projects', 'Edit');
+  await ui.wait(rename);
+  await ui.wait(() => rename().querySelector('.new-folder__emoji-button img'));
+  assert.equal(rename().querySelector('textarea').value, 'Updated client work');
+  const clearedDescription = rename().querySelector('textarea');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLTextAreaElement.prototype, 'value').set.call(clearedDescription, '');
+  clearedDescription.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  rename().querySelector('button[type="submit"]').click();
+  await ui.wait(() => !rename());
+  const finalList = JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' }))).out).value.folders;
+  const finalFolder = finalList.find(folder => folder.folderId === updatedFolder.folderId);
+  assert.equal(finalFolder.revision, 6);
+  assert.equal(finalFolder.description, undefined);
+  assert.deepEqual(finalFolder.icon, imageFolder.icon, 'description-only Save preserves the uploaded image');
+  await other.wait(() => other.doc.querySelector('.folder__title')?.closest('.entry').querySelector('img'));
+  await chooseFolderAction('Client projects', 'Edit');
+  await ui.wait(rename);
+  fill(rename().querySelector('input'), 'Unsaved name');
+  [...rename().querySelectorAll('button')].find(button => button.textContent === 'Cancel').click();
+  await ui.wait(() => !rename());
+  assert.ok(row('Client projects'));
+  const requestsBeforeUnchangedSave = folderUpdates.length;
+  await chooseFolderAction('Client projects', 'Edit');
+  await ui.wait(rename);
+  rename().querySelector('button[type="submit"]').click();
+  await ui.wait(() => !rename());
+  assert.equal(folderUpdates.length, requestsBeforeUnchangedSave, 'unchanged Save closes without an empty mutation');
+  assert.equal(other.errors.length, 0, other.errors.join('\n'));
+  assert.equal(ui.errors.length, 0, ui.errors.join('\n'));
+});
+
+test('bundled folder Move transfers across Spaces, retries uncertain results and creates real destinations', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'move-preview-profile') });
+  sessions.push(dir);
+  const m = readSession(dir, resources);
+  const owner = JSON.parse((await run(dir)).out);
+  const command = async input => {
+    const response = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    assert.equal(response.code, 0, response.err);
+    return JSON.parse(response.out).value;
+  };
+  const studio = await command({ method: 'space.create', name: 'Studio', operationId: 'studio-preview' });
+  const personal = await command({ method: 'space.create', name: 'Personal', operationId: 'personal-preview' });
+  const empty = await command({ method: 'space.create', name: 'Empty', operationId: 'empty-preview' });
+  const createFolder = (spaceId, name, parentFolderId = null) => command({ method: 'folder.create', spaceId,
+    name, parentFolderId, area: 'notes', operationId: 'preview-' + name.replaceAll(' ', '-') });
+  const source = await createFolder(studio.spaceId, 'Projects');
+  await createFolder(studio.spaceId, 'Source child', source.folderId);
+  const clients = await createFolder(studio.spaceId, 'Clients');
+  const writing = await createFolder(studio.spaceId, 'Writing');
+  await createFolder(studio.spaceId, 'Design', clients.folderId);
+  const recipes = await createFolder(personal.spaceId, 'Recipes');
+  await createFolder(personal.spaceId, 'Dinners', recipes.folderId);
+  const snapshot = async () => Promise.all([studio, personal, empty].map(space => command({
+    method: 'folder.list', spaceId: space.spaceId, area: 'notes',
+  })));
+  const before = await snapshot();
+  const requests = [];
+  const admitted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let loseMoveReply = true;
+  let loseUndoReply = true;
+  let refusePersonal = true;
+  const ui = renderBundledBrowser({ url: owner.url, spaceId: m.spaceId, initialSpaceId: studio.spaceId,
+    token: m.tokens.ui, windowId: 'move-preview-window', bootNonce: 'move-preview-test' }, {
+    async request(address, options) {
+      if (address.endsWith('/api')) {
+        const input = JSON.parse(options.body); requests.push(input);
+        if (input.method === 'folder.move' && input.spaceId === personal.spaceId &&
+            input.destinationSpaceId === studio.spaceId && loseUndoReply) {
+          loseUndoReply = false;
+          const response = await fetch(address, options);
+          assert.equal((await response.json()).ok, true);
+          throw Error('Lost durable Undo response');
+        }
+        if (input.method === 'folder.move' && loseMoveReply) {
+          loseMoveReply = false;
+          const response = await fetch(address, options);
+          assert.equal((await response.json()).ok, true);
+          admitted.resolve(); await release.promise;
+          throw Error('Lost accepted move response');
+        }
+        if (refusePersonal && input.method === 'folder.list' && input.spaceId === personal.spaceId) {
+          refusePersonal = false;
+          return new Response(JSON.stringify({ ok: false, error: { code: 'UNAVAILABLE' } }), { status: 200 });
+        }
+      }
+      return fetch(address, options);
+    },
+  });
+  const sourcePeer = renderBundledBrowser({ url: owner.url, spaceId: m.spaceId, initialSpaceId: studio.spaceId,
+    token: m.tokens.ui, windowId: 'move-source-peer', bootNonce: 'move-source-peer' });
+  const destinationPeer = renderBundledBrowser({ url: owner.url, spaceId: m.spaceId, initialSpaceId: personal.spaceId,
+    token: m.tokens.ui, windowId: 'move-destination-peer', bootNonce: 'move-destination-peer' });
+  t.after(() => { release.resolve(); ui.dom.window.close(); sourcePeer.dom.window.close(); destinationPeer.dom.window.close(); });
+  const row = name => [...ui.doc.querySelectorAll('.folder__title')].find(node => node.textContent === name)?.closest('.entry');
+  const picker = () => ui.doc.querySelector('[role="dialog"][aria-label="Move to"]');
+  const titles = () => [...ui.doc.querySelectorAll('.picker-list__title')].map(node => node.textContent);
+  const open = async (name = 'Projects') => {
+    row(name).querySelector('button[aria-label="More actions"]').click();
+    const move = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'Move to…');
+    await ui.wait(move); assert.notEqual(move().getAttribute('aria-disabled'), 'true'); move().click();
+    await ui.wait(() => picker() && titles().length > 0);
+  };
+  const fill = (input, text) => {
+    Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, text);
+    input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  };
+  await ui.wait(() => row('Projects'));
+  await open();
+  assert.ok(!picker().textContent.includes('Preview only'));
+  assert.deepEqual(titles(), ['Clients', 'Writing']);
+  assert.equal(ui.doc.getElementById('__space-root__'), null, 'same-Space root destination hidden for a root folder');
+  assert.equal(ui.doc.querySelector('.picker-list__secondary'), null);
+  assert.equal(ui.doc.querySelector('.picker-card__header [aria-label="Destination Space"]').textContent.trim(), 'SStudio');
+  assert.equal(ui.doc.querySelector('.menu__group-title'), null);
+  assert.equal(ui.doc.querySelector('.picker-list__path'), null);
+  ui.doc.getElementById(clients.folderId).querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => titles().includes('Design'));
+  assert.equal(ui.doc.querySelector('.picker-list__path'), null);
+  fill(picker().querySelector('input[type="search"]'), 'Design');
+  await ui.wait(() => titles().length === 1 && titles()[0] === 'Design');
+  picker().querySelector('[aria-label="Destination Space"]').click();
+  const spaceMenu = () => ui.doc.querySelector('[role="menu"][aria-label="Destination Spaces"]');
+  await ui.wait(spaceMenu);
+  [...spaceMenu().querySelectorAll('[role="menuitem"]')].find(node => node.querySelector('.menu__item-label')?.textContent === 'Personal').click();
+  await ui.wait(() => picker()?.textContent.includes('Could not load folders'));
+  assert.deepEqual(titles(), [], 'old Space results are unavailable while loading or failed');
+  assert.equal(picker().querySelector('input[type="search"]').value, '', 'changing the destination Space resets search');
+  [...picker().querySelectorAll('button')].find(node => node.textContent === 'Retry').click();
+  await ui.wait(() => titles().includes('Recipes'));
+  assert.deepEqual(titles(), ['Move to Personal', 'Recipes']);
+  assert.equal(ui.doc.getElementById('__space-root__').querySelector('[data-icon]').dataset.icon, 'arrowDownRight');
+  assert.equal(ui.doc.querySelector('.picker-list__path'), null);
+  assert.ok(ui.doc.querySelector('.sidebar__space').textContent.includes('Studio'), 'destination choice never switches the workspace');
+  const search = picker().querySelector('input[type="search"]');
+  fill(search, 'dinners');
+  await ui.wait(() => titles().length === 1 && titles()[0] === 'Dinners');
+  ui.doc.getElementById(before[1].folders.find(folder => folder.name === 'Dinners').folderId).click();
+  await admitted.promise;
+  let settled = false;
+  const closing = ui.dom.window.clutterWindow.prepareClose().then(result => { settled = true; return result; });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(settled, false, 'close waits for admitted movement');
+  release.resolve();
+  assert.equal((await closing).safe, false, 'uncertain movement prevents unsafe close');
+  await ui.wait(() => picker()?.textContent.includes('Could not confirm the change'));
+  const movesBefore = requests.filter(input => input.method === 'folder.move');
+  assert.equal(movesBefore.length, 1);
+  picker().querySelector('button[aria-label="Dismiss"]').click();
+  assert.ok(picker(), 'unknown outcome keeps its retry control open');
+  [...picker().querySelectorAll('button')].find(node => node.textContent === 'Retry move').click();
+  await ui.wait(() => !picker() && ui.doc.querySelector('.toast')?.textContent.includes('Moved Projects'));
+  assert.equal(row('Projects'), undefined);
+  const moves = requests.filter(input => input.method === 'folder.move');
+  assert.equal(moves.length, 2); assert.deepEqual(moves[0], moves[1], 'retry uses original revision, operation and destination');
+  await sourcePeer.wait(() => ![...sourcePeer.doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Projects'));
+  const peerRow = name => [...destinationPeer.doc.querySelectorAll('.folder__title')].find(node => node.textContent === name)?.closest('.entry');
+  await destinationPeer.wait(() => peerRow('Recipes'));
+  peerRow('Recipes').querySelector('[aria-label="Expand folder"]').click();
+  await destinationPeer.wait(() => peerRow('Dinners'));
+  peerRow('Dinners').querySelector('[aria-label="Expand folder"]').click();
+  await destinationPeer.wait(() => peerRow('Projects'));
+  const moved = (await snapshot())[1].folders.find(folder => folder.folderId === source.folderId);
+  assert.equal(moved.parentFolderId, before[1].folders.find(folder => folder.name === 'Dinners').folderId);
+  assert.equal(moved.revision, 2);
+  assert.ok(ui.doc.querySelector('.sidebar__space').textContent.includes('Studio'), 'moving never switches the current window');
+  const toast = () => ui.doc.querySelector('.toast');
+  const undo = () => [...(toast()?.querySelectorAll('.toast__actions button') ?? [])].find(button => button.textContent === 'Undo');
+  assert.equal(toast().querySelector('.toast__leading [data-icon]')?.dataset.icon, 'arrowDownRight');
+  assert.ok(undo().classList.contains('button--ghost'));
+  undo().click();
+  await ui.wait(() => toast()?.textContent.includes('Couldn’t confirm the change. Try again.'));
+  assert.equal(toast().getAttribute('role'), 'alert');
+  [...toast().querySelectorAll('button')].find(button => button.textContent === 'Retry').click();
+  await ui.wait(() => toast()?.textContent === 'Move undone' && row('Projects'));
+  const undoRequests = requests.filter(input => input.method === 'folder.move' && input.spaceId === personal.spaceId);
+  assert.equal(undoRequests.length, 2); assert.deepEqual(undoRequests[0], undoRequests[1]);
+  assert.equal(undoRequests[0].expectedRevision, moved.revision);
+  assert.equal(undoRequests[0].destinationSpaceId, studio.spaceId);
+  assert.equal(undoRequests[0].parentFolderId, null);
+  const restored = (await snapshot())[0].folders.find(folder => folder.folderId === source.folderId);
+  assert.equal(restored.revision, 3); assert.equal(restored.createdAt, source.createdAt);
+  assert.equal((await snapshot())[0].folders.find(folder => folder.name === 'Source child').parentFolderId, source.folderId);
+  await destinationPeer.wait(() => !peerRow('Projects'));
+  await sourcePeer.wait(() => [...sourcePeer.doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Projects'));
+
+  // Destination creation uses the same imported overlay and real Core create.
+  await open('Clients');
+  fill(picker().querySelector('input[type="search"]'), 'New destination');
+  await ui.wait(() => ui.doc.getElementById('picker-list-create'));
+  ui.doc.getElementById('picker-list-create').click();
+  const create = () => ui.doc.querySelector('[role="dialog"][aria-label="New folder"]');
+  await ui.wait(create);
+  assert.equal(create().querySelector('input[aria-label="Folder name"]').value, 'New destination');
+  create().querySelector('button[type="submit"]').click();
+  await ui.wait(() => !create() && !picker());
+  const destination = (await snapshot())[0].folders.find(folder => folder.name === 'New destination');
+  assert.ok(destination);
+  assert.equal((await snapshot())[0].folders.find(folder => folder.folderId === clients.folderId).parentFolderId, destination.folderId);
+  assert.equal((await snapshot())[0].folders.find(folder => folder.name === 'Design').parentFolderId, clients.folderId);
+  const sibling = await createFolder(studio.spaceId, 'Sibling destination', destination.folderId);
+  const siblingChild = await createFolder(studio.spaceId, 'Sibling child', sibling.folderId);
+  await command({ method: 'folder.move', spaceId: studio.spaceId, folderId: destination.folderId,
+    destinationSpaceId: studio.spaceId, parentFolderId: writing.folderId,
+    expectedRevision: 1, operationId: 'nest-current-parent' });
+  await ui.wait(() => !row('New destination'));
+  row('Writing').querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => row('New destination'));
+  row('New destination').querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => row('Clients'));
+  await open('Clients');
+  assert.equal(ui.doc.getElementById(destination.folderId), null, 'current parent is not a move destination');
+  ui.doc.getElementById(writing.folderId).querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => titles().includes('Sibling destination') || titles().includes('New destination'));
+  assert.equal(ui.doc.getElementById(destination.folderId), null, 'expansion does not offer the current parent');
+  await ui.wait(() => titles().includes('Sibling destination'));
+  ui.doc.getElementById(sibling.folderId).querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => titles().includes('Sibling child'));
+  fill(picker().querySelector('input[type="search"]'), 'New destination');
+  await ui.wait(() => picker().querySelector('.picker-list__create-row'));
+  assert.equal(picker().querySelectorAll('.picker-list__item').length, 0, 'no existing destination matches the excluded parent');
+  assert.equal(ui.doc.getElementById(destination.folderId), null, 'search also excludes the current parent');
+  fill(picker().querySelector('input[type="search"]'), 'Sibling child');
+  await ui.wait(() => titles().length === 1 && titles()[0] === 'Sibling child');
+  assert.equal(ui.doc.getElementById(siblingChild.folderId).querySelector('.picker-list__path').textContent,
+    'Writing / New destination / Sibling destination', 'search preserves the actual path through the hidden parent');
+  fill(picker().querySelector('input[type="search"]'), '');
+  await ui.wait(() => titles()[0] === 'Move to Studio');
+  assert.equal(titles()[0], 'Move to Studio');
+  assert.equal(ui.doc.getElementById('__space-root__').querySelector('[data-icon]').dataset.icon, 'arrowDownRight');
+  ui.doc.getElementById('__space-root__').click();
+  await ui.wait(() => !picker());
+  assert.equal((await snapshot())[0].folders.find(folder => folder.folderId === clients.folderId).parentFolderId, null);
+  await ui.wait(() => undo());
+  undo().click();
+  await ui.wait(() => toast()?.textContent === 'Move undone');
+  assert.equal((await snapshot())[0].folders.find(folder => folder.folderId === clients.folderId).parentFolderId, destination.folderId,
+    'same-Space Undo restores the original nested parent');
+  await open('Clients');
+  ui.doc.getElementById('__space-root__').click();
+  await ui.wait(() => !picker() && undo());
+  const beforeConflict = (await snapshot())[0].folders.find(folder => folder.folderId === clients.folderId);
+  await command({ method: 'folder.rename', spaceId: studio.spaceId, folderId: clients.folderId,
+    expectedRevision: beforeConflict.revision, name: 'Clients edited elsewhere', operationId: 'edit-before-undo' });
+  undo().click();
+  await ui.wait(() => toast()?.textContent === 'Changed elsewhere. Try again.');
+  const preserved = (await snapshot())[0].folders.find(folder => folder.folderId === clients.folderId);
+  assert.equal(preserved.name, 'Clients edited elsewhere'); assert.equal(preserved.parentFolderId, null);
+  assert.equal(preserved.revision, beforeConflict.revision + 1, 'stale Undo never overwrites a later edit');
+  // Keep the shared provider's priority rule: a failed action remains visible
+  // ahead of routine/new action feedback until its existing timer finishes.
+  await new Promise(resolve => setTimeout(resolve, 5100));
+  await ui.wait(() => !toast());
+  // A retained inverse is replayed through the ordinary close guard even if its
+  // notification can no longer be used during window termination.
+  await ui.wait(() => row('Clients edited elsewhere'));
+  await open('Clients edited elsewhere');
+  picker().querySelector('[aria-label="Destination Space"]').click();
+  await ui.wait(spaceMenu);
+  [...spaceMenu().querySelectorAll('[role="menuitem"]')].find(node => node.querySelector('.menu__item-label')?.textContent === 'Personal').click();
+  await ui.wait(() => titles().includes('Move to Personal'));
+  ui.doc.getElementById('__space-root__').click();
+  await ui.wait(() => !picker() && undo());
+  loseUndoReply = true;
+  undo().click();
+  await ui.wait(() => toast()?.textContent.includes('Couldn’t confirm the change. Try again.'));
+  assert.equal(ui.doc.querySelector('[aria-label="Preview Move picker"]'), null, 'fake preview launcher removed');
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  const allUndoRequests = requests.filter(input => input.method === 'folder.move' && input.spaceId === personal.spaceId);
+  assert.deepEqual(allUndoRequests.at(-1), allUndoRequests.at(-2), 'close replays the identical admitted inverse');
+  assert.equal((await snapshot())[0].folders.find(folder => folder.folderId === clients.folderId).parentFolderId, null);
+  assert.deepEqual(ui.errors, []); assert.deepEqual(sourcePeer.errors, []); assert.deepEqual(destinationPeer.errors, []);
+});
 
 test('bundled welcome, in-app Space creation, peer commands and guarded per-window switching share the profile', async (t) => {
   const profileDir = join(realpathSync(base), 'welcome-profile');
@@ -509,7 +971,7 @@ test('bundled welcome, in-app Space creation, peer commands and guarded per-wind
   let firstCreatedAt;
   const firstCreateReply = Promise.withResolvers();
   const createRequests = [];
-  let ui = renderBundledBrowser(config, {
+  const transport = {
     async request(address, options) {
       const command = JSON.parse(options.body);
       if (address.endsWith('/workspace') && command.action === 'create') {
@@ -539,7 +1001,8 @@ test('bundled welcome, in-app Space creation, peer commands and guarded per-wind
       }
       return fetch(address, options);
     },
-  });
+  };
+  let ui = renderBundledBrowser(config, transport);
   t.after(() => {
     firstCreateReply.resolve();
     ui?.dom.window.close();
@@ -643,11 +1106,15 @@ test('bundled welcome, in-app Space creation, peer commands and guarded per-wind
   })));
   assert.equal(created.code, 0, created.out);
   assert.equal(JSON.parse(created.out).ok, true);
-  const firstNote = () => [...ui.doc.querySelectorAll('.sidebar__navigation')]
-    .find((row) => row.textContent === 'First note');
-  await ui.wait(firstNote);
-  firstNote().click();
+  const firstNote = () => [...ui.doc.querySelectorAll('.sidebar__note-title')]
+    .find((title) => title.textContent === 'First note')?.closest('.entry');
+  // Open through the real host route; a whole-Space index is not a folder list.
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  ui.dom.window.close();
+  config.windowId = 'welcome-open-note';
+  ui = renderBundledBrowser({ ...config, initialSpaceId: spaceId, initialPageId: 'studio-note' }, transport);
   await ui.wait(() => ui.active()?.textContent.includes('Saved in Studio'));
+  assert.equal(firstNote(), undefined, 'unfiled notes do not become top-level folders');
   const studioPane = ui.active().closest('[data-pane]').dataset.pane;
   const secondId = secondSpace.value.spaceId;
   const otherNote = {
@@ -1568,10 +2035,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
     await ui.wait(() => ui.doc.activeElement === openMenu());
     assert.ok(openMenu().closest('.overlay').querySelector('.overlay__backdrop [data-tauri-drag-region]'));
     assert.equal(openMenu().querySelector('.menu__group-title').textContent, 'Sort by');
-    assert.equal(menuItem('Created').getAttribute('aria-disabled'), 'true');
+    assert.notEqual(menuItem('Created').getAttribute('aria-disabled'), 'true');
+    assert.ok(menuItem('Last opened'));
     assert.equal(openMenu().getAttribute('aria-activedescendant'), menuItem('Name').id);
     arrow(openMenu(), 'ArrowDown');
-    await ui.wait(() => openMenu()?.getAttribute('aria-activedescendant') === menuItem('Manual').id);
+    await ui.wait(() => openMenu()?.getAttribute('aria-activedescendant') === menuItem('Created').id);
     arrow(openMenu(), 'Escape');
     await ui.wait(() => !openMenu() && ui.doc.activeElement === foldersMenuTrigger);
 
@@ -1633,7 +2101,9 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.ok(project.compareDocumentPosition(entry('Ideas')) & ui.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
 
     project.focus();
-    arrow(project, 'Shift');
+    project.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'F10', shiftKey: true, bubbles: true, cancelable: true,
+    }));
     project.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', {
       bubbles: true, cancelable: true,
     }));
@@ -3705,6 +4175,12 @@ test('served editor CSS includes framework hidden-selection rules and resolves p
   assert.ok(graph.styleInputs.some((p) => p.endsWith('design-system/tokens.css')));
   assert.ok(graph.styleInputs.some((p) => p.endsWith('design-system/theme.css')));
   const css = readFileSync(join(resources, 'web/style.css'), 'utf8');
+  assert.match(css, /\.truncate\s*\{[^}]*overflow:\s*hidden;[^}]*white-space:\s*nowrap;[^}]*text-overflow:\s*ellipsis;/);
+  assert.match(css, /\.input__leading,\s*\.input__trailing\s*\{/);
+  assert.match(css, /\.input--background\s*\{[^}]*background:\s*var\(--surface-layer\)/);
+  assert.match(css, /\.input--multiline \.input__field\s*\{[^}]*resize:\s*none;/);
+  assert.match(css, /\.page__document\s*\{[^}]*padding-bottom:\s*1px;/);
+
   assert.doesNotMatch(css, /@import/);
   assert.doesNotMatch(css, /table-selection-handle-layer/);
   assert.match(css, /\.selectedCell:{1,2}after/);
@@ -3840,7 +4316,7 @@ for (const method of ['page.create', 'editor.open'])
         const { EditorWorkspace } = await import('../../../packages/ui/src/editor-workspace.mjs');
         const { WindowNavigation } = await import('../../../packages/ui/src/navigation.mjs');
         const state = readJSON(join(dir, 'window-state', hash(windowId) + '.json'));
-        const navigation = new WindowNavigation(() => {}, JSON.parse(state.value));
+        const navigation = new WindowNavigation(() => {}, parseWindowState(JSON.parse(state.value)).navigation);
         for (const tab of navigation.tabs) for (const pane of tab.panes) for (const pageId of pane.visited) {
           const workspace = new EditorWorkspace({ client: null, spaceId: ui.m.spaceId, pageId, windowId });
           knownContexts.add((await workspace.scope(navigation.viewKey(tab, pane))).contextId);
@@ -4101,7 +4577,7 @@ test('Space Settings rename and typed permanent deletion share CLI/MCP and inval
   const settings = () => ui.doc.querySelector('[role=dialog][aria-label=Settings]');
   await ui.wait(settings);
   const edit = () => settings().querySelector('button[aria-label="Edit space name"]');
-  const input = () => settings().querySelector('input.space-page__input');
+  const input = () => settings().querySelector('.space-page__input input');
   const displayedId = () => settings().querySelector('.space-page__id');
   const copyId = () => settings().querySelector('button[aria-label="Copy space ID"]');
   const copiedIds = [];
@@ -4121,6 +4597,7 @@ test('Space Settings rename and typed permanent deletion share CLI/MCP and inval
   copyId().click();
   await ui.wait(() => copyToast()?.textContent === 'Couldn’t copy the space ID. Try again.');
   assert.equal(copyToast().getAttribute('role'), 'alert');
+  assert.equal(copyToast().querySelector('.toast__leading [data-icon]')?.dataset.icon, 'copy');
   assert.deepEqual(copiedIds, []);
   await new Promise(resolve => setTimeout(resolve, 5100));
   await ui.wait(() => !copyToast());
@@ -4129,6 +4606,9 @@ test('Space Settings rename and typed permanent deletion share CLI/MCP and inval
   await ui.wait(() => copyToast()?.textContent === 'Space ID copied to clipboard');
   assert.equal(copyId().querySelector('[data-icon]').getAttribute('data-icon'), 'copy');
   assert.equal(copyToast().getAttribute('role'), 'status');
+  assert.equal(copyToast().firstElementChild.className, 'toast__leading');
+  assert.equal(copyToast().querySelector('.toast__leading [data-icon]')?.dataset.icon, 'copy');
+  assert.equal(copyToast().querySelector('.toast__leading').getAttribute('aria-hidden'), 'true');
   assert.ok(copyToast().classList.contains('toast--bottom-center'));
   assert.equal(Boolean(copyToast().closest('[inert]')), false);
   assert.deepEqual(copiedIds, [first.spaceId]);
@@ -4398,3 +4878,159 @@ for (const source of ['ui', 'cli', 'mcp']) {
     assert.deepEqual(keeper.errors, []);
   });
 }
+
+test('bundled per-level resource sorting persists across windows, preserves manual order and records only actual page opens', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'sort-profile') });
+  sessions.push(dir);
+  const session = readSession(dir, resources);
+  const owner = JSON.parse((await run(dir)).out);
+  const command = async input => {
+    const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    assert.equal(result.code, 0, result.err + result.out);
+    return JSON.parse(result.out).value;
+  };
+  const space = await command({ method: 'space.create', name: 'Sorting', operationId: 'sorting-space' });
+  const folder = (name, parentFolderId = null) => command({ method: 'folder.create', spaceId: space.spaceId, area: 'notes',
+    parentFolderId, name, operationId: 'create-' + name.replaceAll(' ', '-') });
+  const a = await folder('A folder');
+  await command({ method: 'page.create', spaceId: space.spaceId, pageId: 'one', kind: 'note', operationId: 'page-one', properties: {}, content: pageContent('Z note', 'One') });
+  const b = await folder('B folder');
+  await command({ method: 'page.create', spaceId: space.spaceId, pageId: 'two', kind: 'note', operationId: 'page-two', properties: {}, content: pageContent('M note', 'Two') });
+  const parent = await folder('Container');
+  await folder('A child', parent.folderId);
+  await folder('Z child', parent.folderId);
+  const metadata = () => command({ method: 'resource.metadata.list', spaceId: space.spaceId });
+  const views = () => command({ method: 'collection.view.list', spaceId: space.spaceId, area: 'notes' });
+  const config = { url: owner.url, spaceId: session.spaceId, initialSpaceId: space.spaceId,
+    token: session.tokens.ui, bootNonce: 'sort-test' };
+  let loseSort = true;
+  const changes = [], openings = [];
+  let ui = renderBundledBrowser({ ...config, windowId: 'sort-ui' }, {
+    async request(address, options) {
+      if (address.endsWith('/api')) {
+        const input = JSON.parse(options.body);
+        if (input.method === 'resource.opened') openings.push(input);
+        if (input.method === 'collection.view.update') {
+          changes.push(input);
+          if (loseSort) {
+            loseSort = false;
+            const response = await fetch(address, options);
+            assert.equal((await response.json()).ok, true);
+            throw Error('Lost durable sort response');
+          }
+        }
+      }
+      return fetch(address, options);
+    },
+  });
+  const other = renderBundledBrowser({ ...config, windowId: 'sort-peer' });
+  t.after(() => { ui.dom.window.close(); other.dom.window.close(); });
+  const title = (browser, name) => [...browser.doc.querySelectorAll('.sidebar__note-title')].find(node => node.textContent === name)?.closest('.entry');
+  const displayed = (browser, level = 0) => [...browser.doc.querySelectorAll('.sidebar [data-roving-navigation-item]')]
+    .filter(row => Number(row.style.getPropertyValue('--tree-level')) === level)
+    .map(row => row.querySelector('.sidebar__note-title')?.textContent).filter(Boolean);
+  const menu = () => ui.doc.querySelector('body > .overlay [role="menu"]');
+  const item = name => [...menu().querySelectorAll('[role="menuitem"]')].find(node => node.querySelector('.menu__item-label')?.textContent === name);
+  const sortBy = async (name, parentName) => {
+    if (parentName) {
+      title(ui, parentName).querySelector('[aria-label="More actions"]').click();
+      await ui.wait(() => menu() && item('Sort by'));
+      item('Sort by').click();
+      await ui.wait(() => menu() && item(name));
+    } else {
+      ui.doc.querySelector('[aria-label="Folders actions"]').click();
+      await ui.wait(menu);
+    }
+    assert.notEqual(item(name).getAttribute('aria-disabled'), 'true');
+    item(name).click();
+    if (parentName) menu().closest('.overlay').querySelector('.overlay__backdrop').click();
+    await ui.wait(() => !menu());
+  };
+  await ui.wait(() => displayed(ui).length === 3 && displayed(other).length === 3);
+  assert.deepEqual(displayed(ui), ['A folder', 'B folder', 'Container']);
+  assert.ok((await metadata()).resources.every(resource => resource.lastOpenedAt === null), 'restoration and background preparation do not record an opening');
+  await sortBy('Created');
+  await ui.wait(() => ui.doc.querySelector('.toast')?.textContent.includes('Couldn’t confirm the change. Try again.'));
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, false, 'unknown sort cannot be silently lost on close');
+  await sortBy('Name');
+  await ui.wait(() => ui.doc.querySelector('.toast')?.textContent === 'Finish the previous change first.');
+  assert.equal(changes.length, 1, 'blocked sort never submits another mutation');
+  await sortBy('Created');
+  await ui.wait(() => changes.length === 2 && displayed(ui)[0] === 'Container');
+  assert.deepEqual(changes[0], changes[1], 'the same key retries the admitted command instead of flipping direction');
+  const newest = ['Container', 'B folder', 'A folder'];
+  assert.deepEqual(displayed(ui), newest);
+  await other.wait(() => displayed(other).join('|') === newest.join('|'));
+  await sortBy('Created');
+  const oldest = [...newest].reverse();
+  await ui.wait(() => displayed(ui).join('|') === oldest.join('|'));
+  title(ui, 'Container').querySelector('[aria-label="Expand folder"]').click();
+  await ui.wait(() => title(ui, 'A child'));
+  await sortBy('Created', 'Container');
+  await ui.wait(() => displayed(ui, 1).join('|') === 'Z child|A child');
+  assert.deepEqual(displayed(ui), oldest, 'folder-level choice never changes root sorting');
+  assert.equal((await metadata()).resources.find(resource => resource.resourceId === parent.folderId).lastOpenedAt, null, 'caret expansion is not a page opening');
+  title(ui, 'Container').click();
+  assert.equal((await metadata()).resources.find(resource => resource.resourceId === parent.folderId).lastOpenedAt, null, 'selection without an actual folder page is not fabricated activity');
+  await command({ method: 'folder.rename', spaceId: space.spaceId, folderId: a.folderId,
+    expectedRevision: 1, operationId: 'recently-edited', name: 'A folder edited' });
+  await ui.wait(() => title(ui, 'A folder edited'));
+  await sortBy('Last edited');
+  await ui.wait(() => displayed(ui)[0] === 'A folder edited');
+  const noteWindow = renderBundledBrowser({ ...config, windowId: 'sort-open-note', initialPageId: 'two' }, {
+    async request(address, options) {
+      if (address.endsWith('/api') && JSON.parse(options.body).method === 'resource.opened') openings.push(JSON.parse(options.body));
+      return fetch(address, options);
+    },
+  });
+  t.after(() => noteWindow.dom.window.close());
+  await noteWindow.wait(() => noteWindow.active()?.textContent.includes('Two') && openings.some(input => input.resourceId === 'two'));
+  await sortBy('Last opened');
+  await ui.wait(() => displayed(ui).join('|') === 'A folder edited|B folder|Container');
+  assert.equal(title(ui, 'M note'), undefined, 'opening a note never adds it to the Folders tree');
+  assert.equal(title(ui, 'Z note'), undefined);
+  const activity = (await metadata()).resources;
+  assert.equal(activity.find(resource => resource.resourceId === 'one').lastOpenedAt, null);
+  assert.ok(activity.find(resource => resource.resourceId === 'two').lastOpenedAt);
+  assert.equal(openings.some(input => input.resourceType === 'folder'), false);
+  const rootView = (await views()).views.find(view => view.parentFolderId === null);
+  const manualOrder = [{ resourceType: 'folder', resourceId: b.folderId },
+    { resourceType: 'folder', resourceId: a.folderId }];
+  await command({ method: 'collection.view.update', spaceId: space.spaceId, area: 'notes', parentFolderId: null,
+    expectedRevision: rootView.revision, operationId: 'peer-manual-order', sort: { key: 'manual', descending: false }, manualOrder });
+  const manualNames = ['B folder', 'A folder edited', 'Container'];
+  await ui.wait(() => displayed(ui).join('|') === manualNames.join('|'));
+  await other.wait(() => displayed(other).join('|') === manualNames.join('|'));
+  await sortBy('Name');
+  await ui.wait(() => displayed(ui)[0] === 'A folder edited');
+  await sortBy('Manual');
+  await ui.wait(() => displayed(ui).join('|') === manualNames.join('|'));
+  assert.deepEqual((await views()).views.find(view => view.parentFolderId === null).manualOrder, manualOrder);
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  ui.dom.window.close();
+  ui = renderBundledBrowser({ ...config, windowId: 'sort-ui' });
+  await ui.wait(() => displayed(ui).join('|') === manualNames.join('|'));
+  assert.ok(title(ui, 'Z child'), 'folder expansion survives reopening this window');
+  assert.equal(title(other, 'Z child'), undefined, 'expansion stays independent in another window');
+  let childOpenRequests = 0;
+  const childOptions = { ...config, windowId: 'sort-explicit-child', initialPageId: 'one' };
+  const childTransport = { async request(address, options) {
+    if (address.endsWith('/api') && JSON.parse(options.body).method === 'resource.opened') childOpenRequests++;
+    return fetch(address, options);
+  } };
+  let child = renderBundledBrowser(childOptions, childTransport);
+  t.after(() => child.dom.window.close());
+  await child.wait(() => child.active() && childOpenRequests === 1);
+  assert.equal((await child.dom.window.clutterWindow.prepareClose()).safe, true);
+  const openedInChild = (await metadata()).resources.find(resource => resource.resourceId === 'one').lastOpenedAt;
+  assert.ok(openedInChild, 'an explicit new-window page request records its actual opening');
+  child.dom.window.close();
+  child = renderBundledBrowser(childOptions, childTransport);
+  await child.wait(() => child.active());
+  assert.equal(childOpenRequests, 1, 'restoring that window never repeats its original open activity');
+  assert.equal((await metadata()).resources.find(resource => resource.resourceId === 'one').lastOpenedAt, openedInChild);
+  assert.deepEqual((await command({ method: 'page.list', spaceId: space.spaceId })).pages.map(page => page.pageId), ['one', 'two']);
+  assert.equal((await command({ method: 'page.read', spaceId: space.spaceId, pageId: 'two' })).title, 'M note');
+  assert.equal(title(ui, 'M note'), undefined, 'reopening keeps unfiled notes out of folders');
+  assert.deepEqual(ui.errors, []); assert.deepEqual(other.errors, []); assert.deepEqual(child.errors, []); assert.deepEqual(noteWindow.errors, []);
+});

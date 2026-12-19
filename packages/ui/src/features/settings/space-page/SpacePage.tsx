@@ -39,9 +39,9 @@ export function SpacePage({ spaceId, name, avatar, hasAvatar, onChangeAvatar, on
   async function copySpaceId() {
     try {
       await navigator.clipboard.writeText(spaceId);
-      toast.show({ title: 'Space ID copied to clipboard' });
+      toast.show({ title: 'Space ID copied to clipboard', leading: <AppIcon icon="copy" /> });
     } catch {
-      toast.fail('Couldn’t copy the space ID. Try again.');
+      toast.show({ title: 'Couldn’t copy the space ID. Try again.', type: 'danger', leading: <AppIcon icon="copy" /> });
     }
   }
 

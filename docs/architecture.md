@@ -27,7 +27,12 @@ Core's catalogue defines runtime validation and inferred command types together.
 new page.list read uses the same admitted/serialized Core path as peer operations.
 It returns current accepted heads/title/kind/sequence, ordered by page identity with
 keyset pagination (default50, maximum100). It is an index of the real store, never a
-UI-maintained page database. Title projection decodes bounded current roots; it is not
+UI-maintained page database. It does not establish folder membership. Unfiled notes
+belong to their Space's Inbox conceptually; the Inbox view is deferred. Until
+note placement exists, the Folders tree contains only real folders, and supplied
+manual-order references must identify actual folder siblings. Page indexing,
+reads and editor navigation retain those notes independently.
+Title projection decodes bounded current roots; it is not
 a qualified full-text search/large-library performance implementation.
 
 React renders sidebar, header and surrounding editor controls. PM exclusively owns
@@ -72,6 +77,76 @@ owner only; live windows or requests refuse handover. OS account ownership is
 the local trust boundary. Physical alias fencing, broader security/durability
 qualification and distribution remain open. See the
 [storage comparison and verification](foundation/rebuild/space-storage-research.md).
+Schema 11 adds folder records to the same profile. Each folder has a stable ID,
+owning Space, area and nullable parent folder ID. SQLite constrains parents to
+the same Space and area and enforces unique normalized sibling names at root
+and at each parent. Core shares creation, listing and scoped icon reads across
+desktop, CLI and MCP. Creation commits the folder, icon reference and retry
+receipt together. The live Notes sidebar reads those records and keeps its
+navigation state with the window. See the [folder commands](development.md#folder-commands).
+Schema 12 adds guarded folder metadata operation receipts. `folder.rename` and
+`folder.update` use an expected revision and commit metadata, icon reachability
+and the receipt in the existing profile transaction. Exact replay returns the
+original result even after later edits. A nonempty update patch can edit name,
+description and icon together, advancing the revision once. Omitted fields are
+preserved; null clears description/icon. `folder.rename` is a convenience using
+the same validation and transaction. These edits preserve the folder ID, parent,
+descendants and creation date. The sidebar Edit action prefills the shared
+creation dialog, and Change icon uses the row-anchored IconPicker, with all changes
+routed through the same Core used by CLI/MCP. Close waits for admitted folder
+changes and image preparation; unresolved outcomes retain their retry identity.
+`folder.move` uses the same schema12 receipts and profile transaction, so no new
+writer or migration is needed. Core checks profile read/write access; storage
+checks the source revision, destination Space/area, sibling names and cycles.
+The transaction keeps folder IDs and creation dates, reparents the root, transfers
+every descendant to the new Space and registers uploaded icon reachability there
+before updating ownership. Cross-Space transfers advance all affected revisions;
+within one Space only the moved root changes. A same-location request records a
+no-op. Exact retries return the saved result before inspecting the current folder
+location; receipts remain scoped to their source Space and are removed with it.
+WindowWorkspace shares its pending-folder mutation/close guard across edits and
+moves. Sidebar selection, human CLI and named MCP all call this catalogue command.
+The picker filters impossible choices for presentation; storage revalidates them
+transactionally. Current folders hold subfolders and icon metadata; note-folder
+placement is not present yet and must extend this atomic transfer when introduced.
+Area conversion and durable folder activity remain separate capabilities.
+
+Schema 13 separates item dates, activity and container views. Existing folder
+createdAt/updatedAt remain authoritative. PageOperations supplies a validated UTC
+commit timestamp; the existing root/head transaction writes page_metadata only
+for changed accepted heads. Creation stays immutable, no-op/protection/read paths
+do not edit dates, and historical page times remain null. resource.metadata.list
+projects the same createdAt/lastEditedAt/lastOpenedAt contract for folder and page
+identities; notes and tasks already use the page path, with future page forms
+reusing it rather than introducing another writer.
+
+resource.opened records explicit actual page-opening activity separately, with
+an exact retry receipt and a nondecreasing timestamp. It never changes content
+heads, revision history or last-edited dates. Passive reads, editor preparation,
+restoration, search and caret expansion do not count. Current folder rows only
+select/expand: they do not fabricate a page opening before folder pages exist.
+The profile's activity is shared by its windows and remains separate from future
+shared content/sync. Folder moves atomically transfer their activity and attached
+container settings; deleting a Space purges the new records as well.
+
+collection.view.list/update shares one guarded configuration per Space, area and
+nullable parent. Each level has independent Name, Created, Last edited, Last
+opened and Manual selection; names start A–Z, dates newest first, and choosing
+an active nonmanual key reverses it. Missing dates stay last in both directions;
+ties use name and typed identity. A manual order is a saved sequence of typed
+folder/page IDs, retained through other sorts; new/unlisted items follow by name.
+UI, human CLI and named MCP share this contract and Core's sortResources helper.
+The UI reads every keyset page before sorting a container. The next drag adapter
+must call this view operation; no drag implementation is part of this slice.
+
+WindowWorkspace owns a version2 opaque window-state envelope containing the
+unchanged WindowNavigation snapshot plus validated sidebar state. Active sidebar
+view, section/folder disclosure, Show more, selected row, visibility and width
+persist through its existing debounce, revision, checkpoint and close guard.
+These remain per-window/per-Space; they do not force another window's disclosure.
+Existing version1 navigation snapshots load into this envelope on the next save.
+WindowNavigation still owns navigation only; WindowStateStore stays opaque.
+
 Structured canonical roots are not .md; Markdown remains a future interchange path
 with explicit loss reporting, not a retained full/compact renderer or dual writer.
 

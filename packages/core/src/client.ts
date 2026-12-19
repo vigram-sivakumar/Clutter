@@ -1,3 +1,4 @@
+import { parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
@@ -10,6 +11,9 @@ import {
   parseUnsplashCover,
   parseSpaceCreation,
   parseSpaceList,
+  parseFolderList,
+  parseFolderCreation,
+  parseFolderIconFile,
   parseSpaceAvatarFile,
   parseSpaceDeletion,
   stable,
@@ -47,6 +51,33 @@ export class CoreClient {
         throw Error('INVALID_REPLY');
       if (r.ok) {
         const v = r.value;
+        if (c.method === 'resource.metadata.list') {
+          const { resources } = parseResourceMetadataList(v);
+          if (resources.some(item => item.spaceId !== c.spaceId) ||
+              new Set(resources.map(item => item.resourceType + ':' + item.resourceId)).size !== resources.length)
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'resource.opened') {
+          const result = parseResourceOpened(v);
+          if (result.spaceId !== c.spaceId || result.resourceId !== c.resourceId ||
+              result.resourceType !== c.resourceType || result.operationId !== c.operationId) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'collection.view.list') {
+          const { views } = parseCollectionViews(v);
+          if (views.some(view => view.spaceId !== c.spaceId || view.area !== c.area || view.revision < 1) ||
+              new Set(views.map(view => view.parentFolderId)).size !== views.length) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'collection.view.update') {
+          const view = parseCollectionViewUpdate(v);
+          if (view.spaceId !== c.spaceId || view.area !== c.area || view.parentFolderId !== c.parentFolderId ||
+              view.operationId !== c.operationId || view.revision !== c.expectedRevision + 1 ||
+              stable(view.sort) !== stable(c.sort) || (c.manualOrder && stable(view.manualOrder) !== stable(c.manualOrder)))
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'space.list') {
           parseSpaceList(v);
           return r as Reply<ResultFor<C>>;
@@ -85,6 +116,60 @@ export class CoreClient {
           if (file.spaceId !== c.spaceId || file.hash !== c.hash ||
               bytes.length !== file.bytes || (await sha256(bytes)) !== file.hash)
             throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.list') {
+          const { folders } = parseFolderList(v);
+          if (new Set(folders.map(folder => folder.folderId)).size !== folders.length ||
+              folders.some(folder => folder.spaceId !== c.spaceId || folder.area !== c.area ||
+                (c.parentFolderId !== undefined && folder.parentFolderId !== c.parentFolderId)))
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.create') {
+          const folder = parseFolderCreation(v);
+          const icon = c.icon && 'payload' in c.icon
+            ? { type: 'image', hash: await sha256(fromBase64(c.icon.payload)), mime: c.icon.mime, bytes: fromBase64(c.icon.payload).length }
+            : c.icon;
+          if (folder.spaceId !== c.spaceId || folder.area !== c.area || folder.parentFolderId !== c.parentFolderId ||
+              folder.name !== c.name.trim() || folder.operationId !== c.operationId ||
+              folder.description !== (c.description?.trim() || undefined) || stable(folder.icon) !== stable(icon))
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.move') {
+          const folder = parseFolderCreation(v);
+          if (folder.folderId !== c.folderId || folder.spaceId !== c.destinationSpaceId ||
+              folder.parentFolderId !== c.parentFolderId || folder.operationId !== c.operationId ||
+              (folder.revision !== c.expectedRevision + 1 &&
+                !(c.spaceId === c.destinationSpaceId && folder.revision === c.expectedRevision)))
+            throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.rename' || c.method === 'folder.update') {
+          const folder = parseFolderCreation(v);
+          if (folder.folderId !== c.folderId || folder.spaceId !== c.spaceId ||
+              folder.operationId !== c.operationId || folder.revision !== c.expectedRevision + 1)
+            throw Error('INVALID_REPLY');
+          if (c.method === 'folder.rename' && folder.name !== c.name.trim()) throw Error('INVALID_REPLY');
+          if (c.method === 'folder.update' && c.patch.name !== undefined && folder.name !== c.patch.name.trim())
+            throw Error('INVALID_REPLY');
+          if (c.method === 'folder.update' && c.patch.description !== undefined &&
+              folder.description !== (c.patch.description?.trim() || undefined)) throw Error('INVALID_REPLY');
+          if (c.method === 'folder.update' && c.patch.icon !== undefined) {
+            const icon = c.patch.icon;
+            const expected = icon && 'payload' in icon
+              ? { type: 'image', hash: await sha256(fromBase64(icon.payload)), mime: icon.mime, bytes: fromBase64(icon.payload).length }
+              : icon ?? undefined;
+            if (stable(folder.icon) !== stable(expected)) throw Error('INVALID_REPLY');
+          }
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.icon.read') {
+          const file = parseFolderIconFile(v);
+          const bytes = fromBase64(file.payload);
+          if (file.spaceId !== c.spaceId || file.folderId !== c.folderId || file.hash !== c.hash ||
+              bytes.length !== file.bytes || await sha256(bytes) !== file.hash) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'page.list') {

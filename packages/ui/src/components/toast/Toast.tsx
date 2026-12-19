@@ -24,6 +24,8 @@ export interface ToastMessage {
    * `<span className="toast__name">` between the quotes so it is cut with an ellipsis and the quotes stay.
    */
   readonly title: ReactNode;
+  /** Optional decorative content before the message, supplied by the caller. */
+  readonly leading?: ReactNode;
   /** Optional explanation or compact custom content. Internal spacing belongs to the caller. */
   readonly children?: ReactNode;
   /** Horizontal is the default; use vertical for richer contextual messages. */
@@ -162,6 +164,7 @@ export function Toast({ toast, onDismiss, durationMs, inHost = false }: ToastPro
         }
       }}
     >
+      {visible.leading && <span className="toast__leading" aria-hidden="true">{visible.leading}</span>}
       <div className="toast__content">
         <div className="toast__title">{visible.title}</div>
         {hasChildren && <div className="toast__children">{visible.children}</div>}

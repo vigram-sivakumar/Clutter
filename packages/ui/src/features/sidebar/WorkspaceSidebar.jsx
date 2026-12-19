@@ -1,10 +1,16 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
 import { toISODate } from '../../components/calendar/dates/toISODate';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 import { DailyNotesView } from './daily-notes/DailyNotesView';
+import { editFolderLabels } from './notes/NewFolderContent.jsx';
+import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
+import { folderNameKey } from '@clutter/core';
+import { useToast } from '../../components/toast/ToastProvider';
+import { NewFolderDialog } from './notes/NewFolderDialog.jsx';
+import { FolderMoveDialog } from './notes/FolderMoveDialog.jsx';
 import { NotesSidebarList } from './notes/NotesSidebarList';
 import { Sidebar } from './Sidebar';
 import { SidebarCreateMenu } from './SidebarCreateMenu';
@@ -46,9 +52,50 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], canCreateFolder, onCreateFolder, onUpdateFolder, onMoveFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
-  const [activeView, setActiveView] = useState('notes');
+  const toast = useToast();
+  const [sampleActiveView, setSampleActiveView] = useState('notes');
+  const activeView = sidebarState?.activeView ?? sampleActiveView;
+  const setActiveView = value => onSidebarStateChange
+    ? onSidebarStateChange(previous => ({ ...previous, activeView: value })) : setSampleActiveView(value);
+  const [folderDialog, setFolderDialog] = useState(null);
+  const folderTrigger = useRef(null);
+  const [folderMove, setFolderMove] = useState(null);
+  // Destination-use order lasts for this window; durable activity is separate.
+  const [moveDestinationRecency, setMoveDestinationRecency] = useState({});
+  function rememberMoveDestination(targetSpaceId, folderId) {
+    setMoveDestinationRecency(previous => ({ ...previous,
+      [targetSpaceId]: [folderId, ...(previous[targetSpaceId] ?? []).filter(id => id !== folderId)].slice(0, 100),
+    }));
+  }
+  function showFolderMove(folderId, trigger) {
+    const folder = folders.find(item => item.folderId === folderId);
+    if (folder) setFolderMove({ folder, spaceId, trigger, recentDestinations: moveDestinationRecency });
+  }
+  function showFolderDialog(parentFolderId, trigger) {
+    folderTrigger.current = trigger;
+    setFolderDialog({ parentFolderId });
+  }
+  function showEditDialog(folderId, trigger) {
+    const folder = folders.find(item => item.folderId === folderId);
+    if (!folder) return;
+    folderTrigger.current = trigger;
+    setFolderDialog({ parentFolderId: folder.parentFolderId, folder });
+  }
+  const liveFolders = useMemo(() => {
+    const metadata = new Map(resourceMetadata.map(item => [item.resourceType + ':' + item.resourceId, item]));
+    const rows = new Map(folders.map(folder => [folder.folderId, {
+      ...metadata.get('folder:' + folder.folderId),
+      id: folder.folderId, title: folder.name, icon: folder.icon, revision: folder.revision, children: [],
+    }]));
+    const root = [];
+    for (const folder of folders) {
+      const siblings = folder.parentFolderId ? rows.get(folder.parentFolderId)?.children : root;
+      siblings?.push(rows.get(folder.folderId));
+    }
+    return root;
+  }, [folders, resourceMetadata]);
   const [switchError, setSwitchError] = useState();
   const [switching, setSwitching] = useState(false);
 
@@ -61,7 +108,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
       setSwitching(false);
     }
   }
-  const [notesState, setNotesState] = useState({
+  const [sampleNotesState, setSampleNotesState] = useState({
     sections: { favorites: true, folders: true },
     folders: { 'sample-projects': true },
     limits: {},
@@ -69,6 +116,14 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
     favorites: sampleFavorites,
     selected: null,
   });
+  const notesState = sidebarState ? { ...sidebarState, sorts: {}, favorites: [] } : sampleNotesState;
+  const setNotesState = update => {
+    if (!onSidebarStateChange) { setSampleNotesState(update); return; }
+    onSidebarStateChange(previous => {
+      const next = typeof update === 'function' ? update({ ...previous, sorts: {}, favorites: [] }) : update;
+      return { ...previous, sections: next.sections, folders: next.folders, limits: next.limits, selected: next.selected };
+    });
+  };
   const [dailyState, setDailyState] = useState({
     earlier: false,
     upcoming: false,
@@ -105,7 +160,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
         id: noteId,
         favorite: notesState.favorites.some(({ id }) => id === noteId),
       },
-      {
+      live ? {} : {
         'toggle-favorite': (id) =>
           setNotesState((state) => ({
             ...state,
@@ -120,7 +175,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
       controls={
         <>
           <SidebarAction label="Search" icon="magnifyingGlass" />
-          <SidebarCreateMenu onCreate={onCreate} />
+          <SidebarCreateMenu onCreate={onCreate} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
         </>
       }
       tabs={
@@ -184,24 +239,24 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
             </SidebarSection>
           }
         >
-          {live ? (
-            <SidebarSection>
-              {pages.filter(({ kind }) => kind === 'note').map(({ pageId, title }) => (
-                <SidebarNavigation
-                  key={pageId}
-                  title={title || 'New note'}
-                  leading={<AppIcon icon="note" />}
-                  selected={selectedPageId === pageId}
-                  onClick={() => onOpen(pageId)}
-                />
-              ))}
-            </SidebarSection>
-          ) : <NotesSidebarList
-            folders={sampleFolders}
-            state={notesState}
+          <NotesSidebarList
+            folders={live ? liveFolders : sampleFolders}
+            state={live ? { ...notesState, favorites: [] } : notesState}
             setState={setNotesState}
             buildNoteMenu={buildNoteMenu}
-          />}
+            onNewFolder={onCreateFolder && showFolderDialog}
+            onOpenNote={live ? onOpen : undefined}
+            selectedPageId={selectedPageId}
+            readIcon={readFolderIcon}
+            onEditFolder={onUpdateFolder && showEditDialog}
+            onUpdateFolder={onUpdateFolder}
+            onMoveFolder={listFolders && onMoveFolder && showFolderMove}
+            collectionViews={live ? collectionViews : undefined}
+            onSort={onSort && (async (parent, key) => {
+              try { await onSort(parent, key); }
+              catch (error) { toast.show({ title: error.message, durationMs: 8000 }); }
+            })}
+          />
         </SidebarView>
       )}
       {activeView === 'daily-notes' && (
@@ -229,6 +284,51 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, pages = [], selec
           buildNoteMenu={buildNoteMenu}
         />
       )}
+      {folderDialog && (
+        <NewFolderDialog open onClose={() => setFolderDialog(current => current === folderDialog ? null : current)} returnFocusRef={folderTrigger}
+          labels={folderDialog.folder ? editFolderLabels : undefined}
+          initialName={folderDialog.folder?.name}
+          initialDescription={folderDialog.folder?.description}
+          initialIcon={folderDialog.folder?.icon}
+          folderId={folderDialog.folder?.folderId}
+          readIcon={readFolderIcon}
+          withCancel={Boolean(folderDialog.folder)}
+          canCreate={(name) => folderDialog.folder
+            ? !folders.some(folder => folder.folderId !== folderDialog.folder.folderId &&
+                folder.parentFolderId === folderDialog.parentFolderId && folderNameKey(folder.name) === folderNameKey(name))
+            : canCreateFolder(folderDialog.parentFolderId, name)}
+          onSubmit={async (name, icon, description) => {
+            if (folderDialog.folder) {
+              const original = folderDialog.folder;
+              const patch = {};
+              if (original.name !== name) patch.name = name;
+              if ((original.description ?? null) !== description) patch.description = description;
+              if (icon !== undefined) patch.icon = icon;
+              if (!Object.keys(patch).length) return;
+              await onUpdateFolder(original.folderId, original.revision, async () => ({
+                ...patch,
+                ...(icon !== undefined ? { icon: await avatarInput(icon) } : {}),
+              }));
+              return;
+            }
+            const { parentFolderId } = folderDialog;
+            const folder = await onCreateFolder(parentFolderId, name, () => icon && avatarInput(icon), description);
+            setActiveView('notes');
+            setNotesState(state => ({
+              ...state,
+              selected: folder.folderId,
+              sections: { ...state.sections, folders: true },
+              limits: { ...state.limits, [parentFolderId ?? 'root']: true },
+              folders: parentFolderId ? { ...state.folders, [parentFolderId]: true } : state.folders,
+            }));
+          }}
+        />
+      )}
+      {folderMove && <FolderMoveDialog source={folderMove} spaces={spaces?.length ? spaces : [{ spaceId, displayName: spaceName }]}
+        listFolders={listFolders} readFolderIcon={readFolderIcon} readAvatar={readAvatar}
+        recentDestinations={folderMove.recentDestinations} onUseDestination={rememberMoveDestination}
+        onMoveFolder={onMoveFolder} onPrepareMoveUndo={onPrepareMoveUndo} onCreateFolder={onCreateFolder}
+        onClose={() => setFolderMove(null)} />}
     </Sidebar>
   );
 }

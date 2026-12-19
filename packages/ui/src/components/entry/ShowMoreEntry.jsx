@@ -12,10 +12,12 @@ export function ShowMoreEntry({
   onToggle,
   level,
   navigationId,
+  capKey,
 }) {
   return (
     <Entry
       className="show-more-entry"
+      data-cap-key={capKey}
       navigationId={navigationId}
       level={level}
       leading={<AppIcon icon="moreHorizontal" />}

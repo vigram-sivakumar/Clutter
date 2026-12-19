@@ -1,4 +1,5 @@
 import React from 'react';
+import { hasModalOverlay } from '../overlay/hooks/useOverlayInteractions';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CalendarHeader } from './CalendarHeader.jsx';
 import { CalendarWeek } from './CalendarWeek.jsx';
@@ -23,7 +24,7 @@ export function Calendar({
   onSelectedDateChange,
   onModeChange,
   weekStart = DEFAULT_WEEK_START,
-  canRecoverFocus = () => true,
+  canRecoverFocus = () => !hasModalOverlay(),
 }) {
   // Date currently visible in the calendar. Purely a browsing position —
   // independent of selection — so it needs its own fallback when nothing

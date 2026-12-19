@@ -27,6 +27,16 @@
   gap: var(--space-2);
 }
 
+.tags-tidy-divider .button.tags-tidy-divider__action:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+  background: transparent;
+  color: var(--foreground-secondary);
+}
+
+.tags-tidy-divider__action:focus-visible {
+  outline: 2px solid var(--border-accent);
+  outline-offset: -2px;
+}
+
 .tags-tidy-divider__line {
   flex: 1;
   min-width: 0;

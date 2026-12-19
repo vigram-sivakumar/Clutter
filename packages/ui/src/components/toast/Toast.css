@@ -50,6 +50,13 @@
 }
 
 /* Keep essential message copy readable; only the deliberately shortened name may ellipsize. */
+.toast__leading {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
 .toast__content {
   display: flex;
   flex-direction: column;

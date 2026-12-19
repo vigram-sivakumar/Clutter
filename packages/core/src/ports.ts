@@ -12,9 +12,29 @@ import type {
   Space,
   SpaceAvatar,
   SpaceDeletion,
+  Folder,
+  FolderArea,
+  ResourceMetadata,
+  ResourceRef,
+  CollectionView,
+  CollectionSort,
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
+export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
+export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null };
 export interface ProfileSpaceStore {
+  listResourceMetadata(spaceId: string): ResourceMetadata[];
+  recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
+  listCollectionViews(spaceId: string, area: FolderArea): CollectionView[];
+  updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,
+    expectedRevision: number, sort: CollectionSort, manualOrder: ResourceRef[] | undefined, operation: SpaceOperation): CollectionView;
+  moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
+    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string): Folder;
+  updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
+    operation: SpaceOperation, updatedAt: string): Folder;
+  listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null): Folder[];
+  createFolder(input: NewFolder, operation: SpaceOperation, createdAt: string): Folder;
+  readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
   listSpaces(): Space[];
   findSpace(spaceId: string): Space | undefined;
   assertSpaceCreationAvailable(operation: SpaceOperation): void;
@@ -58,6 +78,7 @@ export type ProtectionPlan = {
   pending?: EditorApply;
 };
 export type CommitOptions = {
+  timestamp?: string;
   actorId?: string;
   protection?: ProtectionPlan;
   objects?: Record<string, AssetMeta>;

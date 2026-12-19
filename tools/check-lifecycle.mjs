@@ -1,3 +1,4 @@
+import { parseWindowState } from '../packages/ui/src/windowState.mjs';
 // Disposable native-observation helper. Accepted content uses real bundled peers;
 // actor-bound protection is read through the existing UI API. Never direct SQL.
 import { mkdirSync, lstatSync, existsSync, readdirSync } from 'node:fs';
@@ -90,7 +91,7 @@ async function protectionEvidence(plan) {
     requireThat(typeof windowId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(windowId), 'SAVED_WINDOW_ID_REQUIRED');
     const state = await uiRead(plan, '/view-state', { action: 'read', windowId });
     requireThat(state.value, 'SAVED_WINDOW_LAYOUT_REQUIRED');
-    const navigation = new WindowNavigation(() => { throw Error('READ_ONLY_NAVIGATION'); }, JSON.parse(state.value));
+    const navigation = new WindowNavigation(() => { throw Error('READ_ONLY_NAVIGATION'); }, parseWindowState(JSON.parse(state.value)).navigation);
     for (const tab of navigation.tabs) for (const pane of tab.panes)
       if (navigation.page(pane) === note.pageId) matches.push({ state, navigation, tab, pane, windowId });
   }

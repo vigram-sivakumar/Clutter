@@ -1,3 +1,7 @@
+import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
+import { parseWindowState } from './windowState.mjs';
+import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
+import { pickCollectionSort, folderNameKey, fromBase64, parseCommand, stable } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { EditorWorkspace } from './editor-workspace.mjs';
 import { WindowNavigation } from './navigation.mjs';
@@ -43,6 +47,15 @@ export class WindowWorkspace {
     this.windowRequests = new Map();
     this.editors = new Map();
     this.pages = [];
+    this.folders = [];
+    this.sidebarState = initialSidebarState();
+    this.resourceMetadata = [];
+    this.collectionViews = [];
+    this.resourceStateVersion = 0;
+    this.resourceWrites = new Map();
+    this.folderListVersion = 0;
+    this.folderCreate = null;
+    this.pendingFolderCreate = null;
     this.spaces = [];
     this.covers = new Map();
     this.coverWrites = new Map();
@@ -61,6 +74,7 @@ export class WindowWorkspace {
     this.loading = null;
     this.initialEditorPending = false;
     this.initialEditor = null;
+    this.explicitInitialOpen = false;
     this.closing = null;
     this.closeEpoch = 0;
     this.navigationTask = null;
@@ -126,18 +140,203 @@ export class WindowWorkspace {
     this.changed();
   }
   async list(more = false) {
-    const r = await this.client.execute({
-      apiVersion: 1,
-      method: 'page.list',
-      spaceId: this.spaceId,
-      limit: 50,
-      ...(more && this.next ? { afterId: this.next } : {}),
-    });
-    if (!r.ok) throw Error(r.error.code);
-    this.pages = more ? [...this.pages, ...r.value.pages] : r.value.pages;
-    this.next = r.value.next;
+    let afterId = more ? this.next : undefined;
+    const pages = more ? [...this.pages] : [];
+    // A sort applies to the whole container, not just its first loaded page.
+    do {
+      const r = await this.client.execute({ apiVersion: 1, method: 'page.list', spaceId: this.spaceId,
+        limit: 100, ...(afterId ? { afterId } : {}) });
+      if (!r.ok) throw Error(r.error.code);
+      pages.push(...r.value.pages); afterId = r.value.next;
+    } while (afterId);
+    this.pages = pages;
+    this.next = undefined;
     this.changed();
   }
+  setSidebarState(update) {
+    if (this.frozen || !this.ready) return;
+    const next = parseSidebarState(typeof update === 'function' ? update(this.sidebarState) : update);
+    if (stable(next) === stable(this.sidebarState)) return;
+    this.sidebarState = next;
+    this.changed();
+    this.scheduleLayoutWrite();
+  }
+  async refreshResourceState() {
+    const version = ++this.resourceStateVersion;
+    const [metadata, views] = await Promise.all([
+      this.client.execute({ apiVersion: 1, method: 'resource.metadata.list', spaceId: this.spaceId }),
+      this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'notes' }),
+    ]);
+    if (!metadata.ok || !views.ok || version !== this.resourceStateVersion) return;
+    if (stable(metadata.value.resources) === stable(this.resourceMetadata) && stable(views.value.views) === stable(this.collectionViews)) return;
+    this.resourceMetadata = metadata.value.resources;
+    this.collectionViews = views.value.views;
+    this.changed();
+  }
+  setCollectionSort(parentFolderId, key) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const target = 'view:' + (parentFolderId ?? 'root');
+    const pending = this.resourceWrites.get(target);
+    if (pending) {
+      if (pending.command.sort.key !== key) throw Error(changeFeedback.pending);
+      return this.submitResourceChange(target, pending.input);
+    }
+    const view = this.collectionViews.find(view => view.parentFolderId === parentFolderId);
+    return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
+      area: 'notes', parentFolderId, expectedRevision: view?.revision ?? 0, sort: pickCollectionSort(view?.sort, key) });
+  }
+  recordPageOpened(pageId) {
+    if (this.spaceName === undefined || this.frozen) return Promise.resolve();
+    return this.submitResourceChange('opened:' + pageId, { apiVersion: 1, method: 'resource.opened', spaceId: this.spaceId,
+      resourceType: 'page', resourceId: pageId });
+  }
+  async refreshFolders() {
+    const version = ++this.folderListVersion;
+    const result = await this.client.execute({
+      apiVersion: 1, method: 'folder.list', spaceId: this.spaceId, area: 'notes',
+    });
+    if (!result.ok || version !== this.folderListVersion ||
+        stable(result.value.folders) === stable(this.folders)) return;
+    this.folders = result.value.folders;
+    this.changed();
+  }
+  canCreateFolder(parentFolderId, name) {
+    const key = folderNameKey(name);
+    const pending = this.pendingFolderCreate?.input;
+    return (pending?.parentFolderId === parentFolderId && folderNameKey(pending.name) === key) ||
+      !this.folders.some(folder => folder.parentFolderId === parentFolderId && folderNameKey(folder.name) === key);
+  }
+  createFolder(parentFolderId, name, icon, description, spaceId = this.spaceId) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const task = Promise.resolve().then(() => typeof icon === 'function' ? icon() : icon)
+      .then(prepared => this.submitFolderCreate(parentFolderId, name, prepared, description, spaceId))
+      .finally(() => this.preparing.delete(task));
+    this.preparing.add(task);
+    return task;
+  }
+  submitFolderCreate(parentFolderId, name, icon, description, spaceId) {
+    if (this.frozen || this.folderCreate) throw Error('Wait for the current folder action to finish.');
+    const input = { apiVersion: 1, method: 'folder.create', spaceId, area: 'notes',
+      parentFolderId, name, ...(icon ? { icon } : {}), ...(description ? { description } : {}) };
+    if (this.pendingFolderCreate && stable(this.pendingFolderCreate.input) !== stable(input))
+      throw Object.assign(Error('Retry the original folder creation before changing its details.'), { uncertain: true });
+    const retrying = Boolean(this.pendingFolderCreate);
+    const operationId = this.pendingFolderCreate?.operationId ?? this.nextId();
+    let command;
+    try {
+      command = parseCommand({ ...input, operationId });
+    } catch {
+      throw Error('Check the folder name, description or icon and try again.');
+    }
+    this.pendingFolderCreate = { input, operationId };
+    const task = (async () => {
+      const result = await this.client.execute(command);
+      if (!result.ok) {
+        if (result.error.code !== 'OUTCOME_UNKNOWN' && !(retrying && result.error.code === 'STORE_UNAVAILABLE'))
+          this.pendingFolderCreate = null;
+        throw Object.assign(Error({
+          FOLDER_NAME_EXISTS: 'Folder name already exists',
+          FOLDER_PARENT_NOT_FOUND: 'The parent folder is no longer available.',
+          OUTCOME_UNKNOWN: 'Could not confirm creation. Try again with the same details.',
+          INVALID_REQUEST: 'Check the folder name, description or icon and try again.',
+        }[result.error.code] ?? 'Could not create the folder. Try again.'), { uncertain: Boolean(this.pendingFolderCreate) });
+      }
+      this.pendingFolderCreate = null;
+      const { operationId: _, ...folder } = result.value;
+      ++this.folderListVersion;
+      if (spaceId === this.spaceId && !this.folders.some(value => value.folderId === folder.folderId))
+        this.folders = [...this.folders, folder];
+      this.changed();
+      void Promise.all([this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})]);
+      return folder;
+    })().finally(() => { this.folderCreate = null; });
+    this.folderCreate = task;
+    return task;
+  }
+  updateFolder(folderId, expectedRevision, patch) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const task = Promise.resolve().then(() => typeof patch === 'function' ? patch() : patch)
+      .then(prepared => this.submitFolderChange({ apiVersion: 1, method: 'folder.update', spaceId: this.spaceId,
+        folderId, expectedRevision, patch: prepared }))
+      .finally(() => this.preparing.delete(task));
+    this.preparing.add(task);
+    return task;
+  }
+  moveFolder(folderId, expectedRevision, destinationSpaceId, parentFolderId) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    return this.submitFolderChange({ apiVersion: 1, method: 'folder.move', spaceId: this.spaceId,
+      folderId, expectedRevision, destinationSpaceId, parentFolderId });
+  }
+  prepareFolderMoveUndo(moved, original) {
+    const operationId = this.nextId();
+    const target = 'folder:' + moved.folderId;
+    const input = { apiVersion: 1, method: 'folder.move', spaceId: moved.spaceId,
+      folderId: moved.folderId, expectedRevision: moved.revision,
+      destinationSpaceId: original.spaceId, parentFolderId: original.parentFolderId };
+    return () => {
+      if (this.frozen) throw Error('Wait until the window is ready.');
+      const task = this.submitResourceChange(target, input, operationId);
+      const entry = this.resourceWrites.get(target);
+      // Retain/replay an admitted Undo even if its transient notification leaves.
+      if (entry) entry.retryOnClose = true;
+      return task;
+    };
+  }
+  submitFolderChange(input) {
+    return this.submitResourceChange('folder:' + input.folderId, input);
+  }
+  submitResourceChange(target, input, operationId) {
+    const { folderId } = input;
+    let entry = this.resourceWrites.get(target);
+    if (entry && stable(entry.input) !== stable(input))
+      throw Object.assign(Error('Retry the previous change before making another change.'), { uncertain: Boolean(entry.uncertain) });
+    if (entry?.promise) return entry.promise;
+    if (!entry) {
+      const command = parseCommand({ ...input, operationId: operationId ?? this.nextId() });
+      entry = { input, command };
+      this.resourceWrites.set(target, entry);
+    }
+    const pending = entry;
+    pending.promise = (async () => {
+      const result = await this.client.execute(pending.command);
+      if (!result.ok) {
+        if (result.error.code === 'OUTCOME_UNKNOWN') pending.uncertain = true;
+        if (!pending.uncertain) this.resourceWrites.delete(target);
+        if (result.error.code === 'CONFLICT') await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
+        throw Object.assign(Error({
+          CONFLICT: input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
+          FOLDER_NAME_EXISTS: 'Folder name already exists',
+          FOLDER_NOT_FOUND: 'This folder is no longer available.',
+          FOLDER_PARENT_NOT_FOUND: 'This destination is no longer available.',
+          FOLDER_CYCLE: 'Choose a destination outside this folder and its subfolders.',
+          SPACE_NOT_FOUND: 'This Space is no longer available.',
+          INVALID_FOLDER_NAME: 'Enter a folder name without control characters.',
+          OUTCOME_UNKNOWN: input.method === 'collection.view.update' ? changeFeedback.unconfirmed : 'Could not confirm the change. Retry with the same details.',
+        }[result.error.code] ?? 'Could not save the change. Try again.'), { uncertain: Boolean(pending.uncertain), code: result.error.code });
+      }
+      this.resourceWrites.delete(target);
+      const { operationId: _, ...saved } = result.value;
+      ++this.folderListVersion;
+      if (input.method === 'folder.update') {
+        this.folders = this.folders.map(current => current.folderId === folderId ? saved : current);
+        this.changed();
+      }
+      await Promise.all([this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})]);
+      return saved;
+    })().finally(() => { pending.promise = null; });
+    return pending.promise;
+  }
+  listFolders = async (spaceId) => {
+    const result = await this.client.execute({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' });
+    if (!result.ok) throw Error('Could not load folders.');
+    return result.value.folders;
+  };
+  readFolderIcon = async (folderId, hash, spaceId = this.spaceId) => {
+    const result = await this.client.execute({
+      apiVersion: 1, method: 'folder.icon.read', spaceId, folderId, hash,
+    });
+    return result.ok ? new Blob([fromBase64(result.value.payload)], { type: result.value.mime }) : undefined;
+  };
   async refreshSpaces() {
     const result = await this.client.execute({ apiVersion: 1, method: 'space.list' });
     if (!result.ok || JSON.stringify(result.value.spaces) === JSON.stringify(this.spaces)) return;
@@ -164,20 +363,25 @@ export class WindowWorkspace {
           throw Error('INVALID_WINDOW_STATE');
         this.layoutRevision = record.revision;
         value = record.value;
-        if (value !== null)
-          this.navigation = new WindowNavigation(
-            this.nextId,
-            JSON.parse(value),
-            this.navigationOptions
-          );
+        if (value !== null) {
+          const saved = parseWindowState(JSON.parse(value));
+          this.sidebarState = saved.sidebar;
+          this.navigation = new WindowNavigation(this.nextId, saved.navigation, this.navigationOptions);
+        }
       }
       if (value !== null)
         this.registeredViews = new Set(
           this.references(this.navigation.snapshot())
         );
-      await this.list();
+      await Promise.all([
+        this.list(),
+        ...(this.spaceName !== undefined ? [this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})] : []),
+      ]);
       if (value === null) {
-        if (this.initialPageId) this.navigation.open(this.initialPageId);
+        if (this.initialPageId) {
+          this.navigation.open(this.initialPageId);
+          this.explicitInitialOpen = true;
+        }
         else if (this.pages.length) this.navigation.open(this.pages[0].pageId);
         await this.checkpoint();
       }
@@ -187,6 +391,7 @@ export class WindowWorkspace {
       this.ready = true;
       this.notify('Ready');
       release?.();
+      if (!this.initialEditorPending) this.recordExplicitInitialOpen();
       if (this.spaceName !== undefined) void this.refreshSpaces();
     })().catch((error) => {
       this.startupError = 'Could not connect. Your Space was not replaced.';
@@ -202,6 +407,7 @@ export class WindowWorkspace {
         this.initialEditorPending = false;
         this.changed();
         release?.();
+        this.recordExplicitInitialOpen();
       })
       .catch(() => {
         this.startupError = 'Could not open the saved note. Your changes are retained.';
@@ -211,9 +417,14 @@ export class WindowWorkspace {
     this.initialEditor = task;
     this.preparing.add(task);
   }
+  recordExplicitInitialOpen() {
+    if (!this.explicitInitialOpen || this.frozen || this.pageId !== this.initialPageId) return;
+    this.explicitInitialOpen = false;
+    void this.recordPageOpened(this.pageId).catch(() => {});
+  }
   checkpoint(navigation = this.pendingNavigation ?? this.navigation) {
     if (!this.stateStore) return Promise.resolve();
-    const value = JSON.stringify(navigation.snapshot());
+    const value = JSON.stringify({ version: 2, navigation: navigation.snapshot(), sidebar: this.sidebarState });
     const record =
       this.pendingLayout?.value === value
         ? this.pendingLayout
@@ -223,7 +434,7 @@ export class WindowWorkspace {
       const r = await this.stateStore.save(record);
       if (r?.revision !== record.revision)
         throw Error('WINDOW_STATE_NOT_CONFIRMED');
-      this.registeredViews = new Set(this.references(JSON.parse(record.value)));
+      this.registeredViews = new Set(this.references(parseWindowState(JSON.parse(record.value)).navigation));
       if (this.pendingLayout === record) this.pendingLayout = null;
     });
     this.layoutTail = task.catch(() => {});
@@ -393,6 +604,8 @@ export class WindowWorkspace {
         if (!this.currentIntent(intent)) return false;
         // No awaits between the final selection rebase and publication.
         const final = this.candidate(intent).next;
+        const beforePage = this.pageId;
+        const beforeLocation = this.navigation.location();
         this.navigation = final;
         this.pendingNavigation = null;
         this.failedIntent = null;
@@ -403,6 +616,8 @@ export class WindowWorkspace {
         }
         this.scheduleLayoutWrite();
         this.changed();
+        if (this.pageId && (this.pageId !== beforePage || stable(this.navigation.location()) !== stable(beforeLocation)))
+          void this.recordPageOpened(this.pageId).catch(() => {});
         return true;
       })
       .catch(() => {
@@ -668,7 +883,11 @@ export class WindowWorkspace {
     if (this.frozen) return;
     for (const e of this.editors.values()) await e.sync();
     if (this.spaceName !== undefined && !this.frozen)
-      await Promise.all([this.list(), this.refreshSpaces()]);
+      await Promise.all([
+        ...[...this.resourceWrites.entries()].filter(([key]) => key.startsWith('opened:')).map(([key, entry]) =>
+          this.submitResourceChange(key, entry.input).catch(() => {})),
+        this.list(), this.refreshSpaces(), this.refreshFolders(), this.refreshResourceState(),
+      ]);
   }
   async save() {
     if (this.frozen || !this.ready) return;
@@ -695,13 +914,17 @@ export class WindowWorkspace {
     this.closing = (async () => {
       await this.loading?.catch(() => {});
       await this.creating;
+      await this.folderCreate?.catch(() => {});
+      await Promise.allSettled([...this.resourceWrites.values()].map(entry => entry.promise));
       await this.navigationTail;
+      await Promise.allSettled([...this.resourceWrites.entries()].map(([key, entry]) =>
+        key.startsWith('opened:') || entry.retryOnClose ? this.submitResourceChange(key, entry.input) : entry.promise));
       await Promise.allSettled([...this.windowRequests.values()]);
       await Promise.allSettled([...this.preparing]);
       if (epoch !== this.closeEpoch) return { safe: false };
       await Promise.allSettled([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
       if (epoch !== this.closeEpoch) return { safe: false };
-      let safe = !this.pendingCreate && this.coverWrites.size === 0;
+      let safe = !this.pendingCreate && !this.pendingFolderCreate && this.resourceWrites.size === 0 && this.coverWrites.size === 0;
       if (this.ready) {
         try {
           await this.checkpoint(this.navigation);

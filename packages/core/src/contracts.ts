@@ -343,7 +343,102 @@ export function parseSpaceList(value: unknown): SpaceList {
   for (const entry of x.spaces) parseSpace(entry);
   return x;
 }
+const folderName = text(255, '\\S');
+const folderArea = union(literal('notes'), literal('assets'), literal('templates'));
+const folderMetadata = {
+  name: folderName,
+  parentFolderId: union(id, literalNull()),
+  area: folderArea,
+  description: optional(text(4096)),
+};
+const folderFields = {
+  ...folderMetadata, folderId: id, spaceId: id,
+  createdAt: utcTimestamp, updatedAt: utcTimestamp, revision: sequence,
+  icon: optional(avatar),
+};
+export const parseFolder = object(folderFields).parse;
+export const parseFolderCreation = object({ ...folderFields, operationId: id }).parse;
+export const parseFolderIconFile = object({
+  spaceId: id, folderId: id, hash: head, mime: imageMime, payload: mediaBinary, bytes: assetBytes,
+}).parse;
+export type Folder = ReturnType<typeof parseFolder>;
+export type FolderCreation = ReturnType<typeof parseFolderCreation>;
+export type FolderIconFile = ReturnType<typeof parseFolderIconFile>;
+export type FolderList = { folders: Folder[] };
+export type FolderArea = Folder['area'];
+export const folderNameKey = (name: string) => name.trim().normalize('NFC').toLowerCase();
+export function parseFolderList(value: unknown): FolderList {
+  const x = value as FolderList;
+  if (!x || typeof x !== 'object' || Object.keys(x).length !== 1 || !Array.isArray(x.folders))
+    return bad();
+  for (const folder of x.folders) parseFolder(folder);
+  return x;
+}
+const folderPatchFields = object({
+  name: optional(folderName),
+  description: optional(union(text(4096), literalNull())),
+  icon: optional(union(avatarInput, literalNull())),
+});
+const folderUpdatePatch: Schema<Infer<typeof folderPatchFields>> = {
+  json: { ...folderPatchFields.json, minProperties: 1 },
+  parse(value) {
+    const patch = folderPatchFields.parse(value);
+    if (Object.keys(patch).length === 0) return bad();
+    return patch;
+  },
+};
+const nonnegative = scalar<number>({ type: 'integer', minimum: 0 }, x => Number.isSafeInteger(x) && Number(x) >= 0);
+const resourceType = union(literal('folder'), literal('page'));
+const resourceRef = object({ resourceType, resourceId: id });
+const arrayOf = <T>(item: Schema<T>, max = 100000): Schema<T[]> => ({
+  json: { type: 'array', items: item.json, maxItems: max },
+  parse(value) { if (!Array.isArray(value) || value.length > max) return bad(); return value.map(item.parse); },
+});
+const resourceMetadata = object({
+  spaceId: id, resourceType, resourceId: id,
+  createdAt: spaceCreatedAt, lastEditedAt: spaceCreatedAt, lastOpenedAt: spaceCreatedAt,
+});
+export type ResourceRef = Infer<typeof resourceRef>;
+export type ResourceMetadata = Infer<typeof resourceMetadata>;
+export const parseResourceMetadata = resourceMetadata.parse;
+export const parseResourceMetadataList = object({ resources: arrayOf(resourceMetadata) }).parse;
+export type ResourceMetadataList = ReturnType<typeof parseResourceMetadataList>;
+export const parseResourceOpened = object({
+  spaceId: id, resourceType, resourceId: id,
+  createdAt: spaceCreatedAt, lastEditedAt: spaceCreatedAt, lastOpenedAt: utcTimestamp, operationId: id,
+}).parse;
+export type ResourceOpened = ReturnType<typeof parseResourceOpened>;
+const collectionSort = object({ key: union(literal('name'), literal('created'), literal('updated'), literal('opened'), literal('manual')), descending: boolean });
+const collectionFields = {
+  spaceId: id, area: folderArea, parentFolderId: union(id, literalNull()),
+  sort: collectionSort, manualOrder: arrayOf(resourceRef, 10000), revision: nonnegative,
+};
+export const parseCollectionView = object(collectionFields).parse;
+export const parseCollectionViewUpdate = object({ ...collectionFields, operationId: id }).parse;
+export const parseCollectionViews = object({ views: arrayOf(object(collectionFields)) }).parse;
+export type CollectionView = ReturnType<typeof parseCollectionView>;
+export type CollectionViews = ReturnType<typeof parseCollectionViews>;
+export type CollectionViewUpdate = ReturnType<typeof parseCollectionViewUpdate>;
+export type CollectionSort = CollectionView['sort'];
+
 export const catalogue = {
+  'resource.metadata.list': object({ ...base, method: literal('resource.metadata.list') }),
+  'resource.opened': object({ ...base, method: literal('resource.opened'), operationId: id, resourceType, resourceId: id }),
+  'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: folderArea }),
+  'collection.view.update': object({ ...base, method: literal('collection.view.update'), area: folderArea,
+    parentFolderId: union(id, literalNull()), sort: collectionSort, manualOrder: optional(arrayOf(resourceRef, 10000)),
+    expectedRevision: nonnegative, operationId: id }),
+  'folder.list': object({ ...base, method: literal('folder.list'), area: folderArea,
+    parentFolderId: optional(union(id, literalNull())) }),
+  'folder.create': object({ ...base, method: literal('folder.create'), operationId: id,
+    ...folderMetadata, icon: optional(avatarInput) }),
+  'folder.rename': object({ ...base, method: literal('folder.rename'), operationId: id,
+    folderId: id, expectedRevision: sequence, name: folderName }),
+  'folder.update': object({ ...base, method: literal('folder.update'), operationId: id,
+    folderId: id, expectedRevision: sequence, patch: folderUpdatePatch }),
+  'folder.move': object({ ...base, method: literal('folder.move'), operationId: id,
+    folderId: id, expectedRevision: sequence, destinationSpaceId: id, parentFolderId: union(id, literalNull()) }),
+  'folder.icon.read': object({ ...base, method: literal('folder.icon.read'), folderId: id, hash: head }),
   'space.list': object({ apiVersion: literal(1), method: literal('space.list') }),
   'space.create': object({
     apiVersion: literal(1),
@@ -474,10 +569,10 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type ProfileCommand = Extract<Command, { method: `space.${string}` }>;
+export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` }>;
 export type SpaceCommand = Extract<Exclude<Command, ProfileCommand>, { spaceId: string }>;
 export function isProfileCommand(command: Command): command is ProfileCommand {
-  return command.method.startsWith('space.');
+  return /^(space|folder|resource|collection)\./.test(command.method);
 }
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
@@ -568,7 +663,19 @@ export type MediaFile = AssetDescriptor & {
   attachmentId: string;
   payload: string;
 };
-export type ResultFor<C extends Command> = C extends { method: 'space.list' }
+export type ResultFor<C extends Command> = C extends { method: 'resource.metadata.list' } ? ResourceMetadataList
+  : C extends { method: 'resource.opened' } ? ResourceOpened
+  : C extends { method: 'collection.view.list' } ? CollectionViews
+  : C extends { method: 'collection.view.update' } ? CollectionViewUpdate
+  : FolderResultFor<C>;
+type FolderResultFor<C extends Command> = C extends { method: 'folder.list' }
+  ? FolderList
+  : C extends { method: 'folder.create' | 'folder.rename' | 'folder.update' | 'folder.move' }
+    ? FolderCreation
+    : C extends { method: 'folder.icon.read' }
+      ? FolderIconFile
+      : SpaceResultFor<C>;
+type SpaceResultFor<C extends Command> = C extends { method: 'space.list' }
   ? SpaceList
   : C extends { method: 'space.create' | 'space.update' | 'space.rename' }
     ? SpaceCreation

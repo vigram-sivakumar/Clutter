@@ -9,7 +9,7 @@ const tabLabels = { emoji: 'Emoji', image: 'Image' };
 const defaultTabs = ['emoji', 'image'];
 
 function IconPickerContent({
-  tabs, hasIcon, onSelect, onSelectImage, onRemove, removeLabel = 'Remove icon', onClose, tone, setTone,
+  tabs, hasIcon, onSelect, onSelectImage, onRemove, removeLabel = 'Remove icon', onClose, tone, setTone, error,
 }) {
   const [tab, setTab] = useState(tabs[0]);
   const showTabs = tabs.length > 1;
@@ -45,6 +45,7 @@ function IconPickerContent({
           )}
         </div>
       )}
+      {error && <span className="icon-picker__image-error" role="alert">{error}</span>}
       <div className="icon-picker__panels">
         {tabs.map((source) => (
           <div

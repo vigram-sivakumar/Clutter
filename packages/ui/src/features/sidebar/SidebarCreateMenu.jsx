@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { OverflowMenu } from '../../components/menu/OverflowMenu';
 import { buildCreateMenu } from '../resource-actions/buildResourceMenu.ts';
 
-export function SidebarCreateMenu({ onCreate }) {
+export function SidebarCreateMenu({ onCreate, onNewFolder }) {
   const [open, setOpen] = useState(false);
-  const createMenu = buildCreateMenu({ 'new-note': onCreate });
+  const trigger = useRef(null);
+  const createMenu = buildCreateMenu({
+    'new-note': onCreate,
+    'new-folder': onNewFolder && (() => onNewFolder(trigger.current)),
+  });
 
   return (
     <OverflowMenu
       {...createMenu}
+      triggerRef={trigger}
       open={open}
       onOpenChange={setOpen}
       icon="notePencil"

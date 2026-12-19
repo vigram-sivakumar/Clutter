@@ -62,6 +62,7 @@ const helpDefinitions = [
 /** Actions in the same group keep their relative order here. */
 const resourceDefinitions = [
   { id: 'rename', label: 'Rename', icon: 'notePencil', group: 'identity' },
+  { id: 'edit', label: 'Edit', icon: 'edit', group: 'identity' },
   { id: 'change-icon', label: 'Change icon', icon: 'smile', group: 'identity' },
   { id: 'add-cover-image', label: 'Cover image', icon: 'image', group: 'identity' },
   { id: 'show-cover-image', label: 'Show cover image', icon: 'image', group: 'identity' },
@@ -71,7 +72,6 @@ const resourceDefinitions = [
   { id: 'reposition-cover-image', label: 'Reposition', icon: 'move', group: 'view', requiresHandler: true },
   { id: 'add-description', label: 'Description', icon: 'description', group: 'identity' },
   { id: 'add-property', label: 'Properties', icon: 'info', group: 'identity' },
-  { id: 'edit', label: 'Edit', icon: 'edit', group: 'identity' },
   {
     id: 'open-in-note',
     label: 'Show in note',
