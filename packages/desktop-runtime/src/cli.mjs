@@ -96,6 +96,9 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     if (value.spaces) {
       write(value.spaces.length ? 'SPACE ID\tNAME\tCREATED AT' : 'No Spaces yet. Run clutter spaces create.');
       for (const space of value.spaces) write([space.spaceId, space.displayName, space.createdAt ?? 'Unknown'].map(clean).join('\t'));
+    } else if (value.metadata) {
+      write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION' : 'No notes in this Space.');
+      for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-'].map(clean).join('\t'));
     } else if (value.resources) {
       write(value.resources.length ? 'TYPE\tID\tCREATED\tLAST EDITED\tLAST OPENED' : 'No items here yet.');
       for (const item of value.resources) write([item.resourceType, item.resourceId, item.createdAt ?? 'Unknown',
@@ -125,7 +128,9 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     if (!reply.ok) throw Object.assign(failure(reply.error.code,
       reply.error.code === 'CONFLICT' && command.method === 'page.update'
         ? 'The page has changed. Read it again and use its current head with a reviewed patch.'
-        : messages[reply.error.code] ?? reply.error.code),
+        : reply.error.code === 'CONFLICT' && command.method === 'page.metadata.update'
+          ? 'The note metadata has changed. List pages metadata and use its current revision.'
+          : messages[reply.error.code] ?? reply.error.code),
       { operationId: command.operationId });
     return reply.value;
   };
@@ -343,6 +348,19 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read and edit saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
+  action(pageOptions(pages.command('metadata').description('List current note descriptions and metadata revisions')), async (_, options) => {
+    const space = await target(options.space, options);
+    result(await execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: space.spaceId }));
+  });
+  action(pageOptions(pages.command('description <page> [text]').description('Set or clear a note description'))
+    .requiredOption('--revision <number>', 'Expected metadata revision from pages metadata; keep it on retry', Number)
+    .option('--clear', 'Remove the description'), async ([pageId, text], options) => {
+    if (options.clear && text !== undefined) throw failure('INVALID_ARGUMENT', 'Choose description text or --clear.');
+    if (text === undefined && !options.clear) throw failure('INPUT_REQUIRED', 'Supply description text or --clear.');
+    const space = await target(options.space, options);
+    result(await execute({ ...base('page.metadata.update', options, space.spaceId), pageId,
+      expectedRevision: options.revision, patch: { description: options.clear ? null : text } }));
+  }, true);
   action(pageOptions(pages.command('create [title]').description('Create an unfiled note; title may be empty'))
     .option('--body <text>', 'Plain text body, one paragraph per line')
     .option('--content-file <path>', 'Structured page content JSON instead of title/body')
@@ -432,7 +450,7 @@ export async function runInteractiveCli(options) {
   const { input = process.stdin, output = process.stdout } = options;
   const state = { spaceId: null, name: null };
   output.write('Clutter\nType help for commands, or exit to leave.\n');
-  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages list', 'pages read', 'pages edit', 'access status', 'help', 'exit'];
+  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'access status', 'help', 'exit'];
   // Node's public readline owns editing, completion, history and cancellation.
   const rl = createInterface({ input, output, terminal: true,
     completer: line => [completions.filter(value => value.startsWith(line)), line] });

@@ -88,16 +88,18 @@ export function buildResourceMenu(
 export function buildPageHeaderMenu(
   target: ResourceMenuTarget,
   handlers: ResourceActionHandlers,
-  hasCover: boolean
+  hasCover: boolean,
+  hasDescription = false
 ) {
   const profile = pageHeaderMenuProfile.filter((id) => {
     if (id === 'change-icon' || id === 'show-cover-image') return Boolean(handlers[id]);
     if (id === 'add-cover-image') return !hasCover;
+    if (id === 'add-description') return !hasDescription;
     return true;
   });
   const menu = buildTargetMenu(target, profile, handlers);
   for (const item of menu.items) {
-    if (item.id === 'change-icon' || item.id === 'add-cover-image') item.opensInlineEdit = true;
+    if (item.id === 'change-icon' || item.id === 'add-cover-image' || item.id === 'add-description') item.opensInlineEdit = true;
   }
   return menu;
 }

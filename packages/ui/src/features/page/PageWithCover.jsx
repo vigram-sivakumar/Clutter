@@ -116,6 +116,8 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
 
   const titleActions = {
     'add-cover-image': () => openPicker('header'),
+    'add-description': savedNote && page.descriptionAvailable && !page.hasDescription
+      ? (id) => model.openDescription(id) : undefined,
     'show-cover-image': hidden && cover && !coverFailed
       ? () => updateLayout({ hidden: false }) : undefined,
   };
@@ -169,7 +171,7 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
           <>
             {placement === 'above' && coverView}
             <div className="page-cover-title-actions">
-              <PageHeaderActions resource={page} triggerRef={headerActions} handlers={titleActions} hasCover={Boolean(cover) && !coverFailed} />
+              <PageHeaderActions resource={page} triggerRef={headerActions} handlers={titleActions} hasCover={Boolean(cover) && !coverFailed} hasDescription={page.hasDescription} />
             </div>
             {recovery}
           </>

@@ -1,0 +1,33 @@
+.page-description {
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+  max-width: 720px;
+}
+
+/* The retained editor's public non-document widget occupies the same title
+   section gap as main, without changing the no-description title layout. */
+.ProseMirror > h1[data-title]:has(+ .page-description-slot) {
+  margin-bottom: var(--space-4);
+}
+.page-description-slot {
+  margin-bottom: 1.25rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.page-description-slot .editable-text {
+  caret-color: var(--foreground-primary);
+}
+
+/* A retained document selection must not hide text selection in this independent field. */
+.ProseMirror-hideselection .page-description-slot .editable-text::selection,
+.ProseMirror-hideselection .page-description-slot .editable-text *::selection {
+  background: var(--surface-selection);
+}
+
+.page-description-error {
+  color: var(--foreground-danger);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  margin-top: var(--space-4);
+}

@@ -1,4 +1,4 @@
-export const schemaVersion = 16;
+export const schemaVersion = 17;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -160,10 +160,11 @@ export const profileResourceSchema = `
   CREATE TABLE IF NOT EXISTS page_metadata (
     space_id TEXT NOT NULL, page_id TEXT NOT NULL,
     created_at TEXT, updated_at TEXT,
+    description TEXT, metadata_revision INTEGER NOT NULL DEFAULT 1 CHECK(metadata_revision>=1),
     PRIMARY KEY(space_id,page_id),
     FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
   );
-  INSERT OR IGNORE INTO page_metadata SELECT space_id,page_id,NULL,NULL FROM heads;
+  INSERT OR IGNORE INTO page_metadata(space_id,page_id,created_at,updated_at) SELECT space_id,page_id,NULL,NULL FROM heads;
   CREATE TABLE IF NOT EXISTS resource_activity (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
     resource_type TEXT NOT NULL CHECK(resource_type IN ('folder','page')),

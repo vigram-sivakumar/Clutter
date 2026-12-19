@@ -5280,3 +5280,122 @@ test('bundled folder Trash menu removes tree and favorite shortcuts in peer wind
   await ui.wait(()=>tree(ui)&&shortcut(ui));await peer.wait(()=>tree(peer)&&shortcut(peer));
   assert.deepEqual(ui.errors,[]);assert.deepEqual(peer.errors,[]);
 });
+
+test('bundled title-section Description uses the saved note metadata path and retains the document surface', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'note-description-profile') });
+  sessions.push(dir);
+  const session = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const command = async input => {
+    const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    assert.equal(result.code, 0, result.out + result.err);
+    const reply = JSON.parse(result.out); assert.equal(reply.ok, true, result.out); return reply.value;
+  };
+  const space = await command({ method: 'space.create', name: 'Descriptions', operationId: 'space' });
+  const spaceId = space.spaceId;
+  for (const pageId of ['a', 'b']) await command({ method: 'page.create', spaceId, pageId, operationId: 'note-' + pageId,
+    kind: 'note', content: pageContent('Note ' + pageId, 'Body ' + pageId), properties: {} });
+  const original = await command({ method: 'page.read', spaceId, pageId: 'a' });
+  const config = { url: owner.url, spaceId: session.spaceId, initialSpaceId: spaceId,
+    token: session.tokens.ui, bootNonce: 'description-ui', initialPageId: 'a' };
+  const writes = []; let loseNext = false;
+  const ui = renderBundledBrowser({ ...config, windowId: 'description-ui' }, { async request(address, options) {
+    if (String(address).endsWith('/api')) {
+      const input = JSON.parse(options.body);
+      if (input.method === 'page.metadata.update') {
+        writes.push(input);
+        if (loseNext) {
+          loseNext = false;
+          const response = await fetch(address, options);
+          assert.equal((await response.json()).ok, true);
+          throw Error('lost description response');
+        }
+      }
+    }
+    return fetch(address, options);
+  } });
+  const peer = renderBundledBrowser({ ...config, windowId: 'description-peer' });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); });
+  const field = browser => browser.doc.querySelector('.editor-pane[data-page=a] .page-description [role=textbox]');
+  const header = () => ui.doc.querySelector('button[aria-label="Title section actions"]');
+  const menu = () => ui.doc.querySelector('[role=menu][aria-label="Title section actions"]');
+  const chooseDescription = () => [...(menu()?.querySelectorAll('[role=menuitem]') ?? [])].find(node => node.textContent.trim() === 'Description');
+  const openMenu = async () => { header().click(); await ui.wait(menu); };
+  const dismissMenu = async () => {
+    menu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await ui.wait(() => !menu());
+  };
+  const openField = async () => {
+    await openMenu(); await ui.wait(chooseDescription);
+    assert.notEqual(chooseDescription().getAttribute('aria-disabled'), 'true');
+    chooseDescription().click();
+    await ui.wait(() => !menu() && field(ui) && ui.doc.activeElement === field(ui));
+  };
+  const typeDescription = text => {
+    const editable = field(ui);
+    editable.focus();
+    editable.textContent = text;
+    editable.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  };
+  const key = key => field(ui).dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const metadata = async () => (await command({ method: 'page.metadata.list', spaceId })).metadata.find(item => item.pageId === 'a');
+  await ui.wait(() => header() && ui.events.some(event => event.event === 'ready'));
+  await peer.wait(() => peer.doc.querySelector('.editor-pane[data-page=a] .ProseMirror h1'));
+  const documentView = ui.doc.querySelector('.editor-pane[data-page=a] .ProseMirror');
+  assert.equal(field(ui), null);
+  await openField();
+  const slot = field(ui).closest('.page-description-slot');
+  assert.equal(slot.previousElementSibling.dataset.title !== undefined, true);
+  assert.equal(slot.nextElementSibling.textContent, 'Body a');
+  assert.equal(slot.getAttribute('contenteditable'), 'false');
+  assert.equal(field(ui).getAttribute('contenteditable'), 'true');
+  // The canvas marquee must not take over a click into the description.
+  const press = new ui.dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+  field(ui).dispatchEvent(press); assert.equal(press.defaultPrevented, false);
+  field(ui).blur();
+  await ui.wait(() => !field(ui));
+  assert.equal(writes.length, 0, 'empty open and blur does not save');
+  await openField(); typeDescription('Cancel me'); key('Escape');
+  await ui.wait(() => !field(ui));
+  assert.equal(writes.length, 0);
+  await openField(); typeDescription('First description'); key('Enter');
+  await ui.wait(() => field(ui)?.textContent === 'First description' && ui.doc.activeElement !== field(ui));
+  await peer.wait(() => field(peer)?.textContent === 'First description');
+  assert.equal((await metadata()).revision, 2);
+  await openMenu(); assert.equal(chooseDescription(), undefined); await dismissMenu();
+  assert.equal(ui.doc.querySelector('.editor-pane[data-page=a] .ProseMirror'), documentView);
+  assert.deepEqual(await command({ method: 'page.read', spaceId, pageId: 'a' }), original);
+  typeDescription('Debounced edit');
+  await ui.wait(() => writes.length === 2);
+  await peer.wait(() => field(peer)?.textContent === 'Debounced edit');
+  // Capture the local base while focused, then update from a different client.
+  await ui.wait(() => !ui.doc.querySelector('.page-description-error'));
+  field(ui).focus();
+  const beforePeer = await metadata();
+  await command({ method: 'page.metadata.update', spaceId, pageId: 'a', expectedRevision: beforePeer.revision,
+    patch: { description: 'Peer saved description' }, operationId: 'peer-description' });
+  await peer.wait(() => field(peer)?.textContent === 'Peer saved description');
+  typeDescription('Local conflicting draft'); field(ui).blur();
+  await ui.wait(() => /changed elsewhere/.test(ui.doc.querySelector('.page-description-error')?.textContent ?? ''));
+  assert.equal(field(ui).textContent, 'Local conflicting draft');
+  assert.equal((await metadata()).description, 'Peer saved description');
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, false);
+  field(ui).focus(); key('Escape');
+  await ui.wait(() => field(ui)?.textContent === 'Peer saved description' && !ui.doc.querySelector('.page-description-error'));
+  typeDescription(''); field(ui).blur();
+  await ui.wait(() => !field(ui)); await peer.wait(() => !field(peer));
+  assert.equal((await metadata()).description, null);
+  await openField(); typeDescription('Lost acknowledgement'); loseNext = true; field(ui).blur();
+  await ui.wait(() => ui.doc.querySelector('.page-description-error'));
+  assert.equal((await metadata()).description, 'Lost acknowledgement');
+  const close = await ui.dom.window.clutterWindow.prepareClose();
+  assert.equal(close.safe, true);
+  assert.deepEqual(writes.at(-1), writes.at(-2), 'close replays the original metadata mutation');
+  assert.deepEqual(await command({ method: 'page.read', spaceId, pageId: 'a' }), original);
+  assert.ok(!ui.doc.querySelector('.toast'), 'no success toast');
+  assert.deepEqual(ui.errors, []);
+  assert.deepEqual(peer.errors, []);
+  assert.equal((await peer.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.ok(graph.styleInputs.some(path => path.endsWith('components/page/PageDescription.css')));
+  assert.ok(graph.styleInputs.some(path => path.endsWith('components/editable-text/EditableText.css')));
+  assert.ok(graph.browserInputs.some(path => path.endsWith('components/page/PageDescription.tsx')));
+});

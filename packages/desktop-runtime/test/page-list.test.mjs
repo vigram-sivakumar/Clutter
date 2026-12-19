@@ -269,3 +269,66 @@ test('folder Trash window writes share the Core path, refresh peers and retry ex
   await command({method:'folder.restore',folderId:root.folderId,expectedRevision:trashedAgain.revision,operationId:'later-restore'});
   await assert.rejects(staleUndo(),error=>error.code==='CONFLICT');
 });
+
+test('note metadata window drafts preserve the displayed revision and drain in order on close', async t => {
+  const { ProfileSpaces } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const { mkdtempSync, realpathSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const base = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-description-window-'));
+  const profile = SqliteProfile.create(join(base, 'profile'));
+  t.after(() => { profile.close(); rmSync(base, { recursive: true, force: true }); });
+  const space = profile.createSpace('Window');
+  const core = new ProfileSpaces(profile);
+  const principal = { scopes: ['read', 'write'], peerId: 'window' };
+  const command = input => core.execute({ apiVersion: 1, spaceId: space.spaceId, ...input }, principal);
+  const service = new SpaceService(profile.space(space.spaceId), qualifiedEngine, { newGrant: () => 'description-window' });
+  for (const pageId of ['first', 'second']) {
+    assert.equal((await service.execute({ apiVersion: 1, spaceId: space.spaceId, method: 'page.create', pageId, kind: 'note',
+      operationId: 'create-' + pageId, content: pageContent(pageId, 'Body'), properties: {} }, { ...principal, spaceId: space.spaceId })).ok, true);
+  }
+  const writes = [];
+  let release, admitted;
+  const gate = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { admitted = resolve; });
+  const win = new WindowWorkspace({ spaceId: space.spaceId, spaceName: space.displayName, windowId: 'source',
+    client: new CoreClient(async input => {
+      if (input.method === 'page.metadata.update') {
+        writes.push(input);
+        if (input.patch.description === 'First admitted') { admitted(); await gate; }
+      }
+      return core.execute(input, principal);
+    }) });
+  await win.refreshPageMetadata();
+  const firstView = 'first-view', secondView = 'second-view';
+  const displayed = win.descriptionFor('first');
+  // Projection refreshed between render and focus. The next edit must not
+  // silently adopt the newer revision while starting from the old text.
+  assert.equal((await command({ method: 'page.metadata.update', pageId: 'first', expectedRevision: 1,
+    patch: { description: 'Peer' }, operationId: 'peer' })).ok, true);
+  await win.refreshPageMetadata();
+  win.beginDescription('first', firstView, displayed);
+  win.editDescription('first', firstView, 'Stale draft');
+  assert.equal(await win.endDescription('first', firstView), false);
+  assert.equal(writes[0].expectedRevision, 1);
+  assert.equal(win.descriptionFor('first').value, 'Stale draft');
+  assert.equal((await win.prepareClose()).safe, false);
+  win.cancelDescription('first', firstView);
+  assert.equal(win.descriptionFor('first').value, 'Peer');
+  win.beginDescription('first', firstView);
+  win.editDescription('first', firstView, 'First admitted');
+  const writing = win.flushDescription(win.descriptionEdits.get('first'));
+  await started;
+  win.editDescription('first', firstView, 'Next draft');
+  win.beginDescription('second', secondView);
+  win.editDescription('second', secondView, 'Second note');
+  const closing = win.prepareClose(); // without blur or debounce
+  release();
+  assert.equal(await writing, true);
+  assert.equal((await closing).safe, true);
+  const metadata = (await command({ method: 'page.metadata.list' })).value.metadata;
+  assert.equal(metadata.find(item => item.pageId === 'first').description, 'Next draft');
+  assert.equal(metadata.find(item => item.pageId === 'second').description, 'Second note');
+  assert.deepEqual(writes.filter(write => write.pageId === 'first').map(write => write.expectedRevision), [1, 2, 3]);
+});

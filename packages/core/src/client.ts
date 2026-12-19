@@ -1,4 +1,4 @@
-import { parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
+import { parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
@@ -51,6 +51,19 @@ export class CoreClient {
         throw Error('INVALID_REPLY');
       if (r.ok) {
         const v = r.value;
+        if (c.method === 'page.metadata.list') {
+          const { metadata } = parsePageMetadataList(v);
+          if (metadata.some(item => item.spaceId !== c.spaceId) ||
+              new Set(metadata.map(item => item.pageId)).size !== metadata.length) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'page.metadata.update') {
+          const saved = parsePageMetadataUpdate(v);
+          if (saved.spaceId !== c.spaceId || saved.pageId !== c.pageId ||
+              saved.operationId !== c.operationId || saved.revision !== c.expectedRevision + 1 ||
+              saved.description !== (c.patch.description?.trim() || null)) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'resource.metadata.list') {
           const { resources } = parseResourceMetadataList(v);
           if (resources.some(item => item.spaceId !== c.spaceId) ||

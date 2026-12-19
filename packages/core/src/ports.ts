@@ -15,6 +15,7 @@ import type {
   Folder,
   FolderArea,
   ResourceMetadata,
+  PageMetadata,
   ResourceRef,
   CollectionView,
   CollectionSort,
@@ -27,6 +28,9 @@ export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'na
 export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 export interface ProfileSpaceStore {
   listResourceMetadata(spaceId: string): ResourceMetadata[];
+  listPageMetadata(spaceId: string): PageMetadata[];
+  updatePageMetadata(spaceId: string, pageId: string, expectedRevision: number,
+    description: string | null, operation: SpaceOperation, updatedAt: string): PageMetadata;
   recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
   listCollectionViews(spaceId: string, area: FolderArea): CollectionView[];
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,

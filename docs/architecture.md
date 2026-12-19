@@ -36,7 +36,8 @@ Title projection decodes bounded current roots; it is not
 a qualified full-text search/large-library performance implementation.
 
 React renders sidebar, header and surrounding editor controls. PM exclusively owns
-contenteditable DOM; there is no React copy of body JSON/text. A page workspace retains
+the editable document DOM; there is no React copy of body JSON/text. Independent
+metadata fields are UI controls, not document nodes. A page workspace retains
 EditorSessions when its views unmount. Context identity hashes space + window + page + pane into a stable bounded ID.
 A window close freezes/settles/protects every retained page, including inactive pages.
 An unknown create outcome retains/retries the same operation and blocks unsafe close.
@@ -148,12 +149,29 @@ The Trash view, note placement and note/task lifecycle wiring remain deferred.
 
 Schema 13 separates item dates, activity and container views. Existing folder
 createdAt/updatedAt remain authoritative. PageOperations supplies a validated UTC
-commit timestamp; the existing root/head transaction writes page_metadata only
-for changed accepted heads. Creation stays immutable, no-op/protection/read paths
+commit timestamp; the existing root/head transaction writes page_metadata dates
+for changed accepted heads, preserving independent metadata fields. Creation stays immutable, no-op/protection/read paths
 do not edit dates, and historical page times remain null. resource.metadata.list
 projects the same createdAt/lastEditedAt/lastOpenedAt contract for folder and page
 identities; notes and tasks already use the page path, with future page forms
 reusing it rather than introducing another writer.
+
+Schema 17 adds current note description and an independent guarded metadata
+revision to page_metadata. ProfileSpaces admits page.metadata.list/update
+through the existing profile resource path; SqliteProfile updates the metadata
+row, last-edited date and resource operation receipt in one transaction.
+New and existing notes start without description, revision 1. Accepted patches
+increment that numeric revision, not the document head or sequence. Content
+saves preserve metadata; historical page.read remains the historical document.
+The saved-note title-section menu reveals/focuses the Markdown-main description
+primitive below the title. Its public ProseMirror widget is a non-document
+React host: no description node, editor remount or version-history mutation.
+WindowWorkspace owns the per-note pending text, displayed revision, debounce,
+flush and exact receipt recovery. A peer conflict preserves the draft and
+blocks close until resolved; Escape discards unadmitted text, not admitted
+operations. Clearing hides the field and restores the menu action. No success
+toast. Task metadata, version-restoration UX and page placement are outside
+this slice.
 
 resource.opened records explicit actual page-opening activity separately, with
 an exact retry receipt and a nondecreasing timestamp. It never changes content

@@ -69,7 +69,7 @@ export function mountBlockMarquee(view, canEdit) {
       !available() ||
       (dom.contains(target) && target.closest?.('.ProseMirror') !== dom) ||
       target.closest?.(
-        'table, button, input, textarea, select, [data-block-handle]'
+        'table, button, input, textarea, select, [data-block-handle], [data-editor-ui]'
       )
     )
       return;

@@ -51,6 +51,8 @@
 @import './components/page/Page.css';
 @import './components/page/PageBreadcrumb.css';
 @import './components/page/PageHeader.css';
+@import './components/page/PageDescription.css';
+@import './components/editable-text/EditableText.css';
 @import './components/page/PageTopBar.css';
 @import './components/cover-attribution/CoverAttribution.css';
 @import './features/page/page-styles.css';

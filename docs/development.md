@@ -213,6 +213,9 @@ clutter pages read PAGE_ID --space SPACE_ID --at-sequence SEQUENCE --json
 clutter pages read PAGE_ID --space SPACE_ID --at-head HEAD --json
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --title "Project plan"
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --patch-file /absolute/path/patch.json
+clutter pages metadata --space SPACE_ID
+clutter pages description PAGE_ID "About this note" --space SPACE_ID --revision REVISION
+clutter pages description PAGE_ID --clear --space SPACE_ID --revision REVISION
 clutter resources list --space SPACE_ID
 ```
 
@@ -256,6 +259,19 @@ For an uncertain result, retry the original head, operation ID and inputs.
 | `clutter_page_list` | `page.list`: spaceId, optional limit/afterId |
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
+| `clutter_page_metadata_list` | `page.metadata.list`: spaceId (current notes only) |
+| `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: { description: string or null }, operationId |
+
+`pages metadata` reports note IDs, descriptions and independent numeric metadata
+revisions (initially 1). `pages description` accepts text or `--clear`, trims
+surrounding whitespace and treats blank text as cleared. Reuse the same revision,
+operation ID and inputs on retry; on conflict reread the latest metadata.
+Description mutations update the edited date without altering the content head,
+sequence, body, title or opened date. Historical page reads remain historical
+document reads; current description is read separately. Task page metadata remains out of scope. The saved-note title-section menu
+opens the description field; it saves through the same guarded command with
+no success toast. Escape cancels pending input, not admitted changes.
+
 
 Schemas are generated from the Core catalogue, and the existing generic
 `clutter_command` remains available. Historical reads return the revision at

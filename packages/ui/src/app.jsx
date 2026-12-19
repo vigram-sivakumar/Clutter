@@ -4,11 +4,15 @@ import React, {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createPortal } from 'react-dom';
+import { mountPageHeaderSlot } from '@clutter/editor/browser';
+import { PageDescription } from './components/page/PageDescription';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
@@ -44,6 +48,7 @@ const savedSpaces = (m) => m.spaces;
 const savedFolders = (m) => m.folders;
 const savedResourceMetadata = (m) => m.resourceMetadata;
 const savedCollectionViews = (m) => m.collectionViews;
+const descriptionState = (m) => m.descriptionRevision;
 const savedSidebarState = (m) => m.sidebarState;
 const activePageId = (m) => m.pageId;
 const activeCover = (m) => m.covers.get(m.pageId);
@@ -66,6 +71,16 @@ const NoteView = memo(function NoteView({
     viewRef = useRef(null);
   const key = JSON.stringify([tabId, paneId]);
   const viewport = useRef(null);
+  const descriptionRef = useRef(null);
+  const headerSlot = useRef(null);
+  const descriptionHost = useMemo(() => {
+    const node = model.surfaces.document.createElement('div');
+    node.className = 'page-description-slot';
+    return node;
+  }, [model, pageId, key]);
+  useModel(model, descriptionState);
+  const description = model.descriptionFor(pageId);
+  const showDescription = visible && description.available && description.visible;
   usePageScrollClearance(viewport, visible);
   useModel(model, lifecycle);
   useModel(model, focusState);
@@ -79,6 +94,7 @@ const NoteView = memo(function NoteView({
     if (!visible) return;
     viewRef.current = model.surfaces.attach(pageId, key, target.current);
     return () => {
+      model.endDescription(pageId, key);
       viewRef.current = null;
       model.surfaces.detach(pageId, key);
     };
@@ -86,6 +102,24 @@ const NoteView = memo(function NoteView({
   useLayoutEffect(() => {
     if (visible && active && focusReady && ownsFocus()) viewRef.current?.focus();
   }, [visible, active, focusReady, pageId, key, model.focusRevision]);
+  useLayoutEffect(() => {
+    if (!showDescription || !viewRef.current) return;
+    const slot = mountPageHeaderSlot(viewRef.current, descriptionHost, (edge, x) => {
+      if (model.frozen || !descriptionRef.current || !descriptionHost.isConnected) return false;
+      descriptionRef.current.focusAtEdge(edge, x);
+      return true;
+    });
+    headerSlot.current = slot;
+    return () => {
+      headerSlot.current = null;
+      slot.destroy();
+    };
+  }, [model, pageId, key, showDescription, descriptionHost]);
+  useLayoutEffect(() => {
+    if (showDescription && active && focusReady && description.focusRequest === key &&
+        !model.frozen && model.pageId === pageId && descriptionHost.isConnected)
+      descriptionRef.current?.focus();
+  }, [model, pageId, key, showDescription, active, focusReady, description.focusRequest, descriptionHost]);
   const title = useModel(
     model,
     useCallback(
@@ -101,13 +135,28 @@ const NoteView = memo(function NoteView({
       data-active={active}
       aria-label={'Note pane: ' + title}
       onFocusCapture={(e) =>
-        model.selectPane(tabId, paneId, !!e.target.closest('.ProseMirror'))
+        model.selectPane(tabId, paneId, !!e.target.closest('.ProseMirror') && !e.target.closest('[data-editor-ui]'))
       }
       onPointerDown={() => model.selectPane(tabId, paneId, false, true)}
     >
       <div ref={viewport} className="note-scroll" data-scroll-viewport="">
         {heading}
         <div className="editor-content" ref={target} data-block-selection-canvas="" />
+        {showDescription && createPortal(
+          <>
+          <PageDescription
+            ref={descriptionRef}
+            editable
+            isDisabled={model.frozen}
+            onFocus={() => model.beginDescription(pageId, key, description)}
+            onEdit={value => model.editDescription(pageId, key, value)}
+            onCommit={value => model.editDescription(pageId, key, value)}
+            onFlush={() => model.endDescription(pageId, key)}
+            onCancel={() => model.cancelDescription(pageId, key)}
+            onNavigate={(direction, x) => headerSlot.current?.focusAdjacent(direction, x) ?? false}
+          >{description.value}</PageDescription>
+          {description.error && <div className="page-description-error" role="alert">{description.error}</div>}
+          </>, descriptionHost)}
       </div>
     </section>
   );
@@ -176,6 +225,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const folders = useModel(model, savedFolders);
   const resourceMetadata = useModel(model, savedResourceMetadata);
   const collectionViews = useModel(model, savedCollectionViews);
+  useModel(model, descriptionState);
+  const description = model.descriptionFor(pageId);
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
@@ -322,6 +373,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
                 cover,
+                hasDescription: description.visible,
+                descriptionAvailable: description.available && !model.frozen,
               } : previewPage}
               topBar={topBar}
               onIconChange={setSampleIdentity}

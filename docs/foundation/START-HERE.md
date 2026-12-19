@@ -25,7 +25,12 @@ page read supports historical sequence or exact committed head. Human CLI
 `pages edit --title` translates a plain title into the existing structured
 patch with the original block ID and body, including deterministic retries.
 Rich titles still use reviewed structured content. See [Note page commands](../development.md#note-page-commands).
-No new placement, lifecycle, metadata, UX component or toast is introduced.
+Step 2 connects the title-section Description action to the current note metadata
+commands through the profile resource owner, including schema 17 and the separate
+guarded metadata revision. The field opens below the title, wraps, and saves
+independently; clearing it hides it and restores the menu action. Title/body
+history is unchanged. Native geometry and focus acceptance remain pending.
+No new placement, lifecycle or toast is introduced.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.
 
@@ -124,7 +129,7 @@ and editor. Cover placement, visibility, and crop position are window
 preferences. Show cover image in the title-section menu reveals a hidden
 cover. Retry, Change, and Remove are available if an image fails to load.
 The photographer credit follows the same single-line layout as Markdown main.
-Description and Properties remain previews.
+Saved notes support Description; Properties and the sample description remain previews.
 The old visible development controls are now test fixtures. The editor still
 mounts through the retained surface lifecycle. The user confirmed a saved
 note restored after reopening the initial UI branch.

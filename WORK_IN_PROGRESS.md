@@ -6,6 +6,222 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Step 2 publication checkpoint — saved-note Description UI (20 December 2026)
+
+The user explicitly authorized publishing Step 2 (“Push and tell me what
+next”). Publish the exact reviewed description implementation and this ledger
+to work/structured-ui-shell, fast-forward only from
+87eba64b055719abbc01d7ae5dd30bff21cf3f8d (the published Step 1 title
+follow-up). Remote branch head matched this parent at publication preparation.
+The recovered mirror's 31-path source diff matched the saved verified
+aggregate patch byte for byte before this ledger-only update. This commit
+carries the complete description foundation and UI, not any new capability
+or merge into main. Record the resulting verified ref/commit at the next
+ledger update; this entry does not claim native acceptance.
+
+Objective: only current descriptions for saved notes, using Markdown-main
+appearance and the existing title-section More actions control. No unrelated
+changes are included. The original macOS worktree and its local changes/native
+UI are not accessible here.
+
+Implemented/source-reviewed:
+- Existing ProfileSpaces, CoreClient, SQLite page_metadata/resource_operations
+  and human CLI/named MCP supply one independent guarded description path.
+  No title/body head or content-history mutation, no task metadata, note
+  placement, Favorites, icons, lifecycle, version UI or Trash view change.
+- Actual Markdown main Page.Description and EditableText files/styles were
+  ported as PageDescription/shared EditableText, adapting import paths,
+  removing legacy diagnostics and startup-defer wiring; shared modality,
+  owner-captured focus, plain-text paste, wrapping, Enter/blur and Escape
+  are retained. The original description style declarations match main;
+  the 4px title gap and existing body offset are integrated into the
+  Structured editor's title boundary. Existing title Enter behavior is
+  unchanged. New error feedback is inline plus existing workspace status;
+  there is no success toast.
+- NoteView mounts a React portal into a public PM Decoration.widget at the
+  live title end, without creating a document node, second title or document
+  writer. The editor owns document selection; its public endOfTextblock and
+  position APIs bridge visual-line arrow navigation. The marquee excludes
+  this UI host, and retained document hidden-selection styling does not hide
+  the separate field caret/selection. No legacy controller or dependency.
+- Existing title section menu hides Description once the field is visible.
+  It reveals and focuses an empty field only in the originating active
+  note/pane; empty blur or clearing hides it again. The field remains
+  directly editable when saved. No new title or topbar action, and sample
+  preview remains disabled.
+- WindowWorkspace captures the **displayed** revision, owns pending input
+  per note, and serializes it via existing submitResourceChange/operation
+  receipts. Debounce uses 180ms, blur/Enter/detach and explicit save flush;
+  close settles all descriptions, not only the current page. Conflicting
+  text is retained with feedback and unsafe close is refused. Escape clears
+  unadmitted input; an admitted but uncertain operation is retried exactly
+  and is not undone. Independent document/metadata save paths remain valid
+  even if a description is conflicted; explicit Save still flushes content.
+  Space deletion clears unadmitted description timers.
+- Reviewed actual source diff against Mandatory architecture rules, package
+  directions and shared menu profiles; no new package or dependency, no
+  native implementation or DOM ownership of document content.
+
+Verification on the uncommitted worktree, Linux x64, pinned Node v24.22.1:
+- Final affected automated suite: 247 passed, 0 failed:
+  node --test packages/desktop-runtime/test/{runtime,page-list,editor,editor-boundaries,surfaces,navigation,resource-menu,ui-components}.test.mjs.
+  Includes genuine schema 16 migration, durable reopen, scope/conflicts,
+  named MCP / CLI peers, old folder regressions, title and body editing,
+  retained contexts, menus and shared controls. New direct window test
+  proves stale displayed revision cannot overwrite peer, close refusal,
+  cancellation, in-flight subsequent keystrokes, separate note draft,
+  and flush before close without blur or debounce.
+- Selected bundled desktop-browser tests: 9 passed, 0 failed:
+  node --test --test-name-pattern='selected app bundles|bundled startup reveals|React navigation stays|creation and split preparation|default menu blocks|3A real UI title|71 production select-all|served editor CSS|bundled title-section Description' packages/desktop-runtime/test/foundation-desktop.test.mjs.
+  Actual packaged frontend/stylesheet graph, real owner, two UI windows and
+  peer commands. Description test verifies menu/focus, location between
+  title/body, empty blur, Escape before debounce, Enter, debounce, direct
+  edit, peer refresh, conflict and retained text, close refusal, clearing,
+  exact lost-ack close retry, retained document surface/root and no toast.
+  After the final explicit-save ordering adjustment, reran the 247-test
+  suite, the selected description/folder window tests (2/2), and the
+  bundled description test (1/1); all passed.
+- Installed CLI help/metadata/page command test selection: 3 passed, 0 failed:
+  node --test --test-name-pattern='installed CLI help|installed page commands preserve|installed page CLI' packages/desktop-runtime/test/cli.test.mjs.
+  Real packaged CLI and named MCP peers use the shared owner and receipts.
+- npm run typecheck, npm run check:boundaries (391 shared source files),
+  git diff --check passed. Initial bundled test caught classic-JSX React
+  import mismatch, then jsdom missing reflection of PM contentEditable
+  property; corrected actual port to import React and declare non-document
+  host contenteditable=false explicitly. Direct window test initially used
+  ProfileSpaces for page.create rather than SpaceService; corrected fixture.
+  Final pass above is not a claim for native geometry or a clean commit.
+- Aggregate patch applied against exact base in a disposable clean clone;
+  regenerated binary diff including six added files matched source byte for
+  byte. Reapplication and wrong-branch guards refused as designed.
+- No native macOS/Tauri build, manual keyboard/caret geometry, visual
+  light/dark spacing/wrapping, IME, paste, or native close/quit acceptance.
+  JSDOM cannot establish visual-line movement or native selection behavior.
+  Broader unrelated full suite and merge gate not run.
+
+Next action after publication: native review of Description remains pending,
+then review the next remaining Step 2 metadata capability, proposed saved-note
+icon (emoji/image/removal) using the existing folder icon contract, shared picker,
+media ownership and page.metadata revision. Current note metadata is described
+by page.metadata.list/update; the icon must not become a body version or another
+storage owner. Confirm exact icon edit/clear UX and feedback before coding.
+Persistent note Favorites follows as its own capability. Slice 3 placement and
+Move, slice 4 Trash/Restore/Permanently delete and slice 5 retained versions
+remain queued per the Stage 3 implementation plan; placement and lifecycle have
+a joint safety gate. No icon/favorite implementation or merge authorized by
+this publication request. Preserve the pending native checks, and await next
+user direction.
+
+### Historical Step 2 execution checkpoint — description (19 December 2026)
+
+Step 1 title follow-up published and exact remote ref/tree verified:
+87eba64b055719abbc01d7ae5dd30bff21cf3f8d on work/structured-ui-shell,
+parent 7496d54, tree 3a5c52b46499f43d63fcf337b40ede0fba515656.
+Recovered isolated checkout is clean at publication. Mac worktree and native
+acceptance remain unavailable. User approved description from Markdown main
+and starting Step 2; no new publication authority for this slice.
+
+Implementation review: existing ProfileSpaces/SqliteProfile are the
+resource metadata/activity owner, already serialized and receipt-protected;
+the page root remains owned by SpaceService/EditorSession. Use
+page.metadata.list and page.metadata.update (note-only, independent numeric
+revision, combined patch shape designed for subsequent metadata fields).
+Use the existing page_metadata row and resource_operations transaction, not
+a second metadata database or a structured body mutation. Schema 17 extends
+the current schema 16, with null description and revision 1 as defaults.
+Accepted edits increment metadata revision and update lastEditedAt as folder
+metadata does; no-op field UI must avoid writes. Body writes preserve
+metadata; historical page.read remains the exact historical root. Opening
+activity remains independent. Read-only, wrong Space/page/kind, stale revision,
+replay and reopened persistence must be tested before claiming completion.
+
+| Boundary | Required review/check |
+| --- | --- |
+| Core/SQLite | Catalogue/port, current-only note metadata projection, resource receipt, schema upgrade, atomic guard, no page head or sequence mutation; preserve dates/body and older projections. |
+| CLI/MCP | pages metadata, pages description with --clear and --revision; generated named tools with matching request/reply validation; actual peer clients. |
+| Retained UI | Markdown main actual PageDescription and CSS (358788ac); inspect EditableText and PM public widget/NodeView support before any mounting. Below-title placement must not split structured editor or bypass close guard. WindowWorkspace owns pending edits; no success toast. |
+| Verification | Typecheck/boundaries, runtime/migration/peer tests; built UI CSS and interaction tests when wired; native visual/focus pending. |
+
+Implemented shared command/storage/CLI/MCP boundary in this uncommitted
+14-path worktree (including docs/ledger). Current-only note projection is
+separate from the historical page read/list content result. Description is
+trimmed, nullable, limited to 4096 characters as for folders. The profile
+route reuses permission checks, existing inSpace deletion guard, serialized
+resource_operations, CoreClient reply identity and exact receipts.
+No new dependency, persistence owner or content writer.
+
+Verification, isolated Linux x64 Node 24.22.1:
+- Full affected runtime/page-list suite final: 60 passed, 0 failed
+  (node --test packages/desktop-runtime/test/runtime.test.mjs
+  packages/desktop-runtime/test/page-list.test.mjs). Includes schema 16
+  upgrade, old migration regressions, note-only restriction, no document
+  mutation, body write preserving description, dates, exact replay, stale
+  conflict, actor/request mismatch, read-only and wrong-Space denial, durable
+  reopen, and named MCP / human CLI peer coverage.
+- First full run: 57/59 passed; failed catalogue and named-tool count
+  assertions because the two intentional commands were not yet expected.
+  Corrected those assertions, not behavior. Focused first peer run exposed
+  stale assertion comparing opened date to the subsequently advanced test
+  clock; fixed to the recorded opening time. Migration fixture initially
+  lacked test grant generator and compared null-prototype validated objects
+  with plain objects; corrected fixtures. Final full affected suite passed.
+- Installed CLI help, installed page commands preserve, installed page CLI
+  named MCP: 3 passed, 0 failed in the bundled owner against an isolated
+  profile; description list/set/clear and unchanged page read exercised.
+- npm run typecheck and npm run check:boundaries passed (387 files).
+  No native test, UI build or visual/focus claim for description; no UI
+  code shipped or activated; no new toast.
+- Source-only incremental description foundation patch against 87eba64
+  verified in disposable clone (exact binary diff, reapply and main refusal).
+  This is a handoff checkpoint, not the completed description UI.
+
+UI source recovered: exact Markdown main 358788ac source blobs for
+Page.Description.tsx (abdd565d), .css (2f0753fc), EditableText.tsx
+(ced5eb12), its CSS/types, and PageHost.descriptionUX.test.tsx
+(bdda1001) verified by Git blob hash. Reference copies in isolated scratch,
+not imported into Structured yet. Main uses no-border muted wrapping plain
+text, existing EditableText with per-keystroke/blur/Escape, autofocus and
+visual-line navigation; dependencies include clipboard diagnostics, deferred
+focus, input modality and DOM caret handling. Structured already has Input
+and inputModality but no exact wrap-capable EditableText. The saved title and
+body are one PM EditorView mounted by EditorSession via retained
+SurfaceRegistry; PageWithCover's heading is above both, not between them.
+Inspected pinned prosemirror-view public Decoration.widget (side, stopEvent,
+ignoreSelection, destroy), endOfTextblock and position APIs. Widget is a
+promising non-document host; no automatic caret-transition parity should be
+claimed. Do not introduce a second title editor, document description node,
+legacy autosave owner, DOM injection or a new fallback selection algorithm.
+
+User confirmed the existing title-section More actions control is the add
+description entry point; approved proceeding (no new push authorization).
+Continuing on exact 87eba64 plus verified foundation patch (binary diff
+matches saved checkpoint). Source review: use public Decoration.widget at
+the canonical title end, stopEvent/ignoreSelection, React portal from NoteView
+owned by the existing active pane; do not remount the EditorSession or insert
+a title/body node. Existing block marquee listens on the canvas outside PM
+event dispatch, so explicitly exclude the non-document UI host from its
+gesture start. Main supplies PageDescription, EditableText and CSS; reuse
+existing inputModality, drop clipboard diagnostics and startup-defer owner,
+use current focusReady/pane identity, native plain-text paste policy. Use
+public PM endOfTextblock, coords/selection APIs for vertical cross-field
+navigation; no additional selection owner. Preserve existing Structured
+title Enter/body semantics. Main's 4px title-description gap is retained
+without changing no-description geometry. User-visible metadata draft belongs
+in WindowWorkspace, guarded with captured revision at focus and existing
+resourceWrites receipt; pending debounce/blur, conflict draft retention,
+exact retry and explicit Escape cancellation must survive pane detach,
+save and prepareClose. No success toast; errors use existing workspace status.
+Before declaring complete, verify the actual bundled UI and menu,
+source/automated tests, peer read/write and native gaps.
+
+Historical next action from the foundation checkpoint: port the actual
+description rendering primitive and reconcile its dependencies, prove the non-document slot via retained-surface integration
+tests; wire pending text, debounce/blur/Enter/Escape, peer revision conflict,
+navigation/close/save protection through WindowWorkspace's existing resource
+mutation owner; verify keyboard and visual behavior. Keep icon/Favorites,
+version UI and placement deferred. Do not commit/push Step 2 without user
+authorization.
+
 ### Step 1 follow-up — human edit consistency (19 December 2026)
 
 User reviewed the folder/note client surface and authorised the proposed
@@ -88,7 +304,7 @@ then begin the description slice of Step 2.
 Recommend retaining pages for generic clients; no separate naming change
 has been made. No new toast.
 
-### Step 2 — persistent Note metadata (description first)
+### Historical Step 2 plan — persistent Note metadata (description first)
 
 User initially asked for the Step 2 plan, then explicitly authorised porting
 the description component from Markdown main, following docs/agent-prompts.md
@@ -152,7 +368,7 @@ debounced autosave with blur flush and Escape cancels pending input. Reuse
 visuals and accepted interactions, not Markdown EditableText persistence
 or Vault controller. No normal-success toast proposed. Existing Structured
 controls and pending metadata mutation owner need review before porting.
-User approved this source-reviewed description UI; not yet implemented.
+User approved this source-reviewed description UI; implementation and checks are recorded in the publication checkpoint above.
 
 Further UX discussion: user suggests title changes should not create a visible
 version-history entry, analogous to a rename. This is a reasonable proposal
@@ -169,8 +385,8 @@ Do not implement filtering or restore behaviour before the version design.
 
 Version-history design remains deferred: confirm restore semantics when that
 slice is planned. Description is current resource metadata, distinct from the
-structured root. Begin with ownership, migration and shared command review
-only after publication. No automatic commit/push of Step 2.
+structured root. The completed description slice is covered by the publication
+checkpoint above; no further metadata capability is approved yet.
 
 ### Step 1 publication and prior scope
 

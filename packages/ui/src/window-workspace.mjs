@@ -53,6 +53,10 @@ export class WindowWorkspace {
     this.collectionViews = [];
     this.resourceStateVersion = 0;
     this.resourceWrites = new Map();
+    this.pageMetadata = [];
+    this.pageMetadataVersion = 0;
+    this.descriptionEdits = new Map();
+    this.descriptionRevision = 0;
     this.folderListVersion = 0;
     this.folderCreate = null;
     this.pendingFolderCreate = null;
@@ -129,9 +133,9 @@ export class WindowWorkspace {
   notify(status) {
     if (
       status === 'Saved' &&
-      [...this.editors.values()].some((e) =>
+      (this.hasPendingDescriptions() || [...this.editors.values()].some((e) =>
         [...e.contexts.values()].some((s) => s.dirty)
-      )
+      ))
     )
       status = 'Work remains pending';
     if (this.navigationError && status === 'Saved')
@@ -172,6 +176,176 @@ export class WindowWorkspace {
     this.resourceMetadata = metadata.value.resources;
     this.collectionViews = views.value.views;
     this.changed();
+  }
+  async refreshPageMetadata() {
+    const version = ++this.pageMetadataVersion;
+    const reply = await this.client.execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: this.spaceId });
+    if (!reply.ok || version !== this.pageMetadataVersion ||
+        stable(reply.value.metadata) === stable(this.pageMetadata)) return;
+    this.pageMetadata = reply.value.metadata;
+    this.descriptionChanged();
+  }
+  metadataFor(pageId) {
+    return this.pageMetadata.find(item => item.pageId === pageId);
+  }
+  descriptionChanged() {
+    ++this.descriptionRevision;
+    this.changed();
+  }
+  descriptionFor(pageId) {
+    const saved = this.metadataFor(pageId);
+    const edit = this.descriptionEdits.get(pageId);
+    return {
+      available: Boolean(saved),
+      visible: Boolean(saved?.description || edit),
+      value: edit?.value ?? saved?.description ?? '',
+      revision: edit?.revision ?? saved?.revision,
+      focusRequest: edit?.focusRequest,
+      owner: edit?.owner,
+      error: edit?.error,
+    };
+  }
+  descriptionTarget(pageId) {
+    return 'description:' + pageId;
+  }
+  descriptionDirty(edit) {
+    return (edit.value.trim() || null) !== edit.base;
+  }
+  hasPendingDescriptions() {
+    return [...this.descriptionEdits.values()].some(edit =>
+      this.descriptionDirty(edit) || edit.inflight || this.resourceWrites.has(this.descriptionTarget(edit.pageId)));
+  }
+  beginDescription(pageId, viewKey, displayed = this.descriptionFor(pageId)) {
+    if (this.frozen || !this.ready) return;
+    const saved = this.metadataFor(pageId);
+    if (!saved) return;
+    let edit = this.descriptionEdits.get(pageId);
+    if (!edit) {
+      // Start from what this pane actually rendered, not a newer peer
+      // projection that may have arrived before its focus event.
+      if (displayed.revision === undefined) return;
+      edit = { pageId, owner: viewKey, value: displayed.value, base: displayed.value.trim() || null, revision: displayed.revision };
+      this.descriptionEdits.set(pageId, edit);
+    }
+    // A note can be shown in several panes; capture the focus owner explicitly.
+    edit.owner = viewKey;
+    edit.focused = true;
+    edit.focusRequest = undefined;
+    this.descriptionChanged();
+    return edit;
+  }
+  openDescription(pageId) {
+    if (!this.canSelectView || pageId !== this.pageId || this.descriptionFor(pageId).visible) return false;
+    const viewKey = this.navigation.viewKey(this.navigation.activeTab, this.navigation.activePane);
+    const edit = this.beginDescription(pageId, viewKey);
+    if (!edit) return false;
+    edit.focused = false;
+    edit.focusRequest = viewKey;
+    this.focusTarget = null;
+    // Invalidate outstanding navigation focus, including same-pane work.
+    this.focusEpoch++;
+    this.descriptionChanged();
+    return true;
+  }
+  editDescription(pageId, viewKey, value) {
+    if (this.frozen) return;
+    const edit = this.descriptionEdits.get(pageId);
+    if (!edit || edit.owner !== viewKey || !edit.focused) return;
+    edit.value = value;
+    edit.cancelled = false;
+    if (!edit.blocked && !this.resourceWrites.has(this.descriptionTarget(pageId))) edit.error = undefined;
+    clearTimeout(edit.timer);
+    edit.timer = undefined;
+    if (this.descriptionDirty(edit) && !edit.blocked) {
+      // Use the existing editor's debounce interval; never wait for an unmount.
+      edit.timer = setTimeout(() => {
+        edit.timer = undefined;
+        void this.flushDescription(edit);
+      }, 180);
+    }
+    this.descriptionChanged();
+  }
+  endDescription(pageId, viewKey) {
+    const edit = this.descriptionEdits.get(pageId);
+    if (!edit || edit.owner !== viewKey) return;
+    edit.focused = false;
+    edit.focusRequest = undefined;
+    return this.flushDescription(edit);
+  }
+  cancelDescription(pageId, viewKey) {
+    const edit = this.descriptionEdits.get(pageId);
+    if (!edit || edit.owner !== viewKey) return;
+    clearTimeout(edit.timer);
+    edit.timer = undefined;
+    edit.focused = false;
+    edit.focusRequest = undefined;
+    if (edit.inflight || this.resourceWrites.has(this.descriptionTarget(pageId))) {
+      // Escape can discard subsequent input, never a write already admitted.
+      edit.cancelled = true;
+      edit.value = edit.base ?? '';
+      this.descriptionChanged();
+      void this.flushDescription(edit);
+    } else {
+      this.descriptionEdits.delete(pageId);
+      this.descriptionChanged();
+    }
+  }
+  flushDescription(edit) {
+    clearTimeout(edit.timer);
+    edit.timer = undefined;
+    if (edit.inflight) return edit.inflight;
+    if (this.descriptionEdits.get(edit.pageId) !== edit) return Promise.resolve(true);
+    const target = this.descriptionTarget(edit.pageId);
+    const prior = this.resourceWrites.get(target);
+    if (!prior && !this.descriptionDirty(edit)) {
+      if (!edit.focused && !edit.focusRequest) this.descriptionEdits.delete(edit.pageId);
+      this.descriptionChanged();
+      return Promise.resolve(true);
+    }
+    if (edit.blocked) return Promise.resolve(false);
+    if (!prior && edit.value.length > 4096) {
+      edit.error = 'Description must be 4096 characters or fewer.';
+      this.descriptionChanged();
+      this.notify(edit.error);
+      return Promise.resolve(false);
+    }
+    const input = prior?.input ?? {
+      apiVersion: 1, method: 'page.metadata.update', spaceId: this.spaceId, pageId: edit.pageId,
+      expectedRevision: edit.revision, patch: { description: edit.value.trim() || null },
+    };
+    // One admitted write at a time. New keystrokes stay in the same window
+    // draft until the exact receipt resolves. Only our receipt advances base.
+    let success = false;
+    edit.inflight = Promise.resolve().then(async () => {
+      try {
+        const saved = await this.submitResourceChange(target, input);
+        edit.base = saved.description;
+        edit.revision = saved.revision;
+        edit.error = undefined;
+        if (edit.cancelled) {
+          edit.value = saved.description ?? '';
+          edit.cancelled = false;
+        }
+        success = true;
+      } catch (error) {
+        if (error.code === 'CONFLICT') edit.blocked = true;
+        edit.error = error.message || 'Could not save the description. Try again.';
+        this.notify(edit.error);
+      }
+    }).then(() => {
+      edit.inflight = undefined;
+      if (this.descriptionEdits.get(edit.pageId) !== edit) return success;
+      if (success && this.descriptionDirty(edit)) return this.flushDescription(edit);
+      if ((success && !edit.focused && !edit.focusRequest) ||
+          (edit.cancelled && !this.resourceWrites.has(target))) this.descriptionEdits.delete(edit.pageId);
+      this.descriptionChanged();
+      return success;
+    });
+    return edit.inflight;
+  }
+  async flushDescriptions() {
+    const results = await Promise.all([...this.descriptionEdits.values()].map(edit => this.flushDescription(edit)));
+    return results.every(Boolean) && !this.hasPendingDescriptions();
   }
   setCollectionSort(parentFolderId, key) {
     if (this.frozen) throw Error('Wait until the window is ready.');
@@ -331,9 +505,12 @@ export class WindowWorkspace {
       if (!result.ok) {
         if (result.error.code === 'OUTCOME_UNKNOWN') pending.uncertain = true;
         if (!pending.uncertain) this.resourceWrites.delete(target);
-        if (result.error.code === 'CONFLICT') await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
+        if (result.error.code === 'CONFLICT') {
+          if (input.method === 'page.metadata.update') await this.refreshPageMetadata().catch(() => {});
+          else await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
+        }
         throw Object.assign(Error({
-          CONFLICT: input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
+          CONFLICT: input.method === 'page.metadata.update' ? 'Description changed elsewhere. Press Escape in the description to use the latest value, then edit again.' : input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
           FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_NOT_FOUND: 'This folder is no longer available.',
           FOLDER_INACTIVE: 'This folder is in Trash.',
@@ -348,6 +525,16 @@ export class WindowWorkspace {
       }
       this.resourceWrites.delete(target);
       const { operationId: _, ...saved } = result.value;
+      if (input.method === 'page.metadata.update') {
+        ++this.pageMetadataVersion;
+        const existing = this.metadataFor(saved.pageId);
+        if (!existing || existing.revision <= saved.revision) {
+          this.pageMetadata = [...this.pageMetadata.filter(item => item.pageId !== saved.pageId), saved];
+          this.descriptionChanged();
+        }
+        await Promise.all([this.refreshPageMetadata().catch(() => {}), this.refreshResourceState().catch(() => {})]);
+        return saved;
+      }
       ++this.folderListVersion;
       if (input.method === 'folder.update') {
         this.folders = this.folders.map(current => current.folderId === folderId ? saved : current);
@@ -407,7 +594,7 @@ export class WindowWorkspace {
         );
       await Promise.all([
         this.list(),
-        ...(this.spaceName !== undefined ? [this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})] : []),
+        ...(this.spaceName !== undefined ? [this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {}), this.refreshPageMetadata().catch(() => {})] : []),
       ]);
       if (value === null) {
         if (this.initialPageId) {
@@ -847,6 +1034,7 @@ export class WindowWorkspace {
         { pageId, title, kind, head, sequence },
       ];
       this.changed();
+      if (this.spaceName !== undefined) await this.refreshPageMetadata().catch(() => {});
       // Accepted creations remain in the index even if newer navigation supersedes
       // their reveal. Do not restore an obsolete destination or steal focus.
       if (epoch === this.focusEpoch)
@@ -918,7 +1106,7 @@ export class WindowWorkspace {
       await Promise.all([
         ...[...this.resourceWrites.entries()].filter(([key]) => key.startsWith('opened:')).map(([key, entry]) =>
           this.submitResourceChange(key, entry.input).catch(() => {})),
-        this.list(), this.refreshSpaces(), this.refreshFolders(), this.refreshResourceState(),
+        this.list(), this.refreshSpaces(), this.refreshFolders(), this.refreshResourceState(), this.refreshPageMetadata(),
       ]);
   }
   async save() {
@@ -927,10 +1115,12 @@ export class WindowWorkspace {
     this.notify('Saving…');
     try {
       await this.navigationTail;
+      const descriptionsSaved = await this.flushDescriptions();
       await Promise.all([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
       await this.checkpoint(this.navigation);
       this.navigationError = false;
       for (const e of this.editors.values()) await e.flush();
+      if (!descriptionsSaved) throw Error('DESCRIPTION_PENDING');
       this.notify('Saved');
     } catch {
       this.notify('Could not save. Work remains pending in this window.');
@@ -947,6 +1137,7 @@ export class WindowWorkspace {
       await this.loading?.catch(() => {});
       await this.creating;
       await this.folderCreate?.catch(() => {});
+      await this.flushDescriptions();
       await Promise.allSettled([...this.resourceWrites.values()].map(entry => entry.promise));
       await this.navigationTail;
       await Promise.allSettled([...this.resourceWrites.entries()].map(([key, entry]) =>
@@ -956,7 +1147,7 @@ export class WindowWorkspace {
       if (epoch !== this.closeEpoch) return { safe: false };
       await Promise.allSettled([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
       if (epoch !== this.closeEpoch) return { safe: false };
-      let safe = !this.pendingCreate && !this.pendingFolderCreate && this.resourceWrites.size === 0 && this.coverWrites.size === 0;
+      let safe = !this.pendingCreate && !this.pendingFolderCreate && this.resourceWrites.size === 0 && this.coverWrites.size === 0 && !this.hasPendingDescriptions();
       if (this.ready) {
         try {
           await this.checkpoint(this.navigation);
@@ -988,6 +1179,8 @@ export class WindowWorkspace {
   async discardAfterSpaceDeletion() {
     this.frozen = true;
     this.cancelLayoutWrite();
+    for (const edit of this.descriptionEdits.values()) clearTimeout(edit.timer);
+    this.descriptionEdits.clear();
     for (const editor of this.editors.values()) editor.freeze();
     await this.loading?.catch(() => {});
     await this.creating?.catch(() => {});

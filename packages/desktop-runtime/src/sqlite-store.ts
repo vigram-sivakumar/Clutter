@@ -31,6 +31,7 @@ import {
   parseFolderDeletion,
   parseSpaceCreatedAt,
   parseResourceMetadata,
+  parsePageMetadata,
   parseCollectionView,
 } from '../../core/src/contracts.ts';
 import type {
@@ -45,6 +46,7 @@ import type {
   Folder,
   FolderArea,
   ResourceMetadata,
+  PageMetadata,
   ResourceRef,
   CollectionView,
   CollectionSort,
@@ -144,7 +146,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -165,9 +167,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16) {
         atomic(this.db, () => {
-          if (version !== 14 && version !== 15) {
+          if (version !== 14 && version !== 15 && version !== 16) {
             if (version !== 13) {
               if (version !== 10 && version !== 11 && version !== 12) {
                 if (version === 4) {
@@ -196,6 +198,11 @@ export class SqliteProfile implements ProfileSpaceStore {
           // the old column and reply fields rather than supporting two APIs.
           if (this.db.prepare("PRAGMA table_info(folders)").all().some(row => row.name === 'archived_at'))
             this.migrateFolderTrash();
+          const pageColumns = this.db.prepare("PRAGMA table_info(page_metadata)").all();
+          if (!pageColumns.some(row => row.name === 'description'))
+            this.db.exec('ALTER TABLE page_metadata ADD COLUMN description TEXT');
+          if (!pageColumns.some(row => row.name === 'metadata_revision'))
+            this.db.exec('ALTER TABLE page_metadata ADD COLUMN metadata_revision INTEGER NOT NULL DEFAULT 1 CHECK(metadata_revision>=1)');
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -371,6 +378,36 @@ export class SqliteProfile implements ProfileSpaceStore {
 
   listResourceMetadata(spaceId: string): ResourceMetadata[] {
     return this.resourceMetadata(spaceId);
+  }
+
+  listPageMetadata(spaceId: string): PageMetadata[] {
+    return this.pageMetadata(spaceId);
+  }
+
+  private pageMetadata(spaceId: string, pageId?: string): PageMetadata[] {
+    if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    return this.db.prepare(`SELECT m.* FROM page_metadata m
+      JOIN heads h ON h.space_id=m.space_id AND h.page_id=m.page_id
+      JOIN revisions v ON v.space_id=h.space_id AND v.sequence=h.sequence AND v.page_id=h.page_id
+      JOIN roots r ON r.space_id=v.space_id AND r.page_id=v.page_id AND r.root_hash=v.root_hash
+      WHERE m.space_id=? AND r.kind='note' ${pageId ? 'AND m.page_id=?' : ''}
+      ORDER BY m.page_id`).all(spaceId, ...(pageId ? [pageId] : []))
+      .map(row => parsePageMetadata({ spaceId, pageId: row.page_id,
+        description: row.description, revision: row.metadata_revision }));
+  }
+
+  updatePageMetadata(spaceId: string, pageId: string, expectedRevision: number,
+    description: string | null, operation: SpaceOperation, updatedAt: string): PageMetadata {
+    return this.resourceOperation(spaceId, { method: 'page.metadata.update', pageId, expectedRevision, patch: { description } },
+      operation, parsePageMetadata, () => {
+        const previous = this.pageMetadata(spaceId, pageId)[0];
+        if (!previous) throw new Fault('PAGE_NOT_FOUND');
+        if (previous.revision !== expectedRevision) throw new Fault('CONFLICT');
+        const next = parsePageMetadata({ ...previous, description, revision: expectedRevision + 1 });
+        this.db.prepare('UPDATE page_metadata SET description=?,metadata_revision=?,updated_at=? WHERE space_id=? AND page_id=?')
+          .run(next.description, next.revision, updatedAt, spaceId, pageId);
+        return next;
+      });
   }
 
   private resourceMetadata(spaceId: string, resource?: ResourceRef): ResourceMetadata[] {
@@ -1409,7 +1446,7 @@ export class SqliteStore implements SpaceStore {
               .run(this.spaceId, root.pageId, sequence);
             const change = changes.find(change => change.root.pageId === root.pageId)!;
             if (change.expectedHead !== root.head) {
-              this.db.prepare(`INSERT INTO page_metadata VALUES (?,?,?,?)
+              this.db.prepare(`INSERT INTO page_metadata(space_id,page_id,created_at,updated_at) VALUES (?,?,?,?)
                 ON CONFLICT(space_id,page_id) DO UPDATE SET updated_at=excluded.updated_at`)
                 .run(this.spaceId, root.pageId, options.timestamp ?? null, options.timestamp ?? null);
             }

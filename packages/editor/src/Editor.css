@@ -24,7 +24,7 @@
   min-height: 1.25em;
   font-weight: 600;
 }
-.ProseMirror [data-placeholder]::before {
+.ProseMirror h1[data-title][data-placeholder]::before {
   content: attr(data-placeholder);
   position: absolute;
   color: var(--foreground-tertiary);

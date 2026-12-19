@@ -128,7 +128,7 @@ test('catalogue generates strict schemas and inferred commands from the same fie
   assert.equal(commandSchema.oneOf.length, Object.keys(catalogue).length);
   assert.deepEqual(
     Object.keys(catalogue).filter((k) => k.startsWith('page.')),
-    ['page.list', 'page.create', 'page.read', 'page.update']
+    ['page.metadata.list', 'page.metadata.update', 'page.list', 'page.create', 'page.read', 'page.update']
   );
   const c = create('s');
   assert.equal(parseCommand(c).method, 'page.create');
@@ -1835,6 +1835,49 @@ test('schema 12 resource metadata migration preserves folder dates and leaves hi
   assert.deepEqual(profile.listCollectionViews(space.spaceId, 'notes'), []);
 });
 
+test('schema 16 note metadata upgrade preserves dates, guarded receipts and independent content history', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-description-upgrade-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Metadata'), spaceId = space.spaceId;
+  const principal = { spaceId, scopes: ['read', 'write'], peerId: 'metadata' };
+  let now = '2026-12-19T01:00:00.000Z';
+  let service = new SpaceService(profile.space(spaceId), qualifiedEngine, { now: () => now, newGrant: () => 'description-upgrade' });
+  const original = ok(await service.execute(create(spaceId), principal));
+  ok(await service.execute(create(spaceId, { pageId: 'task', operationId: 'task', kind: 'task' }), principal));
+  const before = profile.listResourceMetadata(spaceId);
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec('ALTER TABLE page_metadata DROP COLUMN description; ALTER TABLE page_metadata DROP COLUMN metadata_revision; PRAGMA user_version=16;');
+  db.close();
+  profile = SqliteProfile.reopen(directory);
+  service = new SpaceService(profile.space(spaceId), qualifiedEngine, { now: () => now, newGrant: () => 'description-upgrade' });
+  let core = new ProfileSpaces(profile, () => now);
+  assert.deepEqual(profile.listResourceMetadata(spaceId), before);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, description: null }]);
+  const read = () => service.execute({ apiVersion: 1, method: 'page.read', pageId: 'p', spaceId }, principal);
+  const snapshot = ok(await read());
+  now = '2026-12-19T02:00:00.000Z';
+  const request = { apiVersion: 1, method: 'page.metadata.update', spaceId, pageId: 'p',
+    expectedRevision: 1, operationId: 'description', patch: { description: 'Description' } };
+  code(await core.execute({ ...request, pageId: 'task' }, principal), 'PAGE_NOT_FOUND');
+  const saved = ok(await core.execute(request, principal));
+  assert.deepEqual(ok(await read()), snapshot);
+  assert.equal(saved.revision, 2);
+  code(await core.execute(request, { ...principal, peerId: 'other' }), 'OPERATION_NOT_OWNED');
+  code(await core.execute({ ...request, patch: { description: 'Changed request' } }, principal), 'OPERATION_ID_REUSED');
+  now = '2026-12-19T03:00:00.000Z';
+  const edited = ok(await service.execute(update(spaceId, original.head, { patch: { content: body('new body') } }), principal));
+  assert.notEqual(edited.head, original.head);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, description: 'Description' }]);
+  assert.equal(profile.listResourceMetadata(spaceId).find(item => item.resourceId === 'p').lastEditedAt, now);
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, () => now);
+  assert.deepEqual(ok(await core.execute(request, principal)), saved);
+  assert.equal(profile.listPageMetadata(spaceId)[0].description, 'Description');
+});
+
 test('shared resource sorts handle all date directions, nulls, typed IDs and retained manual positions', async () => {
   const { sortResources, pickCollectionSort } = await import('../../core/src/index.ts');
   const items = [
@@ -2155,7 +2198,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,16);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,17);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2219,7 +2262,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,24);
+  assert.equal(listed.length,26);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2270,12 +2313,12 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 24);
-    for (const method of ['page.create', 'page.list', 'page.read', 'page.update']) {
+    assert.equal(tools.length, 26);
+    for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));
       assert.deepEqual(tool.inputSchema.required, schema.required.filter(key => key !== 'method' && key !== 'apiVersion'));
-      assert.equal(tool.annotations.readOnlyHint, method === 'page.list' || method === 'page.read');
+      assert.equal(tool.annotations.readOnlyHint, method === 'page.list' || method === 'page.read' || method === 'page.metadata.list');
       assert.equal(tool.annotations.destructiveHint, method === 'page.update');
     }
     const response = rows.find(row => row.id === 3).result, parsed = JSON.parse(response.content[0].text);
@@ -2377,6 +2420,42 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   assert.equal(opened.lastOpenedAt, now);
   assert.equal(opened.lastEditedAt, datesFor(editedDates).lastEditedAt);
   assert.deepEqual(ok(await mcp('clutter_resource_metadata_list', { spaceId: space.spaceId })), await human(['resources', 'list', ...args]));
+  // Description is current metadata, not a document version.
+  const metaRead = { spaceId: space.spaceId };
+  const initialMetadata = await human(['pages', 'metadata', ...args]);
+  const firstMetadata = initialMetadata.metadata.find(x => x.pageId === created.pageId);
+  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, description: null });
+  assert.deepEqual(ok(await mcp('clutter_page_metadata_list', metaRead)), initialMetadata);
+  now = '2026-12-19T03:30:00.000Z';
+  const descriptionArgs = ['pages', 'description', created.pageId, '  Optional description  ', '--revision', '1', ...args];
+  const lostDescription = new CoreClient(async command => {
+    const reply = await route.execute(command, principal);
+    if (command.method === 'page.metadata.update') { assert.equal(reply.ok, true); throw Error('lost metadata response'); }
+    return reply;
+  });
+  const uncertainMetadata = await human(descriptionArgs, { success: false, peer: lostDescription });
+  assert.equal(uncertainMetadata.error.code, 'OUTCOME_UNKNOWN');
+  const metadataRetry = [...descriptionArgs, '--operation-id', uncertainMetadata.error.operationId];
+  const described = await human(metadataRetry);
+  assert.equal(described.description, 'Optional description');
+  assert.equal(described.revision, 2);
+  assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), current);
+  const afterDescription = datesFor(await human(['resources', 'list', ...args]));
+  assert.equal(afterDescription.createdAt, datesFor(originalDates).createdAt);
+  assert.equal(afterDescription.lastEditedAt, now);
+  assert.equal(afterDescription.lastOpenedAt, opened.lastOpenedAt);
+  const metadataRequest = { ...metaRead, pageId: created.pageId, expectedRevision: 2,
+    operationId: 'clear-description', patch: { description: null } };
+  const savedMetadata = ok(await mcp('clutter_page_metadata_update', metadataRequest));
+  assert.equal(savedMetadata.description, null);
+  assert.equal(savedMetadata.revision, 3);
+  assert.deepEqual(await human(metadataRetry), described);
+  assert.equal((await human(descriptionArgs, { success: false })).error.code, 'CONFLICT');
+  assert.equal((await mcp('clutter_page_metadata_update', { ...metadataRequest, expectedRevision: 3, operationId: 'denied-metadata' }, readOnly)).error.code, 'FORBIDDEN');
+  assert.equal((await mcp('clutter_page_metadata_update', { ...metadataRequest, spaceId: other.spaceId, operationId: 'wrong-space' })).error.code, 'PAGE_NOT_FOUND');
+  assert.equal((await mcp('clutter_page_metadata_update', { ...metadataRequest, patch: { description: 'x'.repeat(4097) } })).error.code, 'INVALID_REQUEST');
+  const wrongMeta = new CoreClient(async () => ({ ok: true, value: { ...savedMetadata, pageId: 'different' } }));
+  assert.equal((await wrongMeta.execute({ apiVersion: 1, method: 'page.metadata.update', ...metadataRequest })).error.code, 'OUTCOME_UNKNOWN');
   // Human title convenience uses the exact saved base, not a new scalar write.
   const titleBase = await human(['pages', 'read', named.pageId, ...args]);
   const renameArgs = ['pages', 'edit', named.pageId, '--head', titleBase.head, '--title', 'Updated title', ...args];
@@ -2430,8 +2509,10 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   assert.deepEqual(await human(createArgs), created);
   assert.deepEqual(await human(editArgs), edited);
   assert.deepEqual(await human(retryTitle), renamed);
+  assert.deepEqual(await human(metadataRetry), described);
+  assert.deepEqual((await human(['pages', 'metadata', ...args])).metadata.find(item => item.pageId === created.pageId), { ...firstMetadata, revision: 3, description: null });
   assert.equal((await human(['pages', 'read', named.pageId, ...args])).head, richTitle.head);
   assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), current);
-  assert.equal(datesFor(await human(['resources', 'list', ...args])).lastOpenedAt, now);
+  assert.equal(datesFor(await human(['resources', 'list', ...args])).lastOpenedAt, opened.lastOpenedAt);
   assert.equal((await human(['pages', 'list', ...args])).pages.length, 4);
 });

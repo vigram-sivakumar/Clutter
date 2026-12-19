@@ -37,6 +37,8 @@ export class ProfileSpaces {
         throw new Fault('FORBIDDEN');
       if (command.method === 'space.list')
         return { ok: true, value: { spaces: this.store.listSpaces() } };
+      if (command.method === 'page.metadata.list')
+        return { ok: true, value: { metadata: this.store.listPageMetadata(command.spaceId) } };
       if (command.method === 'resource.metadata.list')
         return { ok: true, value: { resources: this.store.listResourceMetadata(command.spaceId) } };
       if (command.method === 'collection.view.list')
@@ -56,6 +58,12 @@ export class ProfileSpaces {
         return { ok: true, value: { spaceId, folderId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
       }
       const operation = { id: command.operationId, actorId: principal.peerId ?? '' };
+      if (command.method === 'page.metadata.update') {
+        const saved = this.store.updatePageMetadata(command.spaceId, command.pageId,
+          command.expectedRevision, command.patch.description?.trim() || null,
+          operation, parseSpaceCreatedAt(this.now())!);
+        return { ok: true, value: { ...saved, operationId: operation.id } };
+      }
       if (command.method === 'resource.opened') {
         const metadata = this.store.recordResourceOpened(command.spaceId,
           { resourceType: command.resourceType, resourceId: command.resourceId }, operation, parseSpaceCreatedAt(this.now())!);

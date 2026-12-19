@@ -12,3 +12,5 @@ export { formatColors } from './formatting-spec.mjs';
 export { BodyBlockSelection, selectBodyBlocks } from './body-selection.mjs';
 
 export { OrderedHistory } from './ordered-history.mjs';
+
+export { mountPageHeaderSlot } from './page-header-slot.mjs';
