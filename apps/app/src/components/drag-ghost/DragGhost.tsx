@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { PointerDragSession } from '@shared/interaction';
 import { createDragVisuals } from './dragVisuals';
 
-export { DRAG_GHOST_FOLLOW_ATTRIBUTE, DRAG_GHOST_SIZE_ATTRIBUTE, DRAG_GHOST_WIDTH_PX } from './dragVisuals';
+export { DRAG_GHOST_SIZE_ATTRIBUTE, DRAG_GHOST_WIDTH_PX } from './dragVisuals';
 
 interface DragGhostProps {
   readonly session: PointerDragSession;

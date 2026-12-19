@@ -13,11 +13,11 @@ const ROW = { left: 12, top: 120, width: 236, height: 28 } as { left: number; to
 const rectOf = (r: { left: number; top: number; right?: number; bottom?: number; width?: number; height?: number }) =>
   ({ left: r.left, top: r.top, right: r.right ?? r.left + (r.width ?? 0), bottom: r.bottom ?? r.top + (r.height ?? 0), width: r.width ?? (r.right ?? 0) - r.left, height: r.height ?? (r.bottom ?? 0) - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect;
 
-function Harness({ allow, compact, pin, onRelease, onCancel }: { allow?: boolean; compact?: boolean; pin?: boolean; onRelease?: () => void; onCancel?: () => void }) {
+function Harness({ allow, compact, onRelease, onCancel }: { allow?: boolean; compact?: boolean; onRelease?: () => void; onCancel?: () => void }) {
   const { drag, press } = usePointerDrag<string>({ allowDragOutsideContainer: allow, onRelease, onCancel });
   return (
     <div data-testid="container" style={{ overflowY: 'auto' }}>
-      <div data-testid="row" data-drag-ghost-size={compact ? 'compact' : undefined} data-drag-ghost-follow={pin ? 'outside-container' : undefined} onPointerDown={(event) => press(event, 'item')}>
+      <div data-testid="row" data-drag-ghost-size={compact ? 'compact' : undefined} onPointerDown={(event) => press(event, 'item')}>
         row
       </div>
       {drag && <DragGhost session={drag.session} />}
@@ -94,20 +94,20 @@ describe('allowDragOutsideContainer', () => {
     }
   });
 
-  it('pinned inside the container (a sidebar row): vertical only while the pointer is over the container, free once it leaves', () => {
-    const { getByTestId } = render(<Harness allow pin />);
+  it('a sidebar preview follows both axes inside, outside and back inside its container', () => {
+    const { getByTestId } = render(<Harness allow />);
     start(getByTestId);
     move(200, 300);
-    expect(snapshot()!.style.transform).toBe('translate3d(0, 286px, 0)');
-    expect(snapshot()!.style.left).toBe('12px');
+    expect(snapshot()!.style.transform).toBe('translate3d(172px, 286px, 0)');
+    expect(snapshot()!.style.left).toBe('0px');
     move(255, 340);
-    expect(snapshot()!.style.transform).toBe('translate3d(0, 326px, 0)');
+    expect(snapshot()!.style.transform).toBe('translate3d(227px, 326px, 0)');
     move(400, 340);
     expect(snapshot()!.style.left).toBe('0px');
     expect(snapshot()!.style.transform).toBe('translate3d(372px, 326px, 0)');
     move(100, 340);
-    expect(snapshot()!.style.left).toBe('12px');
-    expect(snapshot()!.style.transform).toBe('translate3d(0, 326px, 0)');
+    expect(snapshot()!.style.left).toBe('0px');
+    expect(snapshot()!.style.transform).toBe('translate3d(72px, 326px, 0)');
   });
 
   it('off (the default): the snapshot stays in its column however far the pointer goes', () => {

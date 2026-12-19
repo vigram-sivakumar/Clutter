@@ -148,20 +148,24 @@ describe('a single item', () => {
     expect(a.getAttribute('inert')).toBe('previous');
   });
 
-  it('a column-pinned row (the sidebar) keeps its own column while the pointer is over its container', () => {
+  it('a sidebar row follows both axes inside and outside its container', () => {
     const a = item('a', { left: 12, top: 100, width: 236, height: 28 });
     const container = document.createElement('div');
     container.style.overflowY = 'auto';
     container.getBoundingClientRect = () => ({ left: 0, right: 260, top: 0, bottom: 800, width: 260, height: 800, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     container.append(a);
     document.body.append(container);
-    a.setAttribute('data-drag-ghost-follow', 'outside-container');
     const { session, move } = makeSession(a, { x: 100, y: 300 });
     visuals.start(session);
 
-    expect(snapshot()!.style.left).toBe('12px');
-    move(400, 300); // out over the page: free follow with grab offset
     expect(snapshot()!.style.left).toBe('0px');
+    expect(boxOf(snapshot()!)).toEqual({ x: 12, y: 100, width: 236, height: 28 });
+    move(200, 340);
+    expect(boxOf(snapshot()!)).toEqual({ x: 112, y: 140, width: 236, height: 28 });
+    move(400, 300); // out over the page: free follow with grab offset
+    expect(boxOf(snapshot()!)).toEqual({ x: 312, y: 100, width: 236, height: 28 });
+    move(100, 340);
+    expect(boxOf(snapshot()!)).toEqual({ x: 12, y: 140, width: 236, height: 28 });
   });
 });
 
@@ -470,7 +474,7 @@ describe('the stylesheet', () => {
     expect(css).not.toMatch(/\banimation\s*:/);
     expect(css).not.toMatch(/\btransition\s*:/);
     const snapshot = css.match(/\.drag-snapshot\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(snapshot).toMatch(/opacity:\s*70%;/);
+    expect(snapshot).toMatch(/opacity:\s*var\(--opacity-medium\);/);
     const withoutStaticOpacity = css
       .replace(/\[data-drag-source='true'\]\s*\{[^}]*\}/, '')
       .replace(/\.drag-snapshot\s*\{[^}]*\}/, '');
@@ -507,7 +511,7 @@ describe('the stylesheet', () => {
 
   it('dims the original with the shared theme token while preserving layout and pointer transparency', () => {
     const rule = css.match(/\[data-drag-source='true'\]\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/opacity:\s*var\(--opacity-low\)\s*;/);
+    expect(rule).toMatch(/opacity:\s*var\(--opacity-medium\)\s*;/);
     expect(rule).toMatch(/pointer-events:\s*none\s*;/);
     expect(rule).not.toMatch(/visibility\s*:|display\s*:|transform\s*:/);
   });

@@ -749,7 +749,6 @@ function FolderTreeLevel({
       ? {
           isSource: activeDrag?.payload.kind === kind && activeDrag.payload.id === id,
           attributes: {
-            'data-drag-ghost-follow': 'outside-container',
             'data-drag-kind': kind,
             'data-drag-id': id,
             'data-drag-parent': rowParentId ?? '',

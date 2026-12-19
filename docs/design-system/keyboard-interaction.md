@@ -595,16 +595,28 @@ The owner confirms the actual page editor is one application-level focus stop: f
 
 ## Shared drag pointer capture — 2026-12-19
 
-The shared `usePointerDrag` hook captures the pointer on its source only after
-crossing the existing 4px threshold. Release, Escape, pointer cancellation,
-unexpected capture loss, blur and unmount relinquish capture. This returns native
-hover to the destination without a second hover state or changes to Entry's
-keyboard focus styles. Folder, collection, task and property-list drags reuse this
-owner; their destination policies and content mutations remain unchanged.
+The shared `usePointerDrag` hook captures on the stable document root after the
+existing 4px threshold. Capturing on the visual source row retained its hover
+background and could reveal its caret/actions when the drag ended. Keeping
+capture off that row restores normal hover presentation without CSS masks,
+hover state, synthetic events or delayed cleanup. Release, Escape, pointer
+cancellation, unexpected capture loss, blur and unmount relinquish capture.
+Folder, collection, task and property-list consumers share this lifecycle.
 
-This is the same hook correction verified in Structured with trusted mouse events
-in macOS WKWebView and Chrome, including same-row leading/trailing hover and
-immediate caret/actions activation. That evidence is for Structured. Main's port
-was self-reviewed against the hook and its consumers; main regression and native
-checks were not run at the owner's explicit request. Existing lifecycle tests and
-the jsdom pointer-capture boundary fixture were updated, with execution deferred.
+Sidebar folder/note previews now follow both axes inside and outside the sidebar,
+retaining their original grab offset. The obsolete `outside-container` hybrid
+mode and its attribute/export/branch are removed. Generic callers that request
+column alignment keep that existing behavior. The floating snapshot and dimmed
+original both use `--opacity-medium` (50%), applied once to each complete element.
+Native Entry/leading hover and keyboard focus styles remain authoritative.
+
+This ports the final shared mechanisms verified in Structured using trusted
+macOS WKWebView and Chrome input, including invalid-release frame sampling,
+valid-drop hover, menu/caret activation, free movement and cancellation. That
+runtime evidence is for Structured. Main's hook/visuals, CSS imports, aliases and
+shared consumers were self-reviewed for this port. Main regression and native
+checks were not run, and no verification workflow was dispatched, at the owner's
+explicit request. Existing lifecycle, geometry and opacity test expectations
+were updated for document ownership, free sidebar movement and the 50% token;
+execution remains deferred. Domain move/ordering handlers and multi-selection
+remain in their existing main owners.

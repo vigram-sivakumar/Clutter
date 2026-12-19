@@ -11,7 +11,7 @@
 /* Keep the originals faintly visible in their existing layout boxes. The shared visual lifecycle
    also makes them inert until the drag ends, so neither pointer nor keyboard can activate them. */
 [data-drag-source='true'] {
-  opacity: var(--opacity-low);
+  opacity: var(--opacity-medium);
   pointer-events: none;
 }
 
@@ -77,7 +77,7 @@
   /* Visible, not hidden: the count badge sits on the layer's corner, half outside it. The pieces are clipped by
      themselves (`.drag-ghost` clips its own clone) and lie inside the layer's box by construction. */
   overflow: visible;
-  opacity: 70%;
+  opacity: var(--opacity-medium);
   pointer-events: none;
   user-select: none;
   will-change: transform;

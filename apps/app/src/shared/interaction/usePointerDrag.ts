@@ -65,8 +65,8 @@ export interface UsePointerDragOptions<T> {
  *   click never becomes one.
  * - A press on a nested control (button, input, link…) is that control's, same rule as
  *   `buildActivationProps`.
- * - An active drag captures its pointer on the source; document-level listeners track it outside the
- *   row. Releasing capture hands hover back to the actual destination, including in WebKit.
+ * - An active drag captures its pointer on the document root; document-level listeners track it
+ *   outside the row. Releasing capture hands hover back to the actual destination, including in WebKit.
  *   Tracking/capture are torn down on release, cancel, window blur or unmount.
  * - Escape ends the visible drag immediately; the press itself is finished on release.
  * - After any real drag, the click the browser fires on release is swallowed so the row is not
@@ -88,6 +88,8 @@ export function usePointerDrag<T>(options: UsePointerDragOptions<T> = {}) {
       }
 
       const source = event.currentTarget;
+      // Keep capture off the visual row: browsers apply captured-pointer hover to its owner.
+      const captureTarget = source.ownerDocument.documentElement;
       const nested = (event.target as HTMLElement).closest(NESTED_INTERACTIVE_SELECTOR);
       if (nested && nested !== source && !(allowFrom && nested.matches(allowFrom))) {
         return;
@@ -143,15 +145,15 @@ export function usePointerDrag<T>(options: UsePointerDragOptions<T> = {}) {
         document.removeEventListener('pointercancel', onPointerCancel);
         document.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener('blur', onBlur);
-        source.removeEventListener('lostpointercapture', onLostCapture);
+        captureTarget.removeEventListener('lostpointercapture', onLostCapture);
         releaseCapture();
         listeners.clear();
         teardownRef.current = null;
       };
 
       function releaseCapture() {
-        if (source.hasPointerCapture(pointerId)) {
-          source.releasePointerCapture(pointerId);
+        if (captureTarget.hasPointerCapture(pointerId)) {
+          captureTarget.releasePointerCapture(pointerId);
         }
       }
 
@@ -174,9 +176,9 @@ export function usePointerDrag<T>(options: UsePointerDragOptions<T> = {}) {
           }
           phase = 'dragging';
           didDrag = true;
-          // Use the browser's drag pointer lifecycle. Without capture, WebKit can keep the
-          // destination's :hover off after release until the pointer leaves and re-enters it.
-          source.setPointerCapture(pointerId);
+          // Native capture/release restores destination hover in WebKit. A stable neutral
+          // owner also prevents the source row retaining captured-pointer hover.
+          captureTarget.setPointerCapture(pointerId);
           // Locks selection for the whole drag, and drops one the press may already have begun so nothing stays
           // highlighted behind the ghost.
           restoreBody = acquireDragSelectionLock(selectionBeforePress);
@@ -244,7 +246,7 @@ export function usePointerDrag<T>(options: UsePointerDragOptions<T> = {}) {
       document.addEventListener('pointercancel', onPointerCancel);
       document.addEventListener('keydown', onKeyDown, true);
       window.addEventListener('blur', onBlur);
-      source.addEventListener('lostpointercapture', onLostCapture);
+      captureTarget.addEventListener('lostpointercapture', onLostCapture);
 
       teardownRef.current = () => {
         const wasDragging = phase === 'dragging';

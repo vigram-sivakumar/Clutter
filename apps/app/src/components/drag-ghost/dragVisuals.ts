@@ -16,18 +16,11 @@
  * (overlay removed, the original's presentation and interaction restored, the pointer subscription dropped, every reference released).
  * There are no timers or animation frames to wait for.
  */
-import { findScrollContainer, type PointerDragSession } from '@shared/interaction';
+import type { PointerDragSession } from '@shared/interaction';
 import './DragGhost.css';
 
 /** Set to `compact` on a source whose ghost is `DRAG_GHOST_WIDTH_PX` wide instead of the source's own width (a Collection View table or list row, which can span the whole page). */
 export const DRAG_GHOST_SIZE_ATTRIBUTE = 'data-drag-ghost-size';
-
-/**
- * Set to `outside-container` on a source whose ghost stays pinned to its column (vertical movement only, the grip
- * kept) while the pointer is over the container it sits in, and follows the pointer freely only once the pointer
- * has left that container horizontally (a sidebar row dragged out to the page).
- */
-export const DRAG_GHOST_FOLLOW_ATTRIBUTE = 'data-drag-ghost-follow';
 
 /** The compact ghost width, for a source that opts in with `data-drag-ghost-size="compact"`. */
 export const DRAG_GHOST_WIDTH_PX = 256;
@@ -206,8 +199,6 @@ export function createDragVisuals(): DragVisuals {
     const lead = session.source;
     const sources = [lead, ...others.filter((element) => element !== lead && element.isConnected)];
     const multi = sources.length > 1;
-    const pinsInside = lead.getAttribute(DRAG_GHOST_FOLLOW_ATTRIBUTE) === 'outside-container';
-    const container = pinsInside ? findScrollContainer(lead) : null;
 
     // One overlay, owned here. Inert and aria-hidden: nothing in it takes focus or is announced.
     const overlay = document.createElement('div');
@@ -267,19 +258,14 @@ export function createDragVisuals(): DragVisuals {
     let unsubscribe: (() => void) | null = null;
     let finished = false;
 
-    /** Places the snapshot under the pointer; a pinned sidebar row keeps its column while the pointer is inside it. */
+    /** Free-follow sessions keep the original grab point in both axes, including inside their scroll container. */
     function place() {
       const { pointer, grabOffsetY } = session;
       const rect = lead.isConnected ? lead.getBoundingClientRect() : null;
-      const bounds = container?.isConnected ? container.getBoundingClientRect() : null;
-      const inside = bounds !== null && pointer.x >= bounds.left && pointer.x <= bounds.right;
       ghost.style.width = `${snapshotSize.width}px`;
       ghost.style.height = `${snapshotSize.height}px`;
 
-      if (
-        !multi &&
-        (pinsInside ? inside : !session.allowDragOutsideContainer)
-      ) {
+      if (!multi && !session.allowDragOutsideContainer) {
         ghost.style.left = `${rect?.left ?? initial.left}px`;
         ghost.style.transform = `translate3d(0, ${pointer.y - grabOffsetY}px, 0)`;
       } else {
