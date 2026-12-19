@@ -459,3 +459,8 @@ operations exist. Independent child Trash survives parent restoration. Preserve
 hierarchy, names and favorites until permanent deletion. CLI/MCP expose status,
 dates, restore and guarded deletion via the same Core. No owned-note/task deletion
 claim until note placement exists.
+
+Folder feedback truncates only the folder name using the existing shared
+Toast name style (16em, one line, ellipsis), surrounded by typographic quotes.
+Keep “Moved”, “to Trash” and Undo readable. The same name treatment applies
+to ordinary folder Move feedback; full names remain in the DOM.

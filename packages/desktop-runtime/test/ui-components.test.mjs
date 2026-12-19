@@ -474,9 +474,11 @@ test('shared pointer drag captures on the document only during a drag and releas
 });
 
 test('shared rendered sidebar Trash menu binds the actual folder in tree and Favorites, with no Archive presentation', async () => {
+  const longName = 'waef wewiefowief woeifnw oeifnwo eifnwo efinwo efinowiefnowi efnowienf oweifnw oefinwoeifnwoeifnwe';
   const output=await build({
     stdin:{resolveDir:resolve('packages/ui/src'),loader:'jsx',contents:`
       import React from 'react';
+      import './App.css';
       import {createRoot} from 'react-dom/client';
       import {WorkspaceSidebar} from './features/sidebar/WorkspaceSidebar.jsx';
       import {ToastProvider} from './components/toast/ToastProvider.tsx';
@@ -485,9 +487,9 @@ test('shared rendered sidebar Trash menu binds the actual folder in tree and Fav
       const folders=[{folderId:'f',spaceId:'s',parentFolderId:null,name:'Fruit',revision:7,favorite:true}];
       createRoot(document.querySelector('#root')).render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
         spaces={[{spaceId:'s',displayName:'Space'}]} folders={folders}
-        onTrashFolder={async (...input)=>{window.calls.push(input);return {folderId:input[0],name:'Fruit',spaceId:'s',revision:8}}}
+        onTrashFolder={async (...input)=>{window.calls.push(input);return {folderId:input[0],name:${JSON.stringify(longName)},spaceId:'s',revision:8}}}
         onPrepareTrashUndo={saved=>async()=>window.undos.push(saved)} /><AppIcon icon="delete" /></ToastProvider>);
-    `},bundle:true,write:false,format:'iife',platform:'browser',
+    `},bundle:true,write:false,outdir:'/clutter-ui-test',format:'iife',platform:'browser',
   });
   const errors=[],console=new VirtualConsole();console.on('jsdomError',error=>errors.push(error.message));
   const dom=new JSDOM('<div id="root"></div>',{runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console});
@@ -495,7 +497,8 @@ test('shared rendered sidebar Trash menu binds the actual folder in tree and Fav
   const doc=dom.window.document;
   const wait=async check=>{for(let i=0;i<100;i++){if(check())return;await new Promise(r=>setTimeout(r,10))}assert.ok(check(),JSON.stringify({body:doc.body.textContent,errors}))};
   try{
-    dom.window.eval(output.outputFiles[0].text);
+    const style=doc.createElement('style');style.textContent=output.outputFiles.find(file=>file.path.endsWith('.css')).text;doc.head.append(style);
+    dom.window.eval(output.outputFiles.find(file=>file.path.endsWith('.js')).text);
     const rows=()=>[...doc.querySelectorAll('.folder__title')].filter(node=>node.textContent==='Fruit').map(node=>node.closest('.entry'));
     await wait(()=>rows().length===2);
     assert.equal(doc.querySelector('button[aria-label="Archive"]'),null);
@@ -509,7 +512,16 @@ test('shared rendered sidebar Trash menu binds the actual folder in tree and Fav
       assert.notEqual(action().getAttribute('aria-disabled'),'true');
       action().click();
       await wait(()=>!action());
-      await wait(()=>doc.querySelector('.toast')?.textContent.includes('Moved Fruit to Trash'));
+      await wait(()=>doc.querySelector('.toast__title')?.textContent === `Moved “${longName}” to Trash`);
+      const name=doc.querySelector('.toast__title .toast__name');
+      assert.ok(name, 'long folder names use the existing shared truncation span');
+      assert.equal(name.textContent,longName);
+      const nameStyle=dom.window.getComputedStyle(name);
+      assert.equal(nameStyle.maxWidth,'16em');
+      assert.equal(nameStyle.whiteSpace,'nowrap');
+      assert.equal(nameStyle.textOverflow,'ellipsis');
+      assert.equal(nameStyle.overflow,'hidden');
+      assert.equal(doc.querySelector('.toast__title strong'),null);
       assert.ok(doc.querySelector('.toast [data-icon="trash"]'), 'approved toast leading Trash icon');
       const undo=[...doc.querySelectorAll('.toast button')].find(node=>node.textContent==='Undo');
       assert.ok(undo);undo.click();
@@ -517,7 +529,7 @@ test('shared rendered sidebar Trash menu binds the actual folder in tree and Fav
     }
     assert.deepEqual(JSON.parse(JSON.stringify(dom.window.calls)),[['f',7],['f',7]]);
     assert.deepEqual(JSON.parse(JSON.stringify(dom.window.undos)),[
-      {folderId:'f',name:'Fruit',spaceId:'s',revision:8},{folderId:'f',name:'Fruit',spaceId:'s',revision:8}
+      {folderId:'f',name:longName,spaceId:'s',revision:8},{folderId:'f',name:longName,spaceId:'s',revision:8}
     ]);
     assert.deepEqual(errors,[]);
   }finally{dom.window.close()}

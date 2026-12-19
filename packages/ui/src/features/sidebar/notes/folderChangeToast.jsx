@@ -35,12 +35,12 @@ function showUndoToast(toast, { icon, title, pendingTitle, successTitle, undoCha
 
 export function showFolderMoveToast(toast, source, moved, prepareUndo) {
   const undoChange = prepareUndo(moved, { spaceId: source.spaceId, parentFolderId: source.folder.parentFolderId });
-  showUndoToast(toast, { icon: 'arrowDownRight', title: `Moved ${source.folder.name}`,
+  showUndoToast(toast, { icon: 'arrowDownRight', title: <>Moved “<span className="toast__name">{source.folder.name}</span>”</>,
     pendingTitle: 'Undoing move…', successTitle: 'Move undone', undoChange });
 }
 
 export function showFolderTrashToast(toast, trashed, prepareUndo) {
   const undoChange = prepareUndo(trashed);
-  showUndoToast(toast, { icon: 'trash', title: `Moved ${trashed.name} to Trash`,
+  showUndoToast(toast, { icon: 'trash', title: <>Moved “<span className="toast__name">{trashed.name}</span>” to Trash</>,
     pendingTitle: 'Restoring…', successTitle: 'Restored from Trash', undoChange });
 }

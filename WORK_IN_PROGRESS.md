@@ -6,6 +6,34 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+Current follow-up: fix long folder names in Move/Trash success toasts and push
+on work/structured-ui-shell. Published lifecycle checkpoint is
+beefa83beb5ed9e34d3cc324865c8ce13393bdc3; remote head confirmed matching.
+Source: folderChangeToast passed plain strings even though Toast.tsx prescribes
+curly quotes and the existing toast__name span. Toast.css caps the surface at
+480px and the name at 16em with native nowrap/ellipsis. Use that existing
+presentation contract for both folder success messages; no shared CSS override,
+new width, JavaScript shortening or domain operation change.
+
+Regression: the emitted sidebar test with a long folder name and App.css
+failed on the old plain title before the fix. Extend that existing test to
+assert full DOM name retained, quotes and to Trash suffix retained, shared
+16em/nowrap/hidden/ellipsis styles delivered, both menu targets and Undo.
+Scope is presentation only: Core/CLI/MCP/persistence and undo revision guards
+are unchanged. Native pixel/geometry review is not established by DOM tests.
+Phase: implemented and source-reviewed; user authorised push. On pinned
+Node24.22.1, the existing long-name regression failed before the fix and passed
+after. All 13 ui-components/resource-menu tests pass, 387-source boundary check
+and whitespace check pass. App.css was bundled in the regression and computed
+name styles were checked alongside both tree/Favorites targets and Undo.
+No Core/CLI/MCP or storage changes; prior 71-test lifecycle result retains its
+scope and installed/native outstanding checks remain pending.
+Next action: publish these four source/test/doc/ledger files with parent
+beefa83b to work/structured-ui-shell, then user pulls and reviews native toast
+presentation. Main remains unchanged.
+
+Previous lifecycle checkpoint follows (results retain their recorded scope).
+
 Current task (user decision 19 December 2026): one folder lifecycle,
 Active → Trash → Restore or Permanently delete. Retire Archive/Unarchive
 from the catalogue, CLI, MCP, UI, and current schema. Keep the Trash view
