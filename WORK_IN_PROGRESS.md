@@ -11,11 +11,14 @@ hover actions visible after leaving; modifier-only Command/Control/Alt/Shift
 presses do not change the tracked input mode. Preserve keyboard row/action access,
 selected highlights and open-menu visibility. Preserve all earlier local work.
 
-Phase: implemented, self-reviewed and verified. Final Structured run passes all
+Phase: complete and published; implemented, self-reviewed and verified. Final Structured run passes all
 328 tests; real-browser, typecheck, boundary and net whitespace checks pass. Main
 is pushed without regression execution as requested. Functional checkpoint
 `e5658b80` contains the authorized pending folder/UI batch plus the shared fix;
-follow-up records verification and removes a nonsemantic CSS trailing blank.
+follow-up `171ae257` records verification and removes a nonsemantic CSS trailing
+blank. Published source checkpoint: origin/work/structured-ui-shell171ae257;
+main publication: origin/main49ce08ead. This final ledger-only update records
+those confirmed pushes; Git owns the exact handover commit at branch HEAD.
 Branch `work/structured-ui-shell`, published baseline `99550272`; the worktree is
 already dirty from earlier authorized tasks. The user now authorizes committing and pushing this branch and the shared focus
 fix to main. Main regression execution is explicitly excluded by the latest
@@ -104,9 +107,15 @@ user instruction; preserve this verification limit in its handoff.
   scope. No independent reviewer is claimed. Native WebKit presentation remains
   user-observed only; the app is running with current served JS/CSS.
 
-Next action: commit this final verification/whitespace handover and push
-work/structured-ui-shell, then record the published source checkpoint. Main is
-already at origin/main49ce08ead, with no Structured folder changes ported there.
+Publication verified: push completed from99550272 to171ae257, and the local and
+origin tracking heads matched exactly with a clean worktree. Main's push from
+06007769a to49ce08ead completed separately. Its isolated testing worktree was
+removed normally after fast-forward/push; main contains only the shared focus
+fix, associated coverage and the explicit verification-limit record.
+
+Next action: report completion. Native WebKit visual review of pointer exit and
+Command focus remains unclaimed. Inbox view/note-folder placement and sidebar
+drag ordering remain future work; no new implementation is started here.
 
 ## Sidebar focus investigation
 
