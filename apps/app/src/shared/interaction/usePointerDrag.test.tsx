@@ -38,9 +38,11 @@ describe('usePointerDrag', () => {
 
     move(10 + DRAG_THRESHOLD_PX - 1, 10);
     expect(getByTestId('row').dataset.dragging).toBe('');
+    expect(getByTestId('row').hasPointerCapture(1)).toBe(false);
 
     move(10 + DRAG_THRESHOLD_PX, 10);
     expect(getByTestId('row').dataset.dragging).toBe('item');
+    expect(getByTestId('row').hasPointerCapture(1)).toBe(true);
   });
 
   it('counts diagonal travel, not just one axis', () => {
@@ -72,6 +74,7 @@ describe('usePointerDrag', () => {
     up();
     expect(onRelease).toHaveBeenCalledExactlyOnceWith('item');
     expect(onCancel).not.toHaveBeenCalled();
+    expect(getByTestId('row').hasPointerCapture(1)).toBe(false);
 
     down(getByTestId('row'));
     move(50, 50);
@@ -79,6 +82,7 @@ describe('usePointerDrag', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
     });
     expect(onCancel).toHaveBeenCalledExactlyOnceWith('item');
+    expect(getByTestId('row').hasPointerCapture(1)).toBe(false);
     up();
     expect(onRelease).toHaveBeenCalledTimes(1);
   });
@@ -118,6 +122,22 @@ describe('usePointerDrag', () => {
     down(getByTestId('row'));
     move(50, 50);
     expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false);
+  });
+
+  it('cancels an active drag when its pointer capture is lost', () => {
+    const onCancel = vi.fn();
+    const onRelease = vi.fn();
+    const { getByTestId } = render(<Harness onCancel={onCancel} onRelease={onRelease} />);
+    const row = getByTestId('row');
+    down(row);
+    move(50, 50);
+    row.releasePointerCapture(1);
+    fireEvent.lostPointerCapture(row, { pointerId: 1 });
+    expect(row.dataset.dragging).toBe('');
+    expect(document.documentElement.hasAttribute('data-pointer-drag')).toBe(false);
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith('item');
+    up();
+    expect(onRelease).not.toHaveBeenCalled();
   });
 });
 
@@ -194,6 +214,7 @@ describe('usePointerDrag — text selection', () => {
     move(60, 60);
     end();
 
+    expect(getByTestId('row').hasPointerCapture(1)).toBe(false);
     expect(selectStart(getByTestId('title'))).toBe(false);
     expect(selectStart(getByTestId('label'))).toBe(false);
     expect(document.body.style.userSelect).toBe('text');
@@ -223,11 +244,13 @@ describe('usePointerDrag — text selection', () => {
   it('unmounting mid-drag removes the block and restores the body', () => {
     const { getByTestId, unmount } = render(<Page />);
     const title = getByTestId('title');
-    down(getByTestId('row'));
+    const row = getByTestId('row');
+    down(row);
     move(60, 60);
     expect(selectStart(title)).toBe(true);
 
     unmount();
+    expect(row.hasPointerCapture(1)).toBe(false);
     expect(selectStart(document.body)).toBe(false);
     expect(document.body.style.userSelect).toBe('');
   });

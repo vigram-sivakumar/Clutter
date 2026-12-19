@@ -62,6 +62,21 @@ if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
  */
 setSystemLocaleOverride('en-IN');
 
+// jsdom has no native pointer capture. Shared drag consumers need its ownership
+// lifecycle; real WebKit checks establish pointer routing and hover restoration.
+if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.setPointerCapture) {
+  const captures = new Map<number, HTMLElement>();
+  HTMLElement.prototype.setPointerCapture = function (pointerId: number): void {
+    captures.set(pointerId, this);
+  };
+  HTMLElement.prototype.hasPointerCapture = function (pointerId: number): boolean {
+    return captures.get(pointerId) === this;
+  };
+  HTMLElement.prototype.releasePointerCapture = function (pointerId: number): void {
+    if (captures.get(pointerId) === this) captures.delete(pointerId);
+  };
+}
+
 // jsdom has no layout engine and does not implement ResizeObserver. Ordinary
 // widget tests need the subscription lifecycle, not synthetic layout callbacks.
 // Geometry-specific tests should install their own controllable observer.

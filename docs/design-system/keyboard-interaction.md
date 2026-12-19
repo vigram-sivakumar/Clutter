@@ -592,3 +592,19 @@ The owner explicitly supersedes the selected-only Tab admission policy for every
 ## Owner manual-review amendment — one document editor sequential stop (2026-12-12)
 
 The owner confirms the actual page editor is one application-level focus stop: forward/reverse Tab must never enter document widgets from surrounding chrome. The root editable content is the sole sequential stop (selectable read-only root retains its existing stop); passive document roots and nested table-cell editors are excluded. Native editor widget buttons use the shared editor-only construction policy with tabindex=-1; the existing styled missing-note Create control likewise opts out. Table projection hosts remain programmatically focusable only; remove the selected host's sequential promotion. No global key interception, disabled/inert widgets, observer, selection/history changes or forced caret relocation. Existing pointer actions, native activation when explicitly focused, semantic block selection, table-specific Tab/Shift+Tab, Escape/F2, undo and root indentation/CM6 Tab-focus mode are unchanged. Actual portaled menus/dialogs retain their own focus scope. This supersedes earlier widget-specific sequential access; a keyboard-only way to invoke pointer-only widget actions is not supplied by this amendment and remains an accessibility review item. Native reverse entry from sidebar toggle, real widget focus, and final regression remain pending.
+
+## Shared drag pointer capture — 2026-12-19
+
+The shared `usePointerDrag` hook captures the pointer on its source only after
+crossing the existing 4px threshold. Release, Escape, pointer cancellation,
+unexpected capture loss, blur and unmount relinquish capture. This returns native
+hover to the destination without a second hover state or changes to Entry's
+keyboard focus styles. Folder, collection, task and property-list drags reuse this
+owner; their destination policies and content mutations remain unchanged.
+
+This is the same hook correction verified in Structured with trusted mouse events
+in macOS WKWebView and Chrome, including same-row leading/trailing hover and
+immediate caret/actions activation. That evidence is for Structured. Main's port
+was self-reviewed against the hook and its consumers; main regression and native
+checks were not run at the owner's explicit request. Existing lifecycle tests and
+the jsdom pointer-capture boundary fixture were updated, with execution deferred.
