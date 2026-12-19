@@ -11,8 +11,11 @@ hover actions visible after leaving; modifier-only Command/Control/Alt/Shift
 presses do not change the tracked input mode. Preserve keyboard row/action access,
 selected highlights and open-menu visibility. Preserve all earlier local work.
 
-Phase: implemented; focused component/menu checks pass, full branch verification
-and browser focus checks in progress. Main port/push is also authorized.
+Phase: implemented, self-reviewed and verified. Final Structured run passes all
+328 tests; real-browser, typecheck, boundary and net whitespace checks pass. Main
+is pushed without regression execution as requested. Functional checkpoint
+`e5658b80` contains the authorized pending folder/UI batch plus the shared fix;
+follow-up records verification and removes a nonsemantic CSS trailing blank.
 Branch `work/structured-ui-shell`, published baseline `99550272`; the worktree is
 already dirty from earlier authorized tasks. The user now authorizes committing and pushing this branch and the shared focus
 fix to main. Main regression execution is explicitly excluded by the latest
@@ -66,8 +69,9 @@ user instruction; preserve this verification limit in its handoff.
   Command case; the final themed check scopes its ring assertion to Command.
 - Initial full branch run passed327/328. One old keyboard-context-menu fixture
   used Shift alone as a keyboard-mode signal. Updated it to genuine Shift+F10,
-  preserving keyboard menu focus/selection assertions. Final full run is pending
-  at /tmp/clutter-shared-focus-full-final.log; initial failure is retained in
+  preserving keyboard menu focus/selection assertions. Final full run passes **328 tests**, zero failures/cancellations/skips,
+  in174.1 seconds on pinned Node24.22.1/macOS at
+  /tmp/clutter-shared-focus-full-final.log; initial failure is retained in
   /tmp/clutter-shared-focus-full.log. No production workaround or weakened menu
   expectation was added for this fixture.
 - Typecheck, boundary check (376 sources) and whitespace pass. Read-only live
@@ -87,9 +91,22 @@ user instruction; preserve this verification limit in its handoff.
   Core/SQLite/CLI/MCP/history change. Main's pre-existing context-menu modality
   behavior was retained rather than overwritten with Structured's variant.
 
-Next action: collect final branch test results, commit the authorized pending
-folder/UI batch with this handover, push work/structured-ui-shell, then record
-exact published heads and remaining native-presentation limits.
+- Authorized pending branch work is committed at `e5658b80` (folder workflows,
+  main component parity, shared feedback, unfiled-note correction and this fix).
+  Current full run started on the same runtime/test source; ledger/docs are not
+  test inputs. Final staged review also caught an extra blank line at EOF in a
+  newly tracked Folder.css; removed it in the follow-up without changing CSS
+  rules. Final net diff check against99550272 includes all newly tracked files
+  and passes. The emitted watched CSS hash is identical before/after this EOF
+  cleanup, so the runtime/behavior tested by the full run is unchanged.
+- Final source review reused the recorded reviews of earlier authorized work and
+  checked this shared-owner diff, affected callers, assertions and publication
+  scope. No independent reviewer is claimed. Native WebKit presentation remains
+  user-observed only; the app is running with current served JS/CSS.
+
+Next action: commit this final verification/whitespace handover and push
+work/structured-ui-shell, then record the published source checkpoint. Main is
+already at origin/main49ce08ead, with no Structured folder changes ported there.
 
 ## Sidebar focus investigation
 
