@@ -464,3 +464,26 @@ Folder feedback truncates only the folder name using the existing shared
 Toast name style (16em, one line, ellipsis), surrounded by typographic quotes.
 Keep “Moved”, “to Trash” and Undo readable. The same name treatment applies
 to ordinary folder Move feedback; full names remain in the DOM.
+
+## Note creation and nested folders — 19 December 2026
+
+The user approved the following creation entry points. These are target
+behaviors for the Note milestone, not claims that the live sidebar has been
+rewired.
+
+| Entry point | Action and destination |
+| --- | --- |
+| Global Create → Note | Create an unfiled note in the current Space's conceptual Inbox, regardless of the selected folder. |
+| + on an individual folder row | Create a note directly inside that folder, replacing the current New folder action. |
+| + beside the Folders section heading | Create a folder directly in the Space, as today. |
+| Folder's three-dot menu | **New subfolder**, using the existing plus icon; create a folder directly inside the chosen folder. |
+
+Keep T01–T07: new note opens in its intended editor view, starting with the
+cursor in its empty title. **New note** remains placeholder text, not saved
+content. Reuse the shared menu catalog, existing plus icon, folder creation
+dialog and the same Core creation paths. Capture the explicit Space and folder
+identity from the invoking control. A failed or unavailable folder destination
+does not silently create a note in Inbox. Folder-specific note creation is
+enabled only when safe persisted membership and its dependent folder operations
+are implemented. Until then, retain the existing UI behavior. Inbox and Trash
+views remain separate deferred work; no synthetic Inbox folder is created.

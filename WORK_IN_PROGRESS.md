@@ -6,6 +6,231 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+Current task: capture the proposed Note milestone plan and publish it on
+work/structured-ui-shell, explicitly requested by the user 19 December 2026.
+Documentation and ledger only; no product code, schema, live profile, build,
+runtime restart or main merge authorised. Prior interactive CLI discussion is
+separate. Reviewed actual original source at 6ebfd4e0 and root/foundation
+AGENTS, mandatory architecture, product contracts and Stage3 rules.
+
+Git/recovery: original checkout work/structured-ui-shell is clean at
+6ebfd4e05eea2cdd45bdc2d4efcaba5595639cc5, with matching local tracking ref.
+Remote ref independently confirmed same SHA before preparing publication.
+Published folder lifecycle beefa83b, toast correction 6ebfd4e0. Original
+checkout remains read-only; prepare exactly three documentation paths in the
+existing writable snapshot, publish a direct fast-forward child using the
+connected GitHub API and expected parent. Git will identify the resulting
+publication commit; record its SHA on next ledger update. No uncommitted
+product source changes on actual branch. No main changes. This publication
+reconciles stale prior publish steps and incorporates the local investigation
+ledger.
+
+Standing decisions: one shared Core catalogue and store path for UI/CLI/MCP;
+PM/Yjs/editor sessions own body/title/history; WindowWorkspace and navigation
+own views/pending mutations/close protection. One folder lifecycle Active →
+Trash → Restore or permanent purge. Trash view remains deferred. User places
+note-folder work in Note milestone; do not call graphically restoring/purging
+or installed/native verification complete. Preserve earlier accepted scope.
+
+Phase: source investigation complete; eight existing targeted tests passed
+on pinned Node24.22.1/macOS against original 6ebfd4e0. No live profile changes,
+app restart, feature changes, or new tests. No native pixel observations.
+
+Folder evidence and exact reusable owners:
+- packages/core/src/contracts.ts:310-457 defines one icon union (emoji,
+  allowed HTTPS image source, uploaded immutable hash/mime/bytes), folders,
+  metadata, collection sorts and lifecycle commands. iconImage is only a UI
+  projection, not a second persisted field. Uploaded payloads bounded20MiB;
+  linked icon sources use the actual existing Unsplash host allowlist.
+- ProfileSpaces in packages/core/src/profile-spaces.ts serializes admission,
+  checks permissions/strict catalogue, assigns UTC time and delegates to
+  ProfileSpaceStore/SqliteProfile. All clients use it; native is transport.
+- sqlite-store.ts createFolder:503 commits stable UUID, Space/area/parent,
+  initial revision1 and equal createdAt/updatedAt, metadata/icon and exact retry
+  receipt. Parent must be active in same Space/area; normalized sibling names
+  are unique (including hidden ones until purge). Creation time is immutable.
+- updateFolder:538 accepts combined name/description/icon/favorite; omitted
+  fields preserved, null removes description/icon; revision+1 and updatedAt
+  change once per accepted metadata operation. Even submitting identical
+  values directly creates a new metadata revision; the combined UI form
+  avoids an unchanged patch. Do not equate this to page no-op semantics.
+- moveFolder:585 preserves IDs/subtree/creation dates, validates source
+  revision, same area, active destination, names and cycles. Same-Space
+  reparent updates only root; cross-Space transfer updates all descendants,
+  activity, collection views and uploaded-icon grants. Same location is a
+  no-op; same-parent positional reorder changes view, not folder revision or
+  edit time. Position uses view revision and destination Manual ordering.
+- changeFolderLifecycle:671 and folder-lifecycle.ts derive inherited Trash
+  without rewriting descendants. Own trashedAt persists UTC; restore clears
+  only own flag, leaving independent children trashed and inherited hiding
+  effective until ancestors restored. Lifecycle edits update root metadata
+  revision/time; active-only writes refused. Name/favorite/order/hierarchy
+  retained during Trash. No Archive command remains.
+- deleteFolder:698 requires effective Trash, current revision, exact name;
+  one transaction removes subtree/activity/container refs/old receipts,
+  preserves replay tombstones and queues unreferenced media. Candidate hashes
+  checked across all grants plus current/historical folder/Space avatars,
+  saved page links and prepared media. Existing filesystem owner drains queue.
+  No note/task removal because placement does not exist yet.
+- Folder/NewFolderContent/WorkspaceSidebar own main-derived row and combined
+  edit/create dialog; existing IconPicker/avatarInput owns upload projection,
+  scoped folder.icon.read and Blob URL cleanup. Tree/Favorites share catalog
+  actions. Move picker/drag submit folder.move; inline Undo submits guarded
+  inverse. Trash menu and its Undo use existing WindowWorkspace resourceWrites
+  retry identity and all-pending close guard. General restore/purge UI absent.
+- resourceMetadata:376 projects authoritative folder/page dates;
+  recordResourceOpened:409 updates independent profile activity, idempotently
+  and nondecreasing, not lastEdited/content revisions. Expanding/selecting a
+  sidebar folder does not call resource.opened: there is no actual folder page.
+  API support does not mean a UI opening is wired.
+- cli.mjs and stdio.ts expose folder operations through the same Core;
+  human CLI conveniences and named MCP folder tools exist; no subprocess writer.
+- Folder numeric revision is concurrency control; operation receipts preserve
+  retry results, not a browsable folder-version/history/compare/pin product.
+
+Note foundation and gaps (source-reviewed, not a proposed second architecture):
+| Capability | Existing Note owner | Work/decision still needed |
+| --- | --- | --- |
+| Create/edit/title/body | page.create/page.update, PM/Yjs and retained EditorWorkspace | creation destination, explicit persisted placement, real sidebar rows; preserve empty title and New note placeholder, not folder name modal/unique-name rules |
+| Membership/Move | no page parent/location/move contract today | extend existing Core/ports/store atomically; do not infer folder membership from page.list or copy folder row operations onto content |
+| Dates | page_metadata + resource.metadata.list already store created/edited; navigation records actual page opens | reuse projections and distinguish true opens from prefetch/restore/listing; metadata-only change dates require agreed semantics |
+| Icon/image/description/favorite | page canonical codec accepts content/properties/task/cover, no dedicated persistent note icon/description/favorite fields; sample PageHeaderPreview is local presentation | agree ownership and extend shared contract/codec coherently; reuse image mechanism, do not make preview state durable truth |
+| Trash/restore/purge | no page lifecycle command or persisted page Trash state | note lifecycle, inherited folder status, owned tasks/reminders, open/hidden views, pending dirty work and media/history retention |
+| Revision/history | notes use content head + commit sequence/retained roots and page.read(atSequence), context-owned Undo | do not replace with folder numeric revisions; full version list/compare/pin/export/restore UI/catalogue is still target, not completed folder functionality |
+| Client parity | human pages list/read; generic CLI command and MCP clutter_command cover accepted page writes | add thin named conveniences/tools for new accepted operations after Core support |
+| Sort/manual order | shared sort metadata covers typed resources, but collection.view.update currently only accepts true folder siblings | extend membership validation before allowing note refs, avoid unfiled-page leakage |
+
+Note cross-Space movement cannot reuse folder.move unchanged: page roots,
+heads, commits, recovery, asset_refs, editor grants and task placement are
+Space-scoped. Identity/access/history/dirty retained editors/owned task/media
+must stay coordinated. Extend the existing single transaction/command owners;
+no second save writer, React body mirror, native policy or task copies.
+
+Verification now (no widening prior claims):
+Pinned Node24.22.1 --test --test-name-pattern='combined folder metadata|folder
+moves preserve|resource dates, personal opened|folder Trash lifecycle|trashed
+folder purge|folder Trash UTC|folder purge removes historical|folder Trash uses
+the same actual Core' packages/desktop-runtime/test/runtime.test.mjs.
+Result8 passed,0 failures/skips. Covers combined edits/rollback/reopen, cross-
+Space identity/icons, folder/page dates/activity/order, independent Trash/
+restore, purge/retention, UTC date restart and human CLI/named MCP over test
+IPC. Installed loopback clients and native UI were not rerun; prior EPERM/
+pending observations remain. User terminal evidence only proves dev Space/
+folder listing; failed name-based restore is not a successful restore test.
+
+Planning matrix before any implementation:
+| Boundary | Preservation and required evidence |
+| --- | --- |
+| Core/SQLite | atomic create+placement, guarded reparent/transfer, exact replay/conflicts/permissions, dates/reopen |
+| Editor/history | one title/body source, dirty/retained contexts, head/recovery/undo continuity through lifecycle changes |
+| Tasks/media | ownership/ID, version/recovery references, independent child Trash and shared-file retention |
+| UI/navigation | real sidebar/Favorites/Inbox placement, shared menu/icons, current resource targeting and peer refresh |
+| CLI/MCP | same Core operations, actual named peer clients, no hidden UI-only semantic path |
+
+Approved Note creation UX (19 December 2026), recorded in
+[Stage3 UX](docs/foundation/rebuild/stage3-ux.md#note-creation-and-nested-folders--19-december-2026):
+global Create → Note always Inbox regardless of selected folder; folder row +
+creates a note inside that folder; Folders heading + still creates a root
+folder; the folder More actions menu gains **New subfolder** using the
+existing plus icon, preserving direct nested-folder creation. User clarified
+the latter explicitly. Reuse same Core creation/receipt/focus paths, empty
+title and shared menu/controls, explicit destination; no silent Inbox
+fallback for invalid folder target. Do not enable row + Note before safe
+placement and dependent folder operations exist.
+Source: NotesSidebarList.jsx renderFolder.addLabel/onAddClick currently invokes
+onNewFolder(row.id, trigger); heading calls onNewFolder(null, trigger).
+WorkspaceSidebar.jsx supplies the dialog. Folder menu profile has no
+New subfolder action now; iconRegistry.ts already contains plus. Routes and
+menu changes are planned, not implemented. The existing plan and approved UX
+are durable documents; this ledger carries current source/check findings.
+
+Independent challenge / revised plan (PROPOSED, except explicit UX decisions above):
+The folder is a useful peer-client and resource UX pattern, not a replacement
+for PageOperations. Existing page.create/read/update and editor.apply already
+have a canonical writer; the human CLI only lists/reads and named MCP methods
+omit pages, although raw CLI/MCP use the same catalogue. Complete the missing
+conveniences by extending existing page commands, not creating a competing
+note API. Keep UI-specific selection/navigation local. The title is derived
+from PM/Y content (page-fields.ts); do not add a name column or folder naming
+restrictions/creation modal. Use the current page kind, head and sequence.
+Version records are not folder revisions: revisions/roots already retain
+content and page.read(atSequence) exists; the sequence is Space-wide and the
+commit stream includes protection/preparation. Versions need actual changed
+page revisions, not every receipt; P-17 inspection/comparison/pinning/export/
+guarded restore remain target. Restore creates a new accepted revision and
+must honor task/media/recovery/context rules, not rewind an editor.
+
+Actual executable connection: shared CoreClient from UI (/api), human/raw CLI
+(cli.mjs/stdio.ts), named/generic MCP (stdio.ts; named input schemas derived
+from catalogue). host/owner.mjs parses and dispatches ProfileCommands to
+ProfileSpaces, SpaceCommands to SpaceService/PageOperations. Both use existing
+ports and one SQLite profile/writer. UI content editing uses editor.apply through
+the same PageOperations facade as page.update; media ingress also calls
+SpaceService after durable journaling. ProfileSpaces
+and each SpaceService have distinct promise tails; host inSpace tracks requests
+but is not an exclusive admission lock. Existing space.delete drains requests,
+not a general folder/page transfer protocol. One DB transaction alone does not
+prove safe coordination of async Core preparation or retained dirty editors.
+This is a concrete source-level design dependency, not a reproduced race in
+today's unfiled implementation. Before enabling note placement, design/reuse
+an admission/transaction boundary for operations affecting both owners (source
+and destination, media ingress/replay, live editor grants/protection); recheck
+effective lifecycle/placement and expected tokens at commit. No new writer or
+runtime semantic fork.
+
+Another correction: merely adding parentFolderId would immediately make
+existing folder.move/trash/restore/delete incomplete when folders own notes.
+Treat safe contained-note effects as required before shipping membership,
+not optional later cleanup. Cross-Space move is not an UPDATE of page FK:
+roots, revisions, heads, commits (possibly multiple affected page IDs), media
+grants, protections and context IDs are Space-scoped; sequence numbers can
+collide. Preserve stable page/task/version identity, references, recovery and
+exact receipts across transfer, with no duplicate active page. Plan durable
+retirement of purged IDs and stale receipts/journaled writes. Do not copy
+folder's name confirmation blindly to empty/duplicate note titles: stable
+ID, fresh guard, explicit irreversible confirmation with UX decided. Page
+metadata/lifecycle revision is proposed for location/favorite/Trash state,
+separate from existing expectedHead; no duplicate content version counter.
+Guard operations on both relevant tokens when content can be affected. Decide
+what metadata is versioned before schema design. Reuse existing avatar/media
+validation and reachability; iconImage remains a derived URL, not stored state.
+No-op/reorder/open do not create fictitious content edits; define last edited
+for metadata/location changes consistently with approved folder semantics.
+Older P-27/P-32 wording 'archive' needs alignment with later approved single
+Trash policy when Note lifecycle is agreed; no second Archive API.
+
+Delivery sequence is captured in the existing
+[Stage3 implementation plan](docs/foundation/rebuild/stage3-implementation-plan.md#note-milestone--proposed-delivery-plan-19-december-2026).
+In order: existing page client parity/dates; persistent Note metadata;
+placement/movement including safe dependent folder operations; lifecycle;
+retained versions. Placement and lifecycle have a shared release boundary.
+Approved creation menu behavior is recorded in Stage3 UX. The technical plan
+remains proposed; no assumption of implementation approval for all slices.
+
+Per-slice evidence: actual Core validation, storage atomicity/rollback/replay/
+reopen, read-only access, stale head/metadata/view guards; UI/CLI/MCP peer
+interleaving from same owner, including raw/named/human commands; dirty
+multiwindow/retained editor, failed protection and in-flight media transfer
+tests, folder mixed subtree and independent Trash, version/media retention/
+purge. Emitted assets/styles, typecheck, check:boundaries, final diff/legacy
+owner review, actual installed peer clients plus scoped native acceptance.
+No new tests executed in this follow-up; prior eight-test result and earlier
+installed loopback limitations retained unchanged. Documentation-only
+publication review: new plan source links and anchors resolved, exact-base
+index diff restricted to ledger, Stage3 implementation plan and Stage3 UX,
+whitespace check passed. No product code or dependency delta requiring a
+repeat of previous test/build/native work.
+
+Next action after authorised documentation publication: user reviews the
+recorded plan and approves implementation of slice 1 (existing page create,
+read/list, edit and dates through human CLI and named MCP, preserving the
+existing UI). The four creation entry points are approved; do not re-ask them.
+Agree remaining capability-level UX and technical constraints when needed.
+No product implementation, test execution or additional publication is
+authorised merely by the plan commit.
+
+Previous completed toast follow-up (retain results at their recorded scope).
+
 Current follow-up: fix long folder names in Move/Trash success toasts and push
 on work/structured-ui-shell. Published lifecycle checkpoint is
 beefa83beb5ed9e34d3cc324865c8ce13393bdc3; remote head confirmed matching.
@@ -28,9 +253,8 @@ and whitespace check pass. App.css was bundled in the regression and computed
 name styles were checked alongside both tree/Favorites targets and Undo.
 No Core/CLI/MCP or storage changes; prior 71-test lifecycle result retains its
 scope and installed/native outstanding checks remain pending.
-Next action: publish these four source/test/doc/ledger files with parent
-beefa83b to work/structured-ui-shell, then user pulls and reviews native toast
-presentation. Main remains unchanged.
+Publication completed at 6ebfd4e0, direct child of beefa83b; pulled to the
+original checkout. Native toast review remains pending. Main unchanged.
 
 Previous lifecycle checkpoint follows (results retain their recorded scope).
 
@@ -116,8 +340,8 @@ Existing Move feedback shares the same extracted Undo mechanism; no duplicated
 Undo executor. Exact user request includes Trash view deferred; notes/tasks
 remain unfiled and are not deleted with folders.
 
-Next action after publication: fast-forward the original local checkout from
-origin/work/structured-ui-shell, run local installed CLI/MCP and bundled
+Publication and original checkout fast-forward completed. Remaining scoped
+verification: run local installed CLI/MCP and bundled
 two-window Trash tests using pinned npm test, then normal matching-runtime
 reopen and scoped native menu/Undo acceptance. Do not apply the older ZIP on
 top of the published commit. No main merge or runtime restart is authorized
