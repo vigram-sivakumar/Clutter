@@ -15,6 +15,17 @@ Older dates are unknown (null), and the date stays hidden in graphical UI.
 Explicit visible-window switching commands and graphical CLI installation remain
 future work; terminal Space selection stays independent of desktop windows.
 
+## Current Note client work
+
+The Note milestone's first slice adds human CLI create/edit and named MCP
+create/list/read/update tools over the existing Core page catalogue. Saved
+content continues to use the same editor schema, expected head, receipts and
+history. Existing resource commands expose created/edited/opened dates, and
+page read supports historical sequence. See [Note page commands](../development.md#note-page-commands).
+No new placement, lifecycle, metadata, UX component or toast is introduced.
+Blank-title notes remain valid; automatic discard is not implemented.
+The branch ledger records the exact checks and pending native acceptance.
+
 ## Current UI work
 
 The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a

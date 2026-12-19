@@ -2,17 +2,34 @@
 import { Command } from 'commander';
 import shellQuote from 'shell-quote';
 import { createInterface } from 'node:readline/promises';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { join, extname, resolve, basename } from 'node:path';
 import { homedir } from 'node:os';
 import { stripVTControlCharacters } from 'node:util';
-import { MAX_ASSET_BYTES } from '../../core/src/contracts.ts';
+import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
+import { pageContent, paragraph } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
 
 const clean = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x1f\x7f]/g, ' ');
 const failure = (code, message) => Object.assign(new Error(message), { code });
 const shellPath = value => shellQuote.quote([value]);
+function jsonInput(value, label) {
+  try { return JSON.parse(value); }
+  catch { throw failure('INVALID_ARGUMENT', label + ' must contain valid JSON.'); }
+}
+function jsonFile(path, label) {
+  if (statSync(path).size > MAX_COMMAND_FRAME_BYTES)
+    throw failure('FRAME_LIMIT', label + ' exceeds the command frame limit.');
+  return jsonInput(readFileSync(path, 'utf8'), label);
+}
+function plainPageContent(title, body = '') {
+  const [first, ...rest] = body.split(/\r\n|\r|\n/);
+  const content = pageContent(title, first);
+  for (const [index, line] of rest.entries())
+    content.value.content.push(paragraph('paragraph-' + (index + 2), line));
+  return content;
+}
 export function installCommand(resources, directory = join(homedir(), '.local', 'bin')) {
   mkdirSync(directory, { recursive: true });
   const target = join(resolve(directory), 'clutter');
@@ -94,8 +111,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     } else if (value.folderId && value.name) {
       write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name, value.favorite ? 'Yes' : 'No', value.status ?? 'active', value.trashedAt ?? '-'].map(clean).join('\t'));
     } else if (value.pages) {
-      write(value.pages.length ? 'PAGE ID\tKIND\tTITLE' : 'No pages in this Space.');
-      for (const page of value.pages) write([page.pageId, page.kind, page.title || 'Untitled'].map(clean).join('\t'));
+      write(value.pages.length ? 'PAGE ID\tKIND\tHEAD\tSEQUENCE\tTITLE' : 'No pages in this Space.');
+      for (const page of value.pages) write([page.pageId, page.kind, page.head, page.sequence, page.title || (page.kind === 'note' ? 'New note' : 'Untitled')].map(clean).join('\t'));
       if (value.next) write('Next page token ' + clean(value.next));
     } else if (value.deleted) write(value.folderId ? 'Folder permanently deleted.' : 'Space deleted.');
     else if (value.displayName) write([value.displayName, value.spaceId, value.createdAt ?? 'Unknown'].map(clean).join('\t'));
@@ -105,7 +122,10 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   const execute = async command => {
     client ??= await connect();
     const reply = await client.execute(command);
-    if (!reply.ok) throw Object.assign(failure(reply.error.code, messages[reply.error.code] ?? reply.error.code),
+    if (!reply.ok) throw Object.assign(failure(reply.error.code,
+      reply.error.code === 'CONFLICT' && command.method === 'page.update'
+        ? 'The page has changed. Read it again and use its current head with a reviewed patch.'
+        : messages[reply.error.code] ?? reply.error.code),
       { operationId: command.operationId });
     return reply.value;
   };
@@ -321,17 +341,45 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const space = await target(options.space, options);
     result(await execute({ ...base('resource.opened', options, space.spaceId), resourceType, resourceId }));
   }, true);
-  const pages = program.command('pages').description('Read saved pages in an explicit Space');
-  action(pages.command('list').option('--space <id>', 'Space ID or unique name')
+  const pages = program.command('pages').description('Create, list, read and edit saved pages in a Space');
+  const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
+  action(pageOptions(pages.command('create [title]').description('Create an unfiled note; title may be empty'))
+    .option('--body <text>', 'Plain text body, one paragraph per line')
+    .option('--content-file <path>', 'Structured page content JSON instead of title/body')
+    .option('--properties <json>', 'Typed properties as JSON')
+    .option('--page-id <id>', 'Explicit stable page ID; otherwise derived from the Space and operation ID'), async ([title], options) => {
+    if (options.contentFile !== undefined && (title !== undefined || options.body !== undefined))
+      throw failure('INVALID_ARGUMENT', 'Choose --content-file or a plain title/body.');
+    const content = options.contentFile !== undefined ? jsonFile(options.contentFile, 'Content file') : plainPageContent(title ?? '', options.body);
+    const properties = options.properties === undefined ? {} : jsonInput(options.properties, 'Properties');
+    const space = await target(options.space, options);
+    const command = base('page.create', options, space.spaceId);
+    // Stable translation: an uncertain create must retry with exactly the same page identity.
+    const pageId = options.pageId ?? 'page-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
+    result(await execute({ ...command, pageId, kind: 'note', content, properties }));
+  }, true);
+  action(pageOptions(pages.command('list'))
     .option('--limit <number>', 'Maximum number of pages', Number).option('--after <id>', 'Pagination token'), async (_, options) => {
     const space = await target(options.space, options);
     result(await execute({ apiVersion: 1, method: 'page.list', spaceId: space.spaceId,
-      ...(options.limit !== undefined ? { limit: options.limit } : {}), ...(options.after ? { afterId: options.after } : {}) }));
+      ...(options.limit !== undefined ? { limit: options.limit } : {}), ...(options.after !== undefined ? { afterId: options.after } : {}) }));
   });
-  action(pages.command('read <page>').option('--space <id>', 'Space ID or unique name'), async ([pageId], options) => {
+  action(pageOptions(pages.command('read <page>'))
+    .option('--at-sequence <number>', 'Read the saved page revision at or before this sequence', Number), async ([pageId], options) => {
     const space = await target(options.space, options);
-    result(await execute({ apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId }));
+    result(await execute({ apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId,
+      ...(options.atSequence !== undefined ? { atSequence: options.atSequence } : {}) }));
   });
+  action(pageOptions(pages.command('edit <page>').description('Apply a guarded structured patch to a saved page'))
+    .requiredOption('--head <hash>', 'Expected content head from pages read/list; keep it on retry')
+    .option('--patch <json>', 'Core page.update patch JSON')
+    .option('--patch-file <path>', 'Read the Core patch from a JSON file instead'), async ([pageId], options) => {
+    if ((options.patch === undefined) === (options.patchFile === undefined))
+      throw failure('INVALID_ARGUMENT', 'Choose exactly one of --patch or --patch-file.');
+    const patch = options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch');
+    const space = await target(options.space, options);
+    result(await execute({ ...base('page.update', options, space.spaceId), pageId, expectedHead: options.head, patch }));
+  }, true);
   action(program.command('command <json>').description('Execute an advanced raw Core command'), async ([command]) => result(await execute(JSON.parse(command))));
   const access = program.command('access').description('Manage this device’s local CLI and MCP connection');
   const accessDirectory = async () => {
@@ -366,7 +414,7 @@ export async function runInteractiveCli(options) {
   const { input = process.stdin, output = process.stdout } = options;
   const state = { spaceId: null, name: null };
   output.write('Clutter\nType help for commands, or exit to leave.\n');
-  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages list', 'pages read', 'access status', 'help', 'exit'];
+  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages list', 'pages read', 'pages edit', 'access status', 'help', 'exit'];
   // Node's public readline owns editing, completion, history and cancellation.
   const rl = createInterface({ input, output, terminal: true,
     completer: line => [completions.filter(value => value.startsWith(line)), line] });

@@ -194,6 +194,73 @@ An idle owner from another bundle can hand over after pending work has drained.
 An open window prevents automatic handover. Quit those windows before launching
 a different build. A foreign endpoint never creates a fallback writer.
 
+### Note page commands
+
+The human CLI and named MCP tools use the existing Core page operations. A CLI
+create makes a saved unfiled note in the chosen Space (conceptual Inbox).
+Creating without a title is valid; the list displays **New note** without
+saving placeholder text. Duplicate titles are valid. Use the page ID, not the
+title, to address a saved note.
+
+```sh
+clutter pages create "Planning" --body "First paragraph" --space SPACE_ID
+clutter pages create --space SPACE_ID
+clutter pages list --space SPACE_ID
+clutter pages list --space SPACE_ID --limit 20 --after PAGE_ID
+clutter pages read PAGE_ID --space SPACE_ID --json
+clutter pages read PAGE_ID --space SPACE_ID --at-sequence SEQUENCE --json
+clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --patch-file /absolute/path/patch.json
+clutter resources list --space SPACE_ID
+```
+
+`pages create` translates plain title/body into the editor's existing structured
+page format, with one paragraph per body line. Alternatively supply
+`--content-file` containing the structured content envelope instead of title
+and body; optionally set typed properties with `--properties JSON`.
+`--page-id` is optional; otherwise a stable ID is derived from the Space and
+operation ID so an uncertain create can be retried with identical arguments
+and the returned `--operation-id`. Keep the same source file contents on retry.
+
+`pages list` reports ID, kind, head, sequence and title; JSON includes its next
+pagination token. A head is an optimistic concurrency token for a saved page,
+not a folder's numeric revision. `pages edit` accepts exactly one of
+`--patch JSON` or `--patch-file PATH`. For example, a reviewed properties-only
+patch may be:
+
+```json
+{"properties":{"priority":{"type":"text","value":"high"}}}
+```
+
+Supplied content/properties replace those fields in the existing Core patch;
+omitted fields stay unchanged. To edit a title or body, read the current
+structured content, keep the existing block IDs and unrelated content, and
+place the reviewed content envelope inside the patch's `content` field. Do not
+replace a rich document with a plain-text projection. Cover uses the existing
+Core patch contract. A stale head is rejected; reread and review before a new
+operation rather than retrying a conflicting patch against a different head.
+For an uncertain result, retry the original head, operation ID and inputs.
+
+| Named MCP tool | Core operation and input |
+| --- | --- |
+| `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, operationId |
+| `clutter_page_list` | `page.list`: spaceId, optional limit/afterId |
+| `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence |
+| `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
+
+Schemas are generated from the Core catalogue, and the existing generic
+`clutter_command` remains available. Historical reads return the revision at
+or before the given Space-wide sequence. They are not a version list or restore
+operation. Existing `resources list` / `clutter_resource_metadata_list` report
+created, last-edited and last-opened dates. Passive list/read/edit calls do not
+record an opening; use the existing explicit resource-opened command only for
+an actual opening. Access restrictions apply to these commands as to other
+Core clients. No desktop view is opened by a terminal create/read.
+
+This slice changes no database schema, editor/history, sidebar or UI messages.
+The folder-row creation affordance, persisted membership, note metadata,
+Trash/restore/purge, empty-note discard policy and version management remain
+separate work; an untouched saved blank note is not automatically removed.
+
 ### Folder Move picker
 
 Open a folder's **More actions → Move to…**. Choose a Space in the header,

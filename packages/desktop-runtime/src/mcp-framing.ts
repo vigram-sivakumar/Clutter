@@ -19,7 +19,7 @@ export async function runMcpFrames({ execute, schema, name,
 }: McpOptions): Promise<void> {
   const definitions: McpTool[] = [{
     name: toolName,
-    description: 'Advanced Clutter Core command. Acts on saved data in the local profile. Writes require write access and stable operation IDs. Prefer named tools for Space actions.',
+    description: 'Advanced Clutter Core command. Acts on saved data in the local profile. Writes require write access and stable operation IDs. Prefer named tools for Space, folder, page and resource actions.',
     inputSchema: schema as Tool['inputSchema'], execute,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   }, ...tools];

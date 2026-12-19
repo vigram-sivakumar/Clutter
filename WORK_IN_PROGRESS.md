@@ -6,24 +6,34 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
-Current task: capture the proposed Note milestone plan and publish it on
-work/structured-ui-shell, explicitly requested by the user 19 December 2026.
-Documentation and ledger only; no product code, schema, live profile, build,
-runtime restart or main merge authorised. Prior interactive CLI discussion is
-separate. Reviewed actual original source at 6ebfd4e0 and root/foundation
-AGENTS, mandatory architecture, product contracts and Stage3 rules.
+Current task: user authorised slice 1 of the Note milestone on
+work/structured-ui-shell, following publication of the documented plan,
+and explicitly authorised committing and pushing Step 1 with this ledger
+on 19 December 2026. No other slice or main merge authorised.
+Complete existing page create/list/read/edit and dates through human CLI and
+named MCP without changing the editor/UI, storage schema or placement.
+User requested visibility of any new toast wording; no UI component or toast
+is added. Automatic discard of a never-edited blank note was discussed but
+not agreed or implemented.
 
-Git/recovery: original checkout work/structured-ui-shell is clean at
-6ebfd4e05eea2cdd45bdc2d4efcaba5595639cc5, with matching local tracking ref.
-Remote ref independently confirmed same SHA before preparing publication.
-Published folder lifecycle beefa83b, toast correction 6ebfd4e0. Original
-checkout remains read-only; prepare exactly three documentation paths in the
-existing writable snapshot, publish a direct fast-forward child using the
-connected GitHub API and expected parent. Git will identify the resulting
-publication commit; record its SHA on next ledger update. No uncommitted
-product source changes on actual branch. No main changes. This publication
-reconciles stale prior publish steps and incorporates the local investigation
-ledger.
+Git/recovery: starting baseline and last verified pre-publication remote
+head a75f1a7a712dbc4d37319fa30e0540f264a26485 (plan; tree
+5b4e3a9aa5b439cf995d418693f7a6460ccac7ea). Prior Mac checkout was clean at
+that revision and read-only. The preceding isolated Mac worktree and
+unfinished check logs became unavailable when the execution environment
+changed. Recovered all 681 blobs and the exact tree/commit from GitHub;
+verified SHA, a clean isolated shallow checkout and branch name before
+reconstructing the interrupted changes. No edits to the original Mac
+checkout or other tasks, no main merge. Its present local branch, dirty
+state and installed/native results cannot be independently observed.
+Step 1 publication checkpoint: this commit, a direct child of the baseline.
+Before publication, the isolated checkout contained only the eight reviewed
+Step 1 paths; verified its diff byte-for-byte against the delivered patch
+before updating this ledger. Product/test/development source remains exactly
+as reviewed and tested; only this publication record changed. Publish via
+conditional non-forced ref update and verify the remote commit/tree. Record
+the resulting SHA at the next ledger update (a commit cannot contain its
+own SHA).
 
 Standing decisions: one shared Core catalogue and store path for UI/CLI/MCP;
 PM/Yjs/editor sessions own body/title/history; WindowWorkspace and navigation
@@ -32,11 +42,66 @@ Trash → Restore or permanent purge. Trash view remains deferred. User places
 note-folder work in Note milestone; do not call graphically restoring/purging
 or installed/native verification complete. Preserve earlier accepted scope.
 
-Phase: source investigation complete; eight existing targeted tests passed
-on pinned Node24.22.1/macOS against original 6ebfd4e0. No live profile changes,
-app restart, feature changes, or new tests. No native pixel observations.
+Phase: slice 1 implemented, source-reviewed and scoped automated checks
+completed in the isolated worktree; publication authorised. User local
+checkout review and explicit acceptance remain pending.
+The earlier Mac investigation and eight-test result retain their scope.
+The previous Mac isolated adapter test passed once; its source and logs
+were not available on recovery. Reconstructed and strengthened it against
+the exact published source and freshly installed locked dependencies
+(`npm ci --ignore-scripts --no-audit --no-fund`, 166 packages).
+No native Mac observation, app restart or user-profile mutation.
 
-Folder evidence and exact reusable owners:
+Verification of the uncommitted Step 1 implementation before the
+publication-only ledger change (Linux x64; matching Node v24.22.1
+obtained separately from the npm node-linux-x64 package, not the pinned
+macOS runtime archive; initial focused checks also on v24.24.0):
+- `node --test packages/desktop-runtime/test/runtime.test.mjs packages/desktop-runtime/test/page-list.test.mjs`: 59 passed, 0 failed.
+  Covers existing Core/SQLite, WindowWorkspace, CLI/MCP IPC and folder
+  regressions, plus the new page-peer test. After strengthening that test
+  to cover structured-file creation, explicit ID and read-only CLI edit,
+  reran `node --test --test-name-pattern='Note page CLI' packages/desktop-runtime/test/runtime.test.mjs`:
+  1 passed, 0 failed. Only the test changed between these runs.
+- `node --test packages/desktop-runtime/test/cli.test.mjs`:
+  17 passed, 1 failed, including successful new Note bundled-client test.
+  Failure was an existing assertion that omitted the previously implemented
+  favorite field of folder.update. Verified that both the unchanged
+  catalogue and stale test exist at a75f1a7; corrected only the assertion
+  to include favorite. `node --test --test-name-pattern='combined and independent folder edits|installed page CLI, named MCP|installed CLI help' packages/desktop-runtime/test/cli.test.mjs`:
+  3 passed, 0 failed on corrected worktree. No other installed test or
+  product production code changed between checks. Do not call this a
+  single all-green full-suite execution.
+- `node --test --test-name-pattern='selected app bundles|development owner serves|parallel app-closed launchers|68 bundled CLI/MCP acceptance' packages/desktop-runtime/test/foundation-desktop.test.mjs`:
+  4 passed, 0 failed. Real bundled JavaScript/CSS/runtime, dev loopback,
+  Core/UI/CLI/MCP peer read/save/conflict and context reopen in automated
+  Linux tests; not a native window, signed Mac build or shipping qualification.
+- `npm run typecheck`, `npm run check:boundaries` (387 shared source files),
+  `git diff --check`: pass. Final whole-diff review: existing public Commander,
+  editor schema and MCP SDK paths; no duplicate validation, writer, history,
+  schema, native configuration, component, dependency or legacy import.
+  CLI translates plain input only and does not decompose or overwrite rich
+  documents implicitly. Named MCP input schemas retain all catalogue fields
+  other than fixed apiVersion/method. Existing raw paths retained.
+- Patch handoff: verified exact-base application in a disposable clone,
+  byte-for-byte comparison of resulting diff, refusal of reapplication and
+  refusal on a disposable main branch at that base. Original worktree not
+  switched. Final ZIP includes only patch, apply script and usage notes.
+  Full npm test suite, Mac build/manual observations and release gates not run.
+- Publication review (19 December 2026): verified unchanged product/test/docs
+  diff against the applied handoff; repeated typecheck and boundary check
+  (387 shared sources), staged whitespace check passed. No feature changes
+  or broader qualification implied by publication.
+
+Impact and implementation:
+| Boundary | Change and check |
+| --- | --- |
+| Core/SQLite/editor | Existing page.create/list/read/update, expectedHead and receipts, page history and resource dates unchanged. Actual Core-backed peer test covers read/write permissions, pagination, content/typed properties, stable ID retry/uncertain result, duplicates/blank title, stale head, historical read, dates and reopen. |
+| Human CLI | Commander public command/options; editor schema's public pageContent/paragraph helpers for plain input; stable derived page ID on exact retry, explicit ID override, guarded structured patch only; lists head/sequence and New note display fallback. Existing REPL/raw transport retained. |
+| Named MCP | Four new catalogue-derived input schemas and read-only/destructive annotations, same runMcpFrames/CoreClient path. Generic tool preserved. SDK discovery and actual bundled client check. |
+| UI/host/architecture | No new screen, toast, schema, permission model or document owner. Existing WindowWorkspace create/editor.apply and the owner dispatch remain authoritative; no Markdown main import or legacy implementation. |
+| Durable docs | Note CLI/MCP commands and retry/patch cautions in docs/development.md; START-HERE checkpoint. |
+
+Prior investigation — folder evidence and exact reusable owners:
 - packages/core/src/contracts.ts:310-457 defines one icon union (emoji,
   allowed HTTPS image source, uploaded immutable hash/mime/bytes), folders,
   metadata, collection sorts and lifecycle commands. iconImage is only a UI
@@ -214,20 +279,24 @@ multiwindow/retained editor, failed protection and in-flight media transfer
 tests, folder mixed subtree and independent Trash, version/media retention/
 purge. Emitted assets/styles, typecheck, check:boundaries, final diff/legacy
 owner review, actual installed peer clients plus scoped native acceptance.
-No new tests executed in this follow-up; prior eight-test result and earlier
-installed loopback limitations retained unchanged. Documentation-only
-publication review: new plan source links and anchors resolved, exact-base
+During the preceding planning follow-up no new tests were executed; the
+eight-test result and earlier installed loopback limitations retained their
+recorded scope. Documentation-only plan publication review: new plan source links and anchors resolved, exact-base
 index diff restricted to ledger, Stage3 implementation plan and Stage3 UX,
 whitespace check passed. No product code or dependency delta requiring a
 repeat of previous test/build/native work.
 
-Next action after authorised documentation publication: user reviews the
-recorded plan and approves implementation of slice 1 (existing page create,
-read/list, edit and dates through human CLI and named MCP, preserving the
-existing UI). The four creation entry points are approved; do not re-ask them.
-Agree remaining capability-level UX and technical constraints when needed.
-No product implementation, test execution or additional publication is
-authorised merely by the plan commit.
+Next action: after remote Step 1 publication, user checks the original local
+worktree is clean and on work/structured-ui-shell, fast-forwards from its
+tracking branch (`git pull --ff-only`), reviews the same dev CLI/MCP commands
+and confirms slice 1 acceptance. If the previous incremental patch was
+already applied locally, reconcile that work first; do not blindly reapply
+or discard it. Actual Mac/native GUI results remain pending and separate.
+Do not advance to slice 2 until slice 1 is reviewed and accepted.
+The four creation entry points remain approved; folder row action stays
+unchanged until safe placement. No new toast text. Proposed automatic
+blank-note discard behaviour is still an open UX decision, not part of
+Step 1.
 
 Previous completed toast follow-up (retain results at their recorded scope).
 

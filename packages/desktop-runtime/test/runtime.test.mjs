@@ -29,6 +29,7 @@ import {
   ProfileSpaces,
   CoreClient,
   parseCommand,
+  isProfileCommand,
   commandSchema,
   catalogue,
   stable,
@@ -2218,10 +2219,165 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,20);
+  assert.equal(listed.length,24);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
   assert.equal(restored.status,'active');
   assert.equal(restored.trashedAt,undefined);
+});
+
+test('Note page CLI and named MCP share actual Core, receipts, dates, historical reads and editor-facing changes', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-page-peer-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Peer Notes'), other = profile.createSpace('Other Notes');
+  let now = '2026-12-19T01:00:00.000Z', profiles, services;
+  function attach() {
+    profiles = new ProfileSpaces(profile, () => now);
+    services = new Map([space, other].map(({ spaceId }) => [spaceId,
+      new SpaceService(profile.space(spaceId), qualifiedEngine, { now: () => now, newGrant: () => 'page-peer-grant' })]));
+  }
+  attach();
+  const principal = { scopes: ['read', 'write'], peerId: 'automation' }, readOnly = { ...principal, scopes: ['read'] };
+  const route = { execute(command, actor) {
+    if (isProfileCommand(command)) return profiles.execute(command, actor);
+    return services.get(command.spaceId).execute(command, { ...actor, spaceId: command.spaceId });
+  } };
+  const admitted = [];
+  const client = new CoreClient(command => { admitted.push(command); return route.execute(command, principal); });
+  const reader = new CoreClient(command => route.execute(command, readOnly));
+  const ui = new CoreClient(command => route.execute(command, { ...principal, peerId: 'ui' }));
+  const { runHumanCli } = await import('../src/cli.mjs');
+  async function human(args, { success = true, peer = client, json = true } = {}) {
+    let out = '', err = '';
+    const result = await runHumanCli([...args, ...(json ? ['--json'] : [])], {
+      connect: async () => peer, input: { isTTY: false }, output: { write: value => { out += value; } },
+      errorOutput: { write: value => { err += value; } },
+    });
+    assert.equal(result.ok, success, err + out);
+    return json ? JSON.parse(out) : success ? out : err;
+  }
+  const entry = join(here, 'fixtures/stdio-entry.mjs');
+  async function mcp(name, args, actor = principal) {
+    const frames = [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'page-peer', version: '1' }, capabilities: {} } },
+      { jsonrpc: '2.0', method: 'notifications/initialized' },
+      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: args } },
+    ];
+    const result = await processRun([entry, 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', route, actor);
+    assert.equal(result.exit, 0, result.err);
+    const rows = result.out.trim().split('\n').map(JSON.parse);
+    const tools = rows.find(row => row.id === 2).result.tools;
+    assert.equal(tools.length, 24);
+    for (const method of ['page.create', 'page.list', 'page.read', 'page.update']) {
+      const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
+      assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));
+      assert.deepEqual(tool.inputSchema.required, schema.required.filter(key => key !== 'method' && key !== 'apiVersion'));
+      assert.equal(tool.annotations.readOnlyHint, method === 'page.list' || method === 'page.read');
+      assert.equal(tool.annotations.destructiveHint, method === 'page.update');
+    }
+    const response = rows.find(row => row.id === 3).result, parsed = JSON.parse(response.content[0].text);
+    assert.equal(response.isError, !parsed.ok);
+    return parsed;
+  }
+  const args = ['--space', space.spaceId], properties = { priority: { type: 'text', value: 'high' } };
+  const createArgs = ['pages', 'create', 'Planning', '--body', 'First\r\n\nSecond', '--properties', JSON.stringify(properties), '--operation-id', 'loss-safe-create', ...args];
+  const created = await human(createArgs);
+  assert.match(created.pageId, /^page-[a-f0-9]{64}$/);
+  assert.deepEqual(await human(createArgs), created);
+  const snap = JSON.parse(JSON.stringify(ok(await ui.execute({ apiVersion: 1, spaceId: space.spaceId, method: 'page.read', pageId: created.pageId }))));
+  assert.equal(snap.title, 'Planning');
+  assert.deepEqual(snap.properties, properties);
+  assert.deepEqual(snap.content.value.content.slice(1).map(p => p.content?.[0]?.text ?? ''), ['First', '', 'Second']);
+  // Replay the original admitted request, not the canonicalized read projection.
+  const { apiVersion: _api, method: _method, ...createRequest } = admitted.find(c => c.method === 'page.create');
+  assert.deepEqual(ok(await mcp('clutter_page_create', createRequest)), created);
+  assert.equal((await mcp('clutter_page_create', { ...createRequest, properties: {} })).error.code, 'OPERATION_ID_REUSED');
+
+  const lost = new CoreClient(async command => {
+    const reply = await route.execute(command, principal);
+    if (command.method === 'page.create') { assert.equal(reply.ok, true); throw Error('lost response'); }
+    return reply;
+  });
+  const uncertain = await human(['pages', 'create', ...args], { success: false, peer: lost });
+  assert.equal(uncertain.error.code, 'OUTCOME_UNKNOWN');
+  assert.ok(uncertain.error.operationId);
+  const blank = await human(['pages', 'create', '--operation-id', uncertain.error.operationId, ...args]);
+  assert.equal((await human(['pages', 'read', blank.pageId, ...args])).title, '');
+  const contentFile = join(fixture, 'content.json');
+  writeFileSync(contentFile, JSON.stringify(pageContent('Structured', 'From file')));
+  const fileArgs = ['pages', 'create', '--content-file', contentFile, '--page-id', 'file-page', '--operation-id', 'file-create', ...args];
+  const fromFile = await human(fileArgs);
+  assert.equal(fromFile.pageId, 'file-page');
+  assert.deepEqual(await human(fileArgs), fromFile);
+  assert.equal((await human(['pages', 'read', fromFile.pageId, ...args])).title, 'Structured');
+  assert.equal((await human(['pages', 'create', 'Conflict', '--content-file', contentFile, ...args], { success: false })).error.code, 'INVALID_ARGUMENT');
+  const named = ok(await mcp('clutter_page_create', { ...createRequest, pageId: 'named-page', operationId: 'named-create' }));
+  assert.equal((await human(['pages', 'read', named.pageId, ...args])).title, 'Planning', 'Duplicate note titles are valid');
+  const humanList = await human(['pages', 'list', ...args], { json: false });
+  assert.match(humanList, /HEAD\tSEQUENCE\tTITLE/);
+  assert.ok(humanList.includes(created.head));
+  assert.match(humanList, /New note/);
+  const listed = await human(['pages', 'list', '--limit', '1', ...args]);
+  assert.deepEqual(ok(await mcp('clutter_page_list', { spaceId: space.spaceId, limit: 1 })), listed);
+  assert.equal((await human(['pages', 'list', '--after', listed.next, ...args])).pages.length, 3);
+  const originalDates = await human(['resources', 'list', ...args]), datesFor = (dates, id = created.pageId) => dates.resources.find(r => r.resourceId === id);
+  assert.equal(datesFor(originalDates).createdAt, now);
+  assert.equal(datesFor(originalDates).lastEditedAt, now);
+  assert.equal(datesFor(originalDates).lastOpenedAt, null);
+  assert.deepEqual(ok(await mcp('clutter_page_read', { spaceId: space.spaceId, pageId: created.pageId })), snap);
+  assert.deepEqual(await human(['resources', 'list', ...args]), originalDates);
+
+  now = '2026-12-19T02:00:00.000Z';
+  const changedContent = structuredClone(snap.content);
+  changedContent.value.content[0].content = [{ type: 'text', text: 'Reviewed' }];
+  const patch = { content: changedContent };
+  const editRequest = { spaceId: space.spaceId, pageId: created.pageId, expectedHead: created.head, operationId: 'mcp-edit', patch };
+  const edited = ok(await mcp('clutter_page_update', editRequest));
+  assert.notEqual(edited.head, created.head);
+  const patchFile = join(fixture, 'patch.json'); writeFileSync(patchFile, JSON.stringify(patch));
+  const editArgs = ['pages', 'edit', created.pageId, '--head', created.head, '--patch-file', patchFile, '--operation-id', 'mcp-edit', ...args];
+  assert.deepEqual(await human(editArgs), edited);
+  const reviewed = await human(['pages', 'read', created.pageId, ...args]);
+  assert.equal(reviewed.title, 'Reviewed');
+  assert.deepEqual(reviewed.properties, properties);
+  assert.deepEqual(reviewed.content.value.content.slice(1), snap.content.value.content.slice(1));
+  assert.deepEqual(await human(['pages', 'read', created.pageId, '--at-sequence', String(created.sequence), ...args]), snap);
+  const stale = await human(['pages', 'edit', created.pageId, '--head', created.head, '--patch', JSON.stringify(patch), '--operation-id', 'stale', ...args], { success: false });
+  assert.equal(stale.error.code, 'CONFLICT');
+  assert.match(stale.error.message, /current head/);
+  // A fresh CLI write, then read it through the UI-facing Core client.
+  const cliPatch = { properties: { priority: { type: 'text', value: 'done' } } };
+  const updated = await human(['pages', 'edit', created.pageId, '--head', edited.head, '--patch', JSON.stringify(cliPatch), '--operation-id', 'cli-edit', ...args]);
+  const current = await human(['pages', 'read', created.pageId, ...args]);
+  assert.equal(current.head, updated.head);
+  assert.deepEqual(current.content, reviewed.content);
+  assert.deepEqual(current.properties, cliPatch.properties);
+  assert.equal(ok(await ui.execute({ apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId: created.pageId })).head, updated.head);
+  const denied = await human(['pages', 'create', 'Denied', '--operation-id', 'read-only-create', ...args], { success: false, peer: reader });
+  assert.equal(denied.error.code, 'FORBIDDEN');
+  assert.equal((await human(['pages', 'edit', created.pageId, '--head', updated.head, '--patch', JSON.stringify(cliPatch), ...args], { success: false, peer: reader })).error.code, 'FORBIDDEN');
+  assert.equal((await mcp('clutter_page_update', { ...editRequest, expectedHead: updated.head, operationId: 'denied' }, readOnly)).error.code, 'FORBIDDEN');
+  assert.equal((await mcp('clutter_page_create', { ...createRequest, pageId: 'denied', operationId: 'denied-create' }, readOnly)).error.code, 'FORBIDDEN');
+  assert.equal((await mcp('clutter_page_read', { spaceId: other.spaceId, pageId: created.pageId })).error.code, 'NOT_FOUND');
+  for (const flags of [[], ['--patch', 'not-json'], ['--patch', '{}', '--patch-file', patchFile]]) {
+    assert.equal((await human(['pages', 'edit', created.pageId, '--head', updated.head, ...flags, ...args], { success: false })).error.code, 'INVALID_ARGUMENT');
+  }
+  const editedDates = await human(['resources', 'list', ...args]);
+  assert.equal(datesFor(editedDates).createdAt, datesFor(originalDates).createdAt);
+  assert.equal(datesFor(editedDates).lastEditedAt, now);
+  assert.equal(datesFor(editedDates).lastOpenedAt, null);
+  now = '2026-12-19T03:00:00.000Z';
+  const opened = ok(await ui.execute({ apiVersion: 1, method: 'resource.opened', spaceId: space.spaceId, resourceType: 'page', resourceId: created.pageId, operationId: 'ui-open' }));
+  assert.equal(opened.lastOpenedAt, now);
+  assert.equal(opened.lastEditedAt, datesFor(editedDates).lastEditedAt);
+  assert.deepEqual(ok(await mcp('clutter_resource_metadata_list', { spaceId: space.spaceId })), await human(['resources', 'list', ...args]));
+  profile.close(); profile = SqliteProfile.reopen(directory); attach();
+  assert.deepEqual(await human(createArgs), created);
+  assert.deepEqual(await human(editArgs), edited);
+  assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), current);
+  assert.equal(datesFor(await human(['resources', 'list', ...args])).lastOpenedAt, now);
+  assert.equal((await human(['pages', 'list', ...args])).pages.length, 4);
 });

@@ -57,17 +57,20 @@ const value = result => JSON.parse(result.content[0].text);
 
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
-  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['mcp', '--help'], ['--help-json']]) {
+  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'edit', '--help'], ['mcp', '--help'], ['--help-json']]) {
     const r = await run(f, args); assert.equal(r.code, 0, r.err);
     if (args[0] === '--help-json') assert.ok(JSON.parse(r.out).commands.includes('space.list'));
     else assert.match(r.out, /Usage: clutter/);
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 20);
+  assert.equal(tools.length, 24);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
+  assert.ok(tools.find(tool => tool.name === 'clutter_page_create'));
+  assert.ok(tools.find(tool => tool.name === 'clutter_page_read').annotations.readOnlyHint);
+  assert.ok(tools.find(tool => tool.name === 'clutter_page_update').annotations.destructiveHint);
   assert.equal(existsSync(f.root), false);
   assert.equal(profileRoot({ CLUTTER_PROFILE_ROOT: f.root }), f.root);
 });
@@ -237,7 +240,7 @@ test('combined and independent folder edits share one guarded patch across insta
   const tools = await client.listTools();
   const patchSchema = tools.tools.find(tool => tool.name === 'clutter_folder_update').inputSchema.properties.patch;
   assert.equal(patchSchema.minProperties, 1);
-  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'description', 'icon']);
+  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'favorite', 'description', 'icon']);
   const description = (await tool({ description: 'Only description' }, 2, 'description')).value;
   assert.equal(description.name, edited.name);
   assert.equal(description.revision, 3);
@@ -323,7 +326,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 20);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 24);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -624,4 +627,30 @@ test('folder Trash restore and permanent deletion share Core across installed CL
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_folder_restore', arguments: { spaceId: space.spaceId, folderId: parent.folderId, expectedRevision: 1, operationId: 'denied' } }));
   assert.equal(denied.error.code, 'FORBIDDEN');
+});
+
+test('installed page CLI, named MCP and resource dates use one profile owner', async t => {
+  const f = fixture(), space = await json(f, ['spaces', 'create', 'Note peers']), flags = ['--space', space.spaceId];
+  const createArgs = ['pages', 'create', 'Draft', '--body', 'Paragraph one\nParagraph two', '--operation-id', 'installed-page-create', ...flags];
+  const created = await json(f, createArgs);
+  assert.deepEqual(await json(f, createArgs), created);
+  const client = await mcp(t, f), call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const readArgs = { spaceId: space.spaceId, pageId: created.pageId };
+  const note = (await call('clutter_page_read', readArgs)).value;
+  assert.equal(note.title, 'Draft'); assert.equal(note.content.value.content.length, 3);
+  const dates = (await json(f, ['resources', 'list', ...flags])).resources[0];
+  assert.ok(dates.createdAt); assert.equal(dates.lastOpenedAt, null);
+  const content = structuredClone(note.content); content.value.content[0].content = [{ type: 'text', text: 'Edited' }];
+  const request = { ...readArgs, expectedHead: created.head, operationId: 'installed-page-edit', patch: { content } };
+  const edited = (await call('clutter_page_update', request)).value;
+  const editArgs = ['pages', 'edit', created.pageId, '--head', created.head, '--patch', JSON.stringify(request.patch), '--operation-id', request.operationId, ...flags];
+  assert.deepEqual(await json(f, editArgs), edited);
+  assert.equal((await json(f, ['pages', 'read', created.pageId, ...flags])).title, 'Edited');
+  assert.equal((await json(f, ['pages', 'read', created.pageId, '--at-sequence', String(created.sequence), ...flags])).title, 'Draft');
+  assert.deepEqual((await call('clutter_page_list', { spaceId: space.spaceId })).value, await json(f, ['pages', 'list', ...flags]));
+  assert.deepEqual((await call('clutter_resource_metadata_list', { spaceId: space.spaceId })).value, await json(f, ['resources', 'list', ...flags]));
+  await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
+  const denied = value(await reader.callTool({ name: 'clutter_page_update', arguments: { ...request, expectedHead: edited.head, operationId: 'denied' } }));
+  assert.equal(denied.error.code, 'FORBIDDEN');
+  assert.equal((await json(f, ['pages', 'create', 'Denied', ...flags], 1)).error.code, 'FORBIDDEN');
 });
