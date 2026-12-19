@@ -46,7 +46,7 @@ function avatar(options) {
 }
 const messages = {
   FOLDER_INACTIVE: 'Restore this folder and its ancestors before editing or moving it.',
-  FOLDER_PARENT_INACTIVE: 'Restore the archived or trashed parent first.',
+  FOLDER_PARENT_INACTIVE: 'Restore the trashed parent first.',
   FOLDER_NOT_INACTIVE: 'This folder is already active.',
   FOLDER_NOT_TRASHED: 'Move this folder to Trash before permanently deleting it.',
   FOLDER_NAME_MISMATCH: 'The confirmation must exactly match the current folder name.',
@@ -89,10 +89,10 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     } else if (value.sort) {
       write([value.parentFolderId ?? 'Root', value.sort.key, value.sort.descending, value.revision].map(clean).join('\t'));
     } else if (value.folders) {
-      write(value.folders.length ? 'FOLDER ID\tREVISION\tPARENT ID\tNAME\tFAVORITE\tSTATUS\tARCHIVED AT\tTRASHED AT' : 'No folders here yet.');
-      for (const folder of value.folders) write([folder.folderId, folder.revision, folder.parentFolderId ?? 'Root', folder.name, folder.favorite ? 'Yes' : 'No', folder.status ?? 'active', folder.archivedAt ?? '-', folder.trashedAt ?? '-'].map(clean).join('\t'));
+      write(value.folders.length ? 'FOLDER ID\tREVISION\tPARENT ID\tNAME\tFAVORITE\tSTATUS\tTRASHED AT' : 'No folders here yet.');
+      for (const folder of value.folders) write([folder.folderId, folder.revision, folder.parentFolderId ?? 'Root', folder.name, folder.favorite ? 'Yes' : 'No', folder.status ?? 'active', folder.trashedAt ?? '-'].map(clean).join('\t'));
     } else if (value.folderId && value.name) {
-      write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name, value.favorite ? 'Yes' : 'No', value.status ?? 'active', value.archivedAt ?? '-', value.trashedAt ?? '-'].map(clean).join('\t'));
+      write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name, value.favorite ? 'Yes' : 'No', value.status ?? 'active', value.trashedAt ?? '-'].map(clean).join('\t'));
     } else if (value.pages) {
       write(value.pages.length ? 'PAGE ID\tKIND\tTITLE' : 'No pages in this Space.');
       for (const page of value.pages) write([page.pageId, page.kind, page.title || 'Untitled'].map(clean).join('\t'));
@@ -191,7 +191,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   const folderOptions = command => command.option('--space <id>', 'Space ID or unique name')
     .option('--area <area>', 'notes, assets, or templates', 'notes');
   action(folderOptions(folders.command('list')).option('--parent <id>', 'List immediate children of a folder ID')
-    .option('--root', 'List only root folders').option('--status <status>', 'active, archived, trashed or all', 'active'), async (_, options) => {
+    .option('--root', 'List only root folders').option('--status <status>', 'active, trashed or all', 'active'), async (_, options) => {
     if (options.root && options.parent) throw failure('INVALID_ARGUMENT', 'Choose --root or --parent.');
     const space = await target(options.space, options);
     result(await execute({ apiVersion: 1, method: 'folder.list', spaceId: space.spaceId, area: options.area, status: options.status,
@@ -209,9 +209,9 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const folderRevision = command => command.option('--space <id>', 'Space ID or unique name')
     .requiredOption('--revision <number>', 'Expected folder revision from folders list; keep it on retry', Number);
-  for (const actionName of ['archive', 'trash', 'restore']) {
+  for (const actionName of ['trash', 'restore']) {
     action(folderRevision(folders.command(actionName + ' <folder>'))
-      .description(actionName === 'restore' ? 'Restore own Trash state first, otherwise own archive state' : 'Apply ' + actionName + ' to this folder and its subtree'), async ([folderId], options) => {
+      .description(actionName === 'restore' ? 'Restore this folder from Trash' : 'Apply ' + actionName + ' to this folder and its subtree'), async ([folderId], options) => {
       const space = await target(options.space, options);
       result(await execute({ ...base('folder.' + actionName, options, space.spaceId), folderId, expectedRevision: options.revision }));
     }, true);
@@ -220,7 +220,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     .description('Permanently delete a trashed folder subtree and its unshared files')
     .option('--confirm-name <name>', 'Exact current folder name, required noninteractively'), async ([folderId], options) => {
     const space = await target(options.space, options);
-    const confirmationName = options.confirmName ?? await prompt('Permanently delete this trashed folder and its contents. Type the folder name to confirm.', options);
+    const confirmationName = options.confirmName ?? await prompt('Permanently delete this trashed folder and its subfolders. Type the folder name to confirm.', options);
     result(await execute({ ...base('folder.delete', options, space.spaceId), folderId, expectedRevision: options.revision, confirmationName }));
   }, true);
   for (const [name, favorite] of [['favorite', true], ['unfavorite', false]]) {

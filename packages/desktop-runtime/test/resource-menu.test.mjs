@@ -19,14 +19,14 @@ test('resource menu derives note items, dividers and availability from one actio
       'move-to',
       'create-template',
       'copy-path',
-      'archive',
+      'trash',
     ]
   );
   assert.deepEqual(
     menu.items
       .filter(({ separatorBefore }) => separatorBefore)
       .map(({ id }) => id),
-    ['toggle-favorite', 'copy-path', 'archive']
+    ['toggle-favorite', 'copy-path', 'trash']
   );
   assert.deepEqual(
     menu.items.filter(({ disabled }) => !disabled).map(({ label }) => label),
@@ -42,7 +42,7 @@ test('resource menu derives note items, dividers and availability from one actio
     buildResourceMenu({ ...note, id: 'open-note' }, handlers).items,
     menu.items
   );
-  menu.onSelect('archive');
+  menu.onSelect('trash');
   menu.onSelect('sort-by');
   menu.onSelect('toggle-favorite');
   assert.deepEqual(calls, ['clicked-note']);
@@ -99,7 +99,7 @@ test('resource menu profiles share catalog order and offer only their own action
         'change-icon',
         'create-template',
         'copy-path',
-        'archive',
+        'trash',
       ],
     ],
     [
@@ -110,7 +110,7 @@ test('resource menu profiles share catalog order and offer only their own action
     ['tag-line', ['open-in-note']],
     [
       'asset',
-      ['rename', 'move-to', 'copy-path', 'archive'],
+      ['rename', 'move-to', 'copy-path', 'trash'],
     ],
   ];
   for (const [kind, expected] of cases) {
@@ -123,11 +123,13 @@ test('resource menu profiles share catalog order and offer only their own action
     assert.ok(!items[0].separatorBefore);
   }
 
+  assert.equal(buildResourceMenu({kind:'folder',id:'sample'}).items.find(item=>item.id==='trash').icon,'trash');
   const task = buildResourceMenu({
     kind: 'task',
     id: 'task',
     dueDateLabel: 'Tomorrow',
   });
+  assert.equal(task.items.find(item=>item.id==='delete').icon,'delete');
   assert.equal(
     task.items.find(({ id }) => id === 'change-due-date').trailing,
     'Tomorrow'
@@ -153,7 +155,7 @@ test('resource menu profiles share catalog order and offer only their own action
   );
   assert.deepEqual(
     asset.items.slice(-2).map(({ id }) => id),
-    ['download', 'archive']
+    ['download', 'trash']
   );
   asset.onSelect('download');
   assert.deepEqual(downloads, ['image']);

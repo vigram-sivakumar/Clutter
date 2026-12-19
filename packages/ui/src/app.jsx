@@ -294,6 +294,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onCreateFolder={(...input) => model.createFolder(...input)}
                       onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}
                       onFavoriteFolder={(...input) => model.setFolderFavorite(...input)}
+                      onTrashFolder={(...input) => model.trashFolder(...input)}
+                      onPrepareTrashUndo={trashed => model.prepareFolderTrashUndo(trashed)}
                       onMoveFolder={(...input) => model.moveFolder(...input)}
                       onDropFolder={(...input) => model.dropFolder(...input)}
                       onPrepareMoveUndo={(moved, original) => model.prepareFolderMoveUndo(moved, original)}

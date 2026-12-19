@@ -238,6 +238,31 @@ control; an existing sibling name requires another destination or a rename.
 
 ### Folder commands
 
+Folders have a single recoverable Trash lifecycle. **Move to Trash** in
+a folder's existing sidebar menu hides it and its descendants from active
+folders and Favorites. The Undo toast restores via the captured Core revision;
+its leading slot and the menu/footer use the Trash icon (the former archive
+glyph); text remains Trash. The former bin glyph is now the Delete icon. The footer **Trash** view is deferred; restore and
+permanent deletion are available through the CLI or named MCP:
+
+```sh
+clutter folders trash FOLDER_ID --space SPACE_ID --revision REVISION --operation-id OP_ID
+clutter folders list --space SPACE_ID --status trashed
+clutter folders restore FOLDER_ID --space SPACE_ID --revision REVISION --operation-id RESTORE_ID
+clutter folders delete FOLDER_ID --space SPACE_ID --revision REVISION --confirm-name "Folder name" --operation-id DELETE_ID
+```
+
+Use the current revision from listing; reuse the entire request on an uncertain
+result. Named MCP tools are clutter_folder_trash, clutter_folder_restore,
+clutter_folder_delete, and clutter_folder_list. Status is active (default),
+trashed, or all. Own trashedAt is a UTC instant; inherited Trash does not
+overwrite a child's own date. Restore clears the own flag; an independently
+trashed child stays hidden after restoring its parent. Folder name, favorites
+and sort metadata survive reversible Trash. Permanent deletion requires effective
+Trash and the exact folder name, removes only folders/subfolders and unshared
+folder assets, and does not delete unfiled notes. Schema16 safely converts any
+temporary archived folder data to Trash, without retaining a second lifecycle API.
+
 Folder Favorites use `folder.update` with `patch: { favorite: true }` (or false),
 `expectedRevision` and a stable `operationId`. The menu, CLI and named MCP share
 this command; a retry sets an explicit value rather than toggling the stored flag.

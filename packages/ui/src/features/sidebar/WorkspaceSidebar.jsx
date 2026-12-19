@@ -10,6 +10,7 @@ import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 import { folderNameKey, sortResources } from '@clutter/core';
 import { useToast } from '../../components/toast/ToastProvider';
 import { NewFolderDialog } from './notes/NewFolderDialog.jsx';
+import { showFolderTrashToast } from './notes/folderChangeToast.jsx';
 import { FolderMoveDialog } from './notes/FolderMoveDialog.jsx';
 import { NotesSidebarList } from './notes/NotesSidebarList';
 import { Sidebar } from './Sidebar';
@@ -52,7 +53,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -97,14 +98,23 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
     }
     return { tree: root, favorites: sortResources([...rows.values()].filter(row => row.favorite), { key: 'name', descending: false }) };
   }, [folders, resourceMetadata]);
-  function favoriteFolder(...input) {
+  function runFolderMenuChange(change, icon) {
     const retry = async () => {
-      try { await onFavoriteFolder(...input); }
+      try { await change(); }
       catch (error) { toast.show({ title: error.message, durationMs: 8000,
-        leading: <AppIcon icon="favouriteOutline" />,
+        leading: <AppIcon icon={icon} />,
         actions: error.uncertain ? (dismiss, size) => <Button size={size} variant="ghost" onClick={() => { dismiss(); void retry(); }}>Retry</Button> : undefined }); }
     };
     void retry();
+  }
+  function favoriteFolder(...input) {
+    runFolderMenuChange(() => onFavoriteFolder(...input), 'favouriteOutline');
+  }
+  function trashFolder(folderId, revision) {
+    runFolderMenuChange(async () => {
+      const trashed = await onTrashFolder(folderId, revision);
+      showFolderTrashToast(toast, trashed, onPrepareTrashUndo);
+    }, 'trash');
   }
   const [switchError, setSwitchError] = useState();
   const [switching, setSwitching] = useState(false);
@@ -230,7 +240,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
           />
           <div className="sidebar__footer-actions">
             <SidebarHelpMenu />
-            <SidebarAction label="Archive" icon="archive" />
+            <SidebarAction label="Trash" icon="trash" />
           </div>
         </>
       }
@@ -262,6 +272,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
             onEditFolder={onUpdateFolder && showEditDialog}
             onUpdateFolder={onUpdateFolder}
             onFavoriteFolder={onFavoriteFolder && favoriteFolder}
+            onTrashFolder={onTrashFolder && onPrepareTrashUndo && trashFolder}
             onMoveFolder={listFolders && onMoveFolder && showFolderMove}
             dropFolders={folders}
             onDropFolder={live ? onDropFolder : undefined}

@@ -351,7 +351,7 @@ const folderMetadata = {
   area: folderArea,
   description: optional(text(4096)),
 };
-const folderStatus = union(literal('active'), literal('archived'), literal('trashed'));
+const folderStatus = union(literal('active'), literal('trashed'));
 export type FolderStatus = Infer<typeof folderStatus>;
 export type FolderStatusFilter = FolderStatus | 'all';
 const folderFields = {
@@ -359,7 +359,7 @@ const folderFields = {
   createdAt: utcTimestamp, updatedAt: utcTimestamp, revision: sequence,
   icon: optional(avatar),
   favorite: optional(boolean),
-  status: optional(folderStatus), archivedAt: optional(utcTimestamp), trashedAt: optional(utcTimestamp),
+  status: optional(folderStatus), trashedAt: optional(utcTimestamp),
 };
 export const parseFolder = object(folderFields).parse;
 export const parseFolderCreation = object({ ...folderFields, operationId: id }).parse;
@@ -451,7 +451,6 @@ export const catalogue = {
   'folder.move': object({ ...base, method: literal('folder.move'), operationId: id,
     folderId: id, expectedRevision: sequence, destinationSpaceId: id, parentFolderId: union(id, literalNull()),
     position: optional(folderPosition) }),
-  'folder.archive': object({ ...base, method: literal('folder.archive'), folderId: id, expectedRevision: sequence, operationId: id }),
   'folder.trash': object({ ...base, method: literal('folder.trash'), folderId: id, expectedRevision: sequence, operationId: id }),
   'folder.restore': object({ ...base, method: literal('folder.restore'), folderId: id, expectedRevision: sequence, operationId: id }),
   'folder.delete': object({ ...base, method: literal('folder.delete'), folderId: id, expectedRevision: sequence, operationId: id, confirmationName: folderName }),
@@ -687,7 +686,7 @@ export type ResultFor<C extends Command> = C extends { method: 'resource.metadat
   : FolderResultFor<C>;
 type FolderResultFor<C extends Command> = C extends { method: 'folder.delete' } ? FolderDeletion : C extends { method: 'folder.list' }
   ? FolderList
-  : C extends { method: 'folder.create' | 'folder.rename' | 'folder.update' | 'folder.move' | 'folder.archive' | 'folder.trash' | 'folder.restore' }
+  : C extends { method: 'folder.create' | 'folder.rename' | 'folder.update' | 'folder.move' | 'folder.trash' | 'folder.restore' }
     ? FolderCreation
     : C extends { method: 'folder.icon.read' }
       ? FolderIconFile

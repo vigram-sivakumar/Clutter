@@ -1933,10 +1933,10 @@ test('bundled startup reveals the static sidebar and restored editor together in
     spaceMenu().closest('.overlay').querySelector('.overlay__backdrop').click();
     await ui.wait(() => !spaceMenu());
     const footerActions = [...footer.querySelectorAll('button')];
-    assert.deepEqual(footerActions.map((button) => button.getAttribute('aria-label')), ['Help', 'Archive']);
-    const [help, archive] = footerActions;
-    assert.ok(archive.querySelector('[data-icon=archive] svg'));
-    assert.equal(archive.disabled, true);
+    assert.deepEqual(footerActions.map((button) => button.getAttribute('aria-label')), ['Help', 'Trash']);
+    const [help, trash] = footerActions;
+    assert.ok(trash.querySelector('[data-icon=trash] svg'));
+    assert.equal(trash.disabled, true);
     assert.equal(help.disabled, false);
     assert.equal(help.getAttribute('aria-haspopup'), 'menu');
     assert.equal(help.getAttribute('aria-expanded'), 'false');
@@ -2238,7 +2238,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.deepEqual(actionLabels(panel.querySelector('[data-daily-date]')), ['More actions']);
     await openRowMenu(panel.querySelector('[data-daily-date]'));
     assert.deepEqual(previewActions(), [
-      'Change icon', 'Save as template', 'Copy path', 'Move to archive',
+      'Change icon', 'Save as template', 'Copy path', 'Move to Trash',
     ]);
     await closeRowMenu();
     const currentMonth = currentDate.slice(0, 7);
@@ -5225,4 +5225,58 @@ test('bundled folder Favorites share actions, durable data, peer refresh and ret
   await ui.wait(() => !section(ui, 'Favorites'));
   await peer.wait(() => !section(peer, 'Favorites'));
   assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []); assert.deepEqual(other.errors, []);
+});
+
+test('bundled folder Trash menu removes tree and favorite shortcuts in peer windows and permits headless restore', async t => {
+  const dir=await createSession(resources,{profileDir:join(realpathSync(base),'folder-trash-profile')});
+  sessions.push(dir);
+  const session=readSession(dir,resources),owner=JSON.parse((await run(dir)).out);
+  const command=async input=>{
+    const result=await run(dir,[],JSON.stringify({apiVersion:1,...input}));
+    assert.equal(result.code,0,result.out+result.err);return JSON.parse(result.out).value;
+  };
+  const space=await command({method:'space.create',name:'Trash',operationId:'space'});
+  const parent=await command({method:'folder.create',spaceId:space.spaceId,area:'notes',parentFolderId:null,name:'Parent',operationId:'parent'});
+  const child=await command({method:'folder.create',spaceId:space.spaceId,area:'notes',parentFolderId:parent.folderId,name:'Child',operationId:'child'});
+  await command({method:'folder.update',spaceId:space.spaceId,folderId:child.folderId,expectedRevision:child.revision,patch:{favorite:true},operationId:'favorite'});
+  const config={url:owner.url,spaceId:session.spaceId,initialSpaceId:space.spaceId,token:session.tokens.ui,bootNonce:'trash-ui'};
+  const writes=[];let loseNext=true;
+  const ui=renderBundledBrowser({...config,windowId:'trash-ui'},{async request(address,options){
+    const input=JSON.parse(options.body);
+    if(input.method==='folder.trash'){
+      writes.push(input);
+      if(loseNext){loseNext=false;const response=await fetch(address,options);assert.equal((await response.json()).ok,true);throw Error('lost Trash response');}
+    }
+    return fetch(address,options);
+  }});
+  const peer=renderBundledBrowser({...config,windowId:'trash-peer'});
+  t.after(()=>{ui.dom.window.close();peer.dom.window.close()});
+  const tree=browser=>browser.doc.querySelector(`[data-drag-id="${parent.folderId}"]`);
+  const shortcut=browser=>[...browser.doc.querySelectorAll('.folder__title')].some(node=>node.textContent==='Child');
+  await ui.wait(()=>tree(ui)&&tree(peer)&&shortcut(ui)&&shortcut(peer));
+  assert.equal(ui.doc.querySelector('button[aria-label="Trash"]').disabled,true);
+  assert.equal(ui.doc.querySelector('button[aria-label="Archive"]'),null);
+  tree(ui).querySelector('button[aria-label="More actions"]').click();
+  const action=()=>[...ui.doc.querySelectorAll('[role="menuitem"]')].find(node=>node.textContent.trim()==='Move to Trash');
+  await ui.wait(action);assert.notEqual(action().getAttribute('aria-disabled'),'true');action().click();
+  const retry=()=>[...ui.doc.querySelectorAll('.toast button')].find(node=>node.textContent==='Retry');
+  await ui.wait(retry);retry().click();
+  await ui.wait(()=>!tree(ui)&&!shortcut(ui)&&writes.length===2);
+  await peer.wait(()=>!tree(peer)&&!shortcut(peer));
+  assert.deepEqual(writes[0],writes[1]);
+  let hidden=(await command({method:'folder.list',spaceId:space.spaceId,area:'notes',status:'trashed'})).folders;
+  assert.equal(hidden.length,2);
+  const undo=()=>[...ui.doc.querySelectorAll('.toast button')].find(node=>node.textContent==='Undo');
+  await ui.wait(undo);
+  assert.ok(ui.doc.querySelector('.toast [data-icon="trash"]'));
+  undo().click();
+  await ui.wait(()=>tree(ui)&&shortcut(ui));await peer.wait(()=>tree(peer)&&shortcut(peer));
+  // A later headless Trash/Restore operation uses the same active-list refresh.
+  const live=(await command({method:'folder.list',spaceId:space.spaceId,area:'notes'})).folders;
+  await command({method:'folder.trash',spaceId:space.spaceId,folderId:parent.folderId,expectedRevision:live.find(row=>row.folderId===parent.folderId).revision,operationId:'headless-trash'});
+  await ui.wait(()=>!tree(ui)&&!shortcut(ui));await peer.wait(()=>!tree(peer)&&!shortcut(peer));
+  hidden=(await command({method:'folder.list',spaceId:space.spaceId,area:'notes',status:'trashed'})).folders;
+  await command({method:'folder.restore',spaceId:space.spaceId,folderId:parent.folderId,expectedRevision:hidden.find(row=>row.folderId===parent.folderId).revision,operationId:'restore'});
+  await ui.wait(()=>tree(ui)&&shortcut(ui));await peer.wait(()=>tree(peer)&&shortcut(peer));
+  assert.deepEqual(ui.errors,[]);assert.deepEqual(peer.errors,[]);
 });

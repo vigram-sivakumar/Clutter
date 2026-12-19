@@ -120,6 +120,32 @@ this operation; there is no drag-specific writer or second transaction coordinat
 The pure folderMoveError policy supplies both hover eligibility and transactional
 validation, while database constraints remain final. No schema change is needed.
 
+Schema 16 adopts one recoverable folder lifecycle: Active, Trash and
+permanent deletion. The temporary schema15 archived flag is folded into
+trashed_at (an existing Trash date wins); the archived column, command and
+reply fields are retired. Core resolves inherited Trash from the same hierarchy:
+each folder retains its own UTC trashedAt; restoring a trashed ancestor does
+not restore independently trashed descendants. Normal folder.list reads active
+rows, with trashed/all filters for headless access and the future Trash view.
+Core guards permission, expected revision and exact retry; purge requires
+effective Trash and exact current folder name. Hidden folders retain names,
+favorites, hierarchy and collection settings until purge. ProfileSpaceStore
+retains operation IDs, and ProfileSpaces serializes admitted profile requests
+so retired IDs cannot republish an icon before their transactional rejection.
+
+Permanent purge uses the existing profile transaction and durable asset
+cleanup queue. It removes subtree rows, activity, views, manual-order references
+and obsolete receipts; minimal tombstones prevent stale recreation. Candidate
+icon hashes are checked against every Space grant, current/historical folder
+and Space-avatar references, saved page links and prepared-media receipts.
+Only unreferenced candidates are removed by the existing filesystem owner.
+Notes remain unfiled and are not removed by folder purge yet. The shared
+sidebar catalog's Move to Trash uses folder.trash via WindowWorkspace's existing
+pending-operation and close guard. The immediate action’s Undo toast uses the
+existing move-feedback owner and undo guard; Undo invokes folder.restore using
+the accepted revision and captured operation ID. CLI and named MCP use the same command.
+The Trash view, note placement and note/task lifecycle wiring remain deferred.
+
 Schema 13 separates item dates, activity and container views. Existing folder
 createdAt/updatedAt remain authoritative. PageOperations supplies a validated UTC
 commit timestamp; the existing root/head transaction writes page_metadata only

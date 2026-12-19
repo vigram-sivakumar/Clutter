@@ -123,10 +123,11 @@ export class CoreClient {
           if (result.spaceId !== c.spaceId || result.folderId !== c.folderId || result.operationId !== c.operationId) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
-        if (c.method === 'folder.archive' || c.method === 'folder.trash' || c.method === 'folder.restore') {
+        if (c.method === 'folder.trash' || c.method === 'folder.restore') {
           const folder = parseFolderCreation(v);
           if (folder.folderId !== c.folderId || folder.spaceId !== c.spaceId || folder.operationId !== c.operationId || folder.revision !== c.expectedRevision + 1 ||
-              (c.method === 'folder.archive' && !folder.archivedAt) || (c.method === 'folder.trash' && !folder.trashedAt)) throw Error('INVALID_REPLY');
+              (c.method === 'folder.trash' && (folder.status !== 'trashed' || !folder.trashedAt)) ||
+              (c.method === 'folder.restore' && folder.trashedAt !== undefined)) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'folder.list') {

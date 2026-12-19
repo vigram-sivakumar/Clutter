@@ -276,6 +276,14 @@ export class WindowWorkspace {
     if (entry) entry.retryOnClose = true;
     return task;
   }
+  trashFolder(folderId, expectedRevision) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const task = this.submitFolderChange({ apiVersion: 1, method: 'folder.trash',
+      spaceId: this.spaceId, folderId, expectedRevision });
+    const entry = this.resourceWrites.get('folder:' + folderId);
+    if (entry) entry.retryOnClose = true;
+    return task;
+  }
   dropFolder(folderId, expectedRevision, parentFolderId, position) {
     const task = this.moveFolder(folderId, expectedRevision, this.spaceId, parentFolderId, position);
     const entry = this.resourceWrites.get('folder:' + folderId);
@@ -283,11 +291,17 @@ export class WindowWorkspace {
     return task;
   }
   prepareFolderMoveUndo(moved, original) {
-    const operationId = this.nextId();
-    const target = 'folder:' + moved.folderId;
-    const input = { apiVersion: 1, method: 'folder.move', spaceId: moved.spaceId,
+    return this.prepareFolderUndo({ apiVersion: 1, method: 'folder.move', spaceId: moved.spaceId,
       folderId: moved.folderId, expectedRevision: moved.revision,
-      destinationSpaceId: original.spaceId, parentFolderId: original.parentFolderId };
+      destinationSpaceId: original.spaceId, parentFolderId: original.parentFolderId });
+  }
+  prepareFolderTrashUndo(trashed) {
+    return this.prepareFolderUndo({ apiVersion: 1, method: 'folder.restore', spaceId: trashed.spaceId,
+      folderId: trashed.folderId, expectedRevision: trashed.revision });
+  }
+  prepareFolderUndo(input) {
+    const operationId = this.nextId();
+    const target = 'folder:' + input.folderId;
     return () => {
       if (this.frozen) throw Error('Wait until the window is ready.');
       const task = this.submitResourceChange(target, input, operationId);
@@ -322,6 +336,8 @@ export class WindowWorkspace {
           CONFLICT: input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
           FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_NOT_FOUND: 'This folder is no longer available.',
+          FOLDER_INACTIVE: 'This folder is in Trash.',
+          FOLDER_PARENT_INACTIVE: 'Restore the parent folder first.',
           FOLDER_PARENT_NOT_FOUND: 'This destination is no longer available.',
           INVALID_ORDER: 'This destination changed. Try again.',
           FOLDER_CYCLE: 'Choose a destination outside this folder and its subfolders.',

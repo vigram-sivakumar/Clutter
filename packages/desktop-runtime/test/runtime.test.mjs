@@ -2000,7 +2000,7 @@ test('schema 13 upgrade adds unfavorited defaults without changing folders, acti
   assert.equal(saved.favorite, true);
 });
 
-test('folder lifecycle preserves independent child state, revisions, favorites and reversible placement', async t => {
+test('folder Trash lifecycle preserves independent child state, revisions, favorites and reversible placement', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-lifecycle-'));
   const directory = join(fixture, 'profile'); let profile = SqliteProfile.create(directory);
   t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
@@ -2010,36 +2010,37 @@ test('folder lifecycle preserves independent child state, revisions, favorites a
   const create = (name, parentFolderId = null) => run({ method: 'folder.create', name, parentFolderId, area: 'notes', operationId: 'create-' + name }).then(ok);
   const parent = await create('Parent'), child = await create('Child', parent.folderId), grandchild = await create('Grandchild', child.folderId);
   const favorite = ok(await run({ method: 'folder.update', folderId: child.folderId, expectedRevision: 1, operationId: 'favorite', patch: { favorite: true } }));
-  const childArchived = ok(await run({ method: 'folder.archive', folderId: child.folderId, expectedRevision: favorite.revision, operationId: 'archive-child' }));
-  const archive = { method: 'folder.archive', folderId: parent.folderId, expectedRevision: 1, operationId: 'archive-parent' };
-  code(await core.execute({ apiVersion: 1, spaceId: space.spaceId, ...archive }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
-  const archived = ok(await run(archive));
-  assert.equal(archived.status, 'archived'); assert.ok(archived.archivedAt);
+  const childTrash = ok(await run({ method: 'folder.trash', folderId: child.folderId, expectedRevision: favorite.revision, operationId: 'trash-child' }));
+  const trash = { method: 'folder.trash', folderId: parent.folderId, expectedRevision: 1, operationId: 'trash-parent' };
+  code(await core.execute({ apiVersion: 1, spaceId: space.spaceId, ...trash }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+  const trashed = ok(await run(trash));
+  assert.equal(trashed.status, 'trashed'); assert.ok(trashed.trashedAt);
   assert.equal(profile.listFolders(space.spaceId, 'notes').length, 0);
-  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'archived').length, 3);
-  assert.deepEqual(ok(await run(archive)), archived);
-  code(await run({ ...archive, operationId: 'stale' }), 'CONFLICT');
-  code(await run({ ...archive, method: 'folder.trash' }), 'OPERATION_ID_REUSED');
+  const hidden = profile.listFolders(space.spaceId, 'notes', undefined, 'trashed');
+  assert.equal(hidden.length, 3);
+  assert.equal(hidden.find(folder => folder.folderId === child.folderId).trashedAt, childTrash.trashedAt);
+  assert.equal(hidden.find(folder => folder.folderId === grandchild.folderId).trashedAt, undefined);
+  assert.deepEqual(ok(await run(trash)), trashed);
+  code(await run({ ...trash, operationId: 'stale' }), 'CONFLICT');
+  code(await run({ ...trash, method: 'folder.restore' }), 'OPERATION_ID_REUSED');
+  code(await run({ ...trash, method: 'folder.archive' }), 'INVALID_REQUEST');
+  code(await run({ method: 'folder.list', area: 'notes', status: 'archived' }), 'INVALID_REQUEST');
   code(await run({ method: 'folder.create', area: 'notes', parentFolderId: parent.folderId, name: 'Blocked', operationId: 'blocked' }), 'FOLDER_INACTIVE');
-  code(await run({ method: 'folder.update', folderId: child.folderId, expectedRevision: childArchived.revision, operationId: 'edit-inactive', patch: { name: 'Blocked' } }), 'FOLDER_INACTIVE');
+  code(await run({ method: 'folder.update', folderId: child.folderId, expectedRevision: childTrash.revision, operationId: 'edit-inactive', patch: { name: 'Blocked' } }), 'FOLDER_INACTIVE');
   code(await run({ method: 'folder.restore', folderId: grandchild.folderId, expectedRevision: 1, operationId: 'restore-inherited' }), 'FOLDER_PARENT_INACTIVE');
   code(await run({ method: 'resource.opened', resourceType: 'folder', resourceId: child.folderId, operationId: 'open-inactive' }), 'FOLDER_INACTIVE');
   code(await run({ method: 'collection.view.update', area: 'notes', parentFolderId: parent.folderId, expectedRevision: 0,
     operationId: 'sort-inactive', sort: { key: 'name', descending: false } }), 'FOLDER_INACTIVE');
-  const parentRestored = ok(await run({ method: 'folder.restore', folderId: parent.folderId, expectedRevision: archived.revision, operationId: 'restore-parent' }));
-  assert.equal(parentRestored.status, 'active');
-  assert.deepEqual(profile.listFolders(space.spaceId, 'notes').map(folder => folder.folderId), [parent.folderId]);
-  const trashed = ok(await run({ method: 'folder.trash', folderId: child.folderId, expectedRevision: childArchived.revision, operationId: 'trash-child' }));
-  assert.equal(trashed.status, 'trashed'); assert.equal(trashed.archivedAt, childArchived.archivedAt);
   profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
-  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'trashed').length, 2);
-  const fromTrash = ok(await run({ method: 'folder.restore', folderId: child.folderId, expectedRevision: trashed.revision, operationId: 'restore-trash' }));
-  assert.equal(fromTrash.status, 'archived'); assert.equal(fromTrash.trashedAt, undefined);
-  const restored = ok(await run({ method: 'folder.restore', folderId: child.folderId, expectedRevision: fromTrash.revision, operationId: 'unarchive-child' }));
+  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'trashed').length, 3);
+  const parentRestored = ok(await run({ method: 'folder.restore', folderId: parent.folderId, expectedRevision: trashed.revision, operationId: 'restore-parent' }));
+  assert.equal(parentRestored.status, 'active'); assert.equal(parentRestored.trashedAt, undefined);
+  assert.deepEqual(profile.listFolders(space.spaceId, 'notes').map(folder => folder.folderId), [parent.folderId]);
+  const restored = ok(await run({ method: 'folder.restore', folderId: child.folderId, expectedRevision: childTrash.revision, operationId: 'restore-child' }));
   assert.equal(restored.status, 'active'); assert.equal(restored.favorite, true); assert.equal(restored.createdAt, child.createdAt);
   assert.equal(restored.parentFolderId, parent.folderId);
   assert.equal(profile.listFolders(space.spaceId, 'notes').length, 3);
-  assert.deepEqual(ok(await run(archive)), archived, 'old lifecycle receipt never reapplies state');
+  assert.deepEqual(ok(await run(trash)), trashed, 'old lifecycle receipt never reapplies state');
   assert.equal(profile.listFolders(space.spaceId, 'notes').length, 3);
 });
 
@@ -2059,7 +2060,10 @@ test('trashed folder purge removes subtree and obsolete receipts while protectin
     operationId: 'child-create', icon: { type: 'image', mime: 'image/png', payload: toBase64(sharedPng) } };
   const child = ok(await run(childRequest));
   const shared = ok(await run({ ...childRequest, spaceId: b.spaceId, parentFolderId: null, name: 'Shared elsewhere', operationId: 'shared' }));
-  const oldIcon = ok(await run({ method: 'folder.update', folderId: parent.folderId, expectedRevision: 1, operationId: 'remove-old-icon', patch: { icon: null } }));
+  const editRequest = { method: 'folder.update', folderId: parent.folderId, expectedRevision: 1, operationId: 'replace-icon',
+    patch: { icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(7,3)) } } };
+  const edited = ok(await run(editRequest));
+  const oldIcon = ok(await run({ method: 'folder.update', folderId: parent.folderId, expectedRevision: edited.revision, operationId: 'remove-old-icon', patch: { icon: null } }));
   await new SpaceService(profile.space(a.spaceId), qualifiedEngine).execute(create(a.spaceId), { spaceId: a.spaceId, scopes: ['read', 'write'] });
   ok(await run({ method: 'resource.opened', resourceType: 'folder', resourceId: child.folderId, operationId: 'opened' }));
   ok(await run({ method: 'collection.view.update', area: 'notes', parentFolderId: null, expectedRevision: 0, operationId: 'order',
@@ -2077,7 +2081,10 @@ test('trashed folder purge removes subtree and obsolete receipts while protectin
   assert.equal(existsSync(join(directory, 'media', 'objects', parent.icon.hash)), false, 'obsolete private icon is removed');
   assert.deepEqual(Buffer.from(profile.readFolderIcon(b.spaceId, shared.folderId, shared.icon.hash).bytes), sharedPng);
   code(await run(createRequest), 'FOLDER_DELETED'); code(await run(childRequest), 'FOLDER_DELETED');
-  code(await run({ method: 'folder.update', folderId: parent.folderId, expectedRevision: 1, operationId: 'remove-old-icon', patch: { icon: null } }), 'FOLDER_DELETED');
+  assert.equal(existsSync(join(directory, 'media', 'objects', parent.icon.hash)), false, 'retired create must not publish the old icon before rejection');
+  code(await run(editRequest), 'FOLDER_DELETED');
+  assert.equal(existsSync(join(directory, 'media', 'objects', edited.icon.hash)), false, 'retired edit must not publish the purged replacement icon before rejection');
+  code(await run({ method: 'folder.update', folderId: parent.folderId, expectedRevision: edited.revision, operationId: 'remove-old-icon', patch: { icon: null } }), 'FOLDER_DELETED');
   assert.deepEqual(ok(await run(actual)), deleted);
   code(await core.execute({ apiVersion: 1, spaceId: a.spaceId, ...actual }, { ...principal, peerId: 'other' }), 'OPERATION_NOT_OWNED');
   profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
@@ -2093,29 +2100,128 @@ test('trashed folder purge removes subtree and obsolete receipts while protectin
   db.close(); profile = SqliteProfile.reopen(directory);
 });
 
-test('folder archive UTC dates survive restart and Trash; unarchive then archive records a fresh date', async t => {
-  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-archive-dates-')), directory = join(fixture, 'profile');
+test('folder Trash UTC date survives restart, clears on restore and records a fresh date on re-trash', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-trash-dates-')), directory = join(fixture, 'profile');
   let profile = SqliteProfile.create(directory); t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
   const space = profile.createSpace('Dates'), principal = { scopes: ['read', 'write'], peerId: 'dates' };
   let now = '2026-12-19T10:00:00.000Z', core = new ProfileSpaces(profile, () => now);
   const run = input => core.execute({ apiVersion: 1, spaceId: space.spaceId, ...input }, principal);
-  const folder = ok(await run({ method: 'folder.create', name: 'Peaches', parentFolderId: null, area: 'notes', operationId: 'create' }));
-  now = '2026-12-19T11:00:00.000Z';
-  const archiveInput = { method: 'folder.archive', folderId: folder.folderId, expectedRevision: 1, operationId: 'archive' };
-  const archived = ok(await run(archiveInput)); assert.equal(archived.archivedAt, now);
+  const folder = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Dated', operationId: 'create' }));
+  const trash = { method: 'folder.trash', folderId: folder.folderId, expectedRevision: 1, operationId: 'trash' };
+  const trashed = ok(await run(trash)); assert.equal(trashed.trashedAt, now);
   const originalDate = now;
   profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile, () => now);
-  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'archived')[0].archivedAt, originalDate);
-  now = '2026-12-19T12:00:00.000Z';
-  const trashed = ok(await run({ method: 'folder.trash', folderId: folder.folderId, expectedRevision: archived.revision, operationId: 'trash' }));
-  assert.equal(trashed.archivedAt, originalDate); assert.equal(trashed.trashedAt, now);
-  const restored = ok(await run({ method: 'folder.restore', folderId: folder.folderId, expectedRevision: trashed.revision, operationId: 'restore-trash' }));
-  assert.equal(restored.archivedAt, originalDate); assert.equal(restored.status, 'archived');
-  const active = ok(await run({ method: 'folder.restore', folderId: folder.folderId, expectedRevision: restored.revision, operationId: 'unarchive' }));
-  assert.equal(active.archivedAt, undefined); assert.equal(active.status, 'active');
-  now = '2026-12-20T01:02:03.000Z';
-  const again = ok(await run({ ...archiveInput, expectedRevision: active.revision, operationId: 'archive-again' }));
-  assert.equal(again.archivedAt, now); assert.notEqual(again.archivedAt, originalDate);
-  assert.deepEqual(ok(await run(archiveInput)), archived);
-  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'archived')[0].archivedAt, now);
+  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'trashed')[0].trashedAt, originalDate);
+  now = '2026-12-20T10:00:00.000Z';
+  const active = ok(await run({ method: 'folder.restore', folderId: folder.folderId, expectedRevision: trashed.revision, operationId: 'restore' }));
+  assert.equal(active.trashedAt, undefined); assert.equal(active.status, 'active');
+  now = '2026-12-21T10:00:00.000Z';
+  const again = ok(await run({ ...trash, expectedRevision: active.revision, operationId: 'trash-again' }));
+  assert.equal(again.trashedAt, now); assert.notEqual(again.trashedAt, originalDate);
+  assert.deepEqual(ok(await run(trash)), trashed);
+  assert.equal(profile.listFolders(space.spaceId, 'notes', undefined, 'trashed')[0].trashedAt, now);
+});
+
+test('schema 15 archive state migrates into single Trash without changing folder identity or reviving retired commands', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-trash-upgrade-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory); t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Migrated'), principal = { scopes: ['read', 'write'], peerId: 'migration' };
+  let core = new ProfileSpaces(profile);
+  const run = input => core.execute({ apiVersion: 1, spaceId: space.spaceId, ...input }, principal);
+  const make = { method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Parent', operationId: 'parent' };
+  const parent = ok(await run(make));
+  const child = ok(await run({ ...make, parentFolderId: parent.folderId, name: 'Child', operationId: 'child' }));
+  const archivedAt = '2026-12-18T10:00:00.000Z', trashedAt = '2026-12-19T10:00:00.000Z';
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec('ALTER TABLE folders ADD COLUMN archived_at TEXT');
+  db.prepare('UPDATE folders SET archived_at=?,revision=2 WHERE folder_id=?').run(archivedAt,parent.folderId);
+  db.prepare('UPDATE folders SET archived_at=?,trashed_at=?,revision=3 WHERE folder_id=?').run(archivedAt,trashedAt,child.folderId);
+  const insert = db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)');
+  insert.run(space.spaceId,'old-archive',principal.peerId,stable({method:'folder.archive',folderId:parent.folderId,expectedRevision:1}),
+    JSON.stringify({...parent,operationId:undefined,revision:2,status:'archived',archivedAt}));
+  db.exec('PRAGMA user_version=15'); db.close();
+  profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile);
+  const rows = profile.listFolders(space.spaceId,'notes',undefined,'trashed');
+  assert.equal(rows.length,2);
+  assert.equal(rows.find(row=>row.folderId===parent.folderId).trashedAt,archivedAt);
+  assert.equal(rows.find(row=>row.folderId===child.folderId).trashedAt,trashedAt);
+  assert.equal(rows.some(row => 'archivedAt' in row),false);
+  assert.deepEqual(ok(await run(make)),parent);
+  code(await run({method:'folder.restore',folderId:parent.folderId,expectedRevision:2,operationId:'old-archive'}),'OPERATION_ID_REUSED');
+  const restored=ok(await run({method:'folder.restore',folderId:parent.folderId,expectedRevision:2,operationId:'restore'}));
+  assert.equal(restored.status,'active');
+  assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
+  profile.close();
+  const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,16);
+  assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
+  migrated.close();profile=SqliteProfile.reopen(directory);
+});
+
+test('folder purge removes historical cross-Space icon grants but retains prepared media and historical Space avatars', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-purge-grants-')), directory = join(fixture, 'profile');
+  const profile = SqliteProfile.create(directory); t.after(() => { profile.close(); rmSync(fixture,{recursive:true,force:true}); });
+  const a=profile.createSpace('A'), b=profile.createSpace('B'), principal={scopes:['read','write'],peerId:'writer'}, core=new ProfileSpaces(profile);
+  const run = (spaceId,input) => core.execute({apiVersion:1,spaceId,...input},principal).then(ok);
+  const files=[screenshotPng(12,7),screenshotPng(13,7),screenshotPng(14,7)];
+  const image=payload=>({type:'image',mime:'image/png',payload:toBase64(payload)});
+  const folders=[];
+  for (const [i,file] of files.entries()) {
+    const folder=await run(a.spaceId,{method:'folder.create',area:'notes',parentFolderId:null,name:'Item '+i,operationId:'create-'+i,icon:image(file)});
+    const moved=await run(a.spaceId,{method:'folder.move',folderId:folder.folderId,expectedRevision:folder.revision,destinationSpaceId:b.spaceId,parentFolderId:null,operationId:'move-'+i});
+    folders.push(await run(b.spaceId,{method:'folder.update',folderId:moved.folderId,expectedRevision:moved.revision,patch:{icon:null},operationId:'clear-'+i}));
+    folders[i].oldHash=folder.icon.hash;
+  }
+  const pageService=new SpaceService(profile.space(b.spaceId),qualifiedEngine);
+  const pagePrincipal={...principal,spaceId:b.spaceId};
+  ok(await pageService.execute(create(b.spaceId),pagePrincipal));
+  const prepared=ok(await pageService.execute({apiVersion:1,spaceId:b.spaceId,pageId:'p',method:'media.prepare',operationId:'prepare-shared',mime:'image/png',payload:toBase64(files[1])},pagePrincipal));
+  assert.equal(prepared.preparedAsset,folders[1].oldHash);
+  await run(b.spaceId,{method:'space.update',patch:{avatar:image(files[2])},operationId:'avatar'});
+  await run(b.spaceId,{method:'space.update',patch:{avatar:null},operationId:'clear-avatar'});
+  for (const [i,folder] of folders.entries()) {
+    const trashed=await run(b.spaceId,{method:'folder.trash',folderId:folder.folderId,expectedRevision:folder.revision,operationId:'trash-'+i});
+    await run(b.spaceId,{method:'folder.delete',folderId:folder.folderId,expectedRevision:trashed.revision,confirmationName:folder.name,operationId:'purge-'+i});
+    assert.equal(existsSync(join(directory,'media','objects',folder.oldHash)),i!==0);
+  }
+  assert.equal(profile.space(b.spaceId).assetMeta(prepared.preparedAsset).bytes,files[1].length);
+  assert.equal((await run(b.spaceId,{method:'space.update',patch:{avatar:image(files[2])},operationId:'avatar'})).avatar.hash,folders[2].oldHash);
+});
+
+test('folder Trash uses the same actual Core in human CLI and named MCP adapters over the test transport', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-trash-peer-')), directory = join(fixture, 'profile');
+  const profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Adapter'), principal = { scopes: ['read', 'write'], peerId: 'adapter' };
+  const core = new ProfileSpaces(profile), client = new CoreClient(command => core.execute(command, principal));
+  const folder = ok(await client.execute({apiVersion:1,spaceId:space.spaceId,method:'folder.create',area:'notes',parentFolderId:null,name:'Folder',operationId:'create'}));
+  const {runHumanCli}=await import('../src/cli.mjs');
+  async function human(args, success=true) {
+    let text='',error='';
+    const result=await runHumanCli(args,{connect:async()=>client,input:{isTTY:false},output:{write:value=>{text+=value}},errorOutput:{write:value=>{error+=value}}});
+    assert.equal(result.ok,success,error+text);
+    return text;
+  }
+  const trash=JSON.parse(await human(['folders','trash',folder.folderId,'--space',space.spaceId,'--revision','1','--operation-id','trash','--json']));
+  assert.equal(trash.status,'trashed');assert.ok(trash.trashedAt);
+  assert.match(await human(['folders','list','--space',space.spaceId,'--status','trashed']),/TRASHED AT/);
+  assert.doesNotMatch(await human(['folders','--help']),/archive/i);
+  const entry=join(here,'fixtures/stdio-entry.mjs');
+  const messages=[
+    {jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',clientInfo:{name:'test',version:'1'},capabilities:{}}},
+    {jsonrpc:'2.0',method:'notifications/initialized'},
+    {jsonrpc:'2.0',id:2,method:'tools/list'},
+    {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'clutter_folder_trash',arguments:{spaceId:space.spaceId,folderId:folder.folderId,expectedRevision:1,operationId:'trash'}}}
+  ];
+  const result=await processRun([entry,'mcp'],messages.map(JSON.stringify).join('\n')+'\n',core,principal);
+  assert.equal(result.exit,0,result.err);
+  const rows=result.out.trim().split('\n').map(JSON.parse);
+  const listed=rows.find(row=>row.id===2).result.tools;
+  assert.equal(listed.length,20);
+  assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
+  assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
+  const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
+  assert.equal(restored.status,'active');
+  assert.equal(restored.trashedAt,undefined);
 });

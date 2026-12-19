@@ -44,7 +44,7 @@ export function IconPickerImage({ active, autoFocus, hasIcon, onRemove, onSelect
             disabled={!hasIcon}
             onClick={onRemove}
           >
-            <AppIcon icon="trash" />
+            <AppIcon icon="delete" />
           </Button>
         )}
         <div className="icon-picker__image-footer-actions">

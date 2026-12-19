@@ -6,6 +6,7 @@ import type { FolderPatch, Principal, ProfileSpaceStore } from './ports.ts';
 export class ProfileSpaces {
   private readonly store: ProfileSpaceStore;
   private readonly now: () => string;
+  private tail: Promise<unknown> = Promise.resolve();
 
   constructor(store: ProfileSpaceStore, now: () => string = () => new Date().toISOString()) {
     this.store = store;
@@ -18,7 +19,16 @@ export class ProfileSpaces {
     return avatar;
   }
 
-  async execute(value: unknown, principal: Pick<Principal, 'scopes' | 'peerId'>): Promise<Reply<ResultFor<ProfileCommand>>> {
+  execute(value: unknown, principal: Pick<Principal, 'scopes' | 'peerId'>): Promise<Reply<ResultFor<ProfileCommand>>> {
+    // Admit profile writes and their asynchronous image publication in order.
+    // As in SpaceService, a rejected request does not stop subsequent requests.
+    const run = () => this.executeAdmitted(value, principal);
+    const result = this.tail.then(run, run);
+    this.tail = result;
+    return result;
+  }
+
+  private async executeAdmitted(value: unknown, principal: Pick<Principal, 'scopes' | 'peerId'>): Promise<Reply<ResultFor<ProfileCommand>>> {
     try {
       const command = parseCommand(value);
       if (!isProfileCommand(command)) throw new Fault('INVALID_REQUEST');
@@ -59,8 +69,8 @@ export class ProfileSpaces {
       }
       if (command.method === 'folder.delete')
         return { ok: true, value: this.store.deleteFolder(command.spaceId, command.folderId, command.expectedRevision, command.confirmationName, operation) };
-      if (command.method === 'folder.archive' || command.method === 'folder.trash' || command.method === 'folder.restore') {
-        const action = command.method.slice('folder.'.length) as 'archive' | 'trash' | 'restore';
+      if (command.method === 'folder.trash' || command.method === 'folder.restore') {
+        const action = command.method.slice('folder.'.length) as 'trash' | 'restore';
         const folder = this.store.changeFolderLifecycle(command.spaceId, command.folderId, command.expectedRevision, action, operation, parseSpaceCreatedAt(this.now())!);
         return { ok: true, value: { ...folder, operationId: operation.id } };
       }
@@ -68,6 +78,7 @@ export class ProfileSpaces {
         const name = command.name.trim();
         if (/[\u0000-\u001f\u007f]/u.test(name)) throw new Fault('INVALID_FOLDER_NAME');
         if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+        this.store.assertFolderOperationAvailable(command.spaceId, operation);
         const description = command.description?.trim();
         const icon = command.icon && await this.prepareAvatar(command.icon);
         const folder = this.store.createFolder({
@@ -86,6 +97,7 @@ export class ProfileSpaces {
         if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
         const input: { name?: string; description?: string | null; icon?: SpaceAvatarInput | null; favorite?: boolean } =
           command.method === 'folder.rename' ? { name: command.name } : command.patch;
+        this.store.assertFolderOperationAvailable(command.spaceId, operation);
         const patch: FolderPatch = {};
         if (input.favorite !== undefined) patch.favorite = input.favorite;
         if (input.name !== undefined) {

@@ -144,7 +144,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -165,9 +165,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15) {
         atomic(this.db, () => {
-          if (version !== 14) {
+          if (version !== 14 && version !== 15) {
             if (version !== 13) {
               if (version !== 10 && version !== 11 && version !== 12) {
                 if (version === 4) {
@@ -188,9 +188,14 @@ export class SqliteProfile implements ProfileSpaceStore {
             }
             this.db.exec(profileFolderFavoriteSchema);
           }
-          if (!this.db.prepare("PRAGMA table_info(folders)").all().some(row => row.name === 'archived_at'))
+          if (!this.db.prepare("PRAGMA table_info(folders)").all().some(row => row.name === 'trashed_at'))
             this.db.exec(profileFolderLifecycleColumns);
           this.db.exec(profileFolderLifecycleSchema);
+          // The temporary schema15 had two lifecycle states. Preserve actual
+          // Trash dates, convert independently archived folders, and remove
+          // the old column and reply fields rather than supporting two APIs.
+          if (this.db.prepare("PRAGMA table_info(folders)").all().some(row => row.name === 'archived_at'))
+            this.migrateFolderTrash();
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -204,6 +209,31 @@ export class SqliteProfile implements ProfileSpaceStore {
     } catch (error) {
       this.db.close();
       throw error;
+    }
+  }
+
+  private migrateFolderTrash(): void {
+    this.db.exec(`UPDATE folders SET trashed_at=COALESCE(trashed_at,archived_at);
+      ALTER TABLE folders DROP COLUMN archived_at;`);
+    for (const table of ['folder_creations', 'folder_operations']) {
+      for (const row of this.db.prepare('SELECT * FROM ' + table).all()) {
+        const saved = JSON.parse(String(row.result));
+        const request = JSON.parse(String(row.request));
+        // Archive commands and a legacy partial restore are not valid
+        // commands in the single-state lifecycle. Retain operation identity
+        // so neither can become a new mutation through a reused ID.
+        if (request.method === 'folder.archive' || (request.method === 'folder.restore' && saved.archivedAt)) {
+          this.db.prepare('INSERT INTO folder_retired_operations VALUES (?,?,?,?,?,NULL)').run(
+            row.space_id!, row.operation_id!, row.actor_id!, digest(String(row.request)), 'superseded');
+          this.db.prepare('DELETE FROM ' + table + ' WHERE space_id=? AND operation_id=?').run(row.space_id!, row.operation_id!);
+          continue;
+        }
+        if (saved.status === 'archived') saved.status = 'trashed';
+        if (saved.archivedAt && !saved.trashedAt) saved.trashedAt = saved.archivedAt;
+        delete saved.archivedAt;
+        this.db.prepare('UPDATE ' + table + ' SET result=? WHERE space_id=? AND operation_id=?')
+          .run(stable(saved), row.space_id!, row.operation_id!);
+      }
     }
   }
 
@@ -431,8 +461,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       parentFolderId: row.parent_folder_id, name: row.name,
       createdAt: row.created_at, updatedAt: row.updated_at, revision: row.revision,
       favorite: Boolean(row.favorite),
-      status: row.trashed_at ? 'trashed' : row.archived_at ? 'archived' : 'active',
-      ...(row.archived_at ? { archivedAt: row.archived_at } : {}),
+      status: row.trashed_at ? 'trashed' : 'active',
       ...(row.trashed_at ? { trashedAt: row.trashed_at } : {}),
       ...(row.description === null ? {} : { description: row.description }),
       ...(row.icon === null ? {} : { icon: JSON.parse(String(row.icon)) }),
@@ -459,9 +488,10 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (this.currentFolder(spaceId, folderId).status !== 'active') throw new Fault('FOLDER_INACTIVE');
   }
 
-  private checkRetiredFolderOperation(spaceId: string, operation: SpaceOperation): void {
-    const retired = this.db.prepare('SELECT actor_id FROM folder_retired_operations WHERE space_id=? AND operation_id=?').get(spaceId, operation.id);
-    if (retired) throw new Fault(retired.actor_id === operation.actorId ? 'FOLDER_DELETED' : 'OPERATION_NOT_OWNED');
+  assertFolderOperationAvailable(spaceId: string, operation: SpaceOperation): void {
+    const retired = this.db.prepare('SELECT actor_id,kind FROM folder_retired_operations WHERE space_id=? AND operation_id=?').get(spaceId, operation.id);
+    if (retired) throw new Fault(retired.actor_id !== operation.actorId ? 'OPERATION_NOT_OWNED'
+      : retired.kind === 'superseded' ? 'OPERATION_ID_REUSED' : 'FOLDER_DELETED');
   }
 
   private assertFolderParent(spaceId: string, area: FolderArea, parentFolderId: string): void {
@@ -474,7 +504,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     return this.writeProfile(() => {
       const { spaceId, area, parentFolderId, name, nameKey, description, icon } = input;
       const request = stable(input);
-      this.checkRetiredFolderOperation(spaceId, operation);
+      this.assertFolderOperationAvailable(spaceId, operation);
       const edit = this.db.prepare('SELECT actor_id FROM folder_operations WHERE space_id=? AND operation_id=?')
         .get(spaceId, operation.id);
       if (edit) throw new Fault(edit.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
@@ -510,7 +540,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     return this.writeProfile(() => {
       if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
       const request = stable({ folderId, expectedRevision, patch });
-      this.checkRetiredFolderOperation(spaceId, operation);
+      this.assertFolderOperationAvailable(spaceId, operation);
       const creation = this.db.prepare('SELECT actor_id FROM folder_creations WHERE space_id=? AND operation_id=?')
         .get(spaceId, operation.id);
       if (creation) throw new Fault(creation.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
@@ -557,7 +587,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     return this.writeProfile(() => {
       if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
       const request = stable({ folderId, expectedRevision, destinationSpaceId, parentFolderId, ...(position ? { position } : {}) });
-      this.checkRetiredFolderOperation(spaceId, operation);
+      this.assertFolderOperationAvailable(spaceId, operation);
       const creation = this.db.prepare('SELECT actor_id FROM folder_creations WHERE space_id=? AND operation_id=?')
         .get(spaceId, operation.id);
       if (creation) throw new Fault(creation.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
@@ -639,10 +669,10 @@ export class SqliteProfile implements ProfileSpaceStore {
   }
 
   changeFolderLifecycle(spaceId: string, folderId: string, expectedRevision: number,
-    action: 'archive' | 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder {
+    action: 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder {
     return this.writeProfile(() => {
       if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
-      this.checkRetiredFolderOperation(spaceId, operation);
+      this.assertFolderOperationAvailable(spaceId, operation);
       const request = stable({ method: 'folder.' + action, folderId, expectedRevision });
       const creation = this.db.prepare('SELECT actor_id FROM folder_creations WHERE space_id=? AND operation_id=?').get(spaceId, operation.id);
       if (creation) throw new Fault(creation.actor_id === operation.actorId ? 'OPERATION_ID_REUSED' : 'OPERATION_NOT_OWNED');
@@ -654,18 +684,11 @@ export class SqliteProfile implements ProfileSpaceStore {
       }
       const folder = this.currentFolder(spaceId, folderId);
       if (folder.revision !== expectedRevision) throw new Fault('CONFLICT');
-      let column: 'archived_at' | 'trashed_at', value: string | null;
-      if (action === 'restore') {
-        if (folder.trashedAt) column = 'trashed_at';
-        else if (folder.archivedAt) column = 'archived_at';
-        else throw new Fault(folder.status === 'active' ? 'FOLDER_NOT_INACTIVE' : 'FOLDER_PARENT_INACTIVE');
-        value = null;
-      } else {
-        if (action === 'archive' && folder.status !== 'active') throw new Fault('FOLDER_INACTIVE');
-        if (action === 'trash' && folder.status === 'trashed') throw new Fault('FOLDER_INACTIVE');
-        column = action === 'archive' ? 'archived_at' : 'trashed_at'; value = timestamp;
-      }
-      this.db.prepare('UPDATE folders SET ' + column + '=?,updated_at=?,revision=revision+1 WHERE folder_id=?').run(value, timestamp, folderId);
+      if (action === 'restore' && !folder.trashedAt)
+        throw new Fault(folder.status === 'active' ? 'FOLDER_NOT_INACTIVE' : 'FOLDER_PARENT_INACTIVE');
+      if (action === 'trash' && folder.status !== 'active') throw new Fault('FOLDER_INACTIVE');
+      this.db.prepare('UPDATE folders SET trashed_at=?,updated_at=?,revision=revision+1 WHERE folder_id=?')
+        .run(action === 'trash' ? timestamp : null, timestamp, folderId);
       const result = this.currentFolder(spaceId, folderId);
       this.db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)').run(spaceId, operation.id, operation.actorId, request, stable(result));
       return result;
@@ -695,19 +718,15 @@ export class SqliteProfile implements ProfileSpaceStore {
         SELECT f.folder_id FROM folders f JOIN subtree p ON f.parent_folder_id=p.folder_id WHERE f.space_id=?
       ) SELECT f.* FROM folders f JOIN subtree USING(folder_id)`).all(spaceId, folderId, spaceId);
       const ids = new Set(subtree.map(row => String(row.folder_id)));
-      const candidates = new Map<string, Set<string>>();
-      const candidate = (ownerSpace: string, hash: unknown) => {
-        if (typeof hash !== 'string') return;
-        if (!candidates.has(ownerSpace)) candidates.set(ownerSpace, new Set());
-        candidates.get(ownerSpace)!.add(hash);
-      };
-      for (const row of subtree) candidate(spaceId, row.icon_hash);
+      const candidates = new Set<string>();
+      const candidate = (hash: unknown) => { if (typeof hash === 'string') candidates.add(hash); };
+      for (const row of subtree) candidate(row.icon_hash);
       // Scrub earlier locations/metadata too: moved folders keep stable IDs.
       for (const table of ['folder_creations', 'folder_operations']) {
         for (const row of this.db.prepare('SELECT * FROM ' + table).all()) {
           const previous = JSON.parse(String(row.result));
           if (!ids.has(previous.folderId)) continue;
-          candidate(String(row.space_id), previous.icon?.hash);
+          candidate(previous.icon?.hash);
           this.db.prepare('INSERT INTO folder_retired_operations VALUES (?,?,?,?,?,NULL)').run(
             row.space_id!, row.operation_id!, row.actor_id!, digest(String(row.request)), 'retired');
           this.db.prepare('DELETE FROM ' + table + ' WHERE space_id=? AND operation_id=?').run(row.space_id!, row.operation_id!);
@@ -731,19 +750,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         SELECT folder_id FROM folders WHERE space_id=? AND folder_id=? UNION
         SELECT f.folder_id FROM folders f JOIN subtree p ON f.parent_folder_id=p.folder_id WHERE f.space_id=?
       ) DELETE FROM folders WHERE folder_id IN (SELECT folder_id FROM subtree)`).run(spaceId, folderId, spaceId);
-      for (const [ownerSpace, hashes] of candidates) for (const hash of hashes) {
-        const referenced = this.db.prepare(`SELECT 1 FROM folders WHERE space_id=? AND icon_hash=?
-          UNION ALL SELECT 1 FROM space_avatars WHERE space_id=? AND hash=?
-          UNION ALL SELECT 1 FROM asset_refs WHERE space_id=? AND hash=?
-          UNION ALL SELECT 1 FROM folder_creations WHERE space_id=? AND json_extract(result,'$.icon.hash')=?
-          UNION ALL SELECT 1 FROM folder_operations WHERE space_id=? AND json_extract(result,'$.icon.hash')=? LIMIT 1`)
-          .get(ownerSpace, hash, ownerSpace, hash, ownerSpace, hash, ownerSpace, hash, ownerSpace, hash);
-        if (!referenced) this.db.prepare('DELETE FROM space_assets WHERE space_id=? AND hash=?').run(ownerSpace, hash);
-        if (!this.db.prepare('SELECT 1 FROM space_assets WHERE hash=?').get(hash)) {
-          this.db.prepare('DELETE FROM asset_objects WHERE hash=?').run(hash);
-          this.db.prepare('INSERT OR IGNORE INTO unreferenced_assets VALUES (?)').run(hash);
-        }
-      }
+      for (const hash of candidates) this.retireUnusedFolderAsset(hash);
       const receipt = parseFolderDeletion({ spaceId, folderId, operationId: operation.id, deleted: true, deletedFolders: ids.size });
       this.db.prepare('INSERT INTO folder_retired_operations VALUES (?,?,?,?,?,?)')
         .run(spaceId, operation.id, operation.actorId, requestHash, 'purge', stable(receipt));
@@ -752,6 +759,31 @@ export class SqliteProfile implements ProfileSpaceStore {
     try { this.finishUnreferencedAssets(); }
     catch { throw new Fault('OUTCOME_UNKNOWN'); }
     return result;
+  }
+
+  private retireUnusedFolderAsset(hash: string): void {
+    // A move can leave a grant in a former or destination Space without a
+    // matching receipt there. Consider every grant for this candidate only.
+    // Preserve current and historical references, including prepared page media
+    // and historical Space avatars (not all grants are folder-owned).
+    const referenced = this.db.prepare(`SELECT 1 FROM folders WHERE space_id=? AND icon_hash=?
+      UNION ALL SELECT 1 FROM space_avatars WHERE space_id=? AND hash=?
+      UNION ALL SELECT 1 FROM asset_refs WHERE space_id=? AND hash=?
+      UNION ALL SELECT 1 FROM folder_creations WHERE space_id=? AND json_extract(result,'$.icon.hash')=?
+      UNION ALL SELECT 1 FROM folder_operations WHERE space_id=? AND json_extract(result,'$.icon.hash')=?
+      UNION ALL SELECT 1 FROM space_creations WHERE space_id=? AND json_extract(avatar,'$.hash')=?
+      UNION ALL SELECT 1 FROM space_updates WHERE space_id=? AND json_extract(avatar,'$.hash')=?
+      UNION ALL SELECT 1 FROM space_operations WHERE json_extract(result,'$.spaceId')=? AND json_extract(result,'$.avatar.hash')=?
+      UNION ALL SELECT 1 FROM commits WHERE space_id=? AND json_extract(receipt,'$.preparedAsset')=? LIMIT 1`);
+    for (const { space_id: spaceId } of this.db.prepare('SELECT space_id FROM space_assets WHERE hash=?').all(hash)) {
+      const args = Array.from({ length: 9 }, () => [spaceId!, hash]).flat();
+      if (!referenced.get(...args))
+        this.db.prepare('DELETE FROM space_assets WHERE space_id=? AND hash=?').run(spaceId!, hash);
+    }
+    if (!this.db.prepare('SELECT 1 FROM space_assets WHERE hash=?').get(hash)) {
+      this.db.prepare('DELETE FROM asset_objects WHERE hash=?').run(hash);
+      this.db.prepare('INSERT OR IGNORE INTO unreferenced_assets VALUES (?)').run(hash);
+    }
   }
 
   private finishUnreferencedAssets(): void {

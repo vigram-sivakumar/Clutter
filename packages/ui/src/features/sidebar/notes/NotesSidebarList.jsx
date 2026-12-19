@@ -48,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -68,6 +68,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
         { kind: 'folder', id: row.id, favorite: row.favorite === true },
         {
           ...handlers,
+          'trash': onTrashFolder ? () => onTrashFolder(row.id, row.revision) : undefined,
           'toggle-favorite': onFavoriteFolder ? () => onFavoriteFolder(row.id, row.revision, !row.favorite) : undefined,
           'sort-by': {
             panel: {

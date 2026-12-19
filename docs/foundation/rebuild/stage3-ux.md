@@ -443,3 +443,19 @@ the folder when moved across Spaces. Deleting the Space removes its Favorites.
 Section collapse state stays per window. Notes favorites and favorite reordering
 are deferred. No new success toast/loader. Errors reuse Toast; uncertain actions
 retain an exact retry and participate in the existing close guard.
+
+## Folder Trash — 19 December 2026
+
+User approved one lifecycle, Active → Trash → Restore or Permanently delete.
+There is no Archive/Unarchive state or UI. Use Move to Trash and the Trash icon in the shared menu catalog; the footer
+is Trash (view deferred).
+Move to Trash is immediate, with an Undo toast using the Trash icon in the
+leading slot; the menu and footer use it too. Rename the archive glyph and
+registry key to trash; rename the former bin glyph/key to delete. Undo uses the
+shared guarded restore command and captured revision; uncertain outcomes retain
+exact retry and close protection. Tree and Favorites offer the same connected action; note, daily-note and asset
+menu previews use the same label but remain disabled until their domain
+operations exist. Independent child Trash survives parent restoration. Preserve
+hierarchy, names and favorites until permanent deletion. CLI/MCP expose status,
+dates, restore and guarded deletion via the same Core. No owned-note/task deletion
+claim until note placement exists.

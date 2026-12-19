@@ -6,45 +6,94 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
-Current task: backend folder lifecycle through Core/CLI/named MCP; archive view
-is deferred. User explicitly chose Trash before irreversible deletion. Main is
-read-only; all existing uncommitted work is preserved, no commit/push requested.
-Source: folders currently have no lifecycle or note placement; every note is
-unfiled. Implement folder/subfolder lifecycle and owned icon cleanup now; do not
-claim folder-owned note/task deletion before placement exists. Existing P-13
-requires logical removal and purge to remain distinct.
+Current task (user decision 19 December 2026): one folder lifecycle,
+Active → Trash → Restore or Permanently delete. Retire Archive/Unarchive
+from the catalogue, CLI, MCP, UI, and current schema. Keep the Trash view
+deferred. Wire Move to Trash on both tree and favorite folder menus, immediate with
+Undo via the same guarded folder.restore. User chose archive glyph for menu
+and toast, then renamed the icon keys/assets: archive → trash, former trash bin
+→ delete. The footer uses Trash too; delete/removal controls keep bin glyph. Other
+resource types keep disabled menu previews until their Core placement exists.
+Use persisted UTC trashedAt; restore clears the own flag and independent
+child flags survive. Permanently delete remains restricted to effective Trash
+and exact confirmation name. Existing unfiled notes/tasks are not folder-owned.
 
-Plan: schema15 adds own archived_at/trashed_at flags and operation tombstones +
-asset cleanup queue. Core resolves effective inherited state (Trash dominates
-archive), preserving independently archived/trashed children through parent
-restore. Explicit folder.archive/trash/restore/delete commands have revision and
-operation guards; delete additionally requires effective Trash and exact name.
-Restore clears own Trash first, otherwise own archive; inherited-only hiding
-requires restoring the ancestor. Inactive folders reject edits, opens, moves,
-new children and sort writes. Hidden siblings retain names until purge, avoiding
-surprise restore collisions. Active folder.list is default; status filter supports
-archived/trashed/all for headless access and later views. Favorite flags, dates,
-hierarchy, sort preferences remain stored through reversible lifecycle changes.
-Purge removes subtree rows, dependent views/activity/manual-order refs and old
-metadata receipts, while minimal hash-based tombstones prevent stale create/edit
-replays from resurrecting data. Unshared current/historical folder icons use a
-durable media cleanup queue; shared assets remain protected. Existing filesystem
-owner performs deletion. No parallel archive tree, writer or UI-only status.
+Git: original authorized checkout work/structured-ui-shell at
+823cb31908394da6494b36ba80b3dbe02e52e4a2, clean and tracking its matching
+origin ref. Original checkout is read-only in this session. User first
+authorized a source-only incremental patch, then explicitly authorized
+publication to the same GitHub task branch. Remote head was checked as the
+same baseline before publication. Publish one commit with this ledger through
+the connected GitHub API, using the expected branch head and a direct parent
+of 823cb319. Git owns the resulting exact commit reference at task-branch HEAD.
+The original local checkout and main are unchanged.
 
-| Impact | Existing owner/extension | Checks |
-| --- | --- | --- |
-| Policy/catalog | Core folder state resolver + commands | own/inherited status, guards, reply validation, exact replay |
-| SQLite/media | ProfileSpaceStore/SqliteProfile + media-files | migration, atomic subtree purge/rollback, receipts/tombstones, retention and cleanup retry |
-| Peers/views | existing folder.list + CLI/MCP + UI refresh | status discovery, authorization/revisions, windows hide inactive rows without a new archive UI |
-| Delivery | matching-runtime guard/profile | test disposable data, preserve live DB, refresh matching native runtime |
+Evidence: historical scoped logs 2 Core lifecycle, 13 preceding migration/
+folder cases and 1 real CLI/MCP lifecycle case passed; archive-date restart
+passed separately on original HEAD. Independent disposable probes reproduced
+a retired create publishing its purged icon before rejecting and a historical
+icon retained after moving to another Space and clearing it. No live user
+profile used. Original exact-HEAD typecheck/boundaries (387 sources) passed;
+built peer-window check blocked by sandbox loopback listen EPERM.
+Historical archive behavior is superseded by the new explicit user decision.
 
-User explicitly added archived-date persistence: archivedAt is a stored UTC
-instant (archived_at column), exposed by Core/CLI/MCP, preserved through Trash
-and restart, cleared only by unarchive. Re-archive uses the new action timestamp.
-Inherited hiding does not overwrite a child's own earlier archivedAt.
+Implementation plan / owners:
+- Core ProfileSpaces sequences admitted profile operations and checks retired
+  IDs before image publication, with the existing transactional guard retained.
+  No duplicate semantic or persistence path.
+- SQLite schema16 converts temporary schema15 archived rows to Trash (actual
+  Trash timestamp wins); remove archived_at and old reply fields; preserve
+  retired operation identity. Reuse the existing derived hierarchy resolver.
+- Existing SqliteProfile purge checks all grants for each candidate icon hash,
+  preserves current/historical folder/Space avatar and page/prepared-media
+  references, and uses the existing durable queue/filesystem owner.
+- Reuse shared resource menu catalog, WindowWorkspace mutation/close guard,
+  errors, peer refresh and the existing folder Undo feedback owner (renamed
+  folderChangeToast). Capture accepted Trash revision and operation identity
+  for restore; stale Undo cannot adopt later revisions. Trash view remains
+  disabled; no new native or editor owner. Notes remain unfiled.
 
-Phase: implementing after source discovery. Run scoped lifecycle, CLI/MCP,
-shared folder and multi-window integration checks; main regressions remain unrun.
+| Impact | Owner/check |
+| --- | --- |
+| Core and migration | guards/own vs inherited Trash, date/reopen, old commands rejected, schema15 migration/replay |
+| Storage/media | stale replay no file recreation, cross-Space history, shared pages/avatar/prepared media, atomic purge |
+| CLI/named MCP | revised discovery, guards, exact replay and actual installed peer client |
+| UI | shared menu labels/disabled other actions, tree/Favorites target, retry/close/peer refresh |
+| Verification | scoped tests + typecheck, boundaries, whitespace, patch exact-base/reapply/main refusal |
+
+Phase: implemented and source-reviewed in an isolated exact source snapshot
+of the authorized branch. Source-only patch delivered; the user subsequently
+authorized GitHub publication. Product/test source is identical to the
+verified patch; this ledger records the new delivery instruction. Final pinned Node 24.22.1 checks: 71 tests pass, zero
+failures/skips, across runtime.test.mjs, page-list.test.mjs,
+resource-menu.test.mjs and ui-components.test.mjs. Tests include the actual
+Core/SQLite lifecycle, schema15 conversion, retired image publication and
+cross-Space history fixes, shared/prepared media, Core-backed human CLI and
+named MCP adapters (test IPC transport), window exact retry/close/Undo conflict,
+rendered tree/Favorites menu, both renamed glyph paths and Undo feedback.
+Core/runtime typechecks, 387-source architecture boundaries and whitespace
+checks pass. Installed CLI/MCP discovery passed in a built package; installed
+write and bundled two-window Trash tests are blocked before feature execution
+by sandbox listen EPERM on 127.0.0.1, not reported as passes. No native
+observations/build/restart or main regression execution claimed. The previous
+scoped native drag results remain valid only at their recorded scope.
+
+Self-review: one shared profile command catalogue/SQLite transaction, one
+existing durable media queue/filesystem owner, one shared menu catalog and
+window resource mutation/close path. Core command Archive, archive UI
+labels, old glyph ID and archived_at runtime state retired; the old DB column
+and command names appear only in one schema15 conversion and corresponding
+regressions. No new dependency, page writer, context history or platform path.
+Existing Move feedback shares the same extracted Undo mechanism; no duplicated
+Undo executor. Exact user request includes Trash view deferred; notes/tasks
+remain unfiled and are not deleted with folders.
+
+Next action after publication: fast-forward the original local checkout from
+origin/work/structured-ui-shell, run local installed CLI/MCP and bundled
+two-window Trash tests using pinned npm test, then normal matching-runtime
+reopen and scoped native menu/Undo acceptance. Do not apply the older ZIP on
+top of the published commit. No main merge or runtime restart is authorized
+by this publication request.
 
 Previous main drag port checkpoint follows.
 

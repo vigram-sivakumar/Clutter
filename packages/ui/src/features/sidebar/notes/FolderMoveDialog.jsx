@@ -1,4 +1,4 @@
-import { showFolderMoveToast } from './folderMoveToast.jsx';
+import { showFolderMoveToast } from './folderChangeToast.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { folderNameKey } from '@clutter/core';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';

@@ -44,6 +44,12 @@ shortcut. Shortcuts keep the folder icon and actions; nested folders can be
 favorited without expanding their parents. Notes favorites remain sample-only.
 The flag follows the folder ID across moves and is removed with its Space.
 CLI favorite/unfavorite and MCP folder.update use the same guarded Core patch.
+The folder tree and Favorites menu offer **Move to Trash** through the shared
+Core, CLI and named MCP command. Trashed folders and their descendants leave
+the active lists. The immediate action offers Undo using the same guarded
+Core restore command. Restore and guarded permanent deletion are available through
+CLI/MCP. The footer Trash view remains deferred. There is no separate Archive
+lifecycle. Scope is folders/subfolders and unshared icons, not unfiled notes/tasks.
 Each level has persistent Name/Created/Last edited/Last opened/Manual ordering;
 item dates and opened activity are accessible through shared resource commands.
 Disclosure, Show more and sidebar layout restore per window/Space; sort/manual

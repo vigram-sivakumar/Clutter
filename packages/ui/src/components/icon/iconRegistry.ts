@@ -4,7 +4,6 @@
  * This is the ONLY file that imports SVGs.
  */
 
-import Archive from './svg/archive.jsx';
 import ArrowDown from './svg/arrow-down.jsx';
 import ArrowDownRight from './svg/arrow-down-right.jsx';
 import ArrowLeft from './svg/arrow-left.jsx';
@@ -131,6 +130,7 @@ import Unsplash from './svg/unsplash.jsx';
 import Upload from './svg/upload.jsx';
 import UploadImage from './svg/upload-image.jsx';
 import Trash from './svg/trash.jsx';
+import Delete from './svg/delete.jsx';
 import WidthFill from './svg/width-fill.jsx';
 import WidthHug from './svg/width-hug.jsx';
 
@@ -139,7 +139,6 @@ import Discord from './svg/discord.jsx';
 import { CalendarTodayIcon } from './svg/calendar-today.jsx';
 
 export const iconRegistry = {
-  archive: Archive,
   arrowDown: ArrowDown,
   arrowDownRight: ArrowDownRight,
   arrowLeft: ArrowLeft,
@@ -268,6 +267,7 @@ export const iconRegistry = {
   upload: Upload,
   uploadImage: UploadImage,
   trash: Trash,
+  delete: Delete,
   widthFill: WidthFill,
   widthHug: WidthHug,
 } as const;

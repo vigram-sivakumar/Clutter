@@ -101,7 +101,7 @@ export function EmojiTray({ onSelect, tone, onToneChange, onRemove, hasIcon }) {
             disabled={!hasIcon}
             onClick={onRemove}
           >
-            <AppIcon icon="trash" />
+            <AppIcon icon="delete" />
           </Button>
         )}
       </div>

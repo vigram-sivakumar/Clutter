@@ -15,8 +15,7 @@ export function resolveFolderStatuses(folders: readonly Folder[]): Map<string, F
     }
     let inherited: FolderStatus = current ? result.get(current.folderId)! : 'active';
     for (const item of path.reverse()) {
-      inherited = inherited === 'trashed' || item.trashedAt ? 'trashed'
-        : inherited === 'archived' || item.archivedAt ? 'archived' : 'active';
+      inherited = inherited === 'trashed' || item.trashedAt ? 'trashed' : 'active';
       result.set(item.folderId, inherited);
     }
   }

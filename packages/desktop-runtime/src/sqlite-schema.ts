@@ -1,7 +1,6 @@
-export const schemaVersion = 15;
+export const schemaVersion = 16;
 
 export const profileFolderLifecycleColumns = `
-  ALTER TABLE folders ADD COLUMN archived_at TEXT;
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
 `;
 export const profileFolderLifecycleSchema = `

@@ -472,3 +472,53 @@ test('shared pointer drag captures on the document only during a drag and releas
     assert.deepEqual(errors, []);
   } finally { dom.window.close(); }
 });
+
+test('shared rendered sidebar Trash menu binds the actual folder in tree and Favorites, with no Archive presentation', async () => {
+  const output=await build({
+    stdin:{resolveDir:resolve('packages/ui/src'),loader:'jsx',contents:`
+      import React from 'react';
+      import {createRoot} from 'react-dom/client';
+      import {WorkspaceSidebar} from './features/sidebar/WorkspaceSidebar.jsx';
+      import {ToastProvider} from './components/toast/ToastProvider.tsx';
+      import {AppIcon} from './components/icon/AppIcon.jsx';
+      window.calls=[];window.undos=[];
+      const folders=[{folderId:'f',spaceId:'s',parentFolderId:null,name:'Fruit',revision:7,favorite:true}];
+      createRoot(document.querySelector('#root')).render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
+        spaces={[{spaceId:'s',displayName:'Space'}]} folders={folders}
+        onTrashFolder={async (...input)=>{window.calls.push(input);return {folderId:input[0],name:'Fruit',spaceId:'s',revision:8}}}
+        onPrepareTrashUndo={saved=>async()=>window.undos.push(saved)} /><AppIcon icon="delete" /></ToastProvider>);
+    `},bundle:true,write:false,format:'iife',platform:'browser',
+  });
+  const errors=[],console=new VirtualConsole();console.on('jsdomError',error=>errors.push(error.message));
+  const dom=new JSDOM('<div id="root"></div>',{runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console});
+  Object.assign(dom.window,{ResizeObserver:class{observe(){}disconnect(){}},matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}})});
+  const doc=dom.window.document;
+  const wait=async check=>{for(let i=0;i<100;i++){if(check())return;await new Promise(r=>setTimeout(r,10))}assert.ok(check(),JSON.stringify({body:doc.body.textContent,errors}))};
+  try{
+    dom.window.eval(output.outputFiles[0].text);
+    const rows=()=>[...doc.querySelectorAll('.folder__title')].filter(node=>node.textContent==='Fruit').map(node=>node.closest('.entry'));
+    await wait(()=>rows().length===2);
+    assert.equal(doc.querySelector('button[aria-label="Archive"]'),null);
+    assert.ok(doc.querySelector('button[aria-label="Trash"]').disabled);
+    assert.ok(doc.querySelector('[data-icon=delete] path[d^="M13 4"]'), 'Delete keeps the former trash-bin glyph');
+    const action=()=>[...doc.querySelectorAll('[role="menuitem"]')].find(node=>node.textContent.trim()==='Move to Trash');
+    for(const row of rows()){
+      row.querySelector('button[aria-label="More actions"]').click();
+      await wait(action);
+      assert.ok(action().querySelector('[data-icon=trash] path[d^="M13.5 6"]'), 'Trash uses the former archive glyph');
+      assert.notEqual(action().getAttribute('aria-disabled'),'true');
+      action().click();
+      await wait(()=>!action());
+      await wait(()=>doc.querySelector('.toast')?.textContent.includes('Moved Fruit to Trash'));
+      assert.ok(doc.querySelector('.toast [data-icon="trash"]'), 'approved toast leading Trash icon');
+      const undo=[...doc.querySelectorAll('.toast button')].find(node=>node.textContent==='Undo');
+      assert.ok(undo);undo.click();
+      await wait(()=>doc.querySelector('.toast')?.textContent.includes('Restored from Trash'));
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(dom.window.calls)),[['f',7],['f',7]]);
+    assert.deepEqual(JSON.parse(JSON.stringify(dom.window.undos)),[
+      {folderId:'f',name:'Fruit',spaceId:'s',revision:8},{folderId:'f',name:'Fruit',spaceId:'s',revision:8}
+    ]);
+    assert.deepEqual(errors,[]);
+  }finally{dom.window.close()}
+});

@@ -216,3 +216,56 @@ test('view context identities are bounded, stable across reopen and distinct by 
     first.contextId
   );
 });
+
+test('folder Trash window writes share the Core path, refresh peers and retry exactly on close', async t => {
+  const {ProfileSpaces}=await import('@clutter/core');
+  const {SqliteProfile}=await import('@clutter/desktop-runtime/sqlite');
+  const {mkdtempSync,realpathSync}=await import('node:fs');
+  const {join}=await import('node:path');
+  const {tmpdir}=await import('node:os');
+  const base=mkdtempSync(join(realpathSync(tmpdir()),'clutter-trash-window-'));
+  const profile=SqliteProfile.create(join(base,'profile'));
+  t.after(()=>{profile.close();rmSync(base,{recursive:true,force:true})});
+  const space=profile.createSpace('Window'),principal={scopes:['read','write'],peerId:'window'};
+  const core=new ProfileSpaces(profile), command=input=>core.execute({apiVersion:1,spaceId:space.spaceId,...input},principal);
+  const root=(await command({method:'folder.create',name:'Parent',area:'notes',parentFolderId:null,operationId:'root'})).value;
+  const child=(await command({method:'folder.create',name:'Child',area:'notes',parentFolderId:root.folderId,operationId:'child'})).value;
+  let lost=true;const writes=[];
+  const client=new CoreClient(async input=>{
+    const result=await core.execute(input,principal);
+    if(input.method==='folder.trash'){
+      writes.push(input);
+      if(lost){lost=false;throw Error('lost reply')}
+    }
+    return result;
+  });
+  let serial=0;
+  const win=new WindowWorkspace({client,spaceId:space.spaceId,spaceName:space.displayName,windowId:'source',nextId:()=> 'source-'+ ++serial});
+  let loseRestore=true;const restoreWrites=[];
+  const peer=new WindowWorkspace({client:new CoreClient(async input=>{
+    const result=await core.execute(input,principal);
+    if(input.method==='folder.restore'){
+      restoreWrites.push(input);if(loseRestore){loseRestore=false;throw Error('lost restore reply')}
+    }
+    return result;
+  }),spaceId:space.spaceId,spaceName:space.displayName,windowId:'peer'});
+  await Promise.all([win.refreshFolders(),peer.refreshFolders()]);
+  assert.equal(win.folders.length,2);assert.equal(peer.folders.length,2);
+  await assert.rejects(win.trashFolder(root.folderId,root.revision),error=>error.uncertain===true);
+  await peer.refreshFolders();assert.equal(peer.folders.length,0);
+  assert.equal((await win.prepareClose()).safe,true);
+  assert.deepEqual(writes[0],writes[1]);assert.equal(win.folders.length,0);
+  const trashed=(await command({method:'folder.list',area:'notes',status:'trashed'})).value.folders;
+  assert.deepEqual(new Set(trashed.map(folder=>folder.folderId)),new Set([root.folderId,child.folderId]));
+  await command({method:'folder.restore',folderId:root.folderId,expectedRevision:trashed.find(folder=>folder.folderId===root.folderId).revision,operationId:'restore'});
+  await peer.refreshFolders();assert.equal(peer.folders.length,2);
+  const accepted=await peer.trashFolder(root.folderId,peer.folders.find(folder=>folder.folderId===root.folderId).revision);
+  const undo=peer.prepareFolderTrashUndo(accepted);
+  await assert.rejects(undo(),error=>error.uncertain===true);
+  const restored=await undo();assert.equal(restored.status,'active');
+  assert.deepEqual(restoreWrites[0],restoreWrites[1]);assert.equal(peer.folders.length,2);
+  const trashedAgain=await peer.trashFolder(root.folderId,restored.revision);
+  const staleUndo=peer.prepareFolderTrashUndo(trashedAgain);
+  await command({method:'folder.restore',folderId:root.folderId,expectedRevision:trashedAgain.revision,operationId:'later-restore'});
+  await assert.rejects(staleUndo(),error=>error.code==='CONFLICT');
+});

@@ -35,7 +35,7 @@ export async function runCli(
 }
 /** MCP and the historical proof bridge reuse one framer. */
 export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void> {
-  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.archive', 'folder.trash', 'folder.restore', 'folder.delete', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
+  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
   const tools: McpTool[] = methods.map(method => {
     const full = catalogue[method].json;
     const properties = { ...(full.properties as Record<string, object>) };
@@ -51,11 +51,10 @@ export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void>
       'resource.opened': 'Record an explicit actual page opening for a folder or page, separate from content edits. Do not call for expansion, listing, search, prefetch or passive reads. Does not navigate a desktop window. Reuse operationId and inputs on retry.',
       'collection.view.list': 'Read saved per-container sort and manual orders in a Space area. An absent container uses Manual with no saved order, revision zero.',
       'collection.view.update': 'Set a container sort with expectedRevision and operationId. parentFolderId null is the Space top level. Keys: name, created, updated, opened, manual. Manual has descending false. Omit manualOrder to preserve it; supply typed sibling IDs to replace it. Reuse every input on retry.',
-      'folder.archive': 'Archive a folder subtree without deleting it. Preserve own child states and favorite flags. Supply expectedRevision and reuse all inputs/operationId on retry.',
       'folder.trash': 'Move a folder subtree to recoverable Trash. Does not permanently delete files. Supply expectedRevision and reuse all inputs/operationId on retry.',
-      'folder.restore': 'Clear this folder own Trash flag first, otherwise its own archive flag. Previously archived folders return archived after restoring from Trash. Inherited hiding requires restoring the ancestor. Supply expectedRevision and operationId.',
+      'folder.restore': 'Clear this folder’s own Trash flag; independently trashed children stay in Trash. Inherited hiding requires restoring the ancestor. Supply expectedRevision and operationId.',
       'folder.delete': 'Irreversibly purge a folder subtree only when effectively trashed. Requires exact confirmationName, expectedRevision and operationId. Removes metadata/obsolete receipts and unshared folder images; old create/edit requests cannot resurrect purged data. Folder note placement is not implemented yet; unfiled pages are not deleted.',
-      'folder.list': 'List folders in a Space area. status defaults active; archived, trashed or all includes inactive folders and effective inherited status. Parent omitted lists all matching folders; null lists roots; ID lists direct children.',
+      'folder.list': 'List folders in a Space area. status defaults active; trashed or all includes inactive folders and effective inherited status. Parent omitted lists all matching folders; null lists roots; ID lists direct children.',
       'folder.create': 'Create a folder in a Space and area. Use null parentFolderId for the root. Reuse operationId on retry.',
       'folder.rename': 'Rename a folder by ID and expectedRevision. Preserve ID and contents. Reuse operationId and expectedRevision on retry.',
       'folder.update': 'Edit any combination of name, description, icon and favorite in one update. Set favorite true to add to Favorites or false to remove. Omit unchanged fields; null clears description or icon. Supply expectedRevision and reuse the same inputs and operationId on retry.',

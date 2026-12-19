@@ -37,7 +37,8 @@ export interface ProfileSpaceStore {
     operation: SpaceOperation, updatedAt: string): Folder;
   listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null, status?: FolderStatusFilter): Folder[];
   createFolder(input: NewFolder, operation: SpaceOperation, createdAt: string): Folder;
-  changeFolderLifecycle(spaceId: string, folderId: string, expectedRevision: number, action: 'archive' | 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder;
+  assertFolderOperationAvailable(spaceId: string, operation: SpaceOperation): void;
+  changeFolderLifecycle(spaceId: string, folderId: string, expectedRevision: number, action: 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder;
   deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation): FolderDeletion;
   readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
   listSpaces(): Space[];

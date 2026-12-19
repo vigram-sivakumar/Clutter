@@ -64,7 +64,7 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 21);
+  assert.equal(tools.length, 20);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -323,7 +323,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 21);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 20);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -592,7 +592,7 @@ test('installed folder favorite commands and named MCP share the guarded folder 
   assert.equal(denied.error.code, 'FORBIDDEN');
 });
 
-test('folder archive Trash restore and permanent deletion share Core across installed CLI and named MCP', async t => {
+test('folder Trash restore and permanent deletion share Core across installed CLI and named MCP', async t => {
   const f = fixture(), space = await json(f, ['spaces', 'create', 'Lifecycle']);
   const parent = await json(f, ['folders', 'create', 'Oranges', '--space', space.spaceId]);
   const child = await json(f, ['folders', 'create', 'Peaches', '--space', space.spaceId, '--parent', parent.folderId]);
@@ -601,19 +601,18 @@ test('folder archive Trash restore and permanent deletion share Core across inst
   const tools = await client.listTools();
   assert.equal(tools.tools.find(tool => tool.name === 'clutter_folder_delete').annotations.destructiveHint, true);
   assert.equal(tools.tools.find(tool => tool.name === 'clutter_folder_list').inputSchema.properties.status.oneOf.length, 2);
-  const args = ['folders', 'archive', parent.folderId, '--space', space.spaceId, '--revision', '1', '--operation-id', 'archive'];
-  const archived = await json(f, args);
-  assert.equal(archived.status, 'archived'); assert.equal(new Date(archived.archivedAt).toISOString(), archived.archivedAt);
-  assert.deepEqual((await call('archive', { folderId: parent.folderId, expectedRevision: 1, operationId: 'archive' })).value, archived);
+  assert.equal(tools.tools.some(tool => /archive/i.test(tool.name)), false);
+  const args = ['folders', 'trash', parent.folderId, '--space', space.spaceId, '--revision', '1', '--operation-id', 'trash'];
+  const trash = await json(f, args);
+  assert.equal(trash.status, 'trashed'); assert.equal(new Date(trash.trashedAt).toISOString(), trash.trashedAt);
+  assert.deepEqual((await call('trash', { folderId: parent.folderId, expectedRevision: 1, operationId: 'trash' })).value, trash);
   assert.equal((await json(f, ['folders', 'list', '--space', space.spaceId])).folders.length, 0);
-  const inactive = (await call('list', { area: 'notes', status: 'archived' })).value.folders;
-  assert.equal(inactive.length, 2); assert.equal(inactive.find(folder => folder.folderId === child.folderId).status, 'archived');
-  const human = await run(f, ['folders', 'list', '--space', space.spaceId, '--status', 'archived']);
-  assert.equal(human.code, 0); assert.ok(human.out.includes('ARCHIVED AT')); assert.ok(human.out.includes(archived.archivedAt));
-  const trash = (await call('trash', { folderId: parent.folderId, expectedRevision: archived.revision, operationId: 'trash' })).value;
-  assert.equal(trash.status, 'trashed'); assert.equal(trash.archivedAt, archived.archivedAt);
+  const inactive = (await call('list', { area: 'notes', status: 'trashed' })).value.folders;
+  assert.equal(inactive.length, 2); assert.equal(inactive.find(folder => folder.folderId === child.folderId).status, 'trashed');
+  const human = await run(f, ['folders', 'list', '--space', space.spaceId, '--status', 'trashed']);
+  assert.equal(human.code, 0); assert.ok(human.out.includes('TRASHED AT')); assert.ok(human.out.includes(trash.trashedAt)); assert.ok(!human.out.includes('ARCHIVED'));
   const restored = await json(f, ['folders', 'restore', parent.folderId, '--space', space.spaceId, '--revision', String(trash.revision)]);
-  assert.equal(restored.status, 'archived'); assert.equal(restored.archivedAt, archived.archivedAt);
+  assert.equal(restored.status, 'active'); assert.equal(restored.trashedAt, undefined);
   assert.equal((await call('delete', { folderId: parent.folderId, expectedRevision: restored.revision, confirmationName: 'Oranges', operationId: 'not-trash' })).error.code, 'FOLDER_NOT_TRASHED');
   const trashAgain = await json(f, ['folders', 'trash', parent.folderId, '--space', space.spaceId, '--revision', String(restored.revision)]);
   const purgeArgs = ['folders', 'delete', parent.folderId, '--space', space.spaceId, '--revision', String(trashAgain.revision), '--confirm-name', 'Oranges', '--operation-id', 'purge'];

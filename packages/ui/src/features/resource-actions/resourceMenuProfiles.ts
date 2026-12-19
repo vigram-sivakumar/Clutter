@@ -51,7 +51,7 @@ export const resourceMenuProfiles = {
     'move-to',
     'create-template',
     'copy-path',
-    'archive',
+    'trash',
   ],
   folder: [
     'edit',
@@ -60,13 +60,13 @@ export const resourceMenuProfiles = {
     'move-to',
     'sort-by',
     'copy-path',
-    'archive',
+    'trash',
   ],
   'daily-note': [
     'change-icon',
     'create-template',
     'copy-path',
-    'archive',
+    'trash',
   ],
   task: ['edit', 'open-in-note', 'change-due-date', 'duplicate', 'delete'],
   tag: ['rename', 'change-icon', 'toggle-pin', 'delete'],
@@ -76,7 +76,7 @@ export const resourceMenuProfiles = {
     'move-to',
     'copy-path',
     'download',
-    'archive',
+    'trash',
   ],
 } as const satisfies Record<string, readonly ResourceActionId[]>;
 
