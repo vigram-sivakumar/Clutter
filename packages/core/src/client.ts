@@ -226,7 +226,8 @@ export class CoreClient {
         } else if (c.method === 'page.read') {
           if (
             !('kind' in v) ||
-            (c.atSequence !== undefined && v.sequence > c.atSequence)
+            (c.atSequence !== undefined && v.sequence > c.atSequence) ||
+            (c.atHead !== undefined && v.head !== c.atHead)
           )
             throw Error('INVALID_REPLY');
           const page = v as PageSnapshot;

@@ -8,7 +8,7 @@ import { join, extname, resolve, basename } from 'node:path';
 import { homedir } from 'node:os';
 import { stripVTControlCharacters } from 'node:util';
 import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
-import { pageContent, paragraph } from '@clutter/editor/schema';
+import { pageContent, paragraph, title as titleBlock } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
 
 const clean = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x1f\x7f]/g, ' ');
@@ -365,19 +365,37 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       ...(options.limit !== undefined ? { limit: options.limit } : {}), ...(options.after !== undefined ? { afterId: options.after } : {}) }));
   });
   action(pageOptions(pages.command('read <page>'))
-    .option('--at-sequence <number>', 'Read the saved page revision at or before this sequence', Number), async ([pageId], options) => {
+    .option('--at-sequence <number>', 'Read the saved page revision at or before this sequence', Number)
+    .option('--at-head <hash>', 'Read an exact saved content head'), async ([pageId], options) => {
+    if (options.atSequence !== undefined && options.atHead !== undefined)
+      throw failure('INVALID_ARGUMENT', 'Choose --at-sequence or --at-head.');
     const space = await target(options.space, options);
     result(await execute({ apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId,
-      ...(options.atSequence !== undefined ? { atSequence: options.atSequence } : {}) }));
+      ...(options.atSequence !== undefined ? { atSequence: options.atSequence } : {}),
+      ...(options.atHead !== undefined ? { atHead: options.atHead } : {}) }));
   });
-  action(pageOptions(pages.command('edit <page>').description('Apply a guarded structured patch to a saved page'))
+  action(pageOptions(pages.command('edit <page>').description('Edit a plain title or apply a guarded structured patch to a saved page'))
     .requiredOption('--head <hash>', 'Expected content head from pages read/list; keep it on retry')
+    .option('--title <text>', 'Change a plain title without changing the body; empty text clears it')
     .option('--patch <json>', 'Core page.update patch JSON')
     .option('--patch-file <path>', 'Read the Core patch from a JSON file instead'), async ([pageId], options) => {
-    if ((options.patch === undefined) === (options.patchFile === undefined))
-      throw failure('INVALID_ARGUMENT', 'Choose exactly one of --patch or --patch-file.');
-    const patch = options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch');
+    if ([options.title, options.patch, options.patchFile].filter(value => value !== undefined).length !== 1)
+      throw failure('INVALID_ARGUMENT', 'Choose exactly one of --title, --patch or --patch-file.');
+    let patch = options.title === undefined
+      ? (options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch'))
+      : undefined;
     const space = await target(options.space, options);
+    if (options.title !== undefined) {
+      // Read the original committed head, not current content: exact retry
+      // must reconstruct the same structured patch even after a later edit.
+      const saved = await execute({ apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId, atHead: options.head });
+      const content = structuredClone(saved.content);
+      const oldTitle = content.value.content[0];
+      if (oldTitle.content?.some(node => node.type !== 'text' || node.marks?.length))
+        throw failure('RICH_TITLE', 'This title contains links, dates or references. Read its structured content and use --patch or --patch-file to edit it.');
+      content.value.content[0] = titleBlock(oldTitle.attrs.blockId, options.title);
+      patch = { content };
+    }
     result(await execute({ ...base('page.update', options, space.spaceId), pageId, expectedHead: options.head, patch }));
   }, true);
   action(program.command('command <json>').description('Execute an advanced raw Core command'), async ([command]) => result(await execute(JSON.parse(command))));

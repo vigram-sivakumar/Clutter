@@ -574,6 +574,7 @@ export const catalogue = {
     method: literal('page.read'),
     pageId: id,
     atSequence: optional(sequence),
+    atHead: optional(head),
   }),
   'page.update': object({
     ...base,

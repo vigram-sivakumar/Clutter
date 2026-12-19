@@ -2314,7 +2314,10 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   assert.deepEqual(await human(fileArgs), fromFile);
   assert.equal((await human(['pages', 'read', fromFile.pageId, ...args])).title, 'Structured');
   assert.equal((await human(['pages', 'create', 'Conflict', '--content-file', contentFile, ...args], { success: false })).error.code, 'INVALID_ARGUMENT');
-  const named = ok(await mcp('clutter_page_create', { ...createRequest, pageId: 'named-page', operationId: 'named-create' }));
+  const namedContent = structuredClone(createRequest.content);
+  namedContent.value.content[1].content[0].marks = [{ type: 'link', attrs: { href: 'https://example.com' } }];
+  namedContent.value.content[1].content.push({ type: 'note_reference', attrs: { pageId: created.pageId, label: 'Planning' } });
+  const named = ok(await mcp('clutter_page_create', { ...createRequest, content: namedContent, pageId: 'named-page', operationId: 'named-create' }));
   assert.equal((await human(['pages', 'read', named.pageId, ...args])).title, 'Planning', 'Duplicate note titles are valid');
   const humanList = await human(['pages', 'list', ...args], { json: false });
   assert.match(humanList, /HEAD\tSEQUENCE\tTITLE/);
@@ -2374,9 +2377,60 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   assert.equal(opened.lastOpenedAt, now);
   assert.equal(opened.lastEditedAt, datesFor(editedDates).lastEditedAt);
   assert.deepEqual(ok(await mcp('clutter_resource_metadata_list', { spaceId: space.spaceId })), await human(['resources', 'list', ...args]));
+  // Human title convenience uses the exact saved base, not a new scalar write.
+  const titleBase = await human(['pages', 'read', named.pageId, ...args]);
+  const renameArgs = ['pages', 'edit', named.pageId, '--head', titleBase.head, '--title', 'Updated title', ...args];
+  const lostEdit = new CoreClient(async command => {
+    const reply = await route.execute(command, principal);
+    if (command.method === 'page.update') { assert.equal(reply.ok, true); throw Error('lost edit response'); }
+    return reply;
+  });
+  const uncertainEdit = await human(renameArgs, { success: false, peer: lostEdit });
+  assert.equal(uncertainEdit.error.code, 'OUTCOME_UNKNOWN');
+  assert.ok(uncertainEdit.error.operationId);
+  const retryTitle = [...renameArgs, '--operation-id', uncertainEdit.error.operationId];
+  const renamed = await human(retryTitle);
+  const titleSaved = await human(['pages', 'read', named.pageId, ...args]);
+  assert.equal(titleSaved.title, 'Updated title');
+  assert.equal(titleSaved.head, renamed.head);
+  assert.deepEqual(titleSaved.content.value.content[0].attrs, titleBase.content.value.content[0].attrs);
+  assert.deepEqual(titleSaved.content.value.content.slice(1), titleBase.content.value.content.slice(1));
+  assert.deepEqual(titleSaved.properties, titleBase.properties);
+  const readHead = { spaceId: space.spaceId, pageId: named.pageId, atHead: titleBase.head };
+  assert.deepEqual(ok(await mcp('clutter_page_read', readHead, readOnly)), titleBase);
+  assert.deepEqual(await human(['pages', 'read', named.pageId, '--at-head', titleBase.head, ...args]), titleBase);
+  assert.equal((await mcp('clutter_page_read', { ...readHead, atSequence: titleBase.sequence })).error.code, 'INVALID_REQUEST');
+  assert.equal((await mcp('clutter_page_read', { ...readHead, spaceId: other.spaceId })).error.code, 'NOT_FOUND');
+  assert.equal((await mcp('clutter_page_read', { ...readHead, atHead: 'f'.repeat(64) })).error.code, 'NOT_FOUND');
+  const wrongRead = new CoreClient(async () => ({ ok: true, value: titleSaved }));
+  assert.equal((await wrongRead.execute({ apiVersion: 1, method: 'page.read', ...readHead })).error.code, 'TRANSPORT_UNAVAILABLE');
+  const laterContent = structuredClone(titleSaved.content);
+  laterContent.value.content[1].content = [{ type: 'text', text: 'Later body edit' }];
+  const later = ok(await mcp('clutter_page_update', { spaceId: space.spaceId, pageId: named.pageId,
+    expectedHead: renamed.head, operationId: 'later-body', patch: { content: laterContent } }));
+  assert.deepEqual(await human(retryTitle), renamed, 'Exact retry after later body edit returns original receipt');
+  const { apiVersion: _titleApi, method: _titleMethod, ...titleRequest } = admitted.find(c => c.operationId === uncertainEdit.error.operationId);
+  assert.deepEqual(ok(await mcp('clutter_page_update', titleRequest)), renamed);
+  assert.equal((await human(renameArgs, { success: false })).error.code, 'CONFLICT');
+  assert.equal((await human(['pages', 'edit', named.pageId, '--head', later.head, '--title', 'Denied', ...args], { success: false, peer: reader })).error.code, 'FORBIDDEN');
+  assert.equal((await human(['pages', 'edit', named.pageId, '--head', later.head, '--title', 'Conflict', '--patch', '{}', ...args], { success: false })).error.code, 'INVALID_ARGUMENT');
+  const clearedTitle = await human(['pages', 'edit', named.pageId, '--head', later.head, '--title', '', ...args]);
+  const cleared = await human(['pages', 'read', named.pageId, ...args]);
+  assert.equal(cleared.title, '');
+  assert.equal(cleared.content.value.content[1].content[0].text, 'Later body edit');
+  const rich = structuredClone(cleared.content);
+  rich.value.content[0].content = [{ type: 'note_reference', attrs: { pageId: created.pageId, label: 'Planning' } }];
+  const richTitle = ok(await mcp('clutter_page_update', { spaceId: space.spaceId, pageId: named.pageId,
+    expectedHead: clearedTitle.head, operationId: 'rich-title', patch: { content: rich } }));
+  assert.equal((await human(['pages', 'edit', named.pageId, '--head', richTitle.head, '--title', 'Replace', ...args], { success: false })).error.code, 'RICH_TITLE');
+  assert.equal((await human(['pages', 'read', named.pageId, ...args])).head, richTitle.head);
+  assert.equal(datesFor(await human(['resources', 'list', ...args]), named.pageId).lastOpenedAt, null);
+
   profile.close(); profile = SqliteProfile.reopen(directory); attach();
   assert.deepEqual(await human(createArgs), created);
   assert.deepEqual(await human(editArgs), edited);
+  assert.deepEqual(await human(retryTitle), renamed);
+  assert.equal((await human(['pages', 'read', named.pageId, ...args])).head, richTitle.head);
   assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), current);
   assert.equal(datesFor(await human(['resources', 'list', ...args])).lastOpenedAt, now);
   assert.equal((await human(['pages', 'list', ...args])).pages.length, 4);

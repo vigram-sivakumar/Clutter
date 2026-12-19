@@ -21,7 +21,10 @@ The Note milestone's first slice adds human CLI create/edit and named MCP
 create/list/read/update tools over the existing Core page catalogue. Saved
 content continues to use the same editor schema, expected head, receipts and
 history. Existing resource commands expose created/edited/opened dates, and
-page read supports historical sequence. See [Note page commands](../development.md#note-page-commands).
+page read supports historical sequence or exact committed head. Human CLI
+`pages edit --title` translates a plain title into the existing structured
+patch with the original block ID and body, including deterministic retries.
+Rich titles still use reviewed structured content. See [Note page commands](../development.md#note-page-commands).
 No new placement, lifecycle, metadata, UX component or toast is introduced.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.

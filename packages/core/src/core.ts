@@ -234,10 +234,14 @@ class PageOperations {
       return { pages };
     }
     if (c.method === 'page.read') {
-      const p = this.vault.load(c.pageId, c.atSequence);
+      if (c.atHead !== undefined && c.atSequence !== undefined)
+        throw new Fault('INVALID_REQUEST');
+      const p = c.atHead === undefined
+        ? this.vault.load(c.pageId, c.atSequence)
+        : this.vault.findRoot(c.pageId, c.atHead);
       if (!p) throw new Fault('NOT_FOUND');
       const fields = this.engine.project(p);
-      if (c.atSequence === undefined && fields.task?.active === false)
+      if (c.atSequence === undefined && c.atHead === undefined && fields.task?.active === false)
         throw new Fault('NOT_FOUND');
       return {
         ...fields,

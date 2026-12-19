@@ -6,6 +6,174 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Step 1 follow-up — human edit consistency (19 December 2026)
+
+User reviewed the folder/note client surface and authorised the proposed
+simple CLI title edit. Published Step 1 is
+7496d5489fdb52632170c9c77e42d4b7abbb68d1, exact remote ref and clean recovered
+checkout verified on work/structured-ui-shell (tree
+55b937b285e9c83d70b23861e46124c64c9fb635). Prior verification remains at its
+recorded scope. Actual Mac checkout still inaccessible. User explicitly chose
+a review patch initially; on 19 December user authorised publication of this
+exact follow-up with its ledger, then starting Step 2 description only. No
+namespace or placement change. The nine non-ledger paths match the verified
+review patch byte-for-byte. This commit is the publication checkpoint; record
+its resulting SHA at the next update. Keep native acceptance separate.
+
+Proposed command `pages edit PAGE_ID --head HEAD --title "Planning"` is
+authorised as a human CLI convenience. Current `page.update` strictly rejects
+scalar title patches (runtime 3A regression, architecture structured root);
+do not add a scalar title fact, second writer or editor bypass. A current-only
+read before translation breaks exact retry when the first update succeeded or
+another edit intervened. Existing SpaceStore.findRoot already queries only
+committed revisions scoped by Space/page/head, not protected drafts. Extend
+the existing passive page.read with optional exact atHead (mutually exclusive
+with atSequence) for deterministic translation of original saved content and
+named MCP historical reads. CoreClient must reject a mismatched reply head.
+Use editor's public title node helper with original block ID; preserve body
+and properties, task and cover. For rich inline titles, decline the plain
+shortcut with guidance to use the reviewed structured patch instead of silently
+discarding references/dates/link marks. Keep blank and duplicate plain titles.
+
+Naming review: pages is the accurate shared namespace today because actual
+page.list/read/update support both note and task page kinds; CLI creation is
+note-specific. Notes is the user-visible noun, but do not rename the generic
+CLI/Core/MCP namespace or add aliases without an explicit decision and
+note-specific semantics. Keep head/revision tokens distinct by design.
+
+| Boundary | Intended change and verification |
+| --- | --- |
+| Core/ports/store | Existing committed-head lookup, existing page.read permission and page.update concurrency/receipt; no schema or persistence change. Exclusive selectors, matching reply, wrong Space/head, stale edit, exact replay. |
+| CLI/editor | Translate one explicit plain title via public structured-title helper against exact historical head. Check body/ID/property preservation, clear title, rich refusal, mutually exclusive edit modes, uncertain outcome and read-only behavior. No UI change/ toast. |
+| MCP | Same generated page.read schema advertises atHead; existing page.update structured patch stays unchanged. Compare actual installed clients and existing Core-backed peer test. |
+| Docs | Update usage, current checkpoint and ledger. No dependency or main change. |
+
+Implemented and source-reviewed: atHead selector in catalogue, PageOperations
+uses existing findRoot, client checks matching head; selector conflict is
+rejected by Core; CLI exposes --at-head and --title, no second writer or
+scalar patch field. Plain title translation mirrors existing page.create use of
+public editor schema helper. Rich titles rejected before write; prior raw and
+structured patch paths retained. MCP page.read advertising atHead and named
+page.update continue through the same Core. No UI, toast, storage schema,
+engine, dependencies or namespace change.
+
+Verification in the isolated Linux x64 worktree, Node v24.22.1 (matching
+version; not the Mac runtime archive):
+- `node --test packages/desktop-runtime/test/runtime.test.mjs packages/desktop-runtime/test/page-list.test.mjs`: 59 passed, 0 failed.
+  Original scalar-title rejection, shared catalogue, folder, task, history,
+  storage, CoreClient and WindowWorkspace regressions retained.
+- First focused new regression exposed a test-only wrong expected code:
+  mismatched read head yields TRANSPORT_UNAVAILABLE (existing client contract),
+  not UNAVAILABLE. Corrected the assertion; no production workaround.
+- Strengthened the actual peer case with rich body content (link and reference)
+  and cross-client replay of the title receipt. Reran
+  `node --test --test-name-pattern='Note page CLI' packages/desktop-runtime/test/runtime.test.mjs`:
+  1 passed, 0 failed against final source. It verifies lost response retry,
+  immutable base read, retained title ID/rich body/properties, later body
+  edits, stale conflict, read-only denial, blank title, rich title refusal,
+  wrong Space/head, mutually exclusive selectors, mismatched reply rejection,
+  MCP replay and durable reopen. Passive reads leave opened date unchanged.
+- `node --test --test-name-pattern='installed CLI help|installed page CLI, named MCP|installed page commands preserve' packages/desktop-runtime/test/cli.test.mjs`:
+  3 passed, 0 failed. Bundled CLI and named MCP share an isolated profile,
+  including title change, exact replay, and by-head read. Subsequent changes
+  only strengthened the peer regression and clarified rich-title error copy.
+- Final typecheck, check:boundaries (387 shared source files) and whitespace
+  check passed. No native Mac run, full suite, new UI or app restart.
+- Exact-base source-only patch verified in disposable clone, including
+  diff equality, reapplication refusal and refusal on main. No commit/push.
+
+Next action: publish the exact verified title follow-up with this ledger on
+work/structured-ui-shell (fast-forward from 7496d54); confirm the new ref,
+then begin the description slice of Step 2.
+Recommend retaining pages for generic clients; no separate naming change
+has been made. No new toast.
+
+### Step 2 — persistent Note metadata (description first)
+
+User initially asked for the Step 2 plan, then explicitly authorised porting
+the description component from Markdown main, following docs/agent-prompts.md
+and AGENTS.md after publication of the title follow-up. Start description
+first; review before beginning other metadata or unrelated UI slices.
+User's questions about explicit versions were for understanding; making
+CLI guard flags optional was a recommendation only, not authorised code.
+Keep Step 1 review/publication and this plan separate.
+
+Current checked source: page_metadata in sqlite-schema.ts currently holds
+created_at/updated_at by Space/page; resourceMetadata() projects those plus
+independent resource_activity. Page commits update page dates; PageWithCover
+and PageHeaderPreview still distinguish saved note vs local preview identity;
+the resource menu catalogue already has change-icon/add-description/
+toggle-favorite actions. Folder metadata already has a validated icon union,
+upload/hash/scoped read mechanism, description/favorite and numeric revision.
+Use these patterns without taking folder hierarchy or unique-name rules.
+
+Proposed Step 2:
+- Persist icon (emoji/allowed image URL/immutable uploaded image reference),
+  description and favorite for saved notes, with safe defaults for existing
+  notes. iconImage remains a derived display URL. Extend existing metadata
+  storage/owner and safe reachability/cleanup; no second content/title fact.
+- Recommend a separate guarded metadata revision, since document head
+  belongs to the title/body/cover/properties root. Metadata edits should not
+  fabricate document versions, affect editor Undo, or conflict with
+  independent typing. Recommend metadata remain current when content versions
+  are restored; this needs agreement before coding. Follow folder dates for
+  actual metadata changes (preserve createdAt, lastOpenedAt; update lastEditedAt),
+  discuss no-op/favorite/date semantics explicitly. Unknown legacy dates
+  remain unknown, not fabricated. Ensure transaction ordering with page saves.
+- Design one shared guarded Core metadata mutation/read path and reuse
+  existing storage/receipt/media ownership; exact command name/result shape
+  proposed, not approved. Existing page read/list should expose a consistent
+  current metadata projection without changing historical document semantics;
+  decide scope of historical read projections. CLI convenience commands
+  analogous to folders (icon, description, favorite/unfavorite), named MCP
+  with catalogue-derived schemas, same Core. No namespace rename or optional
+  head/revision change in this slice without separate decision.
+- Wire the existing note header and menu components, reuse shared IconPicker/
+  thumbnail and existing description control where appropriate; real
+  Favorites projection from persisted note IDs, peer refresh/guarded writes
+  and existing close protection. Preserve title/body/cover/properties and
+  current focus. Agree exact edit/feedback behaviour before UI coding.
+- Validate stale metadata revision, permissions, receipt replay, rollback/
+  reopen and media reference sharing; simultaneous body saves and metadata
+  edits, multiple open windows, real UI/CLI/MCP and scoped native checks.
+  Do not implement placement/move, folder-row +, Trash, version UI, empty
+  note discard or task metadata in this slice.
+
+Description UI source check (user asked what it looks like): Structured
+resourceActions/resourceMenuProfiles declare the title-section Description
+action but PageWithCover and PageHeaderPreview do not wire a saved description
+editor. Markdown main ref 358788ac37e0e33aa417b24271603f012d4b44de
+Page.Description.tsx/.css, PageHeaderMoreActionsMenu.tsx and
+PageHost.descriptionUX.test.tsx confirm the reference: optional below-title
+muted plain-text field, Description item only in title-section menu while
+empty, autofocus on add, directly editable when nonempty, hide on blur when
+empty, clearing text removes it and re-enables menu item; saved input
+debounced autosave with blur flush and Escape cancels pending input. Reuse
+visuals and accepted interactions, not Markdown EditableText persistence
+or Vault controller. No normal-success toast proposed. Existing Structured
+controls and pending metadata mutation owner need review before porting.
+User approved this source-reviewed description UI; not yet implemented.
+
+Further UX discussion: user suggests title changes should not create a visible
+version-history entry, analogous to a rename. This is a reasonable proposal
+but not permission to separate title from the canonical structured document.
+Distinguish internal saved head/revision (must still advance on a real title
+change to protect concurrent writes and exact replay) from user-visible
+retained versions (can exclude title-only changes when version UX is built).
+Recommend body changes alone qualify for visible versions; restoring a body
+version should preserve the current title, icon, description and Favorites
+unless a separate explicit restore policy is agreed. Rich title remains one
+structured title node with links/dates/references; no scalar title or second
+writer. Existing historical page.read semantics must remain accurate.
+Do not implement filtering or restore behaviour before the version design.
+
+Version-history design remains deferred: confirm restore semantics when that
+slice is planned. Description is current resource metadata, distinct from the
+structured root. Begin with ownership, migration and shared command review
+only after publication. No automatic commit/push of Step 2.
+
+### Step 1 publication and prior scope
+
 Current task: user authorised slice 1 of the Note milestone on
 work/structured-ui-shell, following publication of the documented plan,
 and explicitly authorised committing and pushing Step 1 with this ledger

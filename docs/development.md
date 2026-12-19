@@ -200,7 +200,8 @@ The human CLI and named MCP tools use the existing Core page operations. A CLI
 create makes a saved unfiled note in the chosen Space (conceptual Inbox).
 Creating without a title is valid; the list displays **New note** without
 saving placeholder text. Duplicate titles are valid. Use the page ID, not the
-title, to address a saved note.
+title, to address a saved note. The shared namespace is `pages`: list/read/edit
+can also address task pages; CLI creation currently produces notes.
 
 ```sh
 clutter pages create "Planning" --body "First paragraph" --space SPACE_ID
@@ -209,6 +210,8 @@ clutter pages list --space SPACE_ID
 clutter pages list --space SPACE_ID --limit 20 --after PAGE_ID
 clutter pages read PAGE_ID --space SPACE_ID --json
 clutter pages read PAGE_ID --space SPACE_ID --at-sequence SEQUENCE --json
+clutter pages read PAGE_ID --space SPACE_ID --at-head HEAD --json
+clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --title "Project plan"
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --patch-file /absolute/path/patch.json
 clutter resources list --space SPACE_ID
 ```
@@ -224,8 +227,15 @@ and the returned `--operation-id`. Keep the same source file contents on retry.
 `pages list` reports ID, kind, head, sequence and title; JSON includes its next
 pagination token. A head is an optimistic concurrency token for a saved page,
 not a folder's numeric revision. `pages edit` accepts exactly one of
-`--patch JSON` or `--patch-file PATH`. For example, a reviewed properties-only
-patch may be:
+`--title TEXT`, `--patch JSON` or `--patch-file PATH`. The title shortcut
+preserves the existing title block ID, body and metadata. An empty string clears
+a plain title. For a title containing links, dates or references, use a reviewed
+structured patch instead; the shortcut refuses to silently remove them.
+It reads the exact committed head and constructs the structured patch from
+that immutable base, so retrying after an uncertain outcome with the same head,
+operation ID and title produces identical inputs even after later edits.
+
+For example, a reviewed properties-only patch may be:
 
 ```json
 {"properties":{"priority":{"type":"text","value":"high"}}}
@@ -244,13 +254,14 @@ For an uncertain result, retry the original head, operation ID and inputs.
 | --- | --- |
 | `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, operationId |
 | `clutter_page_list` | `page.list`: spaceId, optional limit/afterId |
-| `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence |
+| `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
 
 Schemas are generated from the Core catalogue, and the existing generic
 `clutter_command` remains available. Historical reads return the revision at
-or before the given Space-wide sequence. They are not a version list or restore
-operation. Existing `resources list` / `clutter_resource_metadata_list` report
+or before the given Space-wide sequence; `atHead` reads an exact committed
+content head. These selectors are mutually exclusive. They are not a version
+list or restore operation. Existing `resources list` / `clutter_resource_metadata_list` report
 created, last-edited and last-opened dates. Passive list/read/edit calls do not
 record an opening; use the existing explicit resource-opened command only for
 an actual opening. Access restrictions apply to these commands as to other
