@@ -30,7 +30,8 @@ import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useMaxWidth } from './interaction/useMaxWidth';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
 import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
-import { ToastProvider } from './components/toast/ToastProvider';
+import { ToastProvider, useToast } from './components/toast/ToastProvider';
+import { runResourceMenuChange } from './features/resource-actions/resourceChangeToast.jsx';
 
 const COVER_HIDE_BREAKPOINT = 720;
 const COVER_SIDEBAR_BREAKPOINT = 920;
@@ -228,7 +229,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, descriptionState);
   const description = model.descriptionFor(pageId);
-  const savedIcon = model.metadataFor(pageId)?.icon;
+  const savedMetadata = model.metadataFor(pageId);
+  const savedIcon = savedMetadata?.icon;
+  const toast = useToast();
+  const favoriteNote = (id, revision, favorite) => runResourceMenuChange(toast, () => model.setPageFavorite(id, revision, favorite), 'favouriteOutline');
   const iconSrc = useResourceIconSource(pageId, savedIcon, model.readPageIcon);
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
@@ -313,7 +317,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     <PageTopBar
       titlebarOverlay={titlebarOverlay}
       leading={<PageBreadcrumb items={breadcrumb} />}
-      trailing={spaceName ? undefined : <PageMoreActions resource={samplePage} />}
+      trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
+        <PageMoreActions key={pageId} resource={{ kind: 'note', id: pageId, favorite: savedMetadata.favorite }}
+          handlers={model.frozen ? {} : { 'toggle-favorite': id => favoriteNote(id, savedMetadata.revision, !savedMetadata.favorite) }} /> : undefined)
+        : <PageMoreActions resource={samplePage} />}
     />
   );
 
@@ -343,7 +350,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               >
                 {spaceName && sidebar.type === WorkspaceSidebar
                   ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
-                      spaces={spaces} folders={folders} selectedPageId={pageId}
+                      spaces={spaces} folders={folders} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId}
+                      onFavoriteNote={model.frozen ? undefined : favoriteNote} readPageIcon={model.readPageIcon}
                       canCreateFolder={(...input) => model.canCreateFolder(...input)}
                       onCreateFolder={(...input) => model.createFolder(...input)}
                       onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}

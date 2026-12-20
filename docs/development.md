@@ -264,10 +264,10 @@ For an uncertain result, retry the original head, operation ID and inputs.
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
 | `clutter_page_metadata_list` | `page.metadata.list`: spaceId (current notes only) |
-| `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: nonempty, optional description (string or null), optional icon (shared avatar input or null), operationId |
+| `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: nonempty, optional description (string or null), optional icon (shared avatar input or null), optional favorite (boolean), operationId |
 | `clutter_page_icon_read` | `page.icon.read`: spaceId, pageId, hash (current uploaded note icon only) |
 
-`pages metadata` reports note IDs, descriptions, icons and independent numeric metadata
+`pages metadata` reports note IDs, descriptions, icons, favorite status and independent numeric metadata
 revisions (initially 1). `pages description` accepts text or `--clear`, trims
 surrounding whitespace and treats blank text as cleared. Reuse the same revision,
 operation ID and inputs on retry; on conflict reread the latest metadata.
@@ -281,12 +281,25 @@ no success toast. Escape cancels pending input, not admitted changes.
 Named MCP uses the same metadata update with e.g.
 `patch: { "icon": { "type": "emoji", "emoji": "🍋" } }` or
 `patch: { "icon": null }`; a validated upload uses mime and base64 payload.
-Description and icon share the metadata revision, so reread after an accepted
+Description, icon and Favorites share the metadata revision, so reread after an accepted
 edit or a conflict. The title-section menu offers Change icon without a
 visible identity; the visible identity opens the same picker directly.
 Selection/removal saves immediately, without a metadata Save button or success
 toast. Image URL selection retains its existing validation/confirmation control.
 Icon edits preserve the content head, sequence and description.
+
+```sh
+clutter pages favorite <page-id> --space "Studio" --revision <revision>
+clutter pages unfavorite <page-id> --space "Studio" --revision <revision>
+```
+
+Named MCP uses `clutter_page_metadata_update` with explicit `patch: { favorite: true }`
+(or false), the same expectedRevision and stable operationId. Current metadata
+includes the flag. Schema 19 starts existing notes and old receipts unfavorited,
+without changing dates or document history. Favorite-only accepted changes
+follow folder metadata revision/Last edited semantics. Topbar and sidebar
+switch the stored flag immediately; the mixed alphabetical shortcuts remain
+in the current Space without creating or moving a note. No success toast.
 
 
 Schemas are generated from the Core catalogue, and the existing generic

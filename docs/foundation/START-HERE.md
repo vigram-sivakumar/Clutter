@@ -36,6 +36,11 @@ and scoped reads. The title-section controls reuse the existing picker and
 project the current identity in the header and breadcrumb; no separate Save
 or success toast, and document history stays unchanged. Native icon geometry,
 picker anchoring and focus acceptance remain pending.
+Step 2c extends the same note metadata command (schema 19) with a persisted
+favorite flag. The saved-note topbar button and menu share one guarded action;
+the Notes Favorites section projects saved notes with folders in alphabetical
+order, with peer refresh and unchanged document versions. No success toast.
+Native acceptance and installed localhost integration remain pending.
 No new placement, lifecycle or toast is introduced.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.
@@ -66,7 +71,8 @@ movement within or between Spaces through the same Core as CLI and MCP.
 Folder Favorites persist on their folder records and refresh across windows.
 Add/remove them through the same folder menu in the tree or flat Favorites
 shortcut. Shortcuts keep the folder icon and actions; nested folders can be
-favorited without expanding their parents. Notes favorites remain sample-only.
+favorited without expanding their parents. Saved note Favorites now share the
+flat shortcuts and existing menu catalogue.
 The flag follows the folder ID across moves and is removed with its Space.
 CLI favorite/unfavorite and MCP folder.update use the same guarded Core patch.
 The folder tree and Favorites menu offer **Move to Trash** through the shared
@@ -86,7 +92,8 @@ uses the imported tree/search picker and New folder overlay. Its move toast has
 an arrow-down-right leading icon and trailing Undo, using the same guarded Core
 move to restore the original Space/parent. Current folders
 contain subfolders and icon metadata; note-folder placement and note transfer
-remain future work. Unfiled notes stay in their Space, accessible through page
+remain future work. New subfolder in the folder menu reuses the existing dialog;
+the folder row + still creates a subfolder until the joint safety gate passes. Unfiled notes stay in their Space, accessible through page
 commands and open editors, and do not appear under Folders. The Inbox view is
 deferred. See [folder usage and scope](../development.md#folder-commands).
 The footer Space selector shows all Spaces in a local profile, including ones
@@ -116,8 +123,9 @@ and Privacy Policy from the same catalog.
 
 The workspace shows the shared Page frame. The topbar displays disabled Back
 and Forward buttons. Its sample breadcrumb opens a location menu with disabled
-navigation choices and a tick beside the current page. The topbar More actions
-button previews the shared note profile, with all actions disabled. A workspace
+navigation choices and a tick beside the current page. The sample topbar More actions
+button previews the shared note profile, with all actions disabled. Saved notes
+use that profile with the connected Favorites action. A workspace
 in a disposable session with no open note shows the sample Project kickoff title and emoji in the
 document area. Click the sample icon to open the Emoji and Image picker.
 Emoji, image links and local images update the header and breadcrumb for

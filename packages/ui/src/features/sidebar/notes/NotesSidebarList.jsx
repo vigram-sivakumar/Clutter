@@ -48,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, readPageIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -60,10 +60,11 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
     if (onSort) { onSort(parent === 'root' ? null : parent, key); return; }
     setState(value => ({ ...value, sorts: { ...value.sorts, [parent]: pickCollectionSort(value.sorts[parent], key) } }));
   };
+  const favoriteKey = item => 'favorite:' + (item.children ? 'folder:' : 'page:') + item.id;
   const noteMenu = (item, key) => menu(key, buildNoteMenu(item.id));
   const folderMenu = (row, handlers, favoriteRow) =>
     menu(
-      favoriteRow ? `favorite:${row.id}` : row.id,
+      favoriteRow ? favoriteKey(row) : row.id,
       buildResourceMenu(
         { kind: 'folder', id: row.id, favorite: row.favorite === true },
         {
@@ -97,9 +98,10 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
       ...value,
       sections: { ...value.sections, [id]: expanded },
     }));
+  const selectedFavorite = favorites.find(item => item.children ? item.id === state.selected : item.id === (onOpenNote ? selectedPageId : state.selected));
   const favoritesNavigation = useRovingNavigation(
-    favorites.map(({ id }) => id),
-    state.selected,
+    favorites.map(favoriteKey),
+    selectedFavorite ? favoriteKey(selectedFavorite) : undefined,
     'vertical',
     {
       rowControls: true,
@@ -134,17 +136,18 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
   // Both placements share resource actions, but each owns its own menu trigger.
   const renderFolder = (row, favoriteRow = false) => (
     <Folder
-      key={row.id}
+      key={favoriteRow ? favoriteKey(row) : row.id}
       {...(!favoriteRow ? drag.rowProps(row) : {})}
       folderId={row.id}
       revision={row.revision}
       onEdit={onEditFolder}
+      onNewSubfolder={onNewFolder}
       onMove={onMoveFolder}
       onUpdateIcon={onUpdateFolder}
       title={row.title}
       icon={row.icon}
       readIcon={readIcon}
-      navigationId={row.id}
+      navigationId={favoriteRow ? favoriteKey(row) : row.id}
       level={favoriteRow ? 0 : row.level}
       selected={state.selected === row.id}
       onClick={() => select(row.id)}
@@ -174,11 +177,13 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
         >
           {favorites.map((item) => item.children ? renderFolder(item, true) : (
             <SidebarNoteEntry
-              key={item.id}
+              key={favoriteKey(item)}
+              navigationId={favoriteKey(item)}
               item={item}
-              menu={noteMenu(item, `favorite:${item.id}`)}
-              selected={state.selected === item.id}
-              onSelect={() => select(item.id)}
+              readIcon={readPageIcon}
+              menu={noteMenu(item, favoriteKey(item))}
+              selected={onOpenNote ? selectedPageId === item.id : state.selected === item.id}
+              onSelect={() => { select(onOpenNote ? null : item.id); onOpenNote?.(item.id); }}
             />
           ))}
         </SidebarSection>

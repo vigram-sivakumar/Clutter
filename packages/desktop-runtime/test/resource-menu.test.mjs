@@ -52,7 +52,14 @@ test('folder sorting is supplied by the caller and runs only enabled choices for
   const folder = { kind: 'folder', id: 'projects' };
   const calls = [];
   const editMenu = buildResourceMenu(folder, { 'edit': id => calls.push(id) });
-  assert.equal(editMenu.items[0].label, 'Edit');
+  assert.equal(editMenu.items[0].label, 'New subfolder');
+  assert.equal(editMenu.items[0].icon, 'plus');
+  assert.equal(editMenu.items[1].label, 'Edit');
+  assert.ok(editMenu.items[1].separatorBefore);
+  assert.equal(editMenu.items.find(item => item.id === 'copy-path').label, 'Copy link');
+  const create = buildResourceMenu(folder, { 'new-subfolder': id => calls.push(id) });
+  create.onSelect('new-subfolder');
+  assert.deepEqual(calls.splice(0), ['projects']);
   assert.ok(!editMenu.items.some(item => item.id === 'rename'));
   editMenu.onSelect('edit');
   assert.deepEqual(calls.splice(0), ['projects']);

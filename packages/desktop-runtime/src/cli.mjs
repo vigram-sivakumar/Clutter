@@ -97,8 +97,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       write(value.spaces.length ? 'SPACE ID\tNAME\tCREATED AT' : 'No Spaces yet. Run clutter spaces create.');
       for (const space of value.spaces) write([space.spaceId, space.displayName, space.createdAt ?? 'Unknown'].map(clean).join('\t'));
     } else if (value.metadata) {
-      write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION\tICON' : 'No notes in this Space.');
-      for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-', item.icon?.emoji ?? item.icon?.src ?? item.icon?.hash ?? '-'].map(clean).join('\t'));
+      write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION\tICON\tFAVORITE' : 'No notes in this Space.');
+      for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-', item.icon?.emoji ?? item.icon?.src ?? item.icon?.hash ?? '-', item.favorite ? 'Yes' : 'No'].map(clean).join('\t'));
     } else if (value.resources) {
       write(value.resources.length ? 'TYPE\tID\tCREATED\tLAST EDITED\tLAST OPENED' : 'No items here yet.');
       for (const item of value.resources) write([item.resourceType, item.resourceId, item.createdAt ?? 'Unknown',
@@ -348,7 +348,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read and edit saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
-  action(pageOptions(pages.command('metadata').description('List current note descriptions, icons and metadata revisions')), async (_, options) => {
+  action(pageOptions(pages.command('metadata').description('List current note descriptions, icons, Favorites and metadata revisions')), async (_, options) => {
     const space = await target(options.space, options);
     result(await execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: space.spaceId }));
   });
@@ -370,6 +370,16 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     result(await execute({ ...base('page.metadata.update', options, space.spaceId), pageId,
       expectedRevision: options.revision, patch: { icon } }));
   }, true);
+  for (const [name, favorite] of [['favorite', true], ['unfavorite', false]]) {
+    action(pageOptions(pages.command(name + ' <page>'))
+      .description(favorite ? 'Add a note to Favorites' : 'Remove a note from Favorites')
+      .requiredOption('--revision <number>', 'Expected metadata revision from pages metadata; keep it on retry', Number),
+      async ([pageId], options) => {
+        const space = await target(options.space, options);
+        result(await execute({ ...base('page.metadata.update', options, space.spaceId), pageId,
+          expectedRevision: options.revision, patch: { favorite } }));
+      }, true);
+  }
   action(pageOptions(pages.command('create [title]').description('Create an unfiled note; title may be empty'))
     .option('--body <text>', 'Plain text body, one paragraph per line')
     .option('--content-file <path>', 'Structured page content JSON instead of title/body')

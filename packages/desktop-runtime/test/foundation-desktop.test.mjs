@@ -558,7 +558,8 @@ test('bundled Notes sidebar creates and edits folders atomically and refreshes o
   await submit('Projects');
   assert.equal(row('Projects').querySelector('button[aria-label="Expand folder"]').disabled, true);
   await other.wait(() => other.doc.querySelector('.folder__title')?.textContent === 'Projects');
-  row('Projects').querySelector('button[aria-label="New folder"]').click();
+  assert.equal(row('Projects').querySelector('button[aria-label="New folder"]').disabled, false);
+  await chooseFolderAction('Projects', 'New subfolder');
   await submit('Research');
   const list = await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' }));
   assert.equal(list.code, 0, list.err);
@@ -2238,7 +2239,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.deepEqual(actionLabels(panel.querySelector('[data-daily-date]')), ['More actions']);
     await openRowMenu(panel.querySelector('[data-daily-date]'));
     assert.deepEqual(previewActions(), [
-      'Change icon', 'Save as template', 'Copy path', 'Move to Trash',
+      'Change icon', 'Save as template', 'Copy link', 'Move to Trash',
     ]);
     await closeRowMenu();
     const currentMonth = currentDate.slice(0, 7);
@@ -5504,4 +5505,101 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   assert.equal((await metadata()).description, 'Changed elsewhere');
   assert.ok(!ui.doc.querySelector('.toast'));
   assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []);
+});
+
+test('bundled saved-note Favorites use topbar catalogue, mixed shortcuts and exact retry', async t => {
+  // Real emitted application, SQLite and Core; only the host transport is injected.
+  const {ProfileSpaces, isProfileCommand} = await import('@clutter/core');
+  const {SqliteProfile} = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'note-favorite-profile');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Note Favorites'), {spaceId} = space;
+  const principal = {spaceId,peerId:'ui',scopes:['read','write']};
+  const core = new ProfileSpaces(profile);
+  const service = new SpaceService(profile.space(spaceId),qualifiedEngine,{newGrant:()=>crypto.randomUUID()});
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input,principal) : service.execute(input,principal);
+  const command = async input => {
+    const result=JSON.parse(JSON.stringify(await route({apiVersion:1,...input})));
+    assert.equal(result.ok,true,JSON.stringify(result)); return result.value;
+  };
+  const folder = await command({method:'folder.create',spaceId,area:'notes',parentFolderId:null,name:'Zebra',operationId:'folder'});
+  await command({method:'folder.update',spaceId,folderId:folder.folderId,expectedRevision:1,operationId:'favorite-folder',patch:{favorite:true}});
+  for (const [pageId,title] of [['a','Apricot'],['b','Banana']])
+    await command({method:'page.create',spaceId,pageId,operationId:'create-'+pageId,kind:'note',content:pageContent(title,'Body'),properties:{}});
+  await command({method:'page.metadata.update',spaceId,pageId:'a',expectedRevision:1,operationId:'identity',patch:{icon:{type:'emoji',emoji:'🍑'}}});
+  const before = await command({method:'page.read',spaceId,pageId:'a'});
+  const config = {url:'http://127.0.0.1:12345',spaceId:null,initialSpaceId:spaceId,token:'test-ui',bootNonce:'note-favorites',initialPageId:'a'};
+  const request = async (address,options) => {
+    const path=new URL(address).pathname, input=JSON.parse(options.body);
+    if(path==='/window-events') return new Response(JSON.stringify({type:'connected'})+'\n');
+    if(path==='/workspace') return Response.json({ok:true,value:space});
+    if(path==='/view-state'){
+      const {spaceId:target,...record}=input;
+      return Response.json({ok:true,value:layout.execute(record,target)});
+    }
+    assert.equal(path,'/api');return Response.json(await route(input));
+  };
+  const writes=[]; let lose=true;
+  const ui=renderBundledBrowser({...config,windowId:'note-favorite-ui'},{async request(address,options){
+    if(String(address).endsWith('/api')){
+      const input=JSON.parse(options.body);
+      if(input.method==='page.metadata.update' && 'favorite' in input.patch){
+        writes.push(input);
+        if(lose){lose=false;assert.equal((await(await request(address,options)).json()).ok,true);throw Error('lost favorite reply');}
+      }
+    }
+    return request(address,options);
+  }});
+  const peer=renderBundledBrowser({...config,windowId:'note-favorite-peer',initialPageId:'b'},{request});
+  t.after(()=>{ui.dom.window.close();peer.dom.window.close();profile.close();});
+  const top=(browser,label)=>browser.doc.querySelector('.page-topbar button[aria-label="'+label+'"]');
+  const section=browser=>[...browser.doc.querySelectorAll('.section-header__title')].find(node=>node.textContent==='Favorites')?.closest('.section');
+  const shortcut=browser=>[...(section(browser)?.querySelectorAll('.sidebar__note-title')??[])].find(node=>node.textContent==='Apricot')?.closest('.entry');
+  await ui.wait(()=>top(ui,'Add to favorites')); await peer.wait(()=>top(peer,'Add to favorites'));
+  const retained=ui.doc.querySelector('.ProseMirror');
+  top(ui,'Add to favorites').click();
+  const retry=()=>[...ui.doc.querySelectorAll('.toast button')].find(node=>node.textContent==='Retry');
+  await ui.wait(retry);retry().click();
+  await ui.wait(()=>shortcut(ui)&&top(ui,'Remove from favorites')&&writes.length===2);
+  assert.deepEqual(writes[0],writes[1]);
+  await peer.wait(()=>shortcut(peer));
+  assert.equal(shortcut(ui).querySelector('.emoji-icon').textContent,'🍑');
+  assert.deepEqual([...section(ui).querySelectorAll('.sidebar__note-title')].map(node=>node.textContent),['Apricot','Zebra']);
+  assert.equal(ui.doc.querySelector('.ProseMirror'),retained);
+  assert.deepEqual(await command({method:'page.read',spaceId,pageId:'a'}),before);
+  shortcut(peer).click();
+  await peer.wait(()=>top(peer,'Remove from favorites'));
+  assert.equal(peer.doc.querySelector('.ProseMirror h1').textContent,'Apricot');
+  shortcut(ui).querySelector('button[aria-label="More actions"]').click();
+  const menu=()=>[...ui.doc.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==='Remove from favorites');
+  await ui.wait(menu);menu().click();
+  await ui.wait(()=>!shortcut(ui)&&top(ui,'Add to favorites'));
+  await peer.wait(()=>!shortcut(peer)&&top(peer,'Add to favorites'));
+  assert.equal(ui.doc.querySelector('.ProseMirror'),retained);
+  assert.deepEqual(await command({method:'page.read',spaceId,pageId:'a'}),before);
+  const treeRow=ui.doc.querySelector('[data-drag-id="'+folder.folderId+'"]');
+  treeRow.querySelector('button[aria-label="More actions"]').click();
+  const subfolder=()=>[...ui.doc.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==='New subfolder');
+  await ui.wait(subfolder);
+  const items=[...subfolder().closest('[role="menu"]').querySelectorAll('[role="menuitem"]')];
+  assert.equal(items[0],subfolder()); assert.ok(items.some(item=>item.textContent.trim()==='Copy link'));
+  subfolder().click();
+  const dialog=()=>ui.doc.querySelector('[role="dialog"][aria-label="New folder"]');
+  await ui.wait(dialog);
+  const input=dialog().querySelector('input[aria-label="Folder name"]');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype,'value').set.call(input,'Nested');
+  input.dispatchEvent(new ui.dom.window.Event('input',{bubbles:true}));
+  dialog().querySelector('button[type="submit"]').click();
+  await ui.wait(()=>!dialog());
+  const nested=(await command({method:'folder.list',spaceId,area:'notes'})).folders.find(item=>item.name==='Nested');
+  assert.equal(nested.parentFolderId,folder.folderId);
+  lose=true;
+  ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+  const addFromMenu=()=>[...ui.doc.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==='Add to favorites');
+  await ui.wait(addFromMenu);addFromMenu().click();await ui.wait(retry);
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe,true);
+  assert.deepEqual(writes.at(-1),writes.at(-2),'close retries exactly');
+  await peer.wait(()=>shortcut(peer));
+  assert.deepEqual(ui.errors,[]);assert.deepEqual(peer.errors,[]);
 });

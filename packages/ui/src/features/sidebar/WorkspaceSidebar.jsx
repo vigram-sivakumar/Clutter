@@ -4,6 +4,7 @@ import { toISODate } from '../../components/calendar/dates/toISODate';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
+import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
 import { DailyNotesView } from './daily-notes/DailyNotesView';
 import { editFolderLabels } from './notes/NewFolderContent.jsx';
 import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
@@ -53,7 +54,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, readPageIcon, canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -96,22 +97,17 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
       const siblings = folder.parentFolderId ? rows.get(folder.parentFolderId)?.children : root;
       siblings?.push(rows.get(folder.folderId));
     }
-    return { tree: root, favorites: sortResources([...rows.values()].filter(row => row.favorite), { key: 'name', descending: false }) };
-  }, [folders, resourceMetadata]);
-  function runFolderMenuChange(change, icon) {
-    const retry = async () => {
-      try { await change(); }
-      catch (error) { toast.show({ title: error.message, durationMs: 8000,
-        leading: <AppIcon icon={icon} />,
-        actions: error.uncertain ? (dismiss, size) => <Button size={size} variant="ghost" onClick={() => { dismiss(); void retry(); }}>Retry</Button> : undefined }); }
-    };
-    void retry();
-  }
+    const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
+    const favoriteNotes = pages.filter(page => page.kind === 'note' && saved.get(page.pageId)?.favorite)
+      .map(page => ({ ...saved.get(page.pageId), id: page.pageId, title: page.title || 'New note',
+        resourceType: 'page', resourceId: page.pageId }));
+    return { tree: root, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteNotes), { key: 'name', descending: false }) };
+  }, [folders, resourceMetadata, pages, pageMetadata]);
   function favoriteFolder(...input) {
-    runFolderMenuChange(() => onFavoriteFolder(...input), 'favouriteOutline');
+    runResourceMenuChange(toast, () => onFavoriteFolder(...input), 'favouriteOutline');
   }
   function trashFolder(folderId, revision) {
-    runFolderMenuChange(async () => {
+    runResourceMenuChange(toast, async () => {
       const trashed = await onTrashFolder(folderId, revision);
       showFolderTrashToast(toast, trashed, onPrepareTrashUndo);
     }, 'trash');
@@ -174,14 +170,15 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
     [tasks, today]
   );
   const hasDueTasks = taskGroups.today.length + taskGroups.overdue.length > 0;
-  const buildNoteMenu = (noteId) =>
-    buildResourceMenu(
+  const buildNoteMenu = (noteId) => {
+    const saved = pageMetadata.find(item => item.pageId === noteId);
+    return buildResourceMenu(
       {
         kind: 'note',
         id: noteId,
-        favorite: notesState.favorites.some(({ id }) => id === noteId),
+        favorite: live ? saved?.favorite : notesState.favorites.some(({ id }) => id === noteId),
       },
-      live ? {} : {
+      live ? { 'toggle-favorite': saved && onFavoriteNote ? () => onFavoriteNote(noteId, saved.revision, !saved.favorite) : undefined } : {
         'toggle-favorite': (id) =>
           setNotesState((state) => ({
             ...state,
@@ -189,6 +186,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
           })),
       }
     );
+  };
   const tabsId = useId();
   const panelId = tabsId + '-panel';
   return (
@@ -269,6 +267,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], can
             onOpenNote={live ? onOpen : undefined}
             selectedPageId={selectedPageId}
             readIcon={readFolderIcon}
+            readPageIcon={readPageIcon}
             onEditFolder={onUpdateFolder && showEditDialog}
             onUpdateFolder={onUpdateFolder}
             onFavoriteFolder={onFavoriteFolder && favoriteFolder}

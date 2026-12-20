@@ -487,3 +487,35 @@ does not silently create a note in Inbox. Folder-specific note creation is
 enabled only when safe persisted membership and its dependent folder operations
 are implemented. Until then, retain the existing UI behavior. Inbox and Trash
 views remain separate deferred work; no synthetic Inbox folder is created.
+
+## Note Favorites and folder menu follow-up — 20 December 2026
+
+Use saved Note Favorites as a flat mixed alphabetical section with folders,
+shared note/folder icons, and the existing window-local collapse state. Saved
+notes expose a direct Favorites topbar button and the shared note menu action;
+both persist an explicit boolean via page.metadata.update, refresh across
+windows, and show no success toast. Like folder Favorites, accepted edits
+advance metadata revision and Last edited, never the document head or history.
+Use exact retry/close protection; no membership or manual favorite order implied.
+
+New subfolder belongs to the global resource action catalogue's creation
+group before identity actions, using the plus icon. Both folder menu placements
+call the existing folder creation dialog for the clicked parent. Copy path
+becomes Copy link in that catalogue only; its action ID and wiring are kept.
+The approved folder-row + note creation target still waits for safe persisted
+placement and dependent Move/Trash/Restore/purge. Until then the existing
+folder-row + remains functional.
+
+## Open-note fallback after a cross-Space folder move — 20 December 2026
+
+Save affected open notes before moving the containing folder to another
+Space; refuse unsafe moves rather than lose pending work. Keep existing tabs
+in their original Space, without automatically switching Space or closing
+the tabs. In each affected view, return to the previous eligible note in its
+navigation history, skipping notes also moved or otherwise unavailable.
+If there is no eligible previous note, show the Space's empty state.
+When Daily Notes are implemented, today's note will be the final fallback
+when navigation history has no available note. Daily Notes remain deferred;
+do not create one as part of placement. Same-Space folder moves preserve
+open note views. This is the agreed target UX; membership, transfer and
+navigation reconciliation are not yet implemented.

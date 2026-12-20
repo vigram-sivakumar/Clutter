@@ -61,7 +61,8 @@ export class CoreClient {
           const saved = parsePageMetadataUpdate(v);
           if (saved.spaceId !== c.spaceId || saved.pageId !== c.pageId ||
               saved.operationId !== c.operationId || saved.revision !== c.expectedRevision + 1 ||
-              (c.patch.description !== undefined && saved.description !== (c.patch.description?.trim() || null))) throw Error('INVALID_REPLY');
+              (c.patch.description !== undefined && saved.description !== (c.patch.description?.trim() || null)) ||
+              (c.patch.favorite !== undefined && saved.favorite !== c.patch.favorite)) throw Error('INVALID_REPLY');
           if (c.patch.icon !== undefined) {
             const icon = c.patch.icon;
             const expected = icon && 'payload' in icon

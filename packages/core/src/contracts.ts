@@ -421,6 +421,7 @@ export const parsePageIconFile = object({
 }).parse;
 export type PageIconFile = ReturnType<typeof parsePageIconFile>;
 const pageMetadataPatchFields = object({
+  favorite: optional(boolean),
   description: optional(union(text(4096), literalNull())),
   icon: optional(union(avatarInput, literalNull())),
 });
@@ -434,7 +435,7 @@ const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
 };
 const pageMetadataFields = {
   spaceId: id, pageId: id, revision: sequence,
-  description: union(text(4096), literalNull()), icon: union(avatar, literalNull()),
+  description: union(text(4096), literalNull()), icon: union(avatar, literalNull()), favorite: boolean,
 };
 export const parsePageMetadata = object(pageMetadataFields).parse;
 export const parsePageMetadataList = object({ metadata: arrayOf(object(pageMetadataFields)) }).parse;

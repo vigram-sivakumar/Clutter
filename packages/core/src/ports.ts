@@ -26,7 +26,7 @@ import type {
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
 export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
-export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null };
+export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 export interface ProfileSpaceStore {
   listResourceMetadata(spaceId: string): ResourceMetadata[];
   listPageMetadata(spaceId: string): PageMetadata[];

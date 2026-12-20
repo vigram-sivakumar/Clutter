@@ -147,7 +147,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -168,9 +168,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17 || version === 18) {
         atomic(this.db, () => {
-          if (version !== 14 && version !== 15 && version !== 16 && version !== 17) {
+          if (version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18) {
             if (version !== 13) {
               if (version !== 10 && version !== 11 && version !== 12) {
                 if (version === 4) {
@@ -208,10 +208,14 @@ export class SqliteProfile implements ProfileSpaceStore {
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN icon TEXT');
           if (!pageColumns.some(row => row.name === 'icon_hash'))
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN icon_hash TEXT');
+          if (!pageColumns.some(row => row.name === 'favorite'))
+            this.db.exec('ALTER TABLE page_metadata ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1))');
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.icon',NULL)
             WHERE CASE WHEN json_valid(request) THEN json_extract(request,'$.method') END='page.metadata.update' AND json_type(result,'$.icon') IS NULL`);
+          this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.favorite',json('false'))
+            WHERE CASE WHEN json_valid(request) THEN json_extract(request,'$.method') END='page.metadata.update' AND json_type(result,'$.favorite') IS NULL`);
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -402,7 +406,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       WHERE m.space_id=? AND r.kind='note' ${pageId ? 'AND m.page_id=?' : ''}
       ORDER BY m.page_id`).all(spaceId, ...(pageId ? [pageId] : []))
       .map(row => parsePageMetadata({ spaceId, pageId: row.page_id,
-        description: row.description, revision: row.metadata_revision,
+        description: row.description, revision: row.metadata_revision, favorite: Boolean(row.favorite),
         icon: row.icon === null ? null : JSON.parse(String(row.icon)) }));
   }
 
@@ -416,8 +420,8 @@ export class SqliteProfile implements ProfileSpaceStore {
         const next = parsePageMetadata({ ...previous, ...patch, revision: expectedRevision + 1 });
         const iconHash = next.icon && 'hash' in next.icon ? next.icon.hash : null;
         if (patch.icon && 'hash' in patch.icon) this.registerAsset(spaceId, patch.icon.hash, { mime: patch.icon.mime, bytes: patch.icon.bytes });
-        this.db.prepare('UPDATE page_metadata SET description=?,metadata_revision=?,updated_at=?,icon=?,icon_hash=? WHERE space_id=? AND page_id=?')
-          .run(next.description, next.revision, updatedAt, next.icon ? stable(next.icon) : null, iconHash, spaceId, pageId);
+        this.db.prepare('UPDATE page_metadata SET description=?,metadata_revision=?,updated_at=?,icon=?,icon_hash=?,favorite=? WHERE space_id=? AND page_id=?')
+          .run(next.description, next.revision, updatedAt, next.icon ? stable(next.icon) : null, iconHash, next.favorite ? 1 : 0, spaceId, pageId);
         return next;
       });
   }

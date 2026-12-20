@@ -61,6 +61,7 @@ const helpDefinitions = [
 
 /** Actions in the same group keep their relative order here. */
 const resourceDefinitions = [
+  { id: 'new-subfolder', label: 'New subfolder', icon: 'plus', group: 'create' },
   { id: 'rename', label: 'Rename', icon: 'notePencil', group: 'identity' },
   { id: 'edit', label: 'Edit', icon: 'edit', group: 'identity' },
   { id: 'change-icon', label: 'Change icon', icon: 'smile', group: 'identity' },
@@ -123,7 +124,7 @@ const resourceDefinitions = [
     group: 'view',
     requiresHandler: true,
   },
-  { id: 'copy-path', label: 'Copy path', icon: 'link', group: 'location' },
+  { id: 'copy-path', label: 'Copy link', icon: 'link', group: 'location' },
   { id: 'copy-cover-image', label: 'Copy image', icon: 'copy', group: 'location', requiresHandler: true },
   { id: 'copy-cover-url', label: 'Copy URL', icon: 'link', group: 'location', requiresHandler: true },
   {

@@ -57,7 +57,7 @@ const value = result => JSON.parse(result.content[0].text);
 
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
-  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'edit', '--help'], ['mcp', '--help'], ['--help-json']]) {
+  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['mcp', '--help'], ['--help-json']]) {
     const r = await run(f, args); assert.equal(r.code, 0, r.err);
     if (args[0] === '--help-json') assert.ok(JSON.parse(r.out).commands.includes('space.list'));
     else assert.match(r.out, /Usage: clutter/);
@@ -660,7 +660,7 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   assert.equal(historical.title, 'Edited');
   assert.deepEqual(await json(f, ['pages', 'read', created.pageId, '--at-head', edited.head, ...flags]), historical);
   const initialMetadata = await json(f, ['pages', 'metadata', ...flags]);
-  assert.deepEqual(initialMetadata.metadata, [{ ...readArgs, revision: 1, description: null, icon: null }]);
+  assert.deepEqual(initialMetadata.metadata, [{ ...readArgs, revision: 1, description: null, icon: null, favorite: false }]);
   const descriptionArgs = ['pages', 'description', created.pageId, 'About this note', '--revision', '1', '--operation-id', 'installed-description', ...flags];
   const description = await json(f, descriptionArgs);
   assert.equal(description.revision, 2);
@@ -683,6 +683,15 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   assert.equal(clearIcon.icon, null);
   assert.equal(clearIcon.description, 'From MCP');
   assert.equal(clearIcon.revision, 6);
+  const favoriteArgs = ['pages','favorite',created.pageId,'--revision','6','--operation-id','favorite-note',...flags];
+  const favorite = await json(f,favoriteArgs);
+  assert.equal(favorite.favorite,true); assert.equal(favorite.revision,7);
+  assert.equal(favorite.description,'From MCP');
+  assert.deepEqual(await json(f,favoriteArgs),favorite);
+  const unfavorite = (await call('clutter_page_metadata_update', {...readArgs, expectedRevision:7, operationId:'unfavorite-note', patch:{favorite:false}})).value;
+  assert.equal(unfavorite.favorite,false); assert.equal(unfavorite.revision,8);
+  assert.deepEqual(await json(f,['pages','unfavorite',created.pageId,'--revision','7','--operation-id','unfavorite-note',...flags]),unfavorite);
+  assert.deepEqual((await call('clutter_page_metadata_list',{spaceId:space.spaceId})).value, await json(f,['pages','metadata',...flags]));
   assert.deepEqual((await call('clutter_page_read', readArgs)).value, saved);
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_page_update', arguments: { ...request, expectedHead: retitled.head, operationId: 'denied' } }));

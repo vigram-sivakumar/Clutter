@@ -6,6 +6,113 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Step 2c and folder menu continuation — 20 December 2026
+
+Implementation/source review complete for Step 2c, New subfolder and the label
+change; uncommitted on exact recovered 0b301e340. Schema 19 extends the same
+page.metadata update/list and resource_operations owner with explicit favorite
+boolean, checked default false, and original false historical receipt
+projection. CLI pages favorite/unfavorite and generated named MCP use the same
+catalogue, permission, revision and actor-bound replay. Current note flag
+advances metadata revision/Last edited like folders; document versions, dates
+other than Last edited, body and editing history remain unchanged.
+WindowWorkspace generalized the existing non-description metadata action
+admission from icon-only to icon/favorite, with exact retry and serialized
+description drafts/close. Shared error/retry toast helper serves both note and
+folder actions; no success toast. Existing PageMoreActions and shared note
+profile supply direct topbar button/overflow; notes and folders share
+alphabetical typed favorites projection and the existing note/icon/navigation
+controls. New subfolder added to catalogue create group before identity,
+folder profile, same folder dialog/create command; Copy path -> Copy link
+only label, existing action ID/wiring unchanged. No second writer, UI store,
+document/history or native change. Original folder-row + remains New folder
+until placement and dependent lifecycle pass together.
+
+Verification: isolated exact macOS worktree with Node v24.11.0, npm ci
+--offline (lockfile intact). 250/250 PASS final affected suite:
+node --test packages/desktop-runtime/test/{runtime,page-list,editor,editor-boundaries,surfaces,navigation,resource-menu,ui-components}.test.mjs.
+Includes schema 18 migration, original receipt, stale/permissions/task
+refusal, exact replay and reopen, CLI/named MCP through real Core test
+transport, unchanged document and opened/created date scope, icon/description
+admission/close regressions. PASS 2/2 emitted app tests with injected transport
+(real SQLite and Core), then reran 1/1 expanded Favorites case including
+topbar overflow, shared mixed sidebar/navigation, lost response/close retry,
+New subfolder exact parent and Copy link label. Initial extra topbar test
+used menu aria-label instead of trigger label; corrected selector to actual
+More actions and reran. PASS typecheck, boundaries 394 sources, whitespace.
+Installed CLI help/MCP discovery PASS 1/1; two installed owner CLI cases and
+five actual localhost bundled UI cases BLOCKED by listen EPERM 127.0.0.1,
+not accepted or passed. Native WebView visuals/keyboard and signed build
+not run; prior accepted native results retain scope. No full unrelated suite.
+
+Publication authorized 20 December: user originally chose to wait for safe
+note placement, then explicitly requested **push** of the recent verified
+increment. Remote work/structured-ui-shell independently confirmed identical
+to 0b301e3407c52ca982d35ff0489f7bfb8876ce8d. Source and test diff is byte-for-
+byte identical to the verified patch handoff; subsequent edits are UX/ledger
+documentation only. Publish this increment and its ledger against that
+exact parent, fast-forward only; no merge. Folder-row + remains pending.
+User now requests next step; continue joint placement/lifecycle design,
+not enabling + prematurely. Record confirmed published SHA upon next update.
+
+Placement source review: current folder.move transaction transfers folder
+rows, icons, folder activity and views, not pages. page roots, revisions,
+commits, heads, outcomes, recoveries and asset grants are Space-scoped;
+sequence is Space-wide, and current page/session and profile admission
+queues are distinct. Folder trash is only folder status and purge deletes
+only folder records/assets; no safe containment yet. Extend existing owners
+as one coordinated transaction/admission design, including contained notes,
+owned tasks, retained/dirty editor contexts and exact receipts. Do not use
+a fake placement projection or block all legitimate folder operations.
+Open-note disposition approved 20 December: save before cross-Space move;
+refuse if saving is unsafe. After success keep the existing tab in its
+original Space and show the previous eligible note from its navigation
+history, skipping notes also moved/unavailable. If no eligible history
+remains, show the Space empty state. When Daily Notes are implemented,
+today's note becomes the final fallback instead; do not add Daily Notes
+now. Same-Space reparenting leaves displayed notes alone. Recorded in
+stage3-ux.md. Source check: WindowNavigation owns per-pane history, visited
+references and tab/pane IDs; parseNavigation currently requires a nonempty
+history for each pane. Extend its existing state/navigation and checkpoint
+path for empty panes and prune unavailable references safely; do not create
+a dummy page or add a parallel history owner.
+Next decision (proposed): apply the same save/refusal and history fallback
+when a folder is moved to Trash, with Undo restoring membership but not
+automatically re-opening the previous note? Resolve lifecycle decisions
+one at a time before coding. No new Step 3 code started.
+A source-only ZIP preserves the incremental diff from the exact baseline;
+its apply guard was tested on a disposable clean checkout, wrong branch and
+reapply were refused, and the resulting full-index binary diff matched the
+reviewed source. This handoff is not a published checkpoint.
+
+
+Published icon checkpoint confirmed at 0b301e3407c52ca982d35ff0489f7bfb8876ce8d
+(tree ed1bff41bb49cf4740df204130ba594187d423af). Local original checkout is
+read-only on research/block-editor; direct fetch blocked. Recovered all 78
+changed paths from GitHub with blob hash verification, exact full tree and
+commit SHA in an isolated clean shallow work/structured-ui-shell checkout.
+Prior icon verification remains scoped; no native acceptance inferred.
+
+User approves Note Favorites and the two planned folder creation affordances,
+and explicitly requests New subfolder in global catalogue with consistent group/
+order plus Copy path -> Copy link label only. Proposed Favorites design approved
+by proceeding: mixed alphabetical flat shortcuts, topbar and menu, immediate
+guarded save, same folder last-edited semantics, no version/history change, no
+success toast. Keep current folder-row + until joint placement/lifecycle safety
+gate: no synthetic membership or disabling existing Move/Trash/purge. New
+subfolder menu may use existing folder dialog before that gate. Publication
+authority is updated above; no merge.
+
+Plan/impact: Core catalogue/port/ProfileSpaces/SQLite existing metadata owner,
+schema 19 default false and historical exact receipts; client validation and
+human CLI convenience/named MCP. WindowWorkspace's existing icon/description
+admission and close guard shared with Favorites; preserve captured revision,
+exact retry and peer projection. Shared menu catalogue/create group, folder
+profile and existing dialog; Copy link only label. Mixed sidebar uses real
+page index + metadata projection, existing icon loader and navigation; do not
+claim actual folder membership. Verify migrations/receipt/peer/close, emitted
+UI, catalogue grouping/order, typecheck/boundaries/whitespace. Native pending.
+
 ### Step 2b publication checkpoint — saved-note icons (20 December 2026)
 
 User explicitly authorized “Push and move to next step and show icon cli and

@@ -9,7 +9,7 @@ import { IdentityImageContext } from '../../../components/icon/IdentityImageCont
 import { SidebarEntryActions } from '../SidebarEntryActions.jsx';
 
 // Main's folder row, using Structured's existing tree leading and menu controls.
-export function Folder({ title, icon, folderId, revision, onEdit, onMove, onUpdateIcon, readIcon, count, addLabel, onAddClick, menu, isEmpty,
+export function Folder({ title, icon, folderId, revision, onEdit, onMove, onNewSubfolder, onUpdateIcon, readIcon, count, addLabel, onAddClick, menu, isEmpty,
   hasCaret = true, isExpanded, onExpandToggle, ...entryProps }) {
   const menuTrigger = useRef(null);
   const [iconTarget, setIconTarget] = useState(null);
@@ -30,6 +30,7 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onUpda
     }
   }
   const folderMenu = menu({
+    'new-subfolder': onNewSubfolder ? () => onNewSubfolder(folderId, menuTrigger.current) : undefined,
     'move-to': onMove ? () => onMove(folderId, menuTrigger.current) : undefined,
     'edit': onEdit ? () => onEdit(folderId, menuTrigger.current) : undefined,
     'change-icon': onUpdateIcon ? () => {

@@ -66,6 +66,7 @@ export class ProfileSpaces {
       if (command.method === 'page.metadata.update') {
         if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
         const patch: PageMetadataPatch = {};
+        if (command.patch.favorite !== undefined) patch.favorite = command.patch.favorite;
         if (command.patch.description !== undefined) patch.description = command.patch.description?.trim() || null;
         if (command.patch.icon !== undefined) patch.icon = command.patch.icon && await this.prepareAvatar(command.patch.icon);
         const saved = this.store.updatePageMetadata(command.spaceId, command.pageId,

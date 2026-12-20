@@ -54,6 +54,7 @@ export const resourceMenuProfiles = {
     'trash',
   ],
   folder: [
+    'new-subfolder',
     'edit',
     'change-icon',
     'toggle-favorite',

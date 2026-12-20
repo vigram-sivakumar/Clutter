@@ -189,6 +189,25 @@ and description drafts, retains exact uncertain writes and drains them before
 close. Icon-only edits do not change document content/head/sequence. No success
 toast or separate metadata save action.
 
+Schema 19 adds a checked default-false favorite field to current note metadata
+and upgrades older metadata receipts to their original unfavorited state.
+The existing page.metadata.update, revision and resource operation transaction
+accept explicit favorite true/false alongside icon and description. Like
+folder metadata, accepted changes advance the metadata revision and Last
+edited date; they do not change document head, sequence, creation date,
+opening activity or context history. WindowWorkspace shares one admission
+and close guard for non-description metadata actions and coordinates pending
+description drafts. Topbar button and sidebar menus call the same guarded
+operation; Favorites is a window projection of current note metadata and
+page index alongside favorite folders, ordered by shared typed name sort.
+No persisted Favorites list or membership writer is added.
+
+New subfolder is a catalogue creation-group action, available in folder
+menus through the existing creation dialog and folder.create. The current
+folder-row + still creates a folder until safe note membership, including
+dependent lifecycle and movement, is implemented. Copy link changes only
+the existing copy-path catalogue label; no command or link resolver is added.
+
 resource.opened records explicit actual page-opening activity separately, with
 an exact retry receipt and a nondecreasing timestamp. It never changes content
 heads, revision history or last-edited dates. Passive reads, editor preparation,
