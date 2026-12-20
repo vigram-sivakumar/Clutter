@@ -73,8 +73,13 @@ Node24.11.0/macOS, existing unchanged dependencies:
   verification clones, logs and dependencies remain outside the repo.
   This is an unfinished task checkpoint, not merge/release qualification.
 
-Next action: publish and verify this recovered foundation checkpoint. Then
-recover the missing Linux source if the original environment returns, or
+Published recovered code checkpoint c016114e449a160e8c4bd3a3d486031833c3ab7d,
+parent1ad14dc768fe10096ecdcacf42d1b7c841e9e20e, via ordinary fast-forward
+push. Independent git ls-remote confirmed the same full SHA; worktree was
+clean. This follow-up changes only the publication record in this ledger.
+No merge, force push, missing Linux source or new native claim.
+
+Next action: recover the missing Linux source if the original environment returns, or
 reimplement/review it against the approved contracts. Complete window save
 settlement, atomic creation plus placement, direct note lifecycle and mixed
 sidebar ordering before enabling folder-row +. Keep deferred UI deferred.
