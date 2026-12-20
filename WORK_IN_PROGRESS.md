@@ -6,7 +6,7 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
-### Note sidebar Change icon — active increment, 20 December 2026
+### Note sidebar Change icon — published increment, 20 December 2026
 
 User authorises implementing Note sidebar Change icon like the existing folder
 interaction, then pushing. Baseline work/structured-ui-shell at
@@ -70,13 +70,25 @@ Verification on the dirty candidate, Node24.24.0/Linux:
   availableNode24.24.0 differs from pinned24.22.1. Existing pin is untouched.
   DOM keyboard/focus assertions do not qualify native focus, paint or gestures.
 
-User explicitly authorises pushing. Use the connected GitHub API already
-verified for this repository (shell lacks credentials), upload and verify the
-exact staged tree on parent1277dc4, update the branch fast-forward with expected
-head lease, preserve the local candidate in Git stash, fetch/fast-forward the
-same task checkout and record the published checkpoint. No main merge.
-Next action: publish that reviewed tree and verify the remote ref/clean checkout.
-All earlier deferred work, including Copy link, remains deferred.
+Published source checkpoint cb4706d13d4675d9e4732a3956498bc12214efe7,
+parent1277dc4, on work/structured-ui-shell through the existing connected
+GitHub account. Verified every blob and exact staged/full remote tree
+171968123dded919e8c7899708fb2b9525e26ebb before a normal fast-forward ref
+update with expected-head lease. Ordinary fetch independently retrieved that
+commit/tree; the same task checkout fast-forwarded to it and is clean.
+The tested candidate is retained in Git stash, alongside the original history
+recovery stash. No local history was reset or rewritten; no force push/main
+merge. Shell credential absence remains unchanged and no credential was exposed.
+This following publication-record commit changes only the ledger; the exact
+source qualified by the42 targeted tests remains cb4706d1.
+
+Next action: fetch/fast-forward this ledger-only publication record and verify
+matching local/remote HEAD and clean checkout. User can then check the Note
+Change icon picker on macOS (tree and Favorites including an unopened note,
+page More menu, native anchor/focus, emoji/link/upload/remove and peer refresh).
+Native/full pinned-runtime observations remain pending. Rename, Duplicate,
+template workflow and all earlier deferred work, including Copy link, remain
+outside this completed increment. No automatic next feature or main merge.
 
 ### Recovered original Linux work and active Note completion — 20 December 2026
 
