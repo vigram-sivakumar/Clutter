@@ -128,7 +128,7 @@ test('catalogue generates strict schemas and inferred commands from the same fie
   assert.equal(commandSchema.oneOf.length, Object.keys(catalogue).length);
   assert.deepEqual(
     Object.keys(catalogue).filter((k) => k.startsWith('page.')),
-    ['page.metadata.list', 'page.metadata.update', 'page.icon.read', 'page.list', 'page.create', 'page.read', 'page.update']
+    ['page.trash','page.restore','page.move','page.delete','page.metadata.list', 'page.metadata.update', 'page.icon.read', 'page.list', 'page.create', 'page.read', 'page.update']
   );
   const c = create('s');
   assert.equal(parseCommand(c).method, 'page.create');
@@ -250,7 +250,9 @@ test('two Spaces share an app database and reopen with isolated pages, history a
   const createWork = create(work.spaceId, { content: body('work', 'Work note') });
   const [first, second] = (await Promise.all([a.run(createPersonal), b.run(createWork)])).map(ok);
   assert.equal(first.sequence, 1);
-  assert.equal(second.sequence, 1);
+  // New allocations are profile-wide, while the same explicit page ID and
+  // operation ID in different Spaces still address independent content.
+  assert.equal(second.sequence, 2);
   assert.notEqual(first.head, second.head);
   code(await a.run({ method: 'page.read', pageId: 'p', spaceId: work.spaceId }), 'FORBIDDEN');
 
@@ -260,14 +262,14 @@ test('two Spaces share an app database and reopen with isolated pages, history a
     attachmentId: 'picture', name: 'personal.png', mime: 'image/png', role: 'body',
     payload,
   };
-  assert.equal(ok(await a.run(photo)).sequence, 2);
+  assert.equal(ok(await a.run(photo)).sequence, 3);
   const current = { method: 'page.read', pageId: 'p' };
   const media = { method: 'media.read', pageId: 'p', attachmentId: 'picture' };
   const hash = ok(await a.run(media)).hash;
   code(await b.run(media), 'ATTACHMENT_NOT_FOUND');
   assert.throws(() => b.store.readAsset(hash), /ASSET_NOT_FOUND/);
   code(await b.run({ ...photo, expectedHead: first.head }), 'CONFLICT');
-  assert.equal(ok(await b.run({ ...photo, expectedHead: second.head, name: 'work.png' })).sequence, 2);
+  assert.equal(ok(await b.run({ ...photo, expectedHead: second.head, name: 'work.png' })).sequence, 4);
   assert.equal(ok(await b.run(media)).name, 'work.png');
   assert.equal(ok(await a.run(media)).name, 'personal.png');
   profile.close();
@@ -279,7 +281,7 @@ test('two Spaces share an app database and reopen with isolated pages, history a
   assert.deepEqual(ok(await a.run(createPersonal)), first);
   assert.deepEqual(ok(await b.run(createWork)), second);
   assert.equal(ok(await a.run({ ...current, atSequence: 1 })).head, first.head);
-  assert.equal(ok(await b.run({ ...current, atSequence: 1 })).head, second.head);
+  assert.equal(ok(await b.run({ ...current, atSequence: second.sequence })).head, second.head);
   assert.deepEqual(ok(await a.run({ method: 'page.list' })).pages.map(({ title }) => title), ['Personal note']);
   assert.deepEqual(ok(await b.run({ method: 'page.list' })).pages.map(({ title }) => title), ['Work note']);
   assert.equal(ok(await a.run(media)).payload, payload);
@@ -2198,7 +2200,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,20);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,21);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2262,7 +2264,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,27);
+  assert.equal(listed.length,31);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2313,7 +2315,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 27);
+    assert.equal(tools.length, 31);
     for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));
@@ -2695,7 +2697,7 @@ test('schema 19 migration exposes persisted unfiled location without enabling un
     patch: { parentFolderId: folder.folderId } };
   code(await core.execute(badUpdate, principal), 'INVALID_REQUEST');
   code(await service.execute({ ...createPage, pageId: 'new', operationId: 'new',
-    parentFolderId: folder.folderId }, principal), 'INVALID_REQUEST');
+    parentFolderId: foreign.folderId }, principal), 'FOLDER_PARENT_NOT_FOUND');
   assert.deepEqual(ok(await client.execute(metadataList)), list);
   profile.close();
   // Invalid persisted placement must be refused even when the referenced
@@ -2713,4 +2715,410 @@ test('schema 19 migration exposes persisted unfiled location without enabling un
   repaired.close();
   profile = SqliteProfile.reopen(directory);
   assert.equal(profile.listPageMetadata(spaceId)[0].parentFolderId, null);
+});
+
+test('inherited folder Trash guards note and owned-task writes without closing read access or losing drafts', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-note-trash-guard-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Trash guard');
+  const principal = { spaceId, scopes: ['read', 'write'], peerId: 'note-trash-guard' };
+  let core = new ProfileSpaces(profile);
+  let service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const profileCommand = command => core.execute({ apiVersion: 1, spaceId, ...command }, principal);
+  const noteCommand = command => service.execute({ apiVersion: 1, spaceId, pageId: 'p', ...command }, principal);
+  const folder = ok(await profileCommand({ method: 'folder.create', area: 'notes',
+    parentFolderId: null, name: 'Parent', operationId: 'parent' }));
+  const child = ok(await profileCommand({ method: 'folder.create', area: 'notes',
+    parentFolderId: folder.folderId, name: 'Child', operationId: 'child' }));
+  const content = body();
+  content.value.content.push({ type: 'task_block', attrs: {
+    blockId: 'slot', indent: 0, parentId: null, taskId: 'owned-task',
+  } });
+  const original = create(spaceId, { content });
+  const saved = ok(await noteCommand(original));
+  const task = ok(await noteCommand({ method: 'page.read', pageId: 'owned-task' }));
+  const metadataUpdate = { method: 'page.metadata.update', pageId: 'p',
+    expectedRevision: 1, operationId: 'favorite', patch: { favorite: true } };
+  const favorite = ok(await profileCommand(metadataUpdate));
+  profile.close();
+  // Placement is still gated. Seed an isolated fixture through SQLite only;
+  // this does not introduce an alternative product write path.
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?')
+    .run(child.folderId, spaceId, 'p');
+  db.close();
+  const trash = { method: 'folder.trash', folderId: folder.folderId,
+    expectedRevision: folder.revision, operationId: 'trash-parent' };
+  let trashed;
+  let publishing = false;
+  profile = SqliteProfile.reopen(directory, {
+    async assetPhase(phase, command) {
+      if (phase === 'asset_after_dir_sync' && command.operationId === 'in-flight') {
+        publishing = true;
+        trashed = ok(await profileCommand(trash));
+      }
+    },
+  });
+  core = new ProfileSpaces(profile);
+  service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const before = ok(await noteCommand({ method: 'page.read' }));
+  const opened = ok(await noteCommand({ method: 'editor.open', contextId: 'open-before-trash' }));
+  const draft = decode({ pageId: 'p', kind: 'notes', bytes: fromBase64(opened.payload), hash: opened.head });
+  const vector = Y.encodeStateVector(draft);
+  draft.getMap('page').get('content').toArray()[1].toArray()[0].insert(0, 'Pending draft ');
+  const pending = { contextId: opened.contextId, grant: opened.grant, baseHead: opened.head,
+    generation: 1, update: toBase64(Y.encodeStateAsUpdate(draft, vector)) };
+  draft.destroy();
+  const prepare = { method: 'media.prepare', operationId: 'in-flight',
+    mime: 'image/png', payload: toBase64(screenshotPng(6, 5)) };
+  // Trash commits from the profile queue during asynchronous publication.
+  // The mutation must be refused again inside its final transaction.
+  code(await noteCommand(prepare), 'PAGE_TRASHED');
+  assert.equal(publishing, true);
+  assert.equal(trashed.status, 'trashed');
+  assert.deepEqual(ok(await noteCommand({ method: 'page.read' })), before);
+  assert.deepEqual(ok(await noteCommand({ method: 'page.read', pageId: 'owned-task' })), task);
+  assert.deepEqual(ok(await noteCommand(original)), saved);
+  assert.deepEqual(ok(await profileCommand(metadataUpdate)), favorite);
+  code(await profileCommand({ ...metadataUpdate, expectedRevision: 2, operationId: 'new-favorite',
+    patch: { favorite: false } }), 'PAGE_TRASHED');
+  code(await noteCommand(update(spaceId, saved.head)), 'PAGE_TRASHED');
+  code(await noteCommand(update(spaceId, task.head, { pageId: 'owned-task', operationId: 'task-write' })), 'PAGE_TRASHED');
+  code(await noteCommand({ method: 'task.update', pageId: 'owned-task',
+    operationId: 'task-toggle', expectedHead: task.head, completed: true }), 'PAGE_TRASHED');
+  code(await noteCommand({ ...prepare, operationId: 'new-media' }), 'PAGE_TRASHED');
+  code(await noteCommand({ method: 'editor.apply', operationId: 'stale-editor', ...pending }), 'PAGE_TRASHED');
+  // Protection is not a content edit: retain work that predates Trash.
+  const protection = ok(await noteCommand({ method: 'editor.protect', operationId: 'protect', ...pending }));
+  assert.equal(protection.protection.generation, 1);
+  assert.deepEqual(ok(await noteCommand({ method: 'page.read' })), before);
+  const recovery = ok(await noteCommand({ method: 'editor.recovery', contextId: pending.contextId }));
+  assert.equal(recovery.head, protection.head);
+  // A separate, unfiled note remains editable.
+  const unrelated = ok(await noteCommand(create(spaceId, { pageId: 'outside', operationId: 'outside' })));
+  ok(await noteCommand(update(spaceId, unrelated.head, { pageId: 'outside', operationId: 'outside-edit' })));
+  // An already-inherited inactive child cannot be directly trashed.
+  // Restore the parent first, then independently trash its child.
+  const restoredParent = ok(await profileCommand({ method: 'folder.restore', folderId: folder.folderId,
+    expectedRevision: trashed.revision, operationId: 'restore-parent' }));
+  const childTrash = ok(await profileCommand({ method: 'folder.trash', folderId: child.folderId,
+    expectedRevision: child.revision, operationId: 'trash-child' }));
+  const secondTrash = ok(await profileCommand({ ...trash,
+    expectedRevision: restoredParent.revision, operationId: 'trash-parent-again' }));
+  ok(await profileCommand({ method: 'folder.restore', folderId: folder.folderId,
+    expectedRevision: secondTrash.revision, operationId: 'restore-parent-again' }));
+  code(await noteCommand(update(spaceId, saved.head)), 'PAGE_TRASHED');
+  ok(await profileCommand({ method: 'folder.restore', folderId: child.folderId,
+    expectedRevision: childTrash.revision, operationId: 'restore-child' }));
+  // A new permitted edit and metadata update use the original owner.
+  const restored = ok(await noteCommand(update(spaceId, saved.head, { operationId: 'restored-edit',
+    patch: { content: { ...content, value: { ...content.value, content: [...content.value.content] } } } })));
+  assert.equal(restored.pageId, 'p');
+  ok(await profileCommand({ ...metadataUpdate, expectedRevision: 2, operationId: 'new-favorite',
+    patch: { favorite: false } }));
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  service = new SpaceService(profile.space(spaceId), qualifiedEngine);
+  assert.equal(ok(await noteCommand({ method: 'page.read' })).head, restored.head);
+  assert.equal(profile.listPageMetadata(spaceId).find(item => item.pageId === 'p').parentFolderId, child.folderId);
+});
+
+test('populated folder transfer retains original history, tasks and media after source Space deletion', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-transfer-history-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const a = profile.createSpace('Source'), b = profile.createSpace('Destination');
+  const principal = { scopes: ['read', 'write'], peerId: 'transfer-peer' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = command => core.execute({ apiVersion: 1, ...command }, principal);
+  let source = new SpaceService(profile.space(a.spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  let target = new SpaceService(profile.space(b.spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const page = (service, spaceId, command) => service.execute({ apiVersion: 1, spaceId, pageId: 'p', ...command }, { ...principal, spaceId });
+  const folder = ok(await run({ method: 'folder.create', spaceId: a.spaceId, area: 'notes',
+    parentFolderId: null, name: 'Move me', operationId: 'folder' }));
+  const content = body();
+  content.value.content.push({ type: 'task_block', attrs: { blockId: 'slot', indent: 0, parentId: null, taskId: 'owned' } });
+  const creation = create(a.spaceId, { content });
+  const first = ok(await page(source, a.spaceId, creation));
+  const file = screenshotPng(6, 5);
+  const media = ok(await page(source, a.spaceId, { method: 'media.import', operationId: 'image', expectedHead: first.head,
+    mime: 'image/png', attachmentId: 'attachment', role: 'body', name: 'photo.png', payload: toBase64(file) }));
+  const preparedBytes = screenshotPng(7, 6);
+  const prepared = ok(await page(source, a.spaceId, { method: 'media.prepare', operationId: 'prepared',
+    mime: 'image/png', payload: toBase64(preparedBytes) }));
+  const opened = ok(await page(source, a.spaceId, { method: 'editor.open', contextId: 'retained-context' }));
+  const draft = decode({ pageId: 'p', kind: 'notes', bytes: fromBase64(opened.payload), hash: opened.head });
+  const vector = Y.encodeStateVector(draft);
+  draft.getMap('page').get('content').toArray()[1].toArray()[0].insert(0, 'Protected before transfer ');
+  const protectedDraft = ok(await page(source, a.spaceId, { method: 'editor.protect',
+    operationId: 'protected', contextId: opened.contextId, grant: opened.grant,
+    baseHead: opened.head, generation: 1, update: toBase64(Y.encodeStateAsUpdate(draft, vector)) }));
+  draft.destroy();
+  const metadataCommand = { method: 'page.metadata.update', spaceId: a.spaceId, pageId: 'p',
+    expectedRevision: 1, patch: { favorite: true }, operationId: 'favorite' };
+  ok(await run(metadataCommand));
+  ok(await page(target, b.spaceId, create(b.spaceId, { pageId: 'unrelated', operationId: 'unrelated' })));
+  const before = ok(await page(source, a.spaceId, { method: 'page.read' }));
+  const owned = ok(await page(source, a.spaceId, { method: 'page.read', pageId: 'owned' }));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?').run(folder.folderId, a.spaceId, 'p');
+  db.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  source = new SpaceService(profile.space(a.spaceId), qualifiedEngine);
+  target = new SpaceService(profile.space(b.spaceId), qualifiedEngine);
+  // Refused destinations preserve both sides and create no partial receipt.
+  const collisionPage = create(b.spaceId, { pageId: 'p', operationId: 'collision-page' });
+  const third = profile.createSpace('Collision');
+  const collisionService = new SpaceService(profile.space(third.spaceId), qualifiedEngine);
+  ok(await page(collisionService, third.spaceId, { ...collisionPage, spaceId: third.spaceId }));
+  const collisionMove = { method: 'folder.move', spaceId: a.spaceId, folderId: folder.folderId,
+    expectedRevision: folder.revision, destinationSpaceId: third.spaceId, parentFolderId: null, operationId: 'collision-move' };
+  code(await run(collisionMove), 'PAGE_ID_CONFLICT');
+  assert.deepEqual(ok(await page(source, a.spaceId, { method: 'page.read' })), before);
+  assert.equal(profile.listPageMetadata(a.spaceId)[0].parentFolderId, folder.folderId);
+  const unrelated = ok(await page(target,b.spaceId,{ method:'page.read',pageId:'unrelated' }));
+  const duplicateAttachment = ok(await page(target,b.spaceId,{ method:'media.import',pageId:'unrelated',
+    expectedHead:unrelated.head, operationId:'duplicate-attachment', attachmentId:'attachment',
+    role:'body',name:'other.png',mime:'image/png',payload:toBase64(file) }));
+  code(await run({ ...collisionMove, destinationSpaceId:b.spaceId, operationId:'attachment-collision' }), 'IMAGE_ATTACHMENT_CONFLICT');
+  ok(await page(target,b.spaceId,{ method:'media.remove',pageId:'unrelated',expectedHead:duplicateAttachment.head,
+    operationId:'remove-duplicate',attachmentId:'attachment' }));
+  const move = { method: 'folder.move', spaceId: a.spaceId, folderId: folder.folderId, expectedRevision: folder.revision,
+    destinationSpaceId: b.spaceId, parentFolderId: null, operationId: 'move' };
+  const { runHumanCli } = await import('../src/cli.mjs');
+  let cliOutput = '', cliError = '';
+  const cli = await runHumanCli(['folders','move',folder.folderId,'--space',a.spaceId,
+    '--revision',String(folder.revision),'--to-space',b.spaceId,'--root','--operation-id','move','--json'], {
+    connect: async () => new CoreClient(command => core.execute(command, principal)),
+    input: { isTTY: false }, output: { write: value => { cliOutput += value; } },
+    errorOutput: { write: value => { cliError += value; } },
+  });
+  assert.equal(cli.ok, true, cliOutput + cliError);
+  const moved = JSON.parse(cliOutput);
+  // Named MCP retries the same immutable move request against the same Core.
+  const frames = [
+    { jsonrpc:'2.0', id:1, method:'initialize', params:{ protocolVersion:'2025-11-25',
+      clientInfo:{ name:'transfer-test',version:'1' }, capabilities:{} } },
+    { jsonrpc:'2.0', method:'notifications/initialized' },
+    { jsonrpc:'2.0', id:2, method:'tools/call', params:{ name:'clutter_folder_move',
+      arguments:{ spaceId:a.spaceId, folderId:folder.folderId, expectedRevision:folder.revision,
+        destinationSpaceId:b.spaceId, parentFolderId:null, operationId:'move' } } },
+  ];
+  const mcp = await processRun([join(here,'fixtures/stdio-entry.mjs'),'mcp'],
+    frames.map(JSON.stringify).join('\n')+'\n', core, principal);
+  assert.equal(mcp.exit,0,mcp.err);
+  const mcpReply = mcp.out.trim().split('\n').map(JSON.parse).find(row=>row.id===2);
+  assert.deepEqual(ok(JSON.parse(mcpReply.result.content[0].text)), moved);
+  assert.equal(moved.spaceId, b.spaceId);
+  assert.deepEqual(ok(await run(move)), moved);
+  assert.deepEqual(ok(await page(target, b.spaceId, { method: 'page.read' })), before);
+  assert.deepEqual(ok(await page(target, b.spaceId, { method: 'page.read', pageId: 'owned' })), owned);
+  assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', atSequence: first.sequence })).head, first.head);
+  assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', atHead: first.head })).head, first.head);
+  assert.deepEqual(Buffer.from(ok(await page(target, b.spaceId, { method: 'media.read', attachmentId: 'attachment' })).payload, 'base64'), file);
+  assert.equal(ok(await page(target, b.spaceId, { method: 'editor.recovery', contextId: opened.contextId })).head, protectedDraft.head);
+  assert.equal(profile.space(b.spaceId).readAsset(prepared.preparedAsset).length, preparedBytes.length);
+  code(await page(source, a.spaceId, { method: 'page.read' }), 'NOT_FOUND');
+  code(await page(source, a.spaceId, creation), 'NOT_FOUND');
+  code(await run(metadataCommand), 'NOT_FOUND');
+  const deleted = ok(await run({ method: 'space.delete', spaceId: a.spaceId, confirmationName: 'Source', operationId: 'delete-source' }));
+  assert.equal(deleted.deleted, true);
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  target = new SpaceService(profile.space(b.spaceId), qualifiedEngine);
+  assert.deepEqual(ok(await page(target, b.spaceId, { method: 'page.read' })), before);
+  assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', atSequence: first.sequence })).head, first.head);
+  assert.deepEqual(Buffer.from(ok(await page(target, b.spaceId, { method: 'media.read', attachmentId: 'attachment' })).payload, 'base64'), file);
+  assert.equal(ok(await page(target, b.spaceId, { method: 'editor.recovery', contextId: opened.contextId })).head, protectedDraft.head);
+  assert.equal(profile.space(b.spaceId).readAsset(prepared.preparedAsset).length, preparedBytes.length);
+  const edit = ok(await page(target, b.spaceId, update(b.spaceId, media.head, { operationId: 'edit-after-transfer', patch: { properties: { status: { type: 'text', value: 'moved' } } } })));
+  assert.ok(edit.sequence > before.sequence);
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  target = new SpaceService(profile.space(b.spaceId), qualifiedEngine);
+  assert.equal(ok(await page(target, b.spaceId, { method: 'page.read' })).head, edit.head);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const trash = ok(await run({ method: 'folder.trash', spaceId: b.spaceId, folderId: folder.folderId,
+    expectedRevision: moved.revision, operationId: 'trash-destination' }));
+  const purge = { method: 'folder.delete', spaceId: b.spaceId, folderId: folder.folderId,
+    expectedRevision: trash.revision, confirmationName: folder.name, operationId: 'purge' };
+  ok(await run(purge));
+  ok(await run(purge));
+  code(await page(target, b.spaceId, { method: 'page.read' }), 'NOT_FOUND');
+  code(await page(target, b.spaceId, { method: 'page.read', pageId: 'owned' }), 'NOT_FOUND');
+  code(await page(target, b.spaceId, update(b.spaceId, media.head, { operationId: 'edit-after-transfer',
+    patch: { properties: { status: { type: 'text', value: 'moved' } } } })), 'PAGE_DELETED');
+  // The unrelated note's earlier attachment references the same immutable
+  // bytes, so purge must keep them; its unshared preparation is removed.
+  assert.equal(existsSync(join(directory, 'media/objects', (await import('../src/media-formats.mjs')).hash(file))), true);
+  assert.deepEqual(Buffer.from(ok(await page(target,b.spaceId,{ method:'media.read',pageId:'unrelated',
+    atSequence:duplicateAttachment.sequence,attachmentId:'attachment' })).payload,'base64'),file);
+  assert.equal(existsSync(join(directory, 'media/objects', prepared.preparedAsset)), false);
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  target = new SpaceService(profile.space(b.spaceId), qualifiedEngine);
+  code(await page(target, b.spaceId, { method: 'page.read', atHead: first.head }), 'NOT_FOUND');
+  code(await page(target, b.spaceId, create(b.spaceId, { operationId: 'new-create-purged-id' })), 'PAGE_DELETED');
+  assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', pageId: 'unrelated' })).title, 'Page');
+});
+
+test('schema 20 history migration preserves colliding Space sequences and exact old receipts', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-history-migration-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const a = profile.createSpace('A'), b = profile.createSpace('B');
+  const request = spaceId => create(spaceId);
+  const execute = (spaceId, service, command) => service.execute(command, { spaceId, scopes: ['read', 'write'] });
+  const first = ok(await execute(a.spaceId, new SpaceService(profile.space(a.spaceId), qualifiedEngine), request(a.spaceId)));
+  const second = ok(await execute(b.spaceId, new SpaceService(profile.space(b.spaceId), qualifiedEngine), request(b.spaceId)));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; BEGIN EXCLUSIVE;');
+  // A real schema20 fixture: remove new columns, clock and tombstones, and
+  // restore independently allocated sequence=1 in both Spaces.
+  db.prepare('UPDATE heads SET sequence=1 WHERE space_id=?').run(b.spaceId);
+  db.prepare('UPDATE revisions SET sequence=1 WHERE space_id=?').run(b.spaceId);
+  db.prepare("UPDATE commits SET sequence=1,receipt=json_set(receipt,'$.sequence',1) WHERE space_id=?").run(b.spaceId);
+  db.exec(`
+    DROP INDEX revisions_by_page; DROP INDEX revisions_by_commit; DROP INDEX protections_by_page;
+    ALTER TABLE protections RENAME TO new_protections;
+    ALTER TABLE revisions RENAME TO new_revisions;
+    ALTER TABLE commits RENAME TO new_commits;
+    CREATE TABLE commits (
+      space_id TEXT NOT NULL REFERENCES spaces(space_id), sequence INTEGER NOT NULL,
+      operation_id TEXT NOT NULL, fingerprint TEXT NOT NULL, receipt TEXT NOT NULL, actor_id TEXT NOT NULL,
+      PRIMARY KEY(space_id,sequence), UNIQUE(space_id,operation_id));
+    INSERT INTO commits SELECT space_id,sequence,operation_id,fingerprint,receipt,actor_id FROM new_commits;
+    CREATE TABLE revisions (
+      space_id TEXT NOT NULL, sequence INTEGER NOT NULL, page_id TEXT NOT NULL, root_hash TEXT NOT NULL,
+      PRIMARY KEY(space_id,sequence,page_id),
+      FOREIGN KEY(space_id,sequence) REFERENCES commits(space_id,sequence),
+      FOREIGN KEY(space_id,page_id,root_hash) REFERENCES roots(space_id,page_id,root_hash));
+    INSERT INTO revisions SELECT space_id,sequence,page_id,root_hash FROM new_revisions;
+    CREATE INDEX revisions_by_page ON revisions(space_id,page_id,sequence DESC);
+    CREATE TABLE protections (
+      space_id TEXT NOT NULL, sequence INTEGER NOT NULL, page_id TEXT NOT NULL, context_id TEXT NOT NULL,
+      actor_id TEXT NOT NULL, generation INTEGER NOT NULL, base_head TEXT NOT NULL, root_hash TEXT NOT NULL, pending TEXT,
+      PRIMARY KEY(space_id,sequence), UNIQUE(space_id,page_id,context_id,actor_id,generation),
+      FOREIGN KEY(space_id,sequence) REFERENCES commits(space_id,sequence),
+      FOREIGN KEY(space_id,page_id,root_hash) REFERENCES roots(space_id,page_id,root_hash),
+      FOREIGN KEY(space_id,page_id,base_head) REFERENCES roots(space_id,page_id,root_hash));
+    INSERT INTO protections SELECT space_id,sequence,page_id,context_id,actor_id,generation,base_head,root_hash,pending FROM new_protections;
+    DROP TABLE retired_revisions; DROP TABLE new_protections; DROP TABLE new_revisions; DROP TABLE new_commits;
+    ALTER TABLE page_metadata DROP COLUMN trashed_at;
+    DROP TABLE history_clock; DROP TABLE retired_page_operations; DROP TABLE retired_pages;
+    PRAGMA user_version=20; COMMIT;
+  `);
+  db.close();
+  profile = SqliteProfile.reopen(directory);
+  const sa = new SpaceService(profile.space(a.spaceId), qualifiedEngine);
+  const sb = new SpaceService(profile.space(b.spaceId), qualifiedEngine);
+  assert.deepEqual(ok(await execute(a.spaceId, sa, request(a.spaceId))), first);
+  assert.deepEqual(ok(await execute(b.spaceId, sb, request(b.spaceId))), { ...second, sequence: 1 });
+  const editedA = ok(await execute(a.spaceId, sa, update(a.spaceId, first.head)));
+  const editedB = ok(await execute(b.spaceId, sb, update(b.spaceId, second.head)));
+  assert.equal(editedA.sequence, 2);
+  assert.equal(editedB.sequence, 3);
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  assert.equal(profile.space(a.spaceId).load('p', 1).head, first.head);
+  assert.equal(profile.space(b.spaceId).load('p', 1).head, second.head);
+  assert.equal(profile.space(a.spaceId).load('p').head, editedA.head);
+  assert.equal(profile.space(b.spaceId).load('p').head, editedB.head);
+});
+
+test('deleting a transfer destination preserves source retries as tombstones without retaining note content', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-transfer-destination-delete-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const a = profile.createSpace('Source'), b = profile.createSpace('Destination');
+  const principal = { scopes: ['read', 'write'], peerId: 'transfer-peer' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = command => core.execute({ apiVersion: 1, ...command }, principal);
+  let source = new SpaceService(profile.space(a.spaceId), qualifiedEngine);
+  const creation = create(a.spaceId);
+  // One lower-level atomic receipt can change unrelated notes; moving one
+  // must retain the other's revisions without splitting or rewriting receipt.
+  const root = qualifiedEngine.create('p','note',creation);
+  const companion = qualifiedEngine.create('companion','note',create(a.spaceId,{pageId:'companion'}));
+  const saved = await profile.space(a.spaceId).commit(creation,[
+    { root, expectedHead:null,links:{} }, { root:companion,expectedHead:null,links:{} },
+  ]);
+
+  const folder = ok(await run({ method: 'folder.create', spaceId: a.spaceId, area: 'notes',
+    parentFolderId: null, name: 'Transferred', operationId: 'folder' }));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?').run(folder.folderId,a.spaceId,'p');
+  db.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  source = new SpaceService(profile.space(a.spaceId), qualifiedEngine);
+  ok(await run({ method: 'folder.move', spaceId: a.spaceId, folderId: folder.folderId,
+    expectedRevision: folder.revision, destinationSpaceId: b.spaceId, parentFolderId: null, operationId: 'move' }));
+  ok(await run({ method: 'space.delete', spaceId: b.spaceId, confirmationName: 'Destination', operationId: 'delete-destination' }));
+  code(await source.execute(creation, { ...principal, spaceId: a.spaceId }), 'NOT_FOUND');
+  code(await source.execute({ ...creation, content: body('changed') }, { ...principal, spaceId: a.spaceId }), 'OPERATION_ID_REUSED');
+  assert.equal(profile.space(a.spaceId).findRoot('p',saved.head), undefined);
+  profile.close();
+  profile = SqliteProfile.reopen(directory);
+  source = new SpaceService(profile.space(a.spaceId), qualifiedEngine);
+  code(await source.execute(creation, { ...principal, spaceId: a.spaceId }), 'NOT_FOUND');
+  const fresh = ok(await source.execute(create(a.spaceId, { pageId: 'unrelated', operationId: 'fresh' }),
+    { ...principal, spaceId: a.spaceId }));
+  assert.ok(fresh.sequence > saved.sequence);
+});
+
+
+test('Note placement and lifecycle are atomic, guarded and retain history and owned tasks through peers',async t=>{
+  const fixture=mkdtempSync(join(realpathSync(tmpdir()),'clutter-note-complete-')),directory=join(fixture,'profile');
+  let profile=SqliteProfile.create(directory);t.after(()=>{profile.close();rmSync(fixture,{recursive:true,force:true});});
+  const a=profile.createSpace('A'),b=profile.createSpace('B'),principal={scopes:['read','write'],peerId:'note-peer'};
+  let core=new ProfileSpaces(profile,undefined,qualifiedEngine),services=new Map();
+  const run=command=>isProfileCommand(parseCommand(command))?core.execute(command,principal):(()=>{
+    if(!services.has(command.spaceId))services.set(command.spaceId,new SpaceService(profile.space(command.spaceId),qualifiedEngine,{newGrant:()=>crypto.randomUUID()}));
+    return services.get(command.spaceId).execute(command,{...principal,spaceId:command.spaceId});
+  })();
+  const client=new CoreClient(run),exec=command=>client.execute({apiVersion:1,...command});
+  const folder=ok(await exec({method:'folder.create',spaceId:a.spaceId,area:'notes',parentFolderId:null,name:'Folder',operationId:'folder'}));
+  const content=body();content.value.content.push({type:'task_block',attrs:{blockId:'slot',indent:0,parentId:null,taskId:'owned'}});
+  const creation=create(a.spaceId,{parentFolderId:folder.folderId,content});const created=ok(await exec(creation));
+  assert.equal(profile.listPageMetadata(a.spaceId)[0].parentFolderId,folder.folderId);
+  const read={method:'page.read',spaceId:a.spaceId,pageId:'p'},before=ok(await exec(read));
+  const view=ok(await exec({method:'collection.view.update',spaceId:a.spaceId,area:'notes',parentFolderId:folder.folderId,expectedRevision:0,operationId:'order',sort:{key:'manual',descending:false},manualOrder:[{resourceType:'page',resourceId:'p'}]}));
+  assert.equal(view.manualOrder[0].resourceId,'p');
+  const childA=ok(await exec({method:'folder.create',spaceId:a.spaceId,area:'notes',parentFolderId:folder.folderId,name:'A child',operationId:'child-a'}));
+  const childB=ok(await exec({method:'folder.create',spaceId:a.spaceId,area:'notes',parentFolderId:folder.folderId,name:'B child',operationId:'child-b'}));
+  ok(await exec({method:'folder.move',spaceId:a.spaceId,folderId:childB.folderId,expectedRevision:childB.revision,destinationSpaceId:a.spaceId,parentFolderId:folder.folderId,operationId:'mixed-order',position:{anchorFolderId:childA.folderId,edge:'before',expectedViewRevision:view.revision}}));
+  assert.deepEqual(JSON.parse(JSON.stringify(profile.listCollectionViews(a.spaceId,'notes')[0].manualOrder)),[{resourceType:'page',resourceId:'p'},{resourceType:'folder',resourceId:childB.folderId},{resourceType:'folder',resourceId:childA.folderId}], 'folder positioning preserves actual note siblings');
+  const trash={method:'page.trash',spaceId:a.spaceId,pageId:'p',expectedRevision:1,operationId:'trash'};
+  code(await core.execute({apiVersion:1,...trash},{...principal,scopes:['read']}),'FORBIDDEN');
+  const trashed=ok(await exec(trash));assert.equal(trashed.status,'trashed');assert.ok(trashed.trashedAt);
+  assert.deepEqual(ok(await exec(trash)),trashed);
+  assert.deepEqual(ok(await exec(read)),before);
+  code(await exec(update(a.spaceId,created.head)),'PAGE_TRASHED');
+  const owned=ok(await exec({...read,pageId:'owned'}));
+  code(await exec({method:'task.update',spaceId:a.spaceId,pageId:'owned',expectedHead:owned.head,operationId:'complete',completed:true}),'PAGE_TRASHED');
+  const restored=ok(await exec({...trash,method:'page.restore',expectedRevision:2,operationId:'restore'}));assert.equal(restored.status,undefined);
+  const move={method:'page.move',spaceId:a.spaceId,pageId:'p',expectedRevision:3,expectedHead:created.head,destinationSpaceId:b.spaceId,parentFolderId:null,operationId:'move'};
+  const moved=ok(await exec(move));assert.equal(moved.spaceId,b.spaceId);assert.equal(moved.parentFolderId,null);
+  assert.ok(profile.listCollectionViews(a.spaceId,'notes')[0].manualOrder.every(item=>item.resourceId!=='p'),'moving removes the old manual sibling reference');
+  assert.deepEqual(ok(await exec(move)),moved);code(await exec(read),'NOT_FOUND');
+  assert.equal(ok(await exec({...read,spaceId:b.spaceId,atSequence:created.sequence})).head,created.head);
+  ok(await exec({method:'space.delete',spaceId:a.spaceId,confirmationName:'A',operationId:'delete-a'}));
+  profile.close();profile=SqliteProfile.reopen(directory);core=new ProfileSpaces(profile,undefined,qualifiedEngine);services=new Map();
+  assert.equal(ok(await exec({...read,spaceId:b.spaceId})).head,created.head);
+  const trashedAgain=ok(await exec({...trash,spaceId:b.spaceId,expectedRevision:moved.revision,operationId:'trash-b'}));
+  const deletion={method:'page.delete',spaceId:b.spaceId,pageId:'p',expectedRevision:trashedAgain.revision,expectedHead:created.head,confirm:true,operationId:'delete-note'};
+  const deleted=ok(await exec(deletion));assert.deepEqual([...deleted.pageIds].sort(),['owned','p']);assert.deepEqual(ok(await exec(deletion)),deleted);
+  code(await exec({...read,spaceId:b.spaceId}),'NOT_FOUND');
+  code(await exec(create(b.spaceId,{operationId:'resurrect'})),'PAGE_DELETED');
+  profile.close();profile=SqliteProfile.reopen(directory);assert.equal(profile.space(b.spaceId).findRoot('p',created.head),undefined);
 });

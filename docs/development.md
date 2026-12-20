@@ -259,12 +259,16 @@ For an uncertain result, retry the original head, operation ID and inputs.
 
 | Named MCP tool | Core operation and input |
 | --- | --- |
-| `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, operationId |
+| `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, optional parentFolderId, operationId |
 | `clutter_page_list` | `page.list`: spaceId, optional limit/afterId |
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
 | `clutter_page_metadata_list` | `page.metadata.list`: spaceId (current notes only) |
 | `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: nonempty, optional description (string or null), optional icon (shared avatar input or null), optional favorite (boolean), operationId |
+| `clutter_page_trash` | `page.trash`: spaceId, pageId, expectedRevision, operationId |
+| `clutter_page_restore` | `page.restore`: same guards; restores own Trash only |
+| `clutter_page_move` | `page.move`: spaceId, pageId, expectedRevision, expectedHead, destinationSpaceId, parentFolderId, operationId |
+| `clutter_page_delete` | `page.delete`: spaceId, pageId, expectedRevision, expectedHead, confirm:true, operationId |
 | `clutter_page_icon_read` | `page.icon.read`: spaceId, pageId, hash (current uploaded note icon only) |
 
 `pages metadata` reports note IDs, descriptions, icons, favorite status and independent numeric metadata
@@ -302,27 +306,41 @@ switch the stored flag immediately; the mixed alphabetical shortcuts remain
 in the current Space without creating or moving a note. No success toast.
 
 
-Schema 20 includes the stored `parentFolderId` in note metadata reads and
-metadata update receipts. Null means unfiled (conceptual Inbox), not the
-Folders root. The field is read-only through these commands for now:
-`page.create` still creates an unfiled note and `page.metadata.update`
-rejects parent-folder changes until safe placement and its dependent
-folder operations are implemented. Old metadata receipts project null.
+Schema 21 retains `parentFolderId` in current note metadata. Null means
+unfiled (conceptual Inbox), not the Folders root. `page.create` accepts the
+folder; `page.move` changes placement. Metadata updates cannot change it.
+Old metadata receipts still project their original null location.
 
-Schemas are generated from the Core catalogue, and the existing generic
-`clutter_command` remains available. Historical reads return the revision at
-or before the given Space-wide sequence; `atHead` reads an exact committed
-content head. These selectors are mutually exclusive. They are not a version
-list or restore operation. Existing `resources list` / `clutter_resource_metadata_list` report
-created, last-edited and last-opened dates. Passive list/read/edit calls do not
-record an opening; use the existing explicit resource-opened command only for
-an actual opening. Access restrictions apply to these commands as to other
-Core clients. No desktop view is opened by a terminal create/read.
+```bash
+clutter pages create "Plan" --space "Studio" --folder FOLDER_ID
+clutter pages move PAGE_ID --space "Studio" --revision REVISION --head HEAD --folder FOLDER_ID
+clutter pages move PAGE_ID --space "Studio" --revision REVISION --head HEAD --to-space "Personal" --inbox
+clutter pages trash PAGE_ID --space "Studio" --revision REVISION
+clutter pages restore PAGE_ID --space "Studio" --revision REVISION
+clutter pages delete PAGE_ID --space "Studio" --revision REVISION --head HEAD --confirm
+```
 
-This slice changes no database schema, editor/history, sidebar or UI messages.
-The folder-row creation affordance, persisted membership, note metadata,
-Trash/restore/purge, empty-note discard policy and version management remain
-separate work; an untouched saved blank note is not automatically removed.
+Trash preserves content/history and enforces read mode through all clients.
+Metadata includes optional effective `status: trashed`, own `trashedAt`, or
+`restoreFolderId` for inherited Trash. Restore the identified folder through
+`folder.restore` when the note has no own Trash date. Permanent deletion
+requires effective Trash and removes the note's owned tasks/history/media
+references, retaining objects still referenced elsewhere. These commands
+share exact retries; use the same operation ID and complete input after an
+uncertain outcome. Live source windows must save before a headless move,
+Trash or purge, too; unsafe windows refuse the change.
+
+Historical reads follow the current owning Space. `atSequence` selects an
+original historical revision and `atHead` an exact committed content head;
+selectors are mutually exclusive. Moves preserve original commit identities,
+including older colliding Space sequences. New sequences use a profile-wide
+monotonic clock. Deleting the original Space retains moved-note history.
+These are storage revisions, not the deferred version list/restore UI.
+
+Global Create remains unfiled; folder-row + creates a note in that folder;
+the Folders heading + creates a root folder. Blank title remains placeholder
+New note, not stored title content. An untouched saved blank note is not
+automatically removed. Inbox/Trash collection views remain deferred.
 
 ### Folder Move picker
 
@@ -390,7 +408,7 @@ overwrite a child's own date. Restore clears the own flag; an independently
 trashed child stays hidden after restoring its parent. Folder name, favorites
 and sort metadata survive reversible Trash. Permanent deletion requires effective
 Trash and the exact folder name, removes only folders/subfolders and unshared
-folder assets, and does not delete unfiled notes. Schema16 safely converts any
+folder assets, including contained notes and owned tasks; unrelated unfiled notes remain. Schema16 safely converts any
 temporary archived folder data to Trash, without retaining a second lifecycle API.
 
 Folder Favorites use `folder.update` with `patch: { favorite: true }` (or false),
@@ -492,7 +510,7 @@ reparenting advances only the moved root; a same-location request is a receipted
 no-op. Cycles, duplicate sibling names, missing destinations and stale revisions
 leave the source intact. Notes, Assets and Templates remain separate areas.
 Note-folder placement is not implemented yet: this slice moves folder trees and
-icons, with note placement/history to extend that atomic transfer later. Unfiled
+icons, notes, owned tasks and their history in the same atomic transfer. Unfiled
 notes remain saved in their Space and accessible through page commands and open
 editors. They are excluded from Folders rather than treated as top-level folder
 children. Their Inbox view is deferred; no synthetic folder is created.
@@ -505,7 +523,7 @@ Last opened and Manual. Name starts A–Z; date choices start newest first.
 Selecting an active nonmanual key reverses direction. Unknown/never-opened dates
 stay last. These settings and manual orders survive restart and refresh in other
 windows. Sorting uses actual siblings; the current live tree has only folders
-until note-folder placement is implemented. Manual keeps its saved typed-ID
+alongside actual placed note siblings. Manual keeps its saved typed-ID
 order, then unlisted items by name. An unfiled page ID is rejected with
 INVALID_ORDER and cannot add a note to the tree.
 

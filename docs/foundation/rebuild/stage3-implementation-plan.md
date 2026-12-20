@@ -43,6 +43,23 @@ extends the existing Structured page model, not a new note service or editor.
 Inbox and Trash views, full Tasks and Daily Notes UI, interactive CLI browser,
 interchange and search remain separate scope unless explicitly agreed.
 
+### Note placement/lifecycle implementation — 20 December 2026
+
+The continuation implements the approved folder-row Note creation and metadata,
+placement, direct Note Move/Trash/Restore/purge, and contained-note safety for
+folder operations. Core and SQLite retain identity/history/tasks/media; the
+installed owner coordinates live windows and the shared UI uses the existing
+picker, banner, confirmation and resource action catalogue. Schema21 separates
+history provenance/current ownership. See [architecture](../../architecture.md#note-placement-and-lifecycle)
+and [usage](../../development.md) for the current contract.
+The tables below retain the earlier planning baseline, not current gap claims.
+
+Copy link semantics, Inbox/Trash collection views, Daily Notes, retained-version
+UI and note pointer dragging remain separate work. Existing folder dragging
+preserves mixed note siblings; Note Move uses the shared explicit picker.
+Native presentation and installed/pinned-runtime qualification remain separate
+from the current Linux automated evidence in WORK_IN_PROGRESS.md.
+
 ### Current reusable foundation and gaps
 
 Review baseline: work/structured-ui-shell at 6ebfd4e0.
@@ -120,9 +137,15 @@ features is not part of this plan.
   revisions, not every Space-wide commit or recovery/media receipt.
 - Derive effective Trash from own lifecycle and containing ancestors.
   Preserve independent child Trash, placement, history and media on reversible
-  removal. Purge only with current guards and explicit irreversible
-  confirmation; empty or duplicate note titles require a Note-specific
-  confirmation decision, not blindly copying the folder name check.
+  removal. [Approved Trash UX](stage3-ux.md#open-notes-in-trash--20-december-2026):
+  keep already-open notes in their current views, showing saved content in read
+  mode with a Trash page banner. Do not use the cross-Space navigation fallback
+  for Trash. Core must enforce effective status for writes through all clients;
+  editor read mode alone is not an access guard. Preserve pending work through
+  the existing settlement/protection path. The shared PageBanner is now available;
+  the Note completion increment uses its Restore action. Permanent deletion
+  uses shared explicit confirmation with Cancel default and current revision/head
+  guards; no unique-title assumption or folder-name confirmation is applied.
   Reuse the current durable cleanup mechanism and account for all current,
   historical, pinned, protected and prepared-media references.
 - Preserve current approved editor/session/navigation semantics and review
@@ -136,7 +159,7 @@ features is not part of this plan.
 | --- | --- |
 | Core and storage | Validation, scoped access/read-only, exact retries, stale guards, no-op semantics, atomic rollback, durable reopen and no resurrection; extend existing tests. |
 | Shared resource operations | Mixed subtree/sibling identity and ordering, all move/Trash/restore/purge paths, independent child status, unchanged creation history, owned-task and shared-media retention/cleanup. |
-| Editor and views | Retained and dirty multiwindow contexts; saves/media in flight, failure and recovery protection, stale grants, no lost work or obsolete focus; version restore rebase and history. |
+| Editor and views | Retained and dirty multiwindow contexts; saves/media in flight, failure and recovery protection, stale grants, no lost work or obsolete focus; for reversible Trash, retained view identities, readable content and disabled edits for direct/inherited Trash, restoration respecting independent Trash; version restore rebase and history. Trash UI verification waits for banner components. |
 | Clients | UI, human CLI and named MCP for the same catalogue, actual Core-backed peer interleavings and installed owner/headless checks, with raw command path retained. |
 | Presentation and architecture | Built application/CSS/icons, shared menu labels and focus, scoped native observation, typechecks, package boundaries and final source/diff review for duplicate or retired owners. |
 

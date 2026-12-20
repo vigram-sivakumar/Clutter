@@ -202,3 +202,19 @@ test('the Space launcher groups its own actions and only dispatches available ch
   menu.onSelect('open-settings');
   assert.deepEqual(calls, ['settings']);
 });
+
+test('trashed notes and folders share Restore then permanent deletion and bind the clicked resource', () => {
+  for (const kind of ['note', 'folder']) {
+    const calls = [], menu = buildResourceMenu({ kind, id: 'trashed-clicked', status: 'trashed', favorite: true }, {
+      restore: id => calls.push(['restore', id]),
+      'delete-permanently': id => calls.push(['purge', id]),
+      trash: () => assert.fail('Trash is unavailable'),
+      'copy-path': () => assert.fail('Copy link is unavailable'),
+    });
+    assert.deepEqual(menu.items.map(item => [item.id, item.label]), [['restore', 'Restore'], ['delete-permanently', 'Delete permanently']]);
+    assert.equal(menu.items[1].separatorBefore, true);
+    menu.onSelect('copy-path'); menu.onSelect('trash');
+    menu.onSelect('restore'); menu.onSelect('delete-permanently');
+    assert.deepEqual(calls, [['restore', 'trashed-clicked'], ['purge', 'trashed-clicked']]);
+  }
+});

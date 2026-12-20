@@ -77,16 +77,34 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
           return result;
         });
       }
+      const guarded=command.method==='page.trash'||command.method==='page.delete'||command.method==='page.move'||
+        command.method==='folder.trash'||command.method==='folder.delete'||(command.method==='folder.move'&&command.spaceId!==command.destinationSpaceId);
+      if(guarded) {
+        const ids='destinationSpaceId' in command?[command.spaceId,command.destinationSpaceId]:[command.spaceId];
+        return await admission.mutate(ids,async()=>{
+          const actor = principal(peerId, undefined, scopes);
+          const group = await windows.prepareResourceGroup(command.spaceId,
+            () => profileSpaces.affectedPageIds(command, actor), randomUUID);
+          try {
+            const result = await profileSpaces.execute(command, actor);
+            const unavailable = result.ok && (command.method.endsWith('.delete') ||
+              ('destinationSpaceId' in command && command.destinationSpaceId !== command.spaceId)) ? group.pageIds : [];
+            group.finish(unavailable, result.ok);
+            return result;
+          } catch (error) { group.finish(); throw error; }
+        });
+      }
       return await ('spaceId' in command
         ? admission.run(command.method === 'folder.move' ? [command.spaceId, command.destinationSpaceId] : [command.spaceId],
-            () => profileSpaces.execute(command, principal(peerId, undefined, scopes)))
+            () => profileSpaces.execute(command, principal(peerId, undefined, scopes)),
+            command.method !== 'page.metadata.update' && !command.method.endsWith('.list') && !command.method.endsWith('.read') && command.method !== 'resource.opened')
         : profileSpaces.execute(command, principal(peerId, undefined, scopes)));
     }
     const spaceId = profile ? command.spaceId : m.spaceId;
     return await admission.run([spaceId], async () => {
       const { service } = await (profile ? routeProfileSpace(spaceId) : routes.get(spaceId));
       return service.execute(command, principal(peerId, spaceId, scopes));
-    });
+    }, command.method==='page.create');
   } catch (error) {
     return { ok: false, error: { code: error instanceof Fault ? error.code : 'INTERNAL_ERROR' } };
   }
@@ -166,6 +184,7 @@ async function workspace(request) {
       ...windowStates.recentSpaces(windowId)];
     const spaceId = candidates.find(id => id && profile.isSpaceListed(id));
     const space = spaceId ? profile.findSpace(spaceId) : profile.startupSpace();
+    if(windows.busy(space?.spaceId??null,windowId))throw new Fault('RESOURCES_CHANGING');
     if (space) windowStates.selectSpace(windowId, space.spaceId);
     windows.select(windowId, space?.spaceId ?? null);
     return { ok: true, value: space ?? null };
@@ -174,6 +193,7 @@ async function workspace(request) {
       isWindowId(request.spaceId)) {
     const space = profile.findSpace(request.spaceId);
     if (!space || !profile.isSpaceListed(request.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    if(windows.busy(space.spaceId,windowId))throw new Fault('RESOURCES_CHANGING');
     windowStates.selectSpace(windowId, space.spaceId);
     windows.select(windowId, space.spaceId);
     return { ok: true, value: space };
@@ -364,11 +384,19 @@ const server = createServer(
         }
         return;
       }
+      if(url.pathname==='/window-lifecycle' && token==='ui' && profile) {
+        const value=await body(req,4096);
+        if(!value || Object.keys(value).sort().join()!=='safe,token,windowId' || !isWindowId(value.windowId) || !isWindowId(value.token) || typeof value.safe!=='boolean')
+          return reply({error:'INVALID_SETTLEMENT'},400);
+        windows.acknowledgeResources(value.windowId,value.token,value.safe);
+        return reply({ok:true});
+      }
       if (url.pathname === '/window-events' && token === 'ui' && profile) {
         const value = await body(req, 4096);
         if (!value || Object.keys(value).sort().join() !== 'spaceId,windowId' ||
             !isWindowId(value.windowId) || (value.spaceId !== null && !isWindowId(value.spaceId)))
           return reply({ error: 'INVALID_WINDOW_REQUEST' }, 400);
+        if(windows.busy(value.spaceId,value.windowId))return reply({error:'RESOURCES_CHANGING'},409);
         res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
         const release = windows.connect(value.windowId, value.spaceId,
           event => res.write(JSON.stringify(event) + '\n'), () => res.end());
@@ -435,7 +463,7 @@ server.listen(
         if (flags.failViewState) throw Error('WINDOW_STATE_WRITE_FAILED');
       });
       if (profile) {
-        profileSpaces = new ProfileSpaces(profile);
+        profileSpaces = new ProfileSpaces(profile, undefined, qualifiedEngine);
         await Promise.all(profile.listSpaces().map(({ spaceId }) => routeProfileSpace(spaceId)));
       } else {
         vault = SqliteStore.reopenDisposable(m.vaultDir, storeHooks);

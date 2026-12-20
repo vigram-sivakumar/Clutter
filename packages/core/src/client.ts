@@ -1,4 +1,4 @@
-import { parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
+import { parsePageDeletion, parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
@@ -55,6 +55,18 @@ export class CoreClient {
           const { metadata } = parsePageMetadataList(v);
           if (metadata.some(item => item.spaceId !== c.spaceId) ||
               new Set(metadata.map(item => item.pageId)).size !== metadata.length) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if(c.method==='page.delete') {
+          const saved=parsePageDeletion(v);
+          if(saved.spaceId!==c.spaceId || saved.pageId!==c.pageId || saved.operationId!==c.operationId || !saved.pageIds.includes(c.pageId))throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if(c.method==='page.trash' || c.method==='page.restore' || c.method==='page.move') {
+          const saved=parsePageMetadataUpdate(v),destination=c.method==='page.move'?c.destinationSpaceId:c.spaceId;
+          if(saved.spaceId!==destination || saved.pageId!==c.pageId || saved.operationId!==c.operationId ||
+            (saved.revision!==c.expectedRevision+1 && !(c.method==='page.move' && saved.revision===c.expectedRevision)) ||
+            (c.method==='page.trash' && (!saved.trashedAt || saved.status!=='trashed')) || (c.method==='page.restore' && saved.trashedAt))throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'page.metadata.update') {

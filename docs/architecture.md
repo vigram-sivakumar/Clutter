@@ -27,11 +27,11 @@ Core's catalogue defines runtime validation and inferred command types together.
 new page.list read uses the same admitted/serialized Core path as peer operations.
 It returns current accepted heads/title/kind/sequence, ordered by page identity with
 keyset pagination (default50, maximum100). It is an index of the real store, never a
-UI-maintained page database. It does not establish folder membership. Unfiled notes
-belong to their Space's Inbox conceptually; the Inbox view is deferred. Until
-note placement exists, the Folders tree contains only real folders, and supplied
-manual-order references must identify actual folder siblings. Page indexing,
-reads and editor navigation retain those notes independently.
+UI-maintained page database. Folder membership comes from current note metadata. Unfiled notes belong to
+their Space's Inbox conceptually; the Inbox view is deferred. The Folders tree
+contains real folders and their active placed notes. Manual-order references
+must identify actual persisted siblings. Page indexing, reads and editor
+navigation retain unfiled notes independently.
 Title projection decodes bounded current roots; it is not
 a qualified full-text search/large-library performance implementation.
 
@@ -57,8 +57,20 @@ Desktop runtime uses the selected Core storage port and SQLite adapter, not the 
 Markdown vault, filesystem-note index or Persistence Gate. Temporary marked
 development fixtures create real pages through page.create. The shared profile storage API uses one SQLite content
 database and one writer connection for multiple logical Spaces, with media
-beside the database. Pages, history, receipts, recovery and media grants are
-scoped to a Space. Core assigns each new Space an immutable `createdAt` UTC
+beside the database. Current pages, access and media grants are scoped to their owning Space.
+Schema 21 separates immutable history provenance (original Space and sequence)
+from the current Space on revisions and protections. Future accepted commits
+allocate a profile-wide monotonic sequence in the existing SQLite transaction;
+older sequence values and exact receipts remain unchanged. The current Space
+controls reads, not the original history Space. Space deletion retains commit
+records still referenced by transferred pages and purges unowned ones. Minimal
+operation and page tombstones prevent stale replay or recreation after purge.
+Shared transactions may retain revisions across several current owners.
+Minimal retired revision references preserve verification of immutable receipts
+after purging a subset; content bytes are removed. These references disappear
+with the commit once no live page/protection/prepared-media reference remains.
+This preserves the existing one-Core/one-writer save path; the clock is internal
+ordering, not a product version number or a cross-device sync protocol. Core assigns each new Space an immutable `createdAt` UTC
 ISO timestamp. Schema 10 stores it with the Space and its creation receipt;
 retries, renames and avatar edits preserve it. Older Spaces expose null because
 their actual creation time was not recorded. Core/CLI/MCP expose the metadata;
@@ -108,8 +120,8 @@ location; receipts remain scoped to their source Space and are removed with it.
 WindowWorkspace shares its pending-folder mutation/close guard across edits and
 moves. Sidebar selection, human CLI and named MCP all call this catalogue command.
 The picker filters impossible choices for presentation; storage revalidates them
-transactionally. Current folders hold subfolders and icon metadata; note-folder
-placement is not present yet and must extend this atomic transfer when introduced.
+transactionally. Current folders hold subfolders and placed notes. Transfer includes every
+contained note and owned task, including historical, inactive and protected data.
 Area conversion and durable folder activity remain separate capabilities.
 
 folder.move accepts optional position (anchorFolderId, edge, expectedViewRevision).
@@ -140,12 +152,13 @@ and obsolete receipts; minimal tombstones prevent stale recreation. Candidate
 icon hashes are checked against every Space grant, current/historical folder
 and Space-avatar references, saved page links and prepared-media receipts.
 Only unreferenced candidates are removed by the existing filesystem owner.
-Notes remain unfiled and are not removed by folder purge yet. The shared
+Schema21 extends this purge to contained notes, owned tasks and their history. The shared
 sidebar catalog's Move to Trash uses folder.trash via WindowWorkspace's existing
 pending-operation and close guard. The immediate action’s Undo toast uses the
 existing move-feedback owner and undo guard; Undo invokes folder.restore using
 the accepted revision and captured operation ID. CLI and named MCP use the same command.
-The Trash view, note placement and note/task lifecycle wiring remain deferred.
+The Trash collection view remains deferred; Note placement and lifecycle
+wiring are described below.
 
 Schema 13 separates item dates, activity and container views. Existing folder
 createdAt/updatedAt remain authoritative. PageOperations supplies a validated UTC
@@ -209,9 +222,9 @@ location (conceptual Inbox); the strict page metadata list/update result
 includes parentFolderId, but the metadata patch does not admit placement.
 Profile reopen validates that non-null membership belongs to a note and a
 Notes-area folder in the same Space; the folder foreign key protects parent
-existence. Public non-null creation/move remains gated by safe atomic
-transfer, inherited lifecycle and retained-context settlement. No note tree
-membership, new content revision or second location writer is exposed yet.
+existence. Schema21 enables atomic creation/movement with inherited lifecycle and
+retained-context settlement. Membership stays with this metadata owner,
+without fabricating a content revision or a second location writer.
 
 WindowNavigation can represent an empty pane without inventing a page. Its
 confirmed-unavailable reference reconciliation retains existing tabs/panes,
@@ -223,9 +236,9 @@ and supply confirmed identities before using this path; a missing list
 entry is not sufficient. Daily Notes fallback remains deferred.
 
 New subfolder is a catalogue creation-group action, available in folder
-menus through the existing creation dialog and folder.create. The current
-folder-row + still creates a folder until safe note membership, including
-dependent lifecycle and movement, is implemented. Copy link changes only
+menus through the existing creation dialog and folder.create. The
+folder-row + creates a note directly in that folder; heading + creates a
+root folder. Safe membership and dependent movement/lifecycle share Core. Copy link changes only
 the existing copy-path catalogue label; no command or link resolver is added.
 
 resource.opened records explicit actual page-opening activity separately, with
@@ -376,6 +389,32 @@ Shared UI disposes the deleted Space’s editing contexts before following the
 disposition. Native window closure uses the scoped bridge and ordinary close
 guard. WindowNavigation and WindowWorkspace retain their tab, pane, history
 and view responsibilities. CLI and MCP adapters retain their transport role.
+
+## Note placement and lifecycle
+
+`page.create` accepts an optional Notes folder and commits membership with the
+new root and receipt. Invalid/inactive destinations refuse creation; no Inbox
+fallback. `page.move` checks metadata revision and content head and uses the
+same transaction and transfer mechanics as folder moves. Identity, historical
+roots, task ownership and media remain intact; current ownership controls access.
+
+`page.trash` and `page.restore` change metadata only. Effective status derives
+from the note's own Trash date and its folder ancestry. Accepted editor, task,
+metadata and media writes recheck that status through Core and at commit;
+protection can retain a pending draft without editing accepted content. Permanent
+purge requires effective Trash, current metadata revision/head and explicit
+confirmation, and shares the folder purge/asset-cleanup mechanism.
+
+The installed owner reserves affected Spaces, drains earlier admitted operations,
+and asks every live source window to settle the Core-projected note/task group
+before Trash, purge or cross-Space transfer. Editor saves remain admitted during
+settlement; new placement changes wait. A refusal, disconnect or timeout cancels
+the mutation. WindowWorkspace freezes/flushes affected retained contexts using
+existing sessions and exact pending operations. Reversible Trash preserves all
+views and shows the shared banner in read mode. Confirmed purge or cross-Space
+transfer reconciles local navigation and retires saved source contexts through
+the existing surface registry. Failed transport retains pending state for exact
+retry/reconciliation. The host supplies coordination mechanisms only.
 
 ## Shared resource menus
 

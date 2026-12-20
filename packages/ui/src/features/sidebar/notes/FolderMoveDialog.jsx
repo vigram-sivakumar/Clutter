@@ -13,7 +13,7 @@ import { NewFolderDialog } from './NewFolderDialog.jsx';
 function destinationItems(folders, space, source) {
   const byId = new Map(folders.map(folder => [folder.folderId, folder]));
   const excluded = new Set();
-  if (space.spaceId === source.spaceId && source.folder.folderId !== null) {
+  if (source.kind!=='note' && space.spaceId === source.spaceId && source.folder.folderId !== null) {
     const children = new Map();
     for (const folder of folders) {
       const siblings = children.get(folder.parentFolderId) ?? [];
@@ -30,8 +30,9 @@ function destinationItems(folders, space, source) {
     // Omit the current location without excluding its other child folders.
     if (source.folder.parentFolderId) excluded.add(source.folder.parentFolderId);
   }
+  if(source.kind==='note'&&space.spaceId===source.spaceId&&source.folder.parentFolderId)excluded.add(source.folder.parentFolderId);
   const root = space.spaceId === source.spaceId && source.folder.parentFolderId === null ? []
-    : [{ id: ROOT_DESTINATION_ID, title: `Move to ${space.displayName}`, icon: 'arrowDownRight',
+    : [{ id: ROOT_DESTINATION_ID, title: source.kind==='note'?'Move to Inbox':`Move to ${space.displayName}`, icon: 'arrowDownRight',
       isRoot: true, level: 0, parentId: null }];
   return [...root, ...folders.filter(folder => !excluded.has(folder.folderId)).map(folder => {
     const ancestors = [];
@@ -138,7 +139,7 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
         onSelect={id => { if (!retryDestination) void select(id); }} onCreate={ready && !moving && !retryDestination ? setCreateName : undefined}
         recentDestinationIds={recentDestinations[spaceId]}
         footer={(moving || moveError) && <div className="folder-move-dialog__status">
-          {moving && <span role="status">Moving folder…</span>}
+          {moving && <span role="status">{source.kind==='note'?'Moving note…':'Moving folder…'}</span>}
           {moveError && <span role="alert">{moveError}</span>}
           {retryDestination && <Button size="small" onClick={() => void select(retryDestination.id)}>Retry move</Button>}
         </div>}

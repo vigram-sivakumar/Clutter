@@ -17,6 +17,7 @@ import {
   pageHeaderMenuProfile,
   pageCoverMenuProfile,
   resourceMenuProfiles,
+  trashedResourceMenuProfiles,
   spaceMenuProfile,
   type ResourceKind,
 } from './resourceMenuProfiles.ts';
@@ -82,7 +83,8 @@ export function buildResourceMenu(
   target: ResourceMenuTarget,
   handlers: ResourceActionHandlers = {}
 ) {
-  return buildTargetMenu(target, resourceMenuProfiles[target.kind], handlers);
+  const profile=target.status==='trashed'?trashedResourceMenuProfiles[target.kind as keyof typeof trashedResourceMenuProfiles]??[]:resourceMenuProfiles[target.kind];
+  return buildTargetMenu(target,profile,handlers);
 }
 
 export function buildPageHeaderMenu(
@@ -91,6 +93,7 @@ export function buildPageHeaderMenu(
   hasCover: boolean,
   hasDescription = false
 ) {
+  if(target.status==='trashed')return buildTargetMenu(target,[],handlers);
   const profile = pageHeaderMenuProfile.filter((id) => {
     if (id === 'change-icon' || id === 'show-cover-image') return Boolean(handlers[id]);
     if (id === 'add-cover-image') return !hasCover;
@@ -110,6 +113,7 @@ export function buildPageCoverMenu(
   handlers: ResourceActionHandlers,
   contextOnly = false
 ) {
+  if(target.status==='trashed')return buildTargetMenu(target,[],handlers);
   const profile = contextOnly
     ? pageCoverMenuProfile.filter((id) => id === 'copy-cover-image' || id === 'copy-cover-url')
     : pageCoverMenuProfile;

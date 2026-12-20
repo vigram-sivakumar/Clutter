@@ -298,3 +298,77 @@ test('Space admission releases rejected work and a refused deletion without leak
   await Promise.all([rejected, refused]);
   assert.equal(await admission.run(['a', 'b'], () => 'ready'), 'ready');
 });
+
+test('resource settlement waits for every affected window and refuses unsafe, disconnected or timed-out views', async () => {
+  const lifecycle = new WindowLifecycle({ exists: () => true, fallback: () => null });
+  const events = new Map();
+  const open = (id, spaceId) => {
+    events.set(id, []);
+    return lifecycle.connect(id, spaceId, event => events.get(id).push(event), () => {});
+  };
+  open('a', 'source'); const disconnectB = open('b', 'source'); open('unrelated', 'other');
+  let settled = false;
+  const pending = lifecycle.prepareResources('source', ['note', 'owned-task'], 'move').then(() => { settled = true; });
+  assert.deepEqual(events.get('a').at(-1).pageIds, ['note', 'owned-task']);
+  assert.equal(events.get('unrelated').length, 1);
+  assert.equal(lifecycle.busy('source', 'new'), true);
+  assert.throws(() => lifecycle.connect('new', 'source', () => {}, () => {}), /RESOURCES_CHANGING/);
+  assert.throws(() => lifecycle.select('a', 'other'), /RESOURCES_CHANGING/);
+  assert.throws(() => lifecycle.acknowledgeResources('unrelated', 'move', true), /INVALID_SETTLEMENT/);
+  lifecycle.acknowledgeResources('a', 'move', true);
+  await Promise.resolve(); assert.equal(settled, false);
+  lifecycle.acknowledgeResources('b', 'move', true); await pending;
+  lifecycle.finishResources('move', ['note', 'owned-task'], true);
+  assert.equal(events.get('a').at(-1).accepted, true);
+  assert.deepEqual(events.get('b').at(-1).unavailablePageIds, ['note', 'owned-task']);
+  assert.equal(lifecycle.busy('source', 'a'), false);
+  const unsafe = assert.rejects(lifecycle.prepareResources('source', ['note'], 'trash'), /SAVE_REQUIRED/);
+  lifecycle.acknowledgeResources('a', 'trash', false); await unsafe;
+  assert.equal(events.get('b').at(-1).accepted, false);
+  const gone = assert.rejects(lifecycle.prepareResources('source', ['note'], 'disconnected'), /WINDOW_DISCONNECTED/);
+  disconnectB(); await gone;
+  await assert.rejects(lifecycle.prepareResources('source', ['note'], 'timeout', 5), /SAVE_SETTLEMENT_TIMEOUT/);
+  assert.equal(lifecycle.settlements.size, 0);
+  lifecycle.stop();
+});
+
+test('resource admission drains prior work, reserves both Spaces and admits settlement saves until completion', async () => {
+  const admission = new SpaceAdmission(), prior = Promise.withResolvers(), mutation = Promise.withResolvers();
+  const events = [];
+  const earlier = admission.run(['destination'], () => prior.promise);
+  const move = admission.mutate(['source', 'destination'], async () => { events.push('prepared'); await mutation.promise; return 'moved'; });
+  assert.equal(admission.busy('source'), true);
+  assert.throws(() => admission.run(['source'], () => {}, true), /RESOURCES_CHANGING/);
+  assert.throws(() => admission.run(['destination'], () => {}, true), /RESOURCES_CHANGING/);
+  await assert.rejects(admission.mutate(['source'], () => {}), /RESOURCES_CHANGING/);
+  await admission.run(['source'], () => events.push('saved'));
+  assert.deepEqual(events, ['saved']);
+  prior.resolve(); await earlier;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['saved', 'prepared']);
+  mutation.resolve(); assert.equal(await move, 'moved');
+  assert.equal(admission.busy('source'), false);
+  await assert.rejects(admission.mutate(['source'], () => { throw Error('refused'); }), /refused/);
+  assert.equal(await admission.run(['source'], () => 'released', true), 'released');
+});
+
+test('settlement includes records materialised while saving and holds both rounds until the mutation finishes', async () => {
+  const lifecycle = new WindowLifecycle({ exists: () => true, fallback: () => null });
+  let pages = ['note'], serial = 0;
+  const events = [];
+  lifecycle.connect('view', 'space', event => {
+    events.push(event);
+    if (event.type !== 'resources-prepare') return;
+    if (serial === 1) pages = ['note', 'new-owned-task'];
+    lifecycle.acknowledgeResources('view', event.token, true);
+  }, () => {});
+  const group = await lifecycle.prepareResourceGroup('space', () => pages, () => String(++serial));
+  assert.equal(serial, 2);
+  assert.deepEqual(group.pageIds, ['note', 'new-owned-task']);
+  assert.equal(lifecycle.settlements.size, 2);
+  assert.equal(events.filter(event => event.type === 'resources-finished').length, 0);
+  group.finish(group.pageIds, true);
+  assert.equal(lifecycle.settlements.size, 0);
+  assert.equal(events.filter(event => event.type === 'resources-finished' && event.accepted).length, 2);
+  lifecycle.stop();
+});

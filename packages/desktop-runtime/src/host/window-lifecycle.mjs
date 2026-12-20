@@ -4,8 +4,14 @@ export class WindowLifecycle {
     this.windows = new Map();
     this.exists = exists;
     this.fallback = fallback;
+    this.settlements = new Map();
+  }
+  busy(spaceId,windowId) {
+    const window=this.windows.get(windowId);
+    return [...this.settlements.values()].some(item=>item.spaceId===spaceId || item.targets.includes(window));
   }
   connect(windowId, spaceId, send, disconnect) {
+    if([...this.settlements.values()].some(item=>item.spaceId===spaceId))throw Error('RESOURCES_CHANGING');
     const previous = this.windows.get(windowId);
     const entry = { windowId, spaceId, send, disconnect, closing: false };
     this.windows.set(windowId, entry);
@@ -13,11 +19,56 @@ export class WindowLifecycle {
     send({ type: 'connected' });
     if (spaceId && !this.exists(spaceId)) this.deleted(spaceId);
     return () => {
-      if (this.windows.get(windowId) === entry) this.windows.delete(windowId);
+      if (this.windows.get(windowId) === entry) {
+        this.windows.delete(windowId);
+        for(const item of this.settlements.values())item.waiters.get(windowId)?.reject(Error('WINDOW_DISCONNECTED'));
+      }
     };
+  }
+  async prepareResources(spaceId,pageIds,token,timeout=30000) {
+    const targets=[...this.windows.values()].filter(window=>window.spaceId===spaceId&&!window.closing);
+    const item={spaceId,pageIds,waiters:new Map(),targets};
+    this.settlements.set(token,item);
+    try {
+      const pending=targets.map(window=>new Promise((resolve,reject)=>item.waiters.set(window.windowId,{resolve,reject})));
+      for(const window of targets)window.send({type:'resources-prepare',spaceId,pageIds,token});
+      let timer;
+      try {await Promise.race([Promise.all(pending),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('SAVE_SETTLEMENT_TIMEOUT')),timeout);})]);}
+      finally {clearTimeout(timer);}
+    } catch(error) {this.finishResources(token,[],false);throw error;}
+  }
+  async prepareResourceGroup(spaceId, readPageIds, newToken, timeout) {
+    const tokens = [];
+    let pageIds = readPageIds();
+    const finish = (unavailablePageIds = [], accepted = false) => {
+      for (const token of tokens) this.finishResources(token, unavailablePageIds, accepted);
+    };
+    try {
+      for (;;) {
+        const token = newToken();
+        tokens.push(token);
+        await this.prepareResources(spaceId, pageIds, token, timeout);
+        // Saving can materialise newly inserted records in the projected group.
+        // Keep earlier holds until the expanded group has settled too.
+        const added = readPageIds().filter(id => !pageIds.includes(id));
+        if (!added.length) return { pageIds, finish };
+        pageIds = [...pageIds, ...added];
+      }
+    } catch (error) { finish(); throw error; }
+  }
+  acknowledgeResources(windowId,token,safe) {
+    const item=this.settlements.get(token),waiter=item?.waiters.get(windowId);
+    if(!waiter || typeof safe!=='boolean')throw Error('INVALID_SETTLEMENT');
+    if(safe)waiter.resolve();else waiter.reject(Error('SAVE_REQUIRED'));
+  }
+  finishResources(token,unavailablePageIds=[],accepted=false) {
+    const item=this.settlements.get(token);if(!item)return;
+    this.settlements.delete(token);
+    for(const window of item.targets)try{window.send({type:'resources-finished',spaceId:item.spaceId,token,pageIds:item.pageIds,unavailablePageIds,accepted});}catch{}
   }
   select(windowId, spaceId) {
     const window = this.windows.get(windowId);
+    if([...this.settlements.values()].some(item=>item.spaceId===spaceId || item.targets.includes(window)))throw Error('RESOURCES_CHANGING');
     if (window) {
       window.spaceId = spaceId;
       window.closing = false;

@@ -72,9 +72,9 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
           </span>
         </Button>
       )}
-      <PageHeaderActions resource={page} triggerRef={actionsButton}
+      {page.status!=='trashed'&&<PageHeaderActions resource={page} triggerRef={actionsButton}
         handlers={{ ...coverActions, 'change-icon': onIconChange && !visible ? () => openPicker('menu') : undefined }}
-        hasCover={hasCover} hasDescription={page.hasDescription} />
+        hasCover={hasCover} hasDescription={page.hasDescription} />}
       <IconPicker
         anchorRef={anchorRef}
         returnFocusRef={visible ? anchorRef : actionsButton}

@@ -30,6 +30,7 @@ export class EditorWorkspace {
     viewOptions = {},
     openTask,
     pickImage = chooseImageFile,
+    isReadOnly = () => false,
   }) {
     Object.assign(this, {
       client,
@@ -43,6 +44,7 @@ export class EditorWorkspace {
       viewOptions,
       openTask,
       pickImage,
+      isReadOnly,
     });
     this.views = new Map();
     this.mountTasks = new Set();
@@ -126,6 +128,7 @@ export class EditorWorkspace {
             } : {}),
           });
           if (inline) publish(replica.projection());
+          else this.ownerNoteId = replica.projection().task?.noteId;
           return replica;
         },
       });
@@ -135,11 +138,11 @@ export class EditorWorkspace {
   }
   async requestImage(document) {
     const file = await this.pickImage(document);
-    if (!file || this.frozen) return;
+    if (!file || !this.isEditable()) return;
     if (!file.size || file.size > MAX_ASSET_BYTES)
       throw Error('Choose an image up to 20 MiB.');
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (this.frozen) return;
+    if (!this.isEditable()) return;
     const name = file.name;
     if (!name || name.length > 256 || /[\r\n]/.test(name))
       throw Error('Choose an image with a shorter file name.');
@@ -246,7 +249,7 @@ export class EditorWorkspace {
         lease.release();
       },
       focus: () => view.focus(),
-      busy: () => this.frozen || inline.exiting ||
+      busy: () => !this.isEditable() || inline.exiting ||
         this.taskActions.has(taskId) || this.taskCommands.has(taskId),
       needsRetry: () => this.taskCommands.has(taskId),
       update: (patch) => this.updateInlineTask(taskId, patch, { session, inline }),
@@ -275,7 +278,7 @@ export class EditorWorkspace {
   async runTaskHistory(taskId, change, direction, finish) {
     try {
       await this.taskActions.get(taskId);
-      if (this.frozen || this.taskCommands.has(taskId))
+      if (!this.isEditable() || this.taskCommands.has(taskId))
         throw Error('TASK_ACTION_PENDING');
       await this.flushContent();
       const reply = await this.client.execute({
@@ -316,7 +319,7 @@ export class EditorWorkspace {
     const work = Promise.resolve().then(async () => {
       let entry = this.taskCommands.get(taskId);
       if (!entry) {
-        if (this.frozen) {
+        if (!this.isEditable()) {
           settled?.();
           return false;
         }
@@ -456,7 +459,7 @@ export class EditorWorkspace {
     return view;
   }
   history(id, direction) {
-    if (this.frozen) return false;
+    if (!this.isEditable()) return false;
     const e = this.views.get(id);
     if (!e) return false;
     const changed = e.lease.session.history(e.view, direction, {
@@ -468,7 +471,7 @@ export class EditorWorkspace {
     return changed;
   }
   schedule(contextId) {
-    if (this.frozen) return;
+    if (!this.isEditable()) return;
     this.onStatus('Unsaved changes');
     clearTimeout(this.timers.get(contextId));
     this.timers.set(
@@ -526,7 +529,23 @@ export class EditorWorkspace {
     throw Error('NOT_FOUND');
   }
   isEditable() {
-    return !this.frozen;
+    return !this.frozen && !this.readOnly && !this.isReadOnly();
+  }
+  setReadOnly(value) {
+    this.readOnly=Boolean(value);
+    if(this.readOnly){for(const timer of this.timers.values())clearTimeout(timer);this.timers.clear();}
+    for(const {view} of this.views.values())view.setProps({editable:()=>this.isEditable()});
+    for(const taskId of new Set([...this.inlineTasks.values()].map(task=>task.taskId)))this.redrawTask(taskId);
+  }
+  async retireAfterSavedMutation() {
+    if([...this.contexts.values()].some(session=>session.dirty))return false;
+    if(!(await this.prepareClose()).safe)return false;
+    await this.releaseAfterClose();
+    for(const contextId of this.contexts.keys()){
+      const pageId=this.inlineTasks.get(contextId)?.taskId??this.pageId;
+      if(!await this.registry.close({spaceId:this.spaceId,pageId,contextId}))return false;
+    }
+    this.contexts.clear();return true;
   }
   freeze() {
     this.frozen = true;

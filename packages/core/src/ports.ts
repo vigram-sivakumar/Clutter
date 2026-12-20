@@ -22,12 +22,21 @@ import type {
   FolderPosition,
   FolderStatusFilter,
   FolderDeletion,
+  PageDeletion,
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
 export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
+/** A Core-projected exact set of current roots, including all owned tasks.
+ * The storage transaction independently validates note membership and heads. */
+export type PageTransfer = { pageId: string; expectedHead: string; kind: PageKind };
+export type PageSortProjection = { pageId: string; expectedHead: string; title: string };
 export interface ProfileSpaceStore {
+  changePageLifecycle(spaceId:string,pageId:string,expectedRevision:number,action:'trash'|'restore',operation:SpaceOperation,timestamp:string):PageMetadata;
+  movePage(spaceId:string,pageId:string,expectedRevision:number,expectedHead:string,destinationSpaceId:string,parentFolderId:string|null,operation:SpaceOperation,timestamp:string,pages:readonly PageTransfer[]):PageMetadata;
+  deletePage(spaceId:string,pageId:string,expectedRevision:number,expectedHead:string,operation:SpaceOperation,pages:readonly PageTransfer[]):PageDeletion;
+  space(spaceId: string): SpaceStore;
   listResourceMetadata(spaceId: string): ResourceMetadata[];
   listPageMetadata(spaceId: string): PageMetadata[];
   updatePageMetadata(spaceId: string, pageId: string, expectedRevision: number,
@@ -38,14 +47,14 @@ export interface ProfileSpaceStore {
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,
     expectedRevision: number, sort: CollectionSort, manualOrder: ResourceRef[] | undefined, operation: SpaceOperation): CollectionView;
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
-    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition): Folder;
+    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition, pages?: readonly PageTransfer[], pageSiblings?: readonly PageSortProjection[]): Folder;
   updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
     operation: SpaceOperation, updatedAt: string): Folder;
   listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null, status?: FolderStatusFilter): Folder[];
   createFolder(input: NewFolder, operation: SpaceOperation, createdAt: string): Folder;
   assertFolderOperationAvailable(spaceId: string, operation: SpaceOperation): void;
   changeFolderLifecycle(spaceId: string, folderId: string, expectedRevision: number, action: 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder;
-  deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation): FolderDeletion;
+  deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation, pages?: readonly PageTransfer[]): FolderDeletion;
   readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
   listSpaces(): Space[];
   findSpace(spaceId: string): Space | undefined;
@@ -91,6 +100,11 @@ export type ProtectionPlan = {
 };
 export type CommitOptions = {
   timestamp?: string;
+  creationFolderId?: string|null;
+  /** Current page/owning note IDs whose effective lifecycle must allow a
+   * content mutation. Storage rechecks after async preparation in the same
+   * transaction as the root and receipt. Protection is not a content edit. */
+  writablePageIds?: readonly string[];
   actorId?: string;
   protection?: ProtectionPlan;
   objects?: Record<string, AssetMeta>;
@@ -105,6 +119,10 @@ export type RecoveryRoot = {
 };
 export interface SpaceStore {
   readonly spaceId: string;
+  /** Guard the effective lifecycle of existing pages; a new page has no
+   * persisted membership yet and is separately guarded by expectedHead. */
+  assertWritablePages(pageIds: readonly string[]): void;
+  assertPageCreationAvailable(pageId: string): void;
   publishAsset(
     command: Mutation & { mime: AssetMeta['mime'] },
     bytes: Uint8Array

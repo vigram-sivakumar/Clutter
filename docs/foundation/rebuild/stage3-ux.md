@@ -502,9 +502,9 @@ New subfolder belongs to the global resource action catalogue's creation
 group before identity actions, using the plus icon. Both folder menu placements
 call the existing folder creation dialog for the clicked parent. Copy path
 becomes Copy link in that catalogue only; its action ID and wiring are kept.
-The approved folder-row + note creation target still waits for safe persisted
-placement and dependent Move/Trash/Restore/purge. Until then the existing
-folder-row + remains functional.
+The Note completion increment implements persisted placement and dependent
+Move/Trash/Restore/purge before enabling folder-row + as Note creation.
+Copy link semantics remain deferred; keep its existing label and wiring.
 
 ## Open-note fallback after a cross-Space folder move — 20 December 2026
 
@@ -517,8 +517,8 @@ If there is no eligible previous note, show the Space's empty state.
 When Daily Notes are implemented, today's note will be the final fallback
 when navigation history has no available note. Daily Notes remain deferred;
 do not create one as part of placement. Same-Space folder moves preserve
-open note views. Navigation reconciliation foundations exist, with no live
-lifecycle caller. Membership and transfer remain pending in this checkpoint.
+open note views. The Note completion increment connects this reconciliation to guarded
+transfers and permanent purge.
 This fallback does not apply to reversible Trash.
 
 
@@ -529,11 +529,15 @@ its existing tab and pane. Keep its content viewable in read mode and show
 a page banner identifying Trash; users cannot edit it. Do not close the tab,
 prune its navigation or redirect to another note. A restored note becomes
 editable only when its effective status is Active, respecting independently
-trashed descendants. The shared page banner must be implemented before any
-Trash UI wiring. Banner appearance/actions, the read-only presentation,
-Inbox and Trash views remain deferred. Core must enforce status for writes
-through all clients; editor presentation alone is insufficient. This is an
-approved target, not an implemented lifecycle claim in this checkpoint.
+trashed descendants. The shared PageBanner is implemented. The Note completion increment connects
+Trash read mode and Restore to this component. Core enforces status for writes
+through every client. Inbox and Trash collection views remain deferred.
+For inherited Trash, the banner says that the folder is trashed and labels its
+action Restore folder; it restores the actual ancestor, retaining independent
+descendant Trash. Trashed note/folder menus contain Restore followed by Delete
+permanently, separated by lifecycle/destructive groups. Permanent note deletion
+uses the shared confirmation dialog, defaults to Cancel, and explicitly states
+that owned tasks, attachments and history will be removed.
 
 ## History when moving notes between Spaces — 20 December 2026
 
@@ -543,6 +547,7 @@ history, owned tasks and attachments; deletion of the original Space must
 not affect the moved note. Current ownership controls access. Preserve
 immutable historical commit identity independently from current Space,
 using the existing Core and persistence owners. No duplicate live note or
-second history system. The later Linux implementation was uncommitted and
-is unavailable after the environment change; recover or reimplement and
-verify it before claiming this target is delivered.
+second history system. The original Linux history implementation has been recovered and reconciled
+with the published page/banner changes; current automated evidence is recorded
+in the task ledger. The retained-version browsing/compare/restore UI remains
+a separate milestone. Native observations remain separate from these checks.

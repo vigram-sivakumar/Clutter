@@ -82,3 +82,5 @@ export const resourceMenuProfiles = {
 } as const satisfies Record<string, readonly ResourceActionId[]>;
 
 export type ResourceKind = keyof typeof resourceMenuProfiles;
+
+export const trashedResourceMenuProfiles = { note:['restore','delete-permanently'],folder:['restore','delete-permanently'] } as const satisfies Partial<Record<ResourceKind,readonly ResourceActionId[]>>;

@@ -1,16 +1,75 @@
 import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64 } from './contracts.ts';
 import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput } from './contracts.ts';
-import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore } from './ports.ts';
+import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
 
 /** Profile-level operations share one catalogue and admission path with every client. */
 export class ProfileSpaces {
   private readonly store: ProfileSpaceStore;
   private readonly now: () => string;
+  private readonly engine?: PageEngine;
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(store: ProfileSpaceStore, now: () => string = () => new Date().toISOString()) {
+  constructor(store: ProfileSpaceStore, now: () => string = () => new Date().toISOString(), engine?: PageEngine) {
     this.store = store;
     this.now = now;
+    this.engine = engine;
+  }
+
+  /** Core owns semantic task placement; storage only sees the exact root
+   * set and expected heads. No parsing of encoded content in the adapter. */
+  private folderTransferPages(spaceId: string, folderId: string): PageTransfer[] {
+    const folders = this.store.listFolders(spaceId, 'notes', undefined, 'all');
+    const ids = new Set([folderId]);
+    // Include all descendants, including independently trashed folders.
+    for (;;) {
+      const before = ids.size;
+      for (const folder of folders)
+        if (folder.parentFolderId && ids.has(folder.parentFolderId)) ids.add(folder.folderId);
+      if (ids.size === before) break;
+    }
+    const notes = new Set(this.store.listPageMetadata(spaceId)
+      .filter(page => page.parentFolderId && ids.has(page.parentFolderId))
+      .map(page => page.pageId));
+    return this.noteTransferPages(spaceId,notes);
+  }
+
+  private noteTransferPages(spaceId:string,notes:Set<string>):PageTransfer[] {
+    if (!notes.size) return [];
+    if (!this.engine) throw new Fault('PAGE_TRANSFER_UNAVAILABLE');
+    const pages: PageTransfer[] = [];
+    const source = this.store.space(spaceId);
+    let after = '';
+    for (;;) {
+      const roots = source.list(after, 100);
+      for (const root of roots) {
+        after = root.pageId;
+        if (notes.has(root.pageId) || (root.kind === 'task' &&
+          notes.has(this.engine.project(root).task?.noteId ?? '')))
+          pages.push({ pageId: root.pageId, expectedHead: root.head, kind: root.kind });
+      }
+      if (roots.length < 100) break;
+    }
+    return pages;
+  }
+
+  private noteSortProjections(spaceId: string, parentFolderId: string | null) {
+    if (parentFolderId === null) return [];
+    return this.store.listPageMetadata(spaceId).filter(page =>
+      page.parentFolderId === parentFolderId && page.status !== 'trashed').map(page => {
+      if (!this.engine) throw new Fault('PAGE_TRANSFER_UNAVAILABLE');
+      const root = this.store.space(spaceId).load(page.pageId);
+      if (!root) throw new Fault('PAGE_TRANSFER_CONFLICT');
+      return { pageId: page.pageId, expectedHead: root.head, title: this.engine.project(root).title || 'New note' };
+    });
+  }
+
+  affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'>):string[] {
+    if(!principal.scopes.includes('read') || !principal.scopes.includes('write'))throw new Fault('FORBIDDEN');
+    if(command.method==='folder.move' || command.method==='folder.trash' || command.method==='folder.delete')
+      return this.folderTransferPages(command.spaceId,command.folderId).map(page=>page.pageId);
+    if(command.method==='page.move' || command.method==='page.trash' || command.method==='page.delete')
+      return this.noteTransferPages(command.spaceId,new Set([command.pageId])).map(page=>page.pageId);
+    return [];
   }
 
   private prepareAvatar(avatar: SpaceAvatarInput): SpaceAvatar | Promise<SpaceAvatar> {
@@ -37,6 +96,18 @@ export class ProfileSpaces {
         throw new Fault('FORBIDDEN');
       if (command.method === 'space.list')
         return { ok: true, value: { spaces: this.store.listSpaces() } };
+      if (command.method==='page.trash' || command.method==='page.restore') {
+        const saved=this.store.changePageLifecycle(command.spaceId,command.pageId,command.expectedRevision,command.method==='page.trash'?'trash':'restore',
+          {id:command.operationId,actorId:principal.peerId??''},parseSpaceCreatedAt(this.now())!);
+        return {ok:true,value:{...saved,operationId:command.operationId}};
+      }
+      if (command.method==='page.move' || command.method==='page.delete') {
+        const operation={id:command.operationId,actorId:principal.peerId??''};
+        const pages=this.noteTransferPages(command.spaceId,new Set([command.pageId]));
+        if (command.method==='page.delete') return {ok:true,value:this.store.deletePage(command.spaceId,command.pageId,command.expectedRevision,command.expectedHead,operation,pages)};
+        const saved=this.store.movePage(command.spaceId,command.pageId,command.expectedRevision,command.expectedHead,command.destinationSpaceId,command.parentFolderId,operation,parseSpaceCreatedAt(this.now())!,pages);
+        return {ok:true,value:{...saved,operationId:command.operationId}};
+      }
       if (command.method === 'page.metadata.list')
         return { ok: true, value: { metadata: this.store.listPageMetadata(command.spaceId) } };
       if (command.method === 'resource.metadata.list')
@@ -86,7 +157,7 @@ export class ProfileSpaces {
         return { ok: true, value: { ...view, operationId: operation.id } };
       }
       if (command.method === 'folder.delete')
-        return { ok: true, value: this.store.deleteFolder(command.spaceId, command.folderId, command.expectedRevision, command.confirmationName, operation) };
+        return { ok: true, value: this.store.deleteFolder(command.spaceId, command.folderId, command.expectedRevision, command.confirmationName, operation, this.folderTransferPages(command.spaceId, command.folderId)) };
       if (command.method === 'folder.trash' || command.method === 'folder.restore') {
         const action = command.method.slice('folder.'.length) as 'trash' | 'restore';
         const folder = this.store.changeFolderLifecycle(command.spaceId, command.folderId, command.expectedRevision, action, operation, parseSpaceCreatedAt(this.now())!);
@@ -107,8 +178,10 @@ export class ProfileSpaces {
         return { ok: true, value: { ...folder, operationId: operation.id } };
       }
       if (command.method === 'folder.move') {
+        const pages = command.spaceId === command.destinationSpaceId ? undefined
+          : this.folderTransferPages(command.spaceId, command.folderId);
         const folder = this.store.moveFolder(command.spaceId, command.folderId, command.expectedRevision,
-          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!, command.position);
+          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!, command.position, pages, command.position ? this.noteSortProjections(command.destinationSpaceId, command.parentFolderId) : undefined);
         return { ok: true, value: { ...folder, operationId: operation.id } };
       }
       if (command.method === 'folder.rename' || command.method === 'folder.update') {

@@ -1,4 +1,4 @@
-export const schemaVersion = 20;
+export const schemaVersion = 21;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -171,6 +171,7 @@ export const profileResourceSchema = `
     icon TEXT, icon_hash TEXT,
     favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),
     parent_folder_id TEXT REFERENCES folders(folder_id),
+    trashed_at TEXT,
     PRIMARY KEY(space_id,page_id),
     FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
   );
@@ -202,6 +203,82 @@ export const profileResourceSchema = `
   END;
 `;
 
+/** Immutable commit origin and current revision/protection ownership are
+ * separate. Existing sequences retain their original values; future commits
+ * use a profile-wide high-water mark to avoid collisions after transfer. */
+export const profileCommitHistorySchema = `
+  CREATE TABLE commits (
+    space_id TEXT NOT NULL,
+    prepared_space_id TEXT REFERENCES spaces(space_id),
+    sequence INTEGER NOT NULL,
+    operation_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    receipt TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    PRIMARY KEY (space_id, sequence),
+    UNIQUE (space_id, operation_id)
+  );
+  CREATE TABLE revisions (
+    space_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    commit_space_id TEXT NOT NULL,
+    page_id TEXT NOT NULL,
+    root_hash TEXT NOT NULL,
+    PRIMARY KEY (space_id, sequence, page_id),
+    FOREIGN KEY (commit_space_id, sequence) REFERENCES commits(space_id, sequence),
+    FOREIGN KEY (space_id, page_id, root_hash) REFERENCES roots(space_id, page_id, root_hash)
+  );
+  CREATE INDEX revisions_by_page ON revisions(space_id, page_id, sequence DESC);
+  CREATE INDEX revisions_by_commit ON revisions(commit_space_id, sequence);
+  CREATE TABLE retired_revisions (
+    commit_space_id TEXT NOT NULL, sequence INTEGER NOT NULL,
+    page_id TEXT NOT NULL, root_hash TEXT NOT NULL,
+    PRIMARY KEY(commit_space_id,sequence,page_id),
+    FOREIGN KEY(commit_space_id,sequence) REFERENCES commits(space_id,sequence) ON DELETE CASCADE
+  );
+`;
+
+export const profileProtectionSchema = `
+  CREATE TABLE protections (
+    space_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    commit_space_id TEXT NOT NULL,
+    page_id TEXT NOT NULL,
+    context_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    base_head TEXT NOT NULL,
+    root_hash TEXT NOT NULL,
+    pending TEXT,
+    PRIMARY KEY (commit_space_id, sequence),
+    UNIQUE (space_id, page_id, context_id, actor_id, generation),
+    FOREIGN KEY (commit_space_id, sequence) REFERENCES commits(space_id, sequence),
+    FOREIGN KEY (space_id, page_id, root_hash) REFERENCES roots(space_id, page_id, root_hash),
+    FOREIGN KEY (space_id, page_id, base_head) REFERENCES roots(space_id, page_id, root_hash)
+  );
+  CREATE INDEX protections_by_page ON protections(space_id, page_id);
+`;
+
+export const profileHistoryClockSchema = `
+  CREATE TABLE history_clock (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+    last_sequence INTEGER NOT NULL CHECK(last_sequence>=0)
+  );
+  INSERT INTO history_clock SELECT 1,COALESCE(MAX(sequence),0) FROM commits;
+  CREATE TABLE retired_pages (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    page_id TEXT NOT NULL,
+    PRIMARY KEY(space_id,page_id)
+  );
+  CREATE TABLE retired_page_operations (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    operation_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    PRIMARY KEY(space_id,operation_id)
+  );
+`;
+
 export const profileSchema = `
   CREATE TABLE identity (
     format TEXT NOT NULL,
@@ -220,26 +297,7 @@ export const profileSchema = `
     payload BLOB NOT NULL,
     PRIMARY KEY (space_id, page_id, root_hash)
   );
-  CREATE TABLE commits (
-    space_id TEXT NOT NULL REFERENCES spaces(space_id),
-    sequence INTEGER NOT NULL,
-    operation_id TEXT NOT NULL,
-    fingerprint TEXT NOT NULL,
-    receipt TEXT NOT NULL,
-    actor_id TEXT NOT NULL,
-    PRIMARY KEY (space_id, sequence),
-    UNIQUE (space_id, operation_id)
-  );
-  CREATE TABLE revisions (
-    space_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    page_id TEXT NOT NULL,
-    root_hash TEXT NOT NULL,
-    PRIMARY KEY (space_id, sequence, page_id),
-    FOREIGN KEY (space_id, sequence) REFERENCES commits(space_id, sequence),
-    FOREIGN KEY (space_id, page_id, root_hash) REFERENCES roots(space_id, page_id, root_hash)
-  );
-  CREATE INDEX revisions_by_page ON revisions(space_id, page_id, sequence DESC);
+  ${profileCommitHistorySchema}
   CREATE TABLE asset_objects (
     hash TEXT PRIMARY KEY,
     mime TEXT NOT NULL,
@@ -280,22 +338,8 @@ export const profileSchema = `
     PRIMARY KEY (space_id, page_id),
     FOREIGN KEY (space_id, sequence, page_id) REFERENCES revisions(space_id, sequence, page_id)
   );
-  CREATE TABLE protections (
-    space_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    page_id TEXT NOT NULL,
-    context_id TEXT NOT NULL,
-    actor_id TEXT NOT NULL,
-    generation INTEGER NOT NULL,
-    base_head TEXT NOT NULL,
-    root_hash TEXT NOT NULL,
-    pending TEXT,
-    PRIMARY KEY (space_id, sequence),
-    UNIQUE (space_id, page_id, context_id, actor_id, generation),
-    FOREIGN KEY (space_id, sequence) REFERENCES commits(space_id, sequence),
-    FOREIGN KEY (space_id, page_id, root_hash) REFERENCES roots(space_id, page_id, root_hash),
-    FOREIGN KEY (space_id, page_id, base_head) REFERENCES roots(space_id, page_id, root_hash)
-  );
+  ${profileProtectionSchema}
+  ${profileHistoryClockSchema}
   ${profileResourceSchema}
   ${profilePagePlacementIndex}
 `;

@@ -1,6 +1,7 @@
 import type { OverflowMenuItemConfig } from '../../components/menu/OverflowMenu.tsx';
 
 export interface ResourceMenuState {
+  readonly status?: 'active'|'trashed';
   readonly favorite?: boolean;
   readonly pinned?: boolean;
   readonly dueDateLabel?: string;
@@ -134,6 +135,8 @@ const resourceDefinitions = [
     group: 'location',
     requiresHandler: true,
   },
+  { id:'restore',label:'Restore',icon:'restore',group:'lifecycle' },
+  { id:'delete-permanently',label:'Delete permanently',icon:'delete',group:'destructive',variant:'danger' },
   { id: 'hide-cover-image', label: 'Hide', icon: 'hide', group: 'lifecycle' },
   { id: 'remove-cover-image', label: 'Remove', icon: 'delete', group: 'lifecycle', variant: 'danger' },
   {

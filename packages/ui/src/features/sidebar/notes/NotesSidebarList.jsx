@@ -48,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onOpenNote, selectedPageId, readIcon, readPageIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onNewNote, onOpenNote, selectedPageId, readIcon, readPageIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -153,8 +153,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
       onClick={() => select(row.id)}
       menu={handlers => folderMenu(row, handlers, favoriteRow)}
       count={favoriteRow ? undefined : row.children.length}
-      addLabel={onNewFolder ? 'New folder' : 'New note'}
-      onAddClick={onNewFolder && (event => onNewFolder(row.id, event.currentTarget))}
+      addLabel="New note"
+      onAddClick={onNewNote && (()=>onNewNote(row.id))}
       hasCaret={!favoriteRow}
       isEmpty={row.children.length === 0}
       isExpanded={state.folders[row.id]}
@@ -239,6 +239,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
               <SidebarNoteEntry
                 key={row.id}
                 item={row}
+                navigationId={row.id}
+                readIcon={readPageIcon}
                 menu={noteMenu(row, row.id)}
                 level={row.level}
                 selected={onOpenNote ? selectedPageId === row.id : state.selected === row.id}

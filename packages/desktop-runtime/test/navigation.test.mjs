@@ -612,11 +612,14 @@ test('uncertain creation retries exactly once per operation and accepted late cr
   let creating = model.create();
   await waiting;
   assert.equal(model.creationState, 'pending');
+  assert.equal(await model.prepareResourceMutation('during-create',[commands[0].pageId]),false,'placement waits for the accepted creation identity');
+  assert.equal(model.resourceSettlements.size,0);
   assert.equal(model.canNavigate, true);
   assert.equal(model.create(), creating);
   release();
   await creating;
   assert.equal(model.creationState, 'uncertain');
+  assert.equal(await model.prepareResourceMutation('unknown-create',[commands[0].pageId]),false,'an unknown creation cannot be silently moved or purged');
   unknown = false;
   waiting = new Promise((ok) => (entered = ok));
   creating = model.create();

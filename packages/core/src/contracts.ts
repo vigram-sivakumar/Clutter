@@ -436,11 +436,14 @@ const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
 const pageMetadataFields = {
   spaceId: id, pageId: id, revision: sequence,
   parentFolderId: union(id, literalNull()),
+  status: optional(folderStatus), trashedAt: optional(utcTimestamp), restoreFolderId: optional(id),
   description: union(text(4096), literalNull()), icon: union(avatar, literalNull()), favorite: boolean,
 };
 export const parsePageMetadata = object(pageMetadataFields).parse;
 export const parsePageMetadataList = object({ metadata: arrayOf(object(pageMetadataFields)) }).parse;
 export const parsePageMetadataUpdate = object({ ...pageMetadataFields, operationId: id }).parse;
+export const parsePageDeletion = object({spaceId:id,pageId:id,operationId:id,deleted:literal(true),pageIds:arrayOf(id)}).parse;
+export type PageDeletion = ReturnType<typeof parsePageDeletion>;
 export type PageMetadata = ReturnType<typeof parsePageMetadata>;
 export type PageMetadataList = ReturnType<typeof parsePageMetadataList>;
 export type PageMetadataUpdate = ReturnType<typeof parsePageMetadataUpdate>;
@@ -462,6 +465,10 @@ export const parseFolderPosition = folderPosition.parse;
 export type FolderPosition = ReturnType<typeof parseFolderPosition>;
 
 export const catalogue = {
+  'page.trash': object({...base,method:literal('page.trash'),operationId:id,pageId:id,expectedRevision:sequence}),
+  'page.restore': object({...base,method:literal('page.restore'),operationId:id,pageId:id,expectedRevision:sequence}),
+  'page.move': object({...base,method:literal('page.move'),operationId:id,pageId:id,expectedRevision:sequence,expectedHead:head,destinationSpaceId:id,parentFolderId:union(id,literalNull())}),
+  'page.delete': object({...base,method:literal('page.delete'),operationId:id,pageId:id,expectedRevision:sequence,expectedHead:head,confirm:literal(true)}),
   'page.metadata.list': object({ ...base, method: literal('page.metadata.list') }),
   'page.metadata.update': object({ ...base, method: literal('page.metadata.update'), operationId: id,
     pageId: id, expectedRevision: sequence, patch: pageMetadataPatch }),
@@ -598,6 +605,7 @@ export const catalogue = {
     operationId: id,
     pageId: id,
     kind: union(literal('note'), literal('task')),
+    parentFolderId: optional(union(id,literalNull())),
     content,
     properties,
   }),
@@ -618,10 +626,10 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' }>;
+export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' | 'page.trash' | 'page.restore' | 'page.move' | 'page.delete' }>;
 export type SpaceCommand = Extract<Exclude<Command, ProfileCommand>, { spaceId: string }>;
 export function isProfileCommand(command: Command): command is ProfileCommand {
-  return /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
+  return ['page.trash','page.restore','page.move','page.delete'].includes(command.method) || /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
 }
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
@@ -713,7 +721,8 @@ export type MediaFile = AssetDescriptor & {
   payload: string;
 };
 export type ResultFor<C extends Command> = C extends { method: 'page.metadata.list' } ? PageMetadataList
-  : C extends { method: 'page.metadata.update' } ? PageMetadataUpdate
+  : C extends { method: 'page.metadata.update' | 'page.trash' | 'page.restore' | 'page.move' } ? PageMetadataUpdate
+  : C extends { method: 'page.delete' } ? PageDeletion
   : C extends { method: 'page.icon.read' } ? PageIconFile
   : C extends { method: 'resource.metadata.list' } ? ResourceMetadataList
   : C extends { method: 'resource.opened' } ? ResourceOpened

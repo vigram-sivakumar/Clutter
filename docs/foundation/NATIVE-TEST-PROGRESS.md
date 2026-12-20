@@ -6,6 +6,25 @@ tested at that time. The branch ledger records later worktree checks.
 
 ## Automated checks
 
+The 2026-12-20 Note placement/lifecycle candidate, based on Structured a25b01cc9,
+passed 271 affected tests and six emitted-product tests on Linux/Node24.24.0.
+Typecheck, package boundaries (396 sources), whitespace and entry syntax checks
+passed. The affected runtime/page-list/editor/editor-boundaries/surfaces/
+navigation/resource-menu/ui-components/window-host suite exercises Core/SQLite,
+real CLI/MCP adapters, schema20 history migration, current ownership and original
+history, tasks/media/protection, ordering, purge and window-settlement mechanisms.
+The emitted selection covers startup/CSS/Favorites/empty-pane/page-layout plus
+actual folder-row Note creation, dirty two-window save refusal and retention,
+Trash read mode/banner/Restore, inherited Restore folder, confirmation Cancel/
+purge, same/cross-Space Move, navigation fallback and exact lost-reply retries.
+Only transport is injected in these emitted tests; the installed owner and
+native UI are not qualified by that fixture. `npm test` refuses setup because
+this environment lacks the pinned Node24.22.1. Its pin was preserved. Native
+focus/paint/IME/gestures and installed UI/CLI/MCP coordination remain pending.
+Inbox/Trash collections, Daily Notes fallback and retained-version UI remain
+deferred; these passes do not imply their implementation or a main merge.
+
+
 The resource-menu profile work passed 274 tests, including the packaged
 React app, shared Core/SQLite persistence, and actual CLI/MCP clients. The
 dependency check covered 294 source files. Native layout, gestures, caret

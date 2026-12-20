@@ -6,6 +6,137 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Recovered original Linux work and active Note completion — 20 December 2026
+
+Linux environment returned with the exact original uncommitted history
+transfer work, previously reported unavailable. Current source is now
+recoverable; Mac-only later lifecycle/menu/banner changes remain inaccessible.
+Their individual passing checks are conversation evidence, not current-tree
+qualification. Do not redo the recovered history implementation blindly.
+
+Saved original Linux diff/ledger as a source-only durable Library checkpoint
+libfile_32fc434363cc81919643ba91d5729422, backing file_000000000e4c8211b28b2f22ca169df3,
+122607 bytes, SHA-256 df3cbdd7028c5c98ce8314afd9a242af26f1a35f9817d0915ec586e8a25c1062.
+Source base b856b0e7. Git stash retains the original changes too. Archive is
+an unfinished recovery checkpoint, not an enabled placement capability.
+
+Verified GitHub remote at a25b01cc92668f1f7c1ef9d4da4284d34d98469d.
+Normal fetch succeeded using the environment-provided CA bundle, retaining
+TLS certificate/hostname validation. No TLS guard disabled. Preserved original
+Linux changes in Git stash before fast-forwarding to the remote checkpoint.
+Reconciled overlaps explicitly: remote page/banner layout and its emitted
+checks retained; original Linux schema21/history/transfer/runtime regressions
+retained. Current branch work/structured-ui-shell, HEAD a25b01cc9.
+
+Current instruction: finish remaining Note work and push once complete.
+Copy link is excluded from implementation; its existing label/handler stay
+unchanged. Trashed notes/folders use Restore then Delete permanently, with
+no Copy link/edit/create/favorite/move actions in their trashed profile.
+PageBanner now exists on the branch; complete the Note Trash banner/read-mode
+using this shared component. Inbox and Trash collection views remain deferred.
+Maintain note identity/history/tasks/media across Space moves, save/refuse
+unsafe moves in retained windows, preserve cross-Space navigation fallback
+and keep reversible Trash views open/read-only. No new approval question.
+
+Recovered schema21 implements original commit provenance versus current
+revision/protection ownership, a profile-wide monotonic future sequence,
+prepared-media ownership, shared-commit retirement references and retry/page
+tombstones. Core projects complete note/owned-task groups; folder transfer
+and purge use the current single SQLite profile transaction. Original
+history, prepared/protected media, dates, tasks, source/destination deletion
+and collisions are covered by original regressions. Original final Linux
+suite PASS266/266 plus emitted3/3; that result is historical until rerun on
+the reconciled tree. Installed owner needs Node24.22.1; current Node24.24.0.
+No native claims implied.
+
+Current implementation (uncommitted, based on a25b01cc9):
+- Shared Core page.create accepts a captured Notes folder atomically; invalid
+  destinations refuse without fallback. Direct page.move/trash/restore/delete
+  join the existing catalogue, CoreClient, SQLite transaction, human CLI and
+  named MCP. Metadata revision and content head guard movement/purge; Trash
+  changes metadata only. Folder operations include actual notes/owned tasks.
+- Folders now project placed active notes with shared date/manual sorting.
+  Folder-row + creates a note; heading + still creates a root folder. Global
+  Create remains conceptual Inbox. Empty title stays the New note placeholder.
+  Existing folder positional ordering retains mixed note siblings; movement
+  removes old sibling-order references. Note pointer dragging is not introduced
+  by this increment; explicit Move uses the existing shared picker.
+- Global catalogue selects Restore then Delete permanently for trashed notes
+  and folders. The active note menu and sidebar use captured note identity.
+  Trash retains view/tab/pane and shows shared PageBanner with Restore in read
+  mode; inherited Trash explicitly offers Restore folder for the actual ancestor.
+  Shared permanent-note confirmation defaults to Cancel and discloses owned
+  tasks/media/history removal. Confirmed purge uses existing navigation fallback.
+  These are routine composition choices under the current finish-Notes directive;
+  they are implemented, not a separate claim of explicit UX/native acceptance.
+- Installed owner reserves both Spaces and settles every live source window
+  before transfer/Trash/purge, including CLI/MCP requests. Core projects affected
+  IDs. Existing sessions save dirty retained content, descriptions, icons, cover
+  and task operations; unsafe/disconnected/timed-out views refuse. Saving can
+  materialise a task, so expanded groups settle before mutation. UI keeps
+  overlapping freeze holds and serialises their completion. Reconnect reconciles
+  confirmed Core reads; permanent/cross-Space removal retires saved contexts via
+  existing navigation/surfaces. Trash keeps contexts and effective read mode.
+- Core and commit-time inherited lifecycle guards reject edits via any peer.
+  Current metadata owns status, folder ancestry derives inheritance; no extra
+  UI database, editor history, native semantics or legacy controller is added.
+
+Final verification on Node24.24.0/Linux, reviewed uncommitted source candidate
+based on a25b01cc92668f1f7c1ef9d4da4284d34d98469d:
+- PASS npm run typecheck; npm run check:boundaries (396 shared source files);
+  git diff --check and host/web entry syntax checks. Final diff/source review
+  retains one Core catalogue, one profile transaction/storage writer and existing
+  PM/Yjs/session/surface/navigation owners. No new dependency or legacy import.
+- PASS271/271, zero failures/skips:
+  node --test packages/desktop-runtime/test/{runtime,page-list,editor,editor-boundaries,surfaces,navigation,resource-menu,ui-components,window-host}.test.mjs
+  Exact Core/SQLite scope includes real schema20 upgrade with colliding legacy
+  sequences, old receipts, source/destination deletion, historical/protected/
+  prepared media, complete note/task transfer/purge, atomic folder creation
+  placement, direct lifecycle, read-only access, typed mixed sibling ordering,
+  reopen and stale retries. Host tests cover all-window ACK, refusal/disconnect/
+  timeout, admission/drain, expanded groups created while saving and release.
+  Unknown/pending creation now refuses resource settlement until confirmed.
+  MCP count assertions changed intentionally from27 to31 for four added tools.
+- PASS6/6, zero failures/skips, actual emitted product + real SQLite/Core,
+  with host transport injected:
+  node --test --test-name-pattern='bundled folder \+|bundled startup reveals|bundled saved-note Favorites|bundled Space restores an empty pane|bundled saved page shares|served editor CSS' packages/desktop-runtime/test/foundation-desktop.test.mjs
+  Verifies folder-row + vs heading +, blank title/place, dirty peer save refusal
+  retaining work, save before Trash, same surfaces/panes, read mode/banner and
+  Restore, inherited Restore folder, confirmation Cancel/purge, same/cross-Space
+  Move, prior-note fallback and unrelated pane retention. Lost accepted Trash
+  replies retry exact commands; a different action's replacement toast exposes
+  the original retained command's Retry rather than trapping the pending hold.
+  Notes/folders share Restore then Delete permanently; Copy link is unchanged.
+- Logs outside Git: ../notes-affected-final.log and ../note-emitted-final.log.
+  These are current checks, separate from historical Mac/Linux evidence below.
+- npm test is BLOCKED at setup: requires Node24.22.1, available24.24.0. Pin
+  remains enforced. Installed-owner/native macOS checks unrun here. Emitted DOM
+  integration does not establish native paint, IME, keyboard focus or gestures.
+
+Deferred: Copy link semantics/wiring, Inbox/Trash collection views, Daily Notes
+fallback, retained-version browsing/compare/restore UI and separate note pointer
+placement interaction. Existing folder dragging preserves real note siblings;
+explicit Note Move uses the shared picker. No main merge or release qualification.
+Native next checks: folder-row/heading + focus, active and split Trash banners
+with covers and read mode, Restore, Move/purge fallback, keyboard/focus and actual
+installed UI/CLI/MCP window coordination on pinned Node24.22.1/macOS.
+
+Publication: implementation committed locally as
+701f61fead410bcff5453bd7aae7a47731eee2f8 on parent a25b01cc9. The reviewed
+source tree and all named checks above match that implementation commit.
+Normal shell push failed because no GitHub credential/helper is installed;
+fetch is public, so its success did not establish push authentication. No
+credential was requested, exposed or bypassed. The connected GitHub API can
+publish the exact reviewed blobs/tree on the verified remote parent, with a
+normal fast-forward update and expected-head lease. API commit metadata can
+produce a different commit SHA for the identical tree. Preserve this local
+history under a recovery branch before selecting the published task branch;
+verify exact tree equality first. Preserve the original recovery stash too.
+Next action: publish the identical candidate through the existing GitHub
+connection, verify the remote ref and tree, synchronise the same checkout to
+the published task branch with original local commits preserved, and update
+this publication record. No main merge, force push or destructive reset.
+
 ### Page layout parity and reusable banner — 20 December 2026
 
 User approves matching Markdown main's Page, TopBar, TitleSection, Banner,

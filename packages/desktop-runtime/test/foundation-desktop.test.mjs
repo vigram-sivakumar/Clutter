@@ -558,7 +558,7 @@ test('bundled Notes sidebar creates and edits folders atomically and refreshes o
   await submit('Projects');
   assert.equal(row('Projects').querySelector('button[aria-label="Expand folder"]').disabled, true);
   await other.wait(() => other.doc.querySelector('.folder__title')?.textContent === 'Projects');
-  assert.equal(row('Projects').querySelector('button[aria-label="New folder"]').disabled, false);
+  assert.equal(row('Projects').querySelector('button[aria-label="New note"]').disabled, false);
   await chooseFolderAction('Projects', 'New subfolder');
   await submit('Research');
   const list = await run(dir, [], JSON.stringify({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' }));
@@ -5199,7 +5199,7 @@ test('bundled folder Favorites share actions, durable data, peer refresh and ret
   assert.equal(Boolean(tree(ui, parent.folderId)), true, 'favorite remains in original tree');
   assert.equal(Boolean(favorite(ui, 'Z Parent').querySelector('[aria-label="Expand folder"]')), false, 'shortcut is flat');
   assert.equal(favorite(ui, 'Z Parent').querySelector('.emoji-icon').textContent, '🍊');
-  assert.equal(favorite(ui, 'Z Parent').querySelector('button[aria-label="New folder"]').disabled, false);
+  assert.equal(favorite(ui, 'Z Parent').querySelector('button[aria-label="New note"]').disabled, false);
   await choose(ui, favorite(ui, 'Z Parent'), 'Remove from favorites');
   await ui.wait(() => !section(ui, 'Favorites'));
   await peer.wait(() => !section(peer, 'Favorites'));
@@ -5766,4 +5766,192 @@ test('bundled saved page shares the title section and centered column without re
   assert.deepEqual(await command({ method: 'page.read', pageId }), before);
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   assert.deepEqual(ui.errors, []);
+});
+
+test('bundled folder + creates a placed note and shared lifecycle keeps peer views safely read-only until Restore or purge', async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const { WindowLifecycle } = await import('../src/host/window-lifecycle.mjs');
+  const { SpaceAdmission } = await import('../src/host/space-admission.mjs');
+  const profile = SqliteProfile.create(join(realpathSync(base), 'complete-note-profile'));
+  const space = profile.createSpace('Note lifecycle'), { spaceId } = space;
+  const destination = profile.createSpace('Destination');
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const services = new Map([space, destination].map(item => [item.spaceId, new SpaceService(profile.space(item.spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() })]));
+  const principal = { peerId: 'ui', scopes: ['read', 'write'] };
+  const raw = input => isProfileCommand(input) ? core.execute(input, principal) : services.get(input.spaceId).execute(input, { ...principal, spaceId: input.spaceId });
+  const accepted = async input => {
+    const reply = await raw({ apiVersion: 1, spaceId, ...input });
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const folder = await accepted({ method: 'folder.create', name: 'Fruit', area: 'notes', parentFolderId: null, operationId: 'folder' });
+  await accepted({ method: 'page.create', pageId: 'keep', kind: 'note', content: pageContent('Keep', 'Previous note'), properties: {}, operationId: 'keep' });
+  const layout = new WindowStateStore(profile.directory ?? join(realpathSync(base), 'complete-note-profile'));
+  const lifecycle = new WindowLifecycle({ exists: () => true, fallback: () => null });
+  const admission = new SpaceAdmission(), requests = [];
+  let refuseSaves = false, loseTrashReply = false;
+  const execute = input => {
+    requests.push(input);
+    if (refuseSaves && input.method === 'editor.apply') return { ok: false, error: { code: 'INJECTED_SAVE_FAILURE' } };
+    if (['page.trash', 'page.move', 'page.delete', 'folder.trash'].includes(input.method)) {
+      return admission.mutate([input.spaceId, ...('destinationSpaceId' in input ? [input.destinationSpaceId] : [])], async () => {
+        const group = await lifecycle.prepareResourceGroup(input.spaceId, () => core.affectedPageIds(input, principal), () => crypto.randomUUID(), 5000);
+        const reply = await raw(input);
+        group.finish(reply.ok && (input.method === 'page.delete' || input.destinationSpaceId && input.destinationSpaceId !== input.spaceId) ? group.pageIds : [], reply.ok);
+        return reply;
+      });
+    }
+    return admission.run([input.spaceId], () => raw(input), input.method === 'page.create' || isProfileCommand(input) && input.method !== 'page.metadata.update' && !input.method.endsWith('.list') && !input.method.endsWith('.read') && input.method !== 'resource.opened');
+  };
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') {
+      return new Response(new ReadableStream({ start(controller) {
+        const disconnect = lifecycle.connect(input.windowId, input.spaceId, event => controller.enqueue(new TextEncoder().encode(JSON.stringify(event) + '\n')), () => controller.close());
+        options.signal?.addEventListener('abort', () => { disconnect(); try { controller.close(); } catch {} }, { once: true });
+      } }));
+    }
+    if (path === '/window-lifecycle') { lifecycle.acknowledgeResources(input.windowId, input.token, input.safe); return Response.json({ ok: true }); }
+    if (path === '/workspace') { lifecycle.select(input.windowId, spaceId); return Response.json({ ok: true, value: space }); }
+    if (path === '/view-state') {
+      const { spaceId: target, ...record } = input;
+      return Response.json({ ok: true, value: layout.execute(record, target) });
+    }
+    assert.equal(path, '/api');
+    const reply = await execute(input);
+    if (input.method === 'page.trash' && loseTrashReply) { loseTrashReply = false; throw Error('Lost accepted Trash reply'); }
+    return Response.json(reply);
+  };
+  // Keep the peer's second pane and history intact through reversible Trash.
+  for (const [windowId, split] of [['notes-ui', false], ['notes-peer', true]])
+    layout.execute({ action: 'write', windowId, revision: 1, value: JSON.stringify({ version: 1,
+      tabs: [{ id: 'original-tab', panes: [{ id: 'main-pane', history: ['keep'], visited: ['keep'], index: 0 },
+        ...(split ? [{ id: 'other-pane', history: ['keep'], visited: ['keep'], index: 0 }] : [])], activePaneId: 'main-pane' }], activeTabId: 'original-tab' }) }, spaceId);
+  const config = { url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui', bootNonce: 'note-lifecycle' };
+  const ui = renderBundledBrowser({ ...config, windowId: 'notes-ui' }, { request });
+  const peer = renderBundledBrowser({ ...config, windowId: 'notes-peer' }, { request });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); lifecycle.stop(); profile.close(); });
+  const folderRow = browser => browser.doc.querySelector('[data-drag-id="' + folder.folderId + '"]');
+  const title = browser => browser.active()?.querySelector('h1')?.textContent;
+  const menuItem = (browser, label) => [...browser.doc.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim() === label);
+  const topMenu = async browser => {
+    browser.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+    await browser.wait(() => browser.doc.querySelector('[role="menuitem"]'));
+  };
+  await ui.wait(() => title(ui) === 'Keep' && folderRow(ui));
+  await peer.wait(() => title(peer) === 'Keep' && folderRow(peer));
+  folderRow(ui).querySelector('button[aria-label="New note"]').click();
+  await ui.wait(() => title(ui) === '');
+  const create = requests.find(input => input.method === 'page.create');
+  assert.equal(create.parentFolderId, folder.folderId);
+  const pageId = create.pageId;
+  assert.equal((await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === pageId).parentFolderId, folder.folderId);
+  assert.equal((await accepted({ method: 'folder.list', area: 'notes' })).folders.length, 1, 'row + creates no folder');
+  const expand = browser => folderRow(browser).querySelector('button[aria-expanded]')?.click();
+  await peer.wait(() => folderRow(peer).querySelector('button[aria-expanded]')?.disabled === false);
+  expand(ui); expand(peer);
+  const newRow = browser => [...browser.doc.querySelectorAll('.sidebar__note-title')].find(node => node.textContent === 'New note')?.closest('.entry');
+  await peer.wait(() => newRow(peer)); newRow(peer).click();
+  await peer.wait(() => title(peer) === '');
+  const uiView = ui.active(), peerView = peer.active();
+  const otherView = peer.doc.querySelector('[data-pane="other-pane"] .ProseMirror');
+  await peer.type('Retained pending draft', peerView);
+  refuseSaves = true;
+  const metadata = (await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === pageId);
+  await assert.rejects(execute({ apiVersion: 1, method: 'page.trash', spaceId, pageId, expectedRevision: metadata.revision, operationId: 'refused-trash' }), /SAVE_REQUIRED/);
+  await peer.wait(() => peerView.getAttribute('contenteditable') === 'true');
+  assert.equal(peerView.querySelector('p').textContent, 'Retained pending draft');
+  assert.equal((await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === pageId).status, undefined);
+  refuseSaves = false;
+  await topMenu(ui); menuItem(ui, 'Move to Trash').click();
+  const banner = browser => browser.doc.querySelector('.page-banner');
+  await ui.wait(() => banner(ui)?.textContent.includes('This note is in Trash.'));
+  await peer.wait(() => banner(peer)?.textContent.includes('This note is in Trash.'));
+  assert.equal(ui.active(), uiView); assert.equal(peer.active(), peerView);
+  assert.equal(peer.doc.querySelector('[data-pane="other-pane"] .ProseMirror'), otherView);
+  assert.equal(uiView.getAttribute('contenteditable'), 'false');
+  assert.equal(peerView.getAttribute('contenteditable'), 'false');
+  const original = await accepted({ method: 'page.read', pageId });
+  assert.equal(original.content.value.content[1].content[0].text, 'Retained pending draft', 'the peer draft was saved before Trash');
+  const trashTimeHead = original.head;
+  await topMenu(ui);
+  assert.deepEqual([...ui.doc.querySelectorAll('[role="menuitem"]')].map(item => item.textContent.trim()), ['Restore', 'Delete permanently']);
+  menuItem(ui, 'Restore').click();
+  await ui.wait(() => !banner(ui) && uiView.getAttribute('contenteditable') === 'true');
+  await peer.wait(() => !banner(peer) && peerView.getAttribute('contenteditable') === 'true');
+  loseTrashReply = true;
+  await topMenu(ui); menuItem(ui, 'Move to Trash').click();
+  await peer.wait(() => banner(peer));
+  const uncertainToast = () => [...ui.doc.querySelectorAll('.toast')].find(node => node.textContent.includes('Could not confirm the change. Retry with the same details.'));
+  await ui.wait(uncertainToast);
+  await topMenu(ui); menuItem(ui, 'Restore').click();
+  await ui.wait(() => ui.doc.body.textContent.includes('Retry the previous note change before starting another.'));
+  const previousChangeToast = [...ui.doc.querySelectorAll('.toast')].find(node => node.textContent.includes('Retry the previous note change before starting another.'));
+  [...previousChangeToast.querySelectorAll('button')].find(button => button.textContent === 'Retry').click();
+  await ui.wait(() => requests.filter(input => input.method === 'page.trash' && input.operationId !== 'refused-trash').length === 3 && folderRow(ui).querySelector('button[aria-label="New note"]')?.disabled === false);
+  const trashRequests = requests.filter(input => input.method === 'page.trash' && input.operationId !== 'refused-trash');
+  assert.deepEqual(trashRequests.at(-1), trashRequests.at(-2), 'unknown Trash retries keep the exact command');
+  [...banner(peer).querySelectorAll('button')].find(button => button.textContent === 'Restore').click();
+  await ui.wait(() => !banner(ui) && uiView.getAttribute('contenteditable') === 'true');
+  assert.equal((await accepted({ method: 'page.read', pageId })).head, trashTimeHead, 'Trash and Restore leave the saved document head unchanged');
+  // The heading + retains root folder creation, independently of the row +.
+  const section = [...ui.doc.querySelectorAll('.section-header__title')].find(node => node.textContent === 'Folders').closest('.section');
+  section.querySelector('.section-header button[aria-label="New folder"]').click();
+  const folderDialog = () => ui.doc.querySelector('[role="dialog"][aria-label="New folder"]');
+  await ui.wait(folderDialog);
+  const input = folderDialog().querySelector('input[aria-label="Folder name"]');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, 'Vegetables');
+  input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  folderDialog().querySelector('button[type="submit"]').click(); await ui.wait(() => !folderDialog());
+  const folders = (await accepted({ method: 'folder.list', area: 'notes' })).folders;
+  assert.equal(folders.find(item => item.name === 'Vegetables').parentFolderId, null);
+  await topMenu(ui); menuItem(ui, 'Move to Trash').click(); await ui.wait(() => banner(ui));
+  await topMenu(ui); menuItem(ui, 'Delete permanently').click();
+  const deletion = () => ui.doc.querySelector('[role="dialog"][aria-label="Delete note permanently"]');
+  await ui.wait(deletion);
+  [...deletion().querySelectorAll('button')].find(button => button.textContent === 'Cancel').click();
+  await ui.wait(() => !deletion());
+  assert.equal((await accepted({ method: 'page.read', pageId })).head, original.head);
+  await topMenu(ui); menuItem(ui, 'Delete permanently').click(); await ui.wait(deletion);
+  [...deletion().querySelectorAll('button')].find(button => button.textContent === 'Delete permanently').click();
+  await ui.wait(() => !deletion() && title(ui) === 'Keep');
+  await peer.wait(() => title(peer) === 'Keep');
+  assert.equal(peer.doc.querySelector('[data-pane="other-pane"] .ProseMirror'), otherView);
+  assert.equal((await raw({ apiVersion: 1, method: 'page.read', spaceId, pageId })).error.code, 'NOT_FOUND');
+  await ui.wait(() => folderRow(ui).querySelector('button[aria-label="New note"]')?.disabled === false);
+  // A new note shares the existing destination picker and retains its surface
+  // within a Space. Cross-Space movement reconciles each original view locally.
+  folderRow(ui).querySelector('button[aria-label="New note"]').click();
+  await ui.wait(() => title(ui) === '');
+  const movedId = requests.filter(input => input.method === 'page.create').at(-1).pageId;
+  const placedView = ui.active();
+  const picker = () => ui.doc.querySelector('[role="dialog"][aria-label="Move to"]');
+  await topMenu(ui); menuItem(ui, 'Move to…').click(); await ui.wait(picker);
+  const vegetables = folders.find(item => item.name === 'Vegetables');
+  await ui.wait(() => ui.doc.getElementById(vegetables.folderId));
+  ui.doc.getElementById(vegetables.folderId).click(); await ui.wait(() => !picker());
+  assert.equal((await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === movedId).parentFolderId, vegetables.folderId);
+  assert.equal(ui.active(), placedView);
+  const movedBefore = await accepted({ method: 'page.read', pageId: movedId });
+  // Effective parent Trash shows an explicit ancestor Restore action.
+  const trashFolder = await execute({ apiVersion: 1, method: 'folder.trash', spaceId, folderId: vegetables.folderId, expectedRevision: 1, operationId: 'inherited-trash' });
+  assert.equal(trashFolder.ok, true, JSON.stringify(trashFolder));
+  await ui.wait(() => banner(ui)?.textContent.includes('Restore folder'));
+  assert.equal(placedView.getAttribute('contenteditable'), 'false');
+  [...banner(ui).querySelectorAll('button')].find(button => button.textContent === 'Restore folder').click();
+  await ui.wait(() => !banner(ui) && placedView.getAttribute('contenteditable') === 'true');
+  const vegetableRow = () => peer.doc.querySelector('[data-drag-id="' + vegetables.folderId + '"]');
+  await peer.wait(() => vegetableRow()?.querySelector('button[aria-expanded]')?.disabled === false);
+  vegetableRow().querySelector('button[aria-expanded]').click();
+  await peer.wait(() => newRow(peer)); newRow(peer).click(); await peer.wait(() => title(peer) === '');
+  await topMenu(ui); menuItem(ui, 'Move to…').click(); await ui.wait(picker);
+  picker().querySelector('[aria-label="Destination Space"]').click();
+  await ui.wait(() => ui.doc.querySelector('[role="menuitem"][id="'+destination.spaceId+'"]'));
+  ui.doc.querySelector('[role="menuitem"][id="'+destination.spaceId+'"]').click();
+  await ui.wait(() => picker()?.querySelector('.move-space-selector__title')?.textContent === 'Destination' && !picker()?.textContent.includes('Loading folders') && ui.doc.getElementById('__space-root__')?.textContent.includes('Move to Inbox'));
+  ui.doc.getElementById('__space-root__').click();
+  await ui.wait(() => !picker() && title(ui) === 'Keep'); await peer.wait(() => title(peer) === 'Keep');
+  assert.equal(peer.doc.querySelector('[data-pane="other-pane"] .ProseMirror'), otherView);
+  assert.deepEqual(await accepted({ method: 'page.read', spaceId: destination.spaceId, pageId: movedId }), movedBefore);
+  assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []);
 });

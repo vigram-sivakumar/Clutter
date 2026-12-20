@@ -190,7 +190,21 @@ async function connectWindowEvents() {
           while ((newline = buffer.indexOf('\n')) !== -1) {
             const event = JSON.parse(buffer.slice(0, newline));
             buffer = buffer.slice(newline + 1);
-            if (event.type === 'connected') connected();
+            if (event.type === 'connected') {
+              connected();
+              void model?.recoverResourceMutations().catch(()=>model?.notify('Could not reconcile the pending note change. Reconnect to retry.'));
+            }
+            if(event.type==='resources-prepare'){
+              void (async()=>{
+                const current=model,safe=current?.spaceId===event.spaceId ? await current.prepareResourceMutation(event.token,event.pageIds) : false;
+                const ack=await fetch(config.url+'/window-lifecycle',{method:'POST',headers:{authorization:'Bearer '+config.token,'content-type':'application/json'},body:JSON.stringify({windowId:config.windowId,token:event.token,safe})});
+                if(!ack.ok)throw Error('SETTLEMENT_ACK_FAILED');
+              })().catch(()=>eventsController?.abort());
+            }
+            if(event.type==='resources-finished'){
+              deletionActions=deletionActions.then(()=>model?.spaceId===event.spaceId ? model.finishResourceMutation(event.token,event.unavailablePageIds):undefined)
+                .catch(()=>eventsController?.abort());
+            }
             if (event.type === 'space-deleted' && ['close', 'switch'].includes(event.action)) {
               deletionActions = deletionActions.then(() => applyDeletionAction(event)).catch(() => {
                 model?.notify('Could not finish the window change. Reconnecting…');

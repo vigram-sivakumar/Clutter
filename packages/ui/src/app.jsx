@@ -18,6 +18,10 @@ import { useResourceIconSource } from './components/icon/useResourceIconSource';
 import { Page } from './components/page/Page.jsx';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
+import { PageBanner } from './components/page/PageBanner.jsx';
+import { noteTrashBanner, NoteDeleteDialog } from './features/page/NoteLifecycle.jsx';
+import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
+import { showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
 import { PageMoreActions } from './features/page/PageMoreActions.jsx';
 import { samplePage, samplePageAncestors } from './features/page/samples/pageSamples.mjs';
@@ -85,6 +89,8 @@ const NoteView = memo(function NoteView({
   useModel(model, descriptionState);
   const description = model.descriptionFor(pageId);
   const showDescription = visible && description.available && description.visible;
+  const noteToast=useToast(),metadata=model.metadataFor(pageId);
+  const ownTrashBanner=noteTrashBanner(metadata,()=>runResourceMenuChange(noteToast,()=>model.restoreNote(pageId,metadata.revision),'restore'),model.frozen);
   usePageScrollClearance(viewport, visible);
   useModel(model, lifecycle);
   useModel(model, focusState);
@@ -144,9 +150,9 @@ const NoteView = memo(function NoteView({
       onPointerDown={() => model.selectPane(tabId, paneId, false, true)}
     >
       <div ref={viewport} className="note-scroll" data-scroll-viewport="">
-        {heading?.banner}
+        {heading?.banner??(ownTrashBanner&&<PageBanner {...ownTrashBanner} />)}
         {heading?.cover}
-        <PageTitleSection controls={heading?.controls} bannerWithoutTopCover={heading?.bannerWithoutTopCover}>
+        <PageTitleSection controls={heading?.controls} bannerWithoutTopCover={heading?.bannerWithoutTopCover||Boolean(ownTrashBanner&&!heading?.cover)}>
           {heading?.recovery}
           <div className="editor-content" ref={target} data-block-selection-canvas="" />
         </PageTitleSection>
@@ -154,8 +160,8 @@ const NoteView = memo(function NoteView({
           <>
           <PageDescription
             ref={descriptionRef}
-            editable
-            isDisabled={model.frozen}
+            editable={!model.isPageReadOnly(pageId)}
+            isDisabled={model.frozen||model.isPageReadOnly(pageId)}
             onFocus={() => model.beginDescription(pageId, key, description)}
             onEdit={value => model.editDescription(pageId, key, value)}
             onCommit={value => model.editDescription(pageId, key, value)}
@@ -239,6 +245,33 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const savedIcon = savedMetadata?.icon;
   const toast = useToast();
   const favoriteNote = (id, revision, favorite) => runResourceMenuChange(toast, () => model.setPageFavorite(id, revision, favorite), 'favouriteOutline');
+  const [noteMove,setNoteMove]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
+  const [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(null);
+  const noteAction=(action,id)=>{
+    const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
+    if(!metadata)return;
+    if(action==='move-to'){
+      setNoteMove({kind:'note',spaceId:model.spaceId,trigger:ownerDocument.activeElement,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return;
+    }
+    if(action==='delete-permanently'){
+      runResourceMenuChange(toast,async()=>{
+        const snapshot=await model.noteSnapshot(id);
+        setDeleteError(null);setDeleteTarget({id,title:summary?.title||'New note',revision:metadata.revision,head:snapshot.head});
+      },'delete');return;
+    }
+    if(action==='trash')runResourceMenuChange(toast,async()=>{
+      const result=await model.trashNote(id,metadata.revision);
+      showFolderTrashToast(toast,{...result,name:summary?.title||'New note'},saved=>model.prepareNoteTrashUndo(saved));
+    },'trash');
+    if(action==='restore')runResourceMenuChange(toast,()=>model.restoreNote(id,metadata.revision),'restore');
+  };
+  const confirmDelete=async()=>{
+    if(deleteBusy||!deleteTarget)return;
+    setDeleteBusy(true);setDeleteError(null);
+    try{await model.deleteNote(deleteTarget.id,deleteTarget.revision,deleteTarget.head);setDeleteTarget(null);}
+    catch(error){setDeleteError(error.message);}
+    finally{setDeleteBusy(false);}
+  };
   const iconSrc = useResourceIconSource(pageId, savedIcon, model.readPageIcon);
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
@@ -324,8 +357,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       titlebarOverlay={titlebarOverlay}
       leading={<PageBreadcrumb items={breadcrumb} />}
       trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
-        <PageMoreActions key={pageId} resource={{ kind: 'note', id: pageId, favorite: savedMetadata.favorite }}
-          handlers={model.frozen ? {} : { 'toggle-favorite': id => favoriteNote(id, savedMetadata.revision, !savedMetadata.favorite) }} /> : undefined)
+        <PageMoreActions key={pageId} resource={{ kind:'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status }}
+          handlers={model.frozen ? {} : { 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
+            ...Object.fromEntries(['trash','restore','delete-permanently','move-to'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
         : <PageMoreActions resource={samplePage} />}
     />
   );
@@ -357,6 +391,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 {spaceName && sidebar.type === WorkspaceSidebar
                   ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
                       spaces={spaces} folders={folders} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId}
+                      onNoteAction={model.frozen?undefined:noteAction}
+                      onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote} readPageIcon={model.readPageIcon}
                       canCreateFolder={(...input) => model.canCreateFolder(...input)}
                       onCreateFolder={(...input) => model.createFolder(...input)}
@@ -393,13 +429,14 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               page={editorOpen ? {
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
-                cover,
+                cover,status:savedMetadata?.status,
                 icon: 'note', emoji: savedIcon?.emoji, image: iconSrc ? { src: iconSrc } : undefined,
                 configuredIcon: Boolean(savedIcon), metadataRevision: model.metadataFor(pageId)?.revision,
                 hasDescription: description.visible,
-                descriptionAvailable: description.available && !model.frozen,
+                descriptionAvailable: description.available && !model.frozen && !model.isPageReadOnly(pageId),
               } : previewPage}
               topBar={topBar}
+              banner={noteTrashBanner(savedMetadata,()=>noteAction('restore',pageId),model.frozen)}
               onIconChange={setSampleIdentity}
               model={model}
               coverSuppressed={coverSuppressed}
@@ -410,6 +447,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           </main>
         </div>
       )}
+      {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders} readFolderIcon={model.readFolderIcon} readAvatar={readAvatar}
+        recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
+        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>setNoteMove(null)} />}
+      {deleteTarget&&<NoteDeleteDialog target={deleteTarget} busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
       {phase !== 'ready' && <StartupFrame error={model.startupError} />}
     </WindowFrame>
   );

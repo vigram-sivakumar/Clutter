@@ -53,6 +53,8 @@ export class WindowWorkspace {
     this.collectionViews = [];
     this.resourceStateVersion = 0;
     this.resourceWrites = new Map();
+    this.resourceSettlements = new Map();
+    this.resourceSettlementTail = Promise.resolve();
     this.pageMetadata = [];
     this.pageMetadataVersion = 0;
     this.descriptionEdits = new Map();
@@ -181,10 +183,152 @@ export class WindowWorkspace {
   async refreshPageMetadata() {
     const version = ++this.pageMetadataVersion;
     const reply = await this.client.execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: this.spaceId });
-    if (!reply.ok || version !== this.pageMetadataVersion ||
-        stable(reply.value.metadata) === stable(this.pageMetadata)) return;
+    if (!reply.ok || version !== this.pageMetadataVersion) return false;
+    if(stable(reply.value.metadata)===stable(this.pageMetadata))return true;
     this.pageMetadata = reply.value.metadata;
+    for(const [pageId,editor] of this.editors)editor.setReadOnly(this.metadataFor(editor.ownerNoteId ?? pageId)?.status==='trashed');
+    this.descriptionChanged();return true;
+  }
+  isPageReadOnly(pageId) {
+    const ownerId=this.editors.get(pageId)?.ownerNoteId ?? pageId;
+    return this.metadataFor(ownerId)?.status==='trashed' || [...this.resourceSettlements.values()].some(item=>item.pageIds.includes(pageId)||item.pageIds.includes(ownerId));
+  }
+  async prepareResourceMutation(token,pageIds) {
+    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || this.creating || this.pendingCreate)return false;
+    if(this.resourceSettlements.has(token))return this.resourceSettlements.get(token).safe;
+    const item={pageIds:[...new Set(pageIds)],editors:new Map(),safe:false};
+    this.resourceSettlements.set(token,item);
+    for(const id of item.pageIds){
+      const editor=this.editors.get(id);if(!editor)continue;
+      const existing=[...this.resourceSettlements.values()].map(hold=>hold.editors.get(id)).find(Boolean);
+      item.editors.set(id,{editor,wasFrozen:existing?.wasFrozen??editor.frozen});editor.freeze();
+    }
     this.descriptionChanged();
+    try {
+      for(const id of item.pageIds) {
+        await this.pageMetadataTasks.get(id)?.task;
+        const metadata=this.metadataFor(id);
+        if(metadata)await this.preparePageMetadataAction(id,metadata.revision);
+        await Promise.all([...this.coverWrites.values()].filter(entry=>entry.pageId===id).map(entry=>this.submitCover(entry)));
+        const editor=this.editors.get(id);if(editor)await editor.flush();
+      }
+      item.safe=!this.frozen;
+      return item.safe;
+    } catch {this.notify('Could not save affected notes. The change was refused; your work is retained.');return false;}
+  }
+  finishResourceMutation(token, unavailablePageIds = []) {
+    const finish = () => this.finishSettledResources(token, unavailablePageIds);
+    const task = this.resourceSettlementTail.then(finish, finish);
+    this.resourceSettlementTail = task.catch(() => {});
+    return task;
+  }
+  async finishSettledResources(token,unavailablePageIds=[]) {
+    const item=this.resourceSettlements.get(token);if(!item)return;
+    if(!await this.refreshPageMetadata())throw Error('NOTE_STATUS_UNAVAILABLE');
+    if(unavailablePageIds.length) {
+      if(!await this.reconcileUnavailablePages(unavailablePageIds)) {
+        const remaining=this.navigation.snapshot().tabs.some(tab=>tab.panes.some(pane=>pane.visited.some(id=>unavailablePageIds.includes(id))));
+        if(remaining)throw Error('NAVIGATION_CHECKPOINT_REQUIRED');
+      }
+      for(const id of unavailablePageIds){
+        const editor=this.editors.get(id);if(!editor)continue;
+        if(!item.safe || !await editor.retireAfterSavedMutation())throw Error('UNSAVED_CONTEXT');
+        this.surfaces?.retirePages([id]);this.editors.delete(id);
+      }
+    }
+    this.resourceSettlements.delete(token);
+    for(const [id,{editor,wasFrozen}] of item.editors){
+      const stillHeld=[...this.resourceSettlements.values()].some(hold=>hold.pageIds.includes(id));
+      if(!stillHeld&&!wasFrozen&&!this.frozen)editor.resumeAfterRefusedClose();
+    }
+    await Promise.all([this.list(),this.refreshFolders(),this.refreshResourceState()]);
+    this.descriptionChanged();
+  }
+  async recoverResourceMutations() {
+    for(const [token,item] of this.resourceSettlements){
+      const missing=[];
+      for(const pageId of item.pageIds){
+        const reply=await this.client.execute({apiVersion:1,method:'page.read',spaceId:this.spaceId,pageId});
+        if(!reply.ok){if(reply.error.code==='NOT_FOUND')missing.push(pageId);else throw Error('RESOURCE_OUTCOME_UNAVAILABLE');}
+      }
+      await this.finishResourceMutation(token,missing);
+    }
+  }
+  changeNote(pageId,method,revision,extra={}) {
+    if(this.frozen)return Promise.reject(Error('Wait until the window is ready.'));
+    const key='note:'+pageId;
+    const task=(async()=>{
+      const pending=this.resourceWrites.get(key);
+      if(pending && (pending.input.method!==method || Object.entries(extra).some(([field,value])=>stable(pending.input[field])!==stable(value)))) {
+        const previous = pending.input;
+        const retryExtra = previous.method === 'page.move' ? { destinationSpaceId: previous.destinationSpaceId, parentFolderId: previous.parentFolderId }
+          : previous.method === 'page.delete' ? { expectedHead: previous.expectedHead, confirm: true } : {};
+        throw Object.assign(Error('Retry the previous note change before starting another.'), {
+          uncertain: Boolean(pending.uncertain),
+          retryChange: () => this.changeNote(pageId, previous.method, previous.expectedRevision, retryExtra),
+        });
+      }
+      const token=pending?.localToken??this.nextId();
+      try {
+        let input=pending?.input;
+        if(!pending?.uncertain){
+          const captured=await this.preparePageMetadataAction(pageId,revision);
+          if(this.metadataFor(pageId)?.revision!==captured.revision)throw Error('This note changed elsewhere. Reopen the action.');
+          if(!await this.prepareResourceMutation(token,[pageId]))throw Error('The note could not be saved.');
+          const read=await this.client.execute({apiVersion:1,method:'page.read',spaceId:this.spaceId,pageId});
+          if(!read.ok)throw Error('This note is no longer available.');
+          if(extra.expectedHead && extra.expectedHead!==read.value.head)throw Error('The note changed. Confirm deletion again.');
+          input={apiVersion:1,method,spaceId:this.spaceId,pageId,expectedRevision:captured.revision,...extra,
+            ...(['page.move','page.delete'].includes(method)?{expectedHead:read.value.head}:{})};
+        }
+        const promise=this.submitResourceChange(key,input);
+        const entry=this.resourceWrites.get(key);if(entry)entry.localToken=token;
+        const saved=await promise;
+        const unavailable=method==='page.delete'?(saved.pageIds??[pageId]):method==='page.move'&&saved.spaceId!==this.spaceId?[pageId]:[];
+        await this.finishResourceMutation(token,unavailable);
+        return saved;
+      } catch(error){
+        if(!this.resourceWrites.get(key)?.uncertain)await this.finishResourceMutation(token,[]).catch(()=>{});
+        throw error;
+      }
+    })().finally(()=>this.preparing.delete(task));
+    this.preparing.add(task);return task;
+  }
+  async noteSnapshot(pageId) {
+    const result=await this.client.execute({apiVersion:1,method:'page.read',spaceId:this.spaceId,pageId});
+    if(!result.ok)throw Error('This note is no longer available.');
+    return result.value;
+  }
+  trashNote(pageId,revision){return this.changeNote(pageId,'page.trash',revision);}
+  restoreNote(pageId,revision){
+    const metadata=this.metadataFor(pageId);
+    if(metadata?.restoreFolderId&&!metadata.trashedAt)return (async()=>{
+      const all=await this.client.execute({apiVersion:1,method:'folder.list',spaceId:this.spaceId,area:'notes',status:'all'});
+      if(!all.ok)throw Error('Could not load the containing folder.');
+      const folder=all.value.folders.find(item=>item.folderId===metadata.restoreFolderId);
+      if(!folder)throw Error('The containing folder is no longer available.');
+      const result=await this.submitResourceChange('folder:'+folder.folderId,{apiVersion:1,method:'folder.restore',spaceId:this.spaceId,folderId:folder.folderId,expectedRevision:folder.revision});
+      await this.refreshPageMetadata();return result;
+    })();
+    return this.changeNote(pageId,'page.restore',revision);
+  }
+  moveNote(pageId,revision,destinationSpaceId,parentFolderId){return this.changeNote(pageId,'page.move',revision,{destinationSpaceId,parentFolderId});}
+  deleteNote(pageId,revision,expectedHead){return this.changeNote(pageId,'page.delete',revision,{expectedHead,confirm:true});}
+  prepareNoteMoveUndo(moved,original){
+    let input;const operationId=this.nextId();
+    return async()=>{
+      if(this.frozen)throw Error('This window is no longer available.');
+      if(!input){
+        const read=await this.client.execute({apiVersion:1,method:'page.read',spaceId:moved.spaceId,pageId:moved.pageId});
+        if(!read.ok)throw Error('The moved note is no longer available.');
+        input={apiVersion:1,method:'page.move',spaceId:moved.spaceId,pageId:moved.pageId,expectedRevision:moved.revision,expectedHead:read.value.head,destinationSpaceId:original.spaceId,parentFolderId:original.parentFolderId};
+      }
+      return this.submitResourceChange('note:'+moved.pageId,input,operationId);
+    };
+  }
+  prepareNoteTrashUndo(trashed){
+    const operationId=this.nextId(),input={apiVersion:1,method:'page.restore',spaceId:trashed.spaceId,pageId:trashed.pageId,expectedRevision:trashed.revision};
+    return ()=>{if(this.frozen)throw Error('This window is no longer available.');return this.submitResourceChange('note:'+trashed.pageId,input,operationId);};
   }
   metadataFor(pageId) {
     return this.pageMetadata.find(item => item.pageId === pageId);
@@ -217,7 +361,7 @@ export class WindowWorkspace {
       this.descriptionDirty(edit) || edit.inflight || this.resourceWrites.has(this.descriptionTarget(edit.pageId)));
   }
   beginDescription(pageId, viewKey, displayed = this.descriptionFor(pageId)) {
-    if (this.frozen || !this.ready) return;
+    if (this.frozen || !this.ready || this.isPageReadOnly(pageId)) return;
     const saved = this.metadataFor(pageId);
     if (!saved) return;
     let edit = this.descriptionEdits.get(pageId);
@@ -249,7 +393,7 @@ export class WindowWorkspace {
     return true;
   }
   editDescription(pageId, viewKey, value) {
-    if (this.frozen) return;
+    if (this.frozen || this.isPageReadOnly(pageId)) return;
     const edit = this.descriptionEdits.get(pageId);
     if (!edit || edit.owner !== viewKey || !edit.focused) return;
     edit.value = value;
@@ -395,6 +539,7 @@ export class WindowWorkspace {
     return this.setPageMetadataAction(pageId, this.preparePageMetadataAction(pageId, displayedRevision), async () => ({ favorite }));
   }
   setPageMetadataAction(pageId, captured, prepare) {
+    if(this.isPageReadOnly(pageId))return Promise.reject(Error('This note is read-only.'));
     if (this.frozen) throw Error('Wait until the window is ready.');
     const target = this.pageMetadataActionTarget(pageId);
     if (this.pageMetadataTasks.has(pageId)) throw Error('Wait for the previous note metadata change.');
@@ -498,6 +643,11 @@ export class WindowWorkspace {
         if (result.error.code !== 'OUTCOME_UNKNOWN' && !(retrying && result.error.code === 'STORE_UNAVAILABLE'))
           this.pendingFolderCreate = null;
         throw Object.assign(Error({
+          PAGE_TRASHED: 'This note is in Trash. Restore it before editing or moving it.',
+          PAGE_PARENT_TRASHED: 'Restore the containing folder first.',
+          PAGE_NOT_FOUND: 'This note is no longer available.',
+          PAGE_ID_CONFLICT: 'A note or task with this identity already exists at the destination.',
+          RESOURCES_CHANGING: 'Wait until the current note change finishes, then try again.',
           FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_PARENT_NOT_FOUND: 'The parent folder is no longer available.',
           OUTCOME_UNKNOWN: 'Could not confirm creation. Try again with the same details.',
@@ -599,7 +749,12 @@ export class WindowWorkspace {
           else await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
         }
         throw Object.assign(Error({
-          CONFLICT: input.method === 'page.metadata.update' ? ('favorite' in input.patch ? changeFeedback.conflict : 'icon' in input.patch ? 'Note metadata changed elsewhere. Close and reopen the icon picker to use the latest version.' : 'Description changed elsewhere. Press Escape in the description to use the latest value, then edit again.') : input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
+          CONFLICT: input.method === 'page.metadata.update' ? ('favorite' in input.patch ? changeFeedback.conflict : 'icon' in input.patch ? 'Note metadata changed elsewhere. Close and reopen the icon picker to use the latest version.' : 'Description changed elsewhere. Press Escape in the description to use the latest value, then edit again.') : input.method === 'collection.view.update' ? changeFeedback.conflict : input.method.startsWith('page.') ? 'This note changed elsewhere. Reopen the action using its latest version.' : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
+          PAGE_TRASHED: 'This note is in Trash. Restore it before editing or moving it.',
+          PAGE_PARENT_TRASHED: 'Restore the containing folder first.',
+          PAGE_NOT_FOUND: 'This note is no longer available.',
+          PAGE_ID_CONFLICT: 'A note or task with this identity already exists at the destination.',
+          RESOURCES_CHANGING: 'Wait until the current note change finishes, then try again.',
           FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_NOT_FOUND: 'This folder is no longer available.',
           FOLDER_INACTIVE: 'This folder is in Trash.',
@@ -614,6 +769,7 @@ export class WindowWorkspace {
       }
       this.resourceWrites.delete(target);
       const { operationId: _, ...saved } = result.value;
+      if(['page.trash','page.restore','page.move','page.delete'].includes(input.method)){await this.refreshPageMetadata();return saved;}
       if (input.method === 'page.metadata.update') {
         ++this.pageMetadataVersion;
         // Advance a locally focused description only from our own confirmed
@@ -1043,6 +1199,7 @@ export class WindowWorkspace {
         pageId,
         windowId: this.windowId,
         nextId: this.nextId,
+        isReadOnly: () => this.isPageReadOnly(pageId),
         viewOptions: { insertionPolicies: this.insertionPolicies },
         openTask: async (taskId, source) => {
           if (!this.canNavigate || this.pageId !== pageId ||
@@ -1080,11 +1237,15 @@ export class WindowWorkspace {
         },
       });
       if (this.frozen) e.freeze();
+      for(const item of this.resourceSettlements.values())if(item.pageIds.includes(pageId)){item.editors.set(pageId,{editor:e,wasFrozen:this.frozen});e.freeze();}
+      e.setReadOnly(this.metadataFor(pageId)?.status==='trashed');
       this.editors.set(pageId, e);
     }
     return this.editors.get(pageId);
   }
-  create() {
+  create(parentFolderId=null) {
+    if(this.resourceSettlements.size){this.notify('Wait until the current note change finishes.');return Promise.resolve();}
+    if(this.pendingCreate&&(this.pendingCreate.parentFolderId??null)!==parentFolderId)return Promise.reject(Error('Retry the original note creation first.'));
     if (!this.canSelectView) return Promise.resolve();
     if (this.creating) return this.creating;
     if (!this.pendingCreate) {
@@ -1096,6 +1257,7 @@ export class WindowWorkspace {
         pageId: this.nextId(),
         operationId: this.nextId(),
         kind: 'note',
+        ...(parentFolderId?{parentFolderId}:{}),
         content: pageContent('', '', {
           title: this.nextId(),
           body: this.nextId(),
@@ -1160,6 +1322,7 @@ export class WindowWorkspace {
     return this.creating;
   }
   async setCover(pageId, cover) {
+    if(this.isPageReadOnly(pageId))throw Error('This note is read-only.');
     if (!this.canSelectView || pageId !== this.pageId) throw Error('PAGE_CHANGED');
     const existing = this.coverWrites.get(pageId);
     if (existing) {
@@ -1230,6 +1393,7 @@ export class WindowWorkspace {
     }
   }
   prepareClose() {
+    if(this.resourceSettlements.size)return Promise.resolve({safe:false});
     if (this.closing) return this.closing;
     const epoch = ++this.closeEpoch;
     this.cancelLayoutWrite();

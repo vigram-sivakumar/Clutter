@@ -158,8 +158,8 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
         setFailedCover(null);
         setAttempt((current) => current + 1);
       }}>Retry</Button>
-      <Button size="small" variant="primary" isLink onClick={() => openPicker('header')}>Change</Button>
-      <Button size="small" variant="primary" isLink onClick={removeCover}>Remove</Button>
+      {page.status!=='trashed'&&<Button size="small" variant="primary" isLink onClick={() => openPicker('header')}>Change</Button>}
+      {page.status!=='trashed'&&<Button size="small" variant="primary" isLink onClick={removeCover}>Remove</Button>}
     </div>
   );
 

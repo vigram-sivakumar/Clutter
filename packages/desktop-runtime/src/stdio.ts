@@ -35,7 +35,7 @@ export async function runCli(
 }
 /** MCP and the historical proof bridge reuse one framer. */
 export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void> {
-  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
+  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.trash', 'page.restore', 'page.move', 'page.delete', 'page.icon.read', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
   const tools: McpTool[] = methods.map(method => {
     const full = catalogue[method].json;
     const properties = { ...(full.properties as Record<string, object>) };
@@ -47,11 +47,15 @@ export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void>
       'space.rename': 'Rename a Space by ID. Reuse operationId on retry.',
       'space.delete': 'Permanently delete a Space including all notes and files. confirmationName must exactly match its current name. Reuse operationId on retry.',
       'space.update': 'Set or clear a Space avatar. Reuse operationId on retry.',
-      'page.create': 'Create a saved unfiled page with explicit stable pageId, kind, structured content and typed properties. For notes, an empty title is valid. Reuse the complete input and operationId on retry.',
+      'page.create': 'Create a saved page with explicit stable pageId, kind, structured content and typed properties. Notes accept optional parentFolderId; omitted/null means unfiled. For notes, an empty title is valid. Reuse the complete input and operationId on retry.',
       'page.list': 'List saved pages in a Space, including pageId, kind, title, content head and sequence. Keyset pagination uses afterId and limit; no implicit folder membership or page opening.',
       'page.read': 'Read a saved page by explicit Space and page ID, including structured content, properties, title, head and sequence. Optional atSequence reads a historical revision at or before that sequence; atHead reads an exact committed content head. Choose at most one. This is a passive read, not a desktop opening.',
       'page.update': 'Apply a guarded patch to a saved page using expectedHead from page.read or page.list. Supplied content and properties replace those fields; omitted fields are preserved. Cover may be set or cleared using the existing Core schema. Review the patch, retain existing block IDs where appropriate, and reuse all inputs and operationId on retry.',
       'page.icon.read': 'Read the uploaded icon of a saved note by Space ID, page ID and current hash.',
+      'page.trash': 'Trash a note with guarded metadata revision; preserve readable content and history.',
+      'page.restore': 'Restore a directly trashed note using expectedRevision; ancestor Trash remains effective.',
+      'page.move': 'Move a note, history, owned tasks and attachments using expectedHead and expectedRevision; validate an active destination.',
+      'page.delete': 'Permanently purge a trashed note and its owned tasks with expectedHead, expectedRevision and explicit confirm=true.',
       'page.metadata.list': 'List current saved note metadata (parentFolderId, description, icon, favorite and independent revision). A null parentFolderId means unfiled (Inbox), not the Folders root. Does not read history or record an opening.',
       'page.metadata.update': 'Edit description, icon and/or favorite of a saved note. Set favorite true to add or false to remove; omitted fields stay unchanged. Use expectedRevision from page.metadata.list; null clears it. Changes current metadata, not content history. Reuse operationId and all inputs on retry.',
       'resource.metadata.list': 'Read creation, last-edited and last-opened timestamps for folders and pages in a Space. Unknown historical times are null. Reading does not record an open.',

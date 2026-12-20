@@ -29,6 +29,7 @@ import {
   parseSpaceAvatar,
   parseFolder,
   parseFolderDeletion,
+  parsePageDeletion,
   parseSpaceCreatedAt,
   parseResourceMetadata,
   parsePageMetadata,
@@ -53,11 +54,14 @@ import type {
   FolderPosition,
   FolderStatusFilter,
   FolderDeletion,
+  PageDeletion,
 } from '../../core/src/contracts.ts';
 import type {
   Root,
   ProfileSpaceStore,
   PageMetadataPatch,
+  PageTransfer,
+  PageSortProjection,
   NewFolder,
   FolderPatch,
   SpaceOperation,
@@ -68,7 +72,7 @@ import type {
   RecoveryRoot,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profilePagePlacementIndex, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profilePagePlacementIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -147,7 +151,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -168,9 +172,13 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19) {
-        atomic(this.db, () => {
-          if (version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20) {
+        // Rebuilding referenced history tables requires legacy rename behaviour.
+        // Disable FK enforcement ONLY during the closed, exclusive migration;
+        // verify all foreign keys before commit and restore enforcement afterwards.
+        this.db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;');
+        try { atomic(this.db, () => {
+          if (version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20) {
             if (version !== 13) {
               if (version !== 10 && version !== 11 && version !== 12) {
                 if (version === 4) {
@@ -212,6 +220,7 @@ export class SqliteProfile implements ProfileSpaceStore {
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1))');
           if (!pageColumns.some(row => row.name === 'parent_folder_id'))
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN parent_folder_id TEXT REFERENCES folders(folder_id)');
+          if (!pageColumns.some(row=>row.name==='trashed_at')) this.db.exec('ALTER TABLE page_metadata ADD COLUMN trashed_at TEXT');
           this.db.exec(profilePagePlacementIndex);
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
@@ -223,9 +232,12 @@ export class SqliteProfile implements ProfileSpaceStore {
           // describes that original location, not any future placement.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.parentFolderId',NULL)
             WHERE CASE WHEN json_valid(request) THEN json_extract(request,'$.method') END='page.metadata.update' AND json_type(result,'$.parentFolderId') IS NULL`);
+          this.migrateHistoryOwnership();
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
-        });
+        }); } finally {
+          this.db.exec('PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON;');
+        }
         this.finishSpaceDeletions();
         this.finishUnreferencedAssets();
         return;
@@ -306,11 +318,45 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.insertSpace(id, 'Development');
       this.db.exec('INSERT INTO asset_objects SELECT * FROM v3_asset_objects');
       this.db.prepare('INSERT INTO space_assets SELECT ?,hash FROM asset_objects').run(id);
-      for (const table of ['roots', 'commits', 'revisions', 'asset_refs', 'heads', 'protections'])
+      for (const table of ['roots', 'asset_refs'])
         this.db.prepare(`INSERT INTO ${table} SELECT ?,* FROM v3_${table}`).run(id);
+      this.db.prepare(`INSERT INTO commits(space_id,sequence,operation_id,fingerprint,receipt,actor_id,prepared_space_id)
+        SELECT ?,sequence,operation_id,fingerprint,receipt,actor_id,
+        CASE WHEN json_extract(receipt,'$.preparedAsset') IS NOT NULL THEN ? END FROM v3_commits`).run(id,id);
+      this.db.prepare(`INSERT INTO revisions(space_id,sequence,commit_space_id,page_id,root_hash)
+        SELECT ?,sequence,?,page_id,root_hash FROM v3_revisions`).run(id,id);
+      this.db.prepare('INSERT INTO heads SELECT ?,* FROM v3_heads').run(id);
+      this.db.prepare(`INSERT INTO protections(space_id,sequence,commit_space_id,page_id,context_id,actor_id,generation,base_head,root_hash,pending)
+        SELECT ?,sequence,?,page_id,context_id,actor_id,generation,base_head,root_hash,pending FROM v3_protections`).run(id,id);
+      this.db.exec('UPDATE history_clock SET last_sequence=(SELECT COALESCE(MAX(sequence),0) FROM commits)');
       for (const table of tables.reverse()) this.db.exec(`DROP TABLE v3_${table}`);
       this.verify(id);
     });
+  }
+
+  private migrateHistoryOwnership(): void {
+    // Some older-version test fixtures already have the current history
+    // columns; the migration is based on the actual schema, not guesses.
+    if (this.db.prepare('PRAGMA table_info(revisions)').all().some(row => row.name === 'commit_space_id')) return;
+    this.db.exec(`
+      DROP INDEX revisions_by_page;
+      ALTER TABLE protections RENAME TO legacy_protections;
+      ALTER TABLE revisions RENAME TO legacy_revisions;
+      ALTER TABLE commits RENAME TO legacy_commits;
+      ${profileCommitHistorySchema}
+      ${profileProtectionSchema}
+      INSERT INTO commits(space_id,sequence,operation_id,fingerprint,receipt,actor_id,prepared_space_id)
+        SELECT space_id,sequence,operation_id,fingerprint,receipt,actor_id,
+          CASE WHEN json_extract(receipt,'$.preparedAsset') IS NOT NULL THEN space_id END FROM legacy_commits;
+      INSERT INTO revisions(space_id,sequence,commit_space_id,page_id,root_hash)
+        SELECT space_id,sequence,space_id,page_id,root_hash FROM legacy_revisions;
+      INSERT INTO protections(space_id,sequence,commit_space_id,page_id,context_id,actor_id,generation,base_head,root_hash,pending)
+        SELECT space_id,sequence,space_id,page_id,context_id,actor_id,generation,base_head,root_hash,pending FROM legacy_protections;
+      DROP TABLE legacy_protections;
+      DROP TABLE legacy_revisions;
+      DROP TABLE legacy_commits;
+      ${profileHistoryClockSchema}
+    `);
   }
 
   private verify(expectedId?: string): void {
@@ -344,6 +390,47 @@ export class SqliteProfile implements ProfileSpaceStore {
       readObject({ dir: this.directory }, hash, parseAssetMeta(metadata));
     }
     for (const space of this.listSpaces()) this.storeFor(space.spaceId).verify();
+    this.verifyHistory();
+  }
+
+  private verifyHistory(): void {
+    const clock = this.db.prepare('SELECT last_sequence FROM history_clock WHERE singleton=1').get();
+    const maximum = this.db.prepare('SELECT COALESCE(MAX(sequence),0) AS n FROM commits').get()!.n;
+    if (!clock || !Number.isSafeInteger(clock.last_sequence) || Number(clock.last_sequence) < Number(maximum))
+      throw new Fault('BROKEN_STORE');
+    for (const c of this.db.prepare('SELECT * FROM commits ORDER BY space_id,sequence').all()) {
+      const r = JSON.parse(String(c.receipt)) as Receipt;
+      const revisions = this.db.prepare(
+        `SELECT page_id,root_hash FROM revisions WHERE commit_space_id=? AND sequence=?
+        UNION ALL SELECT page_id,root_hash FROM retired_revisions WHERE commit_space_id=? AND sequence=? ORDER BY page_id`
+      ).all(c.space_id!, c.sequence!, c.space_id!, c.sequence!);
+      const heads = Object.fromEntries(revisions.map(v => [v.page_id, v.root_hash]));
+      if (
+        !Number.isSafeInteger(c.sequence) || Number(c.sequence) < 1 ||
+        r.sequence !== c.sequence || r.operationId !== c.operation_id ||
+        (!r.protection && !r.preparedAsset && (!revisions.length || r.head !== heads[r.pageId])) ||
+        (r.preparedAsset && (r.protection || revisions.length || !c.prepared_space_id ||
+          !this.storeFor(String(c.prepared_space_id)).findRoot(r.pageId, r.head) ||
+          !this.storeFor(String(c.prepared_space_id)).assetMeta(r.preparedAsset))) ||
+        (!r.preparedAsset && c.prepared_space_id !== null) ||
+        stable(r.changedHeads) !== stable(heads)
+      ) throw new Fault('BROKEN_STORE');
+      if (r.protection) {
+        const p = this.db.prepare('SELECT * FROM protections WHERE commit_space_id=? AND sequence=?')
+          .get(c.space_id!, c.sequence!);
+        if (!p || revisions.length || r.head !== p.root_hash || r.pageId !== p.page_id ||
+          r.protection.contextId !== p.context_id || r.protection.generation !== p.generation ||
+          r.protection.baseHead !== p.base_head || c.actor_id !== p.actor_id ||
+          !this.storeFor(String(p.space_id)).findRoot(r.pageId, p.base_head as string))
+          throw new Fault('BROKEN_PROTECTION');
+        if (p.pending) {
+          const command = parseCommand(JSON.parse(String(p.pending)));
+          if (command.method !== 'editor.apply' || command.spaceId !== c.space_id ||
+            command.pageId !== r.pageId || command.contextId !== p.context_id ||
+            command.generation > Number(p.generation)) throw new Fault('BROKEN_PROTECTION');
+        }
+      }
+    }
   }
 
   private insertSpace(spaceId: string, displayName: string, createdAt: string | null = null): Space {
@@ -422,7 +509,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       WHERE m.space_id=? AND r.kind='note' ${pageId ? 'AND m.page_id=?' : ''}
       ORDER BY m.page_id`).all(spaceId, ...(pageId ? [pageId] : []))
       .map(row => parsePageMetadata({ spaceId, pageId: row.page_id,
-        parentFolderId: row.parent_folder_id, description: row.description, revision: row.metadata_revision, favorite: Boolean(row.favorite),
+        parentFolderId: row.parent_folder_id, ...this.pageLifecycle(spaceId,row.trashed_at,row.parent_folder_id), description: row.description, revision: row.metadata_revision, favorite: Boolean(row.favorite),
         icon: row.icon === null ? null : JSON.parse(String(row.icon)) }));
   }
 
@@ -432,6 +519,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       operation, parsePageMetadata, () => {
         const previous = this.pageMetadata(spaceId, pageId)[0];
         if (!previous) throw new Fault('PAGE_NOT_FOUND');
+        this.assertPageWritable(spaceId, pageId);
         if (previous.revision !== expectedRevision) throw new Fault('CONFLICT');
         const next = parsePageMetadata({ ...previous, ...patch, revision: expectedRevision + 1 });
         const iconHash = next.icon && 'hash' in next.icon ? next.icon.hash : null;
@@ -473,6 +561,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (prior) {
         if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
         if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
+        const operationRequest = JSON.parse(request);
+        if (operationRequest.method === 'page.metadata.update' &&
+          !this.pageMetadata(spaceId, operationRequest.pageId).length) throw new Fault('NOT_FOUND');
         return parse(JSON.parse(String(prior.result)));
       }
       const result = write();
@@ -515,9 +606,11 @@ export class SqliteProfile implements ProfileSpaceStore {
             if (seen.has(key)) throw new Fault('INVALID_ORDER');
             seen.add(key);
             // A Space-wide page index does not establish folder membership.
-            const sibling = resource.resourceType === 'folder' && this.db.prepare(
-              'SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND folder_id=?')
-              .get(spaceId, area, parentFolderId, resource.resourceId);
+            const sibling = resource.resourceType === 'folder' ? this.db.prepare(
+              'SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND folder_id=? AND trashed_at IS NULL')
+              .get(spaceId, area, parentFolderId, resource.resourceId)
+              : area === 'notes' && parentFolderId !== null && this.db.prepare('SELECT 1 FROM page_metadata WHERE space_id=? AND parent_folder_id=? AND page_id=? AND trashed_at IS NULL')
+                .get(spaceId,parentFolderId,resource.resourceId);
             if (!sibling) throw new Fault('INVALID_ORDER');
           }
         }
@@ -559,6 +652,118 @@ export class SqliteProfile implements ProfileSpaceStore {
     return this.listFolders(spaceId, row.area as FolderArea, undefined, 'all').find(folder => folder.folderId === folderId)!;
   }
 
+  /** Check actual persisted membership with the existing inherited folder
+   * lifecycle resolver. No UI state or independently stored status flag. */
+  private pageLifecycle(spaceId:string,trashedAt:unknown,parentFolderId:unknown):{status?:'trashed';trashedAt?:string;restoreFolderId?:string} {
+    if (trashedAt) return {status:'trashed',trashedAt:String(trashedAt)};
+    let parent=typeof parentFolderId==='string'?parentFolderId:null;
+    while(parent) { const folder=this.currentFolder(spaceId,parent); if(folder.trashedAt)return {status:'trashed',restoreFolderId:folder.folderId};parent=folder.parentFolderId; }
+    return {};
+  }
+  assertPageWritable(spaceId:string,pageId:string):void {
+    const row=this.db.prepare('SELECT trashed_at,parent_folder_id FROM page_metadata WHERE space_id=? AND page_id=?').get(spaceId,pageId);
+    if(row && this.pageLifecycle(spaceId,row.trashed_at,row.parent_folder_id).status==='trashed') throw new Fault('PAGE_TRASHED');
+  }
+  changePageLifecycle(spaceId:string,pageId:string,expectedRevision:number,action:'trash'|'restore',operation:SpaceOperation,timestamp:string):PageMetadata {
+    return this.resourceOperation(spaceId,{method:'page.'+action,pageId,expectedRevision},operation,parsePageMetadata,()=>{
+      const current=this.pageMetadata(spaceId,pageId)[0];if(!current)throw new Fault('PAGE_NOT_FOUND');
+      if(current.revision!==expectedRevision)throw new Fault('CONFLICT');
+      if(action==='trash' && current.status==='trashed')throw new Fault('PAGE_TRASHED');
+      if(action==='restore' && !current.trashedAt)throw new Fault(current.restoreFolderId?'PAGE_PARENT_TRASHED':'PAGE_NOT_TRASHED');
+      this.db.prepare('UPDATE page_metadata SET trashed_at=?,metadata_revision=metadata_revision+1,updated_at=? WHERE space_id=? AND page_id=?').run(action==='trash'?timestamp:null,timestamp,spaceId,pageId);
+      return this.pageMetadata(spaceId,pageId)[0]!;
+    });
+  }
+  movePage(spaceId:string,pageId:string,expectedRevision:number,expectedHead:string,destinationSpaceId:string,parentFolderId:string|null,operation:SpaceOperation,timestamp:string,pages:readonly PageTransfer[]):PageMetadata {
+    return this.resourceOperation(spaceId,{method:'page.move',pageId,expectedRevision,expectedHead,destinationSpaceId,parentFolderId},operation,parsePageMetadata,()=>{
+      const current=this.pageMetadata(spaceId,pageId)[0];if(!current)throw new Fault('PAGE_NOT_FOUND');
+      if(current.revision!==expectedRevision || this.storeFor(spaceId).load(pageId)?.head!==expectedHead)throw new Fault('CONFLICT');
+      this.assertPageWritable(spaceId,pageId);if(!this.findSpace(destinationSpaceId))throw new Fault('SPACE_NOT_FOUND');
+      if(parentFolderId)this.assertFolderParent(destinationSpaceId,'notes',parentFolderId);
+      if(destinationSpaceId===spaceId && parentFolderId===current.parentFolderId)return current;
+      const previousView = this.listCollectionViews(spaceId, 'notes').find(view => view.parentFolderId === current.parentFolderId);
+      if (previousView?.manualOrder.some(item => item.resourceType === 'page' && item.resourceId === pageId))
+        this.db.prepare('UPDATE collection_views SET manual_order=?,revision=revision+1 WHERE space_id=? AND area=? AND parent_id=?')
+          .run(stable(previousView.manualOrder.filter(item => item.resourceType !== 'page' || item.resourceId !== pageId)), spaceId, 'notes', current.parentFolderId ?? '');
+      if(destinationSpaceId!==spaceId)this.transferFolderPages(spaceId,destinationSpaceId,undefined,pages,timestamp);
+      this.db.prepare('UPDATE page_metadata SET parent_folder_id=?,metadata_revision=metadata_revision+?,updated_at=? WHERE space_id=? AND page_id=?')
+        .run(parentFolderId,destinationSpaceId===spaceId?1:0,timestamp,destinationSpaceId,pageId);
+      return this.pageMetadata(destinationSpaceId,pageId)[0]!;
+    });
+  }
+  deletePage(spaceId:string,pageId:string,expectedRevision:number,expectedHead:string,operation:SpaceOperation,pages:readonly PageTransfer[]):PageDeletion {
+    const result=this.resourceOperation(spaceId,{method:'page.delete',pageId,expectedRevision,expectedHead},operation,parsePageDeletion,()=>{
+      const current=this.pageMetadata(spaceId,pageId)[0];if(!current)throw new Fault('PAGE_NOT_FOUND');
+      if(current.revision!==expectedRevision || this.storeFor(spaceId).load(pageId)?.head!==expectedHead)throw new Fault('CONFLICT');
+      if(current.status!=='trashed')throw new Fault('PAGE_NOT_TRASHED');
+      const hashes=this.purgeFolderPages(spaceId,undefined,pages);
+      for(const hash of hashes)this.retireUnusedFolderAsset(hash);
+      return parsePageDeletion({spaceId,pageId,operationId:operation.id,deleted:true,pageIds:pages.map(p=>p.pageId)});
+    });
+    try {this.finishUnreferencedAssets();} catch {throw new Fault('OUTCOME_UNKNOWN');}
+    return result;
+  }
+
+  /** Transfer the complete Core-projected page group in the same profile
+   * transaction as its folder. Immutable commit provenance and root hashes
+   * stay unchanged; only present-day ownership moves. */
+  private transferFolderPages(source: string, destination: string, folderIds: readonly string[] | undefined,
+    pages: readonly PageTransfer[], updatedAt: string): void {
+    const actualNotes = folderIds === undefined ? pages.filter(p=>p.kind==='note').map(p=>p.pageId).sort() : this.db.prepare(`SELECT page_id FROM page_metadata WHERE space_id=?
+      AND parent_folder_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`).all(source, stable(folderIds))
+      .map(row => String(row.page_id));
+    const noteIds = pages.filter(page => page.kind === 'note').map(page => page.pageId).sort();
+    if (stable(actualNotes) !== stable(noteIds)) throw new Fault('PAGE_TRANSFER_CONFLICT');
+    if (!pages.length) return;
+    const ids = pages.map(page => page.pageId);
+    if (new Set(ids).size !== ids.length) throw new Fault('PAGE_TRANSFER_CONFLICT');
+    const selection = stable(ids);
+    for (const page of pages) {
+      const current = this.storeFor(source).load(page.pageId);
+      if (!current || current.head !== page.expectedHead || current.kind !== page.kind)
+        throw new Fault('PAGE_TRANSFER_CONFLICT');
+      // Explicit IDs may coincide in unrelated Spaces. Refuse rather than
+      // overwrite or silently change any note/task identity.
+      if (this.storeFor(destination).load(page.pageId) || this.db.prepare('SELECT 1 FROM retired_pages WHERE space_id=? AND page_id=?').get(destination,page.pageId)) throw new Fault('PAGE_ID_CONFLICT');
+    }
+    // Attachment identities must remain unambiguous in the destination.
+    // Historical image ownership is also exclusive, matching PageOperations.
+    if (this.db.prepare(`SELECT 1 FROM asset_refs incoming JOIN asset_refs existing
+      ON incoming.attachment_id=existing.attachment_id
+      WHERE incoming.space_id=? AND incoming.page_id IN (SELECT value FROM json_each(?))
+      AND existing.space_id=? AND (
+        incoming.role='image' OR existing.role='image' OR (
+          EXISTS(SELECT 1 FROM heads h JOIN revisions v ON v.space_id=h.space_id AND v.page_id=h.page_id AND v.sequence=h.sequence
+            WHERE h.space_id=incoming.space_id AND h.page_id=incoming.page_id AND v.root_hash=incoming.root_hash)
+          AND EXISTS(SELECT 1 FROM heads h JOIN revisions v ON v.space_id=h.space_id AND v.page_id=h.page_id AND v.sequence=h.sequence
+            WHERE h.space_id=existing.space_id AND h.page_id=existing.page_id AND v.root_hash=existing.root_hash)
+        )) LIMIT 1`).get(source,selection,destination)) throw new Fault('IMAGE_ATTACHMENT_CONFLICT');
+    const hashes = this.db.prepare(`SELECT DISTINCT a.hash,a.mime,a.bytes FROM asset_objects a WHERE a.hash IN (
+      SELECT hash FROM asset_refs WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))
+      UNION SELECT icon_hash FROM page_metadata WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))
+      UNION SELECT json_extract(receipt,'$.preparedAsset') FROM commits WHERE prepared_space_id=?
+        AND json_extract(receipt,'$.pageId') IN (SELECT value FROM json_each(?))
+    )`).all(source, selection, source, selection, source, selection);
+    for (const { hash, mime, bytes } of hashes)
+      this.registerAsset(destination, String(hash), parseAssetMeta({ mime, bytes }));
+    // All affected composite keys are changed in the existing atomic profile
+    // transaction. Deferred FK checks validate the final state at COMMIT;
+    // no unconstrained writes or intermediate visible copy.
+    this.db.exec('PRAGMA defer_foreign_keys=ON');
+    for (const table of ['roots','asset_refs','revisions','heads','protections','page_metadata'])
+      this.db.prepare(`UPDATE ${table} SET space_id=? WHERE space_id=?
+        AND page_id IN (SELECT value FROM json_each(?))`).run(destination, source, selection);
+    this.db.prepare(`UPDATE page_metadata SET metadata_revision=metadata_revision+1,updated_at=?
+      WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))`).run(updatedAt,destination,selection);
+    this.db.prepare(`UPDATE resource_activity SET space_id=? WHERE space_id=? AND resource_type='page'
+      AND resource_id IN (SELECT value FROM json_each(?))`).run(destination, source, selection);
+    this.db.prepare(`UPDATE commits SET prepared_space_id=? WHERE prepared_space_id=?
+      AND json_extract(receipt,'$.pageId') IN (SELECT value FROM json_each(?))`).run(destination, source, selection);
+    // Keep immutable objects and any grants still needed by other current,
+    // historical, protected or prepared references.
+    for (const { hash } of hashes) this.retireUnusedFolderAsset(String(hash));
+  }
+
   private assertActiveFolder(spaceId: string, folderId: string): void {
     if (this.currentFolder(spaceId, folderId).status !== 'active') throw new Fault('FOLDER_INACTIVE');
   }
@@ -569,6 +774,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       : retired.kind === 'superseded' ? 'OPERATION_ID_REUSED' : 'FOLDER_DELETED');
   }
 
+  assertNoteDestination(spaceId:string,parentFolderId:string):void {this.assertFolderParent(spaceId,'notes',parentFolderId);}
   private assertFolderParent(spaceId: string, area: FolderArea, parentFolderId: string): void {
     if (!this.db.prepare('SELECT 1 FROM folders WHERE space_id=? AND area=? AND folder_id=?')
         .get(spaceId, area, parentFolderId)) throw new Fault('FOLDER_PARENT_NOT_FOUND');
@@ -658,7 +864,7 @@ export class SqliteProfile implements ProfileSpaceStore {
   }
 
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
-    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition): Folder {
+    parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition, pages: readonly PageTransfer[] = [], pageSiblings: readonly PageSortProjection[] = []): Folder {
     return this.writeProfile(() => {
       if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
       const request = stable({ folderId, expectedRevision, destinationSpaceId, parentFolderId, ...(position ? { position } : {}) });
@@ -699,9 +905,17 @@ export class SqliteProfile implements ProfileSpaceStore {
         const siblings = this.listFolders(destinationSpaceId, folder.area, parentFolderId);
         if (position.anchorFolderId === folderId || !siblings.some(sibling => sibling.folderId === position.anchorFolderId))
           throw new Fault('INVALID_ORDER');
-        const dates = new Map(this.listResourceMetadata(destinationSpaceId).filter(item => item.resourceType === 'folder').map(item => [item.resourceId, item]));
-        const manualOrder = placeResource(siblings.map(sibling => ({ ...dates.get(sibling.folderId),
-          resourceType: 'folder' as const, resourceId: sibling.folderId, title: sibling.name })),
+        const dates = new Map(this.listResourceMetadata(destinationSpaceId).map(item => [item.resourceType + ':' + item.resourceId, item]));
+        const actualPages = this.listPageMetadata(destinationSpaceId).filter(page => parentFolderId !== null &&
+          page.parentFolderId === parentFolderId && page.status !== 'trashed');
+        if (stable(actualPages.map(page => page.pageId).sort()) !== stable(pageSiblings.map(page => page.pageId).sort()) ||
+          pageSiblings.some(page => this.storeFor(destinationSpaceId).load(page.pageId)?.head !== page.expectedHead))
+          throw new Fault('PAGE_TRANSFER_CONFLICT');
+        const mixedSiblings = [
+          ...siblings.map(sibling => ({ ...dates.get('folder:' + sibling.folderId), resourceType: 'folder' as const, resourceId: sibling.folderId, title: sibling.name })),
+          ...pageSiblings.map(page => ({ ...dates.get('page:' + page.pageId), resourceType: 'page' as const, resourceId: page.pageId, title: page.title })),
+        ];
+        const manualOrder = placeResource(mixedSiblings,
           { resourceType: 'folder', resourceId: folderId }, { resourceType: 'folder', resourceId: position.anchorFolderId }, position.edge,
           view?.sort, view?.manualOrder);
         placement = parseCollectionView({ spaceId: destinationSpaceId, area: folder.area, parentFolderId,
@@ -716,6 +930,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         }
       }
       if (spaceId !== destinationSpaceId) {
+        this.transferFolderPages(spaceId, destinationSpaceId, descendants.map(row => String(row.folder_id)), pages, updatedAt);
         for (const child of descendants) {
           if (child.icon_hash === null) continue;
           const icon = parseSpaceAvatar(JSON.parse(String(child.icon)));
@@ -770,7 +985,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     });
   }
 
-  deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation): FolderDeletion {
+  deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation, pages: readonly PageTransfer[] = []): FolderDeletion {
     const requestHash = digest(stable({ method: 'folder.delete', folderId, expectedRevision, confirmationName }));
     const result = this.writeProfile(() => {
       if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
@@ -796,6 +1011,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       const candidates = new Set<string>();
       const candidate = (hash: unknown) => { if (typeof hash === 'string') candidates.add(hash); };
       for (const row of subtree) candidate(row.icon_hash);
+      for (const hash of this.purgeFolderPages(spaceId, [...ids], pages)) candidate(hash);
       // Scrub earlier locations/metadata too: moved folders keep stable IDs.
       for (const table of ['folder_creations', 'folder_operations']) {
         for (const row of this.db.prepare('SELECT * FROM ' + table).all()) {
@@ -836,6 +1052,62 @@ export class SqliteProfile implements ProfileSpaceStore {
     return result;
   }
 
+  private purgeFolderPages(spaceId: string, folderIds: readonly string[] | undefined, pages: readonly PageTransfer[]): string[] {
+    const notes = folderIds === undefined ? pages.filter(p=>p.kind==='note').map(p=>p.pageId).sort() : this.db.prepare(`SELECT page_id FROM page_metadata WHERE space_id=?
+      AND parent_folder_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`).all(spaceId, stable(folderIds))
+      .map(row => String(row.page_id));
+    if (stable(notes) !== stable(pages.filter(page => page.kind === 'note').map(page => page.pageId).sort()))
+      throw new Fault('PAGE_TRANSFER_CONFLICT');
+    if (!pages.length) return [];
+    const ids = pages.map(page => page.pageId), selection = stable(ids);
+    for (const page of pages)
+      if (this.storeFor(spaceId).load(page.pageId)?.head !== page.expectedHead) throw new Fault('PAGE_TRANSFER_CONFLICT');
+    const assets = new Set<string>();
+    for (const row of this.db.prepare(`SELECT hash FROM asset_refs WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))
+      UNION SELECT icon_hash AS hash FROM page_metadata WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))
+      UNION SELECT json_extract(receipt,'$.preparedAsset') AS hash FROM commits WHERE prepared_space_id=?
+        AND json_extract(receipt,'$.pageId') IN (SELECT value FROM json_each(?))`).all(spaceId,selection,spaceId,selection,spaceId,selection))
+      if (typeof row.hash === 'string') assets.add(row.hash);
+    // Minimal tombstones retain idempotency without retaining purged content.
+    const commits = this.db.prepare(`SELECT DISTINCT c.* FROM commits c WHERE
+      (prepared_space_id=? AND json_extract(receipt,'$.pageId') IN (SELECT value FROM json_each(?)))
+      OR EXISTS(SELECT 1 FROM revisions r WHERE r.commit_space_id=c.space_id AND r.sequence=c.sequence
+        AND r.space_id=? AND r.page_id IN (SELECT value FROM json_each(?)))
+      OR EXISTS(SELECT 1 FROM protections p WHERE p.commit_space_id=c.space_id AND p.sequence=c.sequence
+        AND p.space_id=? AND p.page_id IN (SELECT value FROM json_each(?)))`)
+      .all(spaceId,selection,spaceId,selection,spaceId,selection);
+    for (const page of pages)
+      this.db.prepare('INSERT OR IGNORE INTO retired_pages VALUES(?,?)').run(spaceId,page.pageId);
+    for (const c of commits) if (this.findSpace(String(c.space_id)))
+      this.db.prepare('INSERT OR IGNORE INTO retired_page_operations VALUES(?,?,?,?)')
+        .run(c.space_id!,c.operation_id!,c.actor_id!,c.fingerprint!);
+    for (const row of this.db.prepare('SELECT * FROM resource_operations').all()) {
+      const request = JSON.parse(String(row.request));
+      if ((request.pageId && ids.includes(request.pageId)) && row.space_id === spaceId) {
+        const hash = JSON.parse(String(row.result)).icon?.hash;
+        if (typeof hash === 'string') assets.add(hash);
+        this.db.prepare('DELETE FROM resource_operations WHERE space_id=? AND operation_id=?').run(row.space_id!,row.operation_id!);
+      }
+    }
+    this.db.prepare(`INSERT INTO retired_revisions SELECT commit_space_id,sequence,page_id,root_hash
+      FROM revisions WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))`).run(spaceId,selection);
+    for (const table of ['asset_refs','heads','protections','revisions','roots'])
+      this.db.prepare(`DELETE FROM ${table} WHERE space_id=? AND page_id IN (SELECT value FROM json_each(?))`).run(spaceId, selection);
+    for (const c of commits)
+      this.db.prepare(`DELETE FROM commits WHERE space_id=? AND sequence=?
+        AND NOT EXISTS(SELECT 1 FROM revisions r WHERE r.commit_space_id=commits.space_id AND r.sequence=commits.sequence)
+        AND NOT EXISTS(SELECT 1 FROM protections p WHERE p.commit_space_id=commits.space_id AND p.sequence=commits.sequence)`)
+        .run(c.space_id!, c.sequence!);
+    for (const view of this.db.prepare('SELECT * FROM collection_views WHERE space_id=?').all(spaceId)) {
+      const previous = JSON.parse(String(view.manual_order)) as ResourceRef[];
+      const next = previous.filter(item => item.resourceType !== 'page' || !ids.includes(item.resourceId));
+      if (next.length !== previous.length)
+        this.db.prepare('UPDATE collection_views SET manual_order=?,revision=revision+1 WHERE space_id=? AND area=? AND parent_id=?')
+          .run(stable(next),spaceId,view.area!,view.parent_id!);
+    }
+    return [...assets];
+  }
+
   private retireUnusedFolderAsset(hash: string): void {
     // A move can leave a grant in a former or destination Space without a
     // matching receipt there. Consider every grant for this candidate only.
@@ -851,7 +1123,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       UNION ALL SELECT 1 FROM space_creations WHERE space_id=? AND json_extract(avatar,'$.hash')=?
       UNION ALL SELECT 1 FROM space_updates WHERE space_id=? AND json_extract(avatar,'$.hash')=?
       UNION ALL SELECT 1 FROM space_operations WHERE json_extract(result,'$.spaceId')=? AND json_extract(result,'$.avatar.hash')=?
-      UNION ALL SELECT 1 FROM commits WHERE space_id=? AND json_extract(receipt,'$.preparedAsset')=? LIMIT 1`);
+      UNION ALL SELECT 1 FROM commits WHERE prepared_space_id=? AND json_extract(receipt,'$.preparedAsset')=? LIMIT 1`);
     for (const { space_id: spaceId } of this.db.prepare('SELECT space_id FROM space_assets WHERE hash=?').all(hash)) {
       const args = Array.from({ length: 11 }, () => [spaceId!, hash]).flat();
       if (!referenced.get(...args))
@@ -978,10 +1250,22 @@ export class SqliteProfile implements ProfileSpaceStore {
         this.db.prepare(`INSERT INTO retired_space_creations
           SELECT operation_id,actor_id FROM space_creations WHERE space_id=?`).run(spaceId);
         this.db.prepare("DELETE FROM space_operations WHERE json_extract(request,'$.spaceId')=?").run(spaceId);
+        this.db.prepare(`INSERT INTO retired_revisions SELECT commit_space_id,sequence,page_id,root_hash
+          FROM revisions WHERE space_id=?`).run(spaceId);
         // Delete references before the rows they protect. The transaction is one atomic content purge.
         for (const table of ['space_avatars', 'space_updates', 'space_creations', 'asset_refs',
-          'heads', 'protections', 'revisions', 'roots', 'commits', 'folders', 'space_assets', 'profile_workspace'])
+          'heads', 'protections', 'revisions', 'roots', 'folders', 'space_assets', 'profile_workspace'])
           this.db.prepare('DELETE FROM ' + table + ' WHERE space_id=?').run(spaceId);
+        const unowned = `(prepared_space_id=? OR prepared_space_id IS NULL)
+          AND NOT EXISTS(SELECT 1 FROM revisions WHERE commit_space_id=commits.space_id AND sequence=commits.sequence)
+          AND NOT EXISTS(SELECT 1 FROM protections WHERE commit_space_id=commits.space_id AND sequence=commits.sequence)`;
+        // A deleted destination can own a commit originally accepted in a
+        // still-existing source. Keep a minimal retry tombstone in that source,
+        // never its content or receipt, so stale creation cannot resurrect it.
+        this.db.prepare(`INSERT OR IGNORE INTO retired_page_operations
+          SELECT space_id,operation_id,actor_id,fingerprint FROM commits
+          WHERE ${unowned} AND space_id!=? AND EXISTS(SELECT 1 FROM spaces WHERE spaces.space_id=commits.space_id)`).run(spaceId,spaceId);
+        this.db.prepare(`DELETE FROM commits WHERE ${unowned}`).run(spaceId);
         this.db.prepare('DELETE FROM spaces WHERE space_id=?').run(spaceId);
         this.db.prepare(`DELETE FROM asset_objects WHERE hash IN
           (SELECT hash FROM deleted_space_assets WHERE space_id=?)
@@ -1115,58 +1399,6 @@ export class SqliteStore implements SpaceStore {
       .prepare('SELECT * FROM roots WHERE space_id=?')
       .all(this.spaceId) as unknown as Row[])
       this.root(row);
-    const commits = this.db
-      .prepare('SELECT * FROM commits WHERE space_id=? ORDER BY sequence')
-      .all(this.spaceId);
-    for (const [i, c] of commits.entries()) {
-      const r = JSON.parse(c.receipt as string) as Receipt;
-      const revisions = this.db
-        .prepare(
-          'SELECT page_id,root_hash FROM revisions WHERE space_id=? AND sequence=? ORDER BY page_id'
-        )
-        .all(this.spaceId, c.sequence!);
-      const heads = Object.fromEntries(
-        revisions.map((v) => [v.page_id, v.root_hash])
-      );
-      if (
-        c.sequence !== i + 1 ||
-        r.sequence !== c.sequence ||
-        r.operationId !== c.operation_id ||
-        (!r.protection && !r.preparedAsset && (!revisions.length || r.head !== heads[r.pageId])) ||
-        (r.preparedAsset && (r.protection || revisions.length ||
-          !this.findRoot(r.pageId, r.head) || !this.assetMeta(r.preparedAsset))) ||
-        stable(r.changedHeads) !== stable(heads)
-      )
-        throw new Fault('BROKEN_STORE');
-      if (r.protection) {
-        const p = this.db
-          .prepare('SELECT * FROM protections WHERE space_id=? AND sequence=?')
-          .get(this.spaceId, c.sequence!);
-        if (
-          !p ||
-          revisions.length ||
-          r.head !== p.root_hash ||
-          r.pageId !== p.page_id ||
-          r.protection.contextId !== p.context_id ||
-          r.protection.generation !== p.generation ||
-          r.protection.baseHead !== p.base_head ||
-          c.actor_id !== p.actor_id ||
-          !this.findRoot(r.pageId, p.base_head as string)
-        )
-          throw new Fault('BROKEN_PROTECTION');
-        if (p.pending) {
-          const command = parseCommand(JSON.parse(p.pending as string));
-          if (
-            command.method !== 'editor.apply' ||
-            command.spaceId !== this.spaceId ||
-            command.pageId !== r.pageId ||
-            command.contextId !== p.context_id ||
-            command.generation > Number(p.generation)
-          )
-            throw new Fault('BROKEN_PROTECTION');
-        }
-      }
-    }
     const bad = this.db
       .prepare(
         `SELECT r.page_id FROM revisions r WHERE r.space_id=? GROUP BY r.page_id
@@ -1272,6 +1504,15 @@ export class SqliteStore implements SpaceStore {
       visitor(root, this.assetLinks(root));
     }
   }
+  assertPageCreationAvailable(pageId: string): void {
+    if (this.db.prepare('SELECT 1 FROM retired_pages WHERE space_id=? AND page_id=?').get(this.spaceId,pageId))
+      throw new Fault('PAGE_DELETED');
+  }
+  assertWritablePages(pageIds: readonly string[]): void {
+    if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');
+    for (const pageId of new Set(pageIds))
+      this.owner.assertPageWritable(this.spaceId, pageId);
+  }
   async publishAsset(
     command: Mutation & { mime: AssetMeta['mime'] },
     bytes: Uint8Array
@@ -1344,6 +1585,13 @@ export class SqliteStore implements SpaceStore {
     if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');
     if (this.owner.failed) throw new Fault('STORE_UNAVAILABLE');
     const operation = this.spaceId + ':' + command.operationId;
+    const retired = this.db.prepare('SELECT actor_id,fingerprint FROM retired_page_operations WHERE space_id=? AND operation_id=?')
+      .get(this.spaceId, command.operationId);
+    if (retired) {
+      if (retired.actor_id !== actorId) throw new Fault('OPERATION_NOT_OWNED');
+      if (retired.fingerprint !== digest(stable(command))) throw new Fault('OPERATION_ID_REUSED');
+      throw new Fault('PAGE_DELETED');
+    }
     const row = this.db
       .prepare('SELECT * FROM commits WHERE space_id=? AND operation_id=?')
       .get(this.spaceId, command.operationId);
@@ -1351,8 +1599,20 @@ export class SqliteStore implements SpaceStore {
       if (row.actor_id !== actorId) throw new Fault('OPERATION_NOT_OWNED');
       if (row.fingerprint !== digest(stable(command)))
         throw new Fault('OPERATION_ID_REUSED');
+      const receipt = JSON.parse(String(row.receipt)) as Receipt;
+      // Original transaction identity is not permission to access a moved
+      // note. Exact replay remains valid only while all affected resources
+      // belong to the command's current Space.
+      const current = receipt.preparedAsset
+        ? row.prepared_space_id === this.spaceId
+        : receipt.protection
+          ? Boolean(this.db.prepare('SELECT 1 FROM protections WHERE commit_space_id=? AND sequence=? AND space_id=?')
+              .get(this.spaceId, row.sequence!, this.spaceId))
+          : Number(this.db.prepare('SELECT COUNT(*) AS n FROM revisions WHERE commit_space_id=? AND sequence=? AND space_id=?')
+              .get(this.spaceId, row.sequence!, this.spaceId)!.n) === Object.keys(receipt.changedHeads).length;
+      if (!current) throw new Fault('NOT_FOUND');
       if (this.owner.uncertain === operation) this.owner.uncertain = undefined;
-      return JSON.parse(row.receipt as string);
+      return receipt;
     }
     // This process retained a COMMIT uncertainty; reopen is required before a new write.
     if (this.owner.uncertain)
@@ -1410,15 +1670,21 @@ export class SqliteStore implements SpaceStore {
       return atomic(
         this.db,
         () => {
+          // Recheck persisted lifecycle after asynchronous media publication,
+          // inside the same transaction as roots, heads and the receipt.
+          this.assertWritablePages(options.writablePageIds ?? []);
+          if(command.method==='page.create' && options.creationFolderId)this.owner.assertNoteDestination(this.spaceId,options.creationFolderId);
+          if (command.method === 'page.create') this.assertPageCreationAvailable(command.pageId);
           // All guards are checked before any root/head/outcome write.
           for (const { root, expectedHead } of changes)
             if ((this.load(root.pageId)?.head ?? null) !== expectedHead)
               throw new Fault('CONFLICT');
           const sequence = Number(
             this.db
-              .prepare('SELECT COALESCE(MAX(sequence),0)+1 AS n FROM commits WHERE space_id=?')
-              .get(this.spaceId)!.n
+              .prepare('UPDATE history_clock SET last_sequence=last_sequence+1 WHERE singleton=1 RETURNING last_sequence AS n')
+              .get()!.n
           );
+          if (!Number.isSafeInteger(sequence) || sequence < 1) throw new Fault('HISTORY_SEQUENCE_LIMIT');
           for (const [hash, meta] of Object.entries(options.objects ?? {}))
             this.owner.registerAsset(this.spaceId, hash, meta);
           const receipt = {
@@ -1452,9 +1718,10 @@ export class SqliteStore implements SpaceStore {
             this.insertLinks(change.root, change.links);
           if (protection) this.insertLinks(protection.root, protection.links);
           this.db
-            .prepare('INSERT INTO commits VALUES(?,?,?,?,?,?)')
+            .prepare('INSERT INTO commits(space_id,prepared_space_id,sequence,operation_id,fingerprint,receipt,actor_id) VALUES(?,?,?,?,?,?,?)')
             .run(
               this.spaceId,
+              preparation ? this.spaceId : null,
               sequence,
               command.operationId,
               digest(stable(command)),
@@ -1463,10 +1730,11 @@ export class SqliteStore implements SpaceStore {
             );
           if (protection)
             this.db
-              .prepare('INSERT INTO protections VALUES(?,?,?,?,?,?,?,?,?)')
+              .prepare('INSERT INTO protections(space_id,sequence,commit_space_id,page_id,context_id,actor_id,generation,base_head,root_hash,pending) VALUES(?,?,?,?,?,?,?,?,?,?)')
               .run(
                 this.spaceId,
                 sequence,
+                this.spaceId,
                 command.pageId,
                 protection.contextId,
                 actorId,
@@ -1477,8 +1745,8 @@ export class SqliteStore implements SpaceStore {
               );
           for (const { root } of changes) {
             this.db
-              .prepare('INSERT INTO revisions VALUES(?,?,?,?)')
-              .run(this.spaceId, sequence, root.pageId, root.head);
+              .prepare('INSERT INTO revisions(space_id,sequence,commit_space_id,page_id,root_hash) VALUES(?,?,?,?,?)')
+              .run(this.spaceId, sequence, this.spaceId, root.pageId, root.head);
             this.db
               .prepare(
                 'INSERT INTO heads VALUES(?,?,?) ON CONFLICT(space_id,page_id) DO UPDATE SET sequence=excluded.sequence'
@@ -1491,6 +1759,7 @@ export class SqliteStore implements SpaceStore {
                 .run(this.spaceId, root.pageId, options.timestamp ?? null, options.timestamp ?? null);
             }
           }
+          if(command.method==='page.create' && options.creationFolderId)this.db.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?').run(options.creationFolderId,this.spaceId,command.pageId);
           this.hooks.beforeCommit?.(command);
           return receipt;
         },

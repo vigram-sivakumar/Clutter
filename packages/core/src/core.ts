@@ -76,7 +76,9 @@ class PageOperations {
   }
   private commit(command: Mutation, changes: readonly RootChange[], options: CommitOptions = {}): Promise<Receipt> {
     const timestamp = parseSpaceCreatedAt(this.options?.now?.() ?? new Date().toISOString())!;
-    return this.vault.commit(command, changes, { ...options, timestamp });
+    const writablePageIds = [...new Set(changes.flatMap(({ root }) => this.writeTargets(root))
+      .concat(options.preparation ? this.writeTargets(options.preparation.root) : []))];
+    return this.vault.commit(command, changes, { ...options, timestamp, writablePageIds });
   }
   private links(root: Root): AssetLinks {
     return parseAssetLinks(this.engine.assetLinks?.(root) ?? {});
@@ -173,6 +175,10 @@ class PageOperations {
   }
   private taskPlacement(page: Root): TaskPlacement | undefined {
     return page.kind === 'task' ? this.engine.project(page).task : undefined;
+  }
+  private writeTargets(root: Root): string[] {
+    const noteId = this.taskPlacement(root)?.noteId;
+    return noteId ? [root.pageId, noteId] : [root.pageId];
   }
   private page(id: string, includeInactive = false): Stored {
     const p = this.vault.load(id);
@@ -332,11 +338,19 @@ class PageOperations {
     const prior = this.vault.outcome(c, actorId);
     if (prior) return prior;
     if (c.method === 'page.create') {
+      this.vault.assertPageCreationAvailable(c.pageId);
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
       const root = this.engine.create(c.pageId, c.kind, c);
-      return this.commit(c, this.pageChanges(root));
+      if (c.kind!=='note' && c.parentFolderId!=null) throw new Fault('INVALID_REQUEST');
+      return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId});
     }
     const previous = this.page(c.pageId, c.method === 'editor.protect');
+    // Protection may preserve a draft that existed before Trash, but never
+    // changes accepted content. Normal edits must respect current membership,
+    // even when a view still holds a grant from before the containing folder
+    // was trashed. Commit repeats the guard after asynchronous media work.
+    if (c.method !== 'editor.protect')
+      this.vault.assertWritablePages(this.writeTargets(previous));
     if (c.method === 'media.prepare') {
       const published = await this.vault.publishAsset(c, fromBase64(c.payload));
       return this.commit(c, [], {

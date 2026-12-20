@@ -129,6 +129,13 @@ export class SurfaceRegistry {
       this.entries.delete(key);
     }
   }
+  retirePages(pageIds) {
+    for(const [key,entry] of this.entries){
+      if(!pageIds.includes(entry.pageId))continue;
+      if(entry.reservations.size || !entry.workspace.safeToRelease)throw Error('SURFACE_NOT_SETTLED');
+      entry.workspace.unmount(entry.viewKey);entry.host.remove();entry.frame.remove();this.entries.delete(key);
+    }
+  }
   destroy() {
     for (const entry of this.entries.values()) {
       if (entry.view) entry.workspace.unmount(entry.viewKey);

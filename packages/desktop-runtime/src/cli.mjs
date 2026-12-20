@@ -348,6 +348,21 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read and edit saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
+  for(const lifecycle of ['trash','restore','delete']) {
+    let command=pageOptions(pages.command(lifecycle+' <page>')).requiredOption('--revision <number>','Current metadata revision',Number);
+    if(lifecycle==='delete')command=command.requiredOption('--head <hash>','Current content head').requiredOption('--confirm','Confirm permanent deletion');
+    action(command,async([pageId],options)=>{
+      const space=await target(options.space,options);
+      result(await execute({...base('page.'+lifecycle,options,space.spaceId),pageId,expectedRevision:options.revision,
+        ...(lifecycle==='delete'?{expectedHead:options.head,confirm:options.confirm}:{})}));
+    },true);
+  }
+  action(pageOptions(pages.command('move <page>')).requiredOption('--revision <number>','Current metadata revision',Number)
+    .requiredOption('--head <hash>','Current content head').option('--to-space <id>','Destination Space').option('--folder <id>','Destination folder').option('--inbox','Move to Inbox'),async([pageId],options)=>{
+      if(Boolean(options.folder)===Boolean(options.inbox))throw failure('INVALID_ARGUMENT','Choose --folder or --inbox.');
+      const source=await target(options.space,options),destination=options.toSpace?await target(options.toSpace,options):source;
+      result(await execute({...base('page.move',options,source.spaceId),pageId,expectedRevision:options.revision,expectedHead:options.head,destinationSpaceId:destination.spaceId,parentFolderId:options.folder??null}));
+    },true);
   action(pageOptions(pages.command('metadata').description('List current note descriptions, icons, Favorites and metadata revisions')), async (_, options) => {
     const space = await target(options.space, options);
     result(await execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: space.spaceId }));
@@ -380,7 +395,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
           expectedRevision: options.revision, patch: { favorite } }));
       }, true);
   }
-  action(pageOptions(pages.command('create [title]').description('Create an unfiled note; title may be empty'))
+  action(pageOptions(pages.command('create [title]').description('Create a note; title may be empty'))
+    .option('--folder <id>','Create directly in this Notes folder')
     .option('--body <text>', 'Plain text body, one paragraph per line')
     .option('--content-file <path>', 'Structured page content JSON instead of title/body')
     .option('--properties <json>', 'Typed properties as JSON')
@@ -393,7 +409,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const command = base('page.create', options, space.spaceId);
     // Stable translation: an uncertain create must retry with exactly the same page identity.
     const pageId = options.pageId ?? 'page-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
-    result(await execute({ ...command, pageId, kind: 'note', content, properties }));
+    result(await execute({ ...command, pageId, kind:'note',content,properties,...(options.folder?{parentFolderId:options.folder}:{}) }));
   }, true);
   action(pageOptions(pages.command('list'))
     .option('--limit <number>', 'Maximum number of pages', Number).option('--after <id>', 'Pagination token'), async (_, options) => {
