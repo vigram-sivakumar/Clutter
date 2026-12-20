@@ -1,0 +1,65 @@
+.page-banner {
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+/* Only the outer background extends behind the cover. The cover begins at
+   the end of the content row: cancel the page gap and the radius extension. */
+.page-banner--inset {
+  width: calc(100% - 2 * var(--space-8));
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  padding-bottom: var(--radius-md);
+  margin-bottom: calc(0px - var(--page-content-gap) - var(--radius-md));
+  margin-inline: var(--space-8);
+}
+
+.page-banner--full-width {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+
+.page-banner--neutral {
+  background: var(--surface-tertiary);
+  color: var(--foreground-secondary);
+}
+
+.page-banner--danger {
+  background: var(--surface-danger);
+  color: var(--foreground-on-danger);
+}
+
+.page-banner__content {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 40px;
+  padding: var(--space-8);
+  gap: var(--space-12);
+}
+
+.page-banner__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+}
+
+.page-banner__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+/* Preserve the existing archived outline treatment on the danger surface.
+   Other Button variants retain their own appearance. */
+.page-banner--danger .page-banner__actions .button--outline {
+  color: var(--foreground-on-danger);
+  border: 1px solid var(--foreground-on-danger);
+  box-shadow: none;
+}

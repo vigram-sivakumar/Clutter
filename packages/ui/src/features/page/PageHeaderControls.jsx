@@ -48,7 +48,7 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
       {mountIdentity && (
         <Button
           ref={iconButton}
-          className="page-header__identity icon-picker-trigger"
+          className="page-header-controls__identity icon-picker-trigger"
           isIconOnly
           variant="ghost"
           interaction="subtle"

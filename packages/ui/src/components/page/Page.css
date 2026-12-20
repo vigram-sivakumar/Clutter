@@ -49,14 +49,12 @@
   container: clutter-page / inline-size;
 }
 
-.page__content[data-scroll-viewport] {
-  overflow-x: hidden;
-  overflow-y: auto;
-  gap: var(--space-32);
-}
-
 .page__content[data-scroll-viewport],
 .note-scroll[data-scroll-viewport] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  --page-content-gap: var(--space-32);
+  gap: var(--page-content-gap);
   --scroll-viewport-top-inset: var(--scroll-viewport-clearance);
   --scroll-viewport-bottom-inset: var(--scroll-viewport-clearance);
   --page-scroll-threshold: var(--space-96);
@@ -70,12 +68,8 @@
 .page__content[data-scroll-viewport]::after,
 .note-scroll[data-scroll-viewport]::after {
   content: '';
-  flex: 0 0 var(--page-scroll-clearance);
+  flex: 0 0 max(0px, calc(max(var(--page-scroll-clearance), var(--page-scroll-threshold)) - var(--page-content-gap)));
   pointer-events: none;
-}
-
-.page__content[data-scroll-viewport]::after {
-  flex-basis: calc(var(--page-scroll-clearance) - var(--space-32));
 }
 
 .page__document:has(> .page__content[data-page-scrollable])::before,

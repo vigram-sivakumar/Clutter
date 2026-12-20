@@ -14,7 +14,9 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
         import { Entry } from './components/entry/Entry.jsx';
         import { Input } from './components/input/Input.jsx';
         import { Pill } from './components/pill/Pill.tsx';
-        import { PageHeader } from './components/page/PageHeader.jsx';
+        import { PageTitleSection } from './components/page/PageTitleSection.jsx';
+        import { Page } from './components/page/Page.jsx';
+        import { PageBanner } from './components/page/PageBanner.jsx';
         import { focusFromTab } from './interaction/inputModality';
         window.calls = { row: 0, trailing: 0, pill: 0, remove: 0 };
         window.tabInto = (target, event) => focusFromTab(target, event);
@@ -24,7 +26,13 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
           </Entry>
           <Input aria-label="Description" multiline defaultValue="Description text" trailing={<button>Clear description</button>} />
           <Input aria-label="Name" defaultValue="Folder name" className="name-field" />
-          <PageHeader title="Page title" />
+          <Page topBar={<span>Topbar</span>} banner={<PageBanner message="Example notice" variant="danger" actions={<button onClick={() => window.calls.banner = true}>Restore</button>} layout="inset" />}
+            cover={<aside className="test-cover" />} coverPlacement="above">
+            <PageTitleSection title="Page title" />
+          </Page>
+          <PageTitleSection controls={<button>Title controls</button>} bannerWithoutTopCover>
+            <div className="test-editor">Retained editor</div>
+          </PageTitleSection>
           <Pill label="Open tag" variant="accent-subtle" onNavigate={() => window.calls.pill++}
             onRemove={() => window.calls.remove++} removeLabel="Remove tag">Project</Pill>
         </>);
@@ -60,7 +68,20 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
     dom.window.tabInto(name, new dom.window.KeyboardEvent('keydown', { key: 'Tab' }));
     assert.equal(name.selectionStart, name.value.length);
     assert.equal(name.selectionEnd, name.value.length);
-    assert.ok(doc.querySelector('.page-header__controls'));
+    const content = doc.querySelector('.page__content');
+    assert.ok(content.hasAttribute('data-scroll-viewport'));
+    assert.deepEqual([...content.children].map(node => node.classList[0]), ['page-banner', 'test-cover', 'page-title-section']);
+    const banner = content.firstElementChild;
+    assert.ok(banner.matches('.page-banner--danger.page-banner--inset'));
+    assert.equal(banner.querySelector('.page-banner__message').textContent, 'Example notice');
+    banner.querySelector('button').click();
+    assert.equal(dom.window.calls.banner, true);
+    assert.ok(content.querySelector('.page-title-section__controls'));
+    assert.equal(content.querySelector('.page-title-section__title').textContent, 'Page title');
+    const unified = doc.querySelector('.page-title-section[data-unified-editor]');
+    assert.ok(unified.hasAttribute('data-banner-without-top-cover'));
+    assert.equal(unified.querySelector('.test-editor').textContent, 'Retained editor');
+    assert.equal(unified.querySelector('h1'), null, 'the shell cannot create a duplicate editable title');
     const pill = doc.querySelector('.pill');
     pill.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     assert.equal(dom.window.calls.pill, 1);

@@ -16,7 +16,7 @@ export function PageHeaderActions({ resource, handlers, hasCover, hasDescription
       buttonSize="large"
       menuLabel="Title section actions"
       buttonProps={{
-        className: 'page-header__menu',
+        className: 'page-header-controls__menu',
         variant: 'outline-fill',
         'aria-label': 'Title section actions',
         title: 'Title section actions',

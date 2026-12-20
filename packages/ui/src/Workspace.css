@@ -117,22 +117,16 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
 }
-.note-scroll > .editor-content {
+
+/* Keep the existing canvas full width for marquee and handle hit testing.
+   Its retained surface uses the page column, not a hard-coded inset. */
+.editor-content {
+  display: flex;
+  justify-content: center;
   flex: 1 0 auto;
-  padding: 10px 36px 0;
-}
-.note-scroll h1 {
-  font-size: var(--text-md-title);
-  font-weight: var(--fw-bold);
-  line-height: var(--lh-md-title);
-  letter-spacing: var(--ls-md-title);
-  margin: 25px 0 20px;
-}
-.tab-panel .editor-content .ProseMirror {
-  min-height: 320px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* Prepare actual editor surfaces with layout before attaching them. */

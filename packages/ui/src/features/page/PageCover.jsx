@@ -25,7 +25,7 @@ function imagePng(image) {
 
 export function PageCover({
   image, resource, placement, hidden, position, onSavePosition, onLoadFailureChange,
-  triggerRef, handlers, openExternal, hasEmoji, titlebarOverlay, notify,
+  triggerRef, handlers, openExternal, titlebarOverlay, notify,
 }) {
   const [open, setOpen] = useState(false);
   const [repositioning, setRepositioning] = useState(false);
@@ -197,7 +197,6 @@ export function PageCover({
       className="page-cover"
       data-hidden={hidden || undefined}
       data-load-failed={failed || undefined}
-      data-emoji-overlap={hasEmoji || undefined}
       data-repositioning={repositioning || undefined}
       inert={hidden || failed ? '' : undefined}
     >

@@ -6,6 +6,99 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Page layout parity and reusable banner — 20 December 2026
+
+User approves matching Markdown main's Page, TopBar, TitleSection, Banner,
+Top/Right Cover and content column around the retained Structured editor.
+This is a presentation-only increment; no Trash/Restore UI wiring, placement,
+new editor behavior, body model, persistence, menu catalogue or navigation
+change. The active remote and clean read-only source checkout both resolve
+to e15e4d055789fb167e2737c54c1f8e4b115483e0; working in a writable isolated
+clone on work/structured-ui-shell. Main is read from its separate checkout
+at 358788ac37e0e33aa417b24271603f012d4b44de. The earlier page-layout commit
+52941cec2 was reverted by 1ad14dc76; do not blindly restore it. Its reason
+is not documented in Git. Current user explicitly authorizes this slice.
+
+Impact/reuse: Page/PageTopBar remain shared; align common scroll gap/tail,
+centre the existing full-width marquee canvas's actual editor surface on
+the same column as main, unify preview and live title controls, retain
+the canonical PM title and description widget, and use main's generic
+banner/action layout with a cover-aware slot. Main's PageTitleSection
+40px top inset, 12px and 4px header gaps, 32px section gap, 720px width,
+title tokens and top-cover negative overlap guide the presentation.
+The per-pane view, stable host/attach/detach, close guards and scoped
+metadata commands remain unchanged. Verify emitted UI/styles plus
+surface, description/icon, cover, startup and navigation regressions;
+native keyboard, gestures and paint evidence separately. User subsequently
+authorized publishing this checkpoint on the Structured branch; no merge.
+Preserve the earlier placement/lifecycle
+recovery handover below; that work remains deferred for this slice.
+
+Implemented/source-reviewed and tested on the isolated worktree:
+- Replaced the preview-only PageHeader and PageHeaderPreview, and saved
+  page-cover-title-actions wrapper/rules, with a single PageTitleSection.
+  Actual title remains the canonical editor title; the section's editor
+  slot is necessarily one title/description/body surface, not the three
+  independent editable regions on main. No JS editor changes.
+- Page and note scrollports now use the same 32px section gap/96px threshold/
+  trailing extent; common column uses calc(100% - 80px), max 720px. The
+  actual editor surface is centered by the existing full-width canvas;
+  removed the development 10px/36px and root 12px padding, broad
+  Workspace h1 rule and staging-only min-height discrepancy. The existing
+  live 320px editor minimum and body typography/heading computed styles
+  are retained to avoid changing body editing/hit targets. Title uses
+  32px/40px/700, 12px controls gap, 4px description and 32px body separation.
+  Inactive panes reserve the title controls' minimal row; real actions/
+  cover remain scoped to the active pane as before.
+- Main's existing PageTopBar layout is already present; disabled Back/
+  Forward and current scoped menu wiring remain unchanged. Top and right
+  cover retain current callbacks, image load/recovery, sidebar responsive
+  suppression and window-local placement. Top overlap derives from the
+  rendered visible identity, including failed/loading icon states, not
+  configured-but-invisible data. Hide/failure removes the top cover from
+  gap layout. Main-derived PageBanner is generic above the title/top
+  cover with neutral/danger variants and feature-owned action slots;
+  no lifecycle banner trigger, Restore, or read-mode writer is introduced.
+- Existing SurfaceRegistry stage/attach/detach, pane/view keys, focus/
+  viewport restoration, editor slot, metadata admission, Core/CLI/MCP and
+  storage are unchanged apart from the visual column class on the host.
+  No legacy controllers, extra semantic ownership, new dependency or
+  font/image asset. Typography follows existing shared system-font tokens.
+
+Verification (macOS Node24.11.0, offline exact dependencies):
+- PASS typecheck, boundary checker (395 shared sources), git diff --check.
+- PASS 189/189 focused editor/editor-boundaries/navigation/surfaces/
+  resource-menu/ui-components tests, including actual editor/CLI/MCP,
+  retained contexts and banner danger/action fixture (generic,
+  unrelated to lifecycle wiring). Final emitted app run PASS5/5:
+  node --test --test-name-pattern='bundled startup reveals|bundled saved-note Favorites|bundled Space restores an empty pane|bundled saved page shares|served editor CSS' packages/desktop-runtime/test/foundation-desktop.test.mjs
+  Includes top/right cover, restore/startup, true SQLite/Core + injected
+  transport metadata/icon/description changes, stable PM identity and
+  CSS bundle assertions. Diagnostic assertions in the existing installed-
+  owner description/icon tests retain their real host requirement;
+  both could not reach the UI (OWNER_UNAVAILABLE_NO_FALLBACK at launch).
+  No claim these two passed. No new full suite or native acceptance.
+- Browser launcher blocked by macOS Mach port permissions; the supported
+  browser could not navigate to the local file (URL policy). Produced
+  self-contained comparison HTML with source-derived main reference
+  and actual emitted Structured DOM/CSS, synthetic same-note cover/banner
+  fixtures, state toggles and geometry readouts; parsed HTML/script but
+  could not inspect rendered native/browser paint in this session.
+  Manual checks: both themes, no cover/Top/Right, icon/no icon and failed
+  load, banner no-cover/top, long titles/descriptions, small/split panes,
+  hover/menu focus, keyboard title→body and description arrows/Enter/Escape,
+  marquee/handle gutters, scroll restoration and clearance. Comparison
+  is not native acceptance.
+
+Publication: user explicitly requested push after review delivery. The
+remote ref was independently verified at e15e4d055789fb167e2737c54c1f8e4b115483e0.
+Publish this exact reviewed source tree and ledger with a normal commit on
+that parent, fast-forward only. The previously delivered guarded ZIP is
+a pre-publication snapshot, not something to apply after pulling the commit.
+Next action: pull the published checkpoint, open the comparison and perform
+the scoped native visual/keyboard checks. No main merge; do not start
+Trash/Restore or missing placement implementation until directed.
+
 ### Current publication recovery — 20 December 2026
 
 User explicitly requests push and ledger update now. This authorizes a

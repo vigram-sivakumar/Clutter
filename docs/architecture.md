@@ -448,6 +448,18 @@ display image before replacing the current cover. Shared image presentation
 keeps the loaded tier on screen while a larger image decodes. Resizing changes
 display URLs without modifying the stored photo reference or its credit.
 
+The shared PageTitleSection uses the same content-width and maximum-width
+tokens for preview title and live note controls/retained editor surface.
+The outer full-width selection canvas retains the existing pane's hit targets;
+no second editable title is mounted. Both page scrollports share the section
+gap and trailing clearance. The title/body boundary remains in the same
+ProseMirror root (the description is its existing non-document widget);
+only the page-title presentation and section spacing follow Markdown main.
+The shared PageBanner accepts a message, neutral/danger appearance and
+caller-supplied actions, with inset layout preceding a visible top cover
+and full-width layout otherwise. No lifecycle command is connected merely
+by adding this presentation component.
+
 The Page cover menu uses the shared action catalog and cover profile.
 The top cover sits in the active note pane's scroll area. The side cover
 collapses around its fixed-width image. Placement, visibility, and crop

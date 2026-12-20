@@ -2,16 +2,16 @@
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-body);
   line-height: var(--lh-ui-body);
-  max-width: 720px;
+  max-width: var(--editor-width-max);
 }
 
 /* The retained editor's public non-document widget occupies the same title
-   section gap as main, without changing the no-description title layout. */
-.ProseMirror > h1[data-title]:has(+ .page-description-slot) {
+   section gap as main, and the main 32px section separation. */
+.editor-surface > .ProseMirror > h1[data-title]:has(+ .page-description-slot) {
   margin-bottom: var(--space-4);
 }
 .page-description-slot {
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-32);
   user-select: text;
   -webkit-user-select: text;
 }

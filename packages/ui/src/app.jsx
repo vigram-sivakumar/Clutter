@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { mountPageHeaderSlot } from '@clutter/editor/browser';
 import { PageDescription } from './components/page/PageDescription';
+import { PageTitleSection } from './components/page/PageTitleSection.jsx';
 import { useResourceIconSource } from './components/icon/useResourceIconSource';
 import { Page } from './components/page/Page.jsx';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
@@ -143,8 +144,12 @@ const NoteView = memo(function NoteView({
       onPointerDown={() => model.selectPane(tabId, paneId, false, true)}
     >
       <div ref={viewport} className="note-scroll" data-scroll-viewport="">
-        {heading}
-        <div className="editor-content" ref={target} data-block-selection-canvas="" />
+        {heading?.banner}
+        {heading?.cover}
+        <PageTitleSection controls={heading?.controls} bannerWithoutTopCover={heading?.bannerWithoutTopCover}>
+          {heading?.recovery}
+          <div className="editor-content" ref={target} data-block-selection-canvas="" />
+        </PageTitleSection>
         {showDescription && createPortal(
           <>
           <PageDescription

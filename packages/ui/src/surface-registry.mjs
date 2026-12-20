@@ -42,7 +42,7 @@ export class SurfaceRegistry {
           let entry = this.entries.get(key);
           if (!entry) {
             const host = this.document.createElement('div');
-            host.className = 'editor-surface';
+            host.className = 'editor-surface page-column';
             const frame = this.document.createElement('section');
             frame.className = 'editor-pane';
             const scroll = this.document.createElement('div');

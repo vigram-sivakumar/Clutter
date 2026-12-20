@@ -1,0 +1,50 @@
+.page-title-section__controls > .page-header-controls__menu {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  block-size: var(--space-16);
+  inline-size: var(--height-sm);
+}
+
+@media (hover: hover) {
+  .page-header-controls__menu {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+    /* Keep the hover fade on a separate layer in WKWebView. */
+    will-change: opacity;
+  }
+
+  .page-title-section:not([data-unified-editor]):hover .page-header-controls__menu,
+  .page-title-section[data-unified-editor]:has(> .page-title-section__controls:hover, > .editor-content > .editor-surface > .ProseMirror > h1[data-title]:hover, > .editor-content > .editor-surface > .ProseMirror > .page-description-slot:hover) .page-header-controls__menu,
+  .page-header-controls__menu:is(:focus-visible, [aria-expanded='true']) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-header-controls__menu {
+    transition: none;
+  }
+}
+
+.page-title-section__controls > .page-header-controls__identity {
+  --page-header-icon-size: 72px;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--page-header-icon-size);
+  block-size: var(--page-header-icon-size);
+  color: var(--foreground-secondary);
+}
+
+.page-title-section__controls > .page-header-controls__identity[hidden] { display: none; }
+
+.page-header-controls__identity .app-icon {
+  inline-size: auto;
+  font-size: var(--page-header-icon-size);
+}

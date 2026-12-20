@@ -1500,14 +1500,14 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.ok(pageMore.classList.contains('button--medium'));
     assert.ok(pageMore.querySelector('[data-icon=moreVertical] svg'));
     const headerPreview = emptyContent.firstElementChild;
-    assert.ok(headerPreview?.matches('header.page-header'));
+    assert.ok(headerPreview?.matches('header.page-title-section'));
     assert.equal(headerPreview.nextElementSibling, null);
     assert.ok(emptyContent.hasAttribute('data-scroll-viewport'));
     assert.equal(headerPreview.querySelector('h1').textContent, 'Project kickoff');
     assert.equal(headerPreview.querySelector('[aria-hidden=true] .emoji-icon').textContent, '🍊');
     const headerMore = headerPreview.querySelector('button[aria-label="Title section actions"]');
     assert.ok(headerMore, 'the title section has its own More actions button');
-    assert.ok(headerMore.previousElementSibling.matches('button.page-header__identity'));
+    assert.ok(headerMore.previousElementSibling.matches('button.page-header-controls__identity'));
     assert.ok(headerMore.matches('.button--large.button--outline-fill'));
     const headerMenuIcon = headerMore.querySelector('[data-icon=moreHorizontal] svg');
     assert.equal(headerMenuIcon.getAttribute('width'), '16');
@@ -2505,7 +2505,12 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.ok(editor.closest('.page-area > .page'));
     assert.ok(editor.closest('.note-scroll'));
     assert.equal(editor.closest('.page__content').hasAttribute('data-scroll-viewport'), false);
-    assert.equal(editor.closest('.page__content').querySelector('.page-header'), null);
+    const liveTitleSection = editor.closest('.page-title-section[data-unified-editor]');
+    assert.ok(liveTitleSection);
+    assert.equal(liveTitleSection.querySelectorAll('.ProseMirror > h1[data-title]').length, 1);
+    assert.equal(liveTitleSection.querySelector('.page-title-section__title'), null);
+    assert.ok(editor.closest('.editor-surface.page-column'));
+    assert.ok(editor.closest('[data-block-selection-canvas]'));
     const restoredTopBar = editor.closest('.page__content').previousElementSibling;
     assert.ok(restoredTopBar.matches('.page-topbar'));
     assert.equal(restoredTopBar.querySelectorAll('.page-topbar__history button:disabled').length, 2);
@@ -2523,7 +2528,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(ui.doc.querySelector('[role=progressbar]'), null);
     assert.equal(editor.closest('[inert]'), null);
     assert.equal(editor.closest('[data-tauri-drag-region]'), null);
-    const liveTitleActions = ui.doc.querySelector('.page-cover-title-actions button');
+    const liveTitleActions = ui.doc.querySelector('.page-title-section__controls button');
     liveTitleActions.click();
     await ui.wait(() => !!headerMenu());
     menuChoice(headerMenu(), 'Cover image').click();
@@ -2638,7 +2643,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/Page.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageTopBar.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageBreadcrumb.css')));
-  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageHeader.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageTitleSection.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageCover.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageCoverPicker.css')));
   assert.match(styles, /\.page-cover-picker__source\s*\{[^}]*appearance:\s*none;[^}]*padding:\s*0;[^}]*border:\s*0;/);
@@ -2656,9 +2661,15 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.match(styles, /\.icon-picker__image\s*\{[^}]*gap:\s*var\(--space-12\);/);
   assert.match(styles, /\.icon-picker__hint,\s*\.icon-picker__image-error\s*\{[^}]*text-align:\s*center;/);
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/emoji-tray/EmojiTray.css')));
-  assert.match(styles, /\.page-header\s*\{[^}]*inline-size:\s*var\(--content-width\);[^}]*max-inline-size:\s*var\(--editor-width-max\);/);
-  assert.match(styles, /\.page-header__title\s*\{[^}]*font-size:\s*var\(--text-md-title\);/);
-  const headerMenuButtonStyles = styles.match(/\.page-header__controls > \.page-header__menu\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageBanner.css')));
+  assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageHeaderControls.css')));
+  assert.match(styles, /\.page-title-section\s*\{[^}]*gap:\s*var\(--space-12\);/);
+  assert.match(styles, /\.page-column,[^}]*width:\s*var\(--content-width\);[^}]*max-width:\s*var\(--editor-width-max\);/);
+  assert.match(styles, /\.page-title-section__title\s*\{[^}]*font-size:\s*var\(--text-md-title\);/);
+  assert.match(styles, /\.editor-surface > \.ProseMirror > h1\[data-title\]\s*\{[^}]*font-size:\s*var\(--text-md-title\);[^}]*font-weight:\s*var\(--fw-bold\);[^}]*margin:\s*0 0 var\(--space-32\);/);
+  assert.match(styles, /\.page-banner--inset\s*\{[^}]*margin-bottom:[^;]*--page-content-gap/);
+  assert.doesNotMatch(styles, /\.page-cover-title-actions|padding:\s*10px 36px 0/);
+  const headerMenuButtonStyles = styles.match(/\.page-title-section__controls > \.page-header-controls__menu\s*\{([^}]+)\}/)?.[1] ?? '';
   assert.match(headerMenuButtonStyles, /appearance:\s*none;/);
   assert.match(headerMenuButtonStyles, /display:\s*inline-flex;/);
   assert.match(headerMenuButtonStyles, /block-size:\s*var\(--space-16\);/);
@@ -5285,7 +5296,9 @@ test('bundled folder Trash menu removes tree and favorite shortcuts in peer wind
 test('bundled title-section Description uses the saved note metadata path and retains the document surface', async t => {
   const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'note-description-profile') });
   sessions.push(dir);
-  const session = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const session = readSession(dir, resources), launched = await run(dir);
+  assert.equal(launched.code, 0, launched.err || launched.out);
+  const owner = JSON.parse(launched.out);
   const command = async input => {
     const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
     assert.equal(result.code, 0, result.out + result.err);
@@ -5404,7 +5417,9 @@ test('bundled title-section Description uses the saved note metadata path and re
 test('bundled saved-note icon picker uses guarded current metadata, scoped image bytes and retained editor', async t => {
   const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'note-icon-profile') });
   sessions.push(dir);
-  const session = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const session = readSession(dir, resources), launched = await run(dir);
+  assert.equal(launched.code, 0, launched.err || launched.out);
+  const owner = JSON.parse(launched.out);
   const command = async input => {
     const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
     assert.equal(result.code, 0, result.out + result.err);
@@ -5432,7 +5447,7 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   t.after(() => { ui.dom.window.close(); peer.dom.window.close(); });
   const picker = () => ui.doc.querySelector('[role=dialog][aria-label="Choose icon"]');
   const header = () => ui.doc.querySelector('button[aria-label="Title section actions"]');
-  const icon = browser => browser.doc.querySelector('.page-cover-title-actions button[aria-label="Change icon"]:not([hidden])');
+  const icon = browser => browser.doc.querySelector('.page-title-section__controls button[aria-label="Change icon"]:not([hidden])');
   const breadcrumb = browser => browser.doc.querySelector('.page-breadcrumb');
   const menu = () => ui.doc.querySelector('[role=menu][aria-label="Title section actions"]');
   const choice = () => [...(menu()?.querySelectorAll('[role=menuitem]') ?? [])].find(node => node.textContent.trim() === 'Change icon');
@@ -5473,11 +5488,11 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   assert.ok(validationImage);
   validationImage.dispatchEvent(new ui.dom.window.Event('load'));
   ui.dom.window.Image = OriginalImage;
-  await ui.wait(() => !picker() && ui.doc.querySelector('.page-cover-title-actions img')?.src.startsWith('blob:note-icon-'));
-  await peer.wait(() => peer.doc.querySelector('.page-cover-title-actions img')?.src === 'blob:peer-note-icon');
-  const image = ui.doc.querySelector('.page-cover-title-actions img');
+  await ui.wait(() => !picker() && ui.doc.querySelector('.page-title-section__controls img')?.src.startsWith('blob:note-icon-'));
+  await peer.wait(() => peer.doc.querySelector('.page-title-section__controls img')?.src === 'blob:peer-note-icon');
+  const image = ui.doc.querySelector('.page-title-section__controls img');
   image.dispatchEvent(new ui.dom.window.Event('load'));
-  peer.doc.querySelector('.page-cover-title-actions img').dispatchEvent(new peer.dom.window.Event('load'));
+  peer.doc.querySelector('.page-title-section__controls img').dispatchEvent(new peer.dom.window.Event('load'));
   await ui.wait(() => icon(ui) && revoked.includes('blob:note-icon-1'));
   const saved = await metadata();
   const read = await command({ method: 'page.icon.read', spaceId, pageId, hash: saved.icon.hash });
@@ -5679,4 +5694,76 @@ test('bundled Space restores an empty pane after navigation fallback without a d
   }
   assert.deepEqual(single.errors, []);
   assert.deepEqual(split.errors, []);
+});
+
+test('bundled saved page shares the title section and centered column without replacing the editor', async t => {
+  // The host transport alone is injected; the emitted application still uses
+  // the production Core, SQLite metadata and retained editor.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'shared-page-layout-profile');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Page layout');
+  const { spaceId } = space;
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const core = new ProfileSpaces(profile);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  async function command(input) {
+    const reply = await route({ apiVersion: 1, spaceId, ...input });
+    assert.equal(reply.ok, true, JSON.stringify(reply));
+    return reply.value;
+  }
+  const pageId = 'layout-note';
+  await command({ method: 'page.create', pageId, operationId: 'layout-create', kind: 'note',
+    content: pageContent('Project kickoff', 'Bring together the ideas, decisions and next steps.'), properties: {} });
+  await command({ method: 'page.metadata.update', pageId, expectedRevision: 1,
+    operationId: 'layout-identity', patch: { icon: { type: 'emoji', emoji: '🍊' }, description: 'A shared space for the project.' } });
+  const before = await command({ method: 'page.read', pageId });
+  const config = { url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId,
+    token: 'test-ui', bootNonce: 'shared-page-layout', initialPageId: pageId, windowId: 'shared-page-layout' };
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') {
+      const { spaceId: target, ...record } = input;
+      return Response.json({ ok: true, value: layout.execute(record, target) });
+    }
+    assert.equal(path, '/api');
+    return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser(config, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const section = () => ui.doc.querySelector('.note-scroll > .page-title-section[data-unified-editor]');
+  await ui.wait(() => section()?.querySelector('.page-description [role=textbox]') &&
+    section()?.querySelector('.page-header-controls__identity'));
+  const initial = section();
+  const editor = initial.querySelector('.editor-surface.page-column > .ProseMirror');
+  assert.ok(editor);
+  const controls = initial.firstElementChild;
+  assert.ok(controls.matches('.page-title-section__controls'));
+  assert.equal(controls.querySelector('.emoji-icon').textContent, '🍊');
+  assert.equal(initial.lastElementChild.className, 'editor-content');
+  assert.equal(editor.querySelector('h1[data-title]').textContent, 'Project kickoff');
+  assert.ok(editor.querySelector('h1[data-title]').nextElementSibling.matches('.page-description-slot'));
+  assert.equal(editor.querySelector('.page-description').textContent, 'A shared space for the project.');
+  assert.equal(editor.closest('.note-scroll').parentElement.dataset.page, pageId);
+  assert.equal(editor.closest('.page__content').hasAttribute('data-scroll-viewport'), false);
+  assert.equal(editor.closest('.note-scroll').hasAttribute('data-scroll-viewport'), true);
+  assert.equal(initial.querySelector('.page-title-section__title'), null);
+  assert.equal(initial.querySelector('.page-header-controls__menu').getAttribute('aria-label'), 'Title section actions');
+
+  // A true peer metadata update writes the same owner; the header and
+  // description update without remounting the title/body or changing history.
+  await command({ method: 'page.metadata.update', pageId, expectedRevision: 2,
+    operationId: 'layout-clear', patch: { icon: null, description: null } });
+  await ui.wait(() => !initial.querySelector('.page-description-slot') &&
+    !initial.querySelector('.page-header-controls__identity'));
+  assert.equal(section(), initial);
+  assert.equal(initial.querySelector('.ProseMirror'), editor);
+  assert.deepEqual(await command({ method: 'page.read', pageId }), before);
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.deepEqual(ui.errors, []);
 });

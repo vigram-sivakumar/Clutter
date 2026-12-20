@@ -2,13 +2,13 @@
 @import 'prosemirror-tables/style/tables.css';
 
 .editor-content .ProseMirror {
-  min-height: 420px;
+  min-height: 320px;
   outline: none;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   line-height: normal;
   font-size: 16px;
-  padding: 12px 0;
+  padding: 0;
 }
 .editor-content .ProseMirror p {
   margin-top: 0;
@@ -24,6 +24,17 @@
   min-height: 1.25em;
   font-weight: 600;
 }
+
+/* Only the document title, not the nested inline-task editors. */
+.editor-surface > .ProseMirror > h1[data-title] {
+  font-size: var(--text-md-title);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-md-title);
+  letter-spacing: var(--ls-md-title);
+  min-height: var(--lh-md-title);
+  margin: 0 0 var(--space-32);
+  overflow-wrap: anywhere;
+}
 .ProseMirror h1[data-title][data-placeholder]::before {
   content: attr(data-placeholder);
   position: absolute;
@@ -33,6 +44,10 @@
 
 .ProseMirror h1:not([data-title]) {
   font-size: 1.8rem;
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-md-title);
+  letter-spacing: var(--ls-md-title);
+  margin: 25px 0 20px;
 }
 .ProseMirror h2 {
   font-size: 1.6rem;

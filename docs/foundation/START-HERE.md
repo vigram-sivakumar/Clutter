@@ -127,7 +127,12 @@ and its clipboard leading icon. The copy button's icon stays unchanged. Settings
 The footer Help button previews Keyboard shortcuts, Markdown guide, Contact Us,
 and Privacy Policy from the same catalog.
 
-The workspace shows the shared Page frame. The topbar displays disabled Back
+The workspace shows the shared Page frame. Preview and saved-note title
+sections now share the main-derived controls, centered content column,
+title typography and gap-based page layout. The saved note retains its
+single ProseMirror title/body surface, pane scroll and description widget.
+A generic PageBanner is available above the title/top cover; no Trash or
+Restore action is wired to it yet. The topbar displays disabled Back
 and Forward buttons. Its sample breadcrumb opens a location menu with disabled
 navigation choices and a tick beside the current page. The sample topbar More actions
 button previews the shared note profile, with all actions disabled. Saved notes

@@ -1,0 +1,56 @@
+.page-title-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding-block-start: var(--space-40);
+  gap: var(--space-12);
+}
+
+.page-title-section[data-banner-without-top-cover] {
+  padding-block-start: 0;
+}
+
+/* The note's title and body share a retained editor. The full-width
+   canvas remains available for the existing block gestures. */
+.page-title-section[data-unified-editor] {
+  flex: 1 0 auto;
+}
+
+/* One column for every title, identity and body. */
+.page-column,
+.page-title-section:not([data-unified-editor]),
+.page-title-section[data-unified-editor] > .page-title-section__controls {
+  width: var(--content-width);
+  max-width: var(--editor-width-max);
+  min-width: 0;
+}
+
+.page-title-section:not([data-unified-editor]) {
+  align-self: center;
+}
+
+.page-title-section__controls,
+.page-title-section__title {
+  width: 100%;
+  min-width: 0;
+}
+
+.page-title-section__controls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-12);
+  min-height: var(--space-16);
+  z-index: 1;
+}
+
+.page-title-section__title {
+  margin: 0;
+  font-size: var(--text-md-title);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-md-title);
+  letter-spacing: var(--ls-md-title);
+  overflow-wrap: anywhere;
+}
