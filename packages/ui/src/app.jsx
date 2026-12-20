@@ -12,6 +12,7 @@ import React, {
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { mountPageHeaderSlot } from '@clutter/editor/browser';
+import { avatarInput } from './components/space-avatar/spaceAvatarInput';
 import { PageDescription } from './components/page/PageDescription';
 import { PageTitleSection } from './components/page/PageTitleSection.jsx';
 import { useResourceIconSource } from './components/icon/useResourceIconSource';
@@ -244,6 +245,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const savedMetadata = model.metadataFor(pageId);
   const savedIcon = savedMetadata?.icon;
   const toast = useToast();
+  const prepareNoteIcon = (id, revision) => model.preparePageIcon(id, revision);
+  const changeNoteIcon = (id, captured, choice) => model.setPageIcon(id, captured, () => avatarInput(choice));
   const favoriteNote = (id, revision, favorite) => runResourceMenuChange(toast, () => model.setPageFavorite(id, revision, favorite), 'favouriteOutline');
   const [noteMove,setNoteMove]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
   const [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(null);
@@ -357,7 +360,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       titlebarOverlay={titlebarOverlay}
       leading={<PageBreadcrumb items={breadcrumb} />}
       trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
-        <PageMoreActions key={pageId} resource={{ kind:'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status }}
+        <PageMoreActions key={pageId} resource={{ kind:'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
+          prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
           handlers={model.frozen ? {} : { 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
             ...Object.fromEntries(['trash','restore','delete-permanently','move-to'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
         : <PageMoreActions resource={samplePage} />}
@@ -394,6 +398,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onNoteAction={model.frozen?undefined:noteAction}
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote} readPageIcon={model.readPageIcon}
+                      prepareNoteIcon={model.frozen ? undefined : prepareNoteIcon} onNoteIconChange={model.frozen ? undefined : changeNoteIcon}
                       canCreateFolder={(...input) => model.canCreateFolder(...input)}
                       onCreateFolder={(...input) => model.createFolder(...input)}
                       onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}

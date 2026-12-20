@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useNoteIconPicker } from './useNoteIconPicker.jsx';
 import { Button } from '../../components/button/Button.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { OverflowMenu } from '../../components/menu/OverflowMenu';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 
-export function PageMoreActions({ resource, handlers }) {
+export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange }) {
   const [open, setOpen] = useState(false);
-  const menu = buildResourceMenu(resource, handlers);
+  const triggerRef = useRef(null);
+  const iconPicker = useNoteIconPicker({ resource, triggerRef, prepareIcon, onIconChange });
+  const menu = buildResourceMenu(resource, { ...handlers, 'change-icon': iconPicker.openPicker });
   const favorite = menu.items.find(item => item.id === 'toggle-favorite' && !item.disabled);
 
   return (
@@ -18,12 +21,14 @@ export function PageMoreActions({ resource, handlers }) {
       )}
       <OverflowMenu
         {...menu}
+        triggerRef={triggerRef}
         open={open}
         onOpenChange={setOpen}
         menuLabel="Page actions"
         buttonSize="medium"
-        buttonProps={{ isActive: open }}
+        buttonProps={{ isActive: open || iconPicker.open }}
       />
+      {iconPicker.picker}
     </>
   );
 }

@@ -6,6 +6,18 @@ tested at that time. The branch ledger records later worktree checks.
 
 ## Automated checks
 
+The 2026-12-20 Note menu icon follow-up (baseline1277dc4) passed 42 targeted
+cases on Linux/Node24.24.0:34 menu/component/navigation/surface,2 real Core/
+SQLite/CLI/named MCP and icon media/reopen,5 emitted application regressions,
+and1 emitted shared dependency graph check. Typecheck, boundaries397 and
+whitespace passed. The new emitted regression failed before wiring because
+Change icon was disabled, then passed for tree/Favorites/page menus, inactive
+clicked note identity without navigation, emoji/link/upload/remove, peer refresh,
+conflict, exact lost-reply/close retry, preview cleanup and unchanged document.
+Native picker geometry, focus and gestures remain pending, as do full installed
+checks on pinned Node24.22.1. No Core/storage changes or new native pass implied.
+
+
 The 2026-12-20 Note placement/lifecycle candidate, based on Structured a25b01cc9,
 passed 271 affected tests and six emitted-product tests on Linux/Node24.24.0.
 Typecheck, package boundaries (396 sources), whitespace and entry syntax checks

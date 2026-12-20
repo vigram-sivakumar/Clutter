@@ -6,6 +6,78 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Note sidebar Change icon — active increment, 20 December 2026
+
+User authorises implementing Note sidebar Change icon like the existing folder
+interaction, then pushing. Baseline work/structured-ui-shell at
+1277dc4e0a7a7b3824bd783b1875985f3e5d9628, clean checkout. Earlier Note
+placement/lifecycle and its scoped 277 automated checks remain published;
+older uncommitted/baseline descriptions below are historical recovery records.
+No Copy link, Rename, Duplicate, template, versions or deferred collection work.
+
+| Boundary | Existing owner / change | Required checks |
+| --- | --- | --- |
+| Menu and anchor | resource catalogue / SidebarNoteEntry and PageMoreActions | Enable existing Change icon in the same order for tree, Favorites and page; bind clicked note, preserve current page and return focus to invoking trigger. |
+| Picker | existing IconPicker/Overlay/emoji/image components | Reuse folder interaction, one Note presentation hook for row/topbar; emoji, linked/uploaded image, remove, cancel, inline failure. |
+| Saved metadata | WindowWorkspace.preparePageIcon/setPageIcon → page.metadata.update | Existing revision capture, description settlement, async image preparation/close tracking, conflict and exact retry; no new Core/storage/history owner. |
+| Projection | existing metadata and scoped image read | Peer/sidebar/page identity refresh; uploaded bytes scoped to note; preserve document head/body and unrelated metadata. |
+
+Source review: folder row uses row-anchored IconPicker, avatarInput and captured
+revision. Note page title already uses preparePageIcon/setPageIcon with existing
+pending mutation/close ownership. SidebarNoteEntry has no icon action handler;
+row menus currently receive prebuilt configs. Adapt them to receive handlers,
+matching Folder, and reuse a small Note picker hook in row and page topbar.
+No new dependency/CSS/native action; shared IconPicker publicly supplies every
+required interaction. Shared menu rules require topbar parity for this same
+Note capability, so wire that existing menu action through the same hook.
+
+Phase: implemented, source-reviewed and verified at the following scope.
+Row-local and topbar pickers share useNoteIconPicker and the existing catalogue
+Change icon action/order. They capture invoking note/revision/anchor, preserve
+current page/retained editor, and route choices into existing WindowWorkspace
+preparePageIcon/setPageIcon → page.metadata.update. Emoji, linked/uploaded
+image and remove reuse the shared IconPicker/avatarInput/scoped reads. Failure
+stays inline; uncertain changes retain exact pending commands and close retry.
+No Core/storage/schema/CSS/dependency change, native semantics, second writer
+or document history path. Tags sample callers adopt the same row menu callback
+shape without enabling new sample features. Trash profile remains lifecycle only.
+Corrected START-HERE's stale pre-placement/banner statements to match already
+published 56b9c6a7; existing capabilities were not reimplemented in this slice.
+
+Verification on the dirty candidate, Node24.24.0/Linux:
+- Regression first FAILED as intended on baseline1277dc4: Change icon was
+  disabled. After wiring, the same emitted actual-product/Core/SQLite test
+  passes, including clicked inactive note identity, tree/Favorites/page menu,
+  current editor retention, emoji/remove/link/upload, invalid-link refusal,
+  scoped byte read, preview URL cleanup, peer projection, stale revision
+  refusal, Escape/return-focus DOM behaviour, no success toast, preserved
+  content/description/Favorites and exact lost-reply replay through close.
+- PASS34/34 (zero failed/skipped):
+  node --test packages/desktop-runtime/test/{resource-menu,ui-components,navigation,surfaces}.test.mjs
+- PASS2/2 actual Core/SQLite/CLI/named MCP and icon media/reopen checks:
+  node --test --test-name-pattern='Note page CLI and named MCP|schema 17 note icon' packages/desktop-runtime/test/runtime.test.mjs
+- PASS5/5 emitted cases (new icon regression plus affected startup/sidebar,
+  saved-note Favorites, retained-page layout and folder +/lifecycle flow):
+  node --test --test-name-pattern='bundled Note Change icon|bundled saved-note Favorites|bundled folder \+|bundled startup reveals|bundled saved page shares' packages/desktop-runtime/test/foundation-desktop.test.mjs
+- PASS1/1 emitted graph qualification:
+  node --test --test-name-pattern='selected app bundles' packages/desktop-runtime/test/foundation-desktop.test.mjs
+- PASS typecheck, package boundaries (397 sources), whitespace; final diff
+  review found no new menu definitions, duplicated semantic owners or backend
+  imports. Total42 targeted cases; prior277 remain scoped to prior Note work.
+- Logs: ../sidebar-note-icons-{affected,core,emitted}.log and
+  ../sidebar-note-icon-{before,bundle}.log. The before log is expected failure.
+- Full pinned-runtime/installed owner/macOS native checks remain unrun here:
+  availableNode24.24.0 differs from pinned24.22.1. Existing pin is untouched.
+  DOM keyboard/focus assertions do not qualify native focus, paint or gestures.
+
+User explicitly authorises pushing. Use the connected GitHub API already
+verified for this repository (shell lacks credentials), upload and verify the
+exact staged tree on parent1277dc4, update the branch fast-forward with expected
+head lease, preserve the local candidate in Git stash, fetch/fast-forward the
+same task checkout and record the published checkpoint. No main merge.
+Next action: publish that reviewed tree and verify the remote ref/clean checkout.
+All earlier deferred work, including Copy link, remains deferred.
+
 ### Recovered original Linux work and active Note completion — 20 December 2026
 
 Linux environment returned with the exact original uncommitted history

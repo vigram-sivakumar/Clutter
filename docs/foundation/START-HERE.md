@@ -33,21 +33,24 @@ history is unchanged. Native geometry and focus acceptance remain pending.
 Step 2b extends the same note metadata command and schema 18 with emoji,
 linked or uploaded images and clear, shared avatar validation, immutable bytes
 and scoped reads. The title-section controls reuse the existing picker and
-project the current identity in the header and breadcrumb; no separate Save
-or success toast, and document history stays unchanged. Native icon geometry,
+project the current identity in the header and breadcrumb. Notes in the folder
+tree, Favorites and page More menu now use the same existing Change icon action
+and picker, capturing the invoking note/revision without navigation. No separate
+metadata Save or success toast; document history stays unchanged. Native icon geometry,
 picker anchoring and focus acceptance remain pending.
 Step 2c extends the same note metadata command (schema 19) with a persisted
 favorite flag. The saved-note topbar button and menu share one guarded action;
 the Notes Favorites section projects saved notes with folders in alphabetical
 order, with peer refresh and unchanged document versions. No success toast.
 Native acceptance and installed localhost integration remain pending.
-Step 3 foundations prepare the saved note's nullable parentFolderId in schema
-20, including older metadata receipts. Creation and metadata patches do not
-admit a non-null placement until the joint safety gate. The existing window
-navigation can represent an empty pane and reconcile explicitly unavailable
-history references without changing tab identity or creating a dummy note.
-No live lifecycle caller or native acceptance is implied. Folder-row +
-still creates a subfolder; folder-specific note creation is pending.
+Schema21 completes safe Note placement/lifecycle over that metadata owner:
+folder-row + creates a note inside that folder, while heading + creates a root
+folder. Direct Move/Trash/Restore/purge and containing-folder operations retain
+note/task/history/media identity through the shared Core. Cross-Space moves
+settle source windows and reconcile confirmed unavailable history references
+without changing tab identity or creating a dummy note. Reversible Trash keeps
+notes open in read mode with the shared banner and Restore. Native acceptance
+and the full pinned-runtime suite remain pending at their recorded scopes.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.
 
@@ -131,8 +134,8 @@ The workspace shows the shared Page frame. Preview and saved-note title
 sections now share the main-derived controls, centered content column,
 title typography and gap-based page layout. The saved note retains its
 single ProseMirror title/body surface, pane scroll and description widget.
-A generic PageBanner is available above the title/top cover; no Trash or
-Restore action is wired to it yet. The topbar displays disabled Back
+The shared PageBanner above the title/top cover now identifies Note Trash
+and provides Restore (or Restore folder for inherited Trash). The topbar displays disabled Back
 and Forward buttons. Its sample breadcrumb opens a location menu with disabled
 navigation choices and a tick beside the current page. The sample topbar More actions
 button previews the shared note profile, with all actions disabled. Saved notes

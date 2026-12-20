@@ -48,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onNewNote, onOpenNote, selectedPageId, readIcon, readPageIcon, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNewFolder, onNewNote, onOpenNote, selectedPageId, readIcon, readPageIcon, prepareNoteIcon, onNoteIconChange, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -61,7 +61,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
     setState(value => ({ ...value, sorts: { ...value.sorts, [parent]: pickCollectionSort(value.sorts[parent], key) } }));
   };
   const favoriteKey = item => 'favorite:' + (item.children ? 'folder:' : 'page:') + item.id;
-  const noteMenu = (item, key) => menu(key, buildNoteMenu(item.id));
+  const noteMenu = (item, key) => handlers => menu(key, buildNoteMenu(item.id, handlers));
   const folderMenu = (row, handlers, favoriteRow) =>
     menu(
       favoriteRow ? favoriteKey(row) : row.id,
@@ -181,6 +181,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
               navigationId={favoriteKey(item)}
               item={item}
               readIcon={readPageIcon}
+              prepareIcon={prepareNoteIcon}
+              onIconChange={onNoteIconChange}
               menu={noteMenu(item, favoriteKey(item))}
               selected={onOpenNote ? selectedPageId === item.id : state.selected === item.id}
               onSelect={() => { select(onOpenNote ? null : item.id); onOpenNote?.(item.id); }}
@@ -241,6 +243,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onNe
                 item={row}
                 navigationId={row.id}
                 readIcon={readPageIcon}
+                prepareIcon={prepareNoteIcon}
+                onIconChange={onNoteIconChange}
                 menu={noteMenu(row, row.id)}
                 level={row.level}
                 selected={onOpenNote ? selectedPageId === row.id : state.selected === row.id}

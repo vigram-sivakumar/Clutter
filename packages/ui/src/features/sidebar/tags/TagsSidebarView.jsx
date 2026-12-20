@@ -214,7 +214,7 @@ export function TagsSidebarView({ tags, state, setState, buildNoteMenu }) {
                     key={item.navigationId}
                     navigationId={item.navigationId}
                     item={item}
-                    menu={menu(item.navigationId, buildNoteMenu(item.id))}
+                    menu={handlers => menu(item.navigationId, buildNoteMenu(item.id, handlers))}
                     level={1}
                     selected={state.selectedNote === item.id}
                     onSelect={() =>

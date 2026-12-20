@@ -288,6 +288,12 @@ Named MCP uses the same metadata update with e.g.
 Description, icon and Favorites share the metadata revision, so reread after an accepted
 edit or a conflict. The title-section menu offers Change icon without a
 visible identity; the visible identity opens the same picker directly.
+Saved note rows in Folders and Favorites, and the page More menu, offer the
+same Change icon action in catalogue order. The picker stays anchored to its
+invoking control and edits that captured note without opening it or changing
+the active page. Each opening captures the metadata revision, uses the existing
+WindowWorkspace mutation/close guard, and reports conflicts or uncertain replies
+inside the picker. Trashed notes retain only their lifecycle menu actions.
 Selection/removal saves immediately, without a metadata Save button or success
 toast. Image URL selection retains its existing validation/confirmation control.
 Icon edits preserve the content head, sequence and description.
