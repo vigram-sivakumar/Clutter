@@ -56,6 +56,7 @@ export class WindowWorkspace {
     this.pageMetadata = [];
     this.pageMetadataVersion = 0;
     this.descriptionEdits = new Map();
+    this.pageIconTasks = new Map();
     this.descriptionRevision = 0;
     this.folderListVersion = 0;
     this.folderCreate = null;
@@ -297,12 +298,19 @@ export class WindowWorkspace {
     if (this.descriptionEdits.get(edit.pageId) !== edit) return Promise.resolve(true);
     const target = this.descriptionTarget(edit.pageId);
     const prior = this.resourceWrites.get(target);
+    const iconTask = this.pageIconTasks.get(edit.pageId);
+    if (iconTask?.writing) return iconTask.task.catch(() => {}).then(() => this.flushDescription(edit));
     if (!prior && !this.descriptionDirty(edit)) {
       if (!edit.focused && !edit.focusRequest) this.descriptionEdits.delete(edit.pageId);
       this.descriptionChanged();
       return Promise.resolve(true);
     }
     if (edit.blocked) return Promise.resolve(false);
+    if (this.resourceWrites.has(this.pageIconTarget(edit.pageId))) {
+      edit.error = 'Retry the previous icon change before saving the description.';
+      this.descriptionChanged();
+      return Promise.resolve(false);
+    }
     if (!prior && edit.value.length > 4096) {
       edit.error = 'Description must be 4096 characters or fewer.';
       this.descriptionChanged();
@@ -347,6 +355,69 @@ export class WindowWorkspace {
     const results = await Promise.all([...this.descriptionEdits.values()].map(edit => this.flushDescription(edit)));
     return results.every(Boolean) && !this.hasPendingDescriptions();
   }
+  pageIconTarget(pageId) {
+    return 'page-icon:' + pageId;
+  }
+  async preparePageIcon(pageId, displayedRevision = this.metadataFor(pageId)?.revision) {
+    const pending = this.resourceWrites.get(this.pageIconTarget(pageId));
+    // Reopening resolves an admitted, uncertain mutation before capturing
+    // the next revision. A different request cannot replace that receipt.
+    let revision = displayedRevision;
+    if (pending) {
+      const receipt = await this.submitResourceChange(this.pageIconTarget(pageId), pending.input);
+      if (revision === pending.input.expectedRevision) revision = receipt.revision;
+    }
+    const edit = this.descriptionEdits.get(pageId);
+    if (edit) {
+      const before = edit.revision;
+      if (!await this.flushDescription(edit)) throw Error('Finish the pending description edit before changing the icon.');
+      if (revision === before) revision = edit.revision;
+    }
+    if (!this.metadataFor(pageId) || revision === undefined) throw Error('This note is no longer available.');
+    return { revision };
+  }
+  setPageIcon(pageId, captured, prepare) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const target = this.pageIconTarget(pageId);
+    if (this.pageIconTasks.has(pageId)) throw Error('Wait for the previous icon change.');
+    // Track the selection synchronously, including asynchronous picker
+    // preparation and file reading. The close guard must see it before the
+    // actual Core command is sent.
+    const admission = { writing: false };
+    const task = Promise.resolve(captured).then(async saved => {
+      const description = this.descriptionEdits.get(pageId);
+      if (description && (this.descriptionDirty(description) || description.inflight ||
+          this.resourceWrites.has(this.descriptionTarget(pageId))))
+        throw Error('Finish the pending description edit before changing the icon.');
+      admission.writing = true;
+      const icon = await prepare();
+      const pending = this.resourceWrites.get(target);
+      if (pending && stable(pending.input.patch.icon) !== stable(icon))
+        throw Error('Retry the previous icon change before choosing another icon.');
+      const submitted = this.submitResourceChange(target, pending?.input ?? {
+        apiVersion: 1, method: 'page.metadata.update', spaceId: this.spaceId,
+        pageId, expectedRevision: saved.revision, patch: { icon },
+      });
+      const entry = this.resourceWrites.get(target);
+      if (entry) entry.retryOnClose = true;
+      return submitted;
+    }).finally(() => { this.pageIconTasks.delete(pageId); });
+    admission.task = task;
+    this.pageIconTasks.set(pageId, admission);
+    return task;
+  }
+  async flushPageIcons() {
+    await Promise.allSettled([...this.pageIconTasks.values()].map(entry => entry.task));
+    await Promise.allSettled([...this.resourceWrites.entries()]
+      .filter(([key]) => key.startsWith('page-icon:'))
+      .map(([key, entry]) => this.submitResourceChange(key, entry.input)));
+    return ![...this.resourceWrites.keys()].some(key => key.startsWith('page-icon:'));
+  }
+  readPageIcon = async (pageId, hash) => {
+    const result = await this.client.execute({ apiVersion: 1, method: 'page.icon.read',
+      spaceId: this.spaceId, pageId, hash });
+    return result.ok ? new Blob([fromBase64(result.value.payload)], { type: result.value.mime }) : undefined;
+  };
   setCollectionSort(parentFolderId, key) {
     if (this.frozen) throw Error('Wait until the window is ready.');
     const target = 'view:' + (parentFolderId ?? 'root');
@@ -510,7 +581,7 @@ export class WindowWorkspace {
           else await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
         }
         throw Object.assign(Error({
-          CONFLICT: input.method === 'page.metadata.update' ? 'Description changed elsewhere. Press Escape in the description to use the latest value, then edit again.' : input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
+          CONFLICT: input.method === 'page.metadata.update' ? ('icon' in input.patch ? 'Note metadata changed elsewhere. Close and reopen the icon picker to use the latest version.' : 'Description changed elsewhere. Press Escape in the description to use the latest value, then edit again.') : input.method === 'collection.view.update' ? changeFeedback.conflict : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
           FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_NOT_FOUND: 'This folder is no longer available.',
           FOLDER_INACTIVE: 'This folder is in Trash.',
@@ -527,6 +598,12 @@ export class WindowWorkspace {
       const { operationId: _, ...saved } = result.value;
       if (input.method === 'page.metadata.update') {
         ++this.pageMetadataVersion;
+        // Advance a locally focused description only from our own confirmed
+        // icon-only receipt, never from a peer projection.
+        const draft = this.descriptionEdits.get(saved.pageId);
+        if ('icon' in input.patch && !('description' in input.patch) && draft &&
+            draft.revision === input.expectedRevision && draft.base === saved.description)
+          draft.revision = saved.revision;
         const existing = this.metadataFor(saved.pageId);
         if (!existing || existing.revision <= saved.revision) {
           this.pageMetadata = [...this.pageMetadata.filter(item => item.pageId !== saved.pageId), saved];
@@ -1115,12 +1192,13 @@ export class WindowWorkspace {
     this.notify('Saving…');
     try {
       await this.navigationTail;
+      const iconsSaved = await this.flushPageIcons();
       const descriptionsSaved = await this.flushDescriptions();
       await Promise.all([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
       await this.checkpoint(this.navigation);
       this.navigationError = false;
       for (const e of this.editors.values()) await e.flush();
-      if (!descriptionsSaved) throw Error('DESCRIPTION_PENDING');
+      if (!descriptionsSaved || !iconsSaved) throw Error('METADATA_PENDING');
       this.notify('Saved');
     } catch {
       this.notify('Could not save. Work remains pending in this window.');
@@ -1137,11 +1215,12 @@ export class WindowWorkspace {
       await this.loading?.catch(() => {});
       await this.creating;
       await this.folderCreate?.catch(() => {});
+      await this.flushPageIcons();
       await this.flushDescriptions();
       await Promise.allSettled([...this.resourceWrites.values()].map(entry => entry.promise));
       await this.navigationTail;
       await Promise.allSettled([...this.resourceWrites.entries()].map(([key, entry]) =>
-        key.startsWith('opened:') || entry.retryOnClose ? this.submitResourceChange(key, entry.input) : entry.promise));
+        key.startsWith('opened:') || (entry.retryOnClose && !key.startsWith('page-icon:')) ? this.submitResourceChange(key, entry.input) : entry.promise));
       await Promise.allSettled([...this.windowRequests.values()]);
       await Promise.allSettled([...this.preparing]);
       if (epoch !== this.closeEpoch) return { safe: false };
@@ -1184,6 +1263,7 @@ export class WindowWorkspace {
     for (const editor of this.editors.values()) editor.freeze();
     await this.loading?.catch(() => {});
     await this.creating?.catch(() => {});
+    await Promise.allSettled([...this.pageIconTasks.values()].map(entry => entry.task));
     await Promise.allSettled([...this.preparing]);
     await this.navigationTail;
     await Promise.all([...this.editors.values()].map(editor => editor.discardAfterSpaceDeletion()));

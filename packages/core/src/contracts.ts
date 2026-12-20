@@ -416,9 +416,25 @@ export const parseResourceOpened = object({
   createdAt: spaceCreatedAt, lastEditedAt: spaceCreatedAt, lastOpenedAt: utcTimestamp, operationId: id,
 }).parse;
 export type ResourceOpened = ReturnType<typeof parseResourceOpened>;
+export const parsePageIconFile = object({
+  spaceId: id, pageId: id, hash: head, mime: imageMime, payload: mediaBinary, bytes: assetBytes,
+}).parse;
+export type PageIconFile = ReturnType<typeof parsePageIconFile>;
+const pageMetadataPatchFields = object({
+  description: optional(union(text(4096), literalNull())),
+  icon: optional(union(avatarInput, literalNull())),
+});
+const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
+  json: { ...pageMetadataPatchFields.json, minProperties: 1 },
+  parse(value) {
+    const patch = pageMetadataPatchFields.parse(value);
+    if (Object.keys(patch).length === 0) return bad();
+    return patch;
+  },
+};
 const pageMetadataFields = {
   spaceId: id, pageId: id, revision: sequence,
-  description: union(text(4096), literalNull()),
+  description: union(text(4096), literalNull()), icon: union(avatar, literalNull()),
 };
 export const parsePageMetadata = object(pageMetadataFields).parse;
 export const parsePageMetadataList = object({ metadata: arrayOf(object(pageMetadataFields)) }).parse;
@@ -446,7 +462,8 @@ export type FolderPosition = ReturnType<typeof parseFolderPosition>;
 export const catalogue = {
   'page.metadata.list': object({ ...base, method: literal('page.metadata.list') }),
   'page.metadata.update': object({ ...base, method: literal('page.metadata.update'), operationId: id,
-    pageId: id, expectedRevision: sequence, patch: object({ description: union(text(4096), literalNull()) }) }),
+    pageId: id, expectedRevision: sequence, patch: pageMetadataPatch }),
+  'page.icon.read': object({ ...base, method: literal('page.icon.read'), pageId: id, hash: head }),
   'resource.metadata.list': object({ ...base, method: literal('resource.metadata.list') }),
   'resource.opened': object({ ...base, method: literal('resource.opened'), operationId: id, resourceType, resourceId: id }),
   'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: folderArea }),
@@ -599,10 +616,10 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` }>;
+export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' }>;
 export type SpaceCommand = Extract<Exclude<Command, ProfileCommand>, { spaceId: string }>;
 export function isProfileCommand(command: Command): command is ProfileCommand {
-  return /^(space|folder|resource|collection|page\.metadata)\./.test(command.method);
+  return /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
 }
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
@@ -695,6 +712,7 @@ export type MediaFile = AssetDescriptor & {
 };
 export type ResultFor<C extends Command> = C extends { method: 'page.metadata.list' } ? PageMetadataList
   : C extends { method: 'page.metadata.update' } ? PageMetadataUpdate
+  : C extends { method: 'page.icon.read' } ? PageIconFile
   : C extends { method: 'resource.metadata.list' } ? ResourceMetadataList
   : C extends { method: 'resource.opened' } ? ResourceOpened
   : C extends { method: 'collection.view.list' } ? CollectionViews

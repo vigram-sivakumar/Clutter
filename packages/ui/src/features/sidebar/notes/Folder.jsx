@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useResourceIconSource } from '../../../components/icon/useResourceIconSource';
 import { IconPicker } from '../../../components/icon-picker/IconPicker.jsx';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
 import { CountBadge } from '../../../components/count-badge/CountBadge.jsx';
@@ -36,24 +37,7 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onUpda
       setIconTarget({ revision, icon });
     } : undefined,
   });
-  const hash = icon?.hash;
-  const [loaded, setLoaded] = useState();
-  useEffect(() => {
-    if (!hash || !readIcon) return;
-    let active = true;
-    let url;
-    void readIcon(folderId, hash).then(blob => {
-      if (!active || !blob) return;
-      url = URL.createObjectURL(blob);
-      setLoaded({ hash, url });
-    }).catch(() => {});
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [folderId, hash, readIcon]);
-
-  const iconImage = icon?.src ?? (loaded?.hash === hash ? loaded?.url : undefined);
+  const iconImage = useResourceIconSource(folderId, icon, readIcon);
   return (
     <>
     <Entry

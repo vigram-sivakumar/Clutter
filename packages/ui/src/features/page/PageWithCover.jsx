@@ -7,7 +7,8 @@ import { getLastInputModality } from '../../interaction/inputModality.ts';
 import { PageCover } from './PageCover.jsx';
 import { PageCoverPicker } from './PageCoverPicker.jsx';
 import { PageHeaderPreview } from './PageHeaderPreview.jsx';
-import { PageHeaderActions } from './PageHeaderActions.jsx';
+import { PageHeaderControls } from './PageHeaderControls.jsx';
+import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
 
@@ -132,7 +133,7 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
       position={layout.positions[placement]}
       onSavePosition={(position) => updateLayout({ positions: { ...layout.positions, [placement]: position } })}
       onLoadFailureChange={reportCoverFailure}
-      hasEmoji={!savedNote && Boolean(page.emoji)}
+      hasEmoji={Boolean(page.emoji || page.configuredIcon || page.image)}
       titlebarOverlay={titlebarOverlay}
       triggerRef={coverActions}
       openExternal={model.openUnsplashLink}
@@ -170,8 +171,13 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
         children(
           <>
             {placement === 'above' && coverView}
-            <div className="page-cover-title-actions">
-              <PageHeaderActions resource={page} triggerRef={headerActions} handlers={titleActions} hasCover={Boolean(cover) && !coverFailed} hasDescription={page.hasDescription} />
+            <div className="page-cover-title-actions page-header__controls">
+              <PageHeaderControls key={page.id} page={page} actionsButton={headerActions}
+                coverActions={titleActions} hasCover={Boolean(cover) && !coverFailed} saved
+                prepareIcon={() => model.preparePageIcon(page.id, page.metadataRevision)}
+                onIconChange={page.descriptionAvailable
+                  ? (choice, captured) => model.setPageIcon(page.id, captured, () => avatarInput(choice))
+                  : undefined} />
             </div>
             {recovery}
           </>

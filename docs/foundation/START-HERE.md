@@ -30,6 +30,12 @@ commands through the profile resource owner, including schema 17 and the separat
 guarded metadata revision. The field opens below the title, wraps, and saves
 independently; clearing it hides it and restores the menu action. Title/body
 history is unchanged. Native geometry and focus acceptance remain pending.
+Step 2b extends the same note metadata command and schema 18 with emoji,
+linked or uploaded images and clear, shared avatar validation, immutable bytes
+and scoped reads. The title-section controls reuse the existing picker and
+project the current identity in the header and breadcrumb; no separate Save
+or success toast, and document history stays unchanged. Native icon geometry,
+picker anchoring and focus acceptance remain pending.
 No new placement, lifecycle or toast is introduced.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.

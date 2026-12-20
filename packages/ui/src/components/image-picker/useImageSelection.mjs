@@ -40,6 +40,7 @@ export function useImageSelection(onSelect, { resolveLink } = {}) {
       onReady: () => {
         if (pending.current !== cancel) return;
         pending.current = null;
+        setLoading(false);
         onSelect({ src, isLocal }, file);
       },
       onFailure: () => {

@@ -5399,3 +5399,109 @@ test('bundled title-section Description uses the saved note metadata path and re
   assert.ok(graph.styleInputs.some(path => path.endsWith('components/editable-text/EditableText.css')));
   assert.ok(graph.browserInputs.some(path => path.endsWith('components/page/PageDescription.tsx')));
 });
+
+test('bundled saved-note icon picker uses guarded current metadata, scoped image bytes and retained editor', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'note-icon-profile') });
+  sessions.push(dir);
+  const session = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const command = async input => {
+    const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    assert.equal(result.code, 0, result.out + result.err);
+    const reply = JSON.parse(result.out); assert.equal(reply.ok, true, result.out); return reply.value;
+  };
+  const { spaceId } = await command({ method: 'space.create', name: 'Icons', operationId: 'space' });
+  const pageId = 'a';
+  await command({ method: 'page.create', spaceId, pageId, operationId: 'create', kind: 'note', content: pageContent('Note', 'Body'), properties: {} });
+  await command({ method: 'page.metadata.update', spaceId, pageId, operationId: 'description', expectedRevision: 1, patch: { description: 'Keep description' } });
+  const original = await command({ method: 'page.read', spaceId, pageId });
+  const config = { url: owner.url, spaceId: session.spaceId, initialSpaceId: spaceId,
+    token: session.tokens.ui, bootNonce: 'icon-ui', initialPageId: pageId };
+  const writes = []; let lose = false;
+  const ui = renderBundledBrowser({ ...config, windowId: 'icon-ui' }, { async request(address, options) {
+    if (String(address).endsWith('/api')) {
+      const input = JSON.parse(options.body);
+      if (input.method === 'page.metadata.update') {
+        writes.push(input);
+        if (lose) { lose = false; assert.equal((await (await fetch(address, options)).json()).ok, true); throw Error('lost icon receipt'); }
+      }
+    }
+    return fetch(address, options);
+  } });
+  const peer = renderBundledBrowser({ ...config, windowId: 'icon-peer' });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); });
+  const picker = () => ui.doc.querySelector('[role=dialog][aria-label="Choose icon"]');
+  const header = () => ui.doc.querySelector('button[aria-label="Title section actions"]');
+  const icon = browser => browser.doc.querySelector('.page-cover-title-actions button[aria-label="Change icon"]:not([hidden])');
+  const breadcrumb = browser => browser.doc.querySelector('.page-breadcrumb');
+  const menu = () => ui.doc.querySelector('[role=menu][aria-label="Title section actions"]');
+  const choice = () => [...(menu()?.querySelectorAll('[role=menuitem]') ?? [])].find(node => node.textContent.trim() === 'Change icon');
+  const openMenu = async () => { header().click(); await ui.wait(menu); };
+  const openPicker = async () => { await openMenu(); await ui.wait(choice); choice().click(); await ui.wait(picker); };
+  const metadata = async () => (await command({ method: 'page.metadata.list', spaceId })).metadata.find(item => item.pageId === pageId);
+  await ui.wait(() => header() && ui.events.some(event => event.event === 'ready'));
+  await peer.wait(() => peer.doc.querySelector('.ProseMirror h1'));
+  const documentView = ui.doc.querySelector('.ProseMirror');
+  assert.equal(icon(ui), null);
+  await openPicker();
+  const emoji = picker().querySelector('.emoji-tray__grid button'), glyph = emoji.textContent;
+  emoji.click();
+  await ui.wait(() => !picker() && icon(ui)?.textContent === glyph);
+  await peer.wait(() => icon(peer)?.textContent === glyph && breadcrumb(peer)?.querySelector('.emoji-icon')?.textContent === glyph);
+  assert.equal(breadcrumb(ui).querySelector('.emoji-icon').textContent, glyph);
+  assert.equal((await metadata()).description, 'Keep description');
+  await openMenu(); assert.equal(choice(), undefined);
+  menu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !menu());
+  icon(ui).click(); await ui.wait(picker);
+  picker().querySelector('button[role=tab][aria-controls$="-image-panel"]').click();
+  const OriginalImage = ui.dom.window.Image;
+  let validationImage;
+  ui.dom.window.Image = function () { validationImage = new OriginalImage(); return validationImage; };
+  const revoked = [];
+  let count = 0;
+  ui.dom.window.URL.createObjectURL = () => 'blob:note-icon-' + (++count);
+  ui.dom.window.URL.revokeObjectURL = src => revoked.push(src);
+  peer.dom.window.URL.createObjectURL = () => 'blob:peer-note-icon';
+  peer.dom.window.URL.revokeObjectURL = () => {};
+  const input = picker().querySelector('input[type=file]');
+  const imageBytes = screenshotPng(3, 2);
+  const file = new ui.dom.window.File([imageBytes], 'icon.png', { type: 'image/png' });
+  file.arrayBuffer = async () => imageBytes.buffer.slice(imageBytes.byteOffset, imageBytes.byteOffset + imageBytes.byteLength);
+  Object.defineProperty(input, 'files', { value: [file] });
+  input.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+  assert.ok(validationImage);
+  validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+  ui.dom.window.Image = OriginalImage;
+  await ui.wait(() => !picker() && ui.doc.querySelector('.page-cover-title-actions img')?.src.startsWith('blob:note-icon-'));
+  await peer.wait(() => peer.doc.querySelector('.page-cover-title-actions img')?.src === 'blob:peer-note-icon');
+  const image = ui.doc.querySelector('.page-cover-title-actions img');
+  image.dispatchEvent(new ui.dom.window.Event('load'));
+  peer.doc.querySelector('.page-cover-title-actions img').dispatchEvent(new peer.dom.window.Event('load'));
+  await ui.wait(() => icon(ui) && revoked.includes('blob:note-icon-1'));
+  const saved = await metadata();
+  const read = await command({ method: 'page.icon.read', spaceId, pageId, hash: saved.icon.hash });
+  assert.equal(read.payload, imageBytes.toString('base64'));
+  // A concurrent edit may not be overwritten by an already-open picker.
+  icon(ui).click(); await ui.wait(picker);
+  await command({ method: 'page.metadata.update', spaceId, pageId, expectedRevision: saved.revision, operationId: 'peer-description', patch: { description: 'Changed elsewhere' } });
+  await peer.wait(() => peer.doc.querySelector('.page-description')?.textContent.includes('Changed elsewhere'));
+  picker().querySelector('button[aria-label="Remove icon"]').click();
+  await ui.wait(() => picker()?.textContent.includes('changed elsewhere'));
+  assert.equal((await metadata()).icon.hash, saved.icon.hash);
+  picker().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !picker());
+  // Broken images stay recoverable from the title-section menu.
+  image.dispatchEvent(new ui.dom.window.Event('error'));
+  await ui.wait(() => !icon(ui));
+  await openPicker();
+  lose = true; picker().querySelector('button[aria-label="Remove icon"]').click();
+  await ui.wait(() => picker()?.textContent.includes('Retry with the same details'));
+  assert.equal((await metadata()).icon, null);
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.deepEqual(writes.at(-1), writes.at(-2));
+  assert.deepEqual(await command({ method: 'page.read', spaceId, pageId }), original);
+  assert.equal(ui.doc.querySelector('.ProseMirror'), documentView);
+  assert.equal((await metadata()).description, 'Changed elsewhere');
+  assert.ok(!ui.doc.querySelector('.toast'));
+  assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []);
+});

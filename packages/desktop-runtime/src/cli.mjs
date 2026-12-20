@@ -97,8 +97,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       write(value.spaces.length ? 'SPACE ID\tNAME\tCREATED AT' : 'No Spaces yet. Run clutter spaces create.');
       for (const space of value.spaces) write([space.spaceId, space.displayName, space.createdAt ?? 'Unknown'].map(clean).join('\t'));
     } else if (value.metadata) {
-      write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION' : 'No notes in this Space.');
-      for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-'].map(clean).join('\t'));
+      write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION\tICON' : 'No notes in this Space.');
+      for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-', item.icon?.emoji ?? item.icon?.src ?? item.icon?.hash ?? '-'].map(clean).join('\t'));
     } else if (value.resources) {
       write(value.resources.length ? 'TYPE\tID\tCREATED\tLAST EDITED\tLAST OPENED' : 'No items here yet.');
       for (const item of value.resources) write([item.resourceType, item.resourceId, item.createdAt ?? 'Unknown',
@@ -348,7 +348,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read and edit saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
-  action(pageOptions(pages.command('metadata').description('List current note descriptions and metadata revisions')), async (_, options) => {
+  action(pageOptions(pages.command('metadata').description('List current note descriptions, icons and metadata revisions')), async (_, options) => {
     const space = await target(options.space, options);
     result(await execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: space.spaceId }));
   });
@@ -360,6 +360,15 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const space = await target(options.space, options);
     result(await execute({ ...base('page.metadata.update', options, space.spaceId), pageId,
       expectedRevision: options.revision, patch: { description: options.clear ? null : text } }));
+  }, true);
+  action(avatarFlags(pageOptions(pages.command('icon <page>')))
+    .requiredOption('--revision <number>', 'Expected metadata revision from pages metadata; keep it on retry', Number)
+    .option('--clear', 'Remove the note icon'), async ([pageId], options) => {
+    const space = await target(options.space, options);
+    const icon = avatar(options);
+    if (icon === undefined) throw failure('INPUT_REQUIRED', 'Choose --emoji, --image-url, --file or --clear.');
+    result(await execute({ ...base('page.metadata.update', options, space.spaceId), pageId,
+      expectedRevision: options.revision, patch: { icon } }));
   }, true);
   action(pageOptions(pages.command('create [title]').description('Create an unfiled note; title may be empty'))
     .option('--body <text>', 'Plain text body, one paragraph per line')
@@ -450,7 +459,7 @@ export async function runInteractiveCli(options) {
   const { input = process.stdin, output = process.stdout } = options;
   const state = { spaceId: null, name: null };
   output.write('Clutter\nType help for commands, or exit to leave.\n');
-  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'access status', 'help', 'exit'];
+  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'pages icon', 'access status', 'help', 'exit'];
   // Node's public readline owns editing, completion, history and cancellation.
   const rl = createInterface({ input, output, terminal: true,
     completer: line => [completions.filter(value => value.startsWith(line)), line] });

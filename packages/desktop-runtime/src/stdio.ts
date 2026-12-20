@@ -35,7 +35,7 @@ export async function runCli(
 }
 /** MCP and the historical proof bridge reuse one framer. */
 export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void> {
-  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
+  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
   const tools: McpTool[] = methods.map(method => {
     const full = catalogue[method].json;
     const properties = { ...(full.properties as Record<string, object>) };
@@ -51,8 +51,9 @@ export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void>
       'page.list': 'List saved pages in a Space, including pageId, kind, title, content head and sequence. Keyset pagination uses afterId and limit; no implicit folder membership or page opening.',
       'page.read': 'Read a saved page by explicit Space and page ID, including structured content, properties, title, head and sequence. Optional atSequence reads a historical revision at or before that sequence; atHead reads an exact committed content head. Choose at most one. This is a passive read, not a desktop opening.',
       'page.update': 'Apply a guarded patch to a saved page using expectedHead from page.read or page.list. Supplied content and properties replace those fields; omitted fields are preserved. Cover may be set or cleared using the existing Core schema. Review the patch, retain existing block IDs where appropriate, and reuse all inputs and operationId on retry.',
-      'page.metadata.list': 'List current saved note metadata (description and independent revision). Does not read history or record an opening.',
-      'page.metadata.update': 'Set or clear the description of a saved note. Use expectedRevision from page.metadata.list; null clears it. Changes current metadata, not content history. Reuse operationId and all inputs on retry.',
+      'page.icon.read': 'Read the uploaded icon of a saved note by Space ID, page ID and current hash.',
+      'page.metadata.list': 'List current saved note metadata (description, icon and independent revision). Does not read history or record an opening.',
+      'page.metadata.update': 'Set or clear description and/or icon of a saved note; omitted fields stay unchanged. Use expectedRevision from page.metadata.list; null clears it. Changes current metadata, not content history. Reuse operationId and all inputs on retry.',
       'resource.metadata.list': 'Read creation, last-edited and last-opened timestamps for folders and pages in a Space. Unknown historical times are null. Reading does not record an open.',
       'resource.opened': 'Record an explicit actual page opening for a folder or page, separate from content edits. Do not call for expansion, listing, search, prefetch or passive reads. Does not navigate a desktop window. Reuse operationId and inputs on retry.',
       'collection.view.list': 'Read saved per-container sort and manual orders in a Space area. An absent container uses Manual with no saved order, revision zero.',
@@ -72,7 +73,7 @@ export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void>
       name: 'clutter_' + method.replaceAll('.', '_'), description: descriptions[method],
       inputSchema: { type: 'object', properties,
         required: (full.required as string[]).filter(key => !['apiVersion', 'method'].includes(key)), additionalProperties: false },
-      annotations: { readOnlyHint: method === 'space.list' || method === 'space.avatar.read' || method === 'folder.list' || method === 'folder.icon.read' || method === 'page.list' || method === 'page.read' || method === 'page.metadata.list' || method === 'resource.metadata.list' || method === 'collection.view.list',
+      annotations: { readOnlyHint: method === 'space.list' || method === 'space.avatar.read' || method === 'folder.list' || method === 'folder.icon.read' || method === 'page.list' || method === 'page.read' || method === 'page.metadata.list' || method === 'page.icon.read' || method === 'resource.metadata.list' || method === 'collection.view.list',
         destructiveHint: method === 'space.delete' || method === 'folder.delete' || method === 'page.update', openWorldHint: false },
       execute: async value => {
         if (!value || typeof value !== 'object' || Array.isArray(value) ||

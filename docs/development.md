@@ -216,6 +216,10 @@ clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --patch-file /ab
 clutter pages metadata --space SPACE_ID
 clutter pages description PAGE_ID "About this note" --space SPACE_ID --revision REVISION
 clutter pages description PAGE_ID --clear --space SPACE_ID --revision REVISION
+clutter pages icon PAGE_ID --emoji "🍋" --space SPACE_ID --revision REVISION
+clutter pages icon PAGE_ID --image-url "https://images.unsplash.com/photo-..." --space SPACE_ID --revision REVISION
+clutter pages icon PAGE_ID --file /absolute/path/icon.png --space SPACE_ID --revision REVISION
+clutter pages icon PAGE_ID --clear --space SPACE_ID --revision REVISION
 clutter resources list --space SPACE_ID
 ```
 
@@ -260,17 +264,29 @@ For an uncertain result, retry the original head, operation ID and inputs.
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
 | `clutter_page_metadata_list` | `page.metadata.list`: spaceId (current notes only) |
-| `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: { description: string or null }, operationId |
+| `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: nonempty, optional description (string or null), optional icon (shared avatar input or null), operationId |
+| `clutter_page_icon_read` | `page.icon.read`: spaceId, pageId, hash (current uploaded note icon only) |
 
-`pages metadata` reports note IDs, descriptions and independent numeric metadata
+`pages metadata` reports note IDs, descriptions, icons and independent numeric metadata
 revisions (initially 1). `pages description` accepts text or `--clear`, trims
 surrounding whitespace and treats blank text as cleared. Reuse the same revision,
 operation ID and inputs on retry; on conflict reread the latest metadata.
 Description mutations update the edited date without altering the content head,
 sequence, body, title or opened date. Historical page reads remain historical
-document reads; current description is read separately. Task page metadata remains out of scope. The saved-note title-section menu
+document reads; current description and icon are read separately. Task page metadata remains out of scope. The saved-note title-section menu
 opens the description field; it saves through the same guarded command with
 no success toast. Escape cancels pending input, not admitted changes.
+`pages icon` accepts exactly one of `--emoji`, `--image-url`, `--file` or
+`--clear`. Linked images and file validation follow the folder/avatar rules.
+Named MCP uses the same metadata update with e.g.
+`patch: { "icon": { "type": "emoji", "emoji": "🍋" } }` or
+`patch: { "icon": null }`; a validated upload uses mime and base64 payload.
+Description and icon share the metadata revision, so reread after an accepted
+edit or a conflict. The title-section menu offers Change icon without a
+visible identity; the visible identity opens the same picker directly.
+Selection/removal saves immediately, without a metadata Save button or success
+toast. Image URL selection retains its existing validation/confirmation control.
+Icon edits preserve the content head, sequence and description.
 
 
 Schemas are generated from the Core catalogue, and the existing generic

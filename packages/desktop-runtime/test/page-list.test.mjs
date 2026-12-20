@@ -332,3 +332,52 @@ test('note metadata window drafts preserve the displayed revision and drain in o
   assert.equal(metadata.find(item => item.pageId === 'second').description, 'Second note');
   assert.deepEqual(writes.filter(write => write.pageId === 'first').map(write => write.expectedRevision), [1, 2, 3]);
 });
+
+test('note icon admission and exact retry drain before description drafts on close', async t => {
+  const { ProfileSpaces } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const { mkdtempSync, realpathSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const base = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-icon-window-'));
+  const profile = SqliteProfile.create(join(base, 'profile'));
+  t.after(() => { profile.close(); rmSync(base, { recursive: true, force: true }); });
+  const space = profile.createSpace('Window'), spaceId = space.spaceId;
+  const core = new ProfileSpaces(profile);
+  const principal = { scopes: ['read', 'write'], peerId: 'window', spaceId };
+  const command = input => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => 'icon-window' });
+  assert.equal((await service.execute({ apiVersion: 1, spaceId, method: 'page.create', pageId: 'p', kind: 'note',
+    operationId: 'create-p', content: pageContent('Note', 'Body'), properties: {} }, principal)).ok, true);
+  const writes = [];
+  let lose = true, release, admitted;
+  const gate = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { admitted = resolve; });
+  const win = new WindowWorkspace({ spaceId, spaceName: space.displayName, windowId: 'source',
+    client: new CoreClient(async input => {
+      const reply = await core.execute(input, principal);
+      if (input.method === 'page.metadata.update') {
+        writes.push(input);
+        if ('icon' in input.patch && lose) { lose = false; assert.equal(reply.ok, true); throw Error('lost icon receipt'); }
+      }
+      return reply;
+    }) });
+  await win.refreshPageMetadata();
+  win.beginDescription('p','view');
+  win.editDescription('p','view','First');
+  const captured = win.preparePageIcon('p',1);
+  const change = win.setPageIcon('p', captured, async () => { admitted(); await gate; return { type: 'emoji', emoji: '🍋' }; });
+  await started;
+  win.beginDescription('p','view');
+  win.editDescription('p','view','After icon');
+  const closing = win.prepareClose();
+  release();
+  await assert.rejects(change);
+  assert.equal((await closing).safe,true);
+  assert.deepEqual(writes.map(write => write.expectedRevision), [1,2,2,3]);
+  assert.deepEqual(writes[1],writes[2]);
+  const metadata = (await command({ method: 'page.metadata.list' })).value.metadata[0];
+  assert.equal(metadata.description,'After icon');
+  assert.deepEqual({...metadata.icon},{type:'emoji',emoji:'🍋'});
+  assert.equal(metadata.revision,4);
+});

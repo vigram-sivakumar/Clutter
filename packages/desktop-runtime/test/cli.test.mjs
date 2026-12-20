@@ -64,7 +64,7 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 26);
+  assert.equal(tools.length, 27);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -326,7 +326,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 26);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 27);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -660,7 +660,7 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   assert.equal(historical.title, 'Edited');
   assert.deepEqual(await json(f, ['pages', 'read', created.pageId, '--at-head', edited.head, ...flags]), historical);
   const initialMetadata = await json(f, ['pages', 'metadata', ...flags]);
-  assert.deepEqual(initialMetadata.metadata, [{ ...readArgs, revision: 1, description: null }]);
+  assert.deepEqual(initialMetadata.metadata, [{ ...readArgs, revision: 1, description: null, icon: null }]);
   const descriptionArgs = ['pages', 'description', created.pageId, 'About this note', '--revision', '1', '--operation-id', 'installed-description', ...flags];
   const description = await json(f, descriptionArgs);
   assert.equal(description.revision, 2);
@@ -670,6 +670,19 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
     operationId: 'installed-clear', patch: { description: null } })).value;
   assert.equal(cleared.description, null);
   assert.equal(cleared.revision, 3);
+  const icon = await json(f, ['pages', 'icon', created.pageId, '--emoji', '🍋', '--revision', '3', ...flags, '--operation-id', 'installed-note-icon']);
+  assert.equal(icon.icon.emoji, '🍋');
+  assert.equal(icon.description, null);
+  assert.equal(icon.revision, 4);
+  assert.deepEqual((await call('clutter_page_metadata_list', { spaceId: space.spaceId })).value, await json(f, ['pages', 'metadata', ...flags]));
+  const png = join(base, 'note-icon.png'); writeFileSync(png, screenshotPng(4, 3));
+  const upload = await json(f, ['pages', 'icon', created.pageId, '--file', png, '--revision', '4', ...flags, '--operation-id', 'installed-note-upload']);
+  assert.equal((await call('clutter_page_icon_read', { ...readArgs, hash: upload.icon.hash })).value.payload, readFileSync(png).toString('base64'));
+  const clearIcon = (await call('clutter_page_metadata_update', { ...readArgs, expectedRevision: 5,
+    operationId: 'installed-clear-icon', patch: { icon: null, description: 'From MCP' } })).value;
+  assert.equal(clearIcon.icon, null);
+  assert.equal(clearIcon.description, 'From MCP');
+  assert.equal(clearIcon.revision, 6);
   assert.deepEqual((await call('clutter_page_read', readArgs)).value, saved);
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_page_update', arguments: { ...request, expectedHead: retitled.head, operationId: 'denied' } }));

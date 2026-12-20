@@ -6,6 +6,156 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Step 2b publication checkpoint — saved-note icons (20 December 2026)
+
+User explicitly authorized “Push and move to next step and show icon cli and
+mcp”. The scratch mirror HEAD and independently queried remote branch are both
+865a1cbfbd6a068b3cda1f28d0898d09eeb50b97 (tree
+1b1cc9af2f55acc1c78f70537b718010d6568a06) on work/structured-ui-shell. The
+25-path source diff, including untracked new source files, matched the saved
+reviewed icon patch byte for byte before this ledger-only update. Publish only
+that code and this ledger, fast-forward from the exact parent; no merge to main.
+Carry forward the recorded checks at their scope; no new native acceptance.
+Record the resulting verified remote commit at the next ledger update.
+
+Next capability is Step 2c, persisted Note Favorites (the last remaining
+Step 2 metadata field). Begin source review, not placement or Trash.
+The recorded plan requires capability-level UX agreement before implementation.
+The folder reference already uses one guarded flag, alphabetical flat
+shortcuts, window-local collapse, peer refresh, no success toast and exact
+retry/close protection. Review page menus, live sidebar projection, shared
+metadata mutation and existing folder CLI/MCP before proposing note-specific
+behavior; agree presentation/date semantics before coding. No authority to
+publish further changes or merge.
+
+### Step 2b current checkpoint — saved-note icon (20 December 2026)
+
+User requested moving to the next capability after reviewing the folder/note
+description commands. Published Step 2a commit and recovered mirror HEAD
+are both 865a1cbfbd6a068b3cda1f28d0898d09eeb50b97 on
+work/structured-ui-shell (tree 1b1cc9af2f55acc1c78f70537b718010d6568a06).
+Remote ref rechecked at this resumption; starting worktree clean. Carry
+forward the recorded description automated checks at their exact scope;
+native Mac visual/keyboard acceptance remains pending. No permission to
+publish Step 2b or merge. User confirmed immediate icon saving with no Save button or success toast.
+Implementation authorized within this icon-only slice. Prior native checks
+remain at their recorded scope; no publication authorized.
+
+Scope: saved-note emoji, linked image, uploaded image and clear. Reuse the
+same metadata revision and independent current metadata owner as description
+and the folder icon semantics, not a document-root change. Leave Favorites,
+placement, lifecycle, history UI and task icons deferred.
+
+Source findings:
+- Existing saved-note PageWithCover title section renders its shared
+  PageHeaderActions above the retained editor. PageHeaderPreview has a
+  working 72px icon control, IconPicker and breadcrumb projection but uses
+  window sample state. It is not a real persisted note.
+- Read actual Markdown main reference 358788ac37e0e33aa417b24271603f012d4b44de
+  PageHeaderControls.tsx (blob 26c6b945), PageHeaderControls.css (b4808ea7)
+  and PageHeaderMoreActionsMenu.tsx (3921bbb4) through Git. Existing main
+  behavior: click displayed identity directly; menu Change icon when no
+  visible identity, including unavailable image recovery; same picker,
+  72px footprint. Existing Structured shared controls/styles already port
+  the sample. Preserve approved controls, do not copy legacy writers.
+- Folder.jsx uses IconPicker, avatarInput, captured revision, busy guard,
+  errors within picker and scoped uploaded-image read with disposal. Folder
+  and Space image validation/immutable object preparation are already owned
+  by ProfileSpaces/SqliteProfile. Reuse the shared icon union and file
+  validation, not another media store, and avoid duplicating rendering or
+  ObjectURL lifecycle.
+- Current page.metadata.update schema/port/storage accepts description only.
+  Propose a nonempty combined patch with optional description/icon, same
+  expectedRevision and exact receipts; preserve omitted fields and null clear.
+  Add icon fields with null migration default, same last-edited semantics,
+  scoped page.icon.read and CLI pages icon convenience matching folders
+  (--emoji, --image-url, --file, --clear, --revision). Named MCP retains
+  clutter_page_metadata_update; list returns stored icon and revision.
+  Review response parsing, read-only grants and task rejection. Derive the
+  display URL from current metadata, never store iconImage independently.
+- Critical media dependency: SqliteProfile's existing folder purge
+  reference check currently considers folders, avatar rows, body asset
+  references and their historical receipts but no note metadata icons.
+  Extend shared reachability to current note icon and its exact mutation
+  receipts before enabling upload. Preserve shared objects and scoped
+  authorization on replay, replace/remove, folder purge and Space deletion.
+  Test schema migration, stale/combined/no-op behavior as agreed, exact
+  retries after lost acknowledge, persistence/reopen, shared bytes across
+  folder/avatar/note, real CLI/MCP and bundled same-window/peer UI, existing
+  description draft and close boundaries. Native focus/layout still separate.
+
+Approved saved-note icon behavior uses
+the existing title-section Change icon menu when no visible icon or broken
+image, click the visible icon to open the same picker, choose emoji or image
+or Remove for immediate guarded persistence; close after success, retain
+picker and appropriate error on failure, no success toast. Keep header and
+breadcrumb updated and document version unchanged. Implementation and review (uncommitted, source-reviewed):
+- Core catalogue/client/port, ProfileSpaces and SqliteProfile now admit the
+  optional icon field in the same metadata mutation as description, and the
+  scoped page.icon.read. Schema 18 upgrades metadata and existing receipts
+  without inventing dates or versions. Existing immutable asset preparation
+  and folder/Space avatar validation are reused. Folder purge retains current
+  and historical note-owned bytes, and Space deletion retires its receipts
+  and removes otherwise unowned bytes. No editor schema or content writer
+  changed.
+- Human CLI pages icon and metadata, named MCP metadata update/list and icon
+  read use the same catalogue and owner. No redundant icon-specific writer.
+  Read-only grants, revision conflicts and operation ownership remain Core
+  rules; a retry cannot adopt a newer revision.
+- PageHeaderControls shares the existing Markdown-main-derived title control,
+  picker, thumbnail and menu with the preview. A saved identity appears in
+  the header and breadcrumb; missing/broken images offer Change icon in the
+  title menu. Folder and note share useResourceIconSource for scoped reads
+  and ObjectURL disposal. The existing image URL validation confirmation is
+  retained; no separate metadata Save action or success toast added.
+  WindowWorkspace owns pending icon preparation, exact retries, serialization
+  with description drafts, and close. No UI persistence fork, new package,
+  new media store, platform override or alternative menu catalogue.
+- Architecture completion review: contracts -> profile owner -> Core client
+  -> window-local pending state and shared rendering; CLI and MCP both use
+  the existing command router. Retired duplicate preview control and folder
+  image URL lifecycle. Existing public React component and editor slot APIs
+  are unchanged. Docs/architecture, development and START-HERE updated.
+
+Verification on Linux scratch worktree based on 865a1cbf, Node v24.22.1:
+- PASS npm run typecheck; npm run check:boundaries (393 shared source files);
+  git diff --check.
+- PASS node --test packages/desktop-runtime/test/{runtime,page-list,editor,editor-boundaries,surfaces,navigation,resource-menu,ui-components}.test.mjs
+  (249/249). Includes real SQLite schema 17 upgrade and exact legacy receipt,
+  note/description independent revisions, stale/task/read-only/actor/scope
+  rejection, immutable bytes, historical receipt reachability through folder
+  purge, unchanged page read, and close ordering with pending file preparation
+  and lost reply. After adding the Space deletion assertion, reran
+  node --test --test-name-pattern='schema 17 note icon' packages/desktop-runtime/test/runtime.test.mjs
+  (1/1 PASS, includes the final deletion check).
+- PASS node --test --test-name-pattern='installed CLI help|installed page commands preserve|installed page CLI|installed folder CLI|combined and independent folder edits' packages/desktop-runtime/test/cli.test.mjs
+  (5/5, installed owner/CLI and named MCP). Note emoji/upload/clear, hash-scoped
+  read, combined patch, no document version change, existing folder parity.
+- PASS node --test --test-name-pattern='bundled saved-note icon picker|bundled title-section Description|bundled startup reveals|bundled Notes sidebar creates' packages/desktop-runtime/test/foundation-desktop.test.mjs
+  (4/4, emitted UI in jsdom against actual owner, including preview picker,
+  same-note peer projection, uploaded bytes, stale picker, unavailable image
+  recovery, lost reply and close, no surface remount or success toast).
+  Initial bundling failed on a leftover extraction fragment; removed it and
+  reran successfully. Initial new model assertion compared null-prototype
+  parsed value to a plain object; corrected comparison without weakening
+  the field assertions. Initial legacy migration/purge query hit malformed
+  historical collection requests; guard JSON extraction and reran relevant
+  schema checks. No unresolved failures in the named checks.
+- Native macOS visual/keyboard acceptance, real external image/network loading,
+  and signed native build not run here; no claim of those passing. Existing
+  accepted native observations remain at their recorded scope. No full suite
+  or unrelated historical release qualification claimed.
+
+Handoff application: exact base checked in a disposable clone, patch applied
+cleanly, resulting source diff matches the delivery, and guards reject
+reapplication and a different branch.
+Next action: await review and explicit authorization to publish the incremental
+source patch to work/structured-ui-shell.
+Native acceptance remains pending (light/dark title geometry with and without
+cover, picker anchoring/keyboard/focus, file and URL selection on real WebView,
+close/reopen). No commit or push for Step 2b is implied by implementation
+approval. Do not merge or advance to the next capability in this slice.
+
 ### Step 2 publication checkpoint — saved-note Description UI (20 December 2026)
 
 The user explicitly authorized publishing Step 2 (“Push and tell me what

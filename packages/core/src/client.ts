@@ -1,4 +1,4 @@
-import { parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
+import { parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
@@ -61,7 +61,21 @@ export class CoreClient {
           const saved = parsePageMetadataUpdate(v);
           if (saved.spaceId !== c.spaceId || saved.pageId !== c.pageId ||
               saved.operationId !== c.operationId || saved.revision !== c.expectedRevision + 1 ||
-              saved.description !== (c.patch.description?.trim() || null)) throw Error('INVALID_REPLY');
+              (c.patch.description !== undefined && saved.description !== (c.patch.description?.trim() || null))) throw Error('INVALID_REPLY');
+          if (c.patch.icon !== undefined) {
+            const icon = c.patch.icon;
+            const expected = icon && 'payload' in icon
+              ? { type: 'image', hash: await sha256(fromBase64(icon.payload)), mime: icon.mime, bytes: fromBase64(icon.payload).length }
+              : icon;
+            if (stable(saved.icon) !== stable(expected)) throw Error('INVALID_REPLY');
+          }
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'page.icon.read') {
+          const file = parsePageIconFile(v);
+          const bytes = fromBase64(file.payload);
+          if (file.spaceId !== c.spaceId || file.pageId !== c.pageId || file.hash !== c.hash ||
+              bytes.length !== file.bytes || await sha256(bytes) !== file.hash) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'resource.metadata.list') {

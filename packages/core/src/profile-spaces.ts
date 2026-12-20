@@ -1,6 +1,6 @@
 import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64 } from './contracts.ts';
 import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput } from './contracts.ts';
-import type { FolderPatch, Principal, ProfileSpaceStore } from './ports.ts';
+import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore } from './ports.ts';
 
 /** Profile-level operations share one catalogue and admission path with every client. */
 export class ProfileSpaces {
@@ -57,10 +57,19 @@ export class ProfileSpaces {
         const image = this.store.readFolderIcon(spaceId, folderId, hash);
         return { ok: true, value: { spaceId, folderId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
       }
+      if (command.method === 'page.icon.read') {
+        const { spaceId, pageId, hash } = command;
+        const image = this.store.readPageIcon(spaceId, pageId, hash);
+        return { ok: true, value: { spaceId, pageId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
+      }
       const operation = { id: command.operationId, actorId: principal.peerId ?? '' };
       if (command.method === 'page.metadata.update') {
+        if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+        const patch: PageMetadataPatch = {};
+        if (command.patch.description !== undefined) patch.description = command.patch.description?.trim() || null;
+        if (command.patch.icon !== undefined) patch.icon = command.patch.icon && await this.prepareAvatar(command.patch.icon);
         const saved = this.store.updatePageMetadata(command.spaceId, command.pageId,
-          command.expectedRevision, command.patch.description?.trim() || null,
+          command.expectedRevision, patch,
           operation, parseSpaceCreatedAt(this.now())!);
         return { ok: true, value: { ...saved, operationId: operation.id } };
       }

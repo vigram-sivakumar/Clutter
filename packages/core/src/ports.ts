@@ -26,11 +26,13 @@ import type {
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
 export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
+export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null };
 export interface ProfileSpaceStore {
   listResourceMetadata(spaceId: string): ResourceMetadata[];
   listPageMetadata(spaceId: string): PageMetadata[];
   updatePageMetadata(spaceId: string, pageId: string, expectedRevision: number,
-    description: string | null, operation: SpaceOperation, updatedAt: string): PageMetadata;
+    patch: PageMetadataPatch, operation: SpaceOperation, updatedAt: string): PageMetadata;
+  readPageIcon(spaceId: string, pageId: string, hash: string): { mime: string; bytes: Uint8Array };
   recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
   listCollectionViews(spaceId: string, area: FolderArea): CollectionView[];
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,

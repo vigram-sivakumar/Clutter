@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { mountPageHeaderSlot } from '@clutter/editor/browser';
 import { PageDescription } from './components/page/PageDescription';
+import { useResourceIconSource } from './components/icon/useResourceIconSource';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
@@ -227,6 +228,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, descriptionState);
   const description = model.descriptionFor(pageId);
+  const savedIcon = model.metadataFor(pageId)?.icon;
+  const iconSrc = useResourceIconSource(pageId, savedIcon, model.readPageIcon);
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
@@ -304,7 +307,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   }
 
   const breadcrumb = spaceName
-    ? [{ title: pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined }]
+    ? [{ title: pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: iconSrc ? { src: iconSrc } : undefined }]
     : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
@@ -373,6 +376,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
                 cover,
+                icon: 'note', emoji: savedIcon?.emoji, image: iconSrc ? { src: iconSrc } : undefined,
+                configuredIcon: Boolean(savedIcon), metadataRevision: model.metadataFor(pageId)?.revision,
                 hasDescription: description.visible,
                 descriptionAvailable: description.available && !model.frozen,
               } : previewPage}

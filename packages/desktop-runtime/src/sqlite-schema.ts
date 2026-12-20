@@ -1,4 +1,4 @@
-export const schemaVersion = 17;
+export const schemaVersion = 18;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -161,6 +161,7 @@ export const profileResourceSchema = `
     space_id TEXT NOT NULL, page_id TEXT NOT NULL,
     created_at TEXT, updated_at TEXT,
     description TEXT, metadata_revision INTEGER NOT NULL DEFAULT 1 CHECK(metadata_revision>=1),
+    icon TEXT, icon_hash TEXT,
     PRIMARY KEY(space_id,page_id),
     FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
   );

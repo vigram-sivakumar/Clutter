@@ -173,6 +173,22 @@ operations. Clearing hides the field and restores the menu action. No success
 toast. Task metadata, version-restoration UX and page placement are outside
 this slice.
 
+Schema 18 extends current note metadata with a nullable icon and a scoped
+uploaded-image hash. The existing guarded page.metadata.update admits a
+nonempty patch of description and/or icon; omitted fields are preserved.
+Existing notes and historical metadata receipts from schema 17 receive a null
+icon without changing the recorded revision or dates. Emoji, supported linked
+images and validated uploaded images use the same avatar contract and immutable
+media store as folders and Spaces. page.icon.read authorizes the current note
+and hash, not arbitrary objects or historical receipts. Folder purge accounts
+for current note icon reachability and historical note metadata receipts.
+The existing title-section controls and picker are shared with the preview;
+saved icons render in the header and breadcrumb from the current metadata
+projection and scoped image bytes. WindowWorkspace serializes icon admission
+and description drafts, retains exact uncertain writes and drains them before
+close. Icon-only edits do not change document content/head/sequence. No success
+toast or separate metadata save action.
+
 resource.opened records explicit actual page-opening activity separately, with
 an exact retry receipt and a nondecreasing timestamp. It never changes content
 heads, revision history or last-edited dates. Passive reads, editor preparation,

@@ -128,7 +128,7 @@ test('catalogue generates strict schemas and inferred commands from the same fie
   assert.equal(commandSchema.oneOf.length, Object.keys(catalogue).length);
   assert.deepEqual(
     Object.keys(catalogue).filter((k) => k.startsWith('page.')),
-    ['page.metadata.list', 'page.metadata.update', 'page.list', 'page.create', 'page.read', 'page.update']
+    ['page.metadata.list', 'page.metadata.update', 'page.icon.read', 'page.list', 'page.create', 'page.read', 'page.update']
   );
   const c = create('s');
   assert.equal(parseCommand(c).method, 'page.create');
@@ -1849,13 +1849,13 @@ test('schema 16 note metadata upgrade preserves dates, guarded receipts and inde
   const before = profile.listResourceMetadata(spaceId);
   profile.close();
   const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  db.exec('ALTER TABLE page_metadata DROP COLUMN description; ALTER TABLE page_metadata DROP COLUMN metadata_revision; PRAGMA user_version=16;');
+  db.exec('ALTER TABLE page_metadata DROP COLUMN description; ALTER TABLE page_metadata DROP COLUMN metadata_revision; ALTER TABLE page_metadata DROP COLUMN icon; ALTER TABLE page_metadata DROP COLUMN icon_hash; PRAGMA user_version=16;');
   db.close();
   profile = SqliteProfile.reopen(directory);
   service = new SpaceService(profile.space(spaceId), qualifiedEngine, { now: () => now, newGrant: () => 'description-upgrade' });
   let core = new ProfileSpaces(profile, () => now);
   assert.deepEqual(profile.listResourceMetadata(spaceId), before);
-  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, description: null }]);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, description: null, icon: null }]);
   const read = () => service.execute({ apiVersion: 1, method: 'page.read', pageId: 'p', spaceId }, principal);
   const snapshot = ok(await read());
   now = '2026-12-19T02:00:00.000Z';
@@ -1870,7 +1870,7 @@ test('schema 16 note metadata upgrade preserves dates, guarded receipts and inde
   now = '2026-12-19T03:00:00.000Z';
   const edited = ok(await service.execute(update(spaceId, original.head, { patch: { content: body('new body') } }), principal));
   assert.notEqual(edited.head, original.head);
-  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, description: 'Description' }]);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, description: 'Description', icon: null }]);
   assert.equal(profile.listResourceMetadata(spaceId).find(item => item.resourceId === 'p').lastEditedAt, now);
   profile.close(); profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, () => now);
@@ -2198,7 +2198,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,17);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,18);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2262,7 +2262,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,26);
+  assert.equal(listed.length,27);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2313,12 +2313,12 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 26);
-    for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update']) {
+    assert.equal(tools.length, 27);
+    for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));
       assert.deepEqual(tool.inputSchema.required, schema.required.filter(key => key !== 'method' && key !== 'apiVersion'));
-      assert.equal(tool.annotations.readOnlyHint, method === 'page.list' || method === 'page.read' || method === 'page.metadata.list');
+      assert.equal(tool.annotations.readOnlyHint, method === 'page.list' || method === 'page.read' || method === 'page.metadata.list' || method === 'page.icon.read');
       assert.equal(tool.annotations.destructiveHint, method === 'page.update');
     }
     const response = rows.find(row => row.id === 3).result, parsed = JSON.parse(response.content[0].text);
@@ -2424,7 +2424,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   const metaRead = { spaceId: space.spaceId };
   const initialMetadata = await human(['pages', 'metadata', ...args]);
   const firstMetadata = initialMetadata.metadata.find(x => x.pageId === created.pageId);
-  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, description: null });
+  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, description: null, icon: null });
   assert.deepEqual(ok(await mcp('clutter_page_metadata_list', metaRead)), initialMetadata);
   now = '2026-12-19T03:30:00.000Z';
   const descriptionArgs = ['pages', 'description', created.pageId, '  Optional description  ', '--revision', '1', ...args];
@@ -2515,4 +2515,77 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), current);
   assert.equal(datesFor(await human(['resources', 'list', ...args])).lastOpenedAt, opened.lastOpenedAt);
   assert.equal((await human(['pages', 'list', ...args])).pages.length, 4);
+});
+
+test('schema 17 note icon migration, guarded metadata, scoped media, folder purge and exact receipts share one store', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-note-icon-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Note icons'), other = profile.createSpace('Other'), spaceId = space.spaceId;
+  const principal = { spaceId, scopes: ['read', 'write'], peerId: 'note-icons' };
+  let now = '2026-12-19T01:00:00.000Z';
+  const serviceFor = () => new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => 'note-icons', now: () => now });
+  let service = serviceFor(), core = new ProfileSpaces(profile, () => now);
+  const run = input => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  ok(await service.execute(create(spaceId), principal));
+  ok(await service.execute(create(spaceId, { pageId: 'q', operationId: 'q' }), principal));
+  ok(await service.execute(create(spaceId, { pageId: 'task', operationId: 'task', kind: 'task' }), principal));
+  const read = () => service.execute({ apiVersion: 1, method: 'page.read', spaceId, pageId: 'p' }, principal);
+  const snapshot = ok(await read());
+  const old = { method: 'page.metadata.update', pageId: 'p', expectedRevision: 1, operationId: 'description-before-upgrade', patch: { description: 'Keep this' } };
+  const description = ok(await run(old));
+  const dates = profile.listResourceMetadata(spaceId);
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec("ALTER TABLE page_metadata DROP COLUMN icon; ALTER TABLE page_metadata DROP COLUMN icon_hash; UPDATE resource_operations SET result=json_remove(result,'$.icon'); PRAGMA user_version=17;");
+  db.close(); profile = SqliteProfile.reopen(directory); service = serviceFor(); core = new ProfileSpaces(profile, () => now);
+  assert.deepEqual(profile.listResourceMetadata(spaceId), dates);
+  assert.deepEqual(ok(await run(old)), description);
+  const patch = (revision, operationId, patch, pageId = 'p') => ({ method: 'page.metadata.update', pageId, expectedRevision: revision, operationId, patch });
+  code(await run(patch(2, 'empty', {})), 'INVALID_REQUEST');
+  code(await run(patch(1, 'task-icon', { icon: { type: 'emoji', emoji: '🍋' } }, 'task')), 'PAGE_NOT_FOUND');
+  const emoji = ok(await run(patch(2, 'emoji', { icon: { type: 'emoji', emoji: '🍋' } })));
+  assert.equal(emoji.description, 'Keep this'); assert.equal(emoji.revision, 3);
+  code(await run(patch(2, 'stale', { icon: null })), 'CONFLICT');
+  const link = ok(await run(patch(3, 'link', { icon: { type: 'image', src: 'https://images.unsplash.com/photo-note-icon' }, description: 'Both' })));
+  assert.equal(link.description, 'Both'); assert.equal(link.revision, 4);
+  const png = screenshotPng(9, 6), image = { type: 'image', mime: 'image/png', payload: toBase64(png) };
+  const folder = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Shared image', icon: image, operationId: 'folder' }));
+  now = '2026-12-19T02:00:00.000Z';
+  const upload = patch(4, 'upload', { icon: image });
+  const saved = ok(await run(upload));
+  assert.equal(saved.icon.hash, folder.icon.hash); assert.equal(saved.description, 'Both');
+  assert.deepEqual(ok(await read()), snapshot);
+  assert.equal(profile.listResourceMetadata(spaceId).find(item => item.resourceId === 'p').lastEditedAt, now);
+  const iconRead = { method: 'page.icon.read', pageId: 'p', hash: saved.icon.hash };
+  assert.equal(ok(await run(iconRead)).payload, image.payload);
+  code(await run({ ...iconRead, pageId: 'q' }), 'PAGE_ICON_NOT_FOUND');
+  code(await run({ ...iconRead, spaceId: other.spaceId }), 'PAGE_ICON_NOT_FOUND');
+  code(await core.execute({ ...upload, apiVersion: 1, spaceId }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+  code(await core.execute({ ...upload, apiVersion: 1, spaceId }, { ...principal, peerId: 'other' }), 'OPERATION_NOT_OWNED');
+  code(await run({ ...upload, patch: { icon: null } }), 'OPERATION_ID_REUSED');
+  const wrong = new CoreClient(async () => ({ ok: true, value: { ...saved, icon: null } }));
+  code(await wrong.execute({ ...upload, apiVersion: 1, spaceId }), 'OUTCOME_UNKNOWN');
+  // Folder purge must not remove note-owned bytes, even when their source
+  // originally arrived through the folder owner or a historical receipt.
+  const trashed = ok(await run({ method: 'folder.trash', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'trash' }));
+  ok(await run({ method: 'folder.delete', folderId: folder.folderId, expectedRevision: trashed.revision, confirmationName: folder.name, operationId: 'purge' }));
+  assert.equal(ok(await run(iconRead)).payload, image.payload);
+  const cleared = ok(await run(patch(5, 'clear', { icon: null })));
+  assert.equal(cleared.description, 'Both'); assert.equal(cleared.icon, null);
+  code(await run(iconRead), 'PAGE_ICON_NOT_FOUND');
+  const second = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Historical image', icon: image, operationId: 'second-folder' }));
+  const secondTrash = ok(await run({ method: 'folder.trash', folderId: second.folderId, expectedRevision: second.revision, operationId: 'second-trash' }));
+  ok(await run({ method: 'folder.delete', folderId: second.folderId, expectedRevision: secondTrash.revision, confirmationName: second.name, operationId: 'second-purge' }));
+  assert.ok(existsSync(join(directory, 'media', 'objects', saved.icon.hash)), 'historical note receipt alone retains bytes');
+  assert.deepEqual(ok(await run(upload)), saved);
+  assert.deepEqual(ok(await run(old)), description);
+  profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile, () => now); service = serviceFor();
+  assert.deepEqual(ok(await run(upload)), saved);
+  assert.equal(profile.listPageMetadata(spaceId).find(item => item.pageId === 'p').icon, null);
+  assert.deepEqual(ok(await read()), snapshot);
+  assert.ok(existsSync(join(directory, 'media', 'objects', saved.icon.hash)), 'retained receipt still owns its image');
+  ok(await run({ method: 'space.delete', confirmationName: space.displayName, operationId: 'delete-note-icons' }));
+  assert.equal(existsSync(join(directory, 'media', 'objects', saved.icon.hash)), false, 'Space deletion retires the remaining note icon receipt and bytes');
 });

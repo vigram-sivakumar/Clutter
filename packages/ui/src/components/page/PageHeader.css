@@ -62,6 +62,8 @@
   color: var(--foreground-secondary);
 }
 
+.page-header__controls > .page-header__identity[hidden] { display: none; }
+
 .page-header__identity .app-icon {
   inline-size: auto;
   font-size: var(--page-header-icon-size);
