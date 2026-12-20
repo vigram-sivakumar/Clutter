@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
 import { Page } from '../../components/page/Page.jsx';
+import { PageBanner } from '../../components/page/PageBanner.jsx';
+import { PageTitleSection } from '../../components/page/PageTitleSection.jsx';
 import { loadImageElement } from '../../components/image-picker/loadImageElement';
 import { unsplashCoverUrl, unsplashInitialDisplayUrl } from '../../components/image-picker/unsplashImageUrls';
 import { getLastInputModality } from '../../interaction/inputModality.ts';
@@ -12,7 +14,7 @@ import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
 
-export function PageWithCover({ page, topBar, onIconChange, model, coverSuppressed, titlebarOverlay, children }) {
+export function PageWithCover({ page, topBar, banner, onIconChange, model, coverSuppressed, titlebarOverlay, children }) {
   const savedNote = Boolean(children);
   const [preview, setPreview] = useState(null);
   const [layouts, setLayouts] = useState(() => new Map());
@@ -29,6 +31,11 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
   const coverFailed = cover !== null && failedCover === cover;
   const coverHidden = hidden || (placement === 'side' && coverSuppressed);
   const visibleCover = cover && !coverHidden && !coverFailed;
+  const bannerView = banner && (
+    <PageBanner {...banner} layout={placement === 'above' && visibleCover ? 'inset' : 'full-width'} />
+  );
+  const titleSectionClass = banner && !(placement === 'above' && visibleCover)
+    ? 'page-title-section--banner-no-above-cover' : undefined;
   const fromCover = picker?.origin === 'cover';
   const pickerOpen = picker?.pageId === page.id && picker.open;
   const reportCoverFailure = useCallback((failed) => {
@@ -163,6 +170,7 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
   return (
     <Page
       topBar={topBar}
+      banner={savedNote ? null : bannerView}
       cover={savedNote && placement === 'above' ? null : coverView}
       coverPlacement={placement}
       scrollable={!savedNote}
@@ -170,15 +178,16 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
       {savedNote ? (
         children(
           <>
+            {bannerView}
             {placement === 'above' && coverView}
-            <div className="page-cover-title-actions page-header__controls">
+            <PageTitleSection className={titleSectionClass} controls={
               <PageHeaderControls key={page.id} page={page} actionsButton={headerActions}
                 coverActions={titleActions} hasCover={Boolean(cover) && !coverFailed} saved
                 prepareIcon={() => model.preparePageIcon(page.id, page.metadataRevision)}
                 onIconChange={page.descriptionAvailable
                   ? (choice, captured) => model.setPageIcon(page.id, captured, () => avatarInput(choice))
                   : undefined} />
-            </div>
+            } />
             {recovery}
           </>
         )
@@ -190,6 +199,7 @@ export function PageWithCover({ page, topBar, onIconChange, model, coverSuppress
             actionsButton={headerActions}
             hasCover={Boolean(cover) && !coverFailed}
             coverActions={titleActions}
+            className={titleSectionClass}
           />
           {recovery}
         </>

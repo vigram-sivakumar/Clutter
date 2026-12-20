@@ -1,0 +1,66 @@
+/* Title-section controls row, adapted from Markdown main's PageHeaderControls.
+   Only the identity button and the More actions button exist in Structured; main's
+   daily-note, system-icon and cover-pending slots are added with their features. */
+.page-header-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-12);
+  z-index: 1;
+  /* Keeps the More actions button's own height so the title does not shift as the
+     button comes and goes. The 72px identity is taller and unaffected. */
+  min-height: 16px;
+}
+
+.page-header-controls__emoji {
+  height: 72px;
+  width: 72px;
+}
+
+/* An image icon still loads without a visible or focusable host. */
+.page-header-controls__emoji[hidden] {
+  display: none;
+}
+
+.page-header-controls__emoji .app-icon {
+  height: fit-content;
+  width: fit-content;
+}
+
+.page-header-controls__emoji .app-icon svg {
+  height: 64px;
+  width: 64px;
+}
+
+.page-header-controls__emoji .emoji-icon {
+  font-size: 72px;
+}
+
+.page-header-controls__menu {
+  height: 16px;
+  width: var(--height-sm);
+
+  /* Hidden at rest and revealed by the title section's hover (PageTitleSection.css),
+     keyboard focus or its own open menu. It stays mounted so revealing never shifts layout. */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+  /* WKWebView can leave this stuck at opacity: 1 after the pointer leaves
+     the title section; a compositing layer avoids it (confirmed in the Tauri app). */
+  will-change: opacity;
+}
+
+/* The menu portals outside the title section, so moving onto it is not hovering the
+   title section. While it is open the trigger must stay visible. */
+.page-header-controls__menu[aria-expanded='true'],
+.page-header-controls[data-menu-open] .page-header-controls__menu,
+.page-header-controls__menu:focus-visible,
+.page-header-controls:focus-within .page-header-controls__menu {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-header-controls__menu {
+    transition: none;
+  }
+}

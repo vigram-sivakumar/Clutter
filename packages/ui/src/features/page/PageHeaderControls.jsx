@@ -10,6 +10,7 @@ import { PageHeaderActions } from './PageHeaderActions.jsx';
 export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsButton, coverActions, hasCover, saved = false }) {
   const [picker, setPicker] = useState(null);
   const [error, setError] = useState();
+  const [menuOpen, setMenuOpen] = useState(false);
   const busy = useRef(false);
   const iconButton = useRef(null);
   const loadState = useThumbnailLoadState(page.image?.src ?? '');
@@ -44,11 +45,11 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
     }
   }
   return (
-    <>
+    <div className="page-header-controls" data-menu-open={menuOpen ? '' : undefined}>
       {mountIdentity && (
         <Button
           ref={iconButton}
-          className="page-header__identity icon-picker-trigger"
+          className="page-header-controls__emoji icon-picker-trigger"
           isIconOnly
           variant="ghost"
           interaction="subtle"
@@ -59,22 +60,22 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
           disabled={!onIconChange}
           onClick={() => openPicker('icon')}
         >
-          <span aria-hidden="true">
-            {page.image ? (
-              <AppThumbnail
-                {...(saved ? { loadState } : { src: page.image.src })}
-                size={72} radius={12} className="icon-picker-trigger__visual"
-                referrerPolicy="no-referrer"
-                fallback={<AppIcon icon={page.icon} size={64} />}
-                showFallbackWhileLoading={!saved}
-              />
-            ) : <AppIcon emoji={page.emoji} className="icon-picker-trigger__visual" />}
-          </span>
+          {/* Direct child, as in main: an inline wrapper would sit the thumbnail on the text baseline. */}
+          {page.image ? (
+            <AppThumbnail
+              {...(saved ? { loadState } : { src: page.image.src })}
+              size={72} radius={12} className="icon-picker-trigger__visual"
+              referrerPolicy="no-referrer"
+              fallback={<AppIcon icon={page.icon} size={64} />}
+              showFallbackWhileLoading={!saved}
+            />
+          ) : <AppIcon emoji={page.emoji} size={64} className="icon-picker-trigger__visual" />}
         </Button>
       )}
       <PageHeaderActions resource={page} triggerRef={actionsButton}
         handlers={{ ...coverActions, 'change-icon': onIconChange && !visible ? () => openPicker('menu') : undefined }}
-        hasCover={hasCover} hasDescription={page.hasDescription} />
+        hasCover={hasCover} hasDescription={page.hasDescription}
+        open={menuOpen} onOpenChange={setMenuOpen} />
       <IconPicker
         anchorRef={anchorRef}
         returnFocusRef={visible ? anchorRef : actionsButton}
@@ -86,6 +87,6 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
         onSelectImage={(image, file) => void changeIcon({ ...image, file, type: 'image' })}
         onRemove={() => void changeIcon(null)}
       />
-    </>
+    </div>
   );
 }

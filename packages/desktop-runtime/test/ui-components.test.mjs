@@ -60,7 +60,7 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
     dom.window.tabInto(name, new dom.window.KeyboardEvent('keydown', { key: 'Tab' }));
     assert.equal(name.selectionStart, name.value.length);
     assert.equal(name.selectionEnd, name.value.length);
-    assert.ok(doc.querySelector('.page-header__controls'));
+    assert.ok(doc.querySelector('.page-title-section__content'));
     const pill = doc.querySelector('.pill');
     pill.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     assert.equal(dom.window.calls.pill, 1);
@@ -533,4 +533,56 @@ test('shared rendered sidebar Trash menu binds the actual folder in tree and Fav
     ]);
     assert.deepEqual(errors,[]);
   }finally{dom.window.close()}
+});
+
+test('saved-note page column and PageBanner follow main geometry through the emitted stylesheet', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import './App.css';
+        import { Page } from './components/page/Page.jsx';
+        import { PageBanner } from './components/page/PageBanner.jsx';
+        const banner = { message: 'Banner message', variant: 'danger', actions: <button>Restore</button> };
+        createRoot(document.querySelector('#root')).render(<>
+          <Page banner={<PageBanner {...banner} layout="inset" />} cover={<div className="page-cover" />} coverPlacement="above"><p>A</p></Page>
+          <Page banner={<PageBanner message="Plain" layout="full-width" />}><p>B</p></Page>
+        </>);
+      `,
+    },
+    bundle: true, write: false, format: 'iife', platform: 'browser', outdir: 'out',
+    loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.svg': 'dataurl', '.png': 'dataurl' },
+  });
+  const css = output.outputFiles.find(file => file.path.endsWith('.css')).text;
+  const js = output.outputFiles.find(file => file.path.endsWith('.js')).text;
+  const rule = (selector) => {
+    const match = css.match(new RegExp('(?:^|\\n)' + selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}'));
+    assert.ok(match, selector + ' is delivered');
+    return match[1].replace(/\s+/g, ' ');
+  };
+  assert.match(rule('.note-scroll > .editor-content'), /padding-inline: max\(var\(--space-40\), calc\(\(100% - var\(--editor-width-max\)\) \/ 2\)\)/);
+  assert.match(rule('.note-scroll > .editor-content'), /margin-block-start: var\(--space-12\)/);
+  assert.doesNotMatch(rule('.note-scroll > .editor-content'), /36px/);
+  assert.match(rule('.page-title-section'), /padding-top: 40px/);
+  assert.match(css, /:is\(\.page__content, \.note-scroll\) > \.page-cover\[data-emoji-overlap\]/);
+  assert.match(rule('.ProseMirror h1[data-title]'), /font-size: var\(--text-md-title\)[^}]*margin: 0 0 var\(--space-32\)[^}]*font-weight: var\(--fw-bold\)/);
+  assert.match(rule('.page-banner--inset'), /margin-bottom: calc\(0px - var\(--page-content-gap, 0px\) - var\(--radius-md\)\)/);
+  assert.match(rule('.page-title-section--banner-no-above-cover'), /padding-top: 0/);
+  assert.match(rule('.note-scroll > .page-title-section--banner-no-above-cover'), /margin-block-start: var\(--space-32\)/);
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    dom.window.eval(js);
+    for (let n = 0; n < 100 && dom.window.document.querySelectorAll('.page-banner').length < 2; n++)
+      await new Promise(resolve => setTimeout(resolve, 5));
+    const [inset, full] = dom.window.document.querySelectorAll('.page-banner');
+    assert.ok(inset.classList.contains('page-banner--inset') && inset.classList.contains('page-banner--danger'));
+    assert.equal(inset.querySelector('.page-banner__actions button').textContent, 'Restore');
+    assert.ok(full.classList.contains('page-banner--full-width') && full.classList.contains('page-banner--neutral'));
+    assert.equal(full.querySelector('.page-banner__actions'), null);
+    assert.ok(inset.compareDocumentPosition(inset.closest('.page__content').querySelector('.page-cover')) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  } finally {
+    dom.window.close();
+  }
 });

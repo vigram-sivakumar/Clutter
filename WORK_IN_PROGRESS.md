@@ -113,6 +113,49 @@ page index + metadata projection, existing icon loader and navigation; do not
 claim actual folder membership. Verify migrations/receipt/peer/close, emitted
 UI, catalogue grouping/order, typecheck/boundaries/whitespace. Native pending.
 
+### Saved-note page layout parity and Banner (20 December 2026)
+
+User approved the page-layout plan: match Markdown main 358788ac3 visually while
+keeping one PM document, per-pane scroll and the Core path. Approved: title
+typography only (body unchanged); Banner generic with no consumer (Trash and
+Restore wording waits for the lifecycle slice; no Archive naming).
+
+Implemented (nine source paths plus two new files, uncommitted on
+work/structured-ui-shell at 0b301e34): centred --content-width/--editor-width-max
+column via inline inset on the full-width editor canvas (keeps block-handle and
+marquee gutters), 40px title-section top, 12px controls-to-title, 32px
+title/description-to-body, main's title tokens in Editor.css, emoji-overlap rule
+extended to .note-scroll, and PageBanner (components/page, Page-owned inset or
+full-width layout, Page and PageWithCover banner slot). Intentional differences
+from main: margins inside ProseMirror instead of flex gap; inset padding rather
+than width on the canvas.
+
+Checks: typecheck, check:boundaries (394), git diff --check pass. On the pinned
+Node 24.22.1 via npm test: full suite 355/356; the three tests that failed
+earlier (3A title, Description, icon picker) were a wrong-runtime artifact of
+running global Node 24.11.0 (the launcher needs import.meta.main) and pass under
+the pinned runtime (23/23 selected). The one failure, "bundled folder Move
+transfers across Spaces, retries uncertain results and creates real
+destinations" (Cannot close: work or navigation could not be saved or
+protected), is deterministic and reproduces identically on clean HEAD 0b301e34,
+so it predates this change and is not investigated or fixed here. A new
+emitted-CSS and Banner test was added; no before-change failing run was done.
+No native or visual comparison against main has been run. No commit or push.
+
+Follow-up (same day): comparison against main found the page components were
+rewrites, not ports (header controls, title section, cover, top bar,
+breadcrumb, Page shell, IconPicker.css). First re-port step done, adapted to
+Structured rules and trimmed to this slice: PageTitleSection (components/page),
+main's .page-header-controls row, identity and More actions button classes and
+reveal rules (features/page/PageHeaderControls.css), banner as a title-section
+modifier class, thumbnail direct child of the button. Button label is now
+More actions; the menu label stays Title section actions. Chrome probe: icon
+and emoji sit at 0,0 in the 72px button, 40px top, 12px to title, menu 16px
+hidden at rest. Full suite on pinned Node: 354/356 before a test-selector fix;
+the two failures were the pre-existing folder Move test (user: leave, pending
+work) and my own mis-anchored selector, now fixed (23/23 affected tests pass).
+Remaining steps: cover, top bar and breadcrumb, Page shell, IconPicker.css.
+
 ### Step 2b publication checkpoint — saved-note icons (20 December 2026)
 
 User explicitly authorized “Push and move to next step and show icon cli and

@@ -1,12 +1,13 @@
 import React from 'react';
-export function PageHeader({ title, identity, controls }) {
+import { PageTitleSection } from './PageTitleSection.jsx';
+
+export function PageHeader({ title, controls, className }) {
   return (
-    <header className="page-header">
-      <div className="page-header__controls">
-        {identity}
-        {controls}
-      </div>
-      <h1 className="page-header__title">{title}</h1>
-    </header>
+    <PageTitleSection
+      as="header"
+      className={className}
+      controls={controls}
+      title={<h1 className="page-header__title">{title}</h1>}
+    />
   );
 }

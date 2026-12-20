@@ -122,7 +122,11 @@
 }
 .note-scroll > .editor-content {
   flex: 1 0 auto;
-  padding: 10px 36px 0;
+  /* The canvas stays full width so block handles and the marquee keep their
+     gutters; the inset reproduces main's centred --content-width column. */
+  padding-inline: max(var(--space-40), calc((100% - var(--editor-width-max)) / 2));
+  /* Controls row to title. */
+  margin-block-start: var(--space-12);
 }
 .note-scroll h1 {
   font-size: var(--text-md-title);
