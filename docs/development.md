@@ -302,6 +302,13 @@ switch the stored flag immediately; the mixed alphabetical shortcuts remain
 in the current Space without creating or moving a note. No success toast.
 
 
+Schema 20 includes the stored `parentFolderId` in note metadata reads and
+metadata update receipts. Null means unfiled (conceptual Inbox), not the
+Folders root. The field is read-only through these commands for now:
+`page.create` still creates an unfiled note and `page.metadata.update`
+rejects parent-folder changes until safe placement and its dependent
+folder operations are implemented. Old metadata receipts project null.
+
 Schemas are generated from the Core catalogue, and the existing generic
 `clutter_command` remains available. Historical reads return the revision at
 or before the given Space-wide sequence; `atHead` reads an exact committed

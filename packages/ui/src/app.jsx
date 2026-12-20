@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { mountPageHeaderSlot } from '@clutter/editor/browser';
 import { PageDescription } from './components/page/PageDescription';
 import { useResourceIconSource } from './components/icon/useResourceIconSource';
+import { Page } from './components/page/Page.jsx';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
@@ -379,7 +380,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           )}
           <main className="page-area">
             <WorkspaceStatus model={model} />
-            {spaceName && !editorOpen ? topBar : <PageWithCover
+            {editorOpen && pageId === null ? (
+              <Page topBar={topBar} scrollable={false}>
+                <Panels model={model} focusReady={revealed} heading={null} />
+              </Page>
+            ) : spaceName && !editorOpen ? topBar : <PageWithCover
               page={editorOpen ? {
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
@@ -413,7 +418,18 @@ const Panels = memo(function Panels({ model, focusReady, heading }) {
       id={'tab-panel-' + tab.id}
       hidden={tab.id !== model.navigation.activeTab?.id}
     >
-      {tab.panes.map((item) => (
+      {tab.panes.map((item) => model.navigation.page(item) === null ? (
+        <section
+          className="editor-pane"
+          key={item.id}
+          data-pane={item.id}
+          data-active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
+          aria-label="No note open"
+          tabIndex={0}
+          onFocusCapture={() => model.selectPane(tab.id, item.id)}
+          onPointerDown={() => model.selectPane(tab.id, item.id, false, true)}
+        />
+      ) : (
         <NoteView
           key={item.id}
           model={model}

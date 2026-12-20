@@ -125,7 +125,7 @@ export class WindowWorkspace {
     return (
       !tab ||
       tab.panes.every((pane) =>
-        this.registeredViews.has(
+        navigation.page(pane) === null || this.registeredViews.has(
           JSON.stringify([tab.id, pane.id, navigation.page(pane)])
         )
       )
@@ -699,7 +699,7 @@ export class WindowWorkspace {
         else if (this.pages.length) this.navigation.open(this.pages[0].pageId);
         await this.checkpoint();
       }
-      this.initialEditorPending = this.deferInitialEditor && !!this.navigation.activeTab;
+      this.initialEditorPending = this.deferInitialEditor && Boolean(this.navigation.activeTab?.panes.some(pane => this.navigation.page(pane) !== null));
       const release = this.initialEditorPending
         ? undefined : await this.primeNavigation(this.navigation);
       this.ready = true;
@@ -756,13 +756,14 @@ export class WindowWorkspace {
   }
   navigate(
     change,
-    { route = null, focus = true, epoch = ++this.focusEpoch } = {}
+    { route = null, focus = true, requireCheckpoint = false, epoch = ++this.focusEpoch } = {}
   ) {
     if (!this.canNavigate) return Promise.resolve(false);
     const intent = {
       change,
       route,
       focus,
+      requireCheckpoint,
       epoch,
       sequence: ++this.intentSequence,
       ids: [],
@@ -822,7 +823,7 @@ export class WindowWorkspace {
     const tab = navigation.activeTab;
     if (!tab) return;
     await Promise.all(
-      tab.panes.map((pane) =>
+      tab.panes.filter(pane => navigation.page(pane) !== null).map((pane) =>
         this.editor(navigation.page(pane)).prime(navigation.viewKey(tab, pane))
       )
     );
@@ -882,7 +883,7 @@ export class WindowWorkspace {
         this.pendingNavigation = next;
         const registered = this.isRegistered(next);
         if (
-          !registered &&
+          (intent.requireCheckpoint || !registered) &&
           !(await this.waitForIntent(intent, this.checkpoint(next)))
         )
           return false;
@@ -903,7 +904,7 @@ export class WindowWorkspace {
           next = rebased;
           this.pendingNavigation = next;
           if (
-            !this.isRegistered(next) &&
+            (intent.requireCheckpoint || !this.isRegistered(next)) &&
             !(await this.waitForIntent(intent, this.checkpoint(next)))
           )
             return false;
@@ -961,6 +962,12 @@ export class WindowWorkspace {
   retryNavigation() {
     if (!this.canNavigate) return Promise.resolve(false);
     return this.commitNavigation();
+  }
+  reconcileUnavailablePages(pageIds) {
+    // Called after a confirmed lifecycle result and settlement of affected
+    // contexts. Do not treat a missing item from a list fetch as a deletion.
+    const unavailable = [...new Set(pageIds)];
+    return this.navigate(nav => nav.removeUnavailablePages(unavailable), { focus: false, requireCheckpoint: true });
   }
   open(pageId) {
     const location = this.navigation.location();

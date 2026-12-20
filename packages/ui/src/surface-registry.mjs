@@ -37,6 +37,7 @@ export class SurfaceRegistry {
         tab.panes.map(async (pane) => {
           const pageId = navigation.page(pane),
             viewKey = navigation.viewKey(tab, pane);
+          if (pageId === null) return;
           const key = this.identity(pageId, viewKey);
           let entry = this.entries.get(key);
           if (!entry) {

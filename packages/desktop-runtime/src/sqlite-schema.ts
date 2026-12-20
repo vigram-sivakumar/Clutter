@@ -1,4 +1,4 @@
-export const schemaVersion = 19;
+export const schemaVersion = 20;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -154,6 +154,13 @@ export const profileFolderSchema = `
   );
 `;
 
+/** A nullable persisted Note destination. Placement writes remain gated by
+ * the coordinated folder/page lifecycle; null is the conceptual Inbox. */
+export const profilePagePlacementIndex = `
+  CREATE INDEX IF NOT EXISTS page_metadata_by_parent
+    ON page_metadata(space_id,parent_folder_id,page_id);
+`;
+
 /** Content dates and personal activity/views are separate owners. Legacy page
  * dates remain unknown; migration time is never a substitute for creation. */
 export const profileResourceSchema = `
@@ -163,6 +170,7 @@ export const profileResourceSchema = `
     description TEXT, metadata_revision INTEGER NOT NULL DEFAULT 1 CHECK(metadata_revision>=1),
     icon TEXT, icon_hash TEXT,
     favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),
+    parent_folder_id TEXT REFERENCES folders(folder_id),
     PRIMARY KEY(space_id,page_id),
     FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
   );
@@ -289,4 +297,5 @@ export const profileSchema = `
     FOREIGN KEY (space_id, page_id, base_head) REFERENCES roots(space_id, page_id, root_hash)
   );
   ${profileResourceSchema}
+  ${profilePagePlacementIndex}
 `;

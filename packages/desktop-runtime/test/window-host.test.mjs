@@ -1,4 +1,5 @@
 import { WindowLifecycle } from '../src/host/window-lifecycle.mjs';
+import { SpaceAdmission } from '../src/host/space-admission.mjs';
 import { WindowStateStore } from '../src/host/view-state.mjs';
 import { purgeSpaceFiles } from '../src/purge-space-files.mjs';
 import { directories } from '../src/media-files.mjs';
@@ -257,4 +258,43 @@ test('window Space history persists MRU visits and removes a purged Space withou
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('cross-Space admission registers both sides before work and drains before either deletion', async () => {
+  const admission = new SpaceAdmission();
+  const events = [];
+  let complete;
+  const held = new Promise(resolve => { complete = resolve; });
+  const move = admission.run(['source', 'destination'], async () => {
+    events.push('move started');
+    await held;
+    events.push('move settled');
+  });
+  const sourceDelete = admission.delete('source', () => events.push('source deleted'));
+  const destinationDelete = admission.delete('destination', () => events.push('destination deleted'));
+  assert.throws(() => admission.run(['other', 'destination'], () => {}), /SPACE_DELETING/);
+  assert.throws(() => admission.run(['source'], () => {}), /SPACE_DELETING/);
+  await assert.rejects(admission.delete('destination', () => {}), /SPACE_DELETING/);
+  await admission.run(['other'], () => events.push('unrelated'));
+  assert.deepEqual(events, ['move started', 'unrelated']);
+  complete();
+  await Promise.all([move, sourceDelete, destinationDelete]);
+  assert.equal(events[2], 'move settled');
+  assert.deepEqual(events.slice(3).sort(), ['destination deleted', 'source deleted']);
+  await admission.run(['source', 'source'], () => events.push('same-space'));
+  await admission.delete('other', () => events.push('no leaked admission'));
+  assert.equal(events.at(-1), 'no leaked admission');
+});
+
+test('Space admission releases rejected work and a refused deletion without leaking reservations', async () => {
+  const admission = new SpaceAdmission();
+  let fail;
+  const held = new Promise((_, reject) => { fail = reject; });
+  const request = admission.run(['a', 'b'], () => held);
+  const rejected = assert.rejects(request, /failed operation/);
+  const deletion = admission.delete('b', () => { throw new Error('delete failed'); });
+  const refused = assert.rejects(deletion, /delete failed/);
+  fail(new Error('failed operation'));
+  await Promise.all([rejected, refused]);
+  assert.equal(await admission.run(['a', 'b'], () => 'ready'), 'ready');
 });

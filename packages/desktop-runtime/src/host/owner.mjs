@@ -1,4 +1,5 @@
 import { WindowLifecycle } from './window-lifecycle.mjs';
+import { SpaceAdmission } from './space-admission.mjs';
 // Node composition: route each command to its SpaceService.
 import { createServer } from 'node:http';
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -44,24 +45,9 @@ const windows = new WindowLifecycle({
 });
 const routes = new Map();
 const pending = new Set();
-const deletingSpaces = new Set();
-const spaceRequests = new Map();
+const admission = new SpaceAdmission();
 const nativeClaims = new Set();
 
-function inSpace(spaceId, work) {
-  if (deletingSpaces.has(spaceId)) throw new Fault('SPACE_DELETING');
-  let active = spaceRequests.get(spaceId);
-  if (!active) {
-    active = new Set();
-    spaceRequests.set(spaceId, active);
-  }
-  const request = Promise.resolve().then(work);
-  active.add(request);
-  return request.finally(() => {
-    active.delete(request);
-    if (!active.size) spaceRequests.delete(spaceId);
-  });
-}
 const unsplash = createUnsplashService();
 const storeHooks = {
   beforeCommit(c) {
@@ -78,10 +64,7 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
     if (isProfileCommand(command)) {
       if (!profileSpaces) return { ok: false, error: { code: 'PROFILE_REQUIRED' } };
       if (command.method === 'space.delete') {
-        if (deletingSpaces.has(command.spaceId)) throw new Fault('SPACE_DELETING');
-        deletingSpaces.add(command.spaceId);
-        try {
-          await Promise.allSettled([...(spaceRequests.get(command.spaceId) ?? [])]);
+        return await admission.delete(command.spaceId, async () => {
           const result = await profileSpaces.execute(command, principal(peerId, undefined, scopes));
           if (result.ok) {
             routes.delete(command.spaceId);
@@ -92,16 +75,15 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
             }
           }
           return result;
-        } finally {
-          deletingSpaces.delete(command.spaceId);
-        }
+        });
       }
       return await ('spaceId' in command
-        ? inSpace(command.spaceId, () => profileSpaces.execute(command, principal(peerId, undefined, scopes)))
+        ? admission.run(command.method === 'folder.move' ? [command.spaceId, command.destinationSpaceId] : [command.spaceId],
+            () => profileSpaces.execute(command, principal(peerId, undefined, scopes)))
         : profileSpaces.execute(command, principal(peerId, undefined, scopes)));
     }
     const spaceId = profile ? command.spaceId : m.spaceId;
-    return await inSpace(spaceId, async () => {
+    return await admission.run([spaceId], async () => {
       const { service } = await (profile ? routeProfileSpace(spaceId) : routes.get(spaceId));
       return service.execute(command, principal(peerId, spaceId, scopes));
     });
@@ -412,7 +394,7 @@ const server = createServer(
           try {
             const command = parseCommand(c);
             if (!('spaceId' in command)) throw new Fault('INVALID_MEDIA_INGRESS');
-            return await inSpace(command.spaceId, async () => {
+            return await admission.run([command.spaceId], async () => {
               const route = profile ? routeProfileSpace(command.spaceId) : routes.get(m.spaceId);
               const { ingress } = await route;
               return ingress.submit(command);

@@ -33,12 +33,10 @@ export function parseNavigation(value) {
         !ID.test(pane.id) ||
         panes.has(pane.id) ||
         !Array.isArray(pane.visited) ||
-        !pane.visited.length ||
         pane.visited.length > 1024 ||
         pane.visited.some((id) => typeof id !== 'string' || !ID.test(id)) ||
         new Set(pane.visited).size !== pane.visited.length ||
         !Array.isArray(pane.history) ||
-        !pane.history.length ||
         pane.history.length > 128 ||
         pane.history.some(
           (id) =>
@@ -47,7 +45,7 @@ export function parseNavigation(value) {
         !Number.isInteger(pane.index) ||
         pane.index < -1 ||
         pane.index >= pane.history.length ||
-        (pane.history.length > 0 && pane.index < 0)
+        (pane.history.length === 0 ? pane.index !== -1 : pane.index < 0)
       )
         throw Error('INVALID_WINDOW_LAYOUT');
       panes.add(pane.id);
@@ -186,6 +184,31 @@ export class WindowNavigation {
         return false;
       pane.index += offset;
       return true;
+    });
+  }
+  // Only accepted lifecycle operations supply these IDs. An empty pane keeps
+  // its tab/view identity; it does not create a placeholder note or context.
+  removeUnavailablePages(pageIds) {
+    const unavailable = new Set(pageIds);
+    if (!unavailable.size) return false;
+    return this.mutate((draft) => {
+      let changed = false;
+      for (const tab of draft.tabs) {
+        for (const pane of tab.panes) {
+          const history = pane.history.filter(id => !unavailable.has(id));
+          const visited = pane.visited.filter(id => !unavailable.has(id));
+          if (history.length === pane.history.length && visited.length === pane.visited.length) continue;
+          // Prefer the current or latest earlier entry. If the pane had
+          // navigated Back and only forward entries remain, use the next one.
+          const previous = pane.history.slice(0, pane.index + 1)
+            .filter(id => !unavailable.has(id)).length;
+          pane.history = history;
+          pane.visited = visited;
+          pane.index = history.length ? Math.max(0, previous - 1) : -1;
+          changed = true;
+        }
+      }
+      return changed;
     });
   }
   selectTab(id) {

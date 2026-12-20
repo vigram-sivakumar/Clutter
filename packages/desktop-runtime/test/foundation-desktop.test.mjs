@@ -5603,3 +5603,80 @@ test('bundled saved-note Favorites use topbar catalogue, mixed shortcuts and exa
   await peer.wait(()=>shortcut(peer));
   assert.deepEqual(ui.errors,[]);assert.deepEqual(peer.errors,[]);
 });
+
+test('bundled Space restores an empty pane after navigation fallback without a dummy document', async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'empty-note-pane-profile');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Empty pane fallback'), { spaceId } = space;
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const core = new ProfileSpaces(profile);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const layout = new WindowStateStore(directory);
+  const requests = [];
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  async function accepted(input) {
+    const result = await route({ apiVersion: 1, spaceId, ...input });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    return result.value;
+  }
+  for (const [pageId, title] of [['keep', 'Keep this note'], ['next', 'Next note']])
+    await accepted({ method: 'page.create', pageId, operationId: 'create-' + pageId,
+      kind: 'note', content: pageContent(title, 'Content'), properties: {} });
+  await accepted({ method: 'page.metadata.update', pageId: 'next', operationId: 'favorite',
+    expectedRevision: 1, patch: { favorite: true } });
+  const empty = { id: 'empty-pane', history: [], visited: [], index: -1 };
+  const sibling = { id: 'retained-pane', history: ['keep'], visited: ['keep'], index: 0 };
+  const seed = (windowId, panes) => layout.execute({
+    action: 'write', windowId, revision: 1, value: JSON.stringify({ version: 1,
+      tabs: [{ id: 'original-tab', panes, activePaneId: empty.id }], activeTabId: 'original-tab' }),
+  }, spaceId);
+  seed('empty-only', [empty]);
+  seed('empty-split', [empty, sibling]);
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') {
+      const { spaceId: target, ...record } = input;
+      return Response.json({ ok: true, value: layout.execute(record, target) });
+    }
+    assert.equal(path, '/api');
+    requests.push(input);
+    return Response.json(await route(input));
+  };
+  const config = { url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId,
+    token: 'test-ui', bootNonce: 'empty-pane-fallback' };
+  const single = renderBundledBrowser({ ...config, windowId: 'empty-only' }, { request });
+  const split = renderBundledBrowser({ ...config, windowId: 'empty-split' }, { request });
+  t.after(() => { single.dom.window.close(); split.dom.window.close(); profile.close(); });
+  const emptyPane = browser => browser.doc.querySelector('[data-pane="empty-pane"][aria-label="No note open"]');
+  await single.wait(() => emptyPane(single));
+  await split.wait(() => emptyPane(split) && split.doc.querySelector('[data-pane="retained-pane"] .ProseMirror h1'));
+  assert.equal(single.doc.querySelector('.ProseMirror'), null);
+  assert.equal(split.doc.querySelector('[data-pane="retained-pane"] .ProseMirror h1').textContent, 'Keep this note');
+  assert.equal(single.doc.querySelector('.page-topbar button[aria-label="Add to favorites"]'), null);
+  const shortcut = browser => [...browser.doc.querySelectorAll('.sidebar__note-title')]
+    .find(node => node.textContent === 'Next note')?.closest('.entry');
+  for (const browser of [single, split]) {
+    await browser.wait(() => shortcut(browser));
+    shortcut(browser).click();
+    await browser.wait(() => browser.doc.querySelector('[data-pane="empty-pane"] .ProseMirror h1')?.textContent === 'Next note');
+    assert.equal(emptyPane(browser), null);
+    assert.ok(browser.doc.querySelector('#tab-panel-original-tab'));
+    assert.equal((await browser.dom.window.clutterWindow.prepareClose()).safe, true);
+  }
+  assert.equal(split.doc.querySelector('[data-pane="retained-pane"] .ProseMirror h1').textContent, 'Keep this note');
+  assert.ok(requests.filter(input => input.method === 'editor.open').every(input => ['next', 'keep'].includes(input.pageId)));
+  for (const windowId of ['empty-only', 'empty-split']) {
+    const record = layout.execute({ action: 'read', windowId }, spaceId);
+    const saved = parseWindowState(JSON.parse(record.value)).navigation;
+    assert.equal(saved.activeTabId, 'original-tab');
+    assert.equal(saved.tabs[0].activePaneId, 'empty-pane');
+    assert.equal(saved.tabs[0].panes[0].history[0], 'next');
+    assert.equal(saved.tabs[0].panes.length, windowId === 'empty-only' ? 1 : 2);
+  }
+  assert.deepEqual(single.errors, []);
+  assert.deepEqual(split.errors, []);
+});

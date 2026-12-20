@@ -68,7 +68,7 @@ import type {
   RecoveryRoot,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profilePagePlacementIndex, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -147,7 +147,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -168,9 +168,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       } else if (upgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17 || version === 18) {
+      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19) {
         atomic(this.db, () => {
-          if (version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18) {
+          if (version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19) {
             if (version !== 13) {
               if (version !== 10 && version !== 11 && version !== 12) {
                 if (version === 4) {
@@ -210,12 +210,19 @@ export class SqliteProfile implements ProfileSpaceStore {
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN icon_hash TEXT');
           if (!pageColumns.some(row => row.name === 'favorite'))
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1))');
+          if (!pageColumns.some(row => row.name === 'parent_folder_id'))
+            this.db.exec('ALTER TABLE page_metadata ADD COLUMN parent_folder_id TEXT REFERENCES folders(folder_id)');
+          this.db.exec(profilePagePlacementIndex);
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.icon',NULL)
             WHERE CASE WHEN json_valid(request) THEN json_extract(request,'$.method') END='page.metadata.update' AND json_type(result,'$.icon') IS NULL`);
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.favorite',json('false'))
             WHERE CASE WHEN json_valid(request) THEN json_extract(request,'$.method') END='page.metadata.update' AND json_type(result,'$.favorite') IS NULL`);
+          // Existing notes were unfiled; the historical metadata receipt
+          // describes that original location, not any future placement.
+          this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.parentFolderId',NULL)
+            WHERE CASE WHEN json_valid(request) THEN json_extract(request,'$.method') END='page.metadata.update' AND json_type(result,'$.parentFolderId') IS NULL`);
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -322,6 +329,15 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.prepare('PRAGMA foreign_key_check').all().length
     )
       throw new Fault('BROKEN_STORE');
+    // The folder ID FK protects existence; current note kind and Space/area
+    // membership are independently checked as profile integrity constraints.
+    if (this.db.prepare(`SELECT 1 FROM page_metadata m
+      JOIN heads h ON h.space_id=m.space_id AND h.page_id=m.page_id
+      JOIN revisions v ON v.space_id=h.space_id AND v.sequence=h.sequence AND v.page_id=h.page_id
+      JOIN roots r ON r.space_id=v.space_id AND r.page_id=v.page_id AND r.root_hash=v.root_hash
+      JOIN folders f ON f.folder_id=m.parent_folder_id
+      WHERE r.kind!='note' OR f.space_id!=m.space_id OR f.area!='notes' LIMIT 1`).get())
+      throw new Fault('BROKEN_STORE');
     for (const asset of this.db.prepare('SELECT hash,mime,bytes FROM asset_objects').all()) {
       const { hash, ...metadata } = asset;
       if (typeof hash !== 'string') throw new Fault('BROKEN_STORE');
@@ -406,7 +422,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       WHERE m.space_id=? AND r.kind='note' ${pageId ? 'AND m.page_id=?' : ''}
       ORDER BY m.page_id`).all(spaceId, ...(pageId ? [pageId] : []))
       .map(row => parsePageMetadata({ spaceId, pageId: row.page_id,
-        description: row.description, revision: row.metadata_revision, favorite: Boolean(row.favorite),
+        parentFolderId: row.parent_folder_id, description: row.description, revision: row.metadata_revision, favorite: Boolean(row.favorite),
         icon: row.icon === null ? null : JSON.parse(String(row.icon)) }));
   }
 

@@ -1849,13 +1849,13 @@ test('schema 16 note metadata upgrade preserves dates, guarded receipts and inde
   const before = profile.listResourceMetadata(spaceId);
   profile.close();
   const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  db.exec('ALTER TABLE page_metadata DROP COLUMN description; ALTER TABLE page_metadata DROP COLUMN metadata_revision; ALTER TABLE page_metadata DROP COLUMN icon; ALTER TABLE page_metadata DROP COLUMN icon_hash; ALTER TABLE page_metadata DROP COLUMN favorite; PRAGMA user_version=16;');
+  db.exec('DROP INDEX page_metadata_by_parent; ALTER TABLE page_metadata DROP COLUMN parent_folder_id; ALTER TABLE page_metadata DROP COLUMN description; ALTER TABLE page_metadata DROP COLUMN metadata_revision; ALTER TABLE page_metadata DROP COLUMN icon; ALTER TABLE page_metadata DROP COLUMN icon_hash; ALTER TABLE page_metadata DROP COLUMN favorite; PRAGMA user_version=16;');
   db.close();
   profile = SqliteProfile.reopen(directory);
   service = new SpaceService(profile.space(spaceId), qualifiedEngine, { now: () => now, newGrant: () => 'description-upgrade' });
   let core = new ProfileSpaces(profile, () => now);
   assert.deepEqual(profile.listResourceMetadata(spaceId), before);
-  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, description: null, icon: null, favorite: false }]);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, parentFolderId: null, description: null, icon: null, favorite: false }]);
   const read = () => service.execute({ apiVersion: 1, method: 'page.read', pageId: 'p', spaceId }, principal);
   const snapshot = ok(await read());
   now = '2026-12-19T02:00:00.000Z';
@@ -1870,7 +1870,7 @@ test('schema 16 note metadata upgrade preserves dates, guarded receipts and inde
   now = '2026-12-19T03:00:00.000Z';
   const edited = ok(await service.execute(update(spaceId, original.head, { patch: { content: body('new body') } }), principal));
   assert.notEqual(edited.head, original.head);
-  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, description: 'Description', icon: null, favorite: false }]);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, parentFolderId: null, description: 'Description', icon: null, favorite: false }]);
   assert.equal(profile.listResourceMetadata(spaceId).find(item => item.resourceId === 'p').lastEditedAt, now);
   profile.close(); profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, () => now);
@@ -2198,7 +2198,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,19);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,20);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2424,7 +2424,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   const metaRead = { spaceId: space.spaceId };
   const initialMetadata = await human(['pages', 'metadata', ...args]);
   const firstMetadata = initialMetadata.metadata.find(x => x.pageId === created.pageId);
-  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, description: null, icon: null, favorite: false });
+  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, parentFolderId: null, description: null, icon: null, favorite: false });
   assert.deepEqual(ok(await mcp('clutter_page_metadata_list', metaRead)), initialMetadata);
   now = '2026-12-19T03:30:00.000Z';
   const descriptionArgs = ['pages', 'description', created.pageId, '  Optional description  ', '--revision', '1', ...args];
@@ -2546,7 +2546,7 @@ test('schema 17 note icon migration, guarded metadata, scoped media, folder purg
   const dates = profile.listResourceMetadata(spaceId);
   profile.close();
   const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  db.exec("ALTER TABLE page_metadata DROP COLUMN icon; ALTER TABLE page_metadata DROP COLUMN icon_hash; ALTER TABLE page_metadata DROP COLUMN favorite; UPDATE resource_operations SET result=json_remove(result,'$.icon','$.favorite'); PRAGMA user_version=17;");
+  db.exec("DROP INDEX page_metadata_by_parent; ALTER TABLE page_metadata DROP COLUMN parent_folder_id; ALTER TABLE page_metadata DROP COLUMN icon; ALTER TABLE page_metadata DROP COLUMN icon_hash; ALTER TABLE page_metadata DROP COLUMN favorite; UPDATE resource_operations SET result=json_remove(result,'$.icon','$.favorite','$.parentFolderId'); PRAGMA user_version=17;");
   db.close(); profile = SqliteProfile.reopen(directory); service = serviceFor(); core = new ProfileSpaces(profile, () => now);
   assert.deepEqual(profile.listResourceMetadata(spaceId), dates);
   assert.deepEqual(ok(await run(old)), description);
@@ -2618,7 +2618,7 @@ test('schema 18 note Favorites migrate and share guarded metadata receipts witho
   const dates = profile.listResourceMetadata(spaceId);
   profile.close();
   const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  db.exec("ALTER TABLE page_metadata DROP COLUMN favorite; UPDATE resource_operations SET result=json_remove(result,'$.favorite'); PRAGMA user_version=18;");
+  db.exec("DROP INDEX page_metadata_by_parent; ALTER TABLE page_metadata DROP COLUMN parent_folder_id; ALTER TABLE page_metadata DROP COLUMN favorite; UPDATE resource_operations SET result=json_remove(result,'$.favorite','$.parentFolderId'); PRAGMA user_version=18;");
   db.close();
   profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, () => now);
@@ -2647,4 +2647,70 @@ test('schema 18 note Favorites migrate and share guarded metadata receipts witho
   assert.deepEqual(ok(await core.execute(add,principal)),saved);
   assert.equal(profile.listPageMetadata(spaceId)[0].favorite,false);
   assert.deepEqual(ok(await core.execute(oldRequest,principal)),oldReceipt);
+});
+
+test('schema 19 migration exposes persisted unfiled location without enabling unsafe membership writes', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-note-location-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Location');
+  const other = profile.createSpace('Other');
+  const principal = { spaceId, scopes: ['read', 'write'], peerId: 'note-location' };
+  let core = new ProfileSpaces(profile);
+  const serviceFor = () => new SpaceService(profile.space(spaceId), qualifiedEngine,
+    { newGrant: () => crypto.randomUUID() });
+  let service = serviceFor();
+  const createPage = create(spaceId);
+  ok(await service.execute(createPage, principal));
+  const read = { apiVersion: 1, method: 'page.read', spaceId, pageId: 'p' };
+  const snapshot = ok(await service.execute(read, principal));
+  const metadataList = { apiVersion: 1, method: 'page.metadata.list', spaceId };
+  const update = { apiVersion: 1, method: 'page.metadata.update', spaceId,
+    pageId: 'p', expectedRevision: 1, operationId: 'old-metadata', patch: { favorite: true } };
+  const receipt = ok(await core.execute(update, principal));
+  assert.equal(receipt.parentFolderId, null);
+  const dates = profile.listResourceMetadata(spaceId);
+  const folder = ok(await core.execute({ apiVersion: 1, method: 'folder.create', spaceId,
+    area: 'notes', parentFolderId: null, name: 'Parent', operationId: 'folder' }, principal));
+  const foreign = ok(await core.execute({ apiVersion: 1, method: 'folder.create', spaceId: other.spaceId,
+    area: 'notes', parentFolderId: null, name: 'Foreign', operationId: 'foreign' }, principal));
+  const assets = ok(await core.execute({ apiVersion: 1, method: 'folder.create', spaceId,
+    area: 'assets', parentFolderId: null, name: 'Assets', operationId: 'assets' }, principal));
+  profile.close();
+  const db = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  db.exec("DROP INDEX page_metadata_by_parent; ALTER TABLE page_metadata DROP COLUMN parent_folder_id; UPDATE resource_operations SET result=json_remove(result,'$.parentFolderId'); PRAGMA user_version=19;");
+  db.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile);
+  service = serviceFor();
+  assert.deepEqual(ok(await core.execute(update, principal)), receipt);
+  const client = new CoreClient(input => core.execute(input, principal));
+  const list = ok(await client.execute(metadataList));
+  assert.deepEqual(list.metadata.map(item => ({ ...item })), [{ spaceId, pageId: 'p', parentFolderId: null,
+    revision: 2, description: null, icon: null, favorite: true }]);
+  assert.deepEqual(ok(await service.execute(read, principal)), snapshot);
+  assert.deepEqual(profile.listResourceMetadata(spaceId).filter(item => item.resourceType === 'page'), dates);
+  const badUpdate = { ...update, expectedRevision: 2, operationId: 'unsafe-location',
+    patch: { parentFolderId: folder.folderId } };
+  code(await core.execute(badUpdate, principal), 'INVALID_REQUEST');
+  code(await service.execute({ ...createPage, pageId: 'new', operationId: 'new',
+    parentFolderId: folder.folderId }, principal), 'INVALID_REQUEST');
+  assert.deepEqual(ok(await client.execute(metadataList)), list);
+  profile.close();
+  // Invalid persisted placement must be refused even when the referenced
+  // folder exists. No way to admit these writes through the shared catalogue.
+  for (const invalid of [foreign.folderId, assets.folderId]) {
+    const tampered = new DatabaseSync(join(directory, 'clutter.sqlite'));
+    tampered.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?')
+      .run(invalid, spaceId, 'p');
+    tampered.close();
+    assert.throws(() => SqliteProfile.reopen(directory), /BROKEN_STORE/);
+  }
+  const repaired = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  repaired.prepare('UPDATE page_metadata SET parent_folder_id=NULL WHERE space_id=? AND page_id=?')
+    .run(spaceId, 'p');
+  repaired.close();
+  profile = SqliteProfile.reopen(directory);
+  assert.equal(profile.listPageMetadata(spaceId)[0].parentFolderId, null);
 });

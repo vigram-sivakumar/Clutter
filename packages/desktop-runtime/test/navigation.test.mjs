@@ -110,7 +110,7 @@ test('restored navigation retains view identities, per-pane history and active t
       tabs: [
         {
           ...value.tabs[0],
-          panes: [{ ...value.tabs[0].panes[0], history: [], index: -1 }],
+          panes: [{ ...value.tabs[0].panes[0], history: [], index: 0 }],
         },
       ],
     },
@@ -126,6 +126,98 @@ test('restored navigation retains view identities, per-pane history and active t
   ])
     assert.throws(() => parseNavigation(bad), /INVALID_WINDOW_LAYOUT/);
 });
+test('confirmed unavailable pages prune history, preserving tabs, pane identity and unaffected views', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('keep');
+  nav.open('moved-a');
+  nav.open('moved-b');
+  const first = nav.location();
+  nav.split('moved-a');
+  const second = nav.location();
+  nav.newTab('other');
+  const third = nav.location();
+  nav.selectTab(first.tabId);
+  nav.selectPane(first.tabId, first.paneId);
+  assert.equal(nav.removeUnavailablePages(['moved-a', 'moved-b']), true);
+  assert.deepEqual(nav.location(), first);
+  assert.equal(nav.page(), 'keep');
+  assert.deepEqual(nav.activePane.history, ['keep']);
+  assert.deepEqual(nav.activePane.visited, ['keep']);
+  assert.equal(nav.travel(1), false);
+  assert.equal(nav.removeUnavailablePages(['moved-a']), false);
+  const empty = nav.activeTab.panes.find(pane => pane.id === second.paneId);
+  assert.deepEqual(empty.history, []);
+  assert.deepEqual(empty.visited, []);
+  assert.equal(empty.index, -1);
+  assert.equal(nav.page(empty), null);
+  const restored = new WindowNavigation(ids(), nav.snapshot());
+  restored.selectPane(first.tabId, second.paneId);
+  assert.equal(restored.page(), null);
+  assert.equal(restored.travel(-1), false);
+  restored.open('new-note');
+  assert.equal(restored.page(), 'new-note');
+  assert.deepEqual(restored.location(), second);
+  restored.selectTab(third.tabId);
+  assert.equal(restored.page(), 'other');
+  assert.equal(restored.tabs.length, 2);
+});
+
+test('unavailable history reconciles while Back is active, with eligible earlier then forward entries', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  nav.open('b');
+  nav.open('c');
+  nav.travel(-1);
+  nav.removeUnavailablePages(['a']);
+  assert.equal(nav.page(), 'b', 'unaffected current note remains');
+  nav.removeUnavailablePages(['b']);
+  assert.equal(nav.page(), 'c', 'eligible forward entry before empty fallback');
+  nav.removeUnavailablePages(['c']);
+  assert.equal(nav.page(), null);
+  assert.equal(nav.activePane.index, -1);
+  assert.equal(nav.travel(1), false);
+  assert.throws(() => parseNavigation({
+    ...nav.snapshot(), tabs: [{ ...nav.activeTab, panes: [{ ...nav.activePane, index: 0 }] }],
+  }), /INVALID_WINDOW_LAYOUT/);
+});
+
+test('confirmed fallback is checkpointed before publication, restores an empty tab and reopens in place', async t => {
+  const { data } = store(t);
+  let rejectWrite = false;
+  const stateStore = {
+    ...port(data),
+    save: async record => {
+      if (rejectWrite) throw Error('INJECTED');
+      return port(data).save(record);
+    },
+  };
+  const options = { client: client(), spaceId: 's', windowId: 'w', nextId: ids(), stateStore };
+  const model = unitWindow(options);
+  await model.start();
+  await model.open('keep');
+  await model.open('moved');
+  const location = model.navigation.location();
+  rejectWrite = true;
+  assert.equal(await model.reconcileUnavailablePages(['moved']), false);
+  assert.equal(model.pageId, 'moved', 'failed checkpoint does not lose view');
+  rejectWrite = false;
+  assert.equal(await model.retryNavigation(), true);
+  assert.equal(model.pageId, 'keep');
+  assert.equal(await model.reconcileUnavailablePages(['keep']), true);
+  assert.equal(model.pageId, null);
+  assert.deepEqual(model.navigation.location(), location);
+  const restored = unitWindow({ ...options, nextId: () => 'new_' + crypto.randomUUID() });
+  await restored.start();
+  assert.deepEqual(restored.navigation.location(), location);
+  assert.equal(restored.pageId, null);
+  assert.equal(restored.editors.size, 0, 'no dummy editor context on empty restore');
+  await restored.open('next');
+  assert.deepEqual(restored.navigation.location(), location);
+  assert.equal(restored.pageId, 'next');
+  await restored.prepareClose();
+  await model.prepareClose();
+});
+
 test('private layout writes are isolated, monotonic and exactly retryable across runtime reconstruction', (t) => {
   let fail = false;
   const { directory, data } = store(t, () => {

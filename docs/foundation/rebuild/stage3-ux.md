@@ -517,5 +517,32 @@ If there is no eligible previous note, show the Space's empty state.
 When Daily Notes are implemented, today's note will be the final fallback
 when navigation history has no available note. Daily Notes remain deferred;
 do not create one as part of placement. Same-Space folder moves preserve
-open note views. This is the agreed target UX; membership, transfer and
-navigation reconciliation are not yet implemented.
+open note views. Navigation reconciliation foundations exist, with no live
+lifecycle caller. Membership and transfer remain pending in this checkpoint.
+This fallback does not apply to reversible Trash.
+
+
+## Open notes in Trash — 20 December 2026
+
+When a note or its containing folder is moved to Trash, retain the note in
+its existing tab and pane. Keep its content viewable in read mode and show
+a page banner identifying Trash; users cannot edit it. Do not close the tab,
+prune its navigation or redirect to another note. A restored note becomes
+editable only when its effective status is Active, respecting independently
+trashed descendants. The shared page banner must be implemented before any
+Trash UI wiring. Banner appearance/actions, the read-only presentation,
+Inbox and Trash views remain deferred. Core must enforce status for writes
+through all clients; editor presentation alone is insufficient. This is an
+approved target, not an implemented lifecycle claim in this checkpoint.
+
+## History when moving notes between Spaces — 20 December 2026
+
+After discussing Space-scoped history limitations, the user approved the
+same continuity as moving between folders: retain note identity, full
+history, owned tasks and attachments; deletion of the original Space must
+not affect the moved note. Current ownership controls access. Preserve
+immutable historical commit identity independently from current Space,
+using the existing Core and persistence owners. No duplicate live note or
+second history system. The later Linux implementation was uncommitted and
+is unavailable after the environment change; recover or reimplement and
+verify it before claiming this target is delivered.

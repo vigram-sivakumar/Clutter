@@ -435,6 +435,7 @@ const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
 };
 const pageMetadataFields = {
   spaceId: id, pageId: id, revision: sequence,
+  parentFolderId: union(id, literalNull()),
   description: union(text(4096), literalNull()), icon: union(avatar, literalNull()), favorite: boolean,
 };
 export const parsePageMetadata = object(pageMetadataFields).parse;

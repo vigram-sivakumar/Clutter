@@ -6,6 +6,156 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Current publication recovery — 20 December 2026
+
+User explicitly requests push and ledger update now. This authorizes a
+partial checkpoint, superseding the earlier instruction to wait for the full
+placement capability. Publish only the source actually recovered/reviewed
+here. No main merge or completed folder-row + claim.
+
+Git: work/structured-ui-shell, starting published checkpoint b856b0e7.
+Remote advanced through 52941cec2 and its revert 1ad14dc768fe10096ecdcacf42d1b7c841e9e20e;
+1ad14dc76 has exactly the same tree as b856b0e7. Fetched and fast-forwarded
+this Mac branch to 1ad14dc76 while preserving every original local change.
+Publish a new normal commit on that parent, fast-forward only.
+
+Available original Mac work: empty pane navigation, confirmed-history
+pruning, WindowWorkspace checkpoint/lifecycle, retained surface preparation,
+and shared app empty view. Saved incremental foundation patch recovered
+from Library libfile_14197f36d9748191b55962d76fbc7926, 20794 bytes,
+SHA-256 13b5e9a77a34d152d8f6b0ad58154cc3ee1491b388786162fc05ba76307a5fee.
+Verified exact archive bytes; applied in isolated clean clone. Its app,
+navigation, workspace, surface and emitted test code matches original Mac
+source; navigation test differs only in blank lines. Preserved the Mac
+originals. Copied only the previously unchanged additional files.
+
+Recovered schema20 foundations: nullable parentFolderId in page_metadata,
+old receipt projection/migrations and reopen validation; no public placement
+writer. Host SpaceAdmission tracks cross-Space folder moves against both
+source and destination so deletion waits for admitted operations. Core still
+owns validation and mutations. This host mechanism is not a window save
+barrier. No folder-row + or Trash UI wiring.
+
+MISSING SOURCE: later Linux-only schema21 immutable history/current-owner
+refactor, inherited Trash write guard, complete contained-note/task
+transfer/purge, and the later regression additions are unavailable. They
+were not committed or durably saved after that earlier foundation ZIP.
+The conversation reports 266 affected tests and 3 emitted tests on Linux;
+those results remain historical, not verification of this Mac tree or this
+publication. Do not reconstruct and publish them as if the exact original
+source had been recovered. Earlier saved ZIP is schema20 only.
+
+Approved decisions carried forward: cross-Space moves save affected notes
+and refuse unsafe saves, preserve tabs in their original Space and use
+eligible earlier history, then empty state; future Daily Notes supply today
+as final fallback. Same-Space moves retain views. Reversible Trash keeps
+the note open, viewable and read-only with a page banner. Banner/read-mode
+presentation, Inbox and Trash views remain deferred. Move note identity,
+complete history, owned tasks and attachments with current ownership;
+deleting the former Space must not remove moved history. History design
+was approved after discussion; there is no outstanding approval question.
+
+Current verification on recovered Mac source at parent1ad14dc76,
+Node24.11.0/macOS, existing unchanged dependencies:
+- PASS npm run typecheck; npm run check:boundaries (395 sources);
+  git diff --check.
+- PASS262/262 node --test packages/desktop-runtime/test/{runtime,page-list,editor,editor-boundaries,surfaces,navigation,resource-menu,ui-components,window-host}.test.mjs.
+- PASS3/3 node --test --test-name-pattern='bundled Space restores an empty pane|bundled saved-note Favorites|selected app bundles one shared UI/Core' packages/desktop-runtime/test/foundation-desktop.test.mjs.
+  Emitted application checks use injected real Core/SQLite test transport.
+  No new native visual/input acceptance or installed-owner qualification.
+- Reviewed actual recovered diff against architecture and its original
+  owners. Navigation, SurfaceRegistry, WindowWorkspace and shared app retain
+  their lifetimes. Only host in-flight tracking is extracted; Core remains
+  the command owner. Schema20 adds no placement mutation, duplicate writer,
+  new history owner or legacy Markdown dependency. Deferred UI is untouched.
+- Publication includes this ledger and approved UX records. Only source,
+  tests and documentation are staged; recovery helpers, downloaded ZIP,
+  verification clones, logs and dependencies remain outside the repo.
+  This is an unfinished task checkpoint, not merge/release qualification.
+
+Next action: publish and verify this recovered foundation checkpoint. Then
+recover the missing Linux source if the original environment returns, or
+reimplement/review it against the approved contracts. Complete window save
+settlement, atomic creation plus placement, direct note lifecycle and mixed
+sidebar ordering before enabling folder-row +. Keep deferred UI deferred.
+
+### Step 3a navigation prerequisite — 20 December 2026
+
+User requests proceed with safe folder-row note creation. Begin the approved
+cross-Space navigation fallback as an incremental prerequisite (no live
+membership or new command exposure). Source review: parseNavigation
+requires nonempty pane history/visited; WindowWorkspace primes every active
+pane, checks registered references, and checkpoints layout; SurfaceRegistry
+prepares actual editors; App's Panels render NoteView for every pane and
+PageWithCover assumes active note identity. Extend those existing owners
+together for a real empty pane, no dummy page and no duplicate navigation
+store. Only explicitly confirmed unavailable page IDs can trigger pruning;
+do not infer removal from a failed or paged list. Preserve unaffected pane
+IDs, selection, prior valid history and retained context protection; do not
+dispose dirty work from navigation. Verify history fallback, empty-state
+serialization, restore and reopening, registered layout, and real surface
+priming. No folder + wiring or Daily Notes until joint data-plane gate.
+Trash disposition is now approved above; its UI wiring remains deferred.
+
+### Step 3 placement/lifecycle safety review — 20 December 2026
+
+Step 2c and shared menu increment published by explicit user request:
+**b856b0e7e6243f63e5134bf96ddd82a6214d9066**, tree
+c09ff71bdd4154c67b141e5d17d19db7476b70eb, parent 0b301e340.
+Verified independently that remote work/structured-ui-shell is identical to
+that SHA; all 27 changed file blobs and the complete remote tree matched
+the reviewed local index, with a non-force ref update. Reconstructed the
+exact commit locally from matching Git object hash; clean local branch at
+that checkpoint before this documentation-only update. All code/test
+changes equal the earlier verified patch; documentation includes the user's
+approved cross-Space navigation fallback. No main merge. Existing 250/250
+focused test result and emitted UI passes remain scoped as below; native
+and blocked owner checks not newly accepted. User requests next step.
+
+Source review, not implementation:
+- Membership should extend the existing page metadata/creation transaction.
+  Null means Inbox, not the Folders root. Validate an active Notes destination
+  at commit, not only in the sidebar; owned task placement derives from the
+  owning note. Page creation and direct folder + must agree on the same target.
+- Cross-Space move cannot simply copy the current heads: roots, revisions,
+  protections and asset_refs reference Space-qualified keys. A commit's
+  receipt and sequence can describe several pages (note and owned tasks);
+  PageOperations.pageChanges retains inactive tasks and their noteId/blockId.
+  Previous source-space sequence can collide with destination sequence.
+  Page IDs are currently checked within the Space only. Need a stable
+  resource/history identity design, exact scoped receipt replay and
+  destination collision refusal; no false new document revision.
+- Source deletion currently purges all Space-scoped histories and asset
+  grants. A moved resource must survive subsequent deletion of its old
+  Space with its complete history and media. Purge must cover the resource's
+  former locations without deleting unrelated pages in shared commits.
+  Old ingress or stale create/update must not resurrect moved/purged notes.
+- Host inSpace tracks the source Space for profile commands only; a cross-
+  Space transfer needs coordination with destination admissions as well.
+  MediaIngress currently dispatches directly to SpaceService, including
+  journal replay. Coordinate its work as well, revalidate at the storage
+  commit boundary and revoke old context grants. No second write path.
+- WindowLifecycle knows live windows but currently sends only Space
+  deletion notifications; deletion is explicitly destructive, not a
+  reusable move/save guard. WindowWorkspace.prepareClose settles retained
+  contexts (including hidden navigation history), while EditorWorkspace's
+  successful close may protect drafts rather than save. Move/Trash must
+  require actual confirmed save of affected note/task contexts, including
+  metadata/media, not merely safe close. Reuse the same settlement owners;
+  freeze affected contexts across windows before a transaction, refuse on
+  failure/unknown dirty outcome; peer CLI/MCP need identical protection.
+- Navigation is an existing per-tab/per-pane history owner. Preserve its
+  stable IDs and checkpoint path, prune inaccessible entries, support
+  empty view without dummy note, skip affected history. Today's Daily Note
+  is deferred until Daily Notes exist, per approved UX.
+
+Historical Trash fallback proposal was superseded by the approved retained
+read-only page and banner decision recorded above. No outstanding question;
+Trash UI stays deferred.
+Finish the joint transaction/admission design before enabling real
+folder-row note creation. No new code or test result in this review.
+
+
 ### Step 2c and folder menu continuation — 20 December 2026
 
 Implementation/source review complete for Step 2c, New subfolder and the label

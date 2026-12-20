@@ -41,7 +41,13 @@ favorite flag. The saved-note topbar button and menu share one guarded action;
 the Notes Favorites section projects saved notes with folders in alphabetical
 order, with peer refresh and unchanged document versions. No success toast.
 Native acceptance and installed localhost integration remain pending.
-No new placement, lifecycle or toast is introduced.
+Step 3 foundations prepare the saved note's nullable parentFolderId in schema
+20, including older metadata receipts. Creation and metadata patches do not
+admit a non-null placement until the joint safety gate. The existing window
+navigation can represent an empty pane and reconcile explicitly unavailable
+history references without changing tab identity or creating a dummy note.
+No live lifecycle caller or native acceptance is implied. Folder-row +
+still creates a subfolder; folder-specific note creation is pending.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.
 

@@ -202,6 +202,26 @@ operation; Favorites is a window projection of current note metadata and
 page index alongside favorite folders, ordered by shared typed name sort.
 No persisted Favorites list or membership writer is added.
 
+Schema 20 prepares note placement in the current page_metadata owner with a
+nullable parent_folder_id referencing the actual folder identity, indexed by
+Space and parent. Existing notes and historical metadata receipts have null
+location (conceptual Inbox); the strict page metadata list/update result
+includes parentFolderId, but the metadata patch does not admit placement.
+Profile reopen validates that non-null membership belongs to a note and a
+Notes-area folder in the same Space; the folder foreign key protects parent
+existence. Public non-null creation/move remains gated by safe atomic
+transfer, inherited lifecycle and retained-context settlement. No note tree
+membership, new content revision or second location writer is exposed yet.
+
+WindowNavigation can represent an empty pane without inventing a page. Its
+confirmed-unavailable reference reconciliation retains existing tabs/panes,
+uses eligible history and checkpoints the resulting layout before publication.
+WindowWorkspace and SurfaceRegistry do not prime an editor for an empty pane.
+The shared app shows the existing empty Space surface instead of note
+controls for that pane. Lifecycle operations must settle affected contexts
+and supply confirmed identities before using this path; a missing list
+entry is not sufficient. Daily Notes fallback remains deferred.
+
 New subfolder is a catalogue creation-group action, available in folder
 menus through the existing creation dialog and folder.create. The current
 folder-row + still creates a folder until safe note membership, including
@@ -342,6 +362,10 @@ coordinated update to the affected owners, contracts, tests, and documentation.
 ### Window disposition after Space deletion
 
 The runtime owner tracks live window connections independently of content data.
+Its Space admission mechanism registers folder moves against both affected
+Spaces before starting work. Space deletion refuses new work and waits for
+all admitted requests involving its Space, whether source or destination.
+Core remains the owner of permission, transaction and lifecycle semantics.
 After the shared Core deletion succeeds, it sends a close disposition to windows
 showing that Space. When every open window showed it, retain the initiating UI
 window, or the first connected affected window for a headless deletion. The
