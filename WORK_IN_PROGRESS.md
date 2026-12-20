@@ -121,21 +121,30 @@ Native next checks: folder-row/heading + focus, active and split Trash banners
 with covers and read mode, Restore, Move/purge fallback, keyboard/focus and actual
 installed UI/CLI/MCP window coordination on pinned Node24.22.1/macOS.
 
-Publication: implementation committed locally as
-701f61fead410bcff5453bd7aae7a47731eee2f8 on parent a25b01cc9. The reviewed
-source tree and all named checks above match that implementation commit.
-Normal shell push failed because no GitHub credential/helper is installed;
-fetch is public, so its success did not establish push authentication. No
-credential was requested, exposed or bypassed. The connected GitHub API can
-publish the exact reviewed blobs/tree on the verified remote parent, with a
-normal fast-forward update and expected-head lease. API commit metadata can
-produce a different commit SHA for the identical tree. Preserve this local
-history under a recovery branch before selecting the published task branch;
-verify exact tree equality first. Preserve the original recovery stash too.
-Next action: publish the identical candidate through the existing GitHub
-connection, verify the remote ref and tree, synchronise the same checkout to
-the published task branch with original local commits preserved, and update
-this publication record. No main merge, force push or destructive reset.
+Publication completed through the connected GitHub API: source checkpoint
+56b9c6a74fe2b10bdbd8b56e1e002dba5cbab67b, parent a25b01cc9, on
+work/structured-ui-shell. Verified remote ref independently with GitHub and
+ordinary Git fetch. Its complete tree c4a22d30c01cf3577ccfe8d25b02479e893805df
+matches local reviewed checkpoint b30f18f456c893f4265b17637970d02ff1482588
+byte-for-byte, including every changed blob. Source code remains exactly the
+277-check candidate above; this following publication record changes only
+WORK_IN_PROGRESS.md, so no broader or repeated native qualification is implied.
+
+Shell push had no GitHub credentials. Used the existing connected account,
+immutable blob/tree verification, an explicit expected-head lease and normal
+fast-forward ref update; no TLS bypass or force push. Original local source
+commit701f61fead410bcff5453bd7aae7a47731eee2f8 and ledger checkpoint b30f18f
+remain on recovery/structured-notes-local-b30f18f. Renamed the original local
+branch to preserve that history, then selected the published task branch in
+the same checkout after exact tree equality was established. No reset, clean,
+main switch or history deletion. The original recovery stash remains too.
+
+This ledger-only publication commit is the final branch checkpoint after
+56b9c6a7. Fetch/fast-forward it and verify matching local/remote HEAD and clean
+worktree before reporting publication. No source change follows verification.
+Next action: user pulls work/structured-ui-shell and runs the scoped pinned
+Node24.22.1/macOS installed/native checks listed above. Retain all deferred
+work and the Copy link discussion pause. No main merge is authorised.
 
 ### Page layout parity and reusable banner — 20 December 2026
 
