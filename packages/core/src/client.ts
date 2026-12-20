@@ -8,7 +8,7 @@ import {
   parseAssetLinks,
   parseAssetMeta,
   parseTaskPlacement,
-  parseUnsplashCover,
+  parsePageCover,
   parseSpaceCreation,
   parseSpaceList,
   parseFolderList,
@@ -271,7 +271,7 @@ export class CoreClient {
           )
             throw Error('INVALID_REPLY');
           const page = v as PageSnapshot;
-          if (page.cover !== undefined) parseUnsplashCover(page.cover);
+          if (page.cover !== undefined) parsePageCover(page.cover);
           if (page.task !== undefined) {
             if (page.kind !== 'task') throw Error('INVALID_REPLY');
             parseTaskPlacement(page.task);

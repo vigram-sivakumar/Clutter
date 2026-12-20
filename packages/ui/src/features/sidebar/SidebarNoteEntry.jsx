@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { useMenuHandoff } from '../../components/menu/useMenuHandoff';
 import { useNoteIconPicker } from '../page/useNoteIconPicker.jsx';
 import { Entry } from '../../components/entry/Entry.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
@@ -16,10 +17,15 @@ export function SidebarNoteEntry({
   readIcon,
   prepareIcon,
   onIconChange,
+  onMove,
 }) {
   const triggerRef = useRef(null);
   const iconPicker = useNoteIconPicker({ resource: item, triggerRef, prepareIcon, onIconChange });
-  const noteMenu = menu({ 'change-icon': iconPicker.openPicker });
+  const noteMenu = menu({
+    'change-icon': iconPicker.openPicker && (() => handoff.openChild(iconPicker.openPicker)),
+    'move-to': onMove && (() => handoff.openChild(context => onMove(item.id, context))),
+  });
+  const handoff = useMenuHandoff(noteMenu, triggerRef);
   const image = useResourceIconSource(item.id, item.icon, readIcon);
   return (
     <>
@@ -28,9 +34,9 @@ export function SidebarNoteEntry({
       level={level}
       selected={selected}
       onClick={onSelect}
-      forceHover={noteMenu.open || iconPicker.open}
+      forceHover={noteMenu.open || handoff.active}
       leading={<IdentityImageContext.Provider value={() => image ?? null}><AppIcon icon="note" emoji={item.icon?.emoji ?? item.emoji} iconImage={image} /></IdentityImageContext.Provider>}
-      actions={<SidebarEntryActions menu={noteMenu} triggerRef={triggerRef} />}
+      actions={<SidebarEntryActions menu={noteMenu} active={handoff.active} triggerRef={triggerRef} />}
     >
       <span className="sidebar__note-title">{item.title}</span>
     </Entry>

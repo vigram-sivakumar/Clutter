@@ -5,7 +5,7 @@ import type { AnchoredOverlayProps } from '../overlay/Overlay.types';
 
 export interface PopoverProps extends Pick<
   AnchoredOverlayProps,
-  'anchorRef' | 'open' | 'onClose' | 'side' | 'alignment' | 'offset' | 'backdrop' | 'returnFocusRef' | 'suppressReturnFocusRef' | 'modal' | 'aria-label'
+  'anchorRef' | 'open' | 'onClose' | 'side' | 'alignment' | 'offset' | 'backdrop' | 'returnFocusRef' | 'suppressReturnFocusRef' | 'modal' | 'aria-label' | 'onEscape'
 > {
   size?: 'small' | 'medium' | 'large' | 'fit-content';
 

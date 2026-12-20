@@ -466,7 +466,18 @@ definition and verify the affected menu entry points. Check that the action
 is enabled only when it is available, calls the intended resource once, and
 uses the same Core path as other authorized clients for a saved change.
 
-## Unsplash covers
+The shared menu handoff captures the actual invoking More button, never the
+transient focused menu item. Notes and folders retain row affordances and
+active trigger styling while Move or Change icon replaces the menu. Pickers
+reuse the root menu alignment, Overlay positioning/focus and its Escape API.
+Escape returns to the invoking resource menu; dismissal and accepted choices
+finish the flow. This is UI presentation state, not a second command owner.
+Inbox's count derives from active unfiled notes in the existing page/metadata
+projection; the Inbox view remains deferred. Read-mode page identity keeps its
+appearance with pointer/tab/click interaction disabled; Restore uses the shared
+outline button and PageBanner foreground-on-danger treatment.
+
+## Page covers
 
 The shared Unsplash picker uses the authenticated desktop host to browse the
 existing Cloudflare Worker. The Worker owns the provider key. The app starts
@@ -474,10 +485,16 @@ browsing when the user opens the Unsplash source. The WebView loads images
 from the two Unsplash CDN hosts. Search, Editorial cache, thumbnail readiness,
 and display quality are presentation concerns. They do not change the document.
 
-A saved note stores a validated Unsplash reference through `page.update`.
+A saved page stores a validated cover reference through `page.update`: an
+Unsplash photo or `{ provider: "link", src }` for an ordinary HTTP(S) image
+URL without credentials. The same shared picker and contract can serve
+future resource hosts; folders do not yet expose a cover editor. Both codecs
+validate the shared PageCover union. Linked images retain the existing
+image probe, error/retry and scoped pending-write path. They never enter
+Unsplash reporting or acquire invented provider attribution.
 Core checks the revision and admits the same change for UI, CLI, and MCP.
 The editor codec preserves the reference with the accepted root. Editor
-content updates cannot change it. The accepted selection triggers provider
+content updates cannot change it. An accepted Unsplash selection triggers provider
 download reporting once per operation in the running owner. The saved cover
 does not depend on the result of that report. Exact operation replay does
 not trigger another report.

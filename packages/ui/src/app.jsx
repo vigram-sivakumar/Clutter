@@ -250,11 +250,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const favoriteNote = (id, revision, favorite) => runResourceMenuChange(toast, () => model.setPageFavorite(id, revision, favorite), 'favouriteOutline');
   const [noteMove,setNoteMove]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
   const [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(null);
-  const noteAction=(action,id)=>{
+  const noteAction=(action,id,handoff)=>{
     const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
-    if(!metadata)return;
+    if(!metadata)return false;
     if(action==='move-to'){
-      setNoteMove({kind:'note',spaceId:model.spaceId,trigger:ownerDocument.activeElement,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return;
+      setNoteMove({kind:'note',spaceId:model.spaceId,...handoff,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return true;
     }
     if(action==='delete-permanently'){
       runResourceMenuChange(toast,async()=>{
@@ -361,9 +361,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       leading={<PageBreadcrumb items={breadcrumb} />}
       trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
         <PageMoreActions key={pageId} resource={{ kind:'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
+          onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
           prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
           handlers={model.frozen ? {} : { 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
-            ...Object.fromEntries(['trash','restore','delete-permanently','move-to'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
+            ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
         : <PageMoreActions resource={samplePage} />}
     />
   );
@@ -454,7 +455,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       )}
       {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders} readFolderIcon={model.readFolderIcon} readAvatar={readAvatar}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
-        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>setNoteMove(null)} />}
+        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
       {deleteTarget&&<NoteDeleteDialog target={deleteTarget} busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
       {phase !== 'ready' && <StartupFrame error={model.startupError} />}
     </WindowFrame>

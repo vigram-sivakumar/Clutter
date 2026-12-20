@@ -693,6 +693,15 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   assert.deepEqual(await json(f,['pages','unfavorite',created.pageId,'--revision','7','--operation-id','unfavorite-note',...flags]),unfavorite);
   assert.deepEqual((await call('clutter_page_metadata_list',{spaceId:space.spaceId})).value, await json(f,['pages','metadata',...flags]));
   assert.deepEqual((await call('clutter_page_read', readArgs)).value, saved);
+  const linked = { provider: 'link', src: 'https://example.test/installed-cover.png' };
+  const coverRequest = { ...readArgs, expectedHead: saved.head, operationId: 'installed-linked-cover', patch: { cover: linked } };
+  const coverSaved = (await call('clutter_page_update', coverRequest)).value;
+  assert.deepEqual(await json(f, ['pages', 'edit', created.pageId, '--head', saved.head, '--patch', JSON.stringify(coverRequest.patch), '--operation-id', coverRequest.operationId, ...flags]), coverSaved);
+  const coverRead = await json(f, ['pages', 'read', created.pageId, ...flags]);
+  assert.deepEqual(coverRead, (await call('clutter_page_read', readArgs)).value);
+  assert.deepEqual(coverRead.cover, linked);
+  assert.deepEqual(coverRead.content, saved.content);
+  assert.equal((await call('clutter_page_read', { ...readArgs, atHead: saved.head })).value.cover, undefined);
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_page_update', arguments: { ...request, expectedHead: retitled.head, operationId: 'denied' } }));
   assert.equal(denied.error.code, 'FORBIDDEN');

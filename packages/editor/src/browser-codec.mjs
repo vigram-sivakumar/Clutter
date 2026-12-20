@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
 import { noteSchema, taskSchema } from './schema.mjs';
-import { fromBase64, parseTaskPlacement, parseUnsplashCover } from '../../core/src/contracts.ts';
+import { fromBase64, parseTaskPlacement, parsePageCover } from '../../core/src/contracts.ts';
 import { pageRootPayload } from '../../core/src/root-envelope.ts';
 import { pageFields } from '../../core/src/page-fields.ts';
 // CoreClient verifies SHA-256 before a checkout reaches this synchronous codec.
@@ -36,7 +36,7 @@ export const browserCodec = {
     return {
       ...fields,
       ...(task === undefined ? {} : { task: parseTaskPlacement(task) }),
-      ...(cover === undefined ? {} : { cover: parseUnsplashCover(cover) }),
+      ...(cover === undefined ? {} : { cover: parsePageCover(cover) }),
     };
   },
 };

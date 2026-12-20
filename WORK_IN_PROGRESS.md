@@ -6,6 +6,68 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Reported presentation and menu regressions — 20 December 2026
+
+Authorised: preserve read-mode icon appearance while disabling interaction;
+outline Restore with foreground-on-danger; restore ordinary cover image URLs in
+the shared picker/Core; consistent Note/Folder More-to-picker anchors, active
+state and Escape back; Inbox count badge. The user withdrew the folder expansion
+task after confirming Move already leaves folders collapsed. Creation, disclosure,
+sidebar width and visibility are unchanged. Copy link remains excluded.
+
+Git: work/structured-ui-shell, baseline14c8d4328c5ae83d0aac7002c5bf9803e8c9bd52.
+Implemented uncommitted source in the writable isolated clone at
+new-chat-10/work/Clutter. Original checkout is outside this chat's writable roots
+and remains unchanged. No commit/push/main merge was performed. Prior42/277-check
+results concern earlier increments only. Main reference read at6b79e92b; its
+existing user changes were preserved. Native acceptance is pending.
+
+| Boundary | Cause and owning correction | Evidence |
+| --- | --- | --- |
+| Read mode/banner | PageHeaderControls used disabled Button and inherited global opacity. Keep identity appearance using aria-disabled, no pointer/tab/click action. NoteLifecycle now uses outline; existing PageBanner supplies foreground-on-danger. | Emitted direct Trash/Restore, inert identity and button class; existing inherited Trash/Restore and retained panes regression. |
+| Menu handoff | Note Move captured activeElement inside the disappearing menu. Folder Move lost forceHover, collapsing its real trigger's action slot. Picker alignment also differed. Shared useMenuHandoff captures the connected More button, retains active row/button state and maps Escape back through Overlay's existing public API. | Emitted actual Note tree/Favorites, Folder and page Move/Change icon compare geometry against root menu, Escape back then Escape close/focus return, accepted moves, and icon success/cancel/stale/exact retry. |
+| Cover link | Saved-note picker rejected non-Unsplash; Core and browser/backend codecs admitted only UnsplashCover. Shared PageCover adds validated HTTP(S) linked references through existing page.update. Async selection failure now stays inline and retries the retained command; only Unsplash selections report to that provider. | Baseline parser rejects the same linked command now accepted. Core/SQLite historical reads, reopen, exact retry, stale/read-only and invalid URL refusal; actual CLI and named MCP requests, emitted link probe/failure/retry and saved display. |
+| Inbox count | Shortcut supplied no CountBadge. Derive active unfiled note count from the existing page/metadata projection and use the shared small badge. | Emitted count updates on Move to Inbox, Trash and Restore. No synthetic folder, Inbox view or persisted count. |
+
+Source review complete: one resource catalogue/order; existing Core, PM/Yjs,
+WindowWorkspace metadata/cover/close guards, SQLite writer, navigation and retained
+surfaces remain owners. No new schema, native semantics, dependency, custom
+geometry/keyboard dispatcher or retired imports. Superseded activeElement anchor,
+read-only disabled Button and Unsplash-only cover validation are removed at their
+owners. Shared picker APIs remain independent of resource features and available
+for future resource hosts; folder cover editing itself is not introduced.
+
+Verification on this uncommitted candidate, pinned Node24.22.1/macOS:
+- PASS194/194 (zero failures/skips):
+  node --test packages/desktop-runtime/test/{unsplash,ui-components,resource-menu,navigation,surfaces,editor,editor-boundaries}.test.mjs
+- PASS2/2: node --test --test-name-pattern='Note page CLI|schema 17 note icon' packages/desktop-runtime/test/runtime.test.mjs
+  Includes real SQLite and CLI/named-MCP requests through the shared harness,
+  linked-cover writes/read/historical/reopen and unchanged body content.
+- PASS8/8: node --test --test-name-pattern='bundled shared resource pickers|bundled Note Change icon|bundled folder [+]|bundled saved-note Favorites|bundled saved page shares|bundled startup reveals|selected app bundles|served editor CSS' packages/desktop-runtime/test/foundation-desktop.test.mjs
+  Includes actual emitted app graph/CSS, shared controls and real Core/SQLite.
+- PASS npm run typecheck; npm run check:boundaries (398 sources); git diff --check.
+- Regression first: actual emitted More-button active-state assertion failed on
+  baseline. Linked-command baseline parser refusal independently confirmed.
+  Early test-fixture errors (missing newGrant, realm prototypes, async image probe)
+  were corrected; no product assertions weakened. Escape expectation changed
+  intentionally from immediate trigger return to parent menu, then trigger.
+- BLOCKED installed page CLI/MCP owner test at its initial Space creation:
+  sandbox refuses listen127.0.0.1 (EPERM). The meaningful linked-cover case is
+  retained in cli.test.mjs for execution on an unrestricted target. This is not
+  an installed-owner/native pass. Full suite and native paint/input remain unrun.
+- Logs outside Git: ../../affected-checks.log, ../../peer-checks.log,
+  ../../emitted-final.log; blocked check in ../../picker-regressions.log.
+
+Next action: deliver the source-only incremental patch against14c8d432. Apply
+with the included branch/baseline/clean-worktree guard; it makes no commits.
+Rebuild using npm run desktop -- --new because Core/codecs changed. Remaining
+native review: picker geometry/collision and focus on real rows/page, Escape back,
+full-strength icon/image in Trash, outlined Restore and Inbox count. Run the
+blocked installed test with npm test -- --test-name-pattern='installed page CLI'.
+No main merge or broader release qualification is claimed.
+Patch handoff verified in disposable checkouts: clean apply, no-change reapply,
+main refusal and byte equality of every delivered file with this candidate.
+
 ### Note sidebar Change icon — published increment, 20 December 2026
 
 User authorises implementing Note sidebar Change icon like the existing folder

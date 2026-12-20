@@ -1,15 +1,20 @@
 import React, { useRef, useState } from 'react';
+import { useMenuHandoff } from '../../components/menu/useMenuHandoff';
 import { useNoteIconPicker } from './useNoteIconPicker.jsx';
 import { Button } from '../../components/button/Button.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { OverflowMenu } from '../../components/menu/OverflowMenu';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 
-export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange }) {
+export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange, onMove }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef(null);
   const iconPicker = useNoteIconPicker({ resource, triggerRef, prepareIcon, onIconChange });
-  const menu = buildResourceMenu(resource, { ...handlers, 'change-icon': iconPicker.openPicker });
+  const menu = buildResourceMenu(resource, { ...handlers,
+    'change-icon': iconPicker.openPicker && (() => handoff.openChild(iconPicker.openPicker)),
+    'move-to': onMove && (() => handoff.openChild(context => onMove(resource.id, context))),
+  });
+  const handoff = useMenuHandoff({ onOpenChange: setOpen }, triggerRef, 'end');
   const favorite = menu.items.find(item => item.id === 'toggle-favorite' && !item.disabled);
 
   return (
@@ -26,7 +31,7 @@ export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange 
         onOpenChange={setOpen}
         menuLabel="Page actions"
         buttonSize="medium"
-        buttonProps={{ isActive: open || iconPicker.open }}
+        buttonProps={{ isActive: open || handoff.active }}
       />
       {iconPicker.picker}
     </>

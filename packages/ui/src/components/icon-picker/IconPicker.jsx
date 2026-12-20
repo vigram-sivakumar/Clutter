@@ -72,7 +72,7 @@ function IconPickerContent({
 }
 
 /** The tabs option accepts 'emoji' and 'image' in display order. Omit it for both sources. */
-export function IconPicker({ anchorRef, returnFocusRef, open, onClose, tabs = defaultTabs, ...content }) {
+export function IconPicker({ anchorRef, returnFocusRef, open, onClose, onEscape, side = 'bottom', alignment = 'start', tabs = defaultTabs, ...content }) {
   const [tone, setTone] = useState(null);
   const sources = [...new Set(tabs)].filter((source) => Object.hasOwn(tabLabels, source));
   if (sources.length === 0) return null;
@@ -83,8 +83,9 @@ export function IconPicker({ anchorRef, returnFocusRef, open, onClose, tabs = de
       returnFocusRef={returnFocusRef}
       open={open}
       onClose={onClose}
-      side="bottom"
-      alignment="start"
+      onEscape={onEscape}
+      side={side}
+      alignment={alignment}
       className={sources.length === 1 ? 'icon-picker icon-picker--standalone' : 'icon-picker'}
     >
       <IconPickerContent key={sources.join(',')} {...content} tabs={sources}

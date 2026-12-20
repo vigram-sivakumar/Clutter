@@ -26,22 +26,32 @@ export function useImageSelection(onSelect, { resolveLink } = {}) {
     const image = new Image();
     image.referrerPolicy = 'no-referrer';
     let dispose = () => {};
+    let delivered = false;
     const cancel = () => {
       if (pending.current !== cancel) return;
       pending.current = null;
       dispose();
       image.removeAttribute('src');
-      if (isLocal) URL.revokeObjectURL(src);
+      if (isLocal && !delivered) URL.revokeObjectURL(src);
     };
     pending.current = cancel;
     dispose = loadImageElement(image, src, {
       decode: false,
       timeoutMs: 10000,
-      onReady: () => {
+      onReady: async () => {
         if (pending.current !== cancel) return;
-        pending.current = null;
-        setLoading(false);
-        onSelect({ src, isLocal }, file);
+        delivered = true;
+        try {
+          await onSelect({ src, isLocal }, file);
+        } catch {
+          if (isLocal) URL.revokeObjectURL(src);
+          if (pending.current === cancel) setError('Couldn’t add this image. Try again.');
+        } finally {
+          if (pending.current === cancel) {
+            pending.current = null;
+            setLoading(false);
+          }
+        }
       },
       onFailure: () => {
         cancel();

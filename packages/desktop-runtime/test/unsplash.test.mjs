@@ -115,3 +115,40 @@ test('Unsplash cover display requests only the useful image tier and preserves a
     ...geometry, naturalWidth: 2400, naturalHeight: 1200, width: 200, height: 200,
   }), null);
 });
+
+
+test('linked covers use the same guarded Core history and codecs without Unsplash reporting', async () => {
+  let store = SqliteStore.createDisposable();
+  const directory = store.directory, selected = [];
+  let service = new SpaceService(store, qualifiedEngine, { newGrant: () => 'linked-grant', onCoverSelected: async value => selected.push(value) });
+  const principal = { spaceId: store.spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const client = new CoreClient(command => service.execute(command, principal));
+  const base = { apiVersion: 1, spaceId: store.spaceId, pageId: 'linked-cover' };
+  const accepted = async input => {
+    const reply = await client.execute({ ...base, ...input });
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  try {
+    const created = await accepted({ method: 'page.create', operationId: 'create-link', kind: 'note', content: pageContent('Fruit', 'Keep body'), properties: {} });
+    const linked = { provider: 'link', src: 'https://example.test/fruit.jpg?size=large' };
+    const change = { method: 'page.update', expectedHead: created.head, operationId: 'link-cover', patch: { cover: linked } };
+    const updated = await accepted(change);
+    assert.deepEqual(await accepted(change), updated);
+    assert.deepEqual(selected, [], 'ordinary URLs never enter provider reporting');
+    assert.equal((await client.execute({ ...base, ...change, operationId: 'stale-link' })).error.code, 'CONFLICT');
+    for (const src of ['javascript:alert(1)', 'data:image/png;base64,AA==', 'file:///tmp/image.png', 'https://name:password@example.test/a.png', 'https://example.test/\nimage'])
+      await assert.rejects(client.execute({ ...base, ...change, operationId: 'invalid-link', patch: { cover: { provider: 'link', src } } }), { code: 'INVALID_REQUEST' });
+    store.close(); store = SqliteStore.reopenDisposable(directory);
+    service = new SpaceService(store, qualifiedEngine, { newGrant: () => 'linked-grant' });
+    const read = await accepted({ method: 'page.read' });
+    assert.deepEqual(JSON.parse(JSON.stringify(read.cover)), linked);
+    assert.equal(read.title, 'Fruit');
+    assert.equal(read.content.value.content[1].content[0].text, 'Keep body');
+    assert.equal((await accepted({ method: 'page.read', atHead: created.head })).cover, undefined);
+    const checkout = await accepted({ method: 'editor.open', contextId: 'linked-context' });
+    const doc = browserCodec.read(checkout);
+    try { assert.deepEqual(JSON.parse(JSON.stringify(browserCodec.projection(doc, 'notes').cover)), linked); } finally { doc.destroy(); }
+    await accepted({ method: 'page.update', expectedHead: updated.head, operationId: 'remove-link', patch: { cover: null } });
+    assert.equal((await accepted({ method: 'page.read' })).cover, undefined);
+  } finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+});

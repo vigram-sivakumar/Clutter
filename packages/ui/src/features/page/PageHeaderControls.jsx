@@ -53,10 +53,11 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
           variant="ghost"
           interaction="subtle"
           aria-label="Change icon"
-          aria-haspopup="dialog"
-          aria-expanded={picker?.origin === 'icon'}
+          aria-haspopup={onIconChange ? 'dialog' : undefined}
+          aria-expanded={onIconChange ? picker?.origin === 'icon' : undefined}
           hidden={!visible}
-          disabled={!onIconChange}
+          aria-disabled={!onIconChange || undefined}
+          tabIndex={!onIconChange ? -1 : undefined}
           onClick={() => openPicker('icon')}
         >
           <span aria-hidden="true">

@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
 import { toISODate } from '../../components/calendar/dates/toISODate';
+import { CountBadge } from '../../components/count-badge/CountBadge.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
@@ -71,9 +72,11 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
       [targetSpaceId]: [folderId, ...(previous[targetSpaceId] ?? []).filter(id => id !== folderId)].slice(0, 100),
     }));
   }
-  function showFolderMove(folderId, trigger) {
+  function showFolderMove(folderId, handoff) {
     const folder = folders.find(item => item.folderId === folderId);
-    if (folder) setFolderMove({ folder, spaceId, trigger, recentDestinations: moveDestinationRecency });
+    if (!folder) return false;
+    setFolderMove({ folder, spaceId, ...handoff, recentDestinations: moveDestinationRecency });
+    return true;
   }
   function showFolderDialog(parentFolderId, trigger) {
     folderTrigger.current = trigger;
@@ -85,7 +88,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
     folderTrigger.current = trigger;
     setFolderDialog({ parentFolderId: folder.parentFolderId, folder });
   }
-  const { tree: liveFolders, favorites: liveFavorites } = useMemo(() => {
+  const { tree: liveFolders, favorites: liveFavorites, inboxCount } = useMemo(() => {
     const metadata = new Map(resourceMetadata.map(item => [item.resourceType + ':' + item.resourceId, item]));
     const rows = new Map(folders.map(folder => [folder.folderId, {
       ...metadata.get('folder:' + folder.folderId),
@@ -102,7 +105,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
       .map(page=>({...metadata.get('page:'+page.pageId),...saved.get(page.pageId),id:page.pageId,title:page.title||'New note',resourceType:'page',resourceId:page.pageId}));
     for(const note of notes)if(note.parentFolderId)rows.get(note.parentFolderId)?.children.push(note);
     const favoriteNotes=notes.filter(note=>note.favorite);
-    return { tree: root, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteNotes), { key: 'name', descending: false }) };
+    return { tree: root, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteNotes), { key: 'name', descending: false }) };
   }, [folders, resourceMetadata, pages, pageMetadata]);
   function favoriteFolder(...input) {
     runResourceMenuChange(toast, () => onFavoriteFolder(...input), 'favouriteOutline');
@@ -180,7 +183,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
         favorite: live ? saved?.favorite : notesState.favorites.some(({ id }) => id === noteId),
       },
       live ? { ...handlers, 'toggle-favorite': saved && onFavoriteNote ? () => onFavoriteNote(noteId, saved.revision, !saved.favorite) : undefined,
-        ...Object.fromEntries(['trash','restore','delete-permanently','move-to'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
+        ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
         'toggle-favorite': (id) =>
           setNotesState((state) => ({
             ...state,
@@ -253,6 +256,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
                 <SidebarNavigation
                   key={label}
                   title={label}
+                  trailing={live && label === 'Inbox' && <CountBadge size="small" count={inboxCount} />}
                   leading={<AppIcon icon={icon} />}
                   onClick={label === 'New' ? onCreate : undefined}
                 />
@@ -265,6 +269,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             state={notesState}
             setState={setNotesState}
             buildNoteMenu={buildNoteMenu}
+            onMoveNote={onNoteAction && ((id, context) => onNoteAction('move-to', id, context))}
             onNewFolder={onCreateFolder && showFolderDialog}
             onNewNote={live&&onNewNote ? id=>{setNotesState(state=>({...state,folders:{...state.folders,[id]:true}}));onNewNote(id);} : undefined}
             onOpenNote={live ? onOpen : undefined}
@@ -357,7 +362,8 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
         listFolders={listFolders} readFolderIcon={readFolderIcon} readAvatar={readAvatar}
         recentDestinations={folderMove.recentDestinations} onUseDestination={rememberMoveDestination}
         onMoveFolder={onMoveFolder} onPrepareMoveUndo={onPrepareMoveUndo} onCreateFolder={onCreateFolder}
-        onClose={() => setFolderMove(null)} />}
+        onClose={() => { folderMove.onClose(); setFolderMove(null); }}
+        onEscape={() => { folderMove.onEscape(); setFolderMove(null); }} />}
     </Sidebar>
   );
 }

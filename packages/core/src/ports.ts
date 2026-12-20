@@ -8,7 +8,7 @@ import type {
   AssetMeta,
   AssetLink,
   TaskPlacement,
-  UnsplashCover,
+  PageCover,
   Space,
   SpaceAvatar,
   SpaceDeletion,
@@ -76,8 +76,8 @@ export type Stored = Root & { sequence: number };
 /** Engine owns codec/schema interpretation, not persistence. */
 export interface PageEngine {
   create(pageId: string, kind: PageKind, content: PageContent): Root;
-  update(previous: Root, content: PageContent & { cover?: UnsplashCover | null }): Root;
-  project(root: Root): PageContent & { title: string; task?: TaskPlacement; cover?: UnsplashCover };
+  update(previous: Root, content: PageContent & { cover?: PageCover | null }): Root;
+  project(root: Root): PageContent & { title: string; task?: TaskPlacement; cover?: PageCover };
   createInlineTask?(pageId: string, task: TaskPlacement): Root;
   withTaskPlacement?(previous: Root, task: TaskPlacement): Root;
   assetLinks?(root: Root): AssetLinks;

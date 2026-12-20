@@ -2525,6 +2525,22 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), current);
   assert.equal(datesFor(await human(['resources', 'list', ...args])).lastOpenedAt, opened.lastOpenedAt);
   assert.equal((await human(['pages', 'list', ...args])).pages.length, 4);
+  const linkedCover = { provider: 'link', src: 'https://example.test/cli-cover.jpg' };
+  const linkArgs = ['pages', 'edit', created.pageId, '--head', current.head, '--patch', JSON.stringify({ cover: linkedCover }), '--operation-id', 'cli-cover', ...args];
+  const linked = await human(linkArgs);
+  assert.deepEqual(await human(linkArgs), linked);
+  const readLink = { spaceId: space.spaceId, pageId: created.pageId };
+  const linkedRead = ok(await mcp('clutter_page_read', readLink));
+  assert.deepEqual(linkedRead.cover, linkedCover);
+  assert.deepEqual(linkedRead.content, current.content);
+  assert.deepEqual(JSON.parse(JSON.stringify(ok(await ui.execute({ apiVersion: 1, method: 'page.read', ...readLink })))), linkedRead);
+  const replacementCover = { provider: 'link', src: 'http://example.test/mcp-cover.png' };
+  const coverRequest = { ...readLink, expectedHead: linked.head, operationId: 'mcp-cover', patch: { cover: replacementCover } };
+  const replaced = ok(await mcp('clutter_page_update', coverRequest));
+  assert.deepEqual(await human(['pages', 'edit', created.pageId, '--head', linked.head, '--patch', JSON.stringify(coverRequest.patch), '--operation-id', coverRequest.operationId, ...args]), replaced);
+  profile.close(); profile = SqliteProfile.reopen(directory); attach();
+  assert.deepEqual((await human(['pages', 'read', created.pageId, ...args])).cover, replacementCover);
+  assert.equal(ok(await mcp('clutter_page_read', { ...readLink, atHead: current.head })).cover, undefined);
 });
 
 test('schema 17 note icon migration, guarded metadata, scoped media, folder purge and exact receipts share one store', async t => {

@@ -6,7 +6,7 @@ import { Confirmation } from '../../components/confirmation/Confirmation';
 export function noteTrashBanner(metadata,onRestore,disabled) {
   return metadata?.status==='trashed' ? {
     variant:'danger', message:metadata.restoreFolderId?'This note is in a trashed folder.':'This note is in Trash.',
-    actions:<Button size="small" variant="primary" disabled={disabled} onClick={onRestore}>{metadata.restoreFolderId?'Restore folder':'Restore'}</Button>,
+    actions:<Button size="small" variant="outline" disabled={disabled} onClick={onRestore}>{metadata.restoreFolderId?'Restore folder':'Restore'}</Button>,
   } : undefined;
 }
 

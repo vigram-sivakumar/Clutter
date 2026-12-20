@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useMenuHandoff } from '../../../components/menu/useMenuHandoff';
 import { useResourceIconSource } from '../../../components/icon/useResourceIconSource';
 import { IconPicker } from '../../../components/icon-picker/IconPicker.jsx';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
@@ -22,6 +23,7 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onNewS
     try {
       await onUpdateIcon(folderId, iconTarget.revision, async () => ({ icon: await avatarInput(choice) }));
       setIconTarget(null);
+      iconTarget.handoff.onClose();
     } catch (error) {
       setIconError(error instanceof Error ? error.message : 'Could not update the folder icon.');
     } finally {
@@ -31,19 +33,21 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onNewS
   }
   const folderMenu = menu({
     'new-subfolder': onNewSubfolder ? () => onNewSubfolder(folderId, menuTrigger.current) : undefined,
-    'move-to': onMove ? () => onMove(folderId, menuTrigger.current) : undefined,
+    'move-to': onMove ? () => handoff.openChild(context => onMove(folderId, context)) : undefined,
     'edit': onEdit ? () => onEdit(folderId, menuTrigger.current) : undefined,
-    'change-icon': onUpdateIcon ? () => {
+    'change-icon': onUpdateIcon ? () => handoff.openChild(context => {
+      if (iconBusy.current) return false;
       setIconError(undefined);
-      setIconTarget({ revision, icon });
-    } : undefined,
+      setIconTarget({ revision, icon, handoff: context });
+    }) : undefined,
   });
+  const handoff = useMenuHandoff(folderMenu, menuTrigger);
   const iconImage = useResourceIconSource(folderId, icon, readIcon);
   return (
     <>
     <Entry
       {...entryProps}
-      forceHover={folderMenu.open || Boolean(iconTarget)}
+      forceHover={entryProps.forceHover || folderMenu.open || handoff.active}
       trailing={count > 0 && <CountBadge size="small" count={count} className="count-badge--on-sidebar-hover" />}
       leading={(
         <IdentityImageContext.Provider value={() => iconImage ?? null}>
@@ -53,14 +57,15 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onNewS
             onExpandToggle={onExpandToggle} />
         </IdentityImageContext.Provider>
       )}
-      actions={<SidebarEntryActions addLabel={addLabel} onAdd={onAddClick} menu={folderMenu} triggerRef={menuTrigger} />}
+      actions={<SidebarEntryActions addLabel={addLabel} onAdd={onAddClick} menu={folderMenu} active={handoff.active} triggerRef={menuTrigger} />}
     >
       <span className="folder__title truncate sidebar__note-title">{title}</span>
     </Entry>
     {onUpdateIcon && <IconPicker
       anchorRef={menuTrigger}
       open={Boolean(iconTarget)}
-      onClose={() => setIconTarget(null)}
+      onClose={() => { iconTarget?.handoff.onClose(); setIconTarget(null); }}
+      onEscape={() => { iconTarget?.handoff.onEscape(); setIconTarget(null); }}
       hasIcon={Boolean(iconTarget?.icon)}
       error={iconError}
       onSelect={(emoji) => void changeIcon({ type: 'emoji', emoji })}

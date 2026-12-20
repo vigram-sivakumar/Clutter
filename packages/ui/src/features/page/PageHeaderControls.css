@@ -48,3 +48,9 @@
   inline-size: auto;
   font-size: var(--page-header-icon-size);
 }
+
+/* Read mode keeps the saved identity at full strength without an action. */
+.page-header-controls__identity[aria-disabled='true'] {
+  pointer-events: none;
+  cursor: default;
+}

@@ -53,7 +53,7 @@ function destinationItems(folders, space, source) {
 }
 
 /** Feature adapter for the shared picker. All writes use WindowWorkspace/Core. */
-export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, readAvatar, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose }) {
+export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, readAvatar, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose, onEscape }) {
   const anchor = useRef(source.trigger);
   const [spaceId, setSpaceId] = useState(source.spaceId);
   const [retry, setRetry] = useState(0);
@@ -134,7 +134,8 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
   return <>
     <IdentityImageContext.Provider value={resolveImage}>
       <MoveDestinationPicker anchorRef={anchor} returnFocusRef={anchor} open={createName === null}
-        onClose={close} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
+        onClose={close} onEscape={() => { if (!pending.current && !retryDestination) (onEscape ?? onClose)(); }}
+        side="bottom" alignment={source.alignment ?? 'start'} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
         spaceId={spaceId} onSpaceChange={changeSpace} readSpaceAvatar={readAvatar}
         onSelect={id => { if (!retryDestination) void select(id); }} onCreate={ready && !moving && !retryDestination ? setCreateName : undefined}
         recentDestinationIds={recentDestinations[spaceId]}

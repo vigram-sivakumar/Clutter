@@ -32,7 +32,7 @@ function CoverSources({ onSelect, onRemove, browse, openExternal, orientation, s
   const image = useImageSelection(onSelect, {
     resolveLink: async (link, signal) => {
       const photoId = parseUnsplashPhotoId(link);
-      if (!photoId && !savedNote) return null;
+      if (!photoId) return null;
       if (!photoId || !browse) throw Error('Paste an Unsplash photo page URL.');
       const { thumbnail, ...unsplash } = await browse({ action: 'photo', id: photoId }, signal);
       return { src: unsplash.src, unsplash };
@@ -124,7 +124,7 @@ function CoverSources({ onSelect, onRemove, browse, openExternal, orientation, s
             <span className="page-cover-picker__error" role="alert">{image.error}</span>
           ) : (
             <span className="page-cover-picker__hint">
-              {savedNote ? 'Paste a link to an Unsplash photo' : 'You can add an Unsplash photo link or image URL'}
+              You can add an Unsplash photo link or image URL
             </span>
           )}
         </form>

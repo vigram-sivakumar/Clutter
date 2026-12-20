@@ -1,5 +1,5 @@
 import { tableNodeAttrs } from './table-model.mjs';
-import { parseTaskPlacement, parseUnsplashCover } from '../../core/src/contracts.ts';
+import { parseTaskPlacement, parsePageCover } from '../../core/src/contracts.ts';
 import { validateFormat } from './formatting-spec.mjs';
 import { PAGE_CODEC, pageRootPrefix } from '../../core/src/root-envelope.ts';
 import { pageFields } from '../../core/src/page-fields.ts';
@@ -97,7 +97,7 @@ export function projection(d, kind) {
     : undefined;
   if ([...d.share.keys()].sort().join() !== 'links,page')
     throw Error('UNSUPPORTED_PAGE_ROOT');
-  const cover = record.has('cover') ? parseUnsplashCover(record.get('cover')) : undefined;
+  const cover = record.has('cover') ? parsePageCover(record.get('cover')) : undefined;
   const keys = ['content', 'properties'];
   if (cover) keys.push('cover');
   if (task) keys.push('task');

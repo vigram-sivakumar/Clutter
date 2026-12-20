@@ -9,6 +9,7 @@ export function SidebarEntryActions({
   triggerRef,
   moreLabel = 'More actions',
   menu,
+  active = false,
 }) {
   return (
     <>
@@ -22,7 +23,7 @@ export function SidebarEntryActions({
         triggerRef={triggerRef}
         buttonSize="xs"
         alignment="start"
-        buttonProps={{ 'aria-label': moreLabel }}
+        buttonProps={{ 'aria-label': moreLabel, isActive: menu.open || active }}
       />
     </>
   );

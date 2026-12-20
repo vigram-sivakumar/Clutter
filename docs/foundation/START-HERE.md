@@ -149,8 +149,8 @@ Images, Link, and Unsplash sources. Images accepts local uploads. Unsplash
 browses the Editorial feed, supports search and shuffle, and shows a loader
 while fetching the photo list. Search disables autocorrection and spell checking.
 The 200 px thumbnails appear individually as they decode. The Link source
-accepts Unsplash photo page links. A saved note can set or remove an Unsplash
-cover through its title actions. The photo and credit persist through Core.
+accepts ordinary HTTP(S) image URLs and Unsplash photo page links. A saved
+note can set or remove a linked or Unsplash cover through its title actions. The photo and credit persist through Core.
 Local uploads stay in the sample preview. Right covers slide closed and
 give the editor space in narrow windows. Top covers scroll with the title
 and editor. Cover placement, visibility, and crop position are window

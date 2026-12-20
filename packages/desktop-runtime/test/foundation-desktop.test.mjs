@@ -6011,6 +6011,7 @@ test('bundled Note Change icon binds sidebar tree, Favorites and page menus to g
   await peer.wait(() => row(peer, 'Favorites', 'Banana') && peer.active());
   const retained = ui.active(), peerRetained = peer.active();
   const favoriteTrigger = await open('Favorites', 'Banana');
+  assert.ok(favoriteTrigger.classList.contains('button--active'), 'More actions stays active during the icon picker handoff');
   assert.equal(ui.active(), retained);
   const emoji = picker().querySelector('.emoji-tray__grid button'), glyph = emoji.textContent;
   emoji.click();
@@ -6024,7 +6025,10 @@ test('bundled Note Change icon binds sidebar tree, Favorites and page menus to g
   await ui.wait(() => row(ui, 'Folders', 'Banana'));
   const treeTrigger = await open('Folders', 'Banana');
   picker().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  await ui.wait(() => !picker() && ui.doc.activeElement === treeTrigger);
+  await ui.wait(() => !picker() && ui.doc.querySelector('[role="menu"]'));
+  assert.ok(treeTrigger.classList.contains('button--active'));
+  ui.doc.querySelector('[role="menu"]').dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !ui.doc.querySelector('[role="menu"]') && ui.doc.activeElement === treeTrigger);
   assert.equal(writes.length, 1, 'cancelling makes no mutation');
   await open('Folders', 'Banana');
   picker().querySelector('button[aria-label="Remove icon"]').click();
@@ -6090,4 +6094,119 @@ test('bundled Note Change icon binds sidebar tree, Favorites and page menus to g
   assert.equal(ui.active(), retained); assert.equal(peer.active(), peerRetained);
   assert.equal(ui.doc.querySelector('.toast'), null);
   assert.deepEqual(ui.errors, []); assert.deepEqual(peer.errors, []);
+});
+
+test('bundled shared resource pickers keep stable menu anchors, Escape back, Inbox counts and linked covers in read mode', async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'resource-picker-regressions');
+  const profile = SqliteProfile.create(directory), space = profile.createSpace('Picker checks'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const folder = await accepted({ method: 'folder.create', name: 'Fruit', parentFolderId: null, area: 'notes', operationId: 'fruit' });
+  await accepted({ method: 'folder.create', name: 'Vegetables', parentFolderId: null, area: 'notes', operationId: 'vegetables' });
+  await accepted({ method: 'page.create', pageId: 'a', kind: 'note', parentFolderId: folder.folderId, content: pageContent('Apricot', 'Keep body'), properties: {}, operationId: 'a' });
+  await accepted({ method: 'page.create', pageId: 'b', kind: 'note', content: pageContent('Banana', ''), properties: {}, operationId: 'b' });
+  await accepted({ method: 'page.metadata.update', pageId: 'a', expectedRevision: 1, patch: { favorite: true, icon: { type: 'emoji', emoji: '🍋' } }, operationId: 'favorite' });
+  const layout = new WindowStateStore(directory), writes = [];
+  let failCover = false;
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') {
+      const { spaceId: target, ...record } = input;
+      return Response.json({ ok: true, value: layout.execute(record, target) });
+    }
+    assert.equal(path, '/api');
+    if (input.method === 'page.update' && input.patch.cover) {
+      writes.push(input);
+      if (failCover) throw Error('Injected cover transport failure');
+    }
+    return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, initialPageId: 'a', token: 'test-ui', bootNonce: 'resource-pickers', windowId: 'picker-check' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const choice = text => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === text);
+  const move = () => ui.doc.querySelector('[role="dialog"][aria-label="Move to"]');
+  const icon = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
+  const escape = node => node.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const inbox = () => [...ui.doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Inbox'));
+  const folderRow = () => ui.doc.querySelector('[data-drag-id="' + folder.folderId + '"]');
+  const noteRow = section => [...ui.doc.querySelectorAll('.section')].find(node => node.querySelector('.section-header__title')?.textContent === section)?.querySelector('.sidebar__note-title')?.closest('.entry');
+  await ui.wait(() => ui.active()?.querySelector('h1')?.textContent === 'Apricot' && folderRow());
+  assert.equal(inbox().querySelector('.count-badge').textContent, '1');
+  folderRow().querySelector('button[aria-label="Expand folder"]').click();
+  await ui.wait(() => [...ui.doc.querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Apricot').length === 2);
+  const treeNote = () => [...ui.doc.querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Apricot').at(-1).closest('.entry');
+  const favoriteNote = () => noteRow('Favorites');
+  const topTrigger = () => ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]');
+  for (const [row, getTrigger] of [
+    [folderRow, () => folderRow().querySelector('button[aria-label="More actions"]')],
+    [treeNote, () => treeNote().querySelector('button[aria-label="More actions"]')],
+    [favoriteNote, () => favoriteNote().querySelector('button[aria-label="More actions"]')],
+    [null, topTrigger],
+  ]) {
+    const trigger = getTrigger();
+    trigger.getBoundingClientRect = () => ({ left: 420, right: 444, top: 180, bottom: 204, width: 24, height: 24 });
+    for (const [label, picker] of [['Move to…', move], ['Change icon', icon]]) {
+      trigger.click(); await ui.wait(() => choice(label));
+      const parentLeft = choice(label).closest('.overlay__surface').style.left;
+      assert.notEqual(parentLeft, '0px');
+      choice(label).click(); await ui.wait(picker);
+      await ui.wait(() => picker().closest('.overlay__surface').style.left === parentLeft);
+      assert.ok(trigger.isConnected);
+      assert.ok(trigger.classList.contains('button--active'), label + ' keeps the More button active');
+      if (row) assert.ok(row().classList.contains('entry-force-hover'), label + ' holds row affordances');
+      escape(picker()); await ui.wait(() => !picker() && choice(label));
+      assert.ok(trigger.classList.contains('button--active'));
+      escape(choice(label)); await ui.wait(() => !ui.doc.querySelector('[role="menu"]') && ui.doc.activeElement === trigger);
+    }
+  }
+  const retained = ui.active();
+  topTrigger().click(); await ui.wait(() => choice('Move to…')); choice('Move to…').click(); await ui.wait(move);
+  await ui.wait(() => ui.doc.getElementById('__space-root__'));
+  ui.doc.getElementById('__space-root__').click(); await ui.wait(() => !move() && inbox().querySelector('.count-badge')?.textContent === '2');
+  assert.equal(ui.active(), retained);
+  // Ordinary web links use the shared picker, save through Core and retain failure feedback.
+  const coverPicker = () => ui.doc.querySelector('[role="dialog"][aria-label="Cover image"]');
+  ui.doc.querySelector('button[aria-label="Title section actions"]').click(); await ui.wait(() => choice('Cover image'));
+  choice('Cover image').click(); await ui.wait(coverPicker);
+  [...coverPicker().querySelectorAll('button')].find(node => node.textContent.trim() === 'Link').click();
+  await ui.wait(() => coverPicker().querySelector('input[aria-label="Image URL"]'));
+  const OriginalImage = ui.dom.window.Image; let validationImage;
+  ui.dom.window.Image = function () { validationImage = new OriginalImage(); return validationImage; };
+  const submitURL = value => {
+    const field = coverPicker().querySelector('input[aria-label="Image URL"]');
+    Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(field, value);
+    field.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+    coverPicker().querySelector('form').dispatchEvent(new ui.dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  };
+  submitURL('file:///tmp/image.png'); await ui.wait(() => coverPicker()?.querySelector('[role="alert"]')); assert.equal(writes.length, 0);
+  const linked = 'https://example.test/apricot.png';
+  failCover = true; submitURL(linked); await ui.wait(() => validationImage); validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => coverPicker()?.textContent.includes('Couldn’t add this image. Try again.'));
+  failCover = false; validationImage = null; submitURL(linked); await ui.wait(() => validationImage); validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => !coverPicker() && ui.doc.querySelector('.page-cover__image')?.src === linked);
+  ui.dom.window.Image = OriginalImage;
+  assert.deepEqual(writes.at(-1), writes.at(-2), 'failed cover retries the retained command exactly');
+  assert.deepEqual((await accepted({ method: 'page.read', pageId: 'a' })).cover, { provider: 'link', src: linked });
+  assert.equal(ui.doc.querySelector('.cover-attribution__credit'), null, 'ordinary links have no invented provider credit');
+  topTrigger().click(); await ui.wait(() => choice('Move to Trash')); choice('Move to Trash').click();
+  await ui.wait(() => ui.doc.querySelector('.page-banner'));
+  const identity = ui.doc.querySelector('.page-header-controls__identity');
+  assert.equal(identity.disabled, false, 'read-only identity does not use Button opacity');
+  assert.equal(identity.getAttribute('aria-disabled'), 'true'); assert.equal(identity.tabIndex, -1);
+  identity.click(); assert.equal(icon(), null);
+  const restore = [...ui.doc.querySelectorAll('.page-banner button')].find(node => node.textContent === 'Restore');
+  assert.ok(restore.classList.contains('button--outline'));
+  assert.equal(inbox().querySelector('.count-badge').textContent, '1', 'Trash is excluded from Inbox count');
+  restore.click(); await ui.wait(() => !ui.doc.querySelector('.page-banner') && inbox().querySelector('.count-badge')?.textContent === '2');
+  assert.deepEqual(ui.errors, []);
 });

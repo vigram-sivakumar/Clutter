@@ -35,6 +35,7 @@ export interface MoveDestinationPickerProps {
   returnFocusRef?: RefObject<HTMLElement>;
   open: boolean;
   onClose: () => void;
+  onEscape?: () => void;
   items: PickerListItem[];
   /** False requires the user to explicitly highlight or choose a destination. Defaults to true. */
   autoHighlightFirst?: boolean;
@@ -76,6 +77,7 @@ export function MoveDestinationPicker({
   returnFocusRef,
   open,
   onClose,
+  onEscape,
   items,
   onSelect,
   onCreate,
@@ -129,11 +131,11 @@ export function MoveDestinationPicker({
       />
   );
   return anchorRef ? (
-    <Popover className="move-destination-picker" anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} side={side} alignment={alignment} modal aria-label="Move to">
+    <Popover className="move-destination-picker" anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} onEscape={onEscape} side={side} alignment={alignment} modal aria-label="Move to">
       {card}
     </Popover>
   ) : (
-    <Overlay className="move-destination-picker" open={open} onClose={onClose} returnFocusRef={returnFocusRef} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
+    <Overlay className="move-destination-picker" open={open} onClose={onClose} onEscape={onEscape} returnFocusRef={returnFocusRef} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
       {card}
     </Overlay>
   );

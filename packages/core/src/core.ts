@@ -478,7 +478,8 @@ class PageOperations {
     const fields = this.engine.project(previous);
     const root = this.engine.update(previous, { ...fields, ...c.patch });
     const receipt = await this.commit(c, this.pageChanges(root, previous));
-    if (c.patch.cover && c.patch.cover.photoId !== fields.cover?.photoId) {
+    if (c.patch.cover?.provider === 'unsplash' &&
+        (fields.cover?.provider !== 'unsplash' || c.patch.cover.photoId !== fields.cover.photoId)) {
       const cover = c.patch.cover;
       // Provider reporting follows an accepted selection, outside the save path.
       // Exact operation replay returns earlier and never reports again.

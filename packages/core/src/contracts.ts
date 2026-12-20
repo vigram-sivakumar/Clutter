@@ -221,11 +221,26 @@ const validatedUnsplashCover: Schema<UnsplashCover> = {
   json: unsplashCover.json,
   parse: parseUnsplashCover,
 };
+// A cover belongs to the shared page contract, independently of its picker host.
+const linkedCover = object({
+  provider: literal('link'),
+  src: scalar<string>({ type: 'string', maxLength: 2048, format: 'uri' }, value => {
+    if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value)) return false;
+    try {
+      const url = new URL(value);
+      return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href === value;
+    } catch { return false; }
+  }),
+});
+const pageCover = union(validatedUnsplashCover, linkedCover);
+export type PageCover = Infer<typeof pageCover>;
+export function parsePageCover(value: unknown): PageCover { return pageCover.parse(value); }
+
 const emptyCover = scalar<null>({ type: 'null' }, (value) => value === null);
 const patch = object({
   content: optional(content),
   properties: optional(properties),
-  cover: optional(union(validatedUnsplashCover, emptyCover)),
+  cover: optional(union(pageCover, emptyCover)),
 });
 const head = text(64, '^[a-f0-9]{64}$');
 export const MAX_ASSET_BYTES = 20 * 1024 * 1024;
@@ -642,7 +657,7 @@ export type PageKind = Extract<Command, { method: 'page.create' }>['kind'];
 export type PageSnapshot = PageContent & {
   title: string;
   task?: TaskPlacement;
-  cover?: UnsplashCover;
+  cover?: PageCover;
   pageId: string;
   kind: PageKind;
   head: string;

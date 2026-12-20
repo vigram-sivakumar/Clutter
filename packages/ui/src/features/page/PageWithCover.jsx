@@ -22,7 +22,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
   const [picker, setPicker] = useState(null);
   const layout = layouts.get(page.id) ?? defaultLayout;
   const { placement, hidden } = layout;
-  const savedCover = useMemo(() => page.cover ? { src: page.cover.src, unsplash: page.cover } : null, [page.cover]);
+  const savedCover = useMemo(() => page.cover ? { src: page.cover.src, ...(page.cover.provider === 'unsplash' ? { unsplash: page.cover } : {}) } : null, [page.cover]);
   const cover = savedNote ? savedCover : preview;
   const headerActions = useRef(null);
   const coverActions = useRef(null);
@@ -88,7 +88,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
       });
       if (!ready || signal?.aborted) throw Error('COVER_UNAVAILABLE');
     }
-    if (savedNote) await model.setCover(page.id, image.unsplash);
+    if (savedNote) await model.setCover(page.id, image.unsplash ?? { provider: 'link', src: image.src });
     else setPreview(image);
     updateLayout({ hidden: false, positions: defaultLayout.positions });
     if (!fromCover || !image.unsplash) closePicker();
