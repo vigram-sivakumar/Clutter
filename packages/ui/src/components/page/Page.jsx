@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { usePageScrollClearance } from '../../interaction/usePageScrollClearance';
 
 /** Set scrollable to false when the children own their scroll areas. */
-export function Page({ children, scrollable = true, topBar, banner, cover, coverPlacement = 'side' }) {
+export function Page({ children, scrollable = true, topBar, cover, coverPlacement = 'side' }) {
   const viewport = useRef(null);
   usePageScrollClearance(viewport, scrollable);
   return (
@@ -14,7 +14,6 @@ export function Page({ children, scrollable = true, topBar, banner, cover, cover
           className="page__content"
           data-scroll-viewport={scrollable ? '' : undefined}
         >
-          {banner}
           {coverPlacement === 'above' && cover}
           {children}
         </div>

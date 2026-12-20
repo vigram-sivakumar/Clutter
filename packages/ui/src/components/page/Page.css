@@ -52,8 +52,7 @@
 .page__content[data-scroll-viewport] {
   overflow-x: hidden;
   overflow-y: auto;
-  --page-content-gap: var(--space-32);
-  gap: var(--page-content-gap);
+  gap: var(--space-32);
 }
 
 .page__content[data-scroll-viewport],
