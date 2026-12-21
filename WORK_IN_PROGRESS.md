@@ -40,8 +40,17 @@ Verification (pinned Node24.22.1/macOS):
   corner paint and real hit-testing remain unobserved, not claimed as passes.
 Logs: /tmp/clutter-page-clipping-{before,components,emitted,storybook,hooks,
 browser,renderer}.log. Source/architecture review complete at this scope.
-Next: commit and push this CSS change with the verified Favourite correction;
-retain the recorded native/browser acceptance limits.
+Published both corrections at b77a9c1c0e24c36d8101ab7d806dbb442d59ef40
+on work/structured-ui-shell, parent aa90dbf9. All 13 uploaded blobs and source
+tree 2ddd2ba8c9d6f48945671f37e28391d4dbc352d1 exactly match the verified
+local candidate 348b66af0 (including preceding favourite correction 4a60ccaf8).
+Used the connected GitHub service because this session's SSH DNS is unavailable.
+The update used expected parent and force=false; independently reread the branch.
+This subsequent ledger commit changes no product source. Preserve the equivalent
+local history on recovery/duplicate-favorites-page-clipping-local. The original
+checkout remains untouched at aa90dbf9 and can git pull --ff-only.
+Next: native corner-paint/browser checks when available; discuss whether to
+exclude independently trashed children from future folder copies. No main merge.
 
 ### Duplicate correction — exclude Favorites, 21 December 2026
 
@@ -81,8 +90,8 @@ Verification on the local candidate, pinned Node24.22.1/macOS:
 Logs: /tmp/clutter-duplicate-favorites-before.log,
 /tmp/clutter-copy-favorite-{core,ui}.log.
 The remote task branch was reread at aa90dbf9 before publication.
-Next: authorised commit/push of this verified correction. Discuss excluding
-trashed children separately; task completion/dates remain unchanged.
+Published with the Page CSS correction above. Discuss excluding trashed children
+separately; task completion/dates remain unchanged.
 
 ### Note and folder Duplicate — 21 December 2026
 
