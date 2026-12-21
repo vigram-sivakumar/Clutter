@@ -15,7 +15,7 @@ export const editFolderLabels = {
 };
 const duplicateMessage = 'Folder name already exists';
 
-export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '', initialDescription = '', initialIcon, folderId, readIcon, labels = defaultLabels, withDescription = true, withIcon = true, withCancel = false }) {
+export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '', initialDescription = '', initialIcon, folderId, readIcon, labels = defaultLabels, withDescription = true, withIcon = true, withCancel = false, allowEmptyName = false, onBusyChange, onDraftChange }) {
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
   const [icon, setIcon] = useState(initialIcon);
@@ -60,7 +60,7 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
     if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (submitting.current) return;
-    if (!trimmed || isDuplicate) {
+    if ((!allowEmptyName && !trimmed) || isDuplicate) {
       shake();
       nameFieldRef.current?.focus();
       return;
@@ -68,9 +68,10 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
 
     submitting.current = true;
     setIsSubmitting(true);
+    onBusyChange?.(true);
     setSubmitError(undefined);
     try {
-      await onSubmit(trimmed, iconEdited ? icon ?? null : undefined, description.trim() || null);
+      await onSubmit(allowEmptyName ? name : trimmed, iconEdited ? icon ?? null : undefined, description.trim() || null);
       onClose();
     } catch (error) {
       shake();
@@ -79,12 +80,14 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
+      onBusyChange?.(false);
     }
   }
 
   function chooseIcon(value) {
     setIcon(value);
     setIconEdited(true);
+    onDraftChange?.(name, value ?? null, description.trim() || null);
     setPickerOpen(false);
   }
 
@@ -92,7 +95,7 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
     <form className="new-folder" onSubmit={handleSubmit} noValidate>
       <div className="new-folder__header">
         <span className="new-folder__title">{labels.title}</span>
-        <RoundIconButton type="button" icon="dismiss" aria-label="Close" onClick={onClose} />
+        <RoundIconButton type="button" icon="dismiss" aria-label="Close" disabled={isSubmitting} onClick={onClose} />
       </div>
 
       <div className="new-folder__field">
@@ -103,14 +106,14 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
           aria-label={labels.nameLabel}
           autoFocus
           aria-invalid={isDuplicate}
-          onChange={(event) => { setName(event.target.value); setSubmitError(undefined); }}
+          onChange={(event) => { setName(event.target.value); setSubmitError(undefined); onDraftChange?.(event.target.value, iconEdited ? icon ?? null : undefined, description.trim() || null); }}
           onAnimationEnd={(event) => event.currentTarget.classList.remove('input__field--shake')}
         />
         {isDuplicate && <InlineMessage className="new-folder__error">{duplicateMessage}</InlineMessage>}
       </div>
 
       {withDescription && <Input multiline value={description} placeholder="Description" aria-label="Description"
-        onChange={(event) => setDescription(event.target.value)} />}
+        onChange={(event) => { setDescription(event.target.value); onDraftChange?.(name, iconEdited ? icon ?? null : undefined, event.target.value.trim() || null); }} />}
 
       {!isDuplicate && submitError && <InlineMessage className="new-folder__error">{submitError}</InlineMessage>}
 
@@ -132,7 +135,7 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
           onClick={() => setPickerOpen(open => !open)}
         /> : <span />}
         <div className="new-folder__actions">
-          {withCancel && <Button type="button" variant="ghost" size="medium" interaction="subtle" onClick={onClose}>Cancel</Button>}
+          {withCancel && <Button type="button" variant="ghost" size="medium" interaction="subtle" disabled={isSubmitting} onClick={onClose}>Cancel</Button>}
           <Button type="submit" className="new-folder__create-button" variant="primary" size="medium">
             {isSubmitting ? 'Saving…' : labels.submitLabel}
           </Button>

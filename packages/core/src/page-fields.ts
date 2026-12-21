@@ -1,4 +1,4 @@
-import { parseAssetLinks, parseExternalPageCover, type Json, type PageCover } from './contracts.ts';
+import { Fault, parseAssetLinks, parseExternalPageCover, type Json, type PageCover } from './contracts.ts';
 type Fields = {
   get: (key: string) => unknown;
   entries: () => IterableIterator<[string, unknown]>;
@@ -51,4 +51,15 @@ export function pageCoverField(external: unknown, links: unknown): PageCover | u
   if (external !== undefined) return parseExternalPageCover(external);
   const cover = Object.entries(parseAssetLinks(links)).find(([, link]) => link.role === 'cover');
   return cover && { provider: 'asset', attachmentId: cover[0], hash: cover[1].hash };
+}
+
+/** Rename the canonical structured title. Never flatten rich inline content. */
+export function renamePageContent(content: Json, title: string): Json {
+  const value = structuredClone(content) as { content: { type: string; attrs: Record<string, Json>; content?: { type: string; text?: string; marks?: unknown[] }[] }[] };
+  const first = value.content[0];
+  if (!first || first.type !== 'title') throw new Fault('INVALID_CONTENT');
+  if (plainTitle(content) === title) return content;
+  if (first.content?.some(node => node.type !== 'text' || node.marks?.length)) throw new Fault('RICH_TITLE');
+  value.content[0] = { ...first, content: title ? [{ type: 'text', text: title }] : [] };
+  return value as Json;
 }

@@ -255,7 +255,10 @@ clutter pages list --space SPACE_ID --limit 20 --after PAGE_ID
 clutter pages read PAGE_ID --space SPACE_ID --json
 clutter pages read PAGE_ID --space SPACE_ID --at-sequence SEQUENCE --json
 clutter pages read PAGE_ID --space SPACE_ID --at-head HEAD --json
+clutter pages rename PAGE_ID "Project plan" --space SPACE_ID --head CURRENT_HEAD
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --title "Project plan"
+clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --revision REVISION --title "Project plan" --description "About this note" --emoji "🍋"
+clutter pages edit PAGE_ID --space SPACE_ID --revision REVISION --clear-description --clear-icon
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --patch-file /absolute/path/patch.json
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --cover-file /absolute/path/cover.jpg
 clutter pages metadata --space SPACE_ID
@@ -290,9 +293,19 @@ The title shortcut
 preserves the existing title block ID, body and metadata. An empty string clears
 a plain title. For a title containing links, dates or references, use a reviewed
 structured patch instead; the shortcut refuses to silently remove them.
-It reads the exact committed head and constructs the structured patch from
-that immutable base, so retrying after an uncertain outcome with the same head,
-operation ID and title produces identical inputs even after later edits.
+`pages rename` and `pages edit --title` send `page.update` with `patch.title`.
+Core translates that input into the existing structured title node, preserving
+its block ID and the body. There is no separate persisted title field. Exact
+retry uses the same head, operation ID and title even after later edits.
+
+`pages edit` can combine title, description and icon changes. Add `--revision`
+for description/icon and `--head` for title or other document changes. Icon
+flags are `--emoji`, `--image-url`, `--file` or `--clear-icon`; description uses
+`--description` or `--clear-description`. A combined document/metadata edit is
+one `page.update` with optional `metadata: { expectedRevision, patch }`, committed
+atomically with one receipt. A metadata-only edit uses `page.metadata.update`
+and leaves document head/history unchanged. Conflicting writes preserve the
+form draft; uncertain replies must retry the original complete input.
 
 For example, a reviewed properties-only patch may be:
 
@@ -314,7 +327,7 @@ For an uncertain result, retry the original head, operation ID and inputs.
 | `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, optional parentFolderId, operationId |
 | `clutter_page_list` | `page.list`: spaceId, optional limit/afterId |
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
-| `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch, operationId |
+| `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch (including plain-title shortcut), optional metadata { expectedRevision, patch }, operationId |
 | `clutter_page_metadata_list` | `page.metadata.list`: spaceId (current notes only) |
 | `clutter_page_metadata_update` | `page.metadata.update`: spaceId, pageId, expectedRevision, patch: nonempty, optional description (string or null), optional icon (shared avatar input or null), optional favorite (boolean), operationId |
 | `clutter_page_trash` | `page.trash`: spaceId, pageId, expectedRevision, operationId |

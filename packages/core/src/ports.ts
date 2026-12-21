@@ -100,6 +100,7 @@ export type ProtectionPlan = {
   pending?: EditorApply;
 };
 export type CommitOptions = {
+  metadata?: { expectedRevision: number; patch: PageMetadataPatch };
   timestamp?: string;
   creationFolderId?: string|null;
   /** Current page/owning note IDs whose effective lifecycle must allow a
@@ -119,6 +120,7 @@ export type RecoveryRoot = {
   pending?: EditorApply;
 };
 export interface SpaceStore {
+  publishAvatarImage?(mime: string, bytes: Uint8Array): Promise<Extract<SpaceAvatar, { hash: string }>>;
   readonly spaceId: string;
   /** Guard the effective lifecycle of existing pages; a new page has no
    * persisted membership yet and is separately guarded by expectedHead. */

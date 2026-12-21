@@ -45,6 +45,7 @@ export const pageCoverMenuProfile = [
 export const resourceMenuProfiles = {
   note: [
     'rename',
+    'edit',
     'change-icon',
     'toggle-favorite',
     'duplicate',

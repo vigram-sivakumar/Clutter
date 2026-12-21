@@ -551,3 +551,26 @@ second history system. The original Linux history implementation has been recove
 with the published page/banner changes; current automated evidence is recorded
 in the task ledger. The retained-version browsing/compare/restore UI remains
 a separate milestone. Native observations remain separate from these checks.
+
+## Note Rename and Edit — 21 December 2026
+
+The user approved two Note menu actions: Rename for inline sidebar title
+editing, and Edit (the existing global catalogue label, matching folders) for
+a combined title/description/icon dialog. Duplicate is explicitly excluded.
+
+Reuse main's EditableText and CSS, as already adapted in Structured, for the
+sidebar field. Enter/blur commit and Escape cancels unadmitted text. Preserve
+main's caret-at-end and menu focus handoff; a shortcut edits the clicked note
+without opening it. Page-menu Rename focuses the existing structured title in
+the active pane. Both menus use the same catalogue ordering and availability.
+Edit reuses the folder details form with prefilled fields, Save/Cancel, and
+the existing icon picker. Blank and duplicate note titles remain valid; New
+note is a placeholder only. Pending form/inline drafts participate in the
+existing workspace metadata and close/settlement guard. No success toast.
+
+Core translates a plain-title shortcut to the canonical structured title,
+preserving its block ID and unrelated content. A title containing semantic
+links/dates/references is edited in the note or by structured patch; a plain
+shortcut refuses to flatten it. Combined title/metadata saves are atomic and
+check both captured guards. Metadata-only saves retain independent history.
+Visible retained-version filtering/restore semantics remain deferred.

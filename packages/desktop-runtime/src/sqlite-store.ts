@@ -517,17 +517,24 @@ export class SqliteProfile implements ProfileSpaceStore {
     patch: PageMetadataPatch, operation: SpaceOperation, updatedAt: string): PageMetadata {
     return this.resourceOperation(spaceId, { method: 'page.metadata.update', pageId, expectedRevision, patch },
       operation, parsePageMetadata, () => {
-        const previous = this.pageMetadata(spaceId, pageId)[0];
-        if (!previous) throw new Fault('PAGE_NOT_FOUND');
-        this.assertPageWritable(spaceId, pageId);
-        if (previous.revision !== expectedRevision) throw new Fault('CONFLICT');
-        const next = parsePageMetadata({ ...previous, ...patch, revision: expectedRevision + 1 });
-        const iconHash = next.icon && 'hash' in next.icon ? next.icon.hash : null;
-        if (patch.icon && 'hash' in patch.icon) this.registerAsset(spaceId, patch.icon.hash, { mime: patch.icon.mime, bytes: patch.icon.bytes });
-        this.db.prepare('UPDATE page_metadata SET description=?,metadata_revision=?,updated_at=?,icon=?,icon_hash=?,favorite=? WHERE space_id=? AND page_id=?')
-          .run(next.description, next.revision, updatedAt, next.icon ? stable(next.icon) : null, iconHash, next.favorite ? 1 : 0, spaceId, pageId);
-        return next;
+        return this.applyPageMetadata(spaceId, pageId, expectedRevision, patch, updatedAt);
       });
+  }
+
+  /** Shared metadata write, inside the caller's existing SQLite transaction. */
+  applyPageMetadata(spaceId: string, pageId: string, expectedRevision: number,
+    patch: PageMetadataPatch, updatedAt: string): PageMetadata {
+    if (!this.db.isTransaction) throw new Fault('TRANSACTION_REQUIRED');
+    const previous = this.pageMetadata(spaceId, pageId)[0];
+    if (!previous) throw new Fault('PAGE_NOT_FOUND');
+    this.assertPageWritable(spaceId, pageId);
+    if (previous.revision !== expectedRevision) throw new Fault('CONFLICT');
+    const next = parsePageMetadata({ ...previous, ...patch, revision: expectedRevision + 1 });
+    const iconHash = next.icon && 'hash' in next.icon ? next.icon.hash : null;
+    if (patch.icon && 'hash' in patch.icon) this.registerAsset(spaceId, patch.icon.hash, { mime: patch.icon.mime, bytes: patch.icon.bytes });
+    this.db.prepare('UPDATE page_metadata SET description=?,metadata_revision=?,updated_at=?,icon=?,icon_hash=?,favorite=? WHERE space_id=? AND page_id=?')
+      .run(next.description, next.revision, updatedAt, next.icon ? stable(next.icon) : null, iconHash, next.favorite ? 1 : 0, spaceId, pageId);
+    return next;
   }
 
   readPageIcon(spaceId: string, pageId: string, hash: string): { mime: string; bytes: Uint8Array } {
@@ -1375,6 +1382,10 @@ export class SqliteStore implements SpaceStore {
     };
   }
 
+  publishAvatarImage(mime: string, bytes: Uint8Array) {
+    return this.owner.publishAvatarImage(mime, bytes);
+  }
+
   get directory(): string {
     return this.owner.directory;
   }
@@ -1679,6 +1690,8 @@ export class SqliteStore implements SpaceStore {
           for (const { root, expectedHead } of changes)
             if ((this.load(root.pageId)?.head ?? null) !== expectedHead)
               throw new Fault('CONFLICT');
+          const metadata = options.metadata && this.owner.applyPageMetadata(this.spaceId,
+            command.pageId, options.metadata.expectedRevision, options.metadata.patch, options.timestamp!);
           const sequence = Number(
             this.db
               .prepare('UPDATE history_clock SET last_sequence=last_sequence+1 WHERE singleton=1 RETURNING last_sequence AS n')
@@ -1689,6 +1702,7 @@ export class SqliteStore implements SpaceStore {
             this.owner.registerAsset(this.spaceId, hash, meta);
           const receipt = {
             operationId: command.operationId,
+            ...(metadata ? { metadata } : {}),
             pageId: command.pageId,
             head: protection?.root.head ?? preparation?.root.head ?? changedHeads[command.pageId],
             ...(preparation ? { preparedAsset: preparation.hash } : {}),

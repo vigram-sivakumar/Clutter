@@ -69,6 +69,7 @@ function buildMenuItems<Id extends MenuActionId>(
       icon: resolveValue(action.icon, state),
     };
     if (!enabled) item.disabled = true;
+    if (id === 'rename' || id === 'edit') item.opensInlineEdit = true;
     if (action.variant) item.variant = action.variant;
     if (action.trailing) item.trailing = action.trailing(state);
     if (previousGroup && action.group !== previousGroup)

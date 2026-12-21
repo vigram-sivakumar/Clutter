@@ -282,6 +282,7 @@ const coverUpload = object({
 });
 const emptyCover = scalar<null>({ type: 'null' }, (value) => value === null);
 const patch = object({
+  title: optional(text(200000)),
   content: optional(content),
   properties: optional(properties),
   cover: optional(union(externalCover, coverUpload, emptyCover)),
@@ -647,6 +648,7 @@ export const catalogue = {
     pageId: id,
     expectedHead: text(64, '^[a-f0-9]{64}$'),
     patch,
+    metadata: optional(object({ expectedRevision: sequence, patch: pageMetadataPatch })),
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
@@ -783,6 +785,7 @@ type PageResultFor<C extends Command> = C extends { method: 'page.list' }
             ? ProtectedDraft
             : Receipt;
 export type Receipt = {
+  metadata?: PageMetadata;
   preparedAsset?: string;
   protection?: { contextId: string; generation: number; baseHead: string };
   changedHeads: Record<string, string>;

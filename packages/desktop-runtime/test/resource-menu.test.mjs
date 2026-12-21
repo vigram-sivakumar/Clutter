@@ -13,6 +13,7 @@ test('resource menu derives note items, dividers and availability from one actio
     menu.items.map(({ id }) => id),
     [
       'rename',
+      'edit',
       'change-icon',
       'toggle-favorite',
       'duplicate',

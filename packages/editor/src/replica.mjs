@@ -349,3 +349,12 @@ export function createEditorReplica(
     projection: () => projection(doc, kind(checkout.kind)),
   };
 }
+
+/** Focus the existing canonical title for the page-menu Rename action. */
+export function focusPageTitle(view) {
+  if (!view?.editable || view.state.doc.firstChild?.type.name !== 'title') return false;
+  const end = 1 + view.state.doc.firstChild.content.size;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)).scrollIntoView());
+  view.focus();
+  return true;
+}

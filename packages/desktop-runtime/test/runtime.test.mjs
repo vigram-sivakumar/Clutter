@@ -864,7 +864,7 @@ test('SpaceStore port atomically guards and commits several page roots in one Sp
   assert.equal(reopened.load('q').head, changes[1].root.head);
 });
 
-test('3A one structured write contract rejects scalar titles and old schema; semantic title projection is derived', async (t) => {
+test('3A one structured write contract refuses rich-title flattening and old schema; semantic title projection is derived', async (t) => {
   const x = await seeded(t),
     content = body('kept', 'Title ');
   content.value.content[0].content.push(
@@ -888,7 +888,7 @@ test('3A one structured write contract rejects scalar titles and old schema; sem
         patch: { title: 'duplicate owner' },
       })
     ),
-    'INVALID_REQUEST'
+    'RICH_TITLE'
   );
   code(
     await x.run({
@@ -2556,6 +2556,76 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   profile.close(); profile = SqliteProfile.reopen(directory); attach();
   assert.deepEqual((await human(['pages', 'read', created.pageId, ...args])).cover, uploadedRead.cover);
   assert.deepEqual((await human(['pages', 'read', created.pageId, ...args])).content, current.content);
+  const renameShortcut = await human(['pages', 'rename', created.pageId, 'Renamed through Core', '--head', uploaded.head, '--operation-id', 'rename-shortcut', ...args]);
+  assert.equal((await human(['pages', 'read', created.pageId, ...args])).title, 'Renamed through Core');
+  const editDetails = ['pages', 'edit', created.pageId, '--head', renameShortcut.head, '--title', 'Combined edit', '--description', 'Shared description', '--emoji', '🍋', '--revision', '5', '--operation-id', 'cli-combined-edit', ...args];
+  const combined = await human(editDetails);
+  assert.equal(combined.metadata.description, 'Shared description');
+  const { apiVersion: _editApi, method: _editMethod, ...combinedRequest } = admitted.find(c => c.operationId === 'cli-combined-edit');
+  assert.deepEqual(ok(await mcp('clutter_page_update', combinedRequest)), combined);
+  assert.equal(combined.metadata.icon.emoji, '🍋');
+  const finalRead = await human(['pages', 'read', created.pageId, ...args]);
+  assert.deepEqual(finalRead.content.value.content.slice(1), current.content.value.content.slice(1));
+  assert.deepEqual(finalRead.cover, uploadedRead.cover);
+  const metaOnly = await human(['pages', 'edit', created.pageId, '--description', 'Metadata only', '--revision', '6', '--operation-id', 'metadata-only-edit', ...args]);
+  assert.equal(metaOnly.revision, 7);
+  assert.deepEqual(await human(['pages', 'read', created.pageId, ...args]), finalRead);
+  assert.deepEqual(await human(editDetails), combined);
+});
+
+test('Note Rename and Edit commit title and metadata atomically with guarded replay and reopen', async t => {
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-note-edit-'));
+  let fail = false;
+  const hooks = { beforeCommit(c) { if (fail && c.operationId === 'rollback-edit') throw Error('injected rollback'); } };
+  let profile = SqliteProfile.create(join(directory, 'profile'), hooks);
+  t.after(() => { profile.close(); rmSync(directory, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Edit notes');
+  let service = new SpaceService(profile.space(spaceId), qualifiedEngine);
+  let metadata = new ProfileSpaces(profile);
+  const principal = { spaceId, peerId: 'edit-peer', scopes: ['read', 'write'] };
+  const client = new CoreClient(c => isProfileCommand(c) ? metadata.execute(c, principal) : service.execute(c, principal));
+  const run = input => client.execute({ apiVersion: 1, spaceId, ...input });
+  const first = ok(await run({ ...create(spaceId), content: body('Keep body', 'Before'), properties: { priority: { type: 'text', value: 'high' } } }));
+  const read = () => run({ method: 'page.read', pageId: 'p' });
+  const meta = () => run({ method: 'page.metadata.list' });
+  const original = ok(await read());
+  const command = { method: 'page.update', pageId: 'p', operationId: 'combined-edit', expectedHead: first.head,
+    patch: { title: 'After' }, metadata: { expectedRevision: 1, patch: { description: '  Description  ', icon: { type: 'emoji', emoji: '🍋' } } } };
+  const saved = ok(await run(command));
+  assert.equal(saved.metadata.description, 'Description'); assert.equal(saved.metadata.revision, 2);
+  assert.equal(saved.metadata.icon.emoji, '🍋');
+  const after = ok(await read()); assert.equal(after.title, 'After');
+  assert.equal(after.content.value.content[0].attrs.blockId, original.content.value.content[0].attrs.blockId);
+  assert.deepEqual(after.content.value.content.slice(1), original.content.value.content.slice(1));
+  assert.deepEqual(after.properties, original.properties);
+  code(await run({ ...command, operationId: 'stale-head' }), 'CONFLICT');
+  code(await run({ ...command, expectedHead: saved.head, operationId: 'stale-metadata' }), 'CONFLICT');
+  assert.deepEqual(ok(await read()), after);
+  assert.equal(ok(await meta()).metadata[0].revision, 2);
+  assert.equal(stable(ok(await run(command))), stable(saved));
+  code(await run({ ...command, patch: { title: 'Other' } }), 'OPERATION_ID_REUSED');
+  fail = true;
+  code(await run({ ...command, operationId: 'rollback-edit', expectedHead: saved.head, metadata: { expectedRevision: 2, patch: { description: 'Must roll back' } } }), 'INTERNAL_ERROR');
+  assert.deepEqual(ok(await read()), after);
+  assert.equal(ok(await meta()).metadata[0].description, 'Description');
+  assert.equal(ok(await meta()).metadata[0].revision, 2);
+  fail = false;
+  const bytes = screenshotPng(4, 4);
+  const iconEdit = { method: 'page.update', pageId: 'p', operationId: 'upload-edit', expectedHead: saved.head, patch: { title: '' },
+    metadata: { expectedRevision: 2, patch: { icon: { type: 'image', mime: 'image/png', payload: toBase64(bytes) }, description: null } } };
+  const upload = ok(await run(iconEdit)); assert.equal(ok(await read()).title, '');
+  assert.equal(upload.metadata.description, null);
+  assert.equal(ok(await run({ method: 'page.icon.read', pageId: 'p', hash: upload.metadata.icon.hash })).payload, toBase64(bytes));
+  const denied = await service.execute({ apiVersion: 1, spaceId, ...iconEdit, operationId: 'denied-edit', expectedHead: upload.head }, { ...principal, scopes: ['read'] });
+  code(denied, 'FORBIDDEN');
+  profile.close(); profile = SqliteProfile.reopen(join(directory, 'profile'));
+  service = new SpaceService(profile.space(spaceId), qualifiedEngine); metadata = new ProfileSpaces(profile);
+  assert.equal(stable(ok(await run(iconEdit))), stable(upload));
+  assert.equal(ok(await read()).title, '');
+  assert.equal(ok(await meta()).metadata[0].icon.hash, upload.metadata.icon.hash);
+  assert.equal(ok(await run({ method: 'page.read', pageId: 'p', atHead: original.head })).title, 'Before');
+  ok(await run({ method: 'page.trash', pageId: 'p', expectedRevision: 3, operationId: 'trash-edit' }));
+  code(await run({ method: 'page.update', pageId: 'p', expectedHead: upload.head, operationId: 'trashed-edit', patch: { title: 'Forbidden' } }), 'PAGE_TRASHED');
 });
 
 test('schema 17 note icon migration, guarded metadata, scoped media, folder purge and exact receipts share one store', async t => {

@@ -278,7 +278,14 @@ indent and optional visual parent identity. Tables contain stable row, cell and
 text-container identities in the same document; the parent PM view owns editable
 table content while its NodeView owns axis-button chrome. Title
 and body share one Y fragment and one origin history. Plain title is derived; UI,
-CLI and MCP write the same structured content contract. Shared inline reference/date/
+CLI and MCP write the same structured content contract. The `page.update`
+`patch.title` shortcut is translated by Core into that existing structured title
+node, preserving its ID and body and refusing to flatten rich inline content.
+It is an input convenience, never a second stored title or history owner.
+Optional guarded `metadata` on the same command reuses the profile metadata
+write in the existing root/receipt transaction; both head and metadata guards
+must pass. Metadata-only edits retain `page.metadata.update` and its independent
+history semantics. Shared inline reference/date/
 link schema exists;61 adds the shared React slash menu and deterministic block
 insertion. Flat list transforms, derived markers, body hard breaks and shared
 formatting are implemented. Task remains an independent page kind, referenced

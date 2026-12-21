@@ -6,11 +6,12 @@ import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { OverflowMenu } from '../../components/menu/OverflowMenu';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 
-export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange, onMove }) {
+export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange, onMove, onEdit }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef(null);
   const iconPicker = useNoteIconPicker({ resource, triggerRef, prepareIcon, onIconChange });
   const menu = buildResourceMenu(resource, { ...handlers,
+    'edit': onEdit ? () => onEdit(resource.id, triggerRef.current) : undefined,
     'change-icon': iconPicker.openPicker && (() => handoff.openChild(iconPicker.openPicker)),
     'move-to': onMove && (() => handoff.openChild(context => onMove(resource.id, context))),
   });

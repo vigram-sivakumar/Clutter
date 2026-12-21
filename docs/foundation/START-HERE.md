@@ -25,6 +25,16 @@ page read supports historical sequence or exact committed head. Human CLI
 `pages edit --title` translates a plain title into the existing structured
 patch with the original block ID and body, including deterministic retries.
 Rich titles still use reviewed structured content. See [Note page commands](../development.md#note-page-commands).
+Note menus now offer Rename and Edit. Sidebar Rename reuses the existing
+main-derived EditableText without navigating; page-menu Rename focuses its
+existing structured title. Edit reuses the folder details form for title,
+description and icon, with Save/Cancel. Core page.update translates the title
+shortcut into the canonical document and can commit guarded metadata atomically;
+metadata-only edits keep their existing command/history path. Human pages
+rename/edit and named MCP page.update use that same owner. Drafts and uncertain
+writes participate in the workspace's existing metadata/close guard. Native
+acceptance and installed localhost/browser checks remain outstanding at their
+recorded scopes. Duplicate remains deferred.
 Step 2 connects the title-section Description action to the current note metadata
 commands through the profile resource owner, including schema 17 and the separate
 guarded metadata revision. The field opens below the title, wraps, and saves

@@ -48,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, selectedPageId, readIcon, readPageIcon, prepareNoteIcon, onNoteIconChange, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, selectedPageId, readIcon, readPageIcon, prepareNoteIcon, onNoteIconChange, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -181,6 +181,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
               navigationId={favoriteKey(item)}
               item={item}
               readIcon={readPageIcon}
+              prepareRename={prepareRenameNote} onRename={onRenameNote} onEdit={onEditNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel}
               onMove={onMoveNote}
               prepareIcon={prepareNoteIcon}
               onIconChange={onNoteIconChange}
@@ -243,7 +244,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
                 item={row}
                 navigationId={row.id}
                 readIcon={readPageIcon}
-                onMove={onMoveNote}
+                prepareRename={prepareRenameNote} onRename={onRenameNote} onEdit={onEditNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel}
+              onMove={onMoveNote}
                 prepareIcon={prepareNoteIcon}
                 onIconChange={onNoteIconChange}
                 menu={noteMenu(row, row.id)}

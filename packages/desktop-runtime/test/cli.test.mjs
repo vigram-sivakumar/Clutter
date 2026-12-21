@@ -57,7 +57,7 @@ const value = result => JSON.parse(result.content[0].text);
 
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
-  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['mcp', '--help'], ['--help-json']]) {
+  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['mcp', '--help'], ['--help-json']]) {
     const r = await run(f, args); assert.equal(r.code, 0, r.err);
     if (args[0] === '--help-json') assert.ok(JSON.parse(r.out).commands.includes('space.list'));
     else assert.match(r.out, /Usage: clutter/);
@@ -702,6 +702,14 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   assert.deepEqual(coverRead.cover, linked);
   assert.deepEqual(coverRead.content, saved.content);
   assert.equal((await call('clutter_page_read', { ...readArgs, atHead: saved.head })).value.cover, undefined);
+  const rename = await json(f, ['pages', 'rename', created.pageId, 'New name', '--head', coverSaved.head, '--operation-id', 'installed-rename', ...flags]);
+  const combinedArgs = ['pages', 'edit', created.pageId, '--head', rename.head, '--title', 'Combined', '--description', 'Combined description', '--emoji', '🍋', '--revision', '8', '--operation-id', 'installed-combined-edit', ...flags];
+  const combined = await json(f, combinedArgs);
+  assert.equal(combined.metadata.revision, 9);
+  assert.deepEqual((await call('clutter_page_update', { ...readArgs, expectedHead: rename.head, operationId: 'installed-combined-edit', patch: { title: 'Combined' }, metadata: { expectedRevision: 8, patch: { description: 'Combined description', icon: { type: 'emoji', emoji: '🍋' } } } })).value, combined);
+  assert.deepEqual(await json(f, combinedArgs), combined);
+  const final = (await call('clutter_page_read', readArgs)).value;
+  assert.deepEqual(final.cover, linked); assert.deepEqual(final.content.value.content.slice(1), saved.content.value.content.slice(1));
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_page_update', arguments: { ...request, expectedHead: retitled.head, operationId: 'denied' } }));
   assert.equal(denied.error.code, 'FORBIDDEN');

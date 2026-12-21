@@ -1,3 +1,4 @@
+import { renamePageContent } from './page-fields.ts';
 import { admitImport, validateAssociations } from './media-policy.mjs';
 import {
   Fault,
@@ -36,6 +37,7 @@ import type {
   Root,
   RootChange,
   CommitOptions,
+  PageMetadataPatch,
 } from './ports.ts';
 export type ContextOptions = {
   now?: () => string;
@@ -480,7 +482,26 @@ class PageOperations {
     if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
     if (Object.keys(c.patch).length === 0) throw new Fault('EMPTY_PATCH');
     const fields = this.engine.project(previous);
-    const { cover, ...patch } = c.patch;
+    const { cover, title, ...patch } = c.patch;
+    if (title !== undefined && patch.content !== undefined) throw new Fault('INVALID_REQUEST');
+    if (c.metadata && previous.kind !== 'note') throw new Fault('NOTE_REQUIRED');
+    if (title !== undefined) patch.content = { ...fields.content,
+      value: renamePageContent(fields.content.value, title) };
+    let metadata: CommitOptions['metadata'];
+    if (c.metadata) {
+      const prepared: PageMetadataPatch = {};
+      const input = c.metadata.patch;
+      if (input.description !== undefined) prepared.description = input.description?.trim() || null;
+      if (input.favorite !== undefined) prepared.favorite = input.favorite;
+      if (input.icon !== undefined) {
+        const icon = input.icon;
+        if (icon && 'payload' in icon) {
+          if (!this.vault.publishAvatarImage) throw new Fault('MEDIA_UNAVAILABLE');
+          prepared.icon = await this.vault.publishAvatarImage(icon.mime, fromBase64(icon.payload));
+        } else prepared.icon = icon;
+      }
+      metadata = { expectedRevision: c.metadata.expectedRevision, patch: prepared };
+    }
     const objects: Record<string, AssetMeta> = {};
     const upload = cover?.provider === 'upload' ? cover : undefined;
     // Keep the local cover solely in the revision's attachment map. An explicit
@@ -508,7 +529,7 @@ class PageOperations {
         root = this.engine.withAssetLinks(root, links);
       }
     }
-    const receipt = await this.commit(c, this.pageChanges(root, previous, objects), { objects });
+    const receipt = await this.commit(c, this.pageChanges(root, previous, objects), { objects, metadata });
     if (c.patch.cover?.provider === 'unsplash' &&
         (fields.cover?.provider !== 'unsplash' || c.patch.cover.photoId !== fields.cover.photoId)) {
       const cover = c.patch.cover;

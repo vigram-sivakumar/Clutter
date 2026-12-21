@@ -8,7 +8,7 @@ import { join, extname, resolve, basename } from 'node:path';
 import { homedir } from 'node:os';
 import { stripVTControlCharacters } from 'node:util';
 import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
-import { pageContent, paragraph, title as titleBlock } from '@clutter/editor/schema';
+import { pageContent, paragraph } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
 
 const clean = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x1f\x7f]/g, ' ');
@@ -63,6 +63,7 @@ function avatar(options) {
   return undefined;
 }
 const messages = {
+  RICH_TITLE: 'This title contains links, dates or references. Read its structured content and use --patch or --patch-file to edit it.',
   FOLDER_INACTIVE: 'Restore this folder and its ancestors before editing or moving it.',
   FOLDER_PARENT_INACTIVE: 'Restore the trashed parent first.',
   FOLDER_NOT_INACTIVE: 'This folder is already active.',
@@ -97,7 +98,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     if (value.spaces) {
       write(value.spaces.length ? 'SPACE ID\tNAME\tCREATED AT' : 'No Spaces yet. Run clutter spaces create.');
       for (const space of value.spaces) write([space.spaceId, space.displayName, space.createdAt ?? 'Unknown'].map(clean).join('\t'));
-    } else if (value.metadata) {
+    } else if (Array.isArray(value.metadata)) {
       write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION\tICON\tFAVORITE' : 'No notes in this Space.');
       for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-', item.icon?.emoji ?? item.icon?.src ?? item.icon?.hash ?? '-', item.favorite ? 'Yes' : 'No'].map(clean).join('\t'));
     } else if (value.resources) {
@@ -428,34 +429,44 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       ...(options.atSequence !== undefined ? { atSequence: options.atSequence } : {}),
       ...(options.atHead !== undefined ? { atHead: options.atHead } : {}) }));
   });
-  action(pageOptions(pages.command('edit <page>').description('Edit a plain title or apply a guarded structured patch to a saved page'))
-    .requiredOption('--head <hash>', 'Expected content head from pages read/list; keep it on retry')
-    .option('--title <text>', 'Change a plain title without changing the body; empty text clears it')
+  action(pageOptions(pages.command('rename <page> <title>').description('Rename a plain note title without changing its body'))
+    .requiredOption('--head <hash>', 'Current content head'), async ([pageId, title], options) => {
+    const space = await target(options.space, options);
+    result(await execute({ ...base('page.update', options, space.spaceId), pageId, expectedHead: options.head, patch: { title } }));
+  }, true);
+  action(avatarFlags(pageOptions(pages.command('edit <page>').description('Edit note title, description and icon together, or apply a guarded document patch')))
+    .option('--head <hash>', 'Expected content head; required for title or document changes')
+    .option('--revision <number>', 'Expected metadata revision; required for description or icon changes', Number)
+    .option('--title <text>', 'Change a plain title; empty text clears it')
+    .option('--description <text>', 'New description').option('--clear-description', 'Remove the description')
+    .option('--clear-icon', 'Remove the icon')
     .option('--patch <json>', 'Core page.update patch JSON')
     .option('--patch-file <path>', 'Read the Core patch from a JSON file instead')
     .option('--cover-file <path>', 'Set a cover from an image file'), async ([pageId], options) => {
-    if ([options.title, options.patch, options.patchFile, options.coverFile].filter(value => value !== undefined).length !== 1)
-      throw failure('INVALID_ARGUMENT', 'Choose exactly one of --title, --patch, --patch-file or --cover-file.');
+    const documentInputs = [options.title, options.patch, options.patchFile, options.coverFile].filter(value => value !== undefined).length;
+    if (documentInputs > 1) throw failure('INVALID_ARGUMENT', 'Choose exactly one of --title, --patch, --patch-file or --cover-file.');
+    if (options.clearDescription && options.description !== undefined) throw failure('INVALID_ARGUMENT', 'Choose --description or --clear-description.');
+    const details = {};
+    if (options.description !== undefined || options.clearDescription) details.description = options.clearDescription ? null : options.description;
+    const icon = avatar({ ...options, clear: options.clearIcon });
+    if (icon !== undefined) details.icon = icon;
+    const hasMetadata = Object.keys(details).length > 0;
+    if (!documentInputs && !hasMetadata) throw failure('INVALID_ARGUMENT', 'Choose a title, description, icon or document patch.');
+    if (documentInputs && !options.head) throw failure('INPUT_REQUIRED', 'Supply --head for title or document changes.');
+    if (hasMetadata && options.revision === undefined) throw failure('INPUT_REQUIRED', 'Supply --revision for description or icon changes.');
+    const space = await target(options.space, options);
+    if (!documentInputs) {
+      result(await execute({ ...base('page.metadata.update', options, space.spaceId), pageId, expectedRevision: options.revision, patch: details }));
+      return;
+    }
     let patch;
     if (options.coverFile !== undefined) {
       const { mime, payload } = imageFileInput(options.coverFile);
       patch = { cover: { provider: 'upload', name: basename(options.coverFile).slice(0, 256), mime, payload } };
-    } else if (options.title === undefined) {
-      patch = options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch');
-    }
-    const space = await target(options.space, options);
-    if (options.title !== undefined) {
-      // Read the original committed head, not current content: exact retry
-      // must reconstruct the same structured patch even after a later edit.
-      const saved = await execute({ apiVersion: 1, method: 'page.read', spaceId: space.spaceId, pageId, atHead: options.head });
-      const content = structuredClone(saved.content);
-      const oldTitle = content.value.content[0];
-      if (oldTitle.content?.some(node => node.type !== 'text' || node.marks?.length))
-        throw failure('RICH_TITLE', 'This title contains links, dates or references. Read its structured content and use --patch or --patch-file to edit it.');
-      content.value.content[0] = titleBlock(oldTitle.attrs.blockId, options.title);
-      patch = { content };
-    }
-    result(await execute({ ...base('page.update', options, space.spaceId), pageId, expectedHead: options.head, patch }));
+    } else if (options.title !== undefined) patch = { title: options.title };
+    else patch = options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch');
+    result(await execute({ ...base('page.update', options, space.spaceId), pageId, expectedHead: options.head, patch,
+      ...(hasMetadata ? { metadata: { expectedRevision: options.revision, patch: details } } : {}) }));
   }, true);
   action(program.command('command <json>').description('Execute an advanced raw Core command'), async ([command]) => result(await execute(JSON.parse(command))));
   const access = program.command('access').description('Manage this device’s local CLI and MCP connection');

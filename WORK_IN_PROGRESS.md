@@ -6,6 +6,91 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Note Rename and Edit publication — 21 December 2026
+
+User explicitly authorised commit/push after receiving the verified source patch.
+Original local checkout is clean at a92c4bc67659ac7b5f8f23000340cc974d0744ae on
+work/structured-ui-shell; the remote branch independently matches that commit.
+This session still cannot write the original checkout. A normal local clone
+was created at new-chat-8/work/Clutter-publish, and the guarded 31-file patch
+applied there. Source files match the verified candidate exactly; this
+publication record is the sole additional ledger change. Publish only the
+Rename/Edit increment to that same task branch, without force or a main merge.
+Original checkout stays unchanged and will need git pull --ff-only afterward.
+The 280 affected checks, six emitted-app checks, final focused Rename/Edit pass,
+TypeScript, boundaries and Storybook build retain their recorded scopes;
+installed/browser/native blockers remain. Duplicate is excluded.
+
+### Note Rename and Edit — 21 December 2026
+
+Authorised: Rename edits the clicked sidebar note title inline using the
+existing main-derived EditableText; Edit uses the global catalog's existing
+Edit label and a combined title/description/icon dialog matching folders.
+Wire Core, human CLI, named MCP and UI. Duplicate is explicitly excluded.
+Source checkout: /Users/sivakuv3/Documents/Codex/2026-12-21/new-chat-4/Clutter.
+This chat cannot write that checkout; attachment failed. Work is a source-only
+copy in new-chat-8/work/Clutter; delivery will be a guarded incremental patch.
+No Git operations, commit, push or merge are authorised by this task.
+
+| Boundary | Existing owner / implementation | Verification |
+| --- | --- | --- |
+| Title | Structured title node, page.update, PageOperations; move CLI plain-title translation into Core and reuse for Rename | Preserve block identity/body/cover/properties, reject destructive rich-title shortcut, blank/duplicate titles, stale head/replay |
+| Combined Edit | Extend page.update with guarded optional metadata; reuse profile metadata write inside existing root/receipt transaction | Both guards, rollback/uncertain replay/reopen, scoped icon bytes and permissions; metadata-only uses existing metadata.update |
+| UI | Existing EditableText (compare main), shared folder dialog content/Input/IconPicker, catalog Edit | Invoking note preserved, inline Enter/blur/Escape, Edit Save/Cancel, errors, focus and close/pending guards; no placeholder persisted |
+| Clients | Existing CLI pages edit plus rename convenience; named page.update schema | Real CLI/MCP/Core parity; no new semantic writer |
+
+Phase: implemented in the local source copy; final source review completed.
+Original checkout remains untouched. EditableText TSX/types/CSS are byte-identical
+to the supplied Structured source; comparison with Markdown main confirms the
+existing adaptation (modality/CSS entry, no legacy clipboard/startup owner).
+
+Implementation: catalogue note profile reuses Edit; sidebar Rename reuses
+EditableText, page Rename focuses the canonical PM title through the editor's
+existing public PM APIs. Edit composes the folder details form and icon picker.
+Core page.update translates patch.title, preserving title ID/body/properties/
+cover and refusing destructive rich-title flattening; the old CLI translation
+is retired. Optional guarded metadata uses the existing metadata write inside
+the root/receipt SQLite transaction. Metadata-only forms use metadata.update.
+Workspace pageMetadataTasks/resourceWrites own drafts, admission, image reading,
+close/settlement, errors and exact replay. No new package/schema/dependency,
+stored title, editor history, semantic native handler or alternate writer.
+
+Verification (checksum-pinned Node v24.22.1/macOS; source-copy candidate, no Git
+or native-acceptance claim):
+- PASS 280/280 affected runtime/page-list/editor/editor-boundaries/navigation/
+  surfaces/resource-menu/ui-components/media checks. Actual Core/SQLite/CLI/
+  named MCP: rename, combined edit, both guards, rollback, byte-scoped icon,
+  original history, permissions, exact replay and reopen.
+- PASS 6/6 emitted-app affected cases; final focused Rename/Edit rerun PASS1/1
+  includes the note Edit icon picker, inactive target retention, peer refresh,
+  Enter/Escape, form Save/Cancel/conflict, lost-reply exact retry, page-title
+  focus, close refusal on conflicting form draft and unblurred Rename close save.
+- PASS package boundaries (399 shared sources), both TypeScript checks and
+  Storybook production build with the new production-feature stories.
+- Hooks lint: zero errors; two pre-existing warnings at app.jsx descriptionHost
+  and ownsFocus. Source comparison confirms unchanged owners. The memo keys
+  intentionally recreate the host per page/pane; focus runs on the existing
+  visibility/context/readiness/focusRevision inputs, not every render.
+- BLOCKED installed page CLI/named MCP owner test and the served Description
+  emitted case at localhost listen EPERM, before feature execution.
+- BLOCKED Playwright/axe/story play checks: Storybook reports NoFreePortError
+  because sandbox loopback listening is forbidden. No escalated permission
+  request or weakened gate. Browser/native paint/IME/caret and dialogs remain
+  unqualified. Full unrelated suite unrun.
+- Updated the old scalar-title rejection expectation to RICH_TITLE because the
+  authorised Core shortcut now translates plain titles; rich structure and old
+  schema refusals remain covered. Note menu expectation adds the approved Edit.
+
+Logs: /tmp/clutter-note-rename-{affected-final,emitted-final,installed,browser,
+storybook-final}.log. Handoff PASS: 31-file checksum manifest, clean apply and byte equality, no-op
+reapply, Markdown refusal, and conflict refusal without writes. Read-only --check
+also confirms the original local checkout currently matches the patch baseline.
+Original checkout was not changed. Guarded apply script and inspection diff included.
+Next: apply the reviewed source patch to the original local Structured repo,
+rebuild with npm run desktop -- --new, then complete the blocked installed/
+browser checks and scoped native Rename/Edit review. No Duplicate, commit,
+push or merge. This record does not mark native acceptance or merge readiness.
+
 ### Retained cover presentation across placement — 21 December 2026
 
 Approved: user accepted the research recommendation to preserve one mounted

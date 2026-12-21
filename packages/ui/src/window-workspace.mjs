@@ -300,6 +300,60 @@ export class WindowWorkspace {
     if(!result.ok)throw Error('This note is no longer available.');
     return result.value;
   }
+  async prepareNoteEdit(pageId, displayedTitle) {
+    if (this.frozen || this.isPageReadOnly(pageId)) throw Error('This note is read-only.');
+    const captured = await this.preparePageMetadataAction(pageId);
+    await this.editors.get(pageId)?.flush();
+    const page = await this.noteSnapshot(pageId);
+    if (displayedTitle !== undefined && page.title !== displayedTitle)
+      throw Error('The title changed elsewhere. Reopen Rename using the latest title.');
+    return { ...captured, page, metadata: this.metadataFor(pageId) };
+  }
+  stageNoteDetails(pageId, captured, prepare) {
+    if (this.frozen || this.isPageReadOnly(pageId)) return;
+    const current = this.pageMetadataTasks.get(pageId);
+    if (current && !current.draft) return;
+    const entry = current ?? { draft: true, writing: false, task: Promise.resolve() };
+    entry.captured = captured; entry.prepare = prepare;
+    entry.flush = () => this.editNote(pageId, entry.captured, entry.prepare);
+    this.pageMetadataTasks.set(pageId, entry);
+  }
+  cancelNoteDetails(pageId) {
+    if (this.pageMetadataTasks.get(pageId)?.draft) this.pageMetadataTasks.delete(pageId);
+  }
+  editNote(pageId, captured, prepare) {
+    const staged = this.pageMetadataTasks.get(pageId);
+    if ((this.frozen || this.isPageReadOnly(pageId)) && !staged?.draft) throw Error('This note is read-only.');
+    if (staged && !staged.draft) throw Error('Wait for the previous note change.');
+    const target = this.pageMetadataActionTarget(pageId), admission = { writing: true };
+    let completed = false;
+    const task = Promise.resolve(captured).then(async base => {
+      const changes = await prepare();
+      const details = changes.metadata ?? {};
+      const titleChanged = changes.title !== undefined && changes.title !== base.page.title;
+      const pending = this.resourceWrites.get(target);
+      if (!pending && !titleChanged && !Object.keys(details).length) return;
+      await this.editors.get(pageId)?.flush();
+      const input = pending?.input ?? (titleChanged ? {
+        apiVersion: 1, method: 'page.update', spaceId: this.spaceId, pageId,
+        expectedHead: base.page.head, patch: { title: changes.title },
+        ...(Object.keys(details).length ? { metadata: { expectedRevision: base.revision, patch: details } } : {}),
+      } : { apiVersion: 1, method: 'page.metadata.update', spaceId: this.spaceId, pageId,
+        expectedRevision: base.revision, patch: details });
+      if (pending && stable(pending.editDetails) !== stable(changes))
+        throw Error('Retry the previous note change with the same details.');
+      const result = this.submitResourceChange(target, input);
+      const entry = this.resourceWrites.get(target);
+      if (entry) { entry.retryOnClose = true; entry.editDetails = changes; }
+      return result;
+    }).then(result => { completed = true; return result; }).finally(() => {
+      if (staged?.draft && !completed) this.pageMetadataTasks.set(pageId, staged);
+      else this.pageMetadataTasks.delete(pageId);
+    });
+    admission.task = task;
+    this.pageMetadataTasks.set(pageId, admission);
+    return task;
+  }
   trashNote(pageId,revision){return this.changeNote(pageId,'page.trash',revision);}
   restoreNote(pageId,revision){
     const metadata=this.metadataFor(pageId);
@@ -507,13 +561,21 @@ export class WindowWorkspace {
     return this.preparePageMetadataAction(pageId, displayedRevision);
   }
   async preparePageMetadataAction(pageId, displayedRevision = this.metadataFor(pageId)?.revision) {
-    const pending = this.resourceWrites.get(this.pageMetadataActionTarget(pageId));
-    // Reopening resolves an admitted, uncertain mutation before capturing
-    // the next revision. A different request cannot replace that receipt.
+    // Settle our own staged/in-flight action before capturing the next guard.
+    // Read the pending operation again afterward: the first action may have
+    // confirmed and removed it, so replaying a captured entry could invent an ID.
     let revision = displayedRevision;
+    const active = this.pageMetadataTasks.get(pageId);
+    if (active) {
+      const receipt = await (active.draft ? active.flush() : active.task);
+      const savedRevision = receipt?.metadata?.revision ?? receipt?.revision;
+      if (savedRevision !== undefined && revision === savedRevision - 1) revision = savedRevision;
+    }
+    const pending = this.resourceWrites.get(this.pageMetadataActionTarget(pageId));
     if (pending) {
       const receipt = await this.submitResourceChange(this.pageMetadataActionTarget(pageId), pending.input);
-      if (revision === pending.input.expectedRevision) revision = receipt.revision;
+      const expected = pending.input.metadata?.expectedRevision ?? pending.input.expectedRevision;
+      if (revision === expected) revision = receipt.metadata?.revision ?? receipt.revision;
     }
     const edit = this.descriptionEdits.get(pageId);
     if (edit) {
@@ -571,11 +633,11 @@ export class WindowWorkspace {
     return task;
   }
   async flushPageMetadataActions() {
-    await Promise.allSettled([...this.pageMetadataTasks.values()].map(entry => entry.task));
+    await Promise.allSettled([...this.pageMetadataTasks.values()].map(entry => entry.draft ? entry.flush() : entry.task));
     await Promise.allSettled([...this.resourceWrites.entries()]
       .filter(([key]) => key.startsWith('page-metadata-action:'))
       .map(([key, entry]) => this.submitResourceChange(key, entry.input)));
-    return ![...this.resourceWrites.keys()].some(key => key.startsWith('page-metadata-action:'));
+    return !this.pageMetadataTasks.size && ![...this.resourceWrites.keys()].some(key => key.startsWith('page-metadata-action:'));
   }
   readPageIcon = async (pageId, hash) => {
     const result = await this.client.execute({ apiVersion: 1, method: 'page.icon.read',
@@ -746,11 +808,12 @@ export class WindowWorkspace {
         if (result.error.code === 'OUTCOME_UNKNOWN') pending.uncertain = true;
         if (!pending.uncertain) this.resourceWrites.delete(target);
         if (result.error.code === 'CONFLICT') {
-          if (input.method === 'page.metadata.update') await this.refreshPageMetadata().catch(() => {});
+          if (input.method === 'page.metadata.update' || input.method === 'page.update') await this.refreshPageMetadata().catch(() => {});
           else await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
         }
         throw Object.assign(Error({
           CONFLICT: input.method === 'page.metadata.update' ? ('favorite' in input.patch ? changeFeedback.conflict : 'icon' in input.patch ? 'Note metadata changed elsewhere. Close and reopen the icon picker to use the latest version.' : 'Description changed elsewhere. Press Escape in the description to use the latest value, then edit again.') : input.method === 'collection.view.update' ? changeFeedback.conflict : input.method.startsWith('page.') ? 'This note changed elsewhere. Reopen the action using its latest version.' : 'This folder changed elsewhere. Close and reopen this control to use its latest version.',
+          RICH_TITLE: 'This title contains links, dates or references. Edit its title directly in the note.',
           PAGE_TRASHED: 'This note is in Trash. Restore it before editing or moving it.',
           PAGE_PARENT_TRASHED: 'Restore the containing folder first.',
           PAGE_NOT_FOUND: 'This note is no longer available.',
@@ -771,6 +834,10 @@ export class WindowWorkspace {
       this.resourceWrites.delete(target);
       const { operationId: _, ...saved } = result.value;
       if(['page.trash','page.restore','page.move','page.delete'].includes(input.method)){await this.refreshPageMetadata();return saved;}
+      if (input.method === 'page.update') {
+        await Promise.all([this.list(), this.refreshPageMetadata(), this.refreshResourceState()]);
+        return saved;
+      }
       if (input.method === 'page.metadata.update') {
         ++this.pageMetadataVersion;
         // Advance a locally focused description only from our own confirmed
@@ -1446,7 +1513,7 @@ export class WindowWorkspace {
       if (epoch !== this.closeEpoch) return { safe: false };
       await Promise.allSettled([...this.coverWrites.values()].map((entry) => this.submitCover(entry)));
       if (epoch !== this.closeEpoch) return { safe: false };
-      let safe = !this.pendingCreate && !this.pendingFolderCreate && this.resourceWrites.size === 0 && this.coverWrites.size === 0 && !this.hasPendingDescriptions();
+      let safe = !this.pendingCreate && !this.pendingFolderCreate && this.resourceWrites.size === 0 && this.coverWrites.size === 0 && this.pageMetadataTasks.size === 0 && !this.hasPendingDescriptions();
       if (this.ready) {
         try {
           await this.checkpoint(this.navigation);

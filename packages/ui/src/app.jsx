@@ -20,6 +20,7 @@ import { Page } from './components/page/Page.jsx';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
 import { PageBanner } from './components/page/PageBanner.jsx';
+import { NoteEditDialog } from './features/page/NoteEditDialog.jsx';
 import { noteTrashBanner, NoteDeleteDialog } from './features/page/NoteLifecycle.jsx';
 import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
 import { showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
@@ -248,6 +249,24 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const prepareNoteIcon = (id, revision) => model.preparePageIcon(id, revision);
   const changeNoteIcon = (id, captured, choice) => model.setPageIcon(id, captured, () => avatarInput(choice));
   const favoriteNote = (id, revision, favorite) => runResourceMenuChange(toast, () => model.setPageFavorite(id, revision, favorite), 'favouriteOutline');
+  const [noteEdit, setNoteEdit] = useState(null);
+  const noteEditRequest = useRef(0);
+  const prepareRenameNote = (id, title) => model.prepareNoteEdit(id, title);
+  const prepareNoteDetails = (base, title, icon, description) => async () => {
+    const metadata = {};
+    if (description !== base.metadata.description) metadata.description = description;
+    if (icon !== undefined) metadata.icon = await avatarInput(icon);
+    return { title, metadata };
+  };
+  const renameNote = (id, captured, title) => model.editNote(id, captured, async () => ({ title }));
+  const editNote = (id, trigger) => {
+    const request = ++noteEditRequest.current;
+    return runResourceMenuChange(toast, async () => {
+      const target = await model.prepareNoteEdit(id);
+      if (request === noteEditRequest.current && trigger?.isConnected && !model.frozen)
+        setNoteEdit({ ...target, returnFocusRef: { current: trigger } });
+    }, 'edit');
+  };
   const [noteMove,setNoteMove]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
   const [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(null);
   const noteAction=(action,id,handoff)=>{
@@ -361,9 +380,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       leading={<PageBreadcrumb items={breadcrumb} />}
       trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
         <PageMoreActions key={pageId} resource={{ kind:'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
+          onEdit={model.frozen ? undefined : editNote}
           onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
           prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
-          handlers={model.frozen ? {} : { 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
+          handlers={model.frozen ? {} : { 'rename': () => model.surfaces.focusTitle(pageId, model.navigation.viewKey(model.navigation.activeTab, model.navigation.activePane)), 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
             ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
         : <PageMoreActions resource={samplePage} />}
     />
@@ -397,6 +417,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                   ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
                       spaces={spaces} folders={folders} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId}
                       onNoteAction={model.frozen?undefined:noteAction}
+                      prepareRenameNote={model.frozen ? undefined : prepareRenameNote} onRenameNote={model.frozen ? undefined : renameNote}
+                      onRenameDraft={(id, captured, title) => model.stageNoteDetails(id, captured, async () => ({ title }))}
+                      onRenameCancel={id => model.cancelNoteDetails(id)}
+                      onEditNote={model.frozen ? undefined : editNote}
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote} readPageIcon={model.readPageIcon}
                       prepareNoteIcon={model.frozen ? undefined : prepareNoteIcon} onNoteIconChange={model.frozen ? undefined : changeNoteIcon}
@@ -454,6 +478,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           </main>
         </div>
       )}
+      {noteEdit && <NoteEditDialog target={noteEdit} readIcon={model.readPageIcon}
+        onClose={() => { model.cancelNoteDetails(noteEdit.page.pageId); setNoteEdit(null); }}
+        onDraftChange={(...args) => model.stageNoteDetails(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))}
+        onSubmit={(...args) => model.editNote(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))} />}
       {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders} readFolderIcon={model.readFolderIcon} readAvatar={readAvatar}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
         onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}

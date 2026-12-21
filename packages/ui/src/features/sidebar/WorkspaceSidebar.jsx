@@ -55,7 +55,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onNewNote, readPageIcon, prepareNoteIcon, onNoteIconChange, canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, readPageIcon, prepareNoteIcon, onNoteIconChange, canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -102,7 +102,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
     }
     const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
     const notes=pages.filter(page=>page.kind==='note'&&saved.get(page.pageId)?.status!=='trashed')
-      .map(page=>({...metadata.get('page:'+page.pageId),...saved.get(page.pageId),id:page.pageId,title:page.title||'New note',resourceType:'page',resourceId:page.pageId}));
+      .map(page=>({...metadata.get('page:'+page.pageId),...saved.get(page.pageId),id:page.pageId,rawTitle:page.title,title:page.title||'New note',resourceType:'page',resourceId:page.pageId}));
     for(const note of notes)if(note.parentFolderId)rows.get(note.parentFolderId)?.children.push(note);
     const favoriteNotes=notes.filter(note=>note.favorite);
     return { tree: root, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteNotes), { key: 'name', descending: false }) };
@@ -269,6 +269,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             state={notesState}
             setState={setNotesState}
             buildNoteMenu={buildNoteMenu}
+            prepareRenameNote={prepareRenameNote} onRenameNote={onRenameNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel} onEditNote={onEditNote}
             onMoveNote={onNoteAction && ((id, context) => onNoteAction('move-to', id, context))}
             onNewFolder={onCreateFolder && showFolderDialog}
             onNewNote={live&&onNewNote ? id=>{setNotesState(state=>({...state,folders:{...state.folders,[id]:true}}));onNewNote(id);} : undefined}

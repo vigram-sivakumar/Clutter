@@ -1,4 +1,4 @@
-import { parsePageDeletion, parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
+import { parsePageMetadata, parsePageDeletion, parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
@@ -239,6 +239,19 @@ export class CoreClient {
           v.sequence < 1
         )
           throw Error('INVALID_REPLY');
+        if (c.method === 'page.update' && c.metadata) {
+          const metadata = parsePageMetadata((v as Receipt).metadata);
+          if (metadata.spaceId !== c.spaceId || metadata.pageId !== c.pageId ||
+              metadata.revision !== c.metadata.expectedRevision + 1 ||
+              (c.metadata.patch.description !== undefined && metadata.description !== (c.metadata.patch.description?.trim() || null)) ||
+              (c.metadata.patch.favorite !== undefined && metadata.favorite !== c.metadata.patch.favorite)) throw Error('INVALID_REPLY');
+          const icon = c.metadata.patch.icon;
+          if (icon !== undefined) {
+            const expected = icon && 'payload' in icon
+              ? { type: 'image', hash: await sha256(fromBase64(icon.payload)), mime: icon.mime, bytes: fromBase64(icon.payload).length } : icon;
+            if (stable(metadata.icon) !== stable(expected)) throw Error('INVALID_REPLY');
+          }
+        }
         if (c.method === 'media.list') {
           const m = v as MediaSnapshot;
           const links = Object.fromEntries(
