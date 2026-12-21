@@ -72,7 +72,6 @@ const messages = {
   FOLDER_DELETED: 'That folder was permanently deleted; its old operations cannot recreate it.',
   FOLDER_NOT_FOUND: 'That folder no longer exists in this Space.',
   CONFLICT: 'The folder has changed. List folders and use its current revision.',
-  FOLDER_NAME_EXISTS: 'A folder with that name already exists in this location.',
   FOLDER_PARENT_NOT_FOUND: 'That parent folder does not exist in this Space and area.',
   FOLDER_CYCLE: 'Choose a destination outside this folder and its subfolders.',
   INVALID_ORDER: 'Manual order must contain unique IDs of items in this location.',
@@ -214,7 +213,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const space = await target(id, options); state.spaceId = space.spaceId; state.name = space.displayName;
     result(space);
   });
-  const folders = program.command('folders').description('Create, list, edit and move folders in a Space');
+  const folders = program.command('folders').description('Create, list, edit, move and duplicate folders in a Space');
   const folderOptions = command => command.option('--space <id>', 'Space ID or unique name')
     .option('--area <area>', 'notes, assets, or templates', 'notes');
   action(folderOptions(folders.command('list')).option('--parent <id>', 'List immediate children of a folder ID')
@@ -236,6 +235,10 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const folderRevision = command => command.option('--space <id>', 'Space ID or unique name')
     .requiredOption('--revision <number>', 'Expected folder revision from folders list; keep it on retry', Number);
+  action(folderRevision(folders.command('duplicate <folder>').description('Copy a folder and its contents in the same location; prefix only its name with Copy of')), async ([folderId], options) => {
+    const space = await target(options.space, options);
+    result(await execute({ ...base('folder.duplicate', options, space.spaceId), folderId, expectedRevision: options.revision }));
+  }, true);
   for (const actionName of ['trash', 'restore']) {
     action(folderRevision(folders.command(actionName + ' <folder>'))
       .description(actionName === 'restore' ? 'Restore this folder from Trash' : 'Apply ' + actionName + ' to this folder and its subtree'), async ([folderId], options) => {
@@ -348,8 +351,15 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const space = await target(options.space, options);
     result(await execute({ ...base('resource.opened', options, space.spaceId), resourceType, resourceId }));
   }, true);
-  const pages = program.command('pages').description('Create, list, read and edit saved pages in a Space');
+  const pages = program.command('pages').description('Create, list, read, edit and duplicate saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
+  action(pageOptions(pages.command('duplicate <page>').description('Copy a note in the same location with a Copy of title'))
+    .requiredOption('--revision <number>', 'Current metadata revision', Number)
+    .requiredOption('--head <hash>', 'Current content head'), async ([pageId], options) => {
+    const space = await target(options.space, options);
+    result(await execute({ ...base('page.duplicate', options, space.spaceId), pageId,
+      expectedRevision: options.revision, expectedHead: options.head }));
+  }, true);
   for(const lifecycle of ['trash','restore','delete']) {
     let command=pageOptions(pages.command(lifecycle+' <page>')).requiredOption('--revision <number>','Current metadata revision',Number);
     if(lifecycle==='delete')command=command.requiredOption('--head <hash>','Current content head').requiredOption('--confirm','Confirm permanent deletion');

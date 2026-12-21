@@ -1,7 +1,7 @@
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { pickCollectionSort, folderNameKey, fromBase64, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
+import { pickCollectionSort, fromBase64, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
@@ -671,11 +671,31 @@ export class WindowWorkspace {
     this.folders = result.value.folders;
     this.changed();
   }
-  canCreateFolder(parentFolderId, name) {
-    const key = folderNameKey(name);
-    const pending = this.pendingFolderCreate?.input;
-    return (pending?.parentFolderId === parentFolderId && folderNameKey(pending.name) === key) ||
-      !this.folders.some(folder => folder.parentFolderId === parentFolderId && folderNameKey(folder.name) === key);
+  duplicateFolder(folderId, expectedRevision) {
+    return this.duplicateResource('folder', folderId, expectedRevision);
+  }
+  duplicateNote(pageId) {
+    return this.duplicateResource('page', pageId);
+  }
+  duplicateResource(kind, resourceId, expectedRevision) {
+    if (this.frozen) return Promise.reject(Error('Wait until the window is ready.'));
+    const target = 'duplicate:' + kind + ':' + resourceId;
+    const task = (async () => {
+      let input = this.resourceWrites.get(target)?.input;
+      if (!input) {
+        if (kind === 'page') {
+          const captured = await this.prepareNoteEdit(resourceId);
+          input = { apiVersion: 1, method: 'page.duplicate', spaceId: this.spaceId,
+            pageId: resourceId, expectedHead: captured.page.head, expectedRevision: captured.revision };
+        } else input = { apiVersion: 1, method: 'folder.duplicate', spaceId: this.spaceId, folderId: resourceId, expectedRevision };
+      }
+      const result = this.submitResourceChange(target, input);
+      const pending = this.resourceWrites.get(target);
+      if (pending) pending.retryOnClose = true;
+      return result;
+    })().finally(() => this.preparing.delete(task));
+    this.preparing.add(task);
+    return task;
   }
   createFolder(parentFolderId, name, icon, description, spaceId = this.spaceId) {
     if (this.frozen) throw Error('Wait until the window is ready.');
@@ -711,7 +731,6 @@ export class WindowWorkspace {
           PAGE_NOT_FOUND: 'This note is no longer available.',
           PAGE_ID_CONFLICT: 'A note or task with this identity already exists at the destination.',
           RESOURCES_CHANGING: 'Wait until the current note change finishes, then try again.',
-          FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_PARENT_NOT_FOUND: 'The parent folder is no longer available.',
           OUTCOME_UNKNOWN: 'Could not confirm creation. Try again with the same details.',
           INVALID_REQUEST: 'Check the folder name, description or icon and try again.',
@@ -819,7 +838,6 @@ export class WindowWorkspace {
           PAGE_NOT_FOUND: 'This note is no longer available.',
           PAGE_ID_CONFLICT: 'A note or task with this identity already exists at the destination.',
           RESOURCES_CHANGING: 'Wait until the current note change finishes, then try again.',
-          FOLDER_NAME_EXISTS: 'Folder name already exists',
           FOLDER_NOT_FOUND: 'This folder is no longer available.',
           FOLDER_INACTIVE: 'This folder is in Trash.',
           FOLDER_PARENT_INACTIVE: 'Restore the parent folder first.',
@@ -833,6 +851,10 @@ export class WindowWorkspace {
       }
       this.resourceWrites.delete(target);
       const { operationId: _, ...saved } = result.value;
+      if (input.method === 'page.duplicate' || input.method === 'folder.duplicate') {
+        await Promise.all([this.list(), this.refreshFolders(), this.refreshPageMetadata(), this.refreshResourceState()]);
+        return saved;
+      }
       if(['page.trash','page.restore','page.move','page.delete'].includes(input.method)){await this.refreshPageMetadata();return saved;}
       if (input.method === 'page.update') {
         await Promise.all([this.list(), this.refreshPageMetadata(), this.refreshResourceState()]);

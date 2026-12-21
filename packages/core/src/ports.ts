@@ -24,6 +24,8 @@ import type {
   FolderStatusFilter,
   FolderDeletion,
   PageDeletion,
+  DuplicateCommand,
+  ResourceDuplication,
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
@@ -33,7 +35,15 @@ export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvata
  * The storage transaction independently validates note membership and heads. */
 export type PageTransfer = { pageId: string; expectedHead: string; kind: PageKind };
 export type PageSortProjection = { pageId: string; expectedHead: string; title: string };
+export type DuplicationPlan = {
+  folders: { source: Folder; copy: Folder }[];
+  pages: { source: Stored; metadata?: PageMetadata; root: Root; links: AssetLinks; parentFolderId: string | null }[];
+  creation?: Extract<Mutation, { method: 'page.create' }>;
+  views: { source: CollectionView; copy: CollectionView }[];
+};
 export interface ProfileSpaceStore {
+  duplicateOutcome(command: DuplicateCommand, operation: SpaceOperation): ResourceDuplication | undefined;
+  duplicateResources(command: DuplicateCommand, operation: SpaceOperation, plan: DuplicationPlan, timestamp: string): ResourceDuplication;
   changePageLifecycle(spaceId:string,pageId:string,expectedRevision:number,action:'trash'|'restore',operation:SpaceOperation,timestamp:string):PageMetadata;
   movePage(spaceId:string,pageId:string,expectedRevision:number,expectedHead:string,destinationSpaceId:string,parentFolderId:string|null,operation:SpaceOperation,timestamp:string,pages:readonly PageTransfer[]):PageMetadata;
   deletePage(spaceId:string,pageId:string,expectedRevision:number,expectedHead:string,operation:SpaceOperation,pages:readonly PageTransfer[]):PageDeletion;

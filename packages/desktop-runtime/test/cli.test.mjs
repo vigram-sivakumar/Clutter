@@ -64,13 +64,15 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 27);
+  assert.equal(tools.length, 33);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
   assert.ok(tools.find(tool => tool.name === 'clutter_page_create'));
   assert.ok(tools.find(tool => tool.name === 'clutter_page_read').annotations.readOnlyHint);
   assert.ok(tools.find(tool => tool.name === 'clutter_page_update').annotations.destructiveHint);
+  assert.equal(tools.find(tool => tool.name === 'clutter_page_duplicate').annotations.readOnlyHint, false);
+  assert.equal(tools.find(tool => tool.name === 'clutter_folder_duplicate').annotations.readOnlyHint, false);
   assert.equal(existsSync(f.root), false);
   assert.equal(profileRoot({ CLUTTER_PROFILE_ROOT: f.root }), f.root);
 });
@@ -151,14 +153,15 @@ test('installed folder CLI and MCP share hierarchy, scoped icons and exact retry
   assert.deepEqual((await json(f, ['folders', 'list', '--space', space.spaceId, '--parent', root.folderId])).folders,
     [Object.fromEntries(Object.entries(nested).filter(([key]) => key !== 'operationId'))]);
   assert.equal((await json(f, ['folders', 'list', '--space', space.spaceId, '--root'])).folders.length, 1);
-  assert.equal((await json(f, ['folders', 'create', ' projects ', '--space', space.spaceId], 1)).error.code, 'FOLDER_NAME_EXISTS');
+  const sameName = await json(f, ['folders', 'create', ' projects ', '--space', space.spaceId]);
+  assert.notEqual(sameName.folderId, root.folderId);
   assert.equal((await call('clutter_folder_create', { ...request, spaceId: other.spaceId })).error.code, 'FOLDER_PARENT_NOT_FOUND');
   assert.equal((await call('clutter_folder_create', { ...request, area: 'assets', operationId: 'wrong-area' })).error.code, 'FOLDER_PARENT_NOT_FOUND');
   const icon = { folderId: root.folderId, hash: root.icon.hash, spaceId: space.spaceId };
   assert.equal((await call('clutter_folder_icon_read', icon)).value.payload, readFileSync(png).toString('base64'));
   assert.equal((await call('clutter_folder_icon_read', { ...icon, spaceId: other.spaceId })).error.code, 'FOLDER_ICON_NOT_FOUND');
   const listed = (await call('clutter_folder_list', { spaceId: space.spaceId, area: 'notes' })).value;
-  assert.equal(listed.folders.length, 2);
+  assert.equal(listed.folders.length, 3);
   assert.deepEqual(listed, await json(f, ['folders', 'list', '--space', space.spaceId]));
   await json(f, ['spaces', 'delete', space.spaceId, '--confirm-name', 'Folder Studio']);
   assert.equal((await call('clutter_folder_list', { spaceId: space.spaceId, area: 'notes' })).error.code, 'SPACE_NOT_FOUND');
@@ -179,9 +182,9 @@ test('folder rename and icon changes preserve identity, guard revisions and repl
   assert.equal(renamed.createdAt, folder.createdAt);
   assert.equal(renamed.folderId, folder.folderId);
   assert.equal(renamed.description, 'Keep this');
-  const collision = await json(f, ['folders', 'rename', taken.folderId, ' client projects ', '--space', space.spaceId,
-    '--revision', '1'], 1);
-  assert.equal(collision.error.code, 'FOLDER_NAME_EXISTS');
+  const sameName = await json(f, ['folders', 'rename', taken.folderId, ' client projects ', '--space', space.spaceId,
+    '--revision', '1']);
+  assert.equal(sameName.name, 'client projects');
   const request = { spaceId: space.spaceId, folderId: folder.folderId, expectedRevision: 2,
     operationId: 'folder-emoji', patch: { icon: { type: 'emoji', emoji: '🍊' } } };
   assert.equal((await call('clutter_folder_update', { ...request, operationId: folder.operationId })).error.code, 'OPERATION_ID_REUSED');
@@ -326,7 +329,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 27);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 33);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });

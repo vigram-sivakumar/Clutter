@@ -34,7 +34,10 @@ metadata-only edits keep their existing command/history path. Human pages
 rename/edit and named MCP page.update use that same owner. Drafts and uncertain
 writes participate in the workspace's existing metadata/close guard. Native
 acceptance and installed localhost/browser checks remain outstanding at their
-recorded scopes. Duplicate remains deferred.
+recorded scopes. Note/folder Duplicate now uses shared Core commands and new
+identities, prefixes only the selected root with Copy of, and keeps the current
+view/selection. Schema 22 allows identical folder names across operations.
+Current duplication verification and native limitations are in the branch ledger.
 Step 2 connects the title-section Description action to the current note metadata
 commands through the profile resource owner, including schema 17 and the separate
 guarded metadata revision. The field opens below the title, wraps, and saves

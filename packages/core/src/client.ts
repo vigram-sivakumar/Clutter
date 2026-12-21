@@ -3,6 +3,7 @@ import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
   parseCommand,
+  parseResourceDuplication,
   parsePageList,
   fromBase64,
   parseAssetLinks,
@@ -51,6 +52,20 @@ export class CoreClient {
         throw Error('INVALID_REPLY');
       if (r.ok) {
         const v = r.value;
+        if (c.method === 'page.duplicate' || c.method === 'folder.duplicate') {
+          const saved = parseResourceDuplication(v);
+          const sourceId = c.method === 'page.duplicate' ? c.pageId : c.folderId;
+          const kind = c.method === 'page.duplicate' ? 'page' : 'folder';
+          const mappings = kind === 'page' ? saved.pages : saved.folders;
+          if (saved.spaceId !== c.spaceId || saved.operationId !== c.operationId ||
+              saved.sourceId !== sourceId || saved.resourceType !== kind || saved.resourceId === sourceId ||
+              !mappings.some(item => item.sourceId === sourceId && item.resourceId === saved.resourceId)) throw Error('INVALID_REPLY');
+          for (const items of [saved.folders, saved.pages])
+            if (new Set(items.map(item => item.sourceId)).size !== items.length ||
+                new Set(items.map(item => item.resourceId)).size !== items.length ||
+                items.some(item => items.some(source => item.resourceId === source.sourceId))) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'page.metadata.list') {
           const { metadata } = parsePageMetadataList(v);
           if (metadata.some(item => item.spaceId !== c.spaceId) ||

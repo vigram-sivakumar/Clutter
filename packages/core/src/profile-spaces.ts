@@ -1,6 +1,7 @@
 import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64 } from './contracts.ts';
 import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput } from './contracts.ts';
 import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
+import { planResourceDuplication } from './resource-duplication.ts';
 
 /** Profile-level operations share one catalogue and admission path with every client. */
 export class ProfileSpaces {
@@ -65,9 +66,9 @@ export class ProfileSpaces {
 
   affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'>):string[] {
     if(!principal.scopes.includes('read') || !principal.scopes.includes('write'))throw new Fault('FORBIDDEN');
-    if(command.method==='folder.move' || command.method==='folder.trash' || command.method==='folder.delete')
+    if(command.method==='folder.move' || command.method==='folder.trash' || command.method==='folder.delete' || command.method==='folder.duplicate')
       return this.folderTransferPages(command.spaceId,command.folderId).map(page=>page.pageId);
-    if(command.method==='page.move' || command.method==='page.trash' || command.method==='page.delete')
+    if(command.method==='page.move' || command.method==='page.trash' || command.method==='page.delete' || command.method==='page.duplicate')
       return this.noteTransferPages(command.spaceId,new Set([command.pageId])).map(page=>page.pageId);
     return [];
   }
@@ -96,6 +97,15 @@ export class ProfileSpaces {
         throw new Fault('FORBIDDEN');
       if (command.method === 'space.list')
         return { ok: true, value: { spaces: this.store.listSpaces() } };
+      if (command.method === 'page.duplicate' || command.method === 'folder.duplicate') {
+        const operation = { id: command.operationId, actorId: principal.peerId ?? '' };
+        const prior = this.store.duplicateOutcome(command, operation);
+        if (prior) return { ok: true, value: prior };
+        if (!this.engine) throw new Fault('PAGE_TRANSFER_UNAVAILABLE');
+        const timestamp = parseSpaceCreatedAt(this.now())!;
+        const plan = planResourceDuplication(this.store, this.engine, command, timestamp, () => crypto.randomUUID());
+        return { ok: true, value: this.store.duplicateResources(command, operation, plan, timestamp) };
+      }
       if (command.method==='page.trash' || command.method==='page.restore') {
         const saved=this.store.changePageLifecycle(command.spaceId,command.pageId,command.expectedRevision,command.method==='page.trash'?'trash':'restore',
           {id:command.operationId,actorId:principal.peerId??''},parseSpaceCreatedAt(this.now())!);

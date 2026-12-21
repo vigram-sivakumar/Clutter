@@ -12,7 +12,7 @@ const Frame = ({ children }) => <div style={{ width: 320, display: 'grid', gap: 
 export const Variants = {
   render: () => (
     <Frame>
-      <Case name="default"><InlineMessage>That name is already in use</InlineMessage></Case>
+      <Case name="default"><InlineMessage>Could not save the folder</InlineMessage></Case>
       <Case name="wraps without clipping">
         <InlineMessage>The image could not be saved because the file is larger than the 10 MB limit. Choose a smaller picture.</InlineMessage>
       </Case>
@@ -25,12 +25,12 @@ export const Variants = {
 
 function FieldWithError() {
   const [name, setName] = useState('Inbox');
-  const taken = name.trim().toLowerCase() === 'inbox';
+  const [failed, setFailed] = useState(true);
   return (
     <Frame>
-      <Input aria-label="Folder name" value={name} aria-invalid={taken || undefined} onChange={(event) => setName(event.target.value)} />
-      {taken && <InlineMessage>A folder named Inbox already exists</InlineMessage>}
-      <Button onClick={() => setName('Archive')}>Use another name</Button>
+      <Input aria-label="Folder name" value={name} aria-invalid={failed || undefined} onChange={(event) => setName(event.target.value)} />
+      {failed && <InlineMessage>Could not save the folder</InlineMessage>}
+      <Button onClick={() => setFailed(false)}>Try again</Button>
     </Frame>
   );
 }
@@ -41,9 +41,9 @@ export const AnnouncedWhenItAppearsAndRemovedWhenResolved = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const alert = canvas.getByRole('alert');
-    expect(alert).toHaveTextContent('A folder named Inbox already exists');
+    expect(alert).toHaveTextContent('Could not save the folder');
     expect(canvas.getByRole('textbox', { name: 'Folder name' })).toHaveAttribute('aria-invalid', 'true');
-    await userEvent.click(canvas.getByRole('button', { name: 'Use another name' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     expect(canvas.queryByRole('alert')).toBeNull();
     expect(canvas.getByRole('textbox', { name: 'Folder name' })).not.toHaveAttribute('aria-invalid');
   },

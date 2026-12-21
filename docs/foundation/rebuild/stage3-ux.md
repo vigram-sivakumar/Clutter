@@ -556,7 +556,7 @@ a separate milestone. Native observations remain separate from these checks.
 
 The user approved two Note menu actions: Rename for inline sidebar title
 editing, and Edit (the existing global catalogue label, matching folders) for
-a combined title/description/icon dialog. Duplicate is explicitly excluded.
+a combined title/description/icon dialog. Duplicate was excluded from that slice.
 
 Reuse main's EditableText and CSS, as already adapted in Structured, for the
 sidebar field. Enter/blur commit and Escape cancels unadmitted text. Preserve
@@ -574,3 +574,16 @@ links/dates/references is edited in the note or by structured patch; a plain
 shortcut refuses to flatten it. Combined title/metadata saves are atomic and
 check both captured guards. Metadata-only saves retain independent history.
 Visible retained-version filtering/restore semantics remain deferred.
+
+## Note and folder Duplicate — 21 December 2026
+
+Prefix only the selected root with literal `Copy of `, without a count.
+Repeated duplication of the original may produce identical sibling names.
+Duplicating a prefixed item adds another prefix. Folder names need not be
+unique, consistently across Create, Rename, Edit, Move and Duplicate.
+Duplicate in the same parent with fresh identities and fresh history; preserve
+child names, content, description, icon, cover, favorite, task values and saved
+child-container sorts. References to other notes keep their targets.
+Do not open, select, focus, expand or start renaming the copy. No success toast.
+Use the existing error/retry feedback and pending-operation close guard.
+The requested global menu reorder was withdrawn: keep the existing order.

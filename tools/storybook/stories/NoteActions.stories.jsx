@@ -4,6 +4,7 @@ import { SidebarNoteEntry } from '../../../packages/ui/src/features/sidebar/Side
 import { NoteEditDialog } from '../../../packages/ui/src/features/page/NoteEditDialog.jsx';
 import { buildResourceMenu } from '../../../packages/ui/src/features/resource-actions/buildResourceMenu.ts';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
+import { Folder } from '../../../packages/ui/src/features/sidebar/notes/Folder.jsx';
 
 export default { title: 'Features/Note actions' };
 
@@ -50,5 +51,31 @@ export const EditDetails = {
     await userEvent.click(screen.getByRole('button', { name: 'Edit note' }));
     expect(await screen.findByRole('textbox', { name: 'Note title' })).toHaveValue('');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  },
+};
+
+function DuplicateMenuExample() {
+  const [open, setOpen] = useState(null);
+  const [called, setCalled] = useState('');
+  const menu = (kind, id) => handlers => ({ ...buildResourceMenu({ kind, id },
+    { ...handlers, duplicate: target => setCalled(target) }), open: open === id,
+    onOpenChange: value => setOpen(value ? id : null) });
+  return <div className="sidebar" style={{ width: 280 }}>
+    <SidebarNoteEntry item={{ id: 'note', title: 'Project plan' }} menu={menu('note', 'note')} />
+    <Folder title="Projects" folderId="folder" menu={menu('folder', 'folder')} hasCaret={false} />
+    <output aria-label="Duplicated resource">{called}</output>
+  </div>;
+}
+export const DuplicateMenus = {
+  render: () => <DuplicateMenuExample />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const buttons = canvas.getAllByRole('button', { name: 'More actions' });
+    for (const [index, id] of ['note', 'folder'].entries()) {
+      await userEvent.click(buttons[index]);
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+      await waitFor(() => expect(canvas.getByLabelText('Duplicated resource')).toHaveTextContent(id));
+      expect(canvas.queryByRole('textbox')).toBeNull();
+    }
   },
 };

@@ -437,7 +437,7 @@ move error/retry without creating another folder.
 The move toast shows the arrow-down-right icon and a trailing **Undo** button.
 Undo returns the folder subtree to its original Space and parent through another
 `folder.move`, using the accepted move's revision. It preserves IDs and creation
-dates. A later root edit/move, missing original destination or name conflict is
+dates. A later root edit/move or missing original destination is
 rejected by the same Core guards. Undo is available while that transient toast
 is shown; hover/focus pauses its existing 8-second action-toast timer. A confirmed
 inverse reports **Move undone**. Uncertain Undo offers Retry with its original
@@ -453,7 +453,7 @@ A failed move keeps the picker open. An uncertain result offers **Retry move**
 with the original operation ID, revision and destination. Closing a window waits
 for admitted mutations and refuses an unresolved outcome. Resolve the retry
 before dismissing its picker. A stale source revision requires reopening the
-control; an existing sibling name requires another destination or a rename.
+control with the latest source revision and destination.
 
 ### Folder commands
 
@@ -578,13 +578,34 @@ Movement preserves folder/subfolder IDs, area, names, descriptions, icons and
 creation dates. Cross-Space movement transfers the whole tree and icon grants
 in one transaction and advances each transferred folder's revision. Same-Space
 reparenting advances only the moved root; a same-location request is a receipted
-no-op. Cycles, duplicate sibling names, missing destinations and stale revisions
+no-op. Cycles, missing destinations and stale revisions
 leave the source intact. Notes, Assets and Templates remain separate areas.
 Note-folder placement is not implemented yet: this slice moves folder trees and
 icons, notes, owned tasks and their history in the same atomic transfer. Unfiled
 notes remain saved in their Space and accessible through page commands and open
 editors. They are excluded from Folders rather than treated as top-level folder
 children. Their Inbox view is deferred; no synthetic folder is created.
+
+### Note and folder duplication
+
+Notes and folders can be duplicated in place without opening the result:
+
+```sh
+clutter pages duplicate NOTE_ID --space SPACE_ID --head CONTENT_HEAD --revision METADATA_REVISION --operation-id COPY_ID
+clutter folders duplicate FOLDER_ID --space SPACE_ID --revision FOLDER_REVISION --operation-id COPY_ID
+```
+
+Named MCP tools are `clutter_page_duplicate` and `clutter_folder_duplicate`.
+They take the same IDs, guards and operation ID. Retain the entire request on
+retry; an exact replay returns the same copied identities. Only the selected
+note title or folder name gets `Copy of `, with no number. Subfolder/note names
+inside a copied folder remain unchanged. Copying a copy adds another prefix.
+The whole subtree receives new IDs and fresh history, including owned tasks and
+media attachments. Description, icon, favorite, content, task values, cover and
+internal container sorts are copied. Links to other notes keep their targets.
+The current selection, open note, folder disclosure and opening activity stay
+unchanged. Identical folder names are allowed for all operations; use IDs to
+distinguish them. Schema 22 removes the earlier sibling-name restriction.
 
 ### Persistent sorting and item dates
 

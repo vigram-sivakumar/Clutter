@@ -1,6 +1,5 @@
 import { showFolderMoveToast } from './folderChangeToast.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { folderNameKey } from '@clutter/core';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
 import { Button } from '../../../components/button/Button.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
@@ -155,7 +154,6 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
     </IdentityImageContext.Provider>
     {createName !== null && <NewFolderDialog open onClose={() => { if (!pending.current && !createUncertain) setCreateName(null); }} returnFocusRef={anchor}
       initialName={createName}
-      canCreate={name => !result.folders.some(folder => folder.parentFolderId === null && folderNameKey(folder.name) === folderNameKey(name))}
       onSubmit={async (name, icon, description) => {
         pending.current = true;
         try {

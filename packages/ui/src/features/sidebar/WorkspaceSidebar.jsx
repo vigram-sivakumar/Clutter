@@ -9,7 +9,7 @@ import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.j
 import { DailyNotesView } from './daily-notes/DailyNotesView';
 import { editFolderLabels } from './notes/NewFolderContent.jsx';
 import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
-import { folderNameKey, sortResources } from '@clutter/core';
+import { sortResources } from '@clutter/core';
 import { useToast } from '../../components/toast/ToastProvider';
 import { NewFolderDialog } from './notes/NewFolderDialog.jsx';
 import { showFolderTrashToast } from './notes/folderChangeToast.jsx';
@@ -55,7 +55,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, readPageIcon, prepareNoteIcon, onNoteIconChange, canCreateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, readPageIcon, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -183,7 +183,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
         favorite: live ? saved?.favorite : notesState.favorites.some(({ id }) => id === noteId),
       },
       live ? { ...handlers, 'toggle-favorite': saved && onFavoriteNote ? () => onFavoriteNote(noteId, saved.revision, !saved.favorite) : undefined,
-        ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
+        ...Object.fromEntries(['duplicate','trash','restore','delete-permanently'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
         'toggle-favorite': (id) =>
           setNotesState((state) => ({
             ...state,
@@ -283,6 +283,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             onUpdateFolder={onUpdateFolder}
             onFavoriteFolder={onFavoriteFolder && favoriteFolder}
             onTrashFolder={onTrashFolder && onPrepareTrashUndo && trashFolder}
+            onDuplicateFolder={onDuplicateFolder}
             onMoveFolder={listFolders && onMoveFolder && showFolderMove}
             dropFolders={folders}
             onDropFolder={live ? onDropFolder : undefined}
@@ -328,10 +329,6 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
           folderId={folderDialog.folder?.folderId}
           readIcon={readFolderIcon}
           withCancel={Boolean(folderDialog.folder)}
-          canCreate={(name) => folderDialog.folder
-            ? !folders.some(folder => folder.folderId !== folderDialog.folder.folderId &&
-                folder.parentFolderId === folderDialog.parentFolderId && folderNameKey(folder.name) === folderNameKey(name))
-            : canCreateFolder(folderDialog.parentFolderId, name)}
           onSubmit={async (name, icon, description) => {
             if (folderDialog.folder) {
               const original = folderDialog.folder;

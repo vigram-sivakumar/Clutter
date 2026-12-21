@@ -92,8 +92,9 @@ qualification and distribution remain open. See the
 [storage comparison and verification](foundation/rebuild/space-storage-research.md).
 Schema 11 adds folder records to the same profile. Each folder has a stable ID,
 owning Space, area and nullable parent folder ID. SQLite constrains parents to
-the same Space and area and enforces unique normalized sibling names at root
-and at each parent. Core shares creation, listing and scoped icon reads across
+the same Space and area. Schema 22 removes sibling-name uniqueness: folder
+identity is its ID, and identical names are allowed at every parent. Normalised
+names remain a sort key only. Core shares creation, listing and scoped icon reads across
 desktop, CLI and MCP. Creation commits the folder, icon reference and retry
 receipt together. The live Notes sidebar reads those records and keeps its
 navigation state with the window. See the [folder commands](development.md#folder-commands).
@@ -110,7 +111,7 @@ routed through the same Core used by CLI/MCP. Close waits for admitted folder
 changes and image preparation; unresolved outcomes retain their retry identity.
 `folder.move` uses the same schema12 receipts and profile transaction, so no new
 writer or migration is needed. Core checks profile read/write access; storage
-checks the source revision, destination Space/area, sibling names and cycles.
+checks the source revision, destination Space/area and cycles.
 The transaction keeps folder IDs and creation dates, reparents the root, transfers
 every descendant to the new Space and registers uploaded icon reachability there
 before updating ownership. Cross-Space transfers advance all affected revisions;
@@ -473,6 +474,29 @@ views and shows the shared banner in read mode. Confirmed purge or cross-Space
 transfer reconciles local navigation and retires saved source contexts through
 the existing surface registry. Failed transport retains pending state for exact
 retry/reconciliation. The host supplies coordination mechanisms only.
+
+## Resource duplication
+
+Note and folder Duplicate use `page.duplicate` and `folder.duplicate` through
+ProfileSpaces. Core projects the whole copy and remaps folder, page, owned-task,
+block and attachment identities using the existing PageEngine codec; SQLite
+guards source snapshots and commits the subtree, current metadata, remapped
+container sorts, fresh page history and retry result in one profile transaction.
+The existing root/head/reference writer joins that transaction. Immutable asset
+bytes are reused with new attachment identities and independent reachability.
+Only the selected root receives the literal `Copy of ` prefix. Child names,
+rich content, task values and outgoing note-reference targets are preserved.
+No revision history, opening activity, contexts or navigation state are copied.
+An untitled note receives only the literal prefix; placeholder text is not saved.
+Normal name/content size limits still apply and a refused copy writes nothing.
+The installed owner settles retained source note/task groups through its existing
+window coordinator before taking the snapshot. WindowWorkspace retains exact
+uncertain requests under its existing pending-operation/close guard. UI refreshes
+the projections without opening, selecting, expanding or renaming the result.
+
+Create, Rename, Edit, Move and Duplicate consistently allow identical folder
+names. Schema 22 drops the old unique index on existing profiles; parent, area,
+Space, lifecycle, revision and ID constraints remain authoritative.
 
 ## Shared resource menus
 

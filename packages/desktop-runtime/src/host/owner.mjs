@@ -77,7 +77,7 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
           return result;
         });
       }
-      const guarded=command.method==='page.trash'||command.method==='page.delete'||command.method==='page.move'||
+      const guarded=command.method==='page.duplicate'||command.method==='folder.duplicate'||command.method==='page.trash'||command.method==='page.delete'||command.method==='page.move'||
         command.method==='folder.trash'||command.method==='folder.delete'||(command.method==='folder.move'&&command.spaceId!==command.destinationSpaceId);
       if(guarded) {
         const ids='destinationSpaceId' in command?[command.spaceId,command.destinationSpaceId]:[command.spaceId];

@@ -1,4 +1,4 @@
-export const schemaVersion = 21;
+export const schemaVersion = 22;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -141,8 +141,6 @@ export const profileFolderSchema = `
     FOREIGN KEY (space_id,area,parent_folder_id) REFERENCES folders(space_id,area,folder_id),
     FOREIGN KEY (space_id,icon_hash) REFERENCES space_assets(space_id,hash)
   );
-  CREATE UNIQUE INDEX folders_sibling_name
-    ON folders(space_id,area,COALESCE(parent_folder_id,''),name_key);
   CREATE INDEX folders_by_parent ON folders(space_id,area,parent_folder_id,name_key,folder_id);
   CREATE TABLE folder_creations (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,

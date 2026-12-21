@@ -6,6 +6,79 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Note and folder Duplicate — 21 December 2026
+
+Authorised implementation: one Core operation path for UI, CLI and MCP.
+Prefix only the selected root with `Copy of `; no count. Descendant names
+remain unchanged. Copying an already prefixed item adds another literal prefix.
+Create in the same parent; keep current navigation, selection and focus.
+Copy content/user metadata to new identities and fresh history. Do not copy
+opening activity or editor contexts. The requested menu reorder was withdrawn;
+the global menu order is unchanged.
+
+Working checkout: new-chat-8/work/Clutter-publish, work/structured-ui-shell,
+starting commit 858b01d20f4d0df31381d98ce2d2314a56ca3384. The previous local
+recovery branch is preserved. Fetched that baseline from the original local
+checkout and verified identical trees before switching the dirty working copy.
+Original checkout outside the write boundary is clean at 858b01d2 and untouched.
+User explicitly authorised commit/push after verification; no main merge.
+
+Investigation: folder uniqueness is enforced by SQLite and Core Move policy,
+unlike notes. Asked the user whether to allow identical folder names throughout
+Create/Rename/Move or retain uniqueness and let repeated Duplicate fail.
+User explicitly approved removing sibling-name uniqueness from the architecture
+and all folder operations. Schema 22 drops the unique index; UI and Core name
+rejection are retired. The later menu-order correction has been applied.
+
+| Boundary | Existing owner | Acceptance evidence required |
+| --- | --- | --- |
+| Semantic copy | Core ProfileSpaces/PageEngine | Fresh note/task/block/attachment identities, root-only prefix, child titles/references, exact retry and stale source guards |
+| Atomic persistence | Existing SQLite profile transaction/receipts | Whole subtree rollback, copied metadata/media reachability, reopen and no source history changes |
+| UI | Global menu + WindowWorkspace pending operations | Clicked target once, no navigation/selection/disclosure, close/uncertain retry |
+| Clients | CLI folders/pages + named MCP catalogue | Real shared Core parity, permissions, guarded conflict and repeated copies |
+
+Implemented shared Core copy planning, existing-codec creation and atomic
+SQLite composition through the existing root/head/reference writer. Real CLI
+and named MCP duplication passed with fresh task/block/attachment identities,
+rich titles, current metadata, cover bytes, subtree sorting, exact replay,
+rollback and lost-commit recovery after reopen. UI wiring is implemented.
+Source/completion review: one Core planner, existing PageEngine fresh codec,
+one SQLite connection/transaction and existing root/head/asset writer. No
+new dependency, navigation owner, history system, metadata name mirror, native
+semantic writer or legacy controller. Source image/covers keep immutable bytes
+with fresh attachment IDs. Outgoing note references preserve their targets.
+Copied child views remap manual order to copied identities. Current metadata,
+favorite flags, own child Trash and task values are retained; dates/history and
+opening activity start independently. Existing size limits refuse without writes.
+ID-only duplicate receipts survive source purge, so replay cannot create a new
+copy. The guarded transaction helper refuses use outside a transaction.
+
+Verification on the local candidate with pinned Node 24.22.1/macOS:
+- PASS 264 affected Core/editor/media/navigation/surface/menu checks, including
+  real human CLI and named MCP processes, migration, receipts and reopen.
+  Initial stale catalogue/schema expectations were updated for the approved
+  commands/schema; no behavior assertion was weakened.
+- PASS 6 final Core/lifecycle cases after adding inline-image, source-purge
+  asset retention and retained duplicate-receipt coverage. A stronger purge
+  assertion exposed deletion of the source's copy receipt; retain its ID-only
+  result in the existing receipt owner. Source content remains purged.
+- PASS emitted app Duplicate: sidebar inactive note, page More and folder
+  menus, retained editor/navigation and folder expansion, collapsed copy,
+  exact transport retry and close-guard replay. Existing emitted Rename/Edit
+  and Favorites also passed in the preceding scoped run.
+- PASS TypeScript, boundaries (400 sources), whitespace and Storybook build.
+  Production note/folder menu stories added. Hooks lint has zero errors and
+  the same two intentional pre-existing description/focus warnings recorded
+  in the preceding Rename/Edit evidence; their owners are unchanged.
+- BLOCKED installed owner mutations at listen EPERM on 127.0.0.1 before
+  feature execution. Offline installed CLI help/MCP discovery passed.
+  Playwright server startup failed; browser plays/axe/native input and visual
+  acceptance remain unobserved. No merge/readiness qualification implied.
+
+Logs: /tmp/clutter-duplicate-{affected,final-core,ui-final,storybook-final,
+hooks,installed,browser}.log. Next: final checks and authorised commit/push to
+work/structured-ui-shell with a guarded fast-forward; native checks remain.
+
 ### Note Rename and Edit publication — 21 December 2026
 
 User explicitly authorised commit/push after receiving the verified source patch.

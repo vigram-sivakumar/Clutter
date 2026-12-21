@@ -59,6 +59,7 @@ export const resourceMenuProfiles = {
     'edit',
     'change-icon',
     'toggle-favorite',
+    'duplicate',
     'move-to',
     'sort-by',
     'copy-path',

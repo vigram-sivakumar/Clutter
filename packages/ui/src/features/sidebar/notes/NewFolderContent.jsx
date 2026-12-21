@@ -13,9 +13,8 @@ const defaultLabels = {
 export const editFolderLabels = {
   title: 'Edit folder', nameLabel: 'Folder name', namePlaceholder: 'New folder', submitLabel: 'Save', failureMessage: 'Failed to update folder',
 };
-const duplicateMessage = 'Folder name already exists';
 
-export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '', initialDescription = '', initialIcon, folderId, readIcon, labels = defaultLabels, withDescription = true, withIcon = true, withCancel = false, allowEmptyName = false, onBusyChange, onDraftChange }) {
+export function NewFolderContent({ onClose, onSubmit, initialName = '', initialDescription = '', initialIcon, folderId, readIcon, labels = defaultLabels, withDescription = true, withIcon = true, withCancel = false, allowEmptyName = false, onBusyChange, onDraftChange }) {
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
   const [icon, setIcon] = useState(initialIcon);
@@ -44,7 +43,6 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
   }, [icon]);
   const submitting = useRef(false);
   const trimmed = name.trim();
-  const isDuplicate = trimmed !== '' && !canCreate(trimmed);
 
   function shake() {
     const field = nameFieldRef.current;
@@ -54,13 +52,12 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
     field.classList.add('input__field--shake');
   }
 
-  useEffect(() => { if (isDuplicate) shake(); }, [isDuplicate]);
 
   async function handleSubmit(event) {
     if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (submitting.current) return;
-    if ((!allowEmptyName && !trimmed) || isDuplicate) {
+    if (!allowEmptyName && !trimmed) {
       shake();
       nameFieldRef.current?.focus();
       return;
@@ -105,17 +102,15 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
           placeholder={labels.namePlaceholder}
           aria-label={labels.nameLabel}
           autoFocus
-          aria-invalid={isDuplicate}
           onChange={(event) => { setName(event.target.value); setSubmitError(undefined); onDraftChange?.(event.target.value, iconEdited ? icon ?? null : undefined, description.trim() || null); }}
           onAnimationEnd={(event) => event.currentTarget.classList.remove('input__field--shake')}
         />
-        {isDuplicate && <InlineMessage className="new-folder__error">{duplicateMessage}</InlineMessage>}
       </div>
 
       {withDescription && <Input multiline value={description} placeholder="Description" aria-label="Description"
         onChange={(event) => { setDescription(event.target.value); onDraftChange?.(name, iconEdited ? icon ?? null : undefined, event.target.value.trim() || null); }} />}
 
-      {!isDuplicate && submitError && <InlineMessage className="new-folder__error">{submitError}</InlineMessage>}
+      {submitError && <InlineMessage className="new-folder__error">{submitError}</InlineMessage>}
 
       <div className="new-folder__footer">
         {withIcon ? <Button

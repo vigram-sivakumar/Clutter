@@ -587,8 +587,7 @@ test('bundled Notes sidebar creates and edits folders atomically and refreshes o
   assert.equal(rename().querySelector('textarea').value, 'Client work');
   assert.ok(rename().querySelector('button[aria-label="Choose icon"]'));
   fill(rename().querySelector('input'), 'Notes');
-  rename().querySelector('button[type="submit"]').click();
-  await ui.wait(() => rename()?.textContent.includes('Folder name already exists'));
+  assert.equal(rename().querySelector('[role="alert"]'), null, 'identical folder names are allowed');
   fill(rename().querySelector('input'), 'Client projects');
   const editDescription = rename().querySelector('textarea');
   Object.getOwnPropertyDescriptor(ui.dom.window.HTMLTextAreaElement.prototype, 'value').set.call(editDescription, 'Updated client work');
@@ -6351,6 +6350,81 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   assert.notEqual(left.querySelector('.page-cover__image'), splitImage, 'returning to a retired resource starts a new occurrence');
   assert.equal(split.doc.querySelectorAll('.page-cover').length, 1);
   assert.deepEqual(split.errors, []);
+});
+
+test('bundled note and folder Duplicate preserve navigation and use exact retry without selecting the copy', async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const profile = SqliteProfile.create(join(realpathSync(base), 'resource-duplicate'));
+  const space = profile.createSpace('Copies'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const exec = async input => {
+    const reply = await route({ apiVersion: 1, spaceId, ...input });
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const folder = await exec({ method: 'folder.create', name: 'Fruit', area: 'notes', parentFolderId: null, operationId: 'folder' });
+  for (const [pageId, title] of [['a', 'Apricot'], ['b', 'Banana']])
+    await exec({ method: 'page.create', pageId, kind: 'note', parentFolderId: folder.folderId, content: pageContent(title, 'Keep body'), properties: {}, operationId: 'create-' + pageId });
+  const layout = new WindowStateStore(profile.directory), writes = [];
+  let loseReply = false;
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api');
+    if (input.method.endsWith('.duplicate')) writes.push(input);
+    const reply = await route(input);
+    if (input.method.endsWith('.duplicate') && loseReply) { loseReply = false; assert.equal(reply.ok, true); throw Error('Lost duplication response'); }
+    return Response.json(reply);
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId,
+    initialPageId: 'a', windowId: 'copy-ui', token: 'test-ui', bootNonce: 'copy' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const row = title => [...ui.doc.querySelectorAll('.sidebar__note-title')].find(node => node.textContent === title)?.closest('.entry');
+  const tree = () => [...ui.doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit')?.closest('.entry');
+  await ui.wait(() => tree() && ui.active()?.querySelector('h1')?.textContent === 'Apricot');
+  tree().querySelector('button[aria-label="Expand folder"]').click();
+  await ui.wait(() => row('Banana'));
+  const retained = ui.active();
+  async function duplicate(trigger) {
+    trigger.click();
+    const item = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'Duplicate');
+    await ui.wait(item); assert.equal(item().getAttribute('aria-disabled'), null); item().click();
+  }
+  await duplicate(row('Banana').querySelector('button[aria-label="More actions"]'));
+  await ui.wait(() => row('Copy of Banana'));
+  assert.equal(ui.active(), retained); assert.equal(writes.length, 1); assert.equal(writes[0].pageId, 'b');
+  assert.equal(ui.doc.querySelector('.sidebar [role="textbox"]'), null);
+  await duplicate(ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'));
+  await ui.wait(() => row('Copy of Apricot'));
+  assert.equal(ui.active(), retained); assert.equal(writes.at(-1).pageId, 'a');
+  const originalDisclosure = tree().querySelector('button[aria-expanded]').getAttribute('aria-expanded');
+  await duplicate(tree().querySelector('button[aria-label="More actions"]'));
+  await ui.wait(() => [...ui.doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Copy of Fruit'));
+  assert.equal(ui.active(), retained); assert.equal(tree().querySelector('button[aria-expanded]').getAttribute('aria-expanded'), originalDisclosure);
+  const copiedFolder = profile.listFolders(spaceId, 'notes').find(item => item.name === 'Copy of Fruit');
+  assert.equal([...ui.doc.querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Banana').length, 1, 'copied folder stays collapsed');
+  assert.ok(profile.listPageMetadata(spaceId).some(page => page.parentFolderId === copiedFolder.folderId));
+  loseReply = true;
+  await duplicate(row('Banana').querySelector('button[aria-label="More actions"]'));
+  const retry = () => [...ui.doc.querySelectorAll('.toast button')].find(node => node.textContent.trim() === 'Retry');
+  await ui.wait(retry); retry().click();
+  await ui.wait(() => writes.filter(input => input.pageId === 'b').length === 3);
+  const attempts = writes.filter(input => input.pageId === 'b');
+  assert.deepEqual(attempts[1], attempts[2]);
+  assert.equal(ui.active(), retained);
+  // A silent menu action also retains its uncertain request for the close guard.
+  loseReply = true;
+  await duplicate(row('Banana').querySelector('button[aria-label="More actions"]'));
+  await ui.wait(retry);
+  const closed = await ui.dom.window.clutterWindow.prepareClose();
+  assert.equal(closed.safe, true);
+  const finalAttempts = writes.filter(input => input.pageId === 'b');
+  assert.deepEqual(finalAttempts.at(-1), finalAttempts.at(-2));
 });
 
 test('bundled Note Rename and Edit reuse shared fields and Core guards without navigating the invoking note', async t => {

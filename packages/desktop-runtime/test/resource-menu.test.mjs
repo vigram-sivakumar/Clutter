@@ -80,9 +80,8 @@ test('folder sorting is supplied by the caller and runs only enabled choices for
       onSelect: (folderId, actionId) => calls.push([folderId, actionId]),
     },
   });
-  assert.ok(
-    !menu.items.some(({ id }) => id === 'duplicate' || id === 'create-template')
-  );
+  assert.equal(menu.items.find(({ id }) => id === 'duplicate').disabled, true);
+  assert.ok(!menu.items.some(({ id }) => id === 'create-template'));
   const sort = menu.items.find(({ id }) => id === 'sort-by');
   assert.equal(sort.panel.title, 'Sort by');
   assert.ok(sort.separatorBefore);

@@ -128,7 +128,7 @@ test('catalogue generates strict schemas and inferred commands from the same fie
   assert.equal(commandSchema.oneOf.length, Object.keys(catalogue).length);
   assert.deepEqual(
     Object.keys(catalogue).filter((k) => k.startsWith('page.')),
-    ['page.trash','page.restore','page.move','page.delete','page.metadata.list', 'page.metadata.update', 'page.icon.read', 'page.list', 'page.create', 'page.read', 'page.update']
+    ['page.duplicate','page.trash','page.restore','page.move','page.delete','page.metadata.list', 'page.metadata.update', 'page.icon.read', 'page.list', 'page.create', 'page.read', 'page.update']
   );
   const c = create('s');
   assert.equal(parseCommand(c).method, 'page.create');
@@ -1691,7 +1691,7 @@ test('folder moves reject invalid destinations and roll back an entire transfer 
   code(await execute({ ...base, expectedRevision: 99 }), 'CONFLICT');
   code(await execute({ ...base, destinationSpaceId: a.spaceId, parentFolderId: source.folderId }), 'FOLDER_CYCLE');
   code(await execute({ ...base, destinationSpaceId: a.spaceId, parentFolderId: child.folderId }), 'FOLDER_CYCLE');
-  code(await execute({ ...base, parentFolderId: target.folderId }), 'FOLDER_NAME_EXISTS');
+  // Identical sibling names are allowed; invalid destinations remain guarded.
   code(await execute({ ...base, parentFolderId: templates.folderId }), 'FOLDER_PARENT_NOT_FOUND');
   code(await execute({ ...base, parentFolderId: 'missing' }), 'FOLDER_PARENT_NOT_FOUND');
   code(await execute({ ...base, destinationSpaceId: 'missing' }), 'SPACE_NOT_FOUND');
@@ -1719,9 +1719,9 @@ test('folder moves reject invalid destinations and roll back an entire transfer 
   assert.equal(profile.listFolders(b.spaceId, 'notes').find(row => row.folderId === child.folderId).parentFolderId, source.folderId);
   const sameSpace = { ...base, spaceId: b.spaceId, destinationSpaceId: b.spaceId, parentFolderId: target.folderId,
     operationId: 'same-space', expectedRevision: 2 };
-  code(await execute(sameSpace), 'FOLDER_NAME_EXISTS');
+  assert.equal(ok(await execute(sameSpace)).revision, 3);
   const alternate = await create(b.spaceId, 'Alternate');
-  assert.equal(ok(await execute({ ...sameSpace, parentFolderId: alternate.folderId })).revision, 3);
+  assert.equal(ok(await execute({ ...sameSpace, operationId: 'alternate', expectedRevision: 3, parentFolderId: alternate.folderId })).revision, 4);
   assert.equal(profile.listFolders(b.spaceId, 'notes').find(row => row.folderId === child.folderId).revision, 2,
     'same-Space reparent leaves descendants untouched');
 });
@@ -2200,7 +2200,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,21);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,22);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2264,7 +2264,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,31);
+  assert.equal(listed.length,33);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2315,7 +2315,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 31);
+    assert.equal(tools.length, 33);
     for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));
@@ -3188,6 +3188,164 @@ test('deleting a transfer destination preserves source retries as tombstones wit
   assert.ok(fresh.sequence > saved.sequence);
 });
 
+
+test('schema 21 upgrade removes folder-name uniqueness consistently and preserves existing identities', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-names-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Names'), principal = { scopes: ['read', 'write'], peerId: 'names' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine), serial = 0;
+  const exec = input => core.execute({ apiVersion: 1, spaceId, operationId: 'name-' + ++serial, ...input }, principal);
+  const first = ok(await exec({ method: 'folder.create', name: 'Projects', area: 'notes', parentFolderId: null }));
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  legacy.exec("CREATE UNIQUE INDEX folders_sibling_name ON folders(space_id,area,COALESCE(parent_folder_id,''),name_key); PRAGMA user_version=21;");
+  legacy.close();
+  profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  assert.equal(profile.listFolders(spaceId, 'notes')[0].folderId, first.folderId);
+  const second = ok(await exec({ method: 'folder.create', name: 'Projects', area: 'notes', parentFolderId: null }));
+  assert.notEqual(second.folderId, first.folderId);
+  const renamed = ok(await exec({ method: 'folder.rename', folderId: second.folderId, expectedRevision: 1, name: ' projects ' }));
+  assert.equal(renamed.name, 'projects');
+  const parent = ok(await exec({ method: 'folder.create', name: 'Parent', area: 'notes', parentFolderId: null }));
+  const child = ok(await exec({ method: 'folder.create', name: 'Projects', area: 'notes', parentFolderId: parent.folderId }));
+  const moved = ok(await exec({ method: 'folder.move', folderId: child.folderId, expectedRevision: 1, destinationSpaceId: spaceId, parentFolderId: null }));
+  assert.equal(moved.parentFolderId, null);
+  const empty = ok(await exec({ method: 'folder.duplicate', folderId: first.folderId, expectedRevision: 1 }));
+  assert.equal(empty.pages.length, 0); assert.equal(empty.folders.length, 1);
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  assert.equal(profile.listFolders(spaceId, 'notes').filter(f => f.name.toLowerCase() === 'projects').length, 3);
+});
+
+test('note and folder duplication use fresh identities, root-only names, atomic receipts and real CLI/MCP', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-duplicate-')), directory = join(fixture, 'profile');
+  let fail = false, lose = false;
+  let profile = SqliteProfile.create(directory, {
+    beforeCommit() { if (fail) throw Error('rollback duplication'); },
+    afterCommit() { if (lose) { lose = false; throw Error('lost commit reply'); } },
+  });
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Copies');
+  const principal = { spaceId, peerId: 'copy-peer', scopes: ['read', 'write'] };
+  let core, service;
+  const attach = () => { core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+    service = new SpaceService(profile.space(spaceId), qualifiedEngine); };
+  attach();
+  const route = { execute(input, actor = principal) { return isProfileCommand(input) ? core.execute(input, actor) : service.execute(input, { ...actor, spaceId }); } };
+  const client = new CoreClient(input => route.execute(input));
+  const exec = input => client.execute({ apiVersion: 1, spaceId, ...input });
+  const folder = ok(await exec({ method: 'folder.create', name: 'Projects', area: 'notes', parentFolderId: null,
+    operationId: 'folder', description: 'Keep folder details', icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(2, 2)) } }));
+  const child = ok(await exec({ method: 'folder.create', name: 'Child', area: 'notes', parentFolderId: folder.folderId, operationId: 'child' }));
+  const content = body('Keep body', 'Rich title');
+  content.value.content[0].content[0].marks = [{ type: 'link', attrs: { href: 'https://example.com' } }];
+  content.value.content[1].content.push({ type: 'note_reference', attrs: { pageId: 'p', label: 'Original' } });
+  content.value.content.push({ type: 'task_block', attrs: { blockId: 'slot', indent: 0, parentId: null, taskId: 'owned-task' } });
+  let original = ok(await exec(create(spaceId, { content, parentFolderId: child.folderId })));
+  const task = ok(await exec({ method: 'page.read', pageId: 'owned-task' }));
+  ok(await exec({ method: 'task.update', pageId: 'owned-task', expectedHead: task.head, operationId: 'complete', completed: true }));
+  const coverImage = screenshotPng(3, 2);
+  const preparedImage = ok(await exec({ method: 'media.prepare', pageId: 'p', operationId: 'prepare-image',
+    mime: 'image/png', payload: toBase64(coverImage) }));
+  const illustrated = structuredClone(content);
+  illustrated.value.content.push({ type: 'image_block', attrs: { blockId: 'image', indent: 0, parentId: null,
+    attachmentId: 'picture', hash: preparedImage.preparedAsset, name: 'Picture.png' } });
+  original = ok(await exec({ method: 'page.update', pageId: 'p', expectedHead: original.head, operationId: 'cover',
+    patch: { content: illustrated, cover: { provider: 'upload', name: 'Cover.png', mime: 'image/png', payload: toBase64(coverImage) } } }));
+  ok(await exec({ method: 'page.metadata.update', pageId: 'p', expectedRevision: 1, operationId: 'details',
+    patch: { description: 'Keep description', favorite: true, icon: { type: 'emoji', emoji: '🍋' } } }));
+  ok(await exec({ method: 'collection.view.update', area: 'notes', parentFolderId: child.folderId, expectedRevision: 0,
+    operationId: 'sort', sort: { key: 'manual', descending: false }, manualOrder: [{ resourceType: 'page', resourceId: 'p' }] }));
+  const before = ok(await exec({ method: 'page.read', pageId: 'p' }));
+  const copy = { method: 'page.duplicate', pageId: 'p', expectedHead: before.head, expectedRevision: 2, operationId: 'note-copy' };
+  code(await core.execute({ apiVersion: 1, spaceId, ...copy }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+  code(await exec({ ...copy, expectedRevision: 1 }), 'CONFLICT');
+  code(await exec({ ...copy, expectedHead: '0'.repeat(64) }), 'CONFLICT');
+  const duplicated = ok(await exec(copy));
+  assert.deepEqual(ok(await exec(copy)), duplicated);
+  code(await core.execute({ apiVersion: 1, spaceId, ...copy }, { ...principal, peerId: 'another-peer' }), 'OPERATION_NOT_OWNED');
+  code(await exec({ ...copy, expectedRevision: 1 }), 'OPERATION_ID_REUSED');
+  const snapshot = ok(await exec({ method: 'page.read', pageId: duplicated.resourceId }));
+  assert.equal(snapshot.title, 'Copy of Rich title');
+  assert.equal(snapshot.content.value.content[0].content[1].marks[0].type, 'link');
+  assert.deepEqual(snapshot.content.value.content[1].content, before.content.value.content[1].content);
+  assert.notEqual(snapshot.content.value.content[0].attrs.blockId, before.content.value.content[0].attrs.blockId);
+  const copiedTaskId = duplicated.pages.find(page => page.sourceId === 'owned-task').resourceId;
+  const copiedTask = ok(await exec({ method: 'page.read', pageId: copiedTaskId }));
+  assert.equal(copiedTask.task.noteId, duplicated.resourceId);
+  assert.equal(copiedTask.task.blockId, snapshot.content.value.content[2].attrs.blockId);
+  assert.equal(snapshot.content.value.content[2].attrs.taskId, copiedTaskId);
+  assert.equal(copiedTask.task.completed, true);
+  assert.notEqual(snapshot.cover.attachmentId, before.cover.attachmentId);
+  assert.equal(snapshot.cover.hash, before.cover.hash);
+  assert.notEqual(snapshot.content.value.content[3].attrs.attachmentId, 'picture');
+  assert.notEqual(snapshot.content.value.content[3].attrs.blockId, 'image');
+  assert.equal(snapshot.content.value.content[3].attrs.hash, preparedImage.preparedAsset);
+  assert.deepEqual(core.affectedPageIds({ apiVersion: 1, spaceId, ...copy }, principal).sort(), ['owned-task', 'p']);
+  const m = profile.listPageMetadata(spaceId).find(page => page.pageId === duplicated.resourceId);
+  assert.equal(m.parentFolderId, child.folderId); assert.equal(m.description, 'Keep description');
+  assert.equal(m.favorite, true); assert.deepEqual({ ...m.icon }, { type: 'emoji', emoji: '🍋' });
+  assert.deepEqual(ok(await exec({ method: 'page.read', pageId: 'p' })), before);
+  code(await exec({ method: 'page.read', pageId: duplicated.resourceId, atSequence: original.sequence }), 'NOT_FOUND');
+  const repeated = ok(await exec({ ...copy, operationId: 'second-copy' }));
+  assert.equal(ok(await exec({ method: 'page.read', pageId: repeated.resourceId })).title, snapshot.title);
+  const nested = ok(await exec({ ...copy, pageId: duplicated.resourceId, expectedHead: snapshot.head, expectedRevision: 1, operationId: 'copy-of-copy' }));
+  assert.equal(ok(await exec({ method: 'page.read', pageId: nested.resourceId })).title, 'Copy of Copy of Rich title');
+  const folderCommand = { method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: 1, operationId: 'folder-copy' };
+  const { runHumanCli } = await import('../src/cli.mjs');
+  let out = '';
+  const human = await runHumanCli(['folders', 'duplicate', folder.folderId, '--space', spaceId, '--revision', '1', '--operation-id', folderCommand.operationId, '--json'],
+    { connect: async () => client, input: { isTTY: false }, output: { write: value => { out += value; } }, errorOutput: { write: value => assert.fail(value) } });
+  assert.equal(human.ok, true);
+  const tree = JSON.parse(out), rows = profile.listFolders(spaceId, 'notes');
+  let noteOut = '';
+  const humanNote = await runHumanCli(['pages', 'duplicate', 'p', '--space', spaceId, '--head', before.head,
+    '--revision', '2', '--operation-id', copy.operationId, '--json'],
+    { connect: async () => client, input: { isTTY: false }, output: { write: value => { noteOut += value; } }, errorOutput: { write: value => assert.fail(value) } });
+  assert.equal(humanNote.ok, true);
+  assert.equal(stable(JSON.parse(noteOut)), stable(duplicated), 'human note duplicate replays the same Core command');
+  assert.equal(rows.find(f => f.folderId === tree.resourceId).name, 'Copy of Projects');
+  assert.equal(rows.find(f => f.folderId === tree.folders.find(f => f.sourceId === child.folderId).resourceId).name, 'Child');
+  const copiedNote = tree.pages.find(page => page.sourceId === 'p').resourceId;
+  assert.equal(ok(await exec({ method: 'page.read', pageId: copiedNote })).title, 'Rich title');
+  const copiedView = profile.listCollectionViews(spaceId, 'notes').find(view => view.parentFolderId === tree.folders.find(f => f.sourceId === child.folderId).resourceId);
+  assert.equal(copiedView.manualOrder[0].resourceId, copiedNote);
+  const frames = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'copies', version: '1' }, capabilities: {} } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_folder_duplicate', arguments: { spaceId, folderId: folder.folderId, expectedRevision: 1, operationId: 'mcp-copy' } } },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'clutter_page_duplicate', arguments: { spaceId, pageId: 'p', expectedHead: before.head, expectedRevision: 2, operationId: copy.operationId } } },
+  ];
+  const result = await processRun([join(here, 'fixtures/stdio-entry.mjs'), 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', route, principal);
+  assert.equal(result.exit, 0, result.err);
+  const named = JSON.parse(result.out.trim().split('\n').map(JSON.parse).find(row => row.id === 2).result.content[0].text);
+  const namedNote = JSON.parse(result.out.trim().split('\n').map(JSON.parse).find(row => row.id === 3).result.content[0].text);
+  assert.equal(stable(ok(namedNote)), stable(duplicated), 'named note duplicate replays the same Core command');
+  const secondTree = ok(named); assert.notEqual(secondTree.resourceId, tree.resourceId);
+  assert.equal(profile.listFolders(spaceId, 'notes').filter(f => f.name === 'Copy of Projects').length, 2);
+  fail = true;
+  const folderCount = profile.listFolders(spaceId, 'notes').length, pageCount = profile.space(spaceId).list('', 100).length;
+  code(await exec({ ...folderCommand, operationId: 'rollback' }), 'INTERNAL_ERROR');
+  assert.equal(profile.listFolders(spaceId, 'notes').length, folderCount);
+  assert.equal(profile.space(spaceId).list('', 100).length, pageCount);
+  fail = false;
+  ok(await exec({ ...folderCommand, operationId: 'rollback' }));
+  lose = true;
+  const uncertain = { ...copy, operationId: 'unknown' };
+  code(await exec(uncertain), 'OUTCOME_UNKNOWN');
+  profile.close(); profile = SqliteProfile.reopen(directory); attach();
+  const recovered = ok(await exec(uncertain));
+  assert.deepEqual(ok(await exec(uncertain)), recovered);
+  assert.equal(stable(ok(await exec(folderCommand))), stable(tree));
+  assert.deepEqual(ok(await exec({ method: 'page.read', pageId: 'p' })), before);
+  const dates = profile.listResourceMetadata(spaceId);
+  assert.equal(dates.find(item => item.resourceId === tree.resourceId).lastOpenedAt, null);
+  const trashed = ok(await exec({ method: 'page.trash', pageId: 'p', expectedRevision: 2, operationId: 'trash-source' }));
+  ok(await exec({ method: 'page.delete', pageId: 'p', expectedRevision: trashed.revision, expectedHead: before.head, confirm: true, operationId: 'purge-source' }));
+  const retainedMedia = ok(await exec({ method: 'media.read', pageId: duplicated.resourceId, attachmentId: snapshot.cover.attachmentId }));
+  assert.equal(retainedMedia.payload, toBase64(coverImage), 'source purge cannot remove copied media');
+  assert.equal(stable(ok(await exec(copy))), stable(duplicated), 'replay does not re-read a deleted source or create another copy');
+});
 
 test('Note placement and lifecycle are atomic, guarded and retain history and owned tasks through peers',async t=>{
   const fixture=mkdtempSync(join(realpathSync(tmpdir()),'clutter-note-complete-')),directory=join(fixture,'profile');

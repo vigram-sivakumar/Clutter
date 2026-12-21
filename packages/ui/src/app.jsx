@@ -272,6 +272,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const noteAction=(action,id,handoff)=>{
     const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
     if(!metadata)return false;
+    if(action==='duplicate') { runResourceMenuChange(toast,()=>model.duplicateNote(id),'duplicate'); return; }
     if(action==='move-to'){
       setNoteMove({kind:'note',spaceId:model.spaceId,...handoff,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return true;
     }
@@ -384,7 +385,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
           prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
           handlers={model.frozen ? {} : { 'rename': () => model.surfaces.focusTitle(pageId, model.navigation.viewKey(model.navigation.activeTab, model.navigation.activePane)), 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
-            ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
+            ...Object.fromEntries(['duplicate','trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
         : <PageMoreActions resource={samplePage} />}
     />
   );
@@ -424,7 +425,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote} readPageIcon={model.readPageIcon}
                       prepareNoteIcon={model.frozen ? undefined : prepareNoteIcon} onNoteIconChange={model.frozen ? undefined : changeNoteIcon}
-                      canCreateFolder={(...input) => model.canCreateFolder(...input)}
+                      onDuplicateFolder={model.frozen ? undefined : (id, revision) => runResourceMenuChange(toast, () => model.duplicateFolder(id, revision), 'duplicate')}
                       onCreateFolder={(...input) => model.createFolder(...input)}
                       onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}
                       onFavoriteFolder={(...input) => model.setFolderFavorite(...input)}

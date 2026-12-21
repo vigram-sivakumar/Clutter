@@ -35,13 +35,15 @@ export async function runCli(
 }
 /** MCP and the historical proof bridge reuse one framer. */
 export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void> {
-  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.trash', 'page.restore', 'page.move', 'page.delete', 'page.icon.read', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
+  const methods = ['space.list', 'space.create', 'space.rename', 'space.delete', 'space.update', 'space.avatar.read', 'folder.list', 'folder.create', 'folder.icon.read', 'folder.rename', 'folder.update', 'folder.move', 'folder.trash', 'folder.restore', 'folder.delete', 'folder.duplicate', 'page.create', 'page.list', 'page.read', 'page.update', 'page.duplicate', 'page.metadata.list', 'page.metadata.update', 'page.trash', 'page.restore', 'page.move', 'page.delete', 'page.icon.read', 'resource.metadata.list', 'resource.opened', 'collection.view.list', 'collection.view.update'] as const;
   const tools: McpTool[] = methods.map(method => {
     const full = catalogue[method].json;
     const properties = { ...(full.properties as Record<string, object>) };
     delete properties.apiVersion;
     delete properties.method;
     const descriptions = {
+      'page.duplicate': 'Duplicate a note and its owned tasks in the same location with new identities and fresh history. Prefix only its title with Copy of, without numbers. Preserve metadata and media; references to other notes keep their targets. Does not open the copy. Supply current expectedHead and metadata expectedRevision; reuse all inputs and operationId on retry.',
+      'folder.duplicate': 'Duplicate a folder subtree in the same location atomically, including notes, owned tasks, icons and container sorts. Assign new identities and fresh history. Prefix only the selected folder name with Copy of; child names stay unchanged. Identical sibling names are allowed. Does not open or select the copy. Supply expectedRevision and reuse all inputs and operationId on retry.',
       'space.list': 'List local Spaces with stable IDs, names and immutable createdAt UTC timestamps (null when unknown).',
       'space.create': 'Create a Space with a name and optional avatar. Returns a Core-assigned createdAt UTC timestamp. Reuse operationId on retry.',
       'space.rename': 'Rename a Space by ID. Reuse operationId on retry.',
@@ -69,7 +71,7 @@ export async function runMcp(client: Pick<CoreClient, 'execute'>): Promise<void>
       'folder.create': 'Create a folder in a Space and area. Use null parentFolderId for the root. Reuse operationId on retry.',
       'folder.rename': 'Rename a folder by ID and expectedRevision. Preserve ID and contents. Reuse operationId and expectedRevision on retry.',
       'folder.update': 'Edit any combination of name, description, icon and favorite in one update. Set favorite true to add to Favorites or false to remove. Omit unchanged fields; null clears description or icon. Supply expectedRevision and reuse the same inputs and operationId on retry.',
-      'folder.move': 'Optional position (anchorFolderId, edge before/after, expectedViewRevision) places among destination siblings, atomically with the move and Manual sort; same-parent placement changes only the view. Move a folder subtree within its area, optionally to another Space, preserving IDs. spaceId is the source; destinationSpaceId and nullable parentFolderId select the destination. Rejects cycles, duplicate sibling names and stale revisions. Reuse every input including operationId and expectedRevision on retry. Moving to its current location is a no-op.',
+      'folder.move': 'Optional position (anchorFolderId, edge before/after, expectedViewRevision) places among destination siblings, atomically with the move and Manual sort; same-parent placement changes only the view. Move a folder subtree within its area, optionally to another Space, preserving IDs. spaceId is the source; destinationSpaceId and nullable parentFolderId select the destination. Rejects cycles and stale revisions; identical sibling names are allowed. Reuse every input including operationId and expectedRevision on retry. Moving to its current location is a no-op.',
       'folder.icon.read': 'Read the uploaded icon of a folder by Space ID, folder ID and hash.',
       'space.avatar.read': 'Read the current uploaded Space avatar using its Space ID and hash.',
     };

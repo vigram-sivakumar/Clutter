@@ -86,8 +86,8 @@ transport/presentation adapters, not independent writers. MCP schemas come
 from the catalogue. The UI uses the same Core through
 [WindowWorkspace](../../../packages/ui/src/window-workspace.mjs);
 ProseMirror/Yjs and EditorSession retain canonical title/body and context
-history. Do not make a separate note-name field or copy folder unique-name
-rules onto notes. No new top-level package or legacy Markdown controller.
+history. Do not make a separate note-name field. Note titles and folder names
+may repeat; IDs define identity. No new top-level package or legacy Markdown controller.
 
 ### Proposed delivery sequence
 
