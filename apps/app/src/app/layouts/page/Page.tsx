@@ -6,7 +6,8 @@ import { shouldShowHeaderSeparator, useHeaderSeparatorMode, useHeaderSeparatorSt
 import type { PageHeaderControlsProps } from './header/PageHeaderControls';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useShortcutHandler } from '@app/shortcuts/ShortcutsProvider';
-import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { EditableTextHandle } from '@components/editable-text/EditableText.types';
 import type { SystemIcon } from '@shared/icon';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
@@ -158,17 +159,9 @@ type PageProps = {
   /** Forwarded to PageTitleSection's More-actions "Show cover image" item — reveals an existing hidden cover without opening the picker. */
   onShowCoverImage?(): void;
   /**
-   * Where the cover renders relative to the title — 'side' (default) or
-   * 'above'. Drives PageCover's placement in the DOM: 'side' keeps it a
-   * sibling of `.page__document` (the original, unchanged layout — see
-   * Page.Cover.css's base `.page__cover` rules); 'above' mounts it
-   * *inside* `.page__content`, immediately before `.page__header`, so it
-   * scrolls with the title/body instead of participating in `.page`'s
-   * outer row layout (see Page.Cover.css's `.page__content > .page__cover`
-   * override, keyed off this DOM position rather than a layout class).
-   * Layout switching itself is never animated — a structural/positional
-   * change, not a visibility change — kept deliberately separate from the
-   * Side layout's Hide/Show collapse transition, which 'above' never uses.
+   * Which geometry slot receives the retained PageCover: 'side' (default)
+   * beside the document, or 'above' inside its scrollport before the header.
+   * Placement is instant; only actual Side Hide/Show changes animate.
    */
   coverLayout?: CoverLayout;
   /** Forwarded to PageCover's "Layout" menu action. */
@@ -189,18 +182,9 @@ type PageProps = {
    */
   onSaveCoverPosition?(layout: CoverLayout, position: number): void;
   /**
-   * React key for `<PageCover>` (not for `Page` itself — same convention
-   * as `titleKey` above), keyed by the active resource's own id (a page's
-   * `activePageId`, a folder's `id`). This is what keeps the Hide/Show
-   * collapse transition (Page.Cover.css's `[data-hidden]` rule) from
-   * playing on navigation: switching to a different resource gives
-   * PageCover a different key, so React mounts a fresh instance rather
-   * than changing `hidden` on the one that was already showing the
-   * previous resource's cover — and a fresh mount always paints its
-   * `hidden` state directly, since CSS transitions never animate an
-   * element's first paint. Only a `hidden` change on an instance that
-   * stays mounted (an actual Hide/Show click on the note that's already
-   * open) ever animates. See Page.Cover.tsx's own `hidden` doc comment.
+   * Resource identity for the retained PageCover and its geometry slots,
+   * not Page itself. Navigation resets the presentation and slot geometry,
+   * so only visibility changes on the same resource animate.
    */
   coverKey?: string;
   /** `false` keeps the cover displayed but removes its menu button (an archived page). Default `true`. */
@@ -341,6 +325,16 @@ export function Page({
   navigationKey,
 }: PageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
+  // The slots own layout; one stable portal host owns the mounted presentation.
+  // Moving the host before paint changes its placement, not React/image identity.
+  const [coverHost] = useState(() => {
+    const host = document.createElement('div');
+    host.className = 'page__cover-host';
+    return host;
+  });
+  const attachCover = useCallback((slot: HTMLDivElement | null) => {
+    if (slot && coverHost.parentNode !== slot) slot.appendChild(coverHost);
+  }, [coverHost]);
   const headerRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   // Reset the one page scrollport only on destination changes, before
@@ -522,7 +516,10 @@ export function Page({
         />
         <div className="page__content" ref={contentRef} data-scroll-viewport="">
           {banner && <PageBanner {...banner} layout={hasAboveCover ? 'inset' : 'full-width'} />}
-          {coverLayout === 'above' && cover}
+          {cover && (
+            <div key={coverKey} className="page__cover-slot" data-layout="above"
+              ref={coverLayout === 'above' ? attachCover : undefined} />
+          )}
           <header
             ref={headerRef}
             className="page__header"
@@ -609,7 +606,11 @@ export function Page({
         </div>
         {bodyOverlay}
       </div>
-      {coverLayout === 'side' && cover}
+      {cover && (
+        <div key={coverKey} className="page__cover-slot" data-layout="side"
+          ref={coverLayout === 'side' ? attachCover : undefined} />
+      )}
+      {cover && createPortal(cover, coverHost)}
     </div>
   );
 }

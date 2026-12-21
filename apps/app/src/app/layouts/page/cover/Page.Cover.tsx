@@ -38,19 +38,10 @@ type PageCoverProps = {
    * hidden is a fact about the resource, not a transient animation state
    * PageCover invents locally.
    *
-   * The collapse/expand transition (Page.Cover.css's `[data-hidden]`
-   * rule) is a pure function of this prop, and PageCover has no logic of
-   * its own distinguishing "the user just toggled this on the open
-   * resource" from "a different resource's already-hidden cover just
-   * mounted" — that distinction is resolved one layer up, by keying this
-   * component on the active resource's id (see PageHost's own
-   * `coverKey`/`titleKey` usage). A fresh mount always paints its final
-   * `hidden` state directly, since CSS transitions never animate an
-   * element's first paint; only a `hidden` prop change on an
-   * already-mounted instance (i.e. a real Hide/Show click on the note
-   * that's already open) animates. This is what keeps navigation between
-   * two notes with different `coverHidden` values instant, with no
-   * flash-then-collapse.
+   * Page owns the geometry slots and keys them by resource. A visibility
+   * change on the same occupied Right slot animates; placement and navigation
+   * paint their final geometry. PageCover retains the loaded image across
+   * placement changes and reports visibility through its data attributes.
    */
   hidden?: boolean;
   /**
@@ -164,11 +155,9 @@ const DRAG_SENSITIVITY = 0.45;
 
 /**
  * Adding, changing, and removing a cover all go through the normal render
- * flow — no loading/mount/unmount choreography of any kind. Only Hide/Show
- * (the `hidden` prop) animates, via Page.Cover.css's `[data-hidden]`
- * collapse transition; see `hidden`'s own doc comment above for how
- * PageHost keying this component by the active resource keeps that
- * transition from firing on navigation.
+ * flow. Page retains this presentation across placement changes and owns
+ * the geometry slots. The Right slot animates visibility, never placement.
+ * See `hidden` for navigation semantics.
  */
 export function PageCover({
   src,
@@ -297,6 +286,9 @@ export function PageCover({
     setPreviousLayout(layout);
     setRepositioning(false);
     setDragPreview(null);
+    dragStartRef.current = null;
+    setImageMenu(null);
+    setOpen(false);
   }
 
   // The one shared way to end repositioning without saving — Escape and
@@ -341,56 +333,50 @@ export function PageCover({
   // A failed cover is collapsed by CSS, so what it measures is not its settled width.
   const failedRef = useRef(false);
   failedRef.current = loadFailure !== null;
-  const prevHiddenRef = useRef(hidden);
+  const previousVisibilityRef = useRef({ hidden, layout });
 
   function syncNaturalWidth(): void {
     const el = coverRef.current;
     if (!el || hiddenRef.current || failedRef.current || transitioningRef.current) {
       return;
     }
-    el.style.setProperty('--page-cover-natural-width', `${el.getBoundingClientRect().width}px`);
+    const width = el.getBoundingClientRect().width;
+    if (width > 0) el.style.setProperty('--page-cover-natural-width', `${width}px`);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    transitioningRef.current = false;
     const el = coverRef.current;
-    if (layout !== 'side' || !el || typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const observer = new ResizeObserver(syncNaturalWidth);
-    observer.observe(el);
-    // React has no `onTransitionCancel`; a cancelled transition (e.g. the
-    // cover is toggled again mid-slide) must not leave the guard stuck on.
-    const onCancel = () => {
+    if (layout !== 'side' || !el) return;
+    // Page moves the host before this effect. The slot, not the aside,
+    // owns the slide; measure immediately at the new settled placement.
+    const slot = el.closest<HTMLElement>('.page__cover-slot');
+    syncNaturalWidth();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncNaturalWidth);
+    observer?.observe(el);
+    const onTransitionFinished = (event: TransitionEvent) => {
+      if (event.target !== slot || event.propertyName !== 'flex-basis') return;
       transitioningRef.current = false;
+      syncNaturalWidth();
     };
-    el.addEventListener('transitioncancel', onCancel);
+    slot?.addEventListener('transitionend', onTransitionFinished);
+    slot?.addEventListener('transitioncancel', onTransitionFinished);
     return () => {
-      observer.disconnect();
-      el.removeEventListener('transitioncancel', onCancel);
+      observer?.disconnect();
+      slot?.removeEventListener('transitionend', onTransitionFinished);
+      slot?.removeEventListener('transitioncancel', onTransitionFinished);
     };
   }, [layout]);
 
   useLayoutEffect(() => {
-    // Compared against the previous value (not a "first run" flag) so a
-    // StrictMode double-invoked mount effect can't be mistaken for a toggle.
-    if (prevHiddenRef.current === hidden) {
-      return;
-    }
-    prevHiddenRef.current = hidden;
-    const el = coverRef.current;
-    // Only a real animation ends in `transitionend`; with reduced motion or
-    // the Above layout (`transition: none`) there is nothing to wait for.
+    const previous = previousVisibilityRef.current;
+    previousVisibilityRef.current = { hidden, layout };
+    if (previous.layout !== layout || previous.hidden === hidden) return;
+    const slot = coverRef.current?.closest<HTMLElement>('.page__cover-slot');
+    // Only a real visibility change on the same slot starts a slide.
     transitioningRef.current =
-      layout === 'side' && !!el && parseFloat(getComputedStyle(el).transitionDuration) > 0;
+      layout === 'side' && !!slot && parseFloat(getComputedStyle(slot).transitionDuration) > 0;
   }, [hidden, layout]);
-
-  function handleCoverTransitionEnd(event: { target: EventTarget; currentTarget: EventTarget; propertyName: string }): void {
-    if (event.target !== event.currentTarget || event.propertyName !== 'flex-basis') {
-      return;
-    }
-    transitioningRef.current = false;
-    syncNaturalWidth();
-  }
 
   // Everything from here to the early return below is hooks and the handlers they read: they run on every render, a
   // src-less one included.
@@ -652,7 +638,6 @@ export function PageCover({
     <aside
       ref={coverRef}
       className="page__cover"
-      onTransitionEnd={handleCoverTransitionEnd}
       data-hidden={hidden || undefined}
       data-load-failed={firstImageFailed || loadFailure !== null || undefined}
       data-emoji-overlap={hasEmoji || undefined}

@@ -128,7 +128,7 @@ describe('the collapse itself (Page.Cover.css)', () => {
   };
 
   it('Side: the failed cover reserves no width, margin or floor, like a hidden one', () => {
-    const body = rule('.page__cover[data-load-failed]');
+    const body = rule('.page__cover-slot:has(.page__cover:is([data-hidden], [data-load-failed]))');
 
     expect(body).toMatch(/flex-grow:\s*0/);
     expect(body).toMatch(/flex-basis:\s*0/);
@@ -137,11 +137,17 @@ describe('the collapse itself (Page.Cover.css)', () => {
   });
 
   it('Above: the failed cover leaves layout entirely, so no gap or empty box is left above the title', () => {
-    expect(rule('.page__content > .page__cover[data-load-failed]')).toMatch(/display:\s*none/);
+    expect(rule('.page__cover-slot[data-layout="above"]:has(.page__cover:is([data-hidden], [data-load-failed]))')).toMatch(/display:\s*none/);
+  });
+
+  it('inactive slots never reserve space; Top never animates while Right retains its slide', () => {
+    expect(rule('.page__cover-slot:empty')).toMatch(/display:\s*none/);
+    expect(rule('.page__cover-slot[data-layout="above"]')).toMatch(/transition:\s*none/);
+    expect(rule('.page__cover-slot')).toMatch(/transition:\s*flex-basis/);
   });
 
   it('no quiet placeholder surface is painted for a failed cover', () => {
-    expect(rule('.page__cover[data-load-failed]')).not.toMatch(/background/);
-    expect(rule('.page__content > .page__cover[data-load-failed]')).not.toMatch(/background/);
+    expect(rule('.page__cover-slot:has(.page__cover:is([data-hidden], [data-load-failed]))')).not.toMatch(/background/);
+    expect(rule('.page__cover-slot[data-layout="above"]:has(.page__cover:is([data-hidden], [data-load-failed]))')).not.toMatch(/background/);
   });
 });

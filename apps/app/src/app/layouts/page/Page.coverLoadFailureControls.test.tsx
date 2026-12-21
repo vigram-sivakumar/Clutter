@@ -118,6 +118,26 @@ describe('title controls, a cover the note itself hides', () => {
   });
 });
 
+it('keeps a failed cover and its recovery toast across placement; explicit Retry starts a new attempt', () => {
+  const ui = (coverLayout: 'above' | 'side') => (
+    <ToastProvider><Page title="Note" coverImage={REMOTE} coverLayout={coverLayout}
+      onSetCoverImage={vi.fn()} onRemoveCoverImage={vi.fn()} /></ToastProvider>
+  );
+  const { rerender } = render(ui('side'));
+  const initial = coverImage();
+  failCover();
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  rerender(ui('above'));
+  expect(coverImage()).toBe(initial);
+  expect(initial.closest('aside')).toHaveAttribute('data-load-failed');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBe(retry);
+  fireEvent.click(retry);
+  expect(coverImage()).not.toBe(initial);
+  loadCover();
+  expect(coverImage().closest('aside')).not.toHaveAttribute('data-load-failed');
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
 describe('pending cover presentation', () => {
   it.each(['side', 'above'] as const)('preserves the existing %s image node and uses one spinner', coverLayout => {
     const { rerender } = render(

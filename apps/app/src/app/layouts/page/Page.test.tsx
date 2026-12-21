@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { Button } from '@components/button/Button';
 import type { PageBannerConfig } from './PageBanner';
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRef } from 'react';
@@ -63,10 +63,10 @@ describe('Page — cover layout placement', () => {
 
     const page = document.querySelector('.page')!;
     const content = document.querySelector('.page__content')!;
-    expect(Array.from(page.children).some((c) => c.classList.contains('page__cover'))).toBe(
-      true
-    );
+    const slot = page.querySelector(':scope > .page__cover-slot[data-layout="side"]')!;
+    expect(slot.querySelector('.page__cover')).toBeInTheDocument();
     expect(content.querySelector('.page__cover')).toBeNull();
+    expect(content.querySelector('.page__cover-slot')).toBeEmptyDOMElement();
   });
 
   it('Above: PageCover renders inside .page__content, immediately before .page__header', () => {
@@ -76,18 +76,103 @@ describe('Page — cover layout placement', () => {
 
     const page = document.querySelector('.page')!;
     const content = document.querySelector('.page__content')!;
-    // Never a direct .page child in Above layout.
-    expect(Array.from(page.children).some((c) => c.classList.contains('page__cover'))).toBe(
-      false
-    );
-    expect(content.firstElementChild!.classList.contains('page__cover')).toBe(true);
+    const slot = content.firstElementChild!;
+    expect(slot.matches('.page__cover-slot[data-layout="above"]')).toBe(true);
+    expect(slot.querySelector('.page__cover')).toBeInTheDocument();
     expect(content.children[1]!.classList.contains('page__header')).toBe(true);
+    expect(page.querySelector(':scope > .page__cover-slot[data-layout="side"]')).toBeEmptyDOMElement();
+  });
+
+  it('retains the loaded cover, image, controls and body across both placement changes', () => {
+    const body = <div data-testid="retained-body" />;
+    const ui = (coverLayout: 'side' | 'above', coverKey = 'note', coverHidden = false) => (
+      <ToastProvider><Page title="Note" body={body} coverKey={coverKey}
+        coverImage="cover.png" coverLayout={coverLayout} coverHidden={coverHidden}
+        coverPositionAbove={25} coverPositionSide={75} onSetCoverLayout={vi.fn()} /></ToastProvider>
+    );
+    const { container, rerender } = render(ui('side'));
+    const cover = container.querySelector('.page__cover')!;
+    const image = cover.querySelector('img')!;
+    const trigger = cover.querySelector('.page__cover__menu');
+    const content = container.querySelector('.page__content')!;
+    const retainedBody = screen.getByTestId('retained-body');
+    const rightSlot = cover.closest('.page__cover-slot')!;
+    const topSlot = content.querySelector('.page__cover-slot')!;
+    fireEvent.load(image);
+    expect(image.style.objectPosition).toBe('75% 50%');
+    rerender(ui('above'));
+    expect(content.querySelector('.page__cover')).toBe(cover);
+    expect(cover.closest('.page__cover-slot')).toBe(topSlot);
+    expect(rightSlot).toBeEmptyDOMElement();
+    expect(cover.querySelector('img')).toBe(image);
+    expect(cover.querySelector('.page__cover__menu')).toBe(trigger);
+    expect(image.style.objectPosition).toBe('50% 25%');
+    expect(screen.getByTestId('retained-body')).toBe(retainedBody);
+    expect(container.querySelectorAll('.page__cover')).toHaveLength(1);
+    rerender(ui('side'));
+    expect(content.querySelector('.page__cover')).toBeNull();
+    expect(container.querySelector('.page__cover')).toBe(cover);
+    expect(cover.closest('.page__cover-slot')).toBe(rightSlot);
+    expect(topSlot).toBeEmptyDOMElement();
+    expect(cover.querySelector('img')).toBe(image);
+    rerender(ui('side', 'note', true));
+    expect(cover).toHaveAttribute('data-hidden');
+    rerender(ui('above'));
+    expect(cover.querySelector('img')).toBe(image);
+    expect(cover).not.toHaveAttribute('data-hidden');
+    rerender(ui('above', 'different-note'));
+    expect(container.querySelector('.page__cover')).not.toBe(cover);
+    expect(image.isConnected).toBe(false);
+    expect(topSlot.isConnected).toBe(false);
+    expect(rightSlot.isConnected).toBe(false);
+  });
+
+  it('keeps a decoded Unsplash image, its credit and a pending quality candidate across placement', async () => {
+    const canonical = 'https://images.unsplash.com/photo-retained-placement?ixid=abc&w=4800';
+    const credit = { name: 'Photographer', url: 'https://unsplash.com/@photographer' };
+    const ui = (coverLayout: 'side' | 'above', coverImage?: string) => (
+      <ToastProvider><Page title="Note" coverKey="note" coverLayout={coverLayout}
+        coverImage={coverImage} coverCredit={credit} /></ToastProvider>
+    );
+    const { container, rerender } = render(ui('side', canonical));
+    const visible = () => container.querySelector<HTMLImageElement>('img.page-cover__image:not([data-quality-pending])')!;
+    const pending = () => container.querySelector<HTMLImageElement>('img[data-quality-pending]');
+    const initial = visible();
+    const attribution = container.querySelector('.page-cover__attribution');
+    Object.defineProperties(initial, {
+      naturalWidth: { value: 1080 }, naturalHeight: { value: 720 },
+    });
+    vi.spyOn(initial, 'getBoundingClientRect').mockReturnValue({ width: 2000, height: 200 } as DOMRect);
+    fireEvent.load(initial);
+    const candidate = pending()!;
+    expect(candidate).not.toBeNull();
+    Object.defineProperties(candidate, {
+      naturalWidth: { value: 2400 }, naturalHeight: { value: 1600 },
+    });
+    let finish!: () => void;
+    Object.defineProperty(candidate, 'decode', { value: () => new Promise<void>(resolve => { finish = resolve; }) });
+    fireEvent.load(candidate);
+    rerender(ui('above', canonical));
+    expect(visible()).toBe(initial);
+    expect(pending()).toBe(candidate);
+    expect(container.querySelector('.page-cover__attribution')).toBe(attribution);
+    await act(async () => finish());
+    expect(visible()).toBe(candidate);
+    expect(pending()).toBeNull();
+    rerender(ui('side', canonical));
+    expect(visible()).toBe(candidate);
+    rerender(ui('side', 'replacement.png'));
+    expect(visible()).not.toBe(candidate);
+    expect(candidate.isConnected).toBe(false);
+    rerender(ui('above'));
+    expect(container.querySelector('.page__cover-slot')).toBeNull();
   });
 
   it('renders no cover element at all when there is no coverImage, regardless of coverLayout', () => {
     render(<Page title="Note" body={<div />} coverLayout="above" />);
 
     expect(document.querySelector('.page__cover')).toBeNull();
+    expect(document.querySelector('.page__cover-slot')).toBeNull();
   });
 });
 
@@ -157,12 +242,9 @@ describe('Page — cover/emoji overlap attribute (Above layout, user emoji only)
     );
 
     const cover = document.querySelector('.page__cover')!;
-    // Fact is still passed through (PageCover doesn't know about layout) —
-    // what actually prevents the overlap in Side is the CSS ancestor
-    // selector, verified structurally: the cover is a .page child, not a
-    // .page__content descendant.
-    expect(cover.parentElement!.classList.contains('page')).toBe(true);
-    expect(document.querySelector('.page__content > .page__cover')).toBeNull();
+    // Only the Top slot applies overlap; the Right slot is outside the scrollport.
+    expect(cover.closest('.page__cover-slot')!.parentElement!.classList.contains('page')).toBe(true);
+    expect(document.querySelector('.page__content .page__cover')).toBeNull();
   });
 
   it('a system icon (not emoji) never sets data-emoji-overlap', () => {

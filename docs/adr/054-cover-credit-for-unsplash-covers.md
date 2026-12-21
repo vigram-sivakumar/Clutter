@@ -117,3 +117,14 @@ Quality hint correction (13 December 2026): a decoded non-improving response con
 ### Unsplash picker previews
 
 The picker uses the 200px display variant of each API thumbnail URL and preserves its attribution parameters. Its search field disables autocorrection and spell checking. The list loader covers the metadata request. Each tile appears independently once its thumbnail is decoded, or shows the existing fallback on failure. The selected cover still uses the cover-size URL and the existing attribution and download reporting.
+
+### Retained page-cover presentation across placement
+
+Top and Right are two geometry slots of the same mounted PageCover, not
+independent image occurrences. Page moves one stable presentation host between
+the slots. The inactive slot occupies no layout space; the Top slot stays inside
+the single page scrollport and the Right slot alone animates visibility. The
+resource key resets both slots and presentation on navigation. A placement change
+retains the decoded image, any in-flight quality candidate and the attribution;
+it does not restart admission or image loading. Crop axes, source identity,
+credit, retry, quality policy and existing metadata operations are unchanged.
