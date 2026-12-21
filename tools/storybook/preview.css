@@ -2,7 +2,7 @@
  * Storybook-only document behaviour. The application shell sets html/body to
  * a fixed viewport height with hidden overflow because the app scrolls inside
  * its own panes. Catalogue stories are documents: they must be scrollable and
- * their full height must be capturable by visual regression.
+ * their full height must be reachable.
  */
 html,
 body {

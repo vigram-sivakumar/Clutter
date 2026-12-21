@@ -84,9 +84,6 @@ const KNOWN_A11Y = {
   'components-menu-parts--group-title-with-action': { 'aria-required-children': 'group title trailing button inside role=menu' },
 };
 
-/** Stories whose pixels are nondeterministic or capture nothing visual, with the reason. */
-const NOT_VISUAL = {};
-
 for (const theme of ['light', 'dark']) {
   for (const { id } of stories) {
     test(`@contract ${id} renders and passes axe (${theme})`, async ({ page }) => {
@@ -116,18 +113,3 @@ test('@contract the story files and the Storybook index list the same stories', 
   const indexed = (await storyIndex(request)).map((entry) => entry.id).sort();
   expect(indexed).toEqual(stories.map((story) => story.id).sort());
 });
-
-for (const theme of ['light', 'dark']) {
-  for (const { id } of stories) {
-    if (id in NOT_VISUAL) continue;
-    test(`@visual ${id} (${theme})`, async ({ page }) => {
-      const problems = await openStory(page, id, { theme });
-      expect(problems).toEqual([]);
-      await expect(page).toHaveScreenshot([theme, `${id}.png`], {
-        animations: 'disabled',
-        caret: 'hide',
-        fullPage: true,
-      });
-    });
-  }
-}

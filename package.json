@@ -17,10 +17,9 @@
     "check:boundaries": "node tools/check-boundaries.mjs",
     "storybook": "storybook dev --config-dir tools/storybook --host 127.0.0.1 --port 6006",
     "storybook:build": "storybook build --config-dir tools/storybook --output-dir dist/storybook",
-    "test:browser": "playwright test --config tools/playwright/playwright.config.mjs --grep-invert @visual",
+    "test:browser": "playwright test --config tools/playwright/playwright.config.mjs",
     "lint:hooks": "eslint --config tools/eslint.config.mjs packages/ui/src tools/storybook",
-    "check:unused": "knip --no-exit-code",
-    "test:visual": "playwright test --config tools/playwright/playwright.config.mjs --grep @visual"
+    "check:unused": "knip --no-exit-code"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

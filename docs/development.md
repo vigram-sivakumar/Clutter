@@ -125,8 +125,6 @@ for the standard application test suite.
 | `npm run storybook` | Component catalogue on localhost:6006, with light/dark theme and axe accessibility panel |
 | `npm run storybook:build` | Build the catalogue into ignored dist/storybook |
 | `npm run test:browser` | Every story's render, `play` function and axe scan in both themes, plus real-pointer interaction specs. It starts its own catalogue on loopback; set `CLUTTER_STORYBOOK_PORT` when another catalogue already holds 6006 |
-| `npm run test:visual -- --update-snapshots` | Explicitly create or refresh visual baselines on the intended platform; review their images before accepting them |
-| `npm run test:visual` | Compare against the reviewed platform-specific baselines |
 | `npm run lint:hooks` | UI React hook rules and dependency warnings |
 | `npm run check:unused` | Advisory Knip report; dynamic native/bundler entrypoints and test imports require source review before removing anything |
 
@@ -154,11 +152,7 @@ before anything is removed. Hosted Chromatic and Sentry are not configured.
 3. Run `npm run test:browser`. A new axe violation is fixed at the component.
    Only an existing production finding goes in the allow-list in
    `tools/playwright/catalogue.spec.mjs`, with its reason.
-4. Create baselines with `npm run test:visual -- --update-snapshots` on macOS,
-   then `npm run test:visual` to confirm they are stable. Review the images
-   before they are accepted; they stay untracked until a commit is authorized.
-   Baselines are written to `tools/playwright/visual-baselines/<platform>/`.
-5. Stories use fixed dates, local stand-ins for Unsplash images and no network,
+4. Stories use fixed dates, local stand-ins for Unsplash images and no network,
    so results do not depend on the day or the connection.
 
 ## CLI and MCP Space commands

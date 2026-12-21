@@ -11,12 +11,10 @@ export default defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.mjs',
   outputDir: '../../test-results/component-browser',
-  // Visual baselines are platform-specific and reviewed before they are accepted.
-  snapshotPathTemplate: '{testDir}/visual-baselines/{platform}/{arg}{ext}',
   use: {
     baseURL,
     browserName: 'chromium',
-    // Fixed locale and zone keep date formatting and visual baselines independent of the host machine.
+    // Fixed locale and zone keep date formatting independent of the host machine.
     locale: 'en-US',
     timezoneId: 'UTC',
     viewport: { width: 900, height: 600 },

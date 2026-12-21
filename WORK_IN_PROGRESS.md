@@ -14,13 +14,15 @@ documentation and verified component contracts. Phases 1 (token catalogue) and 2
 the order: (1) behaviour contracts and regression tests, (2) shared InlineMessage if
 responsibilities match, (3) token-based consolidation preserving intentional
 differences, (4) investigate the nine hook warnings, (5) present visual baselines for
-review. Steps 1-4 are implemented and verified (below); step 5 awaits the user's
-review. Phase 4 (rulebook) is complete; see its section below.
-Git: work/structured-ui-shell at 56cb24224. Other sessions' uncommitted work in this
+review. Steps 1-4 are implemented and verified (below). Step 5 was presented, and the
+user then chose to delete the baselines and drop visual regression (see "Visual testing
+removed"). Phase 4 (rulebook) is complete; see its section below.
+Git: work/structured-ui-shell; this task landed in 585120a17 (pushed to origin) and the
+visual-testing removal below in a follow-up commit (local, not pushed). Other sessions' uncommitted work in this
 checkout (Inbox badge hover section, WorkspaceSidebar.jsx, PageCover*, Page.jsx,
 packages/core|editor, window-workspace.mjs, docs/architecture.md, docs/development.md,
 docs/foundation/START-HERE.md) is not part of this task and was only read. Markdown
-main (`apps/app/src/components`) is a reference only. Nothing committed or pushed.
+main (`apps/app/src/components`) is a reference only.
 
 Evidence (source-confirmed): packages/ui/src/components has 36 shared component
 folders (plus 133 icon SVGs). Importing files: icon 45, button 31, overlay 16,
@@ -79,9 +81,9 @@ Delivered (tooling and stories only; ordinary Storybook stories, no new dependen
 - tools/playwright: storyHarness.mjs (error capture, fixed clock, local image routes,
   theme global), catalogue.spec.mjs (per story x light/dark: renders without
   render/play/console errors + axe; coverage guard that every component folder has a
-  story; story-file/index parity; per story x theme visual), interactions.spec.mjs
+  story; story-file/index parity), interactions.spec.mjs
   (real-pointer hover-reveal checks that userEvent cannot do), config: port via
-  CLUTTER_STORYBOOK_PORT, locale/timezone fixed, platform-keyed baseline path. The two
+  CLUTTER_STORYBOOK_PORT, locale/timezone fixed. The two
   legacy @visual Button tests in components.spec.mjs were removed as subsumed by the
   catalogue (Button States and Dark are stories); their two root PNGs were deleted.
 - Behaviour assertions live in story `play` functions (Testing Library through
@@ -109,9 +111,8 @@ test that stalled during a machine pause and passed on isolated rerun. Visual ba
 are deterministic across two consecutive runs. Not run: npm test (pinned Node
 24.22.1), native WKWebView, Linux baselines.
 
-Visual baselines: tools/playwright/visual-baselines/darwin/{light,dark}/ (264 PNGs,
-132 stories x 2 themes), untracked and NOT accepted. Review sheet (gitignored):
-test-results/visual-review/index.html. Do not commit them before the user approves.
+Visual baselines were generated here (264 PNGs) and later deleted at the user's request;
+see "Visual testing removed".
 
 #### Phase 3 execution — 21 December 2026
 
@@ -182,13 +183,10 @@ identically on a pristine `git archive HEAD` and on HEAD plus the other session'
 changes, with none of this task's changes. Not investigated further; not caused here.
 Not run: native WKWebView, Linux baselines.
 
-Visual baselines: tools/playwright/visual-baselines/darwin/{light,dark}/ now 146 stories
-x 2 = 292 PNGs, untracked and NOT accepted. Against the previous 132: 262 unchanged
-pixel-for-pixel (proof the consolidation changed nothing), 2 intentionally changed
-(Spinner story lost its duplicate case), 28 new (14 stories). Review sheet (gitignored,
-new/changed first): test-results/visual-review/index.html. The menu contract stories are
-play-driven, so their baselines show the end state (menu closed, trigger focused), not
-an open menu.
+Visual baselines (since deleted): against the previous 132 stories, 262 of 264 compared
+unchanged pixel-for-pixel before regeneration, which was the evidence that the
+consolidation changed no presentation; 2 changed intentionally (Spinner story lost its
+duplicate case) and 28 were new.
 
 Remaining known gaps (not in the authorised Phase 3 order): Entry nested-interactive,
 PickerList menuitem parent, OverflowMenu panel back button inside role=menu, Calendar and
@@ -206,8 +204,8 @@ session's uncommitted edits to docs/architecture.md (Page covers), docs/developm
   contract failures are fixed at the owner, allow-list is existing findings only).
 - docs/foundation/AGENTS.md: new "Shared component verification" (claim → evidence table
   in the existing format, required commands, hook warnings are findings, AI generates but
-  never accepts baselines, baselines are platform-specific, exclusions documented beside
-  the check).
+  exclusions documented beside the check; the baseline bullets were removed with visual
+  testing).
 - docs/development.md: "Local component quality tools" corrected (it still described only
   the initial Button/OverflowMenu stories; test:browser no longer needs the catalogue
   closed, CLUTTER_STORYBOOK_PORT) plus "Adding or changing a shared component story".
@@ -219,9 +217,22 @@ Verification: check:boundaries PASS; lint:hooks 0 errors/2 deliberate warnings;
 development.test.mjs 4/4; git diff --check clean; link anchors resolve; no tests assert
 the changed doc text; browser spec still loads and runs.
 
-Next action: user reviews the visual baselines (untracked, not accepted) and decides the
-remaining gaps listed above and when the other session lands so the deferred InlineMessage
-migrations can finish. No commit authorised.
+#### Visual testing removed — 21 December 2026
+
+The user reviewed the baseline question and chose to delete the 292 baseline PNGs and not
+keep visual regression. Removed: tools/playwright/visual-baselines/ and
+test-results/visual-review/ (both untracked, never committed); the `test:visual` script;
+`--grep-invert @visual` from `test:browser`; the NOT_VISUAL map and the per-story
+`@visual` loop in catalogue.spec.mjs; `snapshotPathTemplate` in playwright.config.mjs; the
+baseline steps and rows in docs/development.md and docs/foundation/AGENTS.md. Contract,
+axe and interaction tests are unchanged. Presentation that must not change is now proven
+by computed-style or layout assertions rather than pixels (stated in the rulebook).
+Verification: check:boundaries, lint:hooks, storybook:build and the Playwright suite rerun
+after the removal (results in the commit message).
+
+Next action: pushed commit 585120a17 stands; the follow-up commit is local until the user
+asks for a push. The user decides the remaining gaps listed above and when the other
+session lands so the deferred InlineMessage migrations can finish.
 
 ### Local development quality tools — 21 December 2026
 
