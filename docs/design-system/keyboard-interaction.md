@@ -620,3 +620,25 @@ explicit request. Existing lifecycle, geometry and opacity test expectations
 were updated for document ownership, free sidebar movement and the 50% token;
 execution remains deferred. Domain move/ordering handlers and multi-selection
 remain in their existing main owners.
+
+## Picker focus and Escape return — 21 December 2026
+
+Icon pickers use the existing modal Overlay focus scope so Tab/Shift+Tab stays
+inside the picker. A cover or icon picker opened from More actions registers
+its Back action with the existing OverlayBackContext: Escape returns to the
+menu, then another Escape closes it. Standalone pickers and failed-cover Change
+have no parent-menu step. Backdrop dismissal and the existing expanded trigger
+state retain their current owners. No additional focus or keyboard dispatcher.
+
+Integration source review: main already includes the collection sort summary
+(7a0389a2a), rounded spinner refinements (688992e11, aa6c336a7) and submenu Escape
+changes (fe8caf7f2), consolidated through 97b92d88a and subsequent refinements.
+The old cover batch-loading proposal (e8a5dce8a) is superseded by main's
+06007769a individual decoded-thumbnail publication; preserve the current 200px
+preview selection, loading behaviour and assertions. Only picker-focus-handoff
+(282dd85ab, integrated as 481885bd2) adds runtime changes in this batch.
+This corrects the earlier branch inventory: distinct commit hashes did not mean
+all branch functionality was absent from main. Source/test diff self-reviewed;
+no independent review or tests executed for this integration at the owner's
+explicit request to merge/push/delete without regression. Native/final-gate
+verification remains unexecuted; no repository-wide verification rule changes.
