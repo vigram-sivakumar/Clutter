@@ -279,7 +279,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if(action==='delete-permanently'){
       runResourceMenuChange(toast,async()=>{
         const snapshot=await model.noteSnapshot(id);
-        setDeleteError(null);setDeleteTarget({id,title:summary?.title||'New note',revision:metadata.revision,head:snapshot.head});
+        setDeleteError(null);setDeleteTarget({id,revision:metadata.revision,head:snapshot.head});
       },'delete');return;
     }
     if(action==='trash')runResourceMenuChange(toast,async()=>{
@@ -487,7 +487,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders} readFolderIcon={model.readFolderIcon} readAvatar={readAvatar}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
         onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
-      {deleteTarget&&<NoteDeleteDialog target={deleteTarget} busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
+      {deleteTarget&&<NoteDeleteDialog busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
       {phase !== 'ready' && <StartupFrame error={model.startupError} />}
     </WindowFrame>
   );

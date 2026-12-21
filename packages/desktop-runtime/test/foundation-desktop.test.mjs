@@ -5959,7 +5959,7 @@ test('bundled folder + creates a placed note and shared lifecycle keeps peer vie
   assert.equal(folders.find(item => item.name === 'Vegetables').parentFolderId, null);
   await topMenu(ui); menuItem(ui, 'Move to Trash').click(); await ui.wait(() => banner(ui));
   await topMenu(ui); menuItem(ui, 'Delete permanently').click();
-  const deletion = () => ui.doc.querySelector('[role="dialog"][aria-label="Delete note permanently"]');
+  const deletion = () => ui.doc.querySelector('[role="dialog"][aria-label="Delete permanently?"]');
   await ui.wait(deletion);
   [...deletion().querySelectorAll('button')].find(button => button.textContent === 'Cancel').click();
   await ui.wait(() => !deletion());
@@ -6458,6 +6458,139 @@ test('bundled Duplicate opens topbar copies while sidebar actions retain navigat
   const finalAttempts = writes.filter(input => input.pageId === 'b');
   assert.deepEqual(finalAttempts.at(-1), finalAttempts.at(-2));
   assert.equal(currentPage(), 'b', 'a completed delayed copy never replaces newer user navigation');
+});
+
+test('bundled repeated cover copies can be permanently deleted through the guarded owner without changing their sources', async t => {
+  const { ProfileSpaces, isProfileCommand, toBase64 } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const profile = SqliteProfile.create(join(realpathSync(base), 'copy-cover-purge'));
+  const space = profile.createSpace('Copy cover purge'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read','write'] };
+  let raw = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = await raw({ apiVersion: 1, spaceId, ...input });
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const created = await accepted({ method: 'page.create', pageId: 'a', kind: 'note', content: pageContent('Apricot', ''), properties: {}, operationId: 'create' });
+  await accepted({ method: 'page.update', pageId: 'a', expectedHead: created.head, operationId: 'cover',
+    patch: { cover: { provider: 'link', src: 'https://images.unsplash.com/photo-apricot?w=1080' } } });
+  await accepted({ method: 'page.metadata.update', pageId: 'a', expectedRevision: 1, operationId: 'icon',
+    patch: { icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(3, 3)) } } });
+  const profileDir = profile.directory;
+  profile.close();
+  const dir = await createSession(resources, { profileDir }); sessions.push(dir);
+  const started = await run(dir); assert.equal(started.code, 0, started.err);
+  const m = readSession(dir, resources), url = 'http://127.0.0.1:' + m.port;
+  raw = async input => (await fetch(url + '/api', { method: 'POST', headers: {
+    authorization: 'Bearer ' + m.tokens.ui, 'content-type': 'application/json',
+  }, body: JSON.stringify(input) })).json();
+  const deletions = [], mediaReads = [];
+  let holdMediaRead = false, releaseMediaRead, refusePeer = false, failMediaRead = false;
+  const request = async (address, options) => {
+    if (new URL(address).pathname === '/window-lifecycle') {
+      const input = JSON.parse(options.body);
+      if (input.windowId === 'copy-purge-peer' && refusePeer)
+        options = { ...options, body: JSON.stringify({ ...input, safe: false }) };
+    }
+    const response = await fetch(address, options);
+    if (new URL(address).pathname === '/api') {
+      const input = JSON.parse(options.body);
+      if (input.method === 'page.delete') deletions.push({ input, reply: await response.clone().json() });
+      if (input.method === 'media.read') {
+        if (holdMediaRead) {
+          holdMediaRead = false;
+          await new Promise(resolve => { releaseMediaRead = resolve; });
+        }
+        mediaReads.push(input);
+        if (failMediaRead) return Response.json({ ok: false, error: { code: 'NOT_FOUND' } });
+      }
+    }
+    return response;
+  };
+  const ui = renderBundledBrowser({ url, spaceId: null, initialSpaceId: spaceId, initialPageId: 'a',
+    windowId: 'copy-cover-purge', token: m.tokens.ui, bootNonce: 'purge' }, { request });
+  const peer = renderBundledBrowser({ url, spaceId: null, initialSpaceId: spaceId, initialPageId: 'a',
+    windowId: 'copy-purge-peer', token: m.tokens.ui, bootNonce: 'purge-peer' }, { request });
+  t.after(() => { ui.dom.window.close(); peer.dom.window.close(); });
+  const currentPage = () => ui.doc.querySelector('[data-pane][data-active=true]')?.dataset.page;
+  const action = async label => {
+    ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+    const item = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+    await ui.wait(item); item().click();
+  };
+  await ui.wait(() => ui.active()?.querySelector('h1')?.textContent === 'Apricot' && ui.doc.querySelector('.page-cover__image'));
+  await peer.wait(() => peer.active()?.querySelector('h1')?.textContent === 'Apricot');
+  const image = ui.doc.querySelector('.page-cover__image'), cover = ui.doc.querySelector('.page-cover');
+  image.dispatchEvent(new ui.dom.window.Event('load'));
+  const copies = [];
+  for (let index = 1; index <= 3; index++) {
+    await action('Duplicate');
+    await ui.wait(() => ui.active()?.querySelector('h1')?.textContent === 'Copy of '.repeat(index) + 'Apricot');
+    copies.push(currentPage());
+    assert.ok(ui.doc.querySelector('.page-cover') === cover, 'same-source duplication retains the mounted cover');
+    assert.ok(ui.doc.querySelector('.page-cover__image') === image, 'the decoded image is not requested or decoded again');
+  }
+  await action('Move to Trash');
+  await ui.wait(() => ui.doc.querySelector('.page-banner')?.textContent.includes('This note is in Trash.'));
+  await action('Delete permanently');
+  const dialog = () => ui.doc.querySelector('[role="dialog"][aria-label^="Delete"]');
+  await ui.wait(dialog);
+  assert.ok(dialog().textContent.includes('This note will be permanently deleted. You can’t undo this action.'));
+  assert.ok(!dialog().textContent.includes('owned tasks'));
+  refusePeer = true;
+  [...dialog().querySelectorAll('button')].find(node => node.textContent === 'Delete permanently').click();
+  await ui.wait(() => deletions.length || dialog()?.querySelector('[role="alert"]'));
+  assert.equal(deletions.at(-1)?.reply.error?.code, 'SAVE_REQUIRED');
+  await ui.wait(() => dialog()?.querySelector('[role="alert"]')?.textContent.includes('Finish saving changes in your other Clutter windows'));
+  assert.equal((await accepted({ method: 'page.read', pageId: copies[2] })).title, 'Copy of Copy of Copy of Apricot');
+  refusePeer = false;
+  await ui.wait(() => ![...dialog().querySelectorAll('button')].find(node => node.textContent === 'Delete permanently').disabled);
+  [...dialog().querySelectorAll('button')].find(node => node.textContent === 'Delete permanently').click();
+  await ui.wait(() => deletions.length === 2);
+  assert.equal(deletions.at(-1)?.reply.ok, true, JSON.stringify(deletions) + ' ' + dialog()?.textContent);
+  await ui.wait(() => !dialog() && currentPage() === copies[1]);
+  assert.equal((await raw({ apiVersion: 1, method: 'page.read', spaceId, pageId: copies[2] })).error.code, 'NOT_FOUND');
+  assert.equal((await accepted({ method: 'page.read', pageId: 'a' })).title, 'Apricot');
+  // Uploaded copies keep their one display URL while validating each newly
+  // scoped attachment; holding that read must not collapse the cover.
+  const displayUrls = [], revoked = [];
+  ui.dom.window.URL.createObjectURL = blob => { const value = 'blob:display-' + displayUrls.length; displayUrls.push({ value, bytes: blob.size }); return value; };
+  ui.dom.window.URL.revokeObjectURL = value => revoked.push(value);
+  const sourceId = currentPage(), source = await accepted({ method: 'page.read', pageId: sourceId });
+  const coverBytes = screenshotPng(30, 10);
+  await accepted({ method: 'page.update', pageId: sourceId, expectedHead: source.head, operationId: 'uploaded-cover',
+    patch: { cover: { provider: 'upload', name: 'Apricot.png', mime: 'image/png', payload: toBase64(coverBytes) } } });
+  await ui.wait(() => ui.doc.querySelector('.page-cover__image')?.src.startsWith('blob:display-'));
+  const uploaded = ui.doc.querySelector('.page-cover__image'); uploaded.dispatchEvent(new ui.dom.window.Event('load'));
+  holdMediaRead = true;
+  await action('Duplicate');
+  await ui.wait(() => currentPage() !== sourceId && releaseMediaRead);
+  assert.ok(ui.doc.querySelector('.page-cover__image') === uploaded, 'same immutable bytes stay visible during the new scoped read');
+  releaseMediaRead();
+  await ui.wait(() => mediaReads.some(input => input.pageId === currentPage()));
+  const uploadedCopy = currentPage();
+  await action('Duplicate');
+  await ui.wait(() => currentPage() !== uploadedCopy && mediaReads.some(input => input.pageId === currentPage()));
+  assert.ok(ui.doc.querySelector('.page-cover__image') === uploaded);
+  assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 1);
+  assert.ok(!revoked.includes(uploaded.src));
+  assert.equal(new Set(mediaReads.map(input => input.pageId)).size, 3);
+  // A failed scoped read retires the prior display rather than showing it
+  // indefinitely. Retry uses the existing recovery action and a fresh URL.
+  failMediaRead = true;
+  const beforeFailure = currentPage();
+  await action('Duplicate');
+  await ui.wait(() => currentPage() !== beforeFailure && ui.doc.querySelector('.page-cover-recovery'));
+  assert.equal(ui.doc.querySelector('.page-cover__image'), null);
+  assert.ok(revoked.includes(uploaded.src));
+  assert.equal((await accepted({ method: 'page.read', pageId: currentPage() })).cover.provider, 'asset');
+  failMediaRead = false;
+  [...ui.doc.querySelectorAll('.page-cover-recovery button')].find(button => button.textContent === 'Retry').click();
+  await ui.wait(() => ui.doc.querySelector('.page-cover__image')?.src.startsWith('blob:display-'));
+  assert.notEqual(ui.doc.querySelector('.page-cover__image').src, uploaded.src);
+  assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 2);
 });
 
 test('bundled Note Rename and Edit reuse shared fields and Core guards without navigating the invoking note', async t => {

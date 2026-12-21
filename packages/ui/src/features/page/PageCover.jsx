@@ -43,7 +43,7 @@ export function PageCover({
   const unsplash = isUnsplashImageUrl(image.src);
   const source = unsplash ? unsplashCoverUrl(image.src) : image.src;
   const { presentation, visibleRef } = useDisplayImage(source, {
-    scope: JSON.stringify([resource.id, image.unsplash?.photoId ?? source]),
+    scope: source,
     enabled: !hidden,
   });
   const retained = presentation.retainedImage;
@@ -59,13 +59,12 @@ export function PageCover({
   }, [failed, ready, onLoadFailureChange]);
 
   useEffect(() => {
-    if (!hidden) return;
     setOpen(false);
     setContextPoint(null);
     drag.current = null;
     setDragPreview(null);
     setRepositioning(false);
-  }, [hidden]);
+  }, [hidden, resource.id]);
 
   useLayoutEffect(() => {
     const cover = coverRef.current;

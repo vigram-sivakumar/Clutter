@@ -635,8 +635,14 @@ positions belong to the window UI. PageWithCover owns one mounted cover
 presentation and one stable React portal host. Page and the active pane
 provide physical layout slots; movement of that host between them does not
 recreate the cover, image element, or shared progressive loading state. The
-slots and host contribute no layout boxes of their own. A different page,
-source, or explicit retry retires the relevant occurrence. Resizing may request
+slots and host contribute no layout boxes of their own. Cover actions and layout
+belong to the current page, while the mounted image belongs to its source.
+Opening a duplicate with the same image keeps the decoded element and quality
+state. Each new local attachment still receives a scoped media read; identical
+immutable bytes retain the one existing display URL while that read settles.
+Different content, model or explicit retry replaces the relevant occurrence;
+failure and removal release it. Display URLs retire on replacement/unmount.
+Resizing may request
 a sharper tier, while the existing presentation retains the decoded visible
 image until the replacement is ready. Input within the top cover follows the
 active pane's existing focus-intent path, including two views of one note.

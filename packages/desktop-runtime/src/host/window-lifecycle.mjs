@@ -1,3 +1,5 @@
+import { Fault } from '@clutter/core';
+
 // Live window coordination for every client of the same runtime owner.
 export class WindowLifecycle {
   constructor({ exists, fallback }) {
@@ -21,7 +23,7 @@ export class WindowLifecycle {
     return () => {
       if (this.windows.get(windowId) === entry) {
         this.windows.delete(windowId);
-        for(const item of this.settlements.values())item.waiters.get(windowId)?.reject(Error('WINDOW_DISCONNECTED'));
+        for(const item of this.settlements.values())item.waiters.get(windowId)?.reject(new Fault('WINDOW_DISCONNECTED'));
       }
     };
   }
@@ -33,7 +35,7 @@ export class WindowLifecycle {
       const pending=targets.map(window=>new Promise((resolve,reject)=>item.waiters.set(window.windowId,{resolve,reject})));
       for(const window of targets)window.send({type:'resources-prepare',spaceId,pageIds,token});
       let timer;
-      try {await Promise.race([Promise.all(pending),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('SAVE_SETTLEMENT_TIMEOUT')),timeout);})]);}
+      try {await Promise.race([Promise.all(pending),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Fault('SAVE_SETTLEMENT_TIMEOUT')),timeout);})]);}
       finally {clearTimeout(timer);}
     } catch(error) {this.finishResources(token,[],false);throw error;}
   }
@@ -59,7 +61,7 @@ export class WindowLifecycle {
   acknowledgeResources(windowId,token,safe) {
     const item=this.settlements.get(token),waiter=item?.waiters.get(windowId);
     if(!waiter || typeof safe!=='boolean')throw Error('INVALID_SETTLEMENT');
-    if(safe)waiter.resolve();else waiter.reject(Error('SAVE_REQUIRED'));
+    if(safe)waiter.resolve();else waiter.reject(new Fault('SAVE_REQUIRED'));
   }
   finishResources(token,unavailablePageIds=[],accepted=false) {
     const item=this.settlements.get(token);if(!item)return;

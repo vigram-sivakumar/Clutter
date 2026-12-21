@@ -6,6 +6,81 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Duplicate cover continuity and permanent-delete failure — 21 December 2026
+
+User reports a disappearing/reappearing cover when opening a duplicate and a
+failed permanent deletion of a duplicated, trashed note. Requests main's delete
+wording. Baseline is published 199ef99c4, clean original checkout and identical
+local recovery tree. Local task branch work/structured-ui-shell recreated from
+that original local commit; prior recovery branches retained. Standing push
+authority applies; no merge.
+
+Approved confirmation: main's title/button, with generic truthful description:
+“This note will be permanently deleted. You can’t undo this action.” Main's
+recoverable macOS Trash promise does not apply to Structured's SQLite purge.
+No lifecycle/storage/task policy change; no bypass of a refused save guard.
+
+| Boundary | Owner / evidence needed |
+| --- | --- |
+| Duplicate reveal/cover | Existing navigation prime, EditorWorkspace projection, PageWithCover portal and useDisplayImage; preserve same-source presentation |
+| Purge | ProfileSpaces, existing SQLite page/history/media transaction and window settlement; duplicate then Trash/delete, retry and unaffected original |
+| Confirmation | Existing NoteDeleteDialog/Confirmation; main wording reference with accurate Structured lifecycle |
+
+Implemented/source-reviewed:
+- PageWithCover keyed the cover by note ID, and PageCover scoped loading by
+  note ID too. Opening the same photo in a copy recreated the decoded element.
+  The mounted image now follows its source; page actions/layout remain scoped
+  to the resource and transient cover controls reset on resource changes.
+- Uploaded covers keep one existing display URL for identical immutable bytes
+  in the same model while every new attachment still receives its scoped read.
+  Failure/removal/replacement/unmount releases that URL; explicit Retry starts
+  a fresh display attempt. This is the existing single presentation owner,
+  not another image cache or content projection.
+- Confirmed an independent error-classification defect: a window refusing the
+  existing pre-delete save check produced Error(SAVE_REQUIRED), which the real
+  owner collapsed into INTERNAL_ERROR. Runtime coordination now uses the
+  existing Core Fault envelope for SAVE_REQUIRED, SAVE_SETTLEMENT_TIMEOUT and
+  WINDOW_DISCONNECTED. Shared resource feedback explains these failures.
+  Unsafe deletion still refuses; retry succeeds only after all windows agree.
+- Simplified the production confirmation and removed unused title data from
+  that dialog. Updated its existing story and added cover continuity play.
+
+Evidence on pinned Node24.22.1/macOS local candidate:
+- Cover regression failed before the source-lifetime correction (the same
+  image/cover DOM was replaced), and passes after. Three successive copies
+  retain the actual mounted image. The emitted app talks to the actual packed
+  owner/HTTP/Core/SQLite, not a reimplementation of its mutation route.
+- Save refusal regression failed before typed faults (INTERNAL_ERROR instead
+  of SAVE_REQUIRED), then passes with clear InlineMessage and successful retry.
+  Deletion of a third-generation copy preserves its source and prior copies.
+- PASS all 106 runtime/component/navigation/window-host tests; reran all 11
+  window-host tests after the typed-fault correction. PASS six final emitted
+  cases: saved-page shell, joint note lifecycle, resource pickers, existing
+  Duplicate/retry, cover-copy/purge with peer refusal, Note Rename/Edit.
+  Final cover/purge case rerun also passes failed scoped media read, URL
+  retirement, existing Retry and restored cover. Tests preserve fresh copy
+  identities, scoped reads, source icons/history and receipt/reopen semantics.
+- PASS final Core/runtime typechecks, boundaries (400 sources), whitespace,
+  hooks lint (0 errors; the same 2 previously explained description/focus
+  warnings), and Storybook build including production confirmation/cover plays.
+- BLOCKED four light/dark browser/axe cases at Chromium launch: macOS
+  MachPortRendezvous bootstrap_check_in permission denied/SIGTRAP. Storybook
+  server now starts; browser execution/paint/axe remain unverified.
+
+The reported session's exact delete trigger is still unconfirmed: fresh-profile
+ordinary deletion passed before the feedback correction, while the injected
+peer refusal demonstrably reproduced the generic error. Read-only native owner
+metadata/diagnostic inspection made no content changes and did not recover the
+failed response. No user note was deleted. User could not find the long Network
+response; do not ask them to keep searching or claim this establishes the exact
+cause of their screenshot. New feedback makes any save refusal actionable.
+Logs: /tmp/clutter-{copy-cover-before-concise,delete-settlement-before,
+delete-settlement-after,copy-cover-tests,copy-cover-window-host,
+cover-delete-final-emitted,cover-delete-final-recovery,cover-delete-final-hooks,
+cover-delete-final-storybook,copy-cover-browser}.log.
+Next: publish this reviewed candidate under the standing push authority,
+then native acceptance after pull; no merge.
+
 ### Active-only copies and topbar reveal — 21 December 2026
 
 Approved: folder duplication includes only active folders/notes and skips a

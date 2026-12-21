@@ -24,26 +24,41 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   const layout = layouts.get(page.id) ?? defaultLayout;
   const { placement, hidden } = layout;
   const [loadedAsset, setLoadedAsset] = useState(null);
+  const assetDisplay = useRef(null);
   const asset = savedNote && page.cover?.provider === 'asset' ? page.cover : null;
   const attachmentId = asset?.attachmentId, assetHash = asset?.hash;
   const assetKey = asset && JSON.stringify([page.id, attachmentId, assetHash, attempt]);
   useEffect(() => {
-    if (!assetKey) return;
-    let active = true, url;
+    if (!assetKey) {
+      assetDisplay.current = null;
+      setLoadedAsset(null);
+      return;
+    }
+    let active = true;
     void model.readPageCover(page.id, { attachmentId, hash: assetHash }).then(blob => {
       if (!active) return;
-      url = URL.createObjectURL(blob);
-      setLoadedAsset({ key: assetKey, src: url });
+      const previous = assetDisplay.current;
+      const display = previous?.model === model && previous.hash === assetHash && previous.attempt === attempt
+        ? previous
+        : { model, hash: assetHash, attempt, src: URL.createObjectURL(blob) };
+      assetDisplay.current = display;
+      setLoadedAsset(display);
     }).catch(() => {
-      if (active) setLoadedAsset({ key: assetKey, failed: true });
+      if (active) {
+        assetDisplay.current = null;
+        setLoadedAsset({ model, hash: assetHash, attempt, failed: true });
+      }
     });
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-      setLoadedAsset(previous => previous?.key === assetKey ? null : previous);
-    };
-  }, [assetKey, attachmentId, assetHash, model, page.id]);
-  const loaded = loadedAsset?.key === assetKey ? loadedAsset : null;
+    return () => { active = false; };
+  }, [assetKey, attachmentId, assetHash, model, page.id, attempt]);
+  const loadedSrc = loadedAsset?.src;
+  useEffect(() => () => {
+    if (loadedSrc) URL.revokeObjectURL(loadedSrc);
+  }, [loadedSrc]);
+  // A scoped read still validates each new attachment. Already decoded bytes
+  // of the same immutable object remain visible while that read settles.
+  const loaded = loadedAsset?.model === model && loadedAsset.hash === assetHash && loadedAsset.attempt === attempt
+    ? loadedAsset : null;
   const savedCover = useMemo(() => {
     if (!page.cover) return null;
     if (page.cover.provider === 'asset') return loaded?.src ? { src: loaded.src, isLocal: true } : null;
@@ -186,7 +201,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   const inNotePane = savedNote && placement === 'above';
   const coverView = cover && (
     <PageCover
-      key={JSON.stringify([page.id, cover.src, attempt])}
+      key={JSON.stringify([cover.src, attempt])}
       image={cover}
       resource={page}
       placement={placement}

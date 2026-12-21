@@ -3416,6 +3416,46 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   assert.equal(stable(ok(await exec(copy))), stable(duplicated), 'replay does not re-read a deleted source or create another copy');
 });
 
+test('a duplicated note with an uploaded icon can be trashed and permanently deleted without harming other copies', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-copy-delete-'));
+  let profile = SqliteProfile.create(join(fixture, 'profile'));
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Delete copies'), principal = { spaceId, peerId: 'copies', scopes: ['read','write'] };
+  let core, service;
+  const attach = () => { core = new ProfileSpaces(profile, undefined, qualifiedEngine); service = new SpaceService(profile.space(spaceId), qualifiedEngine); };
+  attach();
+  const exec = input => { const command = parseCommand({ apiVersion: 1, spaceId, ...input });
+    return isProfileCommand(command) ? core.execute(command, principal) : service.execute(command, principal); };
+  ok(await exec(create(spaceId)));
+  let page = ok(await exec({ method: 'page.read', pageId: 'p' }));
+  ok(await exec({ method: 'page.update', pageId: 'p', expectedHead: page.head, operationId: 'cover',
+    patch: { cover: { provider: 'link', src: 'https://images.unsplash.com/photo-1?w=1080' } } }));
+  const icon = ok(await exec({ method: 'page.metadata.update', pageId: 'p', expectedRevision: 1, operationId: 'icon',
+    patch: { favorite: true, icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(3, 3)) } } }));
+  const copies = [];
+  let id = 'p';
+  for (let index = 0; index < 3; index++) {
+    page = ok(await exec({ method: 'page.read', pageId: id }));
+    const metadata = profile.listPageMetadata(spaceId).find(item => item.pageId === id);
+    const command = { method: 'page.duplicate', pageId: id, expectedHead: page.head, expectedRevision: metadata.revision, operationId: 'copy-' + index };
+    const copy = ok(await exec(command)); copies.push({ command, copy }); id = copy.resourceId;
+  }
+  page = ok(await exec({ method: 'page.read', pageId: id }));
+  const trashed = ok(await exec({ method: 'page.trash', pageId: id, expectedRevision: 1, operationId: 'trash' }));
+  const deletion = { method: 'page.delete', pageId: id, expectedRevision: trashed.revision, expectedHead: page.head, confirm: true, operationId: 'delete' };
+  const result = ok(await exec(deletion));
+  assert.deepEqual(ok(await exec(deletion)), result);
+  for (const pageId of ['p', ...copies.slice(0, -1).map(item => item.copy.resourceId)]) {
+    assert.equal(ok(await exec({ method: 'page.read', pageId })).cover.src, page.cover.src);
+    const read = profile.readPageIcon(spaceId, pageId, icon.icon.hash);
+    assert.equal(read.bytes.length, icon.icon.bytes);
+  }
+  assert.deepEqual(ok(await exec(copies.at(-1).command)), copies.at(-1).copy);
+  code(await exec({ method: 'page.read', pageId: id }), 'NOT_FOUND');
+  profile.close(); profile = SqliteProfile.reopen(join(fixture, 'profile')); attach();
+  assert.deepEqual(ok(await exec(deletion)), result);
+});
+
 test('Note placement and lifecycle are atomic, guarded and retain history and owned tasks through peers',async t=>{
   const fixture=mkdtempSync(join(realpathSync(tmpdir()),'clutter-note-complete-')),directory=join(fixture,'profile');
   let profile=SqliteProfile.create(directory);t.after(()=>{profile.close();rmSync(fixture,{recursive:true,force:true});});

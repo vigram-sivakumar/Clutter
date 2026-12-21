@@ -322,12 +322,12 @@ test('resource settlement waits for every affected window and refuses unsafe, di
   assert.equal(events.get('a').at(-1).accepted, true);
   assert.deepEqual(events.get('b').at(-1).unavailablePageIds, ['note', 'owned-task']);
   assert.equal(lifecycle.busy('source', 'a'), false);
-  const unsafe = assert.rejects(lifecycle.prepareResources('source', ['note'], 'trash'), /SAVE_REQUIRED/);
+  const unsafe = assert.rejects(lifecycle.prepareResources('source', ['note'], 'trash'), error => error.code === 'SAVE_REQUIRED');
   lifecycle.acknowledgeResources('a', 'trash', false); await unsafe;
   assert.equal(events.get('b').at(-1).accepted, false);
-  const gone = assert.rejects(lifecycle.prepareResources('source', ['note'], 'disconnected'), /WINDOW_DISCONNECTED/);
+  const gone = assert.rejects(lifecycle.prepareResources('source', ['note'], 'disconnected'), error => error.code === 'WINDOW_DISCONNECTED');
   disconnectB(); await gone;
-  await assert.rejects(lifecycle.prepareResources('source', ['note'], 'timeout', 5), /SAVE_SETTLEMENT_TIMEOUT/);
+  await assert.rejects(lifecycle.prepareResources('source', ['note'], 'timeout', 5), error => error.code === 'SAVE_SETTLEMENT_TIMEOUT');
   assert.equal(lifecycle.settlements.size, 0);
   lifecycle.stop();
 });

@@ -4,6 +4,7 @@ import { Dialog } from '../../../packages/ui/src/components/dialog/Dialog';
 import { Confirmation } from '../../../packages/ui/src/components/confirmation/Confirmation';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { Input } from '../../../packages/ui/src/components/input/Input.jsx';
+import { NoteDeleteDialog } from '../../../packages/ui/src/features/page/NoteLifecycle.jsx';
 
 export default { title: 'Components/Dialog', component: Dialog };
 
@@ -63,7 +64,13 @@ function ConfirmationExample(props) {
 }
 
 export const ConfirmDanger = {
-  render: () => <ConfirmationExample title="Delete note permanently?" description="This note and its history will be removed." confirmLabel="Delete" onConfirm={() => {}} onCancel={() => {}} />,
+  render: () => <NoteDeleteDialog onConfirm={() => {}} onClose={() => {}} />,
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Delete permanently?' });
+    expect(within(dialog).getByText('This note will be permanently deleted. You can’t undo this action.')).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    expect(within(dialog).getByRole('button', { name: 'Delete permanently' })).toBeVisible();
+  },
 };
 export const ConfirmPrimary = {
   render: () => <ConfirmationExample title="Move note?" description="It will leave its folder." confirmLabel="Move" confirmVariant="primary" onConfirm={() => {}} onCancel={() => {}} />,

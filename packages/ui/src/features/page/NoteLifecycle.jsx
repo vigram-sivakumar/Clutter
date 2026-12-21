@@ -11,9 +11,9 @@ export function noteTrashBanner(metadata,onRestore,disabled) {
   } : undefined;
 }
 
-export function NoteDeleteDialog({target,busy,error,onConfirm,onClose}) {
-  return <Dialog open aria-label="Delete note permanently" size="medium" onClose={onClose} dismissible={!busy} scrim="strong">
-    <Confirmation title="Delete note permanently?" description={'“'+target.title+'” and its owned tasks, attachments and history will be permanently deleted. This cannot be undone.'}
+export function NoteDeleteDialog({busy,error,onConfirm,onClose}) {
+  return <Dialog open aria-label="Delete permanently?" size="medium" onClose={onClose} dismissible={!busy} scrim="strong">
+    <Confirmation title="Delete permanently?" description="This note will be permanently deleted. You can’t undo this action."
       confirmLabel={busy?'Deleting…':'Delete permanently'} confirmDisabled={busy} defaultAction="cancel" onConfirm={onConfirm} onCancel={onClose}>
       {error&&<InlineMessage>{error}</InlineMessage>}
     </Confirmation>

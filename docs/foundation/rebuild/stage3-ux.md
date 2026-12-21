@@ -536,8 +536,11 @@ For inherited Trash, the banner says that the folder is trashed and labels its
 action Restore folder; it restores the actual ancestor, retaining independent
 descendant Trash. Trashed note/folder menus contain Restore followed by Delete
 permanently, separated by lifecycle/destructive groups. Permanent note deletion
-uses the shared confirmation dialog, defaults to Cancel, and explicitly states
-that owned tasks, attachments and history will be removed.
+uses the shared confirmation dialog and defaults to Cancel. Its title and button
+match main: “Delete permanently?” / “Delete permanently”. The description is
+generic and truthful for Structured's irreversible purge: “This note will be
+permanently deleted. You can’t undo this action.” Main's recoverable macOS Trash
+wording does not apply to SQLite notes.
 
 ## History when moving notes between Spaces — 20 December 2026
 
