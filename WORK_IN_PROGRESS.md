@@ -56,8 +56,16 @@ Verification on the local candidate with pinned Node24.22.1/macOS:
   this phase. Earlier page corner correction remains published, not rewritten.
 Logs: /tmp/clutter-active-copy-{final-tests,navigation,emitted,cli-mcp,
 final-hooks}.log. Final typecheck/boundary command also exited 0.
-Next: commit and publish this reviewed candidate using
-the existing expected-head guard; no merge.
+Published source at c6adf661edc2e0c1609aaf28fa3fc26e93f843d0 on work/structured-ui-shell,
+parent 5b238d400. All 14 uploaded blobs and complete tree
+20d1e67784a293e8078eb8a172fecc73452cc501 exactly match reviewed local
+candidate 7881fb9e5. Expected-head fast-forward and independent branch read
+confirmed publication. This follow-up changes only the ledger; no merge.
+Local source history is retained under recovery/active-copy-topbar-local after
+publication because API commits have different metadata from local Git commits.
+Next: pull --ff-only in the original checkout and observe topbar/sidebar copies
+and the previously fixed page corner in the native app. Folder pages/topbar
+remain deferred. No further implementation is pending in this approved scope.
 
 ### Page document corner clipping — 21 December 2026
 
