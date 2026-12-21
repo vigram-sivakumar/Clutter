@@ -144,8 +144,12 @@ describe('PageCover — More actions menu', () => {
 
     fireEvent.click(screen.getByText('Change cover image'));
     const trigger = screen.getByRole('button', { name: 'More actions' });
-    // The modal picker owns dismissal; its background trigger is inert.
+    // The modal picker owns dismissal; its background trigger is inert. Escape steps back to the menu, then closes it.
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Cover image' }), { key: 'Escape' });
+    expect(screen.getByText('Change cover image')).toBeInTheDocument();
+    expect(document.querySelector('.image-picker')).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     fireEvent.click(trigger); // reopens
 
     expect(screen.getByText('Change cover image')).toBeInTheDocument();

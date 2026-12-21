@@ -338,3 +338,17 @@ describe('PageHeaderMoreActionsMenu — the Properties control', () => {
     });
   });
 });
+
+describe('PageHeaderMoreActionsMenu — the icon picker view', () => {
+  it('is a modal named Choose icon, and Escape steps back to the menu before closing it', () => {
+    renderMenu();
+    fireEvent.click(screen.getByText('Change icon'));
+    const picker = screen.getByRole('dialog', { name: 'Choose icon' });
+    expect(picker).toBeInTheDocument();
+    fireEvent.keyDown(picker, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Choose icon' })).toBeNull();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+});

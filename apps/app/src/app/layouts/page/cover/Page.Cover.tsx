@@ -842,6 +842,8 @@ export function PageCover({
         {view === 'picker' && onSetCoverImage && (
           <div className="page__cover__picker">
             <ImagePicker
+              // Escape steps back to the menu it was opened from; opened straight on the picker (the failed-cover toast) it closes.
+              onBack={openOnPicker ? undefined : () => setView('menu')}
               // A cover above the title is wide, one beside it is tall: Unsplash searches for that shape.
               unsplashOrientation={layout === 'above' ? 'landscape' : 'portrait'}
               onRemove={() => {

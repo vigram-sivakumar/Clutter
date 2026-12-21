@@ -127,10 +127,10 @@ type MenuView = 'root' | 'emoji' | 'cover';
  * wrapped around either. ImagePicker already has its own header/dismiss
  * button (`.image-picker__header`); it's repointed to `setView('root')`
  * instead of a full close, so it doubles as this menu's "back to More
- * actions" for the cover view. EmojiTray has no such control of its own
- * — there's deliberately no substitute added here either, so leaving the
- * emoji view is via Escape/backdrop click (`Overlay`'s own `onClose`),
- * same as `IconPicker`'s existing standalone usage already works.
+ * actions" for the cover view. EmojiTray has no such control of its own;
+ * both views register an Escape back step (`onBack`, the same mechanism a
+ * submenu uses), so Escape returns to this menu and a second Escape (or a
+ * backdrop click) closes it, like every other menu-launched picker.
  *
  * Description's own item (`onEditDescription`) opens the description
  * editor — this is the ONLY surface it's offered from (final UX decision:
@@ -285,8 +285,8 @@ export function PageHeaderMoreActionsMenu({
         anchorRef={anchorRef}
         side="bottom"
         alignment="start"
-        modal={view === 'cover'}
-        aria-label="Cover image"
+        modal={view === 'cover' || view === 'emoji'}
+        aria-label={view === 'emoji' ? 'Choose icon' : 'Cover image'}
         suppressReturnFocusRef={suppressReturnFocusRef}
       >
         {view === 'root' && (
@@ -368,6 +368,7 @@ export function PageHeaderMoreActionsMenu({
 
         {view === 'emoji' && (
           <IconPickerContent
+            onBack={() => setView('root')}
             onCancel={() => setOpen(false)}
             hasIcon={Boolean(emoji || hasImageIcon)}
             onSelect={(selected) => {
@@ -388,6 +389,7 @@ export function PageHeaderMoreActionsMenu({
         {view === 'cover' && onSetCoverImage && (
           <div className="page-header-more-actions-menu__cover">
             <ImagePicker
+              onBack={() => setView('root')}
               // Every source closes the menu, but only once the cover has actually been applied (applyCover).
               // Unlike the page cover's own picker, which stays open on an Unsplash pick so the user can keep
               // browsing, this menu is a one-shot way to give a page its first cover.

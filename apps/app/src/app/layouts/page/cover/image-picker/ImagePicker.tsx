@@ -8,8 +8,11 @@ import { ImagePickerAsset } from './ImagePicker.Asset';
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
 import { AppIcon } from '@shared/icon';
 import { Button } from '@components/button/Button';
+import { useOverlayBackAction } from '@components/overlay/OverlayBackContext';
 
 interface ImagePickerProps {
+  /** Escape steps back to the menu this picker was opened from, like a submenu's `onBack`. Without it Escape closes. */
+  onBack?: () => void;
   /** When given, the header shows a Remove button that clears the cover. */
   onRemove?: () => void;
   /** `credit` is set when the pasted address was an Unsplash photo page, resolved through the API. */
@@ -46,6 +49,7 @@ function readStoredImageSource(): ImageSource {
 }
 
 export function ImagePicker({
+  onBack,
   onRemove,
   onLinkSubmit,
   onUploadSubmit,
@@ -56,6 +60,7 @@ export function ImagePicker({
   const [imageSource, setImageSource] = useState<ImageSource>(
     readStoredImageSource
   );
+  useOverlayBackAction(onBack);
 
   const handleImageSourceChange = (source: ImageSource) => {
     localStorage.setItem(IMAGE_SOURCE_STORAGE_KEY, source);

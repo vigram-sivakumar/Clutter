@@ -3,6 +3,7 @@ import { useId, useState, type RefObject } from 'react';
 import { Button } from '@components/button/Button';
 import { EmojiTray } from '@components/emoji-tray/EmojiTray';
 import { Popover } from '@components/popover/Popover';
+import { useOverlayBackAction } from '@components/overlay/OverlayBackContext';
 import type {
   OverlayAlignment,
   OverlaySide,
@@ -24,6 +25,8 @@ export interface IconPickerContentProps {
   /** Image source: a native file path on Upload, or a validated web URL on Save. */
   onUploadImage?: (source: string) => void;
   onCancel?: () => void;
+  /** Escape steps back to the menu this picker was opened from, like a submenu's `onBack`. Without it Escape closes. */
+  onBack?: () => void;
   onRemove?: () => void;
   removeLabel?: string;
   /** Space creation has no index; preserve its pre-existing upload formats. */
@@ -37,10 +40,12 @@ export function IconPickerContent({
   onSelect,
   onUploadImage,
   onCancel,
+  onBack,
   onRemove,
   removeLabel = 'Remove icon',
   allowUnindexedImages = false,
 }: IconPickerContentProps) {
+  useOverlayBackAction(onBack);
   const [tab, setTab] = useState<IconTab>('emoji');
   const tabsId = useId();
   const emojiPanel = `${tabsId}-emoji-panel`;
@@ -158,6 +163,8 @@ export function IconPicker({
     <Popover
       anchorRef={anchorRef}
       returnFocusRef={returnFocusRef}
+      modal
+      aria-label="Choose icon"
       open={open}
       onClose={onClose}
       side={side ?? (content.onUploadImage ? 'bottom' : undefined)}

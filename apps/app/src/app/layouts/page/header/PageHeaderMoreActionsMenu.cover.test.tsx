@@ -124,8 +124,12 @@ describe('PageHeaderMoreActionsMenu — keyboard cover picker', () => {
     expect(link).toHaveAttribute('aria-pressed', 'true');
     expect(images).toHaveAttribute('aria-pressed', 'false');
     expect(document.activeElement).toBe(link);
+    // Escape steps back to the menu the picker came from; a second Escape closes it and returns to the trigger.
     fireEvent.keyDown(link, { key: 'Escape' });
     expect(pickerOpen()).toBe(false);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions' }));
   });
 });

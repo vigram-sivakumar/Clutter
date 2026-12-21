@@ -216,4 +216,14 @@ describe('IconPicker without image capability', () => {
     expect(screen.queryByText('Image')).toBeNull();
     expect(screen.queryByText('Upload')).toBeNull();
   });
+  it('is a modal named Choose icon that keeps Tab and Shift+Tab inside the picker', () => {
+    render(<Harness />);
+    const dialog = screen.getByRole('dialog', { name: 'Choose icon' });
+    // Narrow the grid first: every emoji is a tab stop, and the full grid makes each Tab slow under load.
+    fireEvent.change(screen.getByPlaceholderText('Search emoji'), { target: { value: 'mango' } });
+    for (const shiftKey of [true, true, false, false, false]) {
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+  });
 });

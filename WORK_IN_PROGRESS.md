@@ -1,9 +1,22 @@
-# Collection sort summary — temporary handover
+# Markdown UI branch integration
 
-Branch testing/collection-sort-summary, accepted base b311a19d4f6a8300c1f05828c16ff6e47ae32af1. Separate from unverified menu-submenu-escape, cover-picker-loading and asset-embed-refinements. Owner approved root Sort by summary with secondary foreground text before chevron, including effective default; direction remains inside submenu.
+Base main: 4d79d98f6. Owner requests integration/push/deletion of four Markdown
+branches, with no regression execution. Self-review only; native acceptance
+and the full gate are waived for this requested integration, not reported passed.
 
-Discovery: CollectionViewMenu already uses resolveCollectionView and shared folder levelSort; existing Entry trailing slot supports text plus icon, .secondary utility supplies exact requested token without new CSS. Canonical propertyLabel and SIDEBAR_SORT_OPTIONS avoid duplicate labels. Effective ordering and explicit saved selection intentionally differ for independent collections; folder sort uses effectiveSidebarSort (including Manual/legacy Kind). Display-only, no change to config, callbacks, order, sort ticks/direction, reset or Escape semantics. If effective independent key is not offered by the current projection, omit summary rather than imply a nonexistent option. Accessible name stays stable and current value has aria-description. Compared new component and shared metadata override; unnecessary and broader scope. Existing independent PDF/other menus untouched.
+Source review found collection-sort-summary 7a0389a2a, spinner changes
+688992e11/aa6c336a7 and menu-submenu-escape fe8caf7f2 already represented
+in main. Their replay has no source delta. Cover batch publication e8a5dce8a
+is superseded by main 06007769a (individual thumbnail decode publication);
+retain that newer behaviour, thumbnail URL selection and updated tests.
+Preserve current sort summary, submenu identities and relocated documentation.
 
-Coverage: default and explicit asset preferences, invalid fallback, direction omission, callback after actual selection and controlled rerender, folder Manual/legacy alias/shared order override, original root layout and no standalone option; existing integration selectors migrated from combined row text to canonical label without changing assertions. Design contract updated. Source review only; runtime, native 220px visual fit and final acceptance pending. No merge authorized.
+Remaining delta: picker-focus-handoff 282dd85ab. Existing OverlayBackContext
+owns back registration; picker content opts in, standalone icon pickers become
+modal, menu-launched icon/cover pickers return on Escape. Failed-cover Change
+starts directly at the picker and still closes rather than returning to a menu.
+Retained cover placement remains intact. Regression changes retained, not run.
 
-Final candidate source review: the asset Last edited option is feature-gated at the accepted base; regression now checks its fallback in Assets and its valid label in notes. Existing selector assertions preserved. No tests executed.
+Next: preserve decisions in keyboard interaction contract, remove this temporary
+file, review final diff, fast-forward/push main, delete the four remote branches
+and this temporary local integration branch. Do not delete unrelated branches.
