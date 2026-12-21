@@ -6,6 +6,77 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+
+### Local development quality tools — 21 December 2026
+
+Authorised: install account-free development tooling to improve reusable component
+consistency, browser interaction tests, accessibility and code maintenance.
+No production UX/architecture change, no cloud upload, no native/profile changes,
+no automatic commit/push/merge. Worktree is a fresh isolated Structured clone at
+published HEAD 781b85fd8e7ffe8c73e1f3a3595d02c50b29b61a; the menu/covers patch
+record below is historical (now published by that commit); native acceptance
+remains pending and is not superseded by tooling work.
+
+Audit: existing npm test uses Node24.22.1 and Node's test runner with jsdom and
+esbuild emitted-app tests; preserve those checks. Existing check:boundaries owns
+package, platform and retired-source/dependency directions; do not add a second
+dependency checker. Root lock uses exact versions and npm ci --ignore-scripts.
+No Storybook, Playwright, Testing Library, axe, ESLint or Knip dependencies were
+found in the root manifest. Hosted Chromatic/Sentry deferred since they require
+account/project configuration and external uploads; local screenshot comparison
+is the alternative. Tooling only: dev dependency graph and opt-in scripts/config,
+preview real components using the shared stylesheet; no runtime imports or
+alternative Core/editor/transport paths.
+
+Implemented in this isolated worktree (no commit/push): exact root dev
+dependencies for Storybook/React-Vite, Playwright, axe, React/DOM Testing Library,
+ESLint React Hooks and Knip. Reuse the real shared Button, OverflowMenu and
+App.css in tools/storybook with both Clutter themes. Browser tests check active
+trigger after pointer leave and a replacement panel, Escape back/close,
+pointer-open no focus restoration versus keyboard-open focus restoration
+(existing overlay contract), disabled controls, Tab and axe. Visual comparisons
+are separate, opt-in; baselines must be reviewed on the intended platform
+before committing. No production source or workspace runtime manifests changed.
+The exact lock still has all 123 original non-dev node_modules entries at
+unchanged version/integrity and no new non-dev entries.
+
+Verification:
+- PASS clean npm ci --ignore-scripts --no-audit --no-fund and npm ls --depth=0
+  in a separate manifest/lock mirror. No postinstall scripts executed.
+- PASS npm run storybook:build (real component and CSS graph).
+- PASS npm run test:browser -- --repeat-each=2 (6/6) and visual snapshot create
+  then compare (2/2) using an isolated Chromium158.0.8127.0 in Linux. The normal
+  Playwright Chromium CDN returned HTTP403 here and system chromium lacks its
+  binary, so the supported executablePath override was tested; the package's
+  pinned browser and Mac native behavior remain unverified. Linux snapshots
+  were reviewed and retired from this source patch, not promoted as Mac baselines.
+  The initial pointer-open focus assertion contradicted the existing anchored
+  overlay modality policy; the new test explicitly checks both pointer and
+  keyboard policy and awaits actual active-descendant reconciliation.
+- PASS npm run typecheck; npm run check:boundaries (398 shared source files);
+  focused pinned Node24.22.1 Linux UI/menu/editor-boundary checks (16/16).
+- ESLint UI hook check: 0 errors, 9 existing exhaustive-deps warnings. Knip
+  generated an advisory report (dynamic bundle paths/unused exports require
+  review). Testing Library is installed, not a rewrite of the existing suite.
+- npm audit --package-lock-only --audit-level=high found one high-severity
+  existing undici 7.29.0 entry (unchanged in both locks); not a clean audit and
+  not corrected in this tooling-only task.
+- Started the broader pinned-runtime suite; five observed failures were
+  independently reproduced in the clean original 781b85f checkout: offline
+  CLI/MCP discovery and negotiation (31 vs 27 named tools), sorting/manual
+  resource dates, bundled folder Move close guard and bundled per-level sorting.
+  Stopped full run after baseline reproduction; remaining tests unrun, no
+  complete-suite pass claimed. No product assertions or runtime logic altered.
+- Git diff reviewed: no new semantic owners, feature/native imports or production
+  UI changes. Tooling scripts remain opt-in, no cloud/project token or upload.
+
+Next action: apply the reviewed source-only patch on clean exact baseline
+781b85fd8e7ffe8c73e1f3a3595d02c50b29b61a, run npm ci --ignore-scripts,
+npx playwright install chromium, npm run test:browser and npm run storybook on
+the user's Mac. Review platform baselines before using test:visual as a gate.
+Existing failures and dependency advisory remain separate work; no merge
+candidate or native acceptance is claimed.
+
 ### Reported presentation and menu regressions — 20 December 2026
 
 Authorised: preserve read-mode icon appearance while disabling interaction;

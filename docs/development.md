@@ -111,6 +111,39 @@ preparing a restored editor. Save and recovery controls used in earlier
 capability checks are retained in test fixtures. See the current
 checkpoint before reproducing a historical UI checklist.
 
+## Local component quality tools
+
+These account-free development checks use a separate preview; they are not
+part of the desktop app, and never open a real Space or write user data.
+Storybook telemetry is disabled. Install the locked packages with
+`npm ci --ignore-scripts` as usual, then install the browser once with
+`npx playwright install chromium`. Use the existing pinned Node runtime
+for the standard application test suite.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run storybook` | Component catalogue on localhost:6006, with light/dark theme and axe accessibility panel |
+| `npm run storybook:build` | Build the catalogue into ignored dist/storybook |
+| `npm run test:browser` | Real Chromium interactions and axe checks, starting the catalogue on loopback automatically (close any existing catalogue first) |
+| `npm run test:visual -- --update-snapshots` | Explicitly create or refresh visual baselines on the intended platform; review their images before accepting them |
+| `npm run test:visual` | Compare against the reviewed platform-specific baselines |
+| `npm run lint:hooks` | UI React hook rules and dependency warnings |
+| `npm run check:unused` | Advisory Knip report; dynamic native/bundler entrypoints and test imports require source review before removing anything |
+
+The preview imports the actual `packages/ui/src/App.css` and shared component
+implementations; no duplicate CSS or feature behavior is maintained. The initial
+Button and OverflowMenu stories exercise actual variants and menu replacement
+panels. Browser tests verify expansion, persistent trigger appearance, Escape
+back/close and focus restoration in both themes. Testing Library is available
+for future user-facing React/DOM assertions in the existing test harness.
+Do not treat package installation, a story, or an axe scan as comprehensive
+component acceptance. Add a story and relevant interaction regression when
+extending a reusable control, while preserving existing emitted-app tests,
+Core/CLI/MCP coverage and required target macOS/WKWebView observations.
+The existing boundary checker remains the architecture authority. Knip and the
+initial lint warnings are review findings, not automatic code deletion or a
+new release gate. Hosted Chromatic and Sentry are not configured.
+
 ## CLI and MCP Space commands
 
 The bundled command uses its own pinned Node runtime. It connects to the
