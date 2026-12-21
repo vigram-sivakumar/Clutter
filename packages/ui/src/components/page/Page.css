@@ -31,6 +31,8 @@
   z-index: 2;
   border-radius: inherit;
   background: var(--surface-primary);
+  /* Clip opaque retained panes to this outline without adding a scroll owner. */
+  overflow: clip;
   padding-bottom: 1px;
 }
 

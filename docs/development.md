@@ -601,8 +601,10 @@ retry; an exact replay returns the same copied identities. Only the selected
 note title or folder name gets `Copy of `, with no number. Subfolder/note names
 inside a copied folder remain unchanged. Copying a copy adds another prefix.
 The whole subtree receives new IDs and fresh history, including owned tasks and
-media attachments. Description, icon, favorite, content, task values, cover and
+media attachments. Description, icon, content, task values, cover and
 internal container sorts are copied. Links to other notes keep their targets.
+Favorite status is not inherited by any copied note or folder, including
+descendants. The originals remain in Favorites.
 The current selection, open note, folder disclosure and opening activity stay
 unchanged. Identical folder names are allowed for all operations; use IDs to
 distinguish them. Schema 22 removes the earlier sibling-name restriction.

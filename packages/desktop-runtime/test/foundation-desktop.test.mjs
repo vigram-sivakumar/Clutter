@@ -6368,6 +6368,8 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
   const folder = await exec({ method: 'folder.create', name: 'Fruit', area: 'notes', parentFolderId: null, operationId: 'folder' });
   for (const [pageId, title] of [['a', 'Apricot'], ['b', 'Banana']])
     await exec({ method: 'page.create', pageId, kind: 'note', parentFolderId: folder.folderId, content: pageContent(title, 'Keep body'), properties: {}, operationId: 'create-' + pageId });
+  await exec({ method: 'page.metadata.update', pageId: 'a', expectedRevision: 1,
+    operationId: 'favorite-source', patch: { favorite: true } });
   const layout = new WindowStateStore(profile.directory), writes = [];
   let loseReply = false;
   const request = async (address, options) => {
@@ -6402,6 +6404,8 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
   await duplicate(ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'));
   await ui.wait(() => row('Copy of Apricot'));
   assert.equal(ui.active(), retained); assert.equal(writes.at(-1).pageId, 'a');
+  const favorites = [...ui.doc.querySelectorAll('.section-header__title')].find(node => node.textContent === 'Favorites').closest('.section');
+  assert.deepEqual([...favorites.querySelectorAll('.sidebar__note-title')].map(node => node.textContent), ['Apricot'], 'duplicate does not join Favorites');
   const originalDisclosure = tree().querySelector('button[aria-expanded]').getAttribute('aria-expanded');
   await duplicate(tree().querySelector('button[aria-label="More actions"]'));
   await ui.wait(() => [...ui.doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Copy of Fruit'));

@@ -3236,7 +3236,11 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   const exec = input => client.execute({ apiVersion: 1, spaceId, ...input });
   const folder = ok(await exec({ method: 'folder.create', name: 'Projects', area: 'notes', parentFolderId: null,
     operationId: 'folder', description: 'Keep folder details', icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(2, 2)) } }));
+  const favoriteFolder = ok(await exec({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1,
+    operationId: 'favorite-folder', patch: { favorite: true } }));
   const child = ok(await exec({ method: 'folder.create', name: 'Child', area: 'notes', parentFolderId: folder.folderId, operationId: 'child' }));
+  ok(await exec({ method: 'folder.update', folderId: child.folderId, expectedRevision: 1,
+    operationId: 'favorite-child', patch: { favorite: true } }));
   const content = body('Keep body', 'Rich title');
   content.value.content[0].content[0].marks = [{ type: 'link', attrs: { href: 'https://example.com' } }];
   content.value.content[1].content.push({ type: 'note_reference', attrs: { pageId: 'p', label: 'Original' } });
@@ -3284,17 +3288,18 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   assert.deepEqual(core.affectedPageIds({ apiVersion: 1, spaceId, ...copy }, principal).sort(), ['owned-task', 'p']);
   const m = profile.listPageMetadata(spaceId).find(page => page.pageId === duplicated.resourceId);
   assert.equal(m.parentFolderId, child.folderId); assert.equal(m.description, 'Keep description');
-  assert.equal(m.favorite, true); assert.deepEqual({ ...m.icon }, { type: 'emoji', emoji: '🍋' });
+  assert.equal(m.favorite, false); assert.deepEqual({ ...m.icon }, { type: 'emoji', emoji: '🍋' });
+  assert.equal(profile.listPageMetadata(spaceId).find(page => page.pageId === 'p').favorite, true, 'source stays favoured');
   assert.deepEqual(ok(await exec({ method: 'page.read', pageId: 'p' })), before);
   code(await exec({ method: 'page.read', pageId: duplicated.resourceId, atSequence: original.sequence }), 'NOT_FOUND');
   const repeated = ok(await exec({ ...copy, operationId: 'second-copy' }));
   assert.equal(ok(await exec({ method: 'page.read', pageId: repeated.resourceId })).title, snapshot.title);
   const nested = ok(await exec({ ...copy, pageId: duplicated.resourceId, expectedHead: snapshot.head, expectedRevision: 1, operationId: 'copy-of-copy' }));
   assert.equal(ok(await exec({ method: 'page.read', pageId: nested.resourceId })).title, 'Copy of Copy of Rich title');
-  const folderCommand = { method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: 1, operationId: 'folder-copy' };
+  const folderCommand = { method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: favoriteFolder.revision, operationId: 'folder-copy' };
   const { runHumanCli } = await import('../src/cli.mjs');
   let out = '';
-  const human = await runHumanCli(['folders', 'duplicate', folder.folderId, '--space', spaceId, '--revision', '1', '--operation-id', folderCommand.operationId, '--json'],
+  const human = await runHumanCli(['folders', 'duplicate', folder.folderId, '--space', spaceId, '--revision', String(favoriteFolder.revision), '--operation-id', folderCommand.operationId, '--json'],
     { connect: async () => client, input: { isTTY: false }, output: { write: value => { out += value; } }, errorOutput: { write: value => assert.fail(value) } });
   assert.equal(human.ok, true);
   const tree = JSON.parse(out), rows = profile.listFolders(spaceId, 'notes');
@@ -3306,6 +3311,10 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   assert.equal(stable(JSON.parse(noteOut)), stable(duplicated), 'human note duplicate replays the same Core command');
   assert.equal(rows.find(f => f.folderId === tree.resourceId).name, 'Copy of Projects');
   assert.equal(rows.find(f => f.folderId === tree.folders.find(f => f.sourceId === child.folderId).resourceId).name, 'Child');
+  assert.ok(tree.folders.every(item => rows.find(folder => folder.folderId === item.resourceId).favorite === false), 'all copied folders start unfavoured');
+  assert.ok([folder.folderId, child.folderId].every(id => rows.find(folder => folder.folderId === id).favorite === true), 'source folder favorites remain');
+  const copiedIds = new Set(tree.pages.map(item => item.resourceId));
+  assert.ok(profile.listPageMetadata(spaceId).filter(page => copiedIds.has(page.pageId)).every(page => page.favorite === false), 'child notes start unfavoured');
   const copiedNote = tree.pages.find(page => page.sourceId === 'p').resourceId;
   assert.equal(ok(await exec({ method: 'page.read', pageId: copiedNote })).title, 'Rich title');
   const copiedView = profile.listCollectionViews(spaceId, 'notes').find(view => view.parentFolderId === tree.folders.find(f => f.sourceId === child.folderId).resourceId);
@@ -3313,7 +3322,7 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   const frames = [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'copies', version: '1' }, capabilities: {} } },
     { jsonrpc: '2.0', method: 'notifications/initialized' },
-    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_folder_duplicate', arguments: { spaceId, folderId: folder.folderId, expectedRevision: 1, operationId: 'mcp-copy' } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'clutter_folder_duplicate', arguments: { spaceId, folderId: folder.folderId, expectedRevision: favoriteFolder.revision, operationId: 'mcp-copy' } } },
     { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'clutter_page_duplicate', arguments: { spaceId, pageId: 'p', expectedHead: before.head, expectedRevision: 2, operationId: copy.operationId } } },
   ];
   const result = await processRun([join(here, 'fixtures/stdio-entry.mjs'), 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', route, principal);

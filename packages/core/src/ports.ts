@@ -37,7 +37,7 @@ export type PageTransfer = { pageId: string; expectedHead: string; kind: PageKin
 export type PageSortProjection = { pageId: string; expectedHead: string; title: string };
 export type DuplicationPlan = {
   folders: { source: Folder; copy: Folder }[];
-  pages: { source: Stored; metadata?: PageMetadata; root: Root; links: AssetLinks; parentFolderId: string | null }[];
+  pages: { source: Stored; metadata?: PageMetadata; root: Root; links: AssetLinks; parentFolderId: string | null; favorite: boolean }[];
   creation?: Extract<Mutation, { method: 'page.create' }>;
   views: { source: CollectionView; copy: CollectionView }[];
 };

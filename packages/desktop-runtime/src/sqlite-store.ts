@@ -568,7 +568,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
         this.db.prepare(`UPDATE page_metadata SET parent_folder_id=?,description=?,icon=?,icon_hash=?,favorite=?,trashed_at=?
           WHERE space_id=? AND page_id=?`).run(page.parentFolderId, m.description, icon ? stable(icon) : null,
-            icon && 'hash' in icon ? icon.hash : null, m.favorite ? 1 : 0, m.trashedAt ?? null, spaceId, page.root.pageId);
+            icon && 'hash' in icon ? icon.hash : null, page.favorite ? 1 : 0, m.trashedAt ?? null, spaceId, page.root.pageId);
       }
       for (const { source, copy } of plan.views) {
         const current = this.listCollectionViews(spaceId, source.area).find(view => view.parentFolderId === source.parentFolderId);

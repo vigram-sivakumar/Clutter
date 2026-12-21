@@ -5,6 +5,25 @@ import { openStory } from './storyHarness.mjs';
 // running transition to finish before asserting that something did NOT change.
 const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
 
+for (const theme of ['light', 'dark']) {
+  test('rounded document clips the opaque child at the side-cover seam in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'components-page--rounded-document-clips-opaque-children', { theme })).toEqual([]);
+    await settled(page);
+    const documentSurface = page.locator('.page__document');
+    const content = page.getByTestId('opaque-scroll-content');
+    await expect(documentSurface).toHaveCSS('overflow', 'clip');
+    const seamIsCover = () => documentSurface.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(bounds.right - 1, bounds.bottom - 2)?.closest('.page-cover'));
+    });
+    expect(await seamIsCover()).toBe(true);
+    await content.evaluate(node => { node.scrollTop = 120; });
+    await expect.poll(() => content.evaluate(node => node.scrollTop)).toBe(120);
+    expect(await documentSurface.evaluate(node => node.scrollTop)).toBe(0);
+    expect(await seamIsCover()).toBe(true);
+  });
+}
+
 // Behaviour that needs a real pointer or real hit-testing (CSS :hover), which story play functions cannot
 // produce with synthetic events.
 

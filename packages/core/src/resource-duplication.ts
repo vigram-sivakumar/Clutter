@@ -66,7 +66,7 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     // Preserve the normal name length/character contract; never truncate a name.
     const copy = parseFolder({ ...folder, folderId: folderIds.get(folder.folderId)!, name,
       parentFolderId: folderIds.get(folder.parentFolderId ?? '') ?? folder.parentFolderId,
-      createdAt: timestamp, updatedAt: timestamp, revision: 1 });
+      createdAt: timestamp, updatedAt: timestamp, revision: 1, favorite: false });
     plan.folders.push({ source: folder, copy });
   }
   for (const previous of roots) {
@@ -112,7 +112,7 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     const current = metadata.find(page => page.pageId === previous.pageId);
     if (previous.kind === 'note' && !current) throw new Fault('PAGE_NOT_FOUND');
     plan.pages.push({ source: previous, ...(current ? { metadata: current as PageMetadata } : {}), root, links,
-      parentFolderId: folderIds.get(current?.parentFolderId ?? '') ?? current?.parentFolderId ?? null });
+      parentFolderId: folderIds.get(current?.parentFolderId ?? '') ?? current?.parentFolderId ?? null, favorite: false });
     if (!plan.creation) plan.creation = { apiVersion: 1, method: 'page.create', operationId: command.operationId,
       spaceId, pageId: root.pageId, kind: root.kind, content, properties: projected.properties };
   }

@@ -6,6 +6,84 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Page document corner clipping — 21 December 2026
+
+User additionally authorised fixing the diagnosed bottom-right document corner.
+Source: Page.css gives page__document the radius/background but no child clip;
+Workspace.css editor-pane has an opaque square surface-primary background.
+The transparent topbar leaves the top curve visible while panes paint over
+the bottom curve. Main's Page.css is the visual reference but has no Structured
+retained-pane topology. Keep existing pane backgrounds/split separation and
+scroll owners; use CSS overflow:clip at the existing rounded document boundary.
+The installed target already uses overflow:clip in page__content/Workspace.
+
+Impact: shared Page.css clipping; built-CSS component regression; production
+Page/PageCover story and hit-test/scroll contract. No new component, wrapper,
+scroll owner, dependency, native logic or content operation. Favourite exclusion
+is separately committed at local 4a60ccaf8, still pending the authorised push.
+Implemented: page__document uses overflow:clip with its existing inherited
+radius. Kept pane backgrounds, topbar, cover overlap and scrolling untouched.
+Overlays keep their existing document-body/outlet portal outside this clipped
+surface. No extra layout wrapper or document/editor remount.
+
+Verification (pinned Node24.22.1/macOS):
+- Built-CSS regression failed before the correction (empty overflow vs clip),
+  then PASS all 8 existing component cases after the correction. The check
+  confirms document clipping while existing content retains overflow-y:auto.
+- PASS four emitted app cases: retained cover startup/placement, saved-page
+  shell/title surface, shared resource pickers and Duplicate/no navigation.
+- PASS Storybook build, boundaries (400 sources), whitespace and hooks lint
+  (0 errors, the same 2 pre-existing deliberate description/focus warnings).
+  Added a production Page/PageCover story and light/dark hit-test/scroll contract.
+- BLOCKED browser/axe suite at server startup in the restricted environment.
+  A direct installed Chromium launch also aborts with EPERM/SIGABRT. Native
+  corner paint and real hit-testing remain unobserved, not claimed as passes.
+Logs: /tmp/clutter-page-clipping-{before,components,emitted,storybook,hooks,
+browser,renderer}.log. Source/architecture review complete at this scope.
+Next: commit and push this CSS change with the verified Favourite correction;
+retain the recorded native/browser acceptance limits.
+
+### Duplicate correction — exclude Favorites, 21 December 2026
+
+User correction: new copies must not inherit favorite status. Apply to the
+selected note/folder and every copied descendant through the shared Core
+planner; retain source favorite flags. No other copy policy is authorised to
+change. User also requests a report on other fields that should be excluded.
+Already excluded: source IDs, revisions/history/receipts, original created/
+edited timestamps, opened activity, live contexts/navigation/selection and
+window display state. Current child-container sorts, task completion/properties
+and independently trashed children remain copied; discuss before changing them.
+
+Local working branch work/structured-ui-shell starts at published aa90dbf9.
+Recovered from the original local checkout after verifying identical source
+trees. Existing rules/instructions and preceding duplication evidence apply.
+Impact: Core planner decides favorite=false, typed copy plan carries that
+value, existing SQLite writer applies it. UI/CLI/MCP keep the same commands.
+Verify favoured source notes/folders/children stay favoured, every new copy is
+unfavoured, exact retries/reopen and the emitted Favorites projection.
+Implemented/source-reviewed: Core sets favorite=false on every new folder and
+page in the copy plan. SQLite applies that explicit value while validating the
+original metadata unchanged. Existing copies, subsequent user changes and
+accepted exact-retry receipts are not rewritten. No new command/schema/UI
+owner or dependency. Updated the existing UX/architecture/development contract.
+
+Verification on the local candidate, pinned Node24.22.1/macOS:
+- The new expected-unfavoured regression failed against the prior code
+  (true !== false), then passed with this policy change.
+- PASS all 65 runtime/Core cases, including actual human CLI and named MCP,
+  favoured source folder/child/note preservation, all copied descendants
+  unfavoured, atomic rollback, exact replay, reopen and media retention.
+- PASS two emitted-app cases: existing Favorites operations and Duplicate;
+  a duplicated favourite does not add a new Favorites shortcut, and the
+  existing navigation/retry/close assertions remain passing.
+- PASS both TypeScript checks, boundaries (400 sources) and whitespace.
+  No shared-control/style changes; prior native/browser limits still apply.
+Logs: /tmp/clutter-duplicate-favorites-before.log,
+/tmp/clutter-copy-favorite-{core,ui}.log.
+The remote task branch was reread at aa90dbf9 before publication.
+Next: authorised commit/push of this verified correction. Discuss excluding
+trashed children separately; task completion/dates remain unchanged.
+
 ### Note and folder Duplicate — 21 December 2026
 
 Authorised implementation: one Core operation path for UI, CLI and MCP.

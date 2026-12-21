@@ -582,8 +582,10 @@ Repeated duplication of the original may produce identical sibling names.
 Duplicating a prefixed item adds another prefix. Folder names need not be
 unique, consistently across Create, Rename, Edit, Move and Duplicate.
 Duplicate in the same parent with fresh identities and fresh history; preserve
-child names, content, description, icon, cover, favorite, task values and saved
+child names, content, description, icon, cover, task values and saved
 child-container sorts. References to other notes keep their targets.
+Every copied note and folder starts unfavourited, including descendants; the
+source favorite flags remain unchanged.
 Do not open, select, focus, expand or start renaming the copy. No success toast.
 Use the existing error/retry feedback and pending-operation close guard.
 The requested global menu reorder was withdrawn: keep the existing order.

@@ -18,6 +18,7 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
         import { Page } from './components/page/Page.jsx';
         import { PageBanner } from './components/page/PageBanner.jsx';
         import { focusFromTab } from './interaction/inputModality';
+        import './App.css';
         window.calls = { row: 0, trailing: 0, pill: 0, remove: 0 };
         window.tabInto = (target, event) => focusFromTab(target, event);
         createRoot(document.querySelector('#root')).render(<>
@@ -38,7 +39,7 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
         </>);
       `,
     },
-    bundle: true, write: false, format: 'iife', platform: 'browser',
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
   });
   const errors = [];
   const console = new VirtualConsole();
@@ -47,8 +48,11 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
     runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console,
   });
   try {
-    dom.window.eval(output.outputFiles[0].text);
     const doc = dom.window.document;
+    const style = doc.createElement('style');
+    style.textContent = output.outputFiles.find(file => file.path.endsWith('.css')).text;
+    doc.head.append(style);
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
     for (let n = 0; n < 100 && !doc.querySelector('textarea'); n++)
       await new Promise(resolve => setTimeout(resolve, 5));
     const row = doc.querySelector('.entry');
@@ -69,6 +73,9 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
     assert.equal(name.selectionStart, name.value.length);
     assert.equal(name.selectionEnd, name.value.length);
     const content = doc.querySelector('.page__content');
+    assert.equal(dom.window.getComputedStyle(doc.querySelector('.page__document')).overflow, 'clip',
+      'the rounded document clips opaque descendants without becoming a scroll container');
+    assert.equal(dom.window.getComputedStyle(content).overflowY, 'auto', 'the existing content keeps owning scroll');
     assert.ok(content.hasAttribute('data-scroll-viewport'));
     assert.deepEqual([...content.children].map(node => node.classList[0]), ['page-banner', 'test-cover', 'page-title-section']);
     const banner = content.firstElementChild;

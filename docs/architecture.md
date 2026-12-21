@@ -486,6 +486,9 @@ The existing root/head/reference writer joins that transaction. Immutable asset
 bytes are reused with new attachment identities and independent reachability.
 Only the selected root receives the literal `Copy of ` prefix. Child names,
 rich content, task values and outgoing note-reference targets are preserved.
+Core explicitly sets favorite=false for every copied note and folder, including
+descendants; source metadata remains unchanged. The typed duplication plan
+carries that policy to the existing SQLite writer for all clients.
 No revision history, opening activity, contexts or navigation state are copied.
 An untitled note receives only the literal prefix; placeholder text is not saved.
 Normal name/content size limits still apply and a refused copy writes nothing.
@@ -560,6 +563,11 @@ appearance with pointer/tab/click interaction disabled; Restore uses the shared
 outline button and PageBanner foreground-on-danger treatment.
 
 ## Page covers
+
+The rounded page__document owns clipping of its opaque retained descendants
+with overflow:clip. The existing page content/pane scrollports remain the
+scroll owners; document clipping does not create another scroll container.
+This preserves both document-side curves against the overlapping side cover.
 
 The shared Unsplash picker uses the authenticated desktop host to browse the
 existing Cloudflare Worker. The Worker owns the provider key. The app starts

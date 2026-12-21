@@ -6,6 +6,7 @@ import { PageTopBar } from '../../../packages/ui/src/components/page/PageTopBar.
 import { PageBreadcrumb } from '../../../packages/ui/src/components/page/PageBreadcrumb.jsx';
 import { PageTitleSection } from '../../../packages/ui/src/components/page/PageTitleSection.jsx';
 import { PageDescription } from '../../../packages/ui/src/components/page/PageDescription';
+import { PageCover } from '../../../packages/ui/src/features/page/PageCover.jsx';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { sampleWide } from '../sampleMedia.mjs';
@@ -87,6 +88,31 @@ export const NotScrollable = {
       </Page>
     </Viewport>
   ),
+};
+
+function RoundedDocumentExample() {
+  const trigger = React.useRef(null);
+  return <Viewport>
+    <Page scrollable={false} coverPlacement="side"
+      topBar={<PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} />}
+      sideCover={<PageCover image={{ src: sampleWide }} resource={{ kind: 'note', id: 'clip-example' }}
+        placement="side" position={50} triggerRef={trigger} handlers={{}}
+        onSavePosition={() => {}} onLoadFailureChange={() => {}} />}>
+      <div data-testid="opaque-scroll-content" role="region" tabIndex={0} aria-label="Page content"
+        style={{ background: 'var(--surface-primary)', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div style={{ minHeight: 800 }}><PageTitleSection title="Rounded document" />{body}</div>
+      </div>
+    </Page>
+  </Viewport>;
+}
+export const RoundedDocumentClipsOpaqueChildren = {
+  render: () => <RoundedDocumentExample />,
+  play: async ({ canvasElement }) => {
+    const documentSurface = canvasElement.querySelector('.page__document');
+    expect(getComputedStyle(documentSurface).overflow).toBe('clip');
+    const content = within(canvasElement).getByTestId('opaque-scroll-content');
+    expect(getComputedStyle(content).overflowY).toBe('auto');
+  },
 };
 
 export const TopBarParts = {
