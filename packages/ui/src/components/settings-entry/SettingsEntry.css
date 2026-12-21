@@ -115,10 +115,6 @@
   align-items: flex-start;
   justify-content: flex-start;
   gap: var(--space-6);
-  color: var(--foreground-danger);
-  font-size: var(--text-ui-caption);
-  line-height: var(--lh-ui-caption);
-  letter-spacing: var(--ls-ui);
 }
 /* The icon keeps its size when the message wraps. */
 .settings-entry__error .app-icon {

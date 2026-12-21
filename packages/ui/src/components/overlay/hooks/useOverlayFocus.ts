@@ -76,11 +76,13 @@ export function useOverlayFocus({
   };
   useLayoutEffect(() => {
     if (open) {
+      // The options of the render that opened the overlay: latest is assigned during render, before this effect.
+      const opening = latest.current;
       openedByRef.current = getLastInputModality();
       openingFocusRef.current = document.activeElement;
-      const target = returnFocusRef
-        ? returnFocusRef.current
-        : modal && openingFocusRef.current instanceof HTMLElement
+      const target = opening.returnFocusRef
+        ? opening.returnFocusRef.current
+        : opening.modal && openingFocusRef.current instanceof HTMLElement
           ? openingFocusRef.current
           : null;
       openingReturn.current = target
@@ -174,6 +176,8 @@ export function useOverlayFocus({
   useEffect(() => {
     if (!open) return;
     const portal = portalRef?.current;
+    // The holder is created once and never reassigned; read it here so the cleanup does not look it up later.
+    const restoreFocus = restore.current;
     return () => {
       // Actual unmount removes the portal; StrictMode's effect replay
       // keeps it connected. The controlled-close effect runs synchronously
@@ -186,7 +190,7 @@ export function useOverlayFocus({
           !latest.current.portalRef?.current
         ) {
           wasOpen.current = false;
-          restore.current();
+          restoreFocus();
         }
       });
     };

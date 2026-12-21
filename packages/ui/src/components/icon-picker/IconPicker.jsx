@@ -4,6 +4,7 @@ import { EmojiTray } from '../emoji-tray/EmojiTray.jsx';
 import { Overlay } from '../overlay/Overlay';
 import { Tab, Tabs, tabPanelProps } from '../tabs/Tabs.jsx';
 import { IconPickerImage } from './IconPickerImage.jsx';
+import { InlineMessage } from '../inline-message/InlineMessage.jsx';
 
 const tabLabels = { emoji: 'Emoji', image: 'Image' };
 const defaultTabs = ['emoji', 'image'];
@@ -45,7 +46,7 @@ function IconPickerContent({
           )}
         </div>
       )}
-      {error && <span className="icon-picker__image-error" role="alert">{error}</span>}
+      {error && <InlineMessage className="icon-picker__image-error">{error}</InlineMessage>}
       <div className="icon-picker__panels">
         {tabs.map((source) => (
           <div

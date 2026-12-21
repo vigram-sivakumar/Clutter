@@ -1,0 +1,5 @@
+.inline-message {
+  color: var(--foreground-danger);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}

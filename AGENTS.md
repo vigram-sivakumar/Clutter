@@ -44,6 +44,9 @@ or changing what an existing package owns.
 - Put reusable controls in `packages/ui/src/components/`. Button, Entry,
   Calendar, Overlay, and Menu belong here. Shared controls take content and
   callbacks from their callers. Feature-specific actions stay in the feature.
+  Each shared control needs a Storybook story and the
+  [behavior contracts](docs/architecture.md#shared-component-contracts) it owns,
+  verified as the [working rules](docs/foundation/AGENTS.md#shared-component-verification) require.
 - Put screen-specific views, actions, and UI state in
   `packages/ui/src/features/<feature>/`. Sidebar layout and rows shared by
   multiple sidebar views live in `features/sidebar/`. The individual views

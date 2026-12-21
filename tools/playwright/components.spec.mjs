@@ -58,15 +58,3 @@ test('button states: keyboard, disabled and accessibility', async ({ page }) => 
   const result = await new AxeBuilder({ page }).include('#storybook-root').analyze();
   expect(result.violations).toEqual([]);
 });
-
-// Initial screenshots must be created and reviewed on the intended baseline
-// platform. Ordinary interaction checks never auto-create visual baselines.
-for (const story of ['states', 'dark']) {
-  test(`@visual button states (${story})`, async ({ page }) => {
-    await page.goto(`/iframe.html?id=components-button--${story}&viewMode=story`);
-    await expect(page.getByRole('button', { name: 'Primary' })).toBeVisible();
-    await expect(page.locator('#storybook-root')).toHaveScreenshot(`button-${story}.png`, {
-      animations: 'disabled',
-    });
-  });
-}

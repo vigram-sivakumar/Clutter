@@ -105,7 +105,6 @@ export function DailyNotesList({ groups, today, state, setState, onSelect }) {
           selected={date === state.selected}
           aria-current={date === today ? 'date' : undefined}
           onClick={() => onSelect(date)}
-          forceHover={actions?.open}
           actions={actions && <SidebarEntryActions menu={actions} />}
           leading={
             <DateLabel isToday={date === today} date={toDate(date).getDate()} />

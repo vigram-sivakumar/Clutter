@@ -145,10 +145,3 @@
     animation: space-details-flag 320ms ease-in-out;
   }
 }
-
-.space-details__error {
-  color: var(--foreground-danger);
-  font-size: var(--text-ui-caption);
-  line-height: var(--lh-ui-caption);
-  letter-spacing: var(--ls-ui);
-}

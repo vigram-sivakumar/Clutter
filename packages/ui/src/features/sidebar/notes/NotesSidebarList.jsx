@@ -201,7 +201,6 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
         isExpanded={state.sections.folders}
         onExpandedChange={(expanded) => setSection('folders', expanded)}
         rowNavigation={folderNavigation}
-        forceHover={rootMenu.open}
         actions={
           <>
           <SidebarEntryActions

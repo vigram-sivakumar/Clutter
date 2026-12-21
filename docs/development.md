@@ -124,25 +124,42 @@ for the standard application test suite.
 | --- | --- |
 | `npm run storybook` | Component catalogue on localhost:6006, with light/dark theme and axe accessibility panel |
 | `npm run storybook:build` | Build the catalogue into ignored dist/storybook |
-| `npm run test:browser` | Real Chromium interactions and axe checks, starting the catalogue on loopback automatically (close any existing catalogue first) |
+| `npm run test:browser` | Every story's render, `play` function and axe scan in both themes, plus real-pointer interaction specs. It starts its own catalogue on loopback; set `CLUTTER_STORYBOOK_PORT` when another catalogue already holds 6006 |
 | `npm run test:visual -- --update-snapshots` | Explicitly create or refresh visual baselines on the intended platform; review their images before accepting them |
 | `npm run test:visual` | Compare against the reviewed platform-specific baselines |
 | `npm run lint:hooks` | UI React hook rules and dependency warnings |
 | `npm run check:unused` | Advisory Knip report; dynamic native/bundler entrypoints and test imports require source review before removing anything |
 
 The preview imports the actual `packages/ui/src/App.css` and shared component
-implementations; no duplicate CSS or feature behavior is maintained. The initial
-Button and OverflowMenu stories exercise actual variants and menu replacement
-panels. Browser tests verify expansion, persistent trigger appearance, Escape
-back/close and focus restoration in both themes. Testing Library is available
-for future user-facing React/DOM assertions in the existing test harness.
-Do not treat package installation, a story, or an axe scan as comprehensive
-component acceptance. Add a story and relevant interaction regression when
-extending a reusable control, while preserving existing emitted-app tests,
-Core/CLI/MCP coverage and required target macOS/WKWebView observations.
-The existing boundary checker remains the architecture authority. Knip and the
-initial lint warnings are review findings, not automatic code deletion or a
-new release gate. Hosted Chromatic and Sentry are not configured.
+implementations; no duplicate CSS or feature behavior is maintained. Every
+component folder has a story, and the design-token catalogue is built from
+`tokens.css` and `theme.css`. The [shared component contracts](architecture.md#shared-component-contracts)
+and their [verification requirements](foundation/AGENTS.md#shared-component-verification)
+say what a component change must prove. Do not treat package installation, a
+story or an axe scan alone as component acceptance. Preserve the existing
+emitted-app tests, Core/CLI/MCP coverage and the required target macOS/WKWebView
+observations. The existing boundary checker remains the architecture authority.
+Knip is advisory: its dynamic native and bundler entry points need source review
+before anything is removed. Hosted Chromatic and Sentry are not configured.
+
+### Adding or changing a shared component story
+
+1. Put the story in `tools/storybook/stories/<Component>.stories.jsx`. A named
+   export is a story, so helpers belong in `tools/storybook/storyHelpers.jsx`
+   or a neighbouring module. Import the production component; use
+   `storybook/test` for `expect`, `userEvent`, `screen` and `fn`.
+2. Put behavior in a `play` function. A story that needs hover, hit-testing or
+   focus-visible behavior is driven by a real pointer in
+   `tools/playwright/interactions.spec.mjs` instead.
+3. Run `npm run test:browser`. A new axe violation is fixed at the component.
+   Only an existing production finding goes in the allow-list in
+   `tools/playwright/catalogue.spec.mjs`, with its reason.
+4. Create baselines with `npm run test:visual -- --update-snapshots` on macOS,
+   then `npm run test:visual` to confirm they are stable. Review the images
+   before they are accepted; they stay untracked until a commit is authorized.
+   Baselines are written to `tools/playwright/visual-baselines/<platform>/`.
+5. Stories use fixed dates, local stand-ins for Unsplash images and no network,
+   so results do not depend on the day or the connection.
 
 ## CLI and MCP Space commands
 

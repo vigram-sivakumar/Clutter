@@ -6,6 +6,222 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Shared component system and Storybook contracts — audit, 21 December 2026
+
+Authorised: audit the shared component architecture, then establish Storybook
+documentation and verified component contracts. Phases 1 (token catalogue) and 2
+(story coverage of every shared component) are complete. Phase 3 was authorised in
+the order: (1) behaviour contracts and regression tests, (2) shared InlineMessage if
+responsibilities match, (3) token-based consolidation preserving intentional
+differences, (4) investigate the nine hook warnings, (5) present visual baselines for
+review. Steps 1-4 are implemented and verified (below); step 5 awaits the user's
+review. Phase 4 (rulebook) is complete; see its section below.
+Git: work/structured-ui-shell at 56cb24224. Other sessions' uncommitted work in this
+checkout (Inbox badge hover section, WorkspaceSidebar.jsx, PageCover*, Page.jsx,
+packages/core|editor, window-workspace.mjs, docs/architecture.md, docs/development.md,
+docs/foundation/START-HERE.md) is not part of this task and was only read. Markdown
+main (`apps/app/src/components`) is a reference only. Nothing committed or pushed.
+
+Evidence (source-confirmed): packages/ui/src/components has 36 shared component
+folders (plus 133 icon SVGs). Importing files: icon 45, button 31, overlay 16,
+entry 16, menu 15, space-avatar 13, image-picker 9, input 8; 10 components have a
+single consumer. Stories exist for 2 (Button, OverflowMenu) and none for tokens.
+tools/playwright has 3 interaction tests and 2 @visual tests; no baseline images are
+tracked and axe scans only the Button story. Behaviour tests are node:test + jsdom +
+esbuild in packages/desktop-runtime/test (ui-components.test.mjs has 8 tests); 20
+components are not imported by path by any test (button, menu, overlay, dialog,
+confirmation, tabs, checkbox, calendar, settings-entry, spinner, popover, caret,
+count-badge, date-label, cover-attribution, space-avatar, startup, picker-card,
+gradient-grainy, unsplash-picker); indirect coverage through other tests is possible.
+@testing-library/react+dom are installed but unused by the product suite.
+
+Findings (owner and recommendation in the report to the user):
+- F1 Inline messages: 12 role=alert/status elements and 9 separate classes redeclare
+  the same danger colour and caption size; SettingsEntry already owns an `error` prop.
+- F2 Editor floating chrome (slash-menu.mjs, formatting-toolbar.mjs, editor-controls.css)
+  hardcodes radii 4/5/8/10px, 11px font, z-index 100/1000 instead of tokens/--z-overlay.
+  Its behaviour is an accepted architecture (Toolbar focus ownership); only presentation differs.
+- F3 Focus ring: 11 repeated `outline: 2px solid var(--border-accent)` declarations with
+  offsets +2/0/-2 beside the global base.css rule; no contract test asserts one ring.
+- F4 Hover recipe: 13 `color-mix(... rgb(var(--state-base)) ...)` recipes beside the
+  existing --surface-hover token (9 consumers).
+- F5 No enforced contract that an icon-only Button is named (RoundIconButton types it; Button does not).
+- F6 Nine react-hooks/exhaustive-deps warnings, three in shared owners (OverflowMenu,
+  useOverlayFocus, PickerList). Not yet judged bugs; need per-site review.
+- F7 Tooling: playwright.config.mjs hardcodes port 6006 with reuseExistingServer:false, so
+  test:browser fails when another checkout's Storybook is running (it did).
+- F8 Rulebook has no component-contract, story or verification requirement beyond one
+  soft sentence in docs/development.md.
+- Not defects: Overlay owns Escape, outside click, focus and stacking; Tabs and
+  SettingsSidebar both reuse useRovingNavigation; every Dialog consumer names its dialog.
+
+Baseline (executed 21 Dec 2026, macOS, Node 24.11.0, after `npm ci --ignore-scripts`):
+check:boundaries PASS (398 files); lint:hooks 0 errors/9 warnings; storybook:build PASS;
+test:browser 3/3 PASS via a scratch config on port 6016 (port 6006 was held by the
+user's Storybook from /Codex/2026-12-16/new-chat/work/Clutter, left running). Not run:
+npm test (pinned Node 24.22.1), test:visual, native WKWebView.
+
+#### Phase 1 and 2 execution — 21 December 2026
+
+Delivered (tooling and stories only; ordinary Storybook stories, no new dependency —
+`storybook/test` ships inside storybook core):
+- tools/storybook/stories: DesignTokens (Primitives from tokens.css?raw, Theme from
+  theme.css?raw, values read live with getComputedStyle), Button, Input, Checkbox, Pill,
+  Icons, Overlay, Dialog, OverflowMenu, MenuParts, Tabs, Toast, Entry, SettingsEntry,
+  Pickers, DragFeedback, Calendar, IconPicker, Media, Page: 132 stories, all 36 shared
+  component folders rendered. Helpers: storyHelpers.jsx, sampleMedia.mjs,
+  tokenDeclarations.mjs. Button and OverflowMenu original stories preserved.
+- tools/storybook/preview.css (new, Storybook-only): the app sets html/body to
+  height 100% + overflow hidden, which clipped and made unscrollable any story taller
+  than the viewport (found in review: both token pages, Button variants, Icons registry,
+  Input variants rendered blank past 600px). Documents now scroll and full-page capture
+  is complete. Production CSS untouched.
+- tools/playwright: storyHarness.mjs (error capture, fixed clock, local image routes,
+  theme global), catalogue.spec.mjs (per story x light/dark: renders without
+  render/play/console errors + axe; coverage guard that every component folder has a
+  story; story-file/index parity; per story x theme visual), interactions.spec.mjs
+  (real-pointer hover-reveal checks that userEvent cannot do), config: port via
+  CLUTTER_STORYBOOK_PORT, locale/timezone fixed, platform-keyed baseline path. The two
+  legacy @visual Button tests in components.spec.mjs were removed as subsumed by the
+  catalogue (Button States and Dark are stories); their two root PNGs were deleted.
+- Behaviour assertions live in story `play` functions (Testing Library through
+  storybook/test): Escape/focus return, outside click, focus containment, roving
+  keyboard navigation, disabled inertness, activation vs caret, etc.
+
+Known production accessibility findings recorded as an explicit allow-list in
+catalogue.spec.mjs (KNOWN_A11Y; stale entries fail the suite so they cannot rot):
+OverflowMenu replacement-panel back/title button inside role=menu; Entry
+nested-interactive (role=button row with nested caret/actions); PickerList
+role=menuitem rows with no menu parent (+ one label-content-name mismatch in
+MoveSpaceSelector); Calendar year label and today date contrast; Unsplash picker
+credit/Shuffle contrast. Other contract gaps seen: duplicate Spinner implementations
+(components/spinner vs components/startup, identical markup and CSS); Pill
+interactive/removable/accent variants have no Structured consumer and the dismiss
+control is display:none until :hover (not keyboard reachable); uncontrolled multiline
+Input never auto-grows; Button isActive on primary/danger fails contrast (unused).
+Intentional focus-ring offsets and hover recipes were NOT consolidated.
+
+Verification (macOS, Node 24.11.0, Storybook on port 6016 because the user's
+Storybook holds 6006 and was left running): check:boundaries PASS (398 files);
+lint:hooks 0 errors/9 existing warnings; storybook:build PASS; full Playwright
+534 passed (contract + interactions + visual compare), the single failure being one
+test that stalled during a machine pause and passed on isolated rerun. Visual baselines
+are deterministic across two consecutive runs. Not run: npm test (pinned Node
+24.22.1), native WKWebView, Linux baselines.
+
+Visual baselines: tools/playwright/visual-baselines/darwin/{light,dark}/ (264 PNGs,
+132 stories x 2 themes), untracked and NOT accepted. Review sheet (gitignored):
+test-results/visual-review/index.html. Do not commit them before the user approves.
+
+#### Phase 3 execution — 21 December 2026
+
+Impact matrix (owner → behaviour → evidence):
+- Entry (components/entry/Entry.css): an actions slot stays open while a control inside it
+  is aria-expanded=true, pointer anywhere. Was missing: every caller had to pass
+  forceHover={menu.open}. Real-pointer test failed before the fix, passes after.
+  entry-force-hover is kept for menu hand-off and keyboard-active rows; the redundant
+  `menu.open` terms were removed from SidebarNoteEntry, Folder, Tasks, DailyNotes, Tags (2),
+  NotesSidebarList. foundation-desktop test asserting force-hover during hand-off still passes.
+- OverflowMenu/Overlay/Menu: contracts added as story play functions in
+  OverflowMenu.stories (expanded state, keyboard open/close, focus return only when
+  opened and closed by keyboard, pointer-opened menu returns nothing, opensInlineEdit
+  focus hand-off and its one-shot reset, submenu ArrowRight/ArrowLeft/Escape ownership,
+  panel replace/step-back/close, outside click) and Entry.stories (hosted trigger,
+  context menu focus return, context menu ignored outside the sidebar provider).
+  Catalogue rule: every aria-haspopup control must expose boolean aria-expanded.
+  interactions.spec: expanded ghost trigger and breadcrumb keep their hover treatment
+  while open. Assertions wait for the 150ms fade to settle; a first draft passed by
+  accident before that.
+- InlineMessage (components/inline-message): error-only primitive, danger caption +
+  role="alert" fixed (consumer cannot downgrade it). Evidence of shared responsibility:
+  ~12 role=alert errors with the same danger/caption declarations in 9 classes.
+  Status text (loading/empty/recovery) is NOT included: its presentation is owned by its
+  container. Migrated: SettingsEntry (existing owner of `error`), SpacePage (3),
+  SpaceDetails, NewFolderContent (2), IconPicker, IconPickerImage, FolderMoveDialog (2),
+  NoteLifecycle. Redundant per-class danger/caption/letter-spacing CSS removed
+  (--ls-ui is 0 and already inherited from body). Placement (weight, centring, icon
+  layout) stays with consumers. VISIBLE CHANGE: the FolderMoveDialog move error and the
+  NoteDeleteDialog error were unstyled grey `role=alert` text; they now use the danger
+  colour like every other error. tools/check-boundaries.mjs now fails on a hand-rolled
+  role="alert" in packages/ui (allowed: inline-message, toast, StartupFrame).
+  DEFERRED because the other session has uncommitted edits there: app.jsx
+  (page-description-error), WorkspaceSidebar.jsx (sidebar__space-error),
+  PageCoverPicker.jsx (3 errors, 1 hint). They are on PENDING_INLINE_MESSAGE in
+  check-boundaries.mjs; migrate and delete each entry after that session lands.
+- Styling consolidation: editor-controls.css literals that equal an existing token
+  exactly now use it (radius 4/8/10 → --radius-xs/md/lg, spacing 2/4/6/8/12 → --space-*,
+  toolbar z-index 1000 → --z-overlay). Computed styles of all affected elements were
+  compared before/after in Chromium: identical. NOT changed (no equal token):
+  slash-menu-host z-index 100, 5px radius/padding, 11px label size. Duplicate Spinner
+  retired: startup/Spinner.jsx and .css were byte-identical to spinner/Spinner.tsx and
+  .css; AppThumbnail and StartupFrame now import components/spinner. Hover recipes
+  (color-mix with --state-base/--state-hover-strength) were reviewed and are NOT
+  duplicates: they already use shared tokens over different component bases, i.e. the
+  intentional differences. Focus ring offsets +2/0/-2 left as is (a shared constant
+  would be a new token and needs a decision).
+- Hook warnings (9 → 2). None was a user-visible defect. Fixed with no suppression:
+  OverflowMenu x2 (register read without `this`; onOpenChange dep is safe because each
+  request is handled once), useOverlayFocus x2 (read the latest options ref; capture the
+  restore holder in the effect), PickerList x2 (scroll helpers moved out of the
+  component, they only read the DOM), SpacePage (read length from the controlled input;
+  adding `draft` would refocus on every keystroke). LEFT, with reasons: app.jsx:89 the
+  description host is deliberately a new node per page within a pane (pageId changes
+  while NoteView stays mounted); app.jsx:115 the editor-focus effect is deliberately
+  triggered by focusRevision/active/ready, and adding ownsFocus would steal focus on
+  every render. Both are in a file the other session is editing; no change made.
+  A mistake of mine caught by the browser suite: PickerList's onScroll still used the
+  removed helper; fixed and re-verified.
+
+Verification (macOS, pinned Node 24.22.1 for npm test, Storybook on port 6016):
+check:boundaries PASS (398 files); lint:hooks 0 errors, 2 warnings (both left on
+purpose); storybook:build PASS; full Playwright 595 passed, 0 failed (contract, axe,
+interactions, visual compare); npm test 374 passed, 5 failed. The 5 failures
+(cli.test.mjs x3: MCP tool count 31 vs 27 and INTERNAL_ERROR on sort; foundation-desktop
+x2: folder Move close-wait and per-level sorting save) are PRE-EXISTING: they fail
+identically on a pristine `git archive HEAD` and on HEAD plus the other session's
+changes, with none of this task's changes. Not investigated further; not caused here.
+Not run: native WKWebView, Linux baselines.
+
+Visual baselines: tools/playwright/visual-baselines/darwin/{light,dark}/ now 146 stories
+x 2 = 292 PNGs, untracked and NOT accepted. Against the previous 132: 262 unchanged
+pixel-for-pixel (proof the consolidation changed nothing), 2 intentionally changed
+(Spinner story lost its duplicate case), 28 new (14 stories). Review sheet (gitignored,
+new/changed first): test-results/visual-review/index.html. The menu contract stories are
+play-driven, so their baselines show the end state (menu closed, trigger focused), not
+an open menu.
+
+Remaining known gaps (not in the authorised Phase 3 order): Entry nested-interactive,
+PickerList menuitem parent, OverflowMenu panel back button inside role=menu, Calendar and
+Unsplash contrast, Pill dismiss not keyboard reachable, uncontrolled multiline Input does
+not grow, Button isActive contrast on primary/danger, icon-only Button name not enforced
+by type, editor chrome off-token values above, Phase 4 rulebook.
+
+#### Phase 4 execution — rulebook — 21 December 2026
+
+Authorised by the user ("Proceed with Phase 4"). Additive edits only; the other
+session's uncommitted edits to docs/architecture.md (Page covers), docs/development.md
+(CLI cover file) and START-HERE.md were not touched.
+- docs/architecture.md: new "Shared component contracts" (story required; contracts for
+  popup triggers, overlays, keyboard, errors; tokens not copies; one implementation;
+  contract failures are fixed at the owner, allow-list is existing findings only).
+- docs/foundation/AGENTS.md: new "Shared component verification" (claim → evidence table
+  in the existing format, required commands, hook warnings are findings, AI generates but
+  never accepts baselines, baselines are platform-specific, exclusions documented beside
+  the check).
+- docs/development.md: "Local component quality tools" corrected (it still described only
+  the initial Button/OverflowMenu stories; test:browser no longer needs the catalogue
+  closed, CLUTTER_STORYBOOK_PORT) plus "Adding or changing a shared component story".
+- AGENTS.md: one pointer from "Where frontend files go".
+- tools/check-boundaries.mjs: the "every component folder has a story" guard moved here
+  from the Playwright catalogue (one owner, runs in the standard gate without a browser);
+  verified to fail on a probe folder. The role="alert" guard from step 2 is unchanged.
+Verification: check:boundaries PASS; lint:hooks 0 errors/2 deliberate warnings;
+development.test.mjs 4/4; git diff --check clean; link anchors resolve; no tests assert
+the changed doc text; browser spec still loads and runs.
+
+Next action: user reviews the visual baselines (untracked, not accepted) and decides the
+remaining gaps listed above and when the other session lands so the deferred InlineMessage
+migrations can finish. No commit authorised.
 
 ### Local development quality tools — 21 December 2026
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Spinner } from '../startup/Spinner.jsx';
+import { Spinner } from '../spinner/Spinner';
 import { thumbnailClassName, thumbnailStyle } from './thumbnailPresentation';
 import { useImagePresentation } from '../image-picker/useImagePresentation';
 export {

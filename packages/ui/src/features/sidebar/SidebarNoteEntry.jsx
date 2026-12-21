@@ -34,7 +34,7 @@ export function SidebarNoteEntry({
       level={level}
       selected={selected}
       onClick={onSelect}
-      forceHover={noteMenu.open || handoff.active}
+      forceHover={handoff.active}
       leading={<IdentityImageContext.Provider value={() => image ?? null}><AppIcon icon="note" emoji={item.icon?.emoji ?? item.emoji} iconImage={image} /></IdentityImageContext.Provider>}
       actions={<SidebarEntryActions menu={noteMenu} active={handoff.active} triggerRef={triggerRef} />}
     >

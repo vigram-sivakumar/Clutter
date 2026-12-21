@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLayoutEffect } from 'react';
 import '../../packages/ui/src/App.css';
+import './preview.css';
 
 function Theme({ Story, theme }) {
   useLayoutEffect(() => {

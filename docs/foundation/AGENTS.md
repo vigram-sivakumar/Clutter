@@ -226,3 +226,36 @@ the success and failure cases to verify, and the evidence or outstanding check.
 - Preserve the evidence and exact next action in the task ledger. These checks
   supplement the existing completion/merge gate; they confer no commit or merge
   permission and do not require rerunning unrelated historical qualification.
+
+### Shared component verification
+
+Applies to any change under `packages/ui/src/components/`, to its stories, and
+to a feature that composes one in a new way. The contracts themselves are in
+[Shared component contracts](../architecture.md#shared-component-contracts).
+Extend the existing stories and specs; do not create a parallel suite.
+
+| Claim | Evidence required |
+| --- | --- |
+| Variants, sizes and states render | A story using the production component, and its visual baseline in light and dark. |
+| Keyboard, activation, focus, Escape, outside click, disabled and expanded behavior | A story `play` function using Testing Library through `storybook/test`. |
+| Anything that depends on `:hover`, hit-testing or focus-visible modality | A real-pointer test in `tools/playwright/interactions.spec.mjs`. A play function cannot produce it. |
+| Accessibility | The catalogue's axe scan of every story in both themes. Fix a violation at the component. |
+| "Stays visible" or "does not change" | Wait for running transitions to finish before asserting; an assertion made mid-fade passes by accident. |
+| A defect fix | A contract test that fails before the fix and passes after it. Record both results. |
+| Product integration | The existing node suite under the pinned Node runtime. Storybook does not replace it. |
+
+- Run `npm run check:boundaries`, `npm run lint:hooks`, `npm run storybook:build`
+  and `npm run test:browser` for a component change, and `npm run test:visual`
+  when presentation could change. A failed or unavailable check is a blocker.
+- Treat a hook warning as a finding to investigate, not noise. Fix a confirmed
+  issue at its owner without suppressing it. If a dependency list is deliberate,
+  record why in the ledger and leave the code unchanged.
+- An AI agent may generate visual baselines but never accepts them. Baselines
+  stay untracked until the user has reviewed the images, and they are committed
+  only when a commit is authorized. Unchanged baselines are the evidence that a
+  consolidation changed nothing; report any that moved and why.
+- Baselines are platform-specific (`tools/playwright/visual-baselines/<platform>/`).
+  Create them only on the platform they will be compared on.
+- Reasons for keeping a check out of the gate (a nondeterministic story, an
+  accepted accessibility finding) are recorded beside the exclusion in the
+  spec, not only in the ledger.

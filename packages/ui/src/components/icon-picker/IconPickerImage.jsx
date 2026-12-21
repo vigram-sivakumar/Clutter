@@ -3,6 +3,7 @@ import { Button } from '../button/Button.jsx';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { useImageSelection } from '../image-picker/useImageSelection.mjs';
 import { Input } from '../input/Input.jsx';
+import { InlineMessage } from '../inline-message/InlineMessage.jsx';
 
 export function IconPickerImage({ active, autoFocus, hasIcon, onRemove, onSelect, onCancel }) {
   const fileInput = useRef(null);
@@ -23,7 +24,7 @@ export function IconPickerImage({ active, autoFocus, hasIcon, onRemove, onSelect
           aria-invalid={error ? true : undefined}
           onChange={changeLink}
         />
-        {error && <span className="icon-picker__image-error" role="alert">{error}</span>}
+        {error && <InlineMessage className="icon-picker__image-error">{error}</InlineMessage>}
       </div>
       <span className="icon-picker__hint">or</span>
       <div className="icon-picker__upload">

@@ -47,7 +47,7 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onNewS
     <>
     <Entry
       {...entryProps}
-      forceHover={entryProps.forceHover || folderMenu.open || handoff.active}
+      forceHover={entryProps.forceHover || handoff.active}
       trailing={count > 0 && <CountBadge size="small" count={count} className="count-badge--on-sidebar-hover" />}
       leading={(
         <IdentityImageContext.Provider value={() => iconImage ?? null}>

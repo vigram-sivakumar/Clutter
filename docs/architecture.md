@@ -372,6 +372,53 @@ to the changed behavior and distinguish source, automated, and native results.
 A change to accepted architecture needs the user's explicit decision and a
 coordinated update to the affected owners, contracts, tests, and documentation.
 
+### Shared component contracts
+
+A control in `packages/ui/src/components/` is a contract shared by every
+caller, not a detail of its first one. Adding or changing one requires:
+
+1. **A story that renders the production component.** Stories live in
+   `tools/storybook/stories/`, import the component and `App.css`, and cover
+   its supported variants, sizes and states in both themes. A story never
+   copies markup, styles, state or interaction logic. Presentation scaffolding
+   stays in `tools/storybook/storyHelpers.jsx`. The boundary checker fails a
+   component folder that no story renders.
+2. **Contracts for the behavior it owns**, asserted where that behavior can be
+   observed (see the verification table in the
+   [working rules](foundation/AGENTS.md#shared-component-verification)):
+   - *Popup triggers* (menu, popover, picker, dialog launcher) set
+     `aria-haspopup` and a boolean `aria-expanded` that follows the open
+     state. A trigger inside a hover- or focus-revealed slot stays revealed,
+     and keeps its hover treatment, for as long as it is expanded. The
+     component that hides the slot owns this, so callers do not re-implement it
+     with their own prop.
+   - *Overlays* dismiss the topmost layer first on Escape and dismiss on an
+     outside click unless they are not dismissible. Focus returns to the opener
+     only when the overlay was opened and closed with the keyboard. An action
+     that hands focus to a field it mounts suppresses that return once. A modal
+     contains focus.
+   - *Keyboard navigation* skips disabled rows, supports Home and End, and
+     activates with Enter and Space. A nested control owns its own activation
+     and never activates its row. Disabled rows are inert.
+   - *Errors* beside a control or flow use `InlineMessage`, which owns the
+     danger caption and `role="alert"`; the caller owns only placement. Loading,
+     empty and recovery text belongs to its container, and app-level feedback
+     uses Toast. The boundary checker rejects a hand-written `role="alert"`
+     in the UI outside those owners.
+3. **Tokens, not copies.** A literal that equals an existing token uses the
+   token. Focus-ring offsets and hover recipes that differ between components
+   are intentional until the user decides otherwise: do not merge CSS because it
+   looks alike. Consolidate only where the computed result is identical, and
+   show that it is.
+4. **One implementation.** Search for an existing owner before adding a
+   component, style, state or interaction. Retire the superseded copy in the
+   same change.
+
+A contract failure is fixed at the owning component. Do not weaken the test,
+and do not add a new violation to the accessibility allow-list in
+`tools/playwright/catalogue.spec.mjs`; that list records existing production
+findings with a reason, and an entry that no longer occurs must be deleted.
+
 ### Window disposition after Space deletion
 
 The runtime owner tracks live window connections independently of content data.

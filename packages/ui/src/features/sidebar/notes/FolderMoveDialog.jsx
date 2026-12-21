@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { folderNameKey } from '@clutter/core';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
 import { Button } from '../../../components/button/Button.jsx';
+import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { IdentityImageContext } from '../../../components/icon/IdentityImageContext';
 import { MoveDestinationPicker } from '../../../components/move-destination-picker/MoveDestinationPicker';
 import { ROOT_DESTINATION_ID } from '../../../components/picker-list/PickerList.types';
@@ -141,13 +142,13 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
         recentDestinationIds={recentDestinations[spaceId]}
         footer={(moving || moveError) && <div className="folder-move-dialog__status">
           {moving && <span role="status">{source.kind==='note'?'Moving note…':'Moving folder…'}</span>}
-          {moveError && <span role="alert">{moveError}</span>}
+          {moveError && <InlineMessage>{moveError}</InlineMessage>}
           {retryDestination && <Button size="small" onClick={() => void select(retryDestination.id)}>Retry move</Button>}
         </div>}
         status={!ready && <div className="folder-move-dialog__status">
           {!ready && result.spaceId !== spaceId && <span role="status">Loading folders…</span>}
           {result.spaceId === spaceId && result.error && <>
-            <span role="alert">{result.error}</span>
+            <InlineMessage>{result.error}</InlineMessage>
             <Button size="small" onClick={() => { setResult({ spaceId: null, folders: [], images: {} }); setRetry(value => value + 1); }}>Retry</Button>
           </>}
         </div>} />

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { HTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { AppIcon } from '../icon/AppIcon.jsx';
+import { InlineMessage } from '../inline-message/InlineMessage.jsx';
 import { ownsActivationTarget } from '../../interaction/buildActivationProps';
 
 export interface SettingsEntryProps extends HTMLAttributes<HTMLDivElement> {
@@ -135,10 +136,10 @@ export function SettingsEntry({
   return (
     <div className="settings-entry-field">
       {card}
-      <span className="settings-entry__error" role="alert">
+      <InlineMessage className="settings-entry__error">
         <AppIcon icon="exclamation" size={16} slotSize={16} />
         {error}
-      </span>
+      </InlineMessage>
     </div>
   );
 }

@@ -95,7 +95,6 @@ function TaskRow({ task, today, onComplete, menu }) {
   return (
     <Entry
       navigationId={task.id}
-      forceHover={actions.open}
       leading={
         <Checkbox
           ariaLabel={`Complete task: ${task.title}`}

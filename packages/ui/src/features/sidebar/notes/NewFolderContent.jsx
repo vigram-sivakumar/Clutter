@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../../../components/icon/AppIcon.jsx';
 import { AppThumbnail } from '../../../components/icon/AppThumbnail.jsx';
 import { Input } from '../../../components/input/Input.jsx';
+import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { Button } from '../../../components/button/Button.jsx';
 import { RoundIconButton } from '../../../components/button/RoundIconButton';
 import { IconPicker } from '../../../components/icon-picker/IconPicker.jsx';
@@ -105,13 +106,13 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
           onChange={(event) => { setName(event.target.value); setSubmitError(undefined); }}
           onAnimationEnd={(event) => event.currentTarget.classList.remove('input__field--shake')}
         />
-        {isDuplicate && <span className="new-folder__error" role="alert">{duplicateMessage}</span>}
+        {isDuplicate && <InlineMessage className="new-folder__error">{duplicateMessage}</InlineMessage>}
       </div>
 
       {withDescription && <Input multiline value={description} placeholder="Description" aria-label="Description"
         onChange={(event) => setDescription(event.target.value)} />}
 
-      {!isDuplicate && submitError && <span className="new-folder__error" role="alert">{submitError}</span>}
+      {!isDuplicate && submitError && <InlineMessage className="new-folder__error">{submitError}</InlineMessage>}
 
       <div className="new-folder__footer">
         {withIcon ? <Button

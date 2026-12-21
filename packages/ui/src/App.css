@@ -3,9 +3,9 @@
 @import './components/drag-ghost/DropFeedback.css';
 @import './design-system/tokens.css';
 @import './design-system/theme.css';
-@import './components/startup/Spinner.css';
 @import './components/startup/StartupFrame.css';
 @import './components/gradient-grainy/GradientGrainy.css';
+@import './components/inline-message/InlineMessage.css';
 @import './components/settings-entry/SettingsEntry.css';
 @import './components/toast/Toast.css';
 @import './components/dialog/Dialog.css';

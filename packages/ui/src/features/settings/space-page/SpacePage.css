@@ -7,12 +7,6 @@
   min-height: 0;
   padding: 0;
 }
-.space-page__error {
-  color: var(--foreground-danger);
-  font-size: var(--text-ui-caption);
-  line-height: var(--lh-ui-caption);
-  letter-spacing: var(--ls-ui);
-}
 
 /* Main's Location value typography, using the selected Space's stable ID. */
 .space-page__id {

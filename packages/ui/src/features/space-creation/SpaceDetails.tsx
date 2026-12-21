@@ -4,6 +4,7 @@ import { Button } from '../../components/button/Button.jsx';
 import { RoundIconButton } from '../../components/button/RoundIconButton';
 import { SettingsEntry } from '../../components/settings-entry/SettingsEntry';
 import { Input } from '../../components/input/Input.jsx';
+import { InlineMessage } from '../../components/inline-message/InlineMessage.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { IconPicker } from '../../components/icon-picker/IconPicker.jsx';
 import { SpaceAvatar } from '../../components/space-avatar/SpaceAvatar';
@@ -143,7 +144,7 @@ export function SpaceDetails({ onSave, onBack, onClose }: {
               </button>
             )}
           />
-          {inApp && actionError && <span className="space-details__error" role="alert">{actionError}</span>}
+          {inApp && actionError && <InlineMessage>{actionError}</InlineMessage>}
           <Button
             className="space-details__button"
             variant="primary"

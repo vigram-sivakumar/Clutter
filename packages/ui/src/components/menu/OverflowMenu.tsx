@@ -176,9 +176,10 @@ export function OverflowMenu({
   const contextReturnRef = useRef<HTMLElement | null>(null);
   const handledRequest = useRef<number>(0);
   const hasItems = items.length > 0;
+  const registerWithEntry = entryMenu?.register;
   useEffect(
-    () => (hasItems ? entryMenu?.register() : undefined),
-    [entryMenu?.register, hasItems]
+    () => (hasItems ? registerWithEntry?.() : undefined),
+    [registerWithEntry, hasItems]
   );
   const request = entryMenu?.request ?? null;
   useEffect(() => {
@@ -188,7 +189,8 @@ export function OverflowMenu({
       setPointer({ x: request.x, y: request.y });
       onOpenChange(true);
     }
-  }, [request, hasItems]);
+    // Each request is handled once (handledRequest), so re-running with a new onOpenChange is a no-op.
+  }, [request, hasItems, onOpenChange]);
   useEffect(() => {
     if (!open) {
       setPointer(null);

@@ -6,6 +6,7 @@ import { Dialog } from '../../../components/dialog/Dialog';
 import { Confirmation } from '../../../components/confirmation/Confirmation';
 import { IconPicker } from '../../../components/icon-picker/IconPicker.jsx';
 import { Input } from '../../../components/input/Input.jsx';
+import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { SettingsEntry } from '../../../components/settings-entry/SettingsEntry';
 import { useToast } from '../../../components/toast/ToastProvider';
 import { avatarInput, type AvatarPreview } from '../../../components/space-avatar/spaceAvatarInput';
@@ -46,9 +47,12 @@ export function SpacePage({ spaceId, name, avatar, hasAvatar, onChangeAvatar, on
   }
 
   useEffect(() => {
-    if (!editing) return;
-    inputRef.current?.focus();
-    inputRef.current?.setSelectionRange(draft.length, draft.length);
+    const input = inputRef.current;
+    if (!editing || !input) return;
+    // Only on entering edit mode: the controlled input already holds the draft, so read it from there
+    // rather than making every keystroke a dependency that would refocus and move the caret.
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
   }, [editing]);
 
   function cancelEditing() {
@@ -164,7 +168,7 @@ export function SpacePage({ spaceId, name, avatar, hasAvatar, onChangeAvatar, on
         onSelectImage={(image, file) => void changeAvatar({ type: 'image', src: image.src, file })}
         onRemove={() => void changeAvatar(null)}
       />
-      {avatarError && <span className="space-page__error" role="alert">{avatarError}</span>}
+      {avatarError && <InlineMessage>{avatarError}</InlineMessage>}
       <SettingsGroup>
         <SettingsEntry
           description="Space name"
@@ -215,7 +219,7 @@ export function SpacePage({ spaceId, name, avatar, hasAvatar, onChangeAvatar, on
         />
       </SettingsGroup>
     </SettingsSection>
-    {error && <span className="space-page__error" role="alert">{error}</span>}
+    {error && <InlineMessage>{error}</InlineMessage>}
     <SettingsGroup className="settings-group--bare">
       <SettingsEntry
         title="Delete space"
@@ -253,7 +257,7 @@ export function SpacePage({ spaceId, name, avatar, hasAvatar, onChangeAvatar, on
               setConfirmationRejected(false);
             }} />
         </form>
-        {error && <span className="space-page__error" role="alert">{error}</span>}
+        {error && <InlineMessage>{error}</InlineMessage>}
       </Confirmation>
     </Dialog>
     </>

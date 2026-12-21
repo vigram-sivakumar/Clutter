@@ -1,0 +1,144 @@
+import React from 'react';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { Page } from '../../../packages/ui/src/components/page/Page.jsx';
+import { PageBanner } from '../../../packages/ui/src/components/page/PageBanner.jsx';
+import { PageTopBar } from '../../../packages/ui/src/components/page/PageTopBar.jsx';
+import { PageBreadcrumb } from '../../../packages/ui/src/components/page/PageBreadcrumb.jsx';
+import { PageTitleSection } from '../../../packages/ui/src/components/page/PageTitleSection.jsx';
+import { PageDescription } from '../../../packages/ui/src/components/page/PageDescription';
+import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
+import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
+import { sampleWide } from '../sampleMedia.mjs';
+import { Case } from '../storyHelpers.jsx';
+
+export default { title: 'Components/Page', component: Page, parameters: { layout: 'fullscreen' } };
+
+const crumbs = [
+  { id: 'home', title: 'Home', icon: 'folder' },
+  { id: 'recipes', title: 'Recipes', emoji: '🍅' },
+  { id: 'pasta', title: 'Weeknight pasta', icon: 'note' },
+];
+
+const Viewport = ({ children }) => <div style={{ height: 420, display: 'grid' }}>{children}</div>;
+const body = (
+  <div style={{ padding: '0 var(--space-40) var(--space-24)', color: 'var(--foreground-primary)' }}>
+    {Array.from({ length: 3 }, (_, i) => <p key={i}>Body paragraph {i + 1}. The page body is supplied by its caller.</p>)}
+  </div>
+);
+
+export const Basic = {
+  render: () => (
+    <Viewport>
+      <Page topBar={<PageTopBar leading={<PageBreadcrumb items={crumbs} />} trailing={<Button isIconOnly size="medium" aria-label="More"><AppIcon icon="moreHorizontal" /></Button>} />}>
+        <PageTitleSection title="Weeknight pasta" controls={<Button size="small" leading={<AppIcon icon="smile" />}>Add icon</Button>} />
+        {body}
+      </Page>
+    </Viewport>
+  ),
+};
+
+export const WithBanners = {
+  render: () => (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {['full-width', 'inset'].flatMap((layout) => ['neutral', 'danger'].map((variant) => (
+        <Case key={layout + variant} name={`layout="${layout}" variant="${variant}"`}>
+          <div style={{ width: 640 }}>
+            <PageBanner layout={layout} variant={variant} message={variant === 'danger' ? 'This note is in Trash' : 'This note is read-only'}
+              actions={<Button size="small" variant={variant === 'danger' ? 'outline' : 'ghost'}>Restore</Button>} />
+          </div>
+        </Case>
+      )))}
+      <Case name="no actions"><div style={{ width: 640 }}><PageBanner message="Syncing…" /></div></Case>
+    </div>
+  ),
+};
+
+export const WithCovers = {
+  render: () => (
+    <Viewport>
+      <Page coverPlacement="above"
+        topBar={<PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} />}
+        banner={<PageBanner message="Read-only" actions={<Button size="small">Edit</Button>} />}
+        topCover={<div style={{ height: 96, backgroundImage: `url(${sampleWide})`, backgroundSize: 'cover' }} />}>
+        <PageTitleSection title="Cover above" />
+        {body}
+      </Page>
+    </Viewport>
+  ),
+};
+
+export const SideCover = {
+  render: () => (
+    <Viewport>
+      <Page coverPlacement="side" topBar={<PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} />}
+        sideCover={<aside style={{ width: 96, backgroundImage: `url(${sampleWide})`, backgroundSize: 'cover' }} aria-hidden="true" />}>
+        <PageTitleSection title="Cover beside" />
+        {body}
+      </Page>
+    </Viewport>
+  ),
+};
+
+export const NotScrollable = {
+  render: () => (
+    <Viewport>
+      <Page scrollable={false} topBar={<PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} />}>
+        <PageTitleSection title="Children own scrolling" />
+      </Page>
+    </Viewport>
+  ),
+};
+
+export const TopBarParts = {
+  render: () => (
+    <div style={{ display: 'grid', gap: 12, width: 640 }}>
+      <Case name="history controls only"><PageTopBar /></Case>
+      <Case name="leading + menu + trailing"><PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} menu={<Button size="small">Menu</Button>} trailing={<Button size="small">Share</Button>} /></Case>
+    </div>
+  ),
+};
+
+export const Breadcrumbs = {
+  render: () => (
+    <div style={{ display: 'grid', gap: 16, minHeight: 220 }}>
+      <Case name="single item (static)"><PageBreadcrumb items={crumbs.slice(0, 1)} /></Case>
+      <Case name="path (menu trigger)"><PageBreadcrumb items={crumbs} /></Case>
+    </div>
+  ),
+};
+
+export const BreadcrumbMenu = {
+  render: () => <div style={{ minHeight: 220 }}><PageBreadcrumb items={crumbs} /></div>,
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: /Weeknight pasta/ });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu', { name: 'Page location' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getAllByRole('menuitem').length).toBe(crumbs.length);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(trigger).toHaveFocus();
+  },
+};
+
+export const Descriptions = {
+  render: () => (
+    <div style={{ display: 'grid', gap: 12, width: 440 }}>
+      <Case name="static text"><PageDescription>A short description of this page.</PageDescription></Case>
+      <Case name="editable"><PageDescription editable onCommit={() => {}}>Editable description</PageDescription></Case>
+      <Case name="editable, empty (placeholder)"><PageDescription editable onCommit={() => {}}>{''}</PageDescription></Case>
+      <Case name="disabled"><PageDescription editable isDisabled onCommit={() => {}}>Cannot be edited</PageDescription></Case>
+    </div>
+  ),
+};
+
+export const DescriptionEditing = {
+  render: () => <div style={{ width: 440 }}><PageDescription editable onCommit={() => {}}>First</PageDescription></div>,
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByLabelText('Description');
+    await userEvent.click(field);
+    await userEvent.keyboard('{End} second{Enter}');
+    expect(field).toHaveTextContent('First second');
+  },
+};

@@ -85,7 +85,6 @@ function TagRow({ tag, isExpanded, onToggle, menu }) {
   return (
     <Entry
       navigationId={tag.id}
-      forceHover={menu.open}
       leading={
         <TreeEntryLeading
           icon="tag"
@@ -116,7 +115,6 @@ function TagContextEntry({ item, menu }) {
   return (
     <Entry
       navigationId={item.navigationId}
-      forceHover={menu.open}
       level={1}
       leading={
         <AppIcon className="tag-context-entry__icon" icon="squiggleLine" />

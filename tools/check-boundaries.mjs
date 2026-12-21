@@ -11,6 +11,16 @@ const allowed = {
   'desktop-runtime': ['core', 'editor'],
 };
 let count = 0;
+// Inline error messages are one shared component (InlineMessage: danger caption + role="alert"). Other owners of
+// a literal role="alert": the Toast (app-level feedback) and the full-screen startup failure.
+const MAY_DECLARE_ALERT = /^packages\/ui\/src\/components\/(?:inline-message\/|toast\/|startup\/StartupFrame\.jsx$)/;
+// Migrations deferred because another uncommitted task is editing these files (see WORK_IN_PROGRESS.md);
+// remove each entry when its message moves to InlineMessage. Never add to this list.
+const PENDING_INLINE_MESSAGE = new Set([
+  'packages/ui/src/app.jsx',
+  'packages/ui/src/features/sidebar/WorkspaceSidebar.jsx',
+  'packages/ui/src/features/page/PageCoverPicker.jsx',
+]);
 const walk = (directory) =>
   readdirSync(directory, { withFileTypes: true }).flatMap((d) =>
     d.isDirectory() ? walk(join(directory, d.name)) : [join(directory, d.name)]
@@ -50,6 +60,17 @@ for (const [owner, targets] of Object.entries(allowed)) {
     };
     const visit = (node) => {
       if (
+        owner === 'ui' &&
+        ts.isJsxAttribute(node) &&
+        node.name.getText() === 'role' &&
+        node.initializer &&
+        ts.isStringLiteral(node.initializer) &&
+        node.initializer.text === 'alert' &&
+        !MAY_DECLARE_ALERT.test(repoPath(file)) &&
+        !PENDING_INLINE_MESSAGE.has(repoPath(file))
+      )
+        throw Error('Hand-rolled role="alert": use components/inline-message/InlineMessage: ' + repoPath(file));
+      if (
         (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
         node.moduleSpecifier &&
         ts.isStringLiteral(node.moduleSpecifier)
@@ -68,6 +89,19 @@ for (const [owner, targets] of Object.entries(allowed)) {
     count++;
   }
 }
+// Every shared component folder is rendered by at least one Storybook story, so no shared control ships without
+// a place to see, exercise and verify it (see the shared component contracts in docs/architecture.md).
+const storiesDirectory = join(root, 'tools/storybook/stories');
+const storySources = readdirSync(storiesDirectory)
+  .filter((name) => name.endsWith('.stories.jsx'))
+  .map((name) => readFileSync(join(storiesDirectory, name), 'utf8'))
+  .join('\n');
+const componentsDirectory = join(root, 'packages/ui/src/components');
+const withoutStory = readdirSync(componentsDirectory, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && !storySources.includes('/components/' + entry.name + '/'))
+  .map((entry) => entry.name);
+if (withoutStory.length)
+  throw Error('Shared component without a Storybook story: ' + withoutStory.join(', '));
 const retiredSources = (directory) =>
   readdirSync(directory, { withFileTypes: true }).flatMap((d) => {
     if (

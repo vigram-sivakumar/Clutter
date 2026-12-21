@@ -19,6 +19,47 @@ import { navigateTreeRow } from '../../interaction/navigateTreeRow';
 /** DOM id for the "Create ..." row — stable so useMenuKeyboard (which keys off element ids) can address it like any other menuitem. */
 const CREATE_ITEM_ID = 'picker-list-create';
 
+// Where the first section's "Show more" row ends, from the top of the list's content, or null
+// when no section is capped (or the layout can't be measured).
+function measureFirstSectionBottom(list: HTMLElement): number | null {
+  const toggle = list.querySelector<HTMLElement>('[id^="picker-list-toggle-"]');
+  if (!toggle) {
+    return null;
+  }
+  const bottom = toggle.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
+  return bottom > 0 ? bottom : null;
+}
+
+// Whether there is content below the visible part that the fade should hint at.
+function hasMoreBelow(list: HTMLElement): boolean {
+  // The list's own bottom padding is scrollable but is not content — don't count it, or the
+  // fade would dim the last real row whenever the list is capped just short of that padding.
+  const padding = parseFloat(getComputedStyle(list).paddingBottom) || 0;
+  const moreBelow = list.scrollTop + list.clientHeight < list.scrollHeight - padding - 1;
+
+  // A host may end the list right at the first section's "Show more" row (the
+  // `--picker-list-first-section-bottom` below). That row is the way to more, so while the list
+  // sits at the top it is not faded; the fade returns once the user scrolls.
+  const firstSectionBottom = measureFirstSectionBottom(list);
+  const endsAtFirstToggle =
+    list.scrollTop <= 0 && firstSectionBottom !== null && list.clientHeight <= firstSectionBottom + 5;
+
+  return moreBelow && !endsAtFirstToggle;
+}
+
+// Exposes where the first section's "Show more" row ends as the
+// `--picker-list-first-section-bottom` CSS variable — so a host can size the list to end right
+// after it (rows differ in height, so no fixed number can). Unset when no section is capped, and
+// unset while the layout can't be measured.
+function exposeFirstSectionBottom(list: HTMLElement) {
+  const bottom = measureFirstSectionBottom(list);
+  if (bottom === null) {
+    list.style.removeProperty('--picker-list-first-section-bottom');
+  } else {
+    list.style.setProperty('--picker-list-first-section-bottom', `${Math.ceil(bottom)}px`);
+  }
+}
+
 export function PickerList({
   items,
   placeholder = 'Search folders',
@@ -177,62 +218,18 @@ export function PickerList({
   // Whether the list has more content below its visible part — exposed as `data-can-scroll-down`
   // so a host can fade the bottom edge only while there is something to scroll to.
   const [canScrollDown, setCanScrollDown] = useState(false);
-  // Where the first section's "Show more" row ends, from the top of the list's content, or null
-  // when no section is capped (or the layout can't be measured).
-  function measureFirstSectionBottom(): number | null {
-    const list = listRef.current;
-    const toggle = list?.querySelector<HTMLElement>('[id^="picker-list-toggle-"]');
-    if (!list || !toggle) {
-      return null;
-    }
-    const bottom = toggle.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
-    return bottom > 0 ? bottom : null;
-  }
-
-  function updateCanScrollDown() {
-    const list = listRef.current;
-    if (!list) {
-      return;
-    }
-    // The list's own bottom padding is scrollable but is not content — don't count it, or the
-    // fade would dim the last real row whenever the list is capped just short of that padding.
-    const padding = parseFloat(getComputedStyle(list).paddingBottom) || 0;
-    const moreBelow = list.scrollTop + list.clientHeight < list.scrollHeight - padding - 1;
-
-    // A host may end the list right at the first section's "Show more" row (the
-    // `--picker-list-first-section-bottom` below). That row is the way to more, so while the list
-    // sits at the top it is not faded; the fade returns once the user scrolls.
-    const firstSectionBottom = measureFirstSectionBottom();
-    const endsAtFirstToggle =
-      list.scrollTop <= 0 && firstSectionBottom !== null && list.clientHeight <= firstSectionBottom + 5;
-
-    setCanScrollDown(moreBelow && !endsAtFirstToggle);
-  }
-
-  // Exposes where the first section's "Show more" row ends as the
-  // `--picker-list-first-section-bottom` CSS variable — so a host can size the list to end right
-  // after it (rows differ in height, so no fixed number can). Unset when no section is capped, and
-  // unset while the layout can't be measured.
-  function updateFirstSectionBottom() {
-    const list = listRef.current;
-    const bottom = measureFirstSectionBottom();
-    if (bottom === null) {
-      list?.style.removeProperty('--picker-list-first-section-bottom');
-    } else {
-      list?.style.setProperty('--picker-list-first-section-bottom', `${Math.ceil(bottom)}px`);
-    }
-  }
-
   useLayoutEffect(() => {
-    updateFirstSectionBottom();
-    updateCanScrollDown();
+    const list = listRef.current;
+    if (!list) return;
+    exposeFirstSectionBottom(list);
+    setCanScrollDown(hasMoreBelow(list));
   }, [displayItems]);
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === 'undefined') {
       return;
     }
-    const observer = new ResizeObserver(updateCanScrollDown);
+    const observer = new ResizeObserver(() => setCanScrollDown(hasMoreBelow(list)));
     observer.observe(list);
     return () => observer.disconnect();
   }, []);
@@ -290,7 +287,7 @@ export function PickerList({
         className="picker-list__list"
         {...keyboard.listProps}
         ref={listRef}
-        onScroll={updateCanScrollDown}
+        onScroll={(event) => setCanScrollDown(hasMoreBelow(event.currentTarget))}
         data-can-scroll-down={canScrollDown || undefined}
       >
         {displayItems.map((item, index) => {

@@ -1,0 +1,105 @@
+import { test, expect } from '@playwright/test';
+import { openStory } from './storyHarness.mjs';
+
+// A "stays visible" assertion made while a 150ms fade is still starting passes by accident, so wait for every
+// running transition to finish before asserting that something did NOT change.
+const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+
+// Behaviour that needs a real pointer or real hit-testing (CSS :hover), which story play functions cannot
+// produce with synthetic events.
+
+test('Entry caret appears on row hover, toggles without activating the row, and hides again', async ({ page }) => {
+  expect(await openStory(page, 'components-entry--caret-toggle-is-not-row-activation')).toEqual([]);
+  const row = page.locator('.entry', { hasText: 'Projects' });
+  const caret = row.locator('.tree-entry-leading__caret');
+  await page.mouse.move(800, 500);
+  await expect(caret).toHaveCSS('opacity', '0');
+  await expect(caret).toHaveCSS('pointer-events', 'none');
+  await row.hover();
+  await expect(caret).toHaveCSS('opacity', '1');
+  // The row is itself role=button and takes its name from its content, so scope to the caret control.
+  await caret.getByRole('button', { name: 'Expand folder' }).click();
+  await expect(caret.getByRole('button', { name: 'Collapse folder' })).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.move(800, 500);
+  await expect(caret).toHaveCSS('opacity', '0');
+});
+
+test('Pill dismiss control exists only while the pill is hovered', async ({ page }) => {
+  expect(await openStory(page, 'components-pill--activation')).toEqual([]);
+  const pill = page.getByRole('button', { name: 'Project' });
+  const remove = page.getByLabel('Remove tag');
+  await page.mouse.move(800, 500);
+  await expect(remove).toBeHidden();
+  await pill.hover();
+  await expect(remove).toBeVisible();
+});
+
+// Contract: an overflow trigger that lives in a hover-revealed slot stays visible for as long as its menu is
+// open, even with the pointer elsewhere, and returns to its resting state when the menu closes.
+test('Entry action trigger stays visible while its menu is open and hides again after closing', async ({ page }) => {
+  expect(await openStory(page, 'components-entry--hosted-menu-trigger')).toEqual([]);
+  const row = page.locator('.entry', { hasText: 'Project plan' });
+  const trigger = row.getByRole('button', { name: 'More actions' });
+  const actions = row.locator('.entry__actions');
+  await page.mouse.move(800, 500);
+  await expect(actions).toHaveCSS('opacity', '0');
+  await row.hover();
+  await expect(actions).toHaveCSS('opacity', '1');
+  await trigger.click();
+  await expect(page.getByRole('menu', { name: 'Row actions' })).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  // Pointer away from the row while the menu is open (the overlay backdrop sits over the page).
+  await page.mouse.move(800, 500);
+  await settled(page);
+  await expect(actions).toHaveCSS('opacity', '1');
+  await expect(trigger).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.mouse.move(800, 520);
+  await expect(actions).toHaveCSS('opacity', '0');
+});
+
+test('Entry action trigger is revealed by keyboard focus without a pointer', async ({ page }) => {
+  expect(await openStory(page, 'components-entry--hosted-menu-trigger')).toEqual([]);
+  const row = page.locator('.entry', { hasText: 'Project plan' });
+  await page.mouse.move(800, 500);
+  await page.keyboard.press('Tab'); // the row
+  await page.keyboard.press('Tab'); // its actions trigger
+  await expect(row.getByRole('button', { name: 'More actions' })).toBeFocused();
+  await expect(row.locator('.entry__actions')).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Tab');
+  await page.mouse.move(800, 520);
+  await expect(row.locator('.entry__actions')).toHaveCSS('opacity', '0');
+});
+
+// Contract: an expanded popup trigger keeps its hover treatment for as long as its popup is open, with the
+// pointer anywhere, and gives it up again on close.
+for (const { id, name, trigger } of [
+  { id: 'components-overflowmenu--panel', name: 'ghost overflow button', trigger: (page) => page.getByRole('button', { name: 'More actions' }) },
+  { id: 'components-page--breadcrumb-menu', name: 'page breadcrumb', trigger: (page) => page.getByRole('button', { name: /Weeknight pasta/ }) },
+]) {
+  test(`expanded ${name} keeps its hover treatment while the menu is open`, async ({ page }) => {
+    expect(await openStory(page, id)).toEqual([]);
+    const button = trigger(page);
+    const paint = () => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+    // A story's play function may leave focus on the trigger; rest means pointer away AND unfocused.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.mouse.move(800, 500);
+    await settled(page);
+    const resting = await paint();
+    await button.hover();
+    await settled(page);
+    const hovered = await paint();
+    expect(hovered, 'the hover treatment must differ from rest for this check to mean anything').not.toBe(resting);
+    await button.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.mouse.move(800, 500);
+    await settled(page);
+    expect(await paint()).toBe(hovered);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.mouse.move(800, 520);
+    await settled(page);
+    expect(await paint()).toBe(resting);
+  });
+}
