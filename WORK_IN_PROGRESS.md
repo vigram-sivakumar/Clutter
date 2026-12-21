@@ -75,9 +75,23 @@ Verification on the local candidate with pinned Node 24.22.1/macOS:
   Playwright server startup failed; browser plays/axe/native input and visual
   acceptance remain unobserved. No merge/readiness qualification implied.
 
-Logs: /tmp/clutter-duplicate-{affected,final-core,ui-final,storybook-final,
-hooks,installed,browser}.log. Next: final checks and authorised commit/push to
-work/structured-ui-shell with a guarded fast-forward; native checks remain.
+Logs: /tmp/clutter-duplicate-{affected,final-core,final-peer,ui-final,
+storybook-final,hooks,installed,help-final,browser,browser-startup}.log.
+Final peer/permission/replay checks and offline installed discovery passed.
+The browser startup failure is confirmed NoFreePortError (ports blocked).
+
+Published source checkpoint 9fb358b9dc6fda767c8cf8213c07e441482768a7 on
+work/structured-ui-shell, parent 858b01d2. All 31 uploaded blobs and tree
+01a288a4d2eecdd6e05de00841bde30d0dff507a match the reviewed local source
+commit 01aef7b704de07079fc75925d0e654745c4ff0ef exactly. The connected
+GitHub service published after the SSH push failed DNS resolution, with
+expected parent and force=false. The branch was independently reread.
+This subsequent commit records publication only; product code is unchanged.
+The writable clone preserves its source-equivalent local history under
+recovery/note-folder-duplicate-local because GitHub commit metadata differs.
+The original clean checkout remains at 858b01d2; git pull --ff-only receives
+the published work. No main merge. Next: scoped native Duplicate and blocked
+installed/browser checks when localhost listening is available.
 
 ### Note Rename and Edit publication — 21 December 2026
 
