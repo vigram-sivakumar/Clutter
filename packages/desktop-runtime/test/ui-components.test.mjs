@@ -27,7 +27,7 @@ test('imported Entry, Input, Page and Pill retain activation, focus and field be
           <Input aria-label="Description" multiline defaultValue="Description text" trailing={<button>Clear description</button>} />
           <Input aria-label="Name" defaultValue="Folder name" className="name-field" />
           <Page topBar={<span>Topbar</span>} banner={<PageBanner message="Example notice" variant="danger" actions={<button onClick={() => window.calls.banner = true}>Restore</button>} layout="inset" />}
-            cover={<aside className="test-cover" />} coverPlacement="above">
+            topCover={<aside className="test-cover" />} coverPlacement="above">
             <PageTitleSection title="Page title" />
           </Page>
           <PageTitleSection controls={<button>Title controls</button>} bannerWithoutTopCover>

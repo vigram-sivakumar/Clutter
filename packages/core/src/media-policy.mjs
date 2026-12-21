@@ -48,7 +48,7 @@ export function validateAssociations(s) {
     if (link.role === 'image' && !isImageMime(s.assets[link.hash].mime))
       throw Error('INVALID_IMAGE_ASSET');
     if (link.role === 'cover') {
-      if (covers.has(link.pageId) || s.assets[link.hash].mime !== 'image/png')
+      if (covers.has(link.pageId) || !isImageMime(s.assets[link.hash].mime))
         throw Error('INVALID_COVER');
       covers.add(link.pageId);
     }

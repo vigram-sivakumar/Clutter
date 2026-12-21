@@ -16,7 +16,6 @@ const coverSources = [
 
 function CoverSources({ onSelect, onRemove, browse, openExternal, orientation, savedNote }) {
   const [source, setSource] = useState(savedNote ? 'unsplash' : 'images');
-  const sources = savedNote ? coverSources.filter(({ id }) => id !== 'images') : coverSources;
   const pending = useRef(null);
   const [applying, setApplying] = useState(false);
   const [showApplyLoader, setShowApplyLoader] = useState(false);
@@ -75,7 +74,7 @@ function CoverSources({ onSelect, onRemove, browse, openExternal, orientation, s
         {onRemove && <Button size="small" onClick={onRemove}>Remove</Button>}
       </div>
       <div className="page-cover-picker__sources" role="group" aria-label="Image source">
-        {sources.map(({ id, label, icon }) => (
+        {coverSources.map(({ id, label, icon }) => (
           <button
             key={id}
             className="page-cover-picker__source"

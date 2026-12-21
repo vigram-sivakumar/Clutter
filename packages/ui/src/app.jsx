@@ -152,8 +152,8 @@ const NoteView = memo(function NoteView({
     >
       <div ref={viewport} className="note-scroll" data-scroll-viewport="">
         {heading?.banner??(ownTrashBanner&&<PageBanner {...ownTrashBanner} />)}
-        {heading?.cover}
-        <PageTitleSection controls={heading?.controls} bannerWithoutTopCover={heading?.bannerWithoutTopCover||Boolean(ownTrashBanner&&!heading?.cover)}>
+        {heading?.topCover}
+        <PageTitleSection controls={heading?.controls} bannerWithoutTopCover={Boolean(heading?.banner || ownTrashBanner) && !heading?.hasTopCover}>
           {heading?.recovery}
           <div className="editor-content" ref={target} data-block-selection-canvas="" />
         </PageTitleSection>
@@ -445,6 +445,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               banner={noteTrashBanner(savedMetadata,()=>noteAction('restore',pageId),model.frozen)}
               onIconChange={setSampleIdentity}
               model={model}
+              ownerDocument={ownerDocument}
               coverSuppressed={coverSuppressed}
               titlebarOverlay={titlebarOverlay}
             >

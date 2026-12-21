@@ -232,16 +232,10 @@ const linkedCover = object({
     } catch { return false; }
   }),
 });
-const pageCover = union(validatedUnsplashCover, linkedCover);
-export type PageCover = Infer<typeof pageCover>;
-export function parsePageCover(value: unknown): PageCover { return pageCover.parse(value); }
+const externalCover = union(validatedUnsplashCover, linkedCover);
+export type ExternalPageCover = Infer<typeof externalCover>;
+export const parseExternalPageCover = externalCover.parse;
 
-const emptyCover = scalar<null>({ type: 'null' }, (value) => value === null);
-const patch = object({
-  content: optional(content),
-  properties: optional(properties),
-  cover: optional(union(pageCover, emptyCover)),
-});
 const head = text(64, '^[a-f0-9]{64}$');
 export const MAX_ASSET_BYTES = 20 * 1024 * 1024;
 export const MAX_ASSET_BASE64_LENGTH = Math.ceil(MAX_ASSET_BYTES / 3) * 4;
@@ -277,6 +271,21 @@ const assetBytes = scalar<number>(
 );
 const assetLink = object({ hash: head, name: assetName, role: attachmentRole });
 const assetMeta = object({ mime, bytes: assetBytes });
+// Uploaded covers use the existing revision-owned cover attachment. Only its
+// reference is projected; the upload payload never becomes part of the root.
+const storedCover = object({ provider: literal('asset'), attachmentId: id, hash: head });
+const pageCover = union(externalCover, storedCover);
+export type PageCover = Infer<typeof pageCover>;
+export function parsePageCover(value: unknown): PageCover { return pageCover.parse(value); }
+const coverUpload = object({
+  provider: literal('upload'), name: assetName, mime: imageMime, payload: mediaBinary,
+});
+const emptyCover = scalar<null>({ type: 'null' }, (value) => value === null);
+const patch = object({
+  content: optional(content),
+  properties: optional(properties),
+  cover: optional(union(externalCover, coverUpload, emptyCover)),
+});
 export type AssetLink = Infer<typeof assetLink>;
 export type AssetLinks = Record<string, AssetLink>;
 export type AssetMeta = Infer<typeof assetMeta>;

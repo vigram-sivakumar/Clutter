@@ -25,7 +25,7 @@ function imagePng(image) {
 
 export function PageCover({
   image, resource, placement, hidden, position, onSavePosition, onLoadFailureChange,
-  triggerRef, handlers, openExternal, titlebarOverlay, notify,
+  triggerRef, handlers, openExternal, titlebarOverlay, notify, onFocusCapture, onPointerDown,
 }) {
   const [open, setOpen] = useState(false);
   const [repositioning, setRepositioning] = useState(false);
@@ -194,6 +194,8 @@ export function PageCover({
   return (
     <aside
       ref={coverRef}
+      onFocusCapture={onFocusCapture}
+      onPointerDown={onPointerDown}
       className="page-cover"
       data-hidden={hidden || undefined}
       data-load-failed={failed || undefined}

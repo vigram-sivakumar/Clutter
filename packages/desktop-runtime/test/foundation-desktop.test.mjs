@@ -1708,10 +1708,24 @@ test('bundled startup reveals the static sidebar and restored editor together in
     };
     await ui.wait(() => !coverPicker() && !!cover());
     assert.equal(cover().querySelector('img').src, 'https://example.test/cover.png');
-    assert.equal(cover().parentElement, emptyPage);
+    const previewCover = cover(), previewImage = previewCover.querySelector('img');
+    previewImage.dispatchEvent(new ui.dom.window.Event('load'));
+    assert.equal(previewCover.closest('.page-cover-slot').parentElement, emptyPage);
+    await openCoverMenu();
+    await ui.wait(() => menuChoice(coverMenu(), 'Reposition') && menuChoice(coverMenu(), 'Reposition').getAttribute('aria-disabled') !== 'true');
+    menuChoice(coverMenu(), 'Top').click();
+    await ui.wait(() => !coverMenu() && cover().closest('.page__content'));
+    assert.equal(cover(), previewCover);
+    assert.equal(cover().querySelector('img'), previewImage);
+    assert.equal(cover().closest('.page-cover-slot').nextElementSibling, emptyPage.querySelector('.page-title-section'));
+    await openCoverMenu();
+    assert.ok(menuChoice(coverMenu(), 'Reposition') && menuChoice(coverMenu(), 'Reposition').getAttribute('aria-disabled') !== 'true', 'placement does not restart readiness');
+    menuChoice(coverMenu(), 'Right').click();
+    await ui.wait(() => !coverMenu() && !cover().closest('.page__content'));
+    assert.equal(cover().querySelector('img'), previewImage);
     await openCoverMenu();
     menuChoice(coverMenu(), 'Top').click();
-    await ui.wait(() => !coverMenu() && cover().parentElement.matches('.page__content'));
+    await ui.wait(() => !coverMenu() && cover().closest('.page__content'));
     await openCoverMenu();
     menuChoice(coverMenu(), 'Hide').click();
     await ui.wait(() => cover()?.hasAttribute('data-hidden'));
@@ -1719,6 +1733,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     await ui.wait(() => !!headerMenu());
     menuChoice(headerMenu(), 'Show cover image').click();
     await ui.wait(() => cover() && !cover().hasAttribute('data-hidden') && !headerMenu());
+    assert.equal(cover().querySelector('img'), previewImage, 'show retains the loaded element');
     cover().querySelector('img').dispatchEvent(new ui.dom.window.Event('error'));
     await ui.wait(() => cover()?.hasAttribute('data-load-failed'));
     const retry = ui.doc.querySelector('.page-cover-recovery button');
@@ -2553,6 +2568,9 @@ test('bundled startup reveals the static sidebar and restored editor together in
     }, principal);
     assert.equal(covered.value.cover.src, unsplashPhoto.src);
     assert.equal(ui.active(), editor, 'cover selection should preserve the mounted editor');
+    const rightCover = ui.doc.querySelector('.page-cover');
+    const rightImage = rightCover.querySelector('.page-cover__image');
+    rightImage.dispatchEvent(new ui.dom.window.Event('load'));
     const credit = ui.doc.querySelector('.page-cover__credit');
     assert.ok(credit.querySelector('[data-icon=signature]'));
     assert.equal(credit.querySelector('.cover-attribution__name').title, 'Test Photographer');
@@ -2561,13 +2579,14 @@ test('bundled startup reveals the static sidebar and restored editor together in
     menuChoice(coverMenu(), 'Top').click();
     const noteScroll = editor.closest('.note-scroll');
     await ui.wait(() => noteScroll.querySelector('.page-cover') && !coverMenu());
-    assert.equal(noteScroll.firstElementChild.matches('.page-cover'), true);
     assert.equal(ui.active(), editor, 'moving a cover should retain its editor');
     const topImage = noteScroll.querySelector('.page-cover__image');
-    topImage.dispatchEvent(new ui.dom.window.Event('load'));
-    await ui.wait(() => topImage.isConnected);
+    assert.equal(topImage, rightImage, 'placement retains the actual displayed image');
+    assert.equal(noteScroll.querySelector('.page-cover'), rightCover);
+    assert.equal(noteScroll.firstElementChild.contains(rightCover), true, 'top cover precedes the title');
+    assert.equal(ui.doc.querySelectorAll('.page-cover').length, 1);
     await openCoverMenu();
-    await ui.wait(() => !!menuChoice(coverMenu(), 'Reposition'));
+    await ui.wait(() => menuChoice(coverMenu(), 'Reposition') && menuChoice(coverMenu(), 'Reposition').getAttribute('aria-disabled') !== 'true');
     menuChoice(coverMenu(), 'Reposition').click();
     await ui.wait(() => topImage.closest('[data-repositioning]'));
     const coverPointer = (type, y) => {
@@ -2575,10 +2594,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
       Object.defineProperty(event, 'pointerId', { value: 1 });
       topImage.dispatchEvent(event);
     };
+    let coverGeometry = { width: 600, height: 200 };
     Object.defineProperties(topImage, {
-      naturalWidth: { value: 600 },
-      naturalHeight: { value: 800 },
-      getBoundingClientRect: { value: () => ({ width: 600, height: 200 }) },
+      naturalWidth: { value: 1080 },
+      naturalHeight: { value: 1440 },
+      getBoundingClientRect: { value: () => coverGeometry },
       setPointerCapture: { value: () => {} },
     });
     coverPointer('pointerdown', 100);
@@ -2588,6 +2608,34 @@ test('bundled startup reveals the static sidebar and restored editor together in
     topImage.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await ui.wait(() => topImage.style.objectPosition === '50% 50%');
     assert.equal(topImage.closest('[data-repositioning]'), null);
+    await openCoverMenu();
+    menuChoice(coverMenu(), 'Right').click();
+    await ui.wait(() => !coverMenu() && rightCover.closest('.page-cover-slot')?.dataset.placement === 'side');
+    assert.equal(ui.doc.querySelector('.page-cover__image'), topImage);
+    assert.equal(rightCover.closest('.note-scroll'), null);
+    const retainedTrigger = rightCover.querySelector('button[aria-label="Cover actions"]');
+    await ui.wait(() => ui.doc.activeElement === retainedTrigger);
+    // An actual quality upgrade may start due to new geometry; it must not
+    // retire the mounted lower tier or restart when its placement changes.
+    coverGeometry = { width: 1400, height: 600 };
+    ui.dom.window.dispatchEvent(new ui.dom.window.Event('resize'));
+    await ui.wait(() => rightCover.querySelector('img[data-pending]'));
+    const pendingImage = rightCover.querySelector('img[data-pending]');
+    assert.equal(new URL(pendingImage.src).searchParams.get('w'), '1600');
+    assert.equal(rightCover.querySelector('img:not([data-pending])'), topImage);
+    await openCoverMenu();
+    assert.ok(menuChoice(coverMenu(), 'Reposition') && menuChoice(coverMenu(), 'Reposition').getAttribute('aria-disabled') !== 'true');
+    menuChoice(coverMenu(), 'Top').click();
+    await ui.wait(() => !coverMenu() && noteScroll.contains(rightCover));
+    assert.equal(noteScroll.querySelector('.page-cover__image:not([data-pending])'), topImage);
+    assert.equal(rightCover.querySelector('img[data-pending]'), pendingImage);
+    assert.equal(rightCover.querySelector('button[aria-label="Cover actions"]'), retainedTrigger);
+    coverGeometry = { width: 600, height: 200 };
+    Object.defineProperties(pendingImage, { naturalWidth: { value: 1600 }, naturalHeight: { value: 2133 } });
+    pendingImage.dispatchEvent(new ui.dom.window.Event('load'));
+    await ui.wait(() => rightCover.querySelector('img:not([data-pending])') === pendingImage && !topImage.isConnected);
+    assert.equal(ui.active(), editor);
+    assert.deepEqual((await service.execute({ apiVersion: 1, method: 'page.read', spaceId: store.spaceId, pageId: first }, principal)).value, covered.value, 'placement and crop changes are window-local');
     restoredSidebar.querySelector('[aria-label="Daily Notes"]').click();
     await ui.wait(() => !!restoredSidebar.querySelector('.calendar'));
     const calendarBeforeToggle = restoredSidebar.querySelector('.calendar');
@@ -6125,14 +6173,15 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
       return Response.json({ ok: true, value: layout.execute(record, target) });
     }
     assert.equal(path, '/api');
-    if (input.method === 'page.update' && input.patch.cover) {
+    if (input.method === 'page.update' && Object.hasOwn(input.patch ?? {}, 'cover')) {
       writes.push(input);
       if (failCover) throw Error('Injected cover transport failure');
     }
     return Response.json(await route(input));
   };
   const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, initialPageId: 'a', token: 'test-ui', bootNonce: 'resource-pickers', windowId: 'picker-check' }, { request });
-  t.after(() => { ui.dom.window.close(); profile.close(); });
+  let split;
+  t.after(() => { split?.dom.window.close(); ui.dom.window.close(); profile.close(); });
   const choice = text => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === text);
   const move = () => ui.doc.querySelector('[role="dialog"][aria-label="Move to"]');
   const icon = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
@@ -6198,6 +6247,62 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   assert.deepEqual(writes.at(-1), writes.at(-2), 'failed cover retries the retained command exactly');
   assert.deepEqual((await accepted({ method: 'page.read', pageId: 'a' })).cover, { provider: 'link', src: linked });
   assert.equal(ui.doc.querySelector('.cover-attribution__credit'), null, 'ordinary links have no invented provider credit');
+  const originalCoverBytes = readFileSync(new URL('./fixtures/tiny.png', import.meta.url));
+  const oldImage = ui.doc.querySelector('.page-cover__image');
+  oldImage.dispatchEvent(new ui.dom.window.Event('load'));
+  const changePlacement = async (image, label, placement) => {
+    const cover = image.closest('.page-cover');
+    const previousWrites = writes.length;
+    cover.querySelector('button[aria-label="Cover actions"]').click();
+    await ui.wait(() => choice(label) && choice('Reposition') && choice('Reposition').getAttribute('aria-disabled') !== 'true');
+    choice(label).click();
+    await ui.wait(() => !choice(label) && cover.closest('.page-cover-slot')?.dataset.placement === placement);
+    assert.equal(ui.doc.querySelector('.page-cover__image'), image);
+    assert.equal(ui.doc.querySelectorAll('.page-cover').length, 1);
+    assert.equal(ui.active(), retained);
+    assert.equal(writes.length, previousWrites, 'placement does not write through Core');
+  };
+  await changePlacement(oldImage, 'Top', 'above');
+  await changePlacement(oldImage, 'Right', 'side');
+  ui.doc.querySelector('button[aria-label="Cover actions"]').click();
+  await ui.wait(() => choice('Change cover image'));
+  choice('Change cover image').click(); await ui.wait(coverPicker);
+  [...coverPicker().querySelectorAll('button')].find(node => node.textContent.trim() === 'Images').click();
+  await ui.wait(() => coverPicker().querySelector('input[type=file]'));
+  let objectCount = 0;
+  const revokedCoverUrls = [];
+  ui.dom.window.URL.createObjectURL = () => 'blob:cover-upload-' + (++objectCount);
+  ui.dom.window.URL.revokeObjectURL = url => revokedCoverUrls.push(url);
+  ui.dom.window.Image = function () { validationImage = new OriginalImage(); return validationImage; };
+  const upload = () => {
+    const input = coverPicker().querySelector('input[type=file]');
+    const file = new ui.dom.window.File([originalCoverBytes], 'cover.png', { type: 'image/png' });
+    file.arrayBuffer = async () => originalCoverBytes.buffer.slice(originalCoverBytes.byteOffset, originalCoverBytes.byteOffset + originalCoverBytes.byteLength);
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    validationImage = null;
+    input.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+  };
+  failCover = true; upload(); await ui.wait(() => validationImage);
+  validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => coverPicker()?.textContent.includes('Couldn’t add this image. Try again.'));
+  failCover = false; upload(); await ui.wait(() => validationImage);
+  validationImage.dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => !coverPicker() && ui.doc.querySelector('.page-cover__image')?.src === 'blob:cover-upload-3');
+  ui.dom.window.Image = OriginalImage;
+  assert.deepEqual(writes.at(-1), writes.at(-2), 'uploaded cover retries the same guarded command');
+  assert.equal(ui.active(), retained);
+  const uploadedCover = (await accepted({ method: 'page.read', pageId: 'a' })).cover;
+  assert.equal(uploadedCover.provider, 'asset');
+  assert.equal((await accepted({ method: 'media.read', pageId: 'a', attachmentId: uploadedCover.attachmentId })).payload, originalCoverBytes.toString('base64'));
+  assert.ok(revokedCoverUrls.includes('blob:cover-upload-1'));
+  assert.ok(revokedCoverUrls.includes('blob:cover-upload-2'));
+  const assetImage = ui.doc.querySelector('.page-cover__image');
+  assert.notEqual(assetImage, oldImage, 'a genuinely different source gets a new image lifecycle');
+  assetImage.dispatchEvent(new ui.dom.window.Event('load'));
+  await changePlacement(assetImage, 'Top', 'above');
+  await changePlacement(assetImage, 'Right', 'side');
+  assert.equal(objectCount, 3, 'placement never resolves or creates another asset URL');
+  assert.ok(!revokedCoverUrls.includes(assetImage.src));
   topTrigger().click(); await ui.wait(() => choice('Move to Trash')); choice('Move to Trash').click();
   await ui.wait(() => ui.doc.querySelector('.page-banner'));
   const identity = ui.doc.querySelector('.page-header-controls__identity');
@@ -6209,4 +6314,36 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   assert.equal(inbox().querySelector('.count-badge').textContent, '1', 'Trash is excluded from Inbox count');
   restore.click(); await ui.wait(() => !ui.doc.querySelector('.page-banner') && inbox().querySelector('.count-badge')?.textContent === '2');
   assert.deepEqual(ui.errors, []);
+
+  // Two views of the same note plus an unrelated note exercise the active slot
+  // independently of the page identity. Both split scrollports stay mounted.
+  const panes = [['left', 'a'], ['middle', 'a'], ['right', 'b']].map(([id, pageId]) => ({ id, history: [pageId], visited: [pageId], index: 0 }));
+  layout.execute({ action: 'write', windowId: 'cover-split', revision: 1,
+    value: JSON.stringify({ version: 1, tabs: [{ id: 'cover-tab', panes, activePaneId: 'left' }], activeTabId: 'cover-tab' }) }, spaceId);
+  split = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui', bootNonce: 'cover-split', windowId: 'cover-split' }, { request });
+  split.dom.window.URL.createObjectURL = () => 'blob:cover-split';
+  split.dom.window.URL.revokeObjectURL = () => {};
+  const paneScroll = id => split.doc.querySelector('[data-pane="' + id + '"] .note-scroll');
+  const splitChoice = label => [...split.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  await split.wait(() => paneScroll('left')?.querySelector('.ProseMirror') && paneScroll('middle')?.querySelector('.ProseMirror') && paneScroll('right')?.querySelector('.ProseMirror') && split.doc.querySelector('.page-cover__image'));
+  const left = paneScroll('left'), middle = paneScroll('middle'), right = paneScroll('right');
+  const splitImage = split.doc.querySelector('.page-cover__image');
+  splitImage.dispatchEvent(new split.dom.window.Event('load'));
+  split.doc.querySelector('button[aria-label="Cover actions"]').click();
+  await split.wait(() => splitChoice('Top') && splitChoice('Reposition') && splitChoice('Reposition').getAttribute('aria-disabled') !== 'true');
+  splitChoice('Top').click(); await split.wait(() => left.contains(splitImage) && !splitChoice('Top'));
+  assert.equal(middle.querySelector('.page-cover'), null);
+  assert.equal(right.querySelector('.page-cover'), null);
+  const choosePane = id => paneScroll(id).dispatchEvent(new split.dom.window.Event('pointerdown', { bubbles: true }));
+  choosePane('middle'); await split.wait(() => middle.contains(splitImage));
+  assert.equal(paneScroll('left'), left); assert.equal(paneScroll('middle'), middle); assert.equal(paneScroll('right'), right);
+  assert.equal(left.querySelector('.page-cover'), null);
+  splitImage.dispatchEvent(new split.dom.window.Event('pointerdown', { bubbles: true }));
+  assert.equal(split.doc.querySelector('[data-pane="middle"]').dataset.active, 'true', 'top cover input respects the active pane after same-page switch');
+  choosePane('right'); await split.wait(() => !split.doc.querySelector('.page-cover'));
+  assert.equal(splitImage.isConnected, false, 'another page cannot inherit the previous cover');
+  choosePane('left'); await split.wait(() => left.querySelector('.page-cover__image'));
+  assert.notEqual(left.querySelector('.page-cover__image'), splitImage, 'returning to a retired resource starts a new occurrence');
+  assert.equal(split.doc.querySelectorAll('.page-cover').length, 1);
+  assert.deepEqual(split.errors, []);
 });

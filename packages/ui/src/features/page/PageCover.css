@@ -1,3 +1,8 @@
+.page-cover-slot,
+.page-cover-host {
+  display: contents;
+}
+
 .page-cover {
   position: relative;
   flex: 1 5 240px;
@@ -16,7 +21,7 @@
     margin-inline-start var(--layout-transition-duration) var(--layout-transition-expand-easing);
 }
 
-.page > .page-cover:is([data-hidden], [data-load-failed]) {
+.page-cover-slot[data-placement="side"] .page-cover:is([data-hidden], [data-load-failed]) {
   flex-grow: 0;
   flex-basis: 0;
   min-inline-size: 0;
@@ -25,7 +30,7 @@
   transition-timing-function: var(--layout-transition-collapse-easing);
 }
 
-:is(.page__content, .note-scroll) > .page-cover {
+.page-cover-slot[data-placement="above"] .page-cover {
   flex: none;
   min-inline-size: 0;
   block-size: clamp(200px, 25vh, 280px);
@@ -37,11 +42,11 @@
 
 /* Match main's overlap using the actual visible identity, not whether an
    image has been configured but is still loading or has failed. */
-:is(.page__content, .note-scroll) > .page-cover:has(+ .page-title-section .page-header-controls__identity:not([hidden])) {
+.page-cover-slot[data-placement="above"]:has(+ .page-title-section .page-header-controls__identity:not([hidden])) .page-cover {
   margin-block-end: -104px;
 }
 
-:is(.page__content, .note-scroll) > .page-cover:is([data-hidden], [data-load-failed]) {
+.page-cover-slot[data-placement="above"] .page-cover:is([data-hidden], [data-load-failed]) {
   display: none;
 }
 
@@ -56,7 +61,7 @@
   border-radius: inherit;
 }
 
-.page > .page-cover > .page-cover__image {
+.page-cover-slot[data-placement="side"] .page-cover > .page-cover__image {
   inset-inline-start: auto;
   inline-size: var(--page-cover-natural-width, 100%);
   max-inline-size: none;
@@ -67,7 +72,7 @@
   touch-action: none;
 }
 
-:is(.page__content, .note-scroll) > .page-cover[data-repositioning] > .page-cover__image {
+.page-cover-slot[data-placement="above"] .page-cover[data-repositioning] > .page-cover__image {
   cursor: ns-resize;
 }
 
@@ -98,10 +103,6 @@
 
 .page-cover__controls > .button {
   border-radius: calc(var(--radius-md) - 3px);
-}
-
-:is(.page__content, .note-scroll) > .page-cover > .page-cover__controls {
-  inset-inline-end: var(--space-8);
 }
 
 @media (hover: hover) {
@@ -137,7 +138,7 @@
   max-inline-size: calc(100% - 2 * var(--space-12));
 }
 
-:is(.page__content, .note-scroll) > .page-cover > .page-cover__credit {
+.page-cover-slot[data-placement="above"] .page-cover > .page-cover__credit {
   /* Main insets the credit 24px from the slot, including its 8px image inset. */
   inset-inline-end: var(--space-16);
   max-inline-size: calc(100% - var(--space-16));

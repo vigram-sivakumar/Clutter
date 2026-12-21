@@ -6,6 +6,156 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Retained cover presentation across placement — 21 December 2026
+
+Approved: user accepted the research recommendation to preserve one mounted
+cover and its decoded image when switching Top ↔ Right, not to add caching or
+spot-fix loading. Baseline work/structured-ui-shell at 56cb242246bbffff80265f2affbd1a20f2ecfcf6;
+existing cover upload, Inbox and Storybook changes are separate dirty work.
+Source-confirmed: Structured PageWithCover/Page and Markdown main conditionally
+render the same JSX in different React parent trees; the key cannot preserve
+PageCover across these parents. The shared useDisplayImage/useProgressiveImage
+already retains the visible decoded tier during upgrades, but remount discards
+that owner. imageQualityRegistry remembers URL/width evidence, not bytes or DOM.
+
+| Impact | Owner/decision | Evidence to verify |
+| --- | --- | --- |
+| Placement | PageWithCover owns one stable React portal target, moved between explicit layout slots in Page and active note scrollport; use public React portal and DOM insertion, like existing retained host integration | Same cover/image/ready state in both directions and through Hide/Show; one occupied slot; top scrolls, right stays outside all panes |
+| Image lifecycle | Existing PageCover/useDisplayImage and scoped asset URL read; key by existing page/source/retry identity, never placement | Source replacement/retry resets only that occurrence; quality upgrades retain visible tier; no extra asset read/object URL or write on placement |
+| Navigation/controls | Existing window navigation, focus, menu, CSS tokens and pane layout; top-cover input must retain active-pane focus-intent handling even through portal | Editor/scrollport identity, independent pane scroll, crop, controls, keyboard focus, banner, responsive hiding, no stale cover on navigation |
+| Core/CLI/MCP | Existing page.update and media.read unchanged; no new semantic owner, dependency or persisted preference | Existing emitted app link/upload/Unsplash coverage; no Core mutations on placement; boundary checks |
+
+Research references: React state preservation and createPortal docs, MDN decode,
+HTML img insertion steps. CSS-only relocation across existing independent
+scrollports cannot retain the approved topology without broader layout changes.
+Native paint needs actual WebKit verification; installed Playwright version lacks
+its matching WebKit executable. No change to minimum OS or new DOM API required.
+Phase: implementation and verification. Before correction the emitted startup
+regression failed because the prior visible cover was disconnected by Top.
+The retained portal and both layout slots are implemented; explicit top-pane
+focus/user-intent forwarding reads the current active pane, including duplicate
+views of one page. First round-trip regressions passed. A stronger readiness
+assertion initially used a native button property instead of the existing
+Entry menu's aria-disabled state; corrected to use the rendered contract.
+The split/reopen fixture then exposed a pre-existing initial projection gap:
+EditorWorkspace published only inline initial projections; ordinary editor
+replicas notified cover/title metadata only on subsequent document updates.
+Use that same publish path for the accepted initial projection; no new reader,
+Core change, or stored state. Updated the Page component fixture to supply the
+new topCover slot while retaining its original layout-order assertion.
+Implemented, source-reviewed and automated verification passed on the dirty
+candidate at the stated SHA; unrelated changes were preserved. Architecture and
+START-HERE updated. The previous conditional Page cover rendering/ancestor CSS
+selectors were retired, and the sole PageCover/useDisplayImage owner, existing
+asset reader, menu catalog, editor surface/history, Core and peer commands
+remain. Host is created in the supplied window document; retained slots use
+existing scrollports and box-less CSS wrappers. No new dependency/cache/command.
+
+Verification (pinned Node v24.22.1/macOS; named checks, not a clean-commit or
+native acceptance claim):
+- PASS 3 emitted application cases via `npm test -- --test-name-pattern='bundled startup reveals|bundled shared resource pickers|bundled saved page shares'` (`/tmp/clutter-cover-placement-final.log`).
+  Same actual image/cover/trigger on both placements, keyboard focus, hide/show,
+  crop cancellation, pending Unsplash 1600px candidate survives relocation until
+  ready, retry/replacement, no new file URL or Core write for placement; accepted
+  head unchanged. Reopen persisted asset in a split, move the same note's top
+  cover between duplicate views, leave other scrollports/editors retained,
+  switch to uncovered note and return with a fresh occurrence.
+- PASS 59/59 media, unsplash, ui-components, resource-menu, navigation, surfaces,
+  editor-boundaries tests (`/tmp/clutter-cover-placement-shared-final.log`).
+- PASS 154/154 editor.test.mjs (`/tmp/clutter-cover-placement-editor-final.log`).
+- PASS 3/3 runtime.test.mjs filtered Note page CLI, schema 17 note icon,
+  populated folder transfer (`/tmp/clutter-cover-placement-peer-final.log`).
+- PASS npm run check:boundaries (398 sources), npm run typecheck, whitespace.
+  lint:hooks zero errors and nine existing warnings. Full suite unrun.
+- Native visual/scroll/resize paint is not established by jsdom. Matching
+  Playwright WebKit executable is missing; attempts to launch available older
+  WebKit and Chromium executables were blocked/aborted. No visual timing claim.
+
+Next action: rebuild the local cloned Structured checkout with
+`npm run desktop -- --new` and manually switch Top ↔ Right with loaded Link,
+Unsplash and uploaded covers, confirm no blank frame/crop shift, top scrolls,
+right remains fixed and responsive collapse works, reopen, verify split-pane
+focus. Native acceptance pending. No commit/push/merge; do not change the
+independent original checkout or stage the unrelated dirty work.
+
+### Saved note cover uploads — 21 December 2026
+
+Authorised: restore the Images source for saved notes, sharing one existing
+Core/CLI/MCP/UI path; preserve Link/Unsplash, icon behavior, note content and
+existing architecture. Baseline work/structured-ui-shell
+56cb242246bbffff80265f2affbd1a20f2ecfcf6. Other sessions' Inbox, Storybook and
+tooling changes coexist in this checkout and were preserved. Implemented
+uncommitted; no commit/push/merge or native acceptance.
+
+Source finding: PageCoverPicker filtered Images for saved notes; the preview
+used a temporary object URL. The existing Core media association already had
+one revision-owned cover role, historical refs and the immutable asset store.
+An upload is not icon metadata. Keep that role as sole local cover ownership;
+extend page.update with the validated upload input and project asset reference
+from the same links in both codecs. Core uses the existing asset publisher,
+revision/permission/idempotency guards and transaction, including removal of a
+previous external or local cover in the same commit. Existing media
+import/replace for cover updates that same source and clears the external
+reference. Keep previously valid historical roots readable. The former PNG-only
+role restriction now uses the same image MIME policy and original-byte limit
+(20 MiB) as existing image storage. No new schema, table, storage owner, media
+reader, history mechanism, package or dependency.
+
+UI uses the existing picker/image probe and WindowWorkspace pending-cover and
+close/move guards. File preparation is tracked before async reading; exact
+uncertain retries retain the original input and operation ID. Persisted
+references load via media.read (page/attachment/hash checked); temporary URLs
+are revoked, and Retry/Change/Remove still use existing cover controls. The
+default saved picker source (Unsplash) remains unchanged. Human CLI adds
+pages edit --cover-file, sharing the existing file reader, and named
+clutter_page_update uses the same Core schema. Updated architecture, current
+checkpoint and development usage. Source reviewed for package directions,
+retired/duplicate owners, peer command parity and revision/cleanup scope.
+
+Verification on this dirty candidate, checksum-verified Node v24.22.1/macOS:
+- PASS 23/23 media.test.mjs and unsplash.test.mjs, including original media
+  publication/crash/history/guard tests and new source-switch/history/replay.
+  Later targeted cover test passes for PNG/GIF original bytes, rejecting
+  forged references/read-only writes and retaining historical bytes.
+- PASS 3/3 runtime.test.mjs filtered Note page CLI, schema 17 note icon,
+  populated folder transfer (CLI upload then exact named MCP replay, scoped
+  media read, reopen, transfer, original Space deletion and unshared purge).
+- PASS 3/3 foundation-desktop.test.mjs filtered bundled shared resource
+  pickers, bundled startup reveals, bundled saved page shares. Emitted UI
+  selects Images, injects a transport failure, retries exact operation,
+  displays persisted asset and revokes probe URLs while retaining editor;
+  existing Link/Unsplash flows still pass. Targeted picker rerun passed
+  after final effect cleanup changes.
+- PASS 190/190 editor, editor-boundaries, ui-components, resource-menu,
+  navigation, surfaces tests. npm run typecheck, npm run check:boundaries
+  (398 shared sources) and git diff --check pass. lint:hooks: zero errors,
+  same nine pre-existing warnings. Full repository suite and real native
+  WKWebView upload/presentation are unrun.
+
+Next: rebuild the local Structured desktop with npm run desktop -- --new
+and manually verify saved Images → Upload, reopen, replacement, and removal
+on macOS. Keep separate existing Inbox/Storybook work and do not commit or
+merge without authorization.
+
+
+### Inbox badge hover consistency — 21 December 2026
+
+Authorised: fix Inbox count visibility to match the other sidebar counts.
+Baseline: work/structured-ui-shell at 56cb242246bbffff80265f2affbd1a20f2ecfcf6;
+worktree was clean. Implemented uncommitted: WorkspaceSidebar's Inbox CountBadge
+now uses the existing count-badge--on-sidebar-hover class, matching Folder,
+Tasks and Tags. Sidebar.css remains the sole visibility owner: hidden normally,
+visible on sidebar hover or contained keyboard focus-visible. No new CSS,
+interaction handler, dependency, count projection, Core/CLI/MCP or persistence change.
+
+Verification: source/diff review and git diff --check passed. The class and its
+existing selectors were checked directly. npm run check:boundaries was initially blocked by missing dependencies; after
+installation it passed (398 sources) on the current dirty tree. Browser/native
+hover presentation remains unrun. No commit/push/merge. Next action: verify hidden count
+outside sidebar and visible count on sidebar hover in the running desktop app;
+rerun boundary check after installing the repository dependencies.
+
+
 ### Shared component system and Storybook contracts — audit, 21 December 2026
 
 Authorised: audit the shared component architecture, then establish Storybook

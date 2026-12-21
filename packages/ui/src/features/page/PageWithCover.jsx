@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '../../components/button/Button.jsx';
 import { Page } from '../../components/page/Page.jsx';
 import { loadImageElement } from '../../components/image-picker/loadImageElement';
@@ -13,7 +14,7 @@ import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
 
-export function PageWithCover({ page, topBar, banner, onIconChange, model, coverSuppressed, titlebarOverlay, children }) {
+export function PageWithCover({ page, topBar, banner, onIconChange, model, ownerDocument, coverSuppressed, titlebarOverlay, children }) {
   const savedNote = Boolean(children);
   const [preview, setPreview] = useState(null);
   const [layouts, setLayouts] = useState(() => new Map());
@@ -22,12 +23,48 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
   const [picker, setPicker] = useState(null);
   const layout = layouts.get(page.id) ?? defaultLayout;
   const { placement, hidden } = layout;
-  const savedCover = useMemo(() => page.cover ? { src: page.cover.src, ...(page.cover.provider === 'unsplash' ? { unsplash: page.cover } : {}) } : null, [page.cover]);
+  const [loadedAsset, setLoadedAsset] = useState(null);
+  const asset = savedNote && page.cover?.provider === 'asset' ? page.cover : null;
+  const attachmentId = asset?.attachmentId, assetHash = asset?.hash;
+  const assetKey = asset && JSON.stringify([page.id, attachmentId, assetHash, attempt]);
+  useEffect(() => {
+    if (!assetKey) return;
+    let active = true, url;
+    void model.readPageCover(page.id, { attachmentId, hash: assetHash }).then(blob => {
+      if (!active) return;
+      url = URL.createObjectURL(blob);
+      setLoadedAsset({ key: assetKey, src: url });
+    }).catch(() => {
+      if (active) setLoadedAsset({ key: assetKey, failed: true });
+    });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+      setLoadedAsset(previous => previous?.key === assetKey ? null : previous);
+    };
+  }, [assetKey, attachmentId, assetHash, model, page.id]);
+  const loaded = loadedAsset?.key === assetKey ? loadedAsset : null;
+  const savedCover = useMemo(() => {
+    if (!page.cover) return null;
+    if (page.cover.provider === 'asset') return loaded?.src ? { src: loaded.src, isLocal: true } : null;
+    return { src: page.cover.src, ...(page.cover.provider === 'unsplash' ? { unsplash: page.cover } : {}) };
+  }, [page.cover, loaded]);
   const cover = savedNote ? savedCover : preview;
+  const hasCover = savedNote ? Boolean(page.cover) : Boolean(cover);
   const headerActions = useRef(null);
   const coverActions = useRef(null);
   const focusAfterPlacement = useRef(false);
-  const coverFailed = cover !== null && failedCover === cover;
+  // Keep React's portal target and image presentation mounted independently of
+  // the two scroll contexts. Only the selected, connected slot moves the host.
+  const [coverHost] = useState(() => {
+    const host = ownerDocument.createElement('div');
+    host.className = 'page-cover-host';
+    return host;
+  });
+  const attachCover = useCallback((slot) => {
+    if (slot && coverHost.parentNode !== slot) slot.appendChild(coverHost);
+  }, [coverHost]);
+  const coverFailed = Boolean(asset && loaded?.failed) || (cover !== null && failedCover === cover);
   const coverHidden = hidden || (placement === 'side' && coverSuppressed);
   const visibleCover = cover && !coverHidden && !coverFailed;
   const hasTopCover = placement === 'above' && Boolean(visibleCover);
@@ -66,7 +103,8 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
     setPicker((current) => current === picker && current ? { ...current, open: false } : current);
   }
 
-  async function selectCover(image, { signal } = {}) {
+  async function selectCover(image, detail = {}) {
+    const { signal } = detail;
     if (image.unsplash) {
       const probe = new Image();
       probe.crossOrigin = 'anonymous';
@@ -88,8 +126,12 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
       });
       if (!ready || signal?.aborted) throw Error('COVER_UNAVAILABLE');
     }
-    if (savedNote) await model.setCover(page.id, image.unsplash ?? { provider: 'link', src: image.src });
-    else setPreview(image);
+    if (savedNote) {
+      if (image.isLocal) {
+        await model.setCover(page.id, null, detail);
+        URL.revokeObjectURL(image.src);
+      } else await model.setCover(page.id, image.unsplash ?? { provider: 'link', src: image.src });
+    } else setPreview(image);
     updateLayout({ hidden: false, positions: defaultLayout.positions });
     if (!fromCover || !image.unsplash) closePicker();
   }
@@ -127,6 +169,13 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
       ? () => updateLayout({ hidden: false }) : undefined,
   };
 
+  // The top slot is in the active pane, but portal events follow the React
+  // tree. Preserve the pane's existing focus/explicit-input notification.
+  function selectCoverPane(userIntent = false) {
+    const tab = model.navigation.activeTab, pane = model.navigation.activePane;
+    if (tab && pane && model.pageId === page.id) model.selectPane(tab.id, pane.id, false, userIntent);
+  }
+  const inNotePane = savedNote && placement === 'above';
   const coverView = cover && (
     <PageCover
       key={JSON.stringify([page.id, cover.src, attempt])}
@@ -139,6 +188,8 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
       onLoadFailureChange={reportCoverFailure}
       titlebarOverlay={titlebarOverlay}
       triggerRef={coverActions}
+      onFocusCapture={inNotePane ? () => selectCoverPane() : undefined}
+      onPointerDown={inNotePane ? () => selectCoverPane(true) : undefined}
       openExternal={model.openUnsplashLink}
       notify={(message) => model.notify(message)}
       handlers={{
@@ -165,7 +216,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
 
   const controls = (
     <PageHeaderControls key={page.id} page={page} actionsButton={headerActions}
-      coverActions={titleActions} hasCover={Boolean(cover) && !coverFailed} saved={savedNote}
+      coverActions={titleActions} hasCover={hasCover && !coverFailed} saved={savedNote}
       prepareIcon={savedNote ? () => model.preparePageIcon(page.id, page.metadataRevision) : undefined}
       onIconChange={savedNote
         ? page.descriptionAvailable
@@ -175,40 +226,51 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, cover
           : choice ? { image: choice } : {})} />
   );
 
+  // Both slots stay in the layout while the cover exists. Empty slots and the
+  // stable portal host have no layout box; only the cover contributes geometry.
+  const topCover = cover && <div className="page-cover-slot" data-placement="above"
+    ref={placement === 'above' ? attachCover : undefined} />;
+  const sideCover = cover && <div className="page-cover-slot" data-placement="side"
+    ref={placement === 'side' ? attachCover : undefined} />;
+
   return (
-    <Page
-      topBar={topBar}
-      banner={savedNote ? undefined : bannerView}
-      cover={savedNote && placement === 'above' ? null : coverView}
-      coverPlacement={placement}
-      scrollable={!savedNote}
-    >
-      {savedNote ? children({
-        banner: bannerView,
-        cover: placement === 'above' && coverView,
-        controls,
-        bannerWithoutTopCover,
-        recovery,
-      }) : (
-        <>
-          <PageTitleSection title={page.title} controls={controls} bannerWithoutTopCover={bannerWithoutTopCover} />
-          {recovery}
-        </>
-      )}
-      <PageCoverPicker
-        key={page.id}
-        open={pickerOpen}
-        savedNote={savedNote}
-        browse={model.browseUnsplash}
-        openExternal={model.openUnsplashLink}
-        orientation={placement === 'above' ? 'landscape' : 'portrait'}
-        anchorRef={fromCover ? coverActions : headerActions}
-        returnFocusRef={fromCover && visibleCover ? coverActions : headerActions}
-        fromCover={fromCover}
-        onClose={closePicker}
-        onSelect={selectCover}
-        onRemove={cover ? removeCover : undefined}
-      />
-    </Page>
+    <>
+      <Page
+        topBar={topBar}
+        banner={savedNote ? undefined : bannerView}
+        topCover={savedNote ? undefined : topCover}
+        sideCover={sideCover}
+        coverPlacement={cover ? placement : undefined}
+        scrollable={!savedNote}
+      >
+        {savedNote ? children({
+          banner: bannerView,
+          topCover,
+          controls,
+          hasTopCover,
+          recovery,
+        }) : (
+          <>
+            <PageTitleSection title={page.title} controls={controls} bannerWithoutTopCover={bannerWithoutTopCover} />
+            {recovery}
+          </>
+        )}
+        <PageCoverPicker
+          key={page.id}
+          open={pickerOpen}
+          savedNote={savedNote}
+          browse={model.browseUnsplash}
+          openExternal={model.openUnsplashLink}
+          orientation={placement === 'above' ? 'landscape' : 'portrait'}
+          anchorRef={fromCover ? coverActions : headerActions}
+          returnFocusRef={fromCover && visibleCover ? coverActions : headerActions}
+          fromCover={fromCover}
+          onClose={closePicker}
+          onSelect={selectCover}
+          onRemove={hasCover ? removeCover : undefined}
+        />
+      </Page>
+      {coverView && createPortal(coverView, coverHost)}
+    </>
   );
 }

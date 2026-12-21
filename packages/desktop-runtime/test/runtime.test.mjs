@@ -2541,6 +2541,21 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   profile.close(); profile = SqliteProfile.reopen(directory); attach();
   assert.deepEqual((await human(['pages', 'read', created.pageId, ...args])).cover, replacementCover);
   assert.equal(ok(await mcp('clutter_page_read', { ...readLink, atHead: current.head })).cover, undefined);
+  const coverFile = join(fixture, 'cover.png');
+  const coverBytes = screenshotPng(7, 5);
+  writeFileSync(coverFile, coverBytes);
+  const uploadArgs = ['pages', 'edit', created.pageId, '--head', replaced.head, '--cover-file', coverFile, '--operation-id', 'cli-upload-cover', ...args];
+  const uploaded = await human(uploadArgs);
+  const uploadedRead = ok(await mcp('clutter_page_read', readLink));
+  assert.equal(uploadedRead.cover.provider, 'asset');
+  assert.deepEqual(await human(uploadArgs), uploaded);
+  const { apiVersion: _uploadApi, method: _uploadMethod, ...uploadRequest } = admitted.find(c => c.operationId === 'cli-upload-cover');
+  assert.deepEqual(ok(await mcp('clutter_page_update', uploadRequest)), uploaded);
+  assert.equal(ok(await ui.execute({ apiVersion: 1, method: 'media.read', ...readLink,
+    attachmentId: uploadedRead.cover.attachmentId })).payload, toBase64(coverBytes));
+  profile.close(); profile = SqliteProfile.reopen(directory); attach();
+  assert.deepEqual((await human(['pages', 'read', created.pageId, ...args])).cover, uploadedRead.cover);
+  assert.deepEqual((await human(['pages', 'read', created.pageId, ...args])).content, current.content);
 });
 
 test('schema 17 note icon migration, guarded metadata, scoped media, folder purge and exact receipts share one store', async t => {
@@ -2862,6 +2877,11 @@ test('populated folder transfer retains original history, tasks and media after 
   const file = screenshotPng(6, 5);
   const media = ok(await page(source, a.spaceId, { method: 'media.import', operationId: 'image', expectedHead: first.head,
     mime: 'image/png', attachmentId: 'attachment', role: 'body', name: 'photo.png', payload: toBase64(file) }));
+  const coverBytes = screenshotPng(7, 7);
+  const covered = ok(await page(source, a.spaceId, { method: 'page.update',
+    operationId: 'transfer-cover', expectedHead: media.head, patch: { cover: {
+      provider: 'upload', name: 'cover.png', mime: 'image/png', payload: toBase64(coverBytes),
+    } } }));
   const preparedBytes = screenshotPng(7, 6);
   const prepared = ok(await page(source, a.spaceId, { method: 'media.prepare', operationId: 'prepared',
     mime: 'image/png', payload: toBase64(preparedBytes) }));
@@ -2937,6 +2957,8 @@ test('populated folder transfer retains original history, tasks and media after 
   assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', atSequence: first.sequence })).head, first.head);
   assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', atHead: first.head })).head, first.head);
   assert.deepEqual(Buffer.from(ok(await page(target, b.spaceId, { method: 'media.read', attachmentId: 'attachment' })).payload, 'base64'), file);
+  assert.deepEqual(Buffer.from(ok(await page(target, b.spaceId, { method: 'media.read',
+    attachmentId: before.cover.attachmentId })).payload, 'base64'), coverBytes);
   assert.equal(ok(await page(target, b.spaceId, { method: 'editor.recovery', contextId: opened.contextId })).head, protectedDraft.head);
   assert.equal(profile.space(b.spaceId).readAsset(prepared.preparedAsset).length, preparedBytes.length);
   code(await page(source, a.spaceId, { method: 'page.read' }), 'NOT_FOUND');
@@ -2950,9 +2972,11 @@ test('populated folder transfer retains original history, tasks and media after 
   assert.deepEqual(ok(await page(target, b.spaceId, { method: 'page.read' })), before);
   assert.equal(ok(await page(target, b.spaceId, { method: 'page.read', atSequence: first.sequence })).head, first.head);
   assert.deepEqual(Buffer.from(ok(await page(target, b.spaceId, { method: 'media.read', attachmentId: 'attachment' })).payload, 'base64'), file);
+  assert.deepEqual(Buffer.from(ok(await page(target, b.spaceId, { method: 'media.read',
+    attachmentId: before.cover.attachmentId })).payload, 'base64'), coverBytes);
   assert.equal(ok(await page(target, b.spaceId, { method: 'editor.recovery', contextId: opened.contextId })).head, protectedDraft.head);
   assert.equal(profile.space(b.spaceId).readAsset(prepared.preparedAsset).length, preparedBytes.length);
-  const edit = ok(await page(target, b.spaceId, update(b.spaceId, media.head, { operationId: 'edit-after-transfer', patch: { properties: { status: { type: 'text', value: 'moved' } } } })));
+  const edit = ok(await page(target, b.spaceId, update(b.spaceId, covered.head, { operationId: 'edit-after-transfer', patch: { properties: { status: { type: 'text', value: 'moved' } } } })));
   assert.ok(edit.sequence > before.sequence);
   profile.close();
   profile = SqliteProfile.reopen(directory);
@@ -2967,7 +2991,7 @@ test('populated folder transfer retains original history, tasks and media after 
   ok(await run(purge));
   code(await page(target, b.spaceId, { method: 'page.read' }), 'NOT_FOUND');
   code(await page(target, b.spaceId, { method: 'page.read', pageId: 'owned' }), 'NOT_FOUND');
-  code(await page(target, b.spaceId, update(b.spaceId, media.head, { operationId: 'edit-after-transfer',
+  code(await page(target, b.spaceId, update(b.spaceId, covered.head, { operationId: 'edit-after-transfer',
     patch: { properties: { status: { type: 'text', value: 'moved' } } } })), 'PAGE_DELETED');
   // The unrelated note's earlier attachment references the same immutable
   // bytes, so purge must keep them; its unshared preparation is removed.
@@ -2975,6 +2999,8 @@ test('populated folder transfer retains original history, tasks and media after 
   assert.deepEqual(Buffer.from(ok(await page(target,b.spaceId,{ method:'media.read',pageId:'unrelated',
     atSequence:duplicateAttachment.sequence,attachmentId:'attachment' })).payload,'base64'),file);
   assert.equal(existsSync(join(directory, 'media/objects', prepared.preparedAsset)), false);
+  assert.equal(existsSync(join(directory, 'media/objects', before.cover.hash)), false,
+    'permanent purge removes the unshared cover object');
   profile.close();
   profile = SqliteProfile.reopen(directory);
   target = new SpaceService(profile.space(b.spaceId), qualifiedEngine);

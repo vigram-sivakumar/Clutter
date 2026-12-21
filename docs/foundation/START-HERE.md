@@ -150,12 +150,16 @@ browses the Editorial feed, supports search and shuffle, and shows a loader
 while fetching the photo list. Search disables autocorrection and spell checking.
 The 200 px thumbnails appear individually as they decode. The Link source
 accepts ordinary HTTP(S) image URLs and Unsplash photo page links. A saved
-note can set or remove a linked or Unsplash cover through its title actions. The photo and credit persist through Core.
-Local uploads stay in the sample preview. Right covers slide closed and
+note can set, replace or remove any of the three cover sources through its title
+actions. Uploaded images persist through Core’s existing revision-owned media
+storage and are available after reopening; Unsplash photos retain credit.
+Right covers slide closed and
 give the editor space in narrow windows. Top covers scroll with the title
-and editor. Cover placement, visibility, and crop position are window
-preferences. Show cover image in the title-section menu reveals a hidden
-cover. Retry, Change, and Remove are available if an image fails to load.
+and editor. Switching Top/Right retains the loaded cover presentation and
+its progressive image state; the same image moves between the two layout slots.
+Saved covers also resolve from the accepted initial projection after reopening.
+Cover placement, visibility, and crop position are window preferences. Show
+cover image in the title-section menu reveals a hidden cover. Retry, Change, and Remove are available if an image fails to load.
 The photographer credit follows the same single-line layout as Markdown main.
 Saved notes support Description; Properties and the sample description remain previews.
 The old visible development controls are now test fixtures. The editor still

@@ -1,8 +1,9 @@
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { pickCollectionSort, folderNameKey, fromBase64, parseCommand, stable } from '@clutter/core';
+import { pickCollectionSort, folderNameKey, fromBase64, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
+import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
 import { WindowNavigation } from './navigation.mjs';
 /** Window-local navigation/lifecycle. Core owns accepted page content. */
@@ -1321,24 +1322,43 @@ export class WindowWorkspace {
       });
     return this.creating;
   }
-  async setCover(pageId, cover) {
+  async setCover(pageId, cover, file) {
     if(this.isPageReadOnly(pageId))throw Error('This note is read-only.');
     if (!this.canSelectView || pageId !== this.pageId) throw Error('PAGE_CHANGED');
+    const prepare = async () => {
+      if (!file) return cover;
+      if (!file.size || file.size > MAX_ASSET_BYTES) throw Error('Choose an image up to 20 MiB.');
+      return { provider: 'upload', name: file.name.slice(0, 256) || 'cover',
+        mime: imageFileMime(file), payload: toBase64(new Uint8Array(await file.arrayBuffer())) };
+    };
     const existing = this.coverWrites.get(pageId);
     if (existing) {
-      if (JSON.stringify(existing.cover) !== JSON.stringify(cover)) throw Error('COVER_PENDING');
+      if (existing.inflight) throw Error('COVER_PENDING');
+      if (stable(existing.cover) !== stable(await prepare())) throw Error('COVER_PENDING');
       return this.submitCover(existing);
     }
-    const entry = { pageId, cover };
+    // Track file preparation before any asynchronous read so close/move guards
+    // see the same pending cover operation as for URL selections.
+    const entry = { pageId, prepare };
     this.coverWrites.set(pageId, entry);
     return this.submitCover(entry);
   }
+  readPageCover = async (pageId, cover) => {
+    const result = await this.client.execute({
+      apiVersion: 1, spaceId: this.spaceId, pageId, method: 'media.read',
+      attachmentId: cover.attachmentId,
+    });
+    if (!result.ok || result.value.role !== 'cover' || result.value.hash !== cover.hash)
+      throw Error('COVER_REFERENCE_CHANGED');
+    return new Blob([fromBase64(result.value.payload)], { type: result.value.mime });
+  };
 
   submitCover(entry) {
     if (entry.inflight) return entry.inflight;
     entry.inflight = (async () => {
       try {
         if (!entry.command) {
+          entry.cover = await entry.prepare();
           const snapshot = await this.client.execute({
             apiVersion: 1, spaceId: this.spaceId, pageId: entry.pageId, method: 'page.read',
           });
@@ -1352,9 +1372,20 @@ export class WindowWorkspace {
         const result = await this.client.execute(entry.command);
         const uncertain = !result.ok &&
           ['OUTCOME_UNKNOWN', 'UNRESOLVED_OPERATION'].includes(result.error.code);
-        if (!uncertain) this.coverWrites.delete(entry.pageId);
-        if (!result.ok) throw Error(result.error.code);
-        if (entry.cover) this.covers.set(entry.pageId, entry.cover);
+        if (!result.ok) {
+          if (!uncertain) this.coverWrites.delete(entry.pageId);
+          throw Error(result.error.code);
+        }
+        let accepted = entry.cover;
+        if (accepted?.provider === 'upload') {
+          const read = await this.client.execute({
+            apiVersion: 1, spaceId: this.spaceId, pageId: entry.pageId, method: 'page.read',
+          });
+          if (!read.ok) throw Error(read.error.code);
+          accepted = read.value.cover;
+        }
+        this.coverWrites.delete(entry.pageId);
+        if (accepted) this.covers.set(entry.pageId, accepted);
         else this.covers.delete(entry.pageId);
         this.changed();
       } catch (error) {

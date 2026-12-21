@@ -47,18 +47,19 @@ const mimeTypes = {
   '.heic': 'image/heic', '.heif': 'image/heif', '.svg': 'image/svg+xml',
   '.bmp': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff',
 };
+function imageFileInput(path) {
+  const mime = mimeTypes[extname(path).toLowerCase()];
+  if (!mime) throw failure('INVALID_ARGUMENT', 'Use an image file with a recognized extension.');
+  if (statSync(path).size > MAX_ASSET_BYTES) throw failure('FRAME_LIMIT', 'Image files must be 20 MiB or smaller.');
+  return { mime, payload: readFileSync(path).toString('base64') };
+}
 function avatar(options) {
   const values = ['emoji', 'imageUrl', 'file', 'clear'].filter(key => options[key]);
   if (values.length > 1) throw failure('INVALID_ARGUMENT', 'Choose one avatar source.');
   if (options.clear) return null;
   if (options.emoji) return { type: 'emoji', emoji: options.emoji };
   if (options.imageUrl) return { type: 'image', src: options.imageUrl };
-  if (options.file) {
-    const mime = mimeTypes[extname(options.file).toLowerCase()];
-    if (!mime) throw failure('INVALID_ARGUMENT', 'Use an image file with a recognized extension.');
-    if (statSync(options.file).size > MAX_ASSET_BYTES) throw failure('FRAME_LIMIT', 'Image files must be 20 MiB or smaller.');
-    return { type: 'image', mime, payload: readFileSync(options.file).toString('base64') };
-  }
+  if (options.file) return { type: 'image', ...imageFileInput(options.file) };
   return undefined;
 }
 const messages = {
@@ -431,12 +432,17 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     .requiredOption('--head <hash>', 'Expected content head from pages read/list; keep it on retry')
     .option('--title <text>', 'Change a plain title without changing the body; empty text clears it')
     .option('--patch <json>', 'Core page.update patch JSON')
-    .option('--patch-file <path>', 'Read the Core patch from a JSON file instead'), async ([pageId], options) => {
-    if ([options.title, options.patch, options.patchFile].filter(value => value !== undefined).length !== 1)
-      throw failure('INVALID_ARGUMENT', 'Choose exactly one of --title, --patch or --patch-file.');
-    let patch = options.title === undefined
-      ? (options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch'))
-      : undefined;
+    .option('--patch-file <path>', 'Read the Core patch from a JSON file instead')
+    .option('--cover-file <path>', 'Set a cover from an image file'), async ([pageId], options) => {
+    if ([options.title, options.patch, options.patchFile, options.coverFile].filter(value => value !== undefined).length !== 1)
+      throw failure('INVALID_ARGUMENT', 'Choose exactly one of --title, --patch, --patch-file or --cover-file.');
+    let patch;
+    if (options.coverFile !== undefined) {
+      const { mime, payload } = imageFileInput(options.coverFile);
+      patch = { cover: { provider: 'upload', name: basename(options.coverFile).slice(0, 256), mime, payload } };
+    } else if (options.title === undefined) {
+      patch = options.patch === undefined ? jsonFile(options.patchFile, 'Patch file') : jsonInput(options.patch, 'Patch');
+    }
     const space = await target(options.space, options);
     if (options.title !== undefined) {
       // Read the original committed head, not current content: exact retry

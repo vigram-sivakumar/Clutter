@@ -219,6 +219,48 @@ test('cover replacement is atomic; old immutable bytes and names remain historic
     png
   );
 });
+test('page cover uploads share the revision-owned media link, replace every source and retain historical bytes', async t => {
+  const x = await seeded(t);
+  const read = atHead => x.client.execute({ apiVersion: 1, method: 'page.read',
+    spaceId: x.v.spaceId, pageId: 'p', ...(atHead ? { atHead } : {}) }).then(ok);
+  const update = (cover, expectedHead = x.v.load('p').head) => ({
+    apiVersion: 1, method: 'page.update', spaceId: x.v.spaceId, pageId: 'p',
+    operationId: x.next(), expectedHead, patch: { cover },
+  });
+  const before = await read();
+  const linked = { provider: 'link', src: 'https://example.test/image.png' };
+  ok(await x.client.execute(update(linked)));
+  const input = update({ provider: 'upload', name: 'cover.png', mime: 'image/png', payload: toBase64(png) });
+  const first = ok(await x.client.execute(input));
+  assert.deepEqual(ok(await x.client.execute(input)), first);
+  const saved = await read();
+  assert.deepEqual(saved.cover, { provider: 'asset', attachmentId: input.operationId, hash: hash(png) });
+  assert.deepEqual(saved.content, before.content);
+  assert.deepEqual(Buffer.from(fromBase64((await x.read(saved.cover.attachmentId)).payload)), png);
+  await assert.rejects(x.client.execute(update(saved.cover)), { code: 'INVALID_REQUEST' });
+  code(await x.s.execute(update({ provider: 'upload', name: 'blocked.png', mime: 'image/png',
+    payload: toBase64(alt) }), { ...x.principal, scopes: ['read'] }), 'FORBIDDEN');
+  assert.equal((await read()).head, first.head);
+  const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  const second = ok(await x.client.execute(update({ provider: 'upload', name: 'next.gif', mime: 'image/gif', payload: toBase64(gif) })));
+  assert.equal((await read()).cover.hash, hash(gif));
+  const currentFile = await x.read(saved.cover.attachmentId);
+  assert.equal(currentFile.mime, 'image/gif');
+  assert.deepEqual(Buffer.from(fromBase64(currentFile.payload)), gif);
+  assert.equal(Object.keys((await x.list()).assets).length, 1);
+  code(await x.run(update(null, first.head)), 'CONFLICT');
+  ok(await x.client.execute(update(linked, second.head)));
+  assert.deepEqual({ ...(await read()).cover }, linked);
+  assert.deepEqual((await x.list()).assets, {});
+  const legacy = ok(await x.run(x.command({ role: 'cover' })));
+  assert.deepEqual((await read()).cover, { provider: 'asset', attachmentId: 'image', hash: hash(png) });
+  ok(await x.client.execute(update(null, legacy.head)));
+  assert.equal((await read()).cover, undefined);
+  x.restart();
+  assert.deepEqual((await read(first.head)).cover, saved.cover);
+  assert.deepEqual(Buffer.from(fromBase64((await x.read(saved.cover.attachmentId, 'p', first.sequence)).payload)), png);
+  assert.deepEqual((await read()).content, before.content);
+});
 test('remove detaches only current links; history and bytes survive restart', async (t) => {
   const x = await seeded(t),
     receipt = ok(await x.run(x.command()));

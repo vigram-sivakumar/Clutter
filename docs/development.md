@@ -257,6 +257,7 @@ clutter pages read PAGE_ID --space SPACE_ID --at-sequence SEQUENCE --json
 clutter pages read PAGE_ID --space SPACE_ID --at-head HEAD --json
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --title "Project plan"
 clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --patch-file /absolute/path/patch.json
+clutter pages edit PAGE_ID --space SPACE_ID --head CURRENT_HEAD --cover-file /absolute/path/cover.jpg
 clutter pages metadata --space SPACE_ID
 clutter pages description PAGE_ID "About this note" --space SPACE_ID --revision REVISION
 clutter pages description PAGE_ID --clear --space SPACE_ID --revision REVISION
@@ -278,7 +279,14 @@ and the returned `--operation-id`. Keep the same source file contents on retry.
 `pages list` reports ID, kind, head, sequence and title; JSON includes its next
 pagination token. A head is an optimistic concurrency token for a saved page,
 not a folder's numeric revision. `pages edit` accepts exactly one of
-`--title TEXT`, `--patch JSON` or `--patch-file PATH`. The title shortcut
+`--title TEXT`, `--patch JSON`, `--patch-file PATH` or `--cover-file PATH`.
+The cover file shortcut sends the original image bytes (up to 20 MiB) through
+the same `page.update` cover patch as the UI and named MCP
+`clutter_page_update`: `{ "cover": { "provider": "upload", "name": "cover.jpg",
+"mime": "image/jpeg", "payload": "BASE64_BYTES" } }`. A cover upload is read
+as a scoped media reference via `page.read` and `media.read`; `cover: null`
+in a patch removes the current cover, retaining its history.
+The title shortcut
 preserves the existing title block ID, body and metadata. An empty string clears
 a plain title. For a title containing links, dates or references, use a reviewed
 structured patch instead; the shortcut refuses to silently remove them.

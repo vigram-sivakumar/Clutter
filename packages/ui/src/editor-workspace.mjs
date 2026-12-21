@@ -127,8 +127,11 @@ export class EditorWorkspace {
               openTask,
             } : {}),
           });
-          if (inline) publish(replica.projection());
-          else this.ownerNoteId = replica.projection().task?.noteId;
+          // Publish the accepted initial projection through the same owner as
+          // subsequent document updates, including a saved cover on reopen.
+          const initial = replica.projection();
+          if (!inline) this.ownerNoteId = initial.task?.noteId;
+          publish(initial);
           return replica;
         },
       });

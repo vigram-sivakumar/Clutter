@@ -256,7 +256,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
                 <SidebarNavigation
                   key={label}
                   title={label}
-                  trailing={live && label === 'Inbox' && <CountBadge size="small" count={inboxCount} />}
+                  trailing={live && label === 'Inbox' && <CountBadge size="small" count={inboxCount} className="count-badge--on-sidebar-hover" />}
                   leading={<AppIcon icon={icon} />}
                   onClick={label === 'New' ? onCreate : undefined}
                 />

@@ -1,8 +1,8 @@
 import { tableNodeAttrs } from './table-model.mjs';
-import { parseTaskPlacement, parsePageCover } from '../../core/src/contracts.ts';
+import { parseTaskPlacement } from '../../core/src/contracts.ts';
 import { validateFormat } from './formatting-spec.mjs';
 import { PAGE_CODEC, pageRootPrefix } from '../../core/src/root-envelope.ts';
-import { pageFields } from '../../core/src/page-fields.ts';
+import { pageFields, pageCoverField } from '../../core/src/page-fields.ts';
 import * as Y from 'yjs';
 import {
   prosemirrorToYXmlFragment,
@@ -97,9 +97,11 @@ export function projection(d, kind) {
     : undefined;
   if ([...d.share.keys()].sort().join() !== 'links,page')
     throw Error('UNSUPPORTED_PAGE_ROOT');
-  const cover = record.has('cover') ? parsePageCover(record.get('cover')) : undefined;
   const keys = ['content', 'properties'];
-  if (cover) keys.push('cover');
+  if (record.has('cover')) {
+    if (record.get('cover') === undefined) throw Error('INVALID_PAGE_RECORD');
+    keys.push('cover');
+  }
   if (task) keys.push('task');
   if (
     [...record.keys()].sort().join() !== keys.sort().join() ||
@@ -114,6 +116,7 @@ export function projection(d, kind) {
   );
   validateProperties(p.properties);
   validatePage(kind, entityProjection(p, kind));
+  const cover = pageCoverField(record.get('cover'), p.links);
   return { ...p, ...(task ? { task } : {}), ...(cover ? { cover } : {}) };
 }
 export const entityProjection = (p, _kind) => ({

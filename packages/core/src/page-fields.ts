@@ -1,4 +1,4 @@
-import type { Json } from './contracts.ts';
+import { parseAssetLinks, parseExternalPageCover, type Json, type PageCover } from './contracts.ts';
 type Fields = {
   get: (key: string) => unknown;
   entries: () => IterableIterator<[string, unknown]>;
@@ -42,4 +42,13 @@ export function pageFields(
     ),
     links: Object.fromEntries(doc.getMap('links').entries()),
   };
+}
+
+/** The external reference and the existing cover attachment share one display
+ * projection in both codecs. Older roots may contain both; keep their explicit
+ * external cover visible until a subsequent cover change replaces it. */
+export function pageCoverField(external: unknown, links: unknown): PageCover | undefined {
+  if (external !== undefined) return parseExternalPageCover(external);
+  const cover = Object.entries(parseAssetLinks(links)).find(([, link]) => link.role === 'cover');
+  return cover && { provider: 'asset', attachmentId: cover[0], hash: cover[1].hash };
 }

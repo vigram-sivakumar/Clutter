@@ -532,13 +532,24 @@ browsing when the user opens the Unsplash source. The WebView loads images
 from the two Unsplash CDN hosts. Search, Editorial cache, thumbnail readiness,
 and display quality are presentation concerns. They do not change the document.
 
-A saved page stores a validated cover reference through `page.update`: an
-Unsplash photo or `{ provider: "link", src }` for an ordinary HTTP(S) image
-URL without credentials. The same shared picker and contract can serve
-future resource hosts; folders do not yet expose a cover editor. Both codecs
-validate the shared PageCover union. Linked images retain the existing
-image probe, error/retry and scoped pending-write path. They never enter
-Unsplash reporting or acquire invented provider attribution.
+A saved page changes its cover through `page.update`: an Unsplash photo,
+`{ provider: "link", src }` for an ordinary HTTP(S) image URL without
+credentials, or `{ provider: "upload", name, mime, payload }` for an image
+file (base64 input, existing 20 MiB asset limit). Local uploads use the
+existing immutable asset publication and single revision-owned `cover`
+attachment role, preserving original bytes and image MIME. Both codecs
+derive `{ provider: "asset", attachmentId, hash }` from that attachment;
+the UI loads bytes through scoped `media.read` and owns only a temporary
+display URL. The upload payload is not document content or icon metadata.
+Replacing or clearing any cover changes its attachment and external
+reference atomically; historical roots retain their original links. The
+existing media import/replace commands for the cover role clear an external
+cover in the same revision. Historical roots that had both sources retain
+their explicit external cover until a subsequent cover change.
+The same shared picker and contract can serve future resource hosts;
+folders do not yet expose a cover editor. Linked and uploaded images retain
+the existing image probe, error/retry and scoped pending-write path. They
+never enter Unsplash reporting or acquire invented provider attribution.
 Core checks the revision and admits the same change for UI, CLI, and MCP.
 The editor codec preserves the reference with the accepted root. Editor
 content updates cannot change it. An accepted Unsplash selection triggers provider
@@ -566,8 +577,20 @@ by adding this presentation component.
 The Page cover menu uses the shared action catalog and cover profile.
 The top cover sits in the active note pane's scroll area. The side cover
 collapses around its fixed-width image. Placement, visibility, and crop
-positions belong to the window UI. The cover credit stays on one line and
-opens the photographer's profile and Unsplash through the existing host
+positions belong to the window UI. PageWithCover owns one mounted cover
+presentation and one stable React portal host. Page and the active pane
+provide physical layout slots; movement of that host between them does not
+recreate the cover, image element, or shared progressive loading state. The
+slots and host contribute no layout boxes of their own. A different page,
+source, or explicit retry retires the relevant occurrence. Resizing may request
+a sharper tier, while the existing presentation retains the decoded visible
+image until the replacement is ready. Input within the top cover follows the
+active pane's existing focus-intent path, including two views of one note.
+EditorWorkspace publishes the accepted initial page projection through the
+same callback as subsequent updates; saved covers resolve on reopening without
+a second document reader. Neither placement nor presentation creates a Core
+write, media attachment, or additional image cache. The cover credit stays on
+one line and opens the photographer's profile and Unsplash through the existing host
 link action. Export produces a PNG of the displayed image. The desktop
 download handler accepts cover downloads from its own window origin and
 saves them to Downloads.

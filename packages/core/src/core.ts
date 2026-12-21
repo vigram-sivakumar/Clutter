@@ -7,6 +7,7 @@ import {
   fromBase64,
   stable,
   parseAssetLinks,
+  isImageMime,
   parseSpaceCreatedAt,
 } from './contracts.ts';
 import type {
@@ -129,8 +130,8 @@ class PageOperations {
     }
     return { root, expectedHead, links };
   }
-  private pageChanges(root: Root, previous?: Stored): RootChange[] {
-    const changes = [this.change(root, previous?.head ?? null)];
+  private pageChanges(root: Root, previous?: Stored, objects: Record<string, AssetMeta> = {}): RootChange[] {
+    const changes = [this.change(root, previous?.head ?? null, objects)];
     if (root.kind !== 'note') return changes;
     const before = previous
       ? taskSlots(this.engine.project(previous).content.value)
@@ -421,12 +422,15 @@ class PageOperations {
           throw new Fault('MEDIA_COUNT_LIMIT');
       } else if (!existing) throw new Fault('ATTACHMENT_NOT_FOUND');
       const role = c.method === 'media.import' ? c.role : existing!.role;
-      if (role === 'cover' && c.mime !== 'image/png')
+      if (role === 'cover' && !isImageMime(c.mime))
         throw new Fault('INVALID_COVER');
       const published = await this.vault.publishAsset(c, fromBase64(c.payload)),
         objects = { [published.hash]: published.meta };
       links[c.attachmentId] = { hash: published.hash, name: c.name, role };
-      const root = this.engine.withAssetLinks(previous, links);
+      const base = role === 'cover'
+        ? this.engine.update(previous, { ...this.engine.project(previous), cover: null })
+        : previous;
+      const root = this.engine.withAssetLinks(base, links);
       return this.commit(c, [this.change(root, previous.head, objects)], {
         objects,
       });
@@ -476,8 +480,35 @@ class PageOperations {
     if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
     if (Object.keys(c.patch).length === 0) throw new Fault('EMPTY_PATCH');
     const fields = this.engine.project(previous);
-    const root = this.engine.update(previous, { ...fields, ...c.patch });
-    const receipt = await this.commit(c, this.pageChanges(root, previous));
+    const { cover, ...patch } = c.patch;
+    const objects: Record<string, AssetMeta> = {};
+    const upload = cover?.provider === 'upload' ? cover : undefined;
+    // Keep the local cover solely in the revision's attachment map. An explicit
+    // cover change replaces either source in one guarded commit.
+    let root = this.engine.update(previous, {
+      content: fields.content, properties: fields.properties, ...patch,
+      ...(cover !== undefined ? { cover: cover?.provider === 'upload' ? null : cover } : {}),
+    });
+    if (cover !== undefined) {
+      const links = this.links(previous);
+      const existing = Object.entries(links).find(([, link]) => link.role === 'cover');
+      if (existing) delete links[existing[0]];
+      if (upload) {
+        const attachmentId = existing?.[0] ?? c.operationId;
+        if (Object.keys(links).length >= 100) throw new Fault('MEDIA_COUNT_LIMIT');
+        if (!existing && this.vault.currentAttachment(attachmentId))
+          throw new Fault('DUPLICATE_ATTACHMENT');
+        if (!this.engine.withAssetLinks) throw new Fault('MEDIA_UNAVAILABLE');
+        const published = await this.vault.publishAsset({ ...c, mime: upload.mime }, fromBase64(upload.payload));
+        objects[published.hash] = published.meta;
+        links[attachmentId] = { hash: published.hash, name: upload.name, role: 'cover' };
+      }
+      if (existing || upload) {
+        if (!this.engine.withAssetLinks) throw new Fault('MEDIA_UNAVAILABLE');
+        root = this.engine.withAssetLinks(root, links);
+      }
+    }
+    const receipt = await this.commit(c, this.pageChanges(root, previous, objects), { objects });
     if (c.patch.cover?.provider === 'unsplash' &&
         (fields.cover?.provider !== 'unsplash' || c.patch.cover.photoId !== fields.cover.photoId)) {
       const cover = c.patch.cover;
