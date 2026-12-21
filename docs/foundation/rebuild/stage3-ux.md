@@ -586,6 +586,11 @@ child names, content, description, icon, cover, task values and saved
 child-container sorts. References to other notes keep their targets.
 Every copied note and folder starts unfavourited, including descendants; the
 source favorite flags remain unchanged.
-Do not open, select, focus, expand or start renaming the copy. No success toast.
+Copy only active folders and notes. Skip a trashed folder and its entire branch,
+and directly trashed notes. Keep task completion, dates and properties unchanged.
+Sidebar Duplicate keeps the current view. Topbar Duplicate opens the accepted
+copy in the invoking pane unless the user has since navigated elsewhere.
+The live topbar currently exists only for notes; folder pages remain deferred.
+Do not expand or start renaming the copy. No success toast.
 Use the existing error/retry feedback and pending-operation close guard.
 The requested global menu reorder was withdrawn: keep the existing order.

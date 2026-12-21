@@ -1,7 +1,7 @@
 import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64 } from './contracts.ts';
 import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput } from './contracts.ts';
 import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
-import { planResourceDuplication } from './resource-duplication.ts';
+import { activeFolderCopySources, planResourceDuplication } from './resource-duplication.ts';
 
 /** Profile-level operations share one catalogue and admission path with every client. */
 export class ProfileSpaces {
@@ -64,11 +64,20 @@ export class ProfileSpaces {
     });
   }
 
-  affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'>):string[] {
+  affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'|'peerId'>):string[] {
     if(!principal.scopes.includes('read') || !principal.scopes.includes('write'))throw new Fault('FORBIDDEN');
-    if(command.method==='folder.move' || command.method==='folder.trash' || command.method==='folder.delete' || command.method==='folder.duplicate')
+    if (command.method === 'folder.duplicate' || command.method === 'page.duplicate') {
+      if (this.store.duplicateOutcome(command, { id: command.operationId, actorId: principal.peerId ?? '' })) return [];
+      const metadata = this.store.listPageMetadata(command.spaceId);
+      const notes = command.method === 'page.duplicate'
+        ? metadata.filter(page => page.pageId === command.pageId && page.status !== 'trashed')
+        : activeFolderCopySources((['notes','assets','templates'] as const).flatMap(area =>
+            this.store.listFolders(command.spaceId, area, undefined, 'all')), metadata, command.folderId).notes;
+      return this.noteTransferPages(command.spaceId, new Set(notes.map(page => page.pageId))).map(page => page.pageId);
+    }
+    if(command.method==='folder.move' || command.method==='folder.trash' || command.method==='folder.delete')
       return this.folderTransferPages(command.spaceId,command.folderId).map(page=>page.pageId);
-    if(command.method==='page.move' || command.method==='page.trash' || command.method==='page.delete' || command.method==='page.duplicate')
+    if(command.method==='page.move' || command.method==='page.trash' || command.method==='page.delete')
       return this.noteTransferPages(command.spaceId,new Set([command.pageId])).map(page=>page.pageId);
     return [];
   }

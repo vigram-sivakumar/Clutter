@@ -489,13 +489,24 @@ rich content, task values and outgoing note-reference targets are preserved.
 Core explicitly sets favorite=false for every copied note and folder, including
 descendants; source metadata remains unchanged. The typed duplication plan
 carries that policy to the existing SQLite writer for all clients.
+Only active folders and notes are eligible. A trashed folder excludes its whole
+branch, and directly trashed notes are omitted. One Core selection policy owns
+planning, source settlement and the transaction's membership guard. Copied
+manual orders omit excluded resources. Task completion, dates and properties
+remain unchanged for included notes.
 No revision history, opening activity, contexts or navigation state are copied.
 An untitled note receives only the literal prefix; placeholder text is not saved.
 Normal name/content size limits still apply and a refused copy writes nothing.
 The installed owner settles retained source note/task groups through its existing
 window coordinator before taking the snapshot. WindowWorkspace retains exact
 uncertain requests under its existing pending-operation/close guard. UI refreshes
-the projections without opening, selecting, expanding or renaming the result.
+the projections without expanding or renaming the result. Sidebar Duplicate
+keeps the current view; the note topbar opens the accepted copy in its invoking
+pane through existing navigation, unless newer user navigation supersedes it.
+An uncertain retry retains the exact operation and reveal intent. Accepted
+receipts replay without settling or reinspecting sources. Folder pages/topbars
+are not implemented; folder duplication currently runs from the sidebar or
+CLI/MCP. CLI/MCP never change graphical navigation.
 
 Create, Rename, Edit, Move and Duplicate consistently allow identical folder
 names. Schema 22 drops the old unique index on existing profiles; parent, area,

@@ -600,14 +600,20 @@ They take the same IDs, guards and operation ID. Retain the entire request on
 retry; an exact replay returns the same copied identities. Only the selected
 note title or folder name gets `Copy of `, with no number. Subfolder/note names
 inside a copied folder remain unchanged. Copying a copy adds another prefix.
-The whole subtree receives new IDs and fresh history, including owned tasks and
-media attachments. Description, icon, content, task values, cover and
-internal container sorts are copied. Links to other notes keep their targets.
+Only active folders/notes are copied; a trashed folder and its whole branch are
+skipped, as are directly trashed notes. Included resources receive new IDs and
+fresh history, including owned tasks and media attachments. Description, icon,
+content, task values, cover and internal container sorts are copied. Links to
+other notes keep their targets.
 Favorite status is not inherited by any copied note or folder, including
-descendants. The originals remain in Favorites.
-The current selection, open note, folder disclosure and opening activity stay
-unchanged. Identical folder names are allowed for all operations; use IDs to
-distinguish them. Schema 22 removes the earlier sibling-name restriction.
+descendants. The originals remain in Favorites. Task completion, dates and
+properties remain unchanged.
+CLI/MCP and sidebar duplication keep graphical navigation unchanged. The note
+topbar opens the accepted copy in its invoking pane unless newer user navigation
+supersedes it. Folder pages/topbars are not yet implemented. Folder disclosure
+stays unchanged; no copy starts inline renaming. Identical folder names are
+allowed for all operations; use IDs to distinguish them. Schema 22 removes the
+earlier sibling-name restriction.
 
 ### Persistent sorting and item dates
 

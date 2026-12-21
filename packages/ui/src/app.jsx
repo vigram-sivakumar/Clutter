@@ -385,7 +385,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
           prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
           handlers={model.frozen ? {} : { 'rename': () => model.surfaces.focusTitle(pageId, model.navigation.viewKey(model.navigation.activeTab, model.navigation.activePane)), 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
-            ...Object.fromEntries(['duplicate','trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
+            'duplicate': id => runResourceMenuChange(toast, () => model.duplicateAndOpenNote(id), 'duplicate'),
+            ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
         : <PageMoreActions resource={samplePage} />}
     />
   );

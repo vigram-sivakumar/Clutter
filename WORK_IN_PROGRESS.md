@@ -6,6 +6,59 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Active-only copies and topbar reveal — 21 December 2026
+
+Approved: folder duplication includes only active folders/notes and skips a
+trashed folder's entire subtree. Preserve all current task semantics, including
+completion and dates. Topbar Duplicate opens the resulting note in its invoking
+pane; sidebar duplication stays in place. Retain root-only Copy of naming,
+unfavoured copies, fresh identities/history and exact operation retries.
+Folder pages/topbars do not exist in the live app, so do not create a fake
+folder document/navigation route for this request.
+
+Recovered local copy from original task checkout at published 5b238d400,
+with matching trees, on work/structured-ui-shell. Prior branches preserved.
+Push completed work under the user's standing instruction; no merge.
+
+| Boundary | Existing owner | Verification |
+| --- | --- | --- |
+| Eligible copies | Core duplication selection and lifecycle projections | Direct/inherited Trash excluded, entire trashed branch skipped, source retained |
+| Atomic guard/order | Existing SQLite profile transaction + Core selection policy | Exact active membership, source guards, filtered copied manual orders, retry/reopen |
+| Settlement | ProfileSpaces affectedPageIds + existing installed coordinator | Active note/task groups only; accepted receipt replays without source reinspection |
+| Topbar reveal | WindowWorkspace navigation + screen handler | Captured pane/focus epoch, exact retry, no second copy after reveal failure, sidebar stays |
+
+Implemented/source-reviewed: one activeFolderCopySources Core selector now owns
+copy planning, affected-note settlement and the existing transaction's active
+membership guard. Excluded Trash IDs are filtered from copied manual orders.
+No task transformation, schema, editor codec, menu order or new UI component.
+The note topbar uses existing WindowWorkspace navigation, captured pane and focus
+epoch; sidebar actions remain silent/in place. Exact retries retain operation
+identity even after another action settles it. submitResourceChange now refuses
+joining a different explicit operation, preventing an old Retry from adopting a
+newer copy with identical source guards. Accepted receipts skip source settlement.
+Folder topbar remains unavailable because folder pages are not implemented.
+
+Verification on the local candidate with pinned Node24.22.1/macOS:
+- PASS all 93 Core/runtime/navigation/menu/surface tests on the final source,
+  including the newly added old/new retry operation regression.
+- PASS four emitted app cases after the last guard: Duplicate topbar reveal,
+  sidebar retention, exact retries, superseded reveal/close guard; saved-page
+  shell; shared resource pickers; Note Rename/Edit. Includes real Core/SQLite.
+- PASS focused actual human CLI and named MCP copy tests after adding a trashed
+  child: both skip it. Active-copy fixture also verifies direct/inherited Trash,
+  completed task and due property preservation, filtered sorts and receipt
+  stability after source restore and profile reopen.
+- PASS both package typechecks, package boundaries (400 sources), whitespace,
+  and hooks lint on the final source (0 errors, same 2 pre-existing
+  description/focus warnings).
+- Native/browser acceptance remains unobserved under the previously recorded
+  localhost/Chromium restrictions. Shared components/styles are unchanged in
+  this phase. Earlier page corner correction remains published, not rewritten.
+Logs: /tmp/clutter-active-copy-{final-tests,navigation,emitted,cli-mcp,
+final-hooks}.log. Final typecheck/boundary command also exited 0.
+Next: commit and publish this reviewed candidate using
+the existing expected-head guard; no merge.
+
 ### Page document corner clipping — 21 December 2026
 
 User additionally authorised fixing the diagnosed bottom-right document corner.

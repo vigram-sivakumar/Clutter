@@ -1,6 +1,17 @@
 import { Fault, parseFolder } from './contracts.ts';
-import type { DuplicateCommand, Json, PageMetadata, AssetLinks } from './contracts.ts';
+import type { DuplicateCommand, Json, PageMetadata, AssetLinks, Folder } from './contracts.ts';
 import type { DuplicationPlan, PageEngine, ProfileSpaceStore, Stored } from './ports.ts';
+
+/** Shared eligibility for copy planning, source settlement and commit guards. */
+export function activeFolderCopySources(folders: readonly Folder[], metadata: readonly PageMetadata[], folderId: string) {
+  const root = folders.find(folder => folder.folderId === folderId && folder.status !== 'trashed');
+  const included = root ? [root] : [];
+  for (let index = 0; index < included.length; index++)
+    included.push(...folders.filter(folder => folder.parentFolderId === included[index].folderId && folder.status !== 'trashed'));
+  const ids = new Set(included.map(folder => folder.folderId));
+  return { folders: included, notes: metadata.filter(page =>
+    page.status !== 'trashed' && page.parentFolderId && ids.has(page.parentFolderId)) };
+}
 
 /** Copy semantic identities through the existing schema/codec. References to
  * other notes and typed properties keep their targets; owned tasks are new. */
@@ -15,16 +26,12 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     if (selected.revision !== command.expectedRevision) throw new Fault('CONFLICT');
     if (selected.status === 'trashed') throw new Fault('FOLDER_INACTIVE');
   }
-  const included = selected ? [selected] : [];
-  const folderIds = new Map<string, string>();
-  for (let index = 0; index < included.length; index++) {
-    const folder = included[index];
-    folderIds.set(folder.folderId, newId());
-    included.push(...folders.filter(f => f.parentFolderId === folder.folderId));
-  }
   const metadata = store.listPageMetadata(spaceId);
-  const notes = metadata.filter(page => command.method === 'page.duplicate'
-    ? page.pageId === command.pageId : page.parentFolderId && folderIds.has(page.parentFolderId));
+  const eligible = selected ? activeFolderCopySources(folders, metadata, selected.folderId) : undefined;
+  const included = eligible?.folders ?? [];
+  const folderIds = new Map(included.map(folder => [folder.folderId, newId()]));
+  const notes = command.method === 'page.duplicate'
+    ? metadata.filter(page => page.pageId === command.pageId) : eligible!.notes;
   if (command.method === 'page.duplicate') {
     const page = notes[0];
     if (!page) throw new Fault('PAGE_NOT_FOUND');
@@ -120,7 +127,7 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     for (const view of store.listCollectionViews(spaceId, area)) {
       if (!view.parentFolderId || !folderIds.has(view.parentFolderId)) continue;
       plan.views.push({ source: view, copy: { ...view, parentFolderId: folderIds.get(view.parentFolderId)!, revision: 1,
-        manualOrder: view.manualOrder.map(item => ({ ...item, resourceId:
+        manualOrder: view.manualOrder.filter(item => (item.resourceType === 'folder' ? folderIds : pageIds).has(item.resourceId)).map(item => ({ ...item, resourceId:
           (item.resourceType === 'folder' ? folderIds : pageIds).get(item.resourceId)! })) } });
     }
   }

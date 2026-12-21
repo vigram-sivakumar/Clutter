@@ -1,5 +1,6 @@
 import { resolveFolderStatuses } from '../../core/src/folder-lifecycle.ts';
 import { folderMoveError } from '../../core/src/folder-placement.ts';
+import { activeFolderCopySources } from '../../core/src/resource-duplication.ts';
 import { placeResource } from '../../core/src/resource-sort.ts';
 import { purgeSpaceFiles } from './purge-space-files.mjs';
 import { hash } from './media-formats.mjs';
@@ -533,13 +534,12 @@ export class SqliteProfile implements ProfileSpaceStore {
       for (const { source } of plan.folders)
         if (stable(this.currentFolder(spaceId, source.folderId)) !== stable(source)) throw new Fault('CONFLICT');
       if (command.method === 'folder.duplicate') {
-        const actual = this.db.prepare(`WITH RECURSIVE tree(folder_id) AS (
-          SELECT folder_id FROM folders WHERE space_id=? AND folder_id=?
-          UNION SELECT f.folder_id FROM folders f JOIN tree p ON f.parent_folder_id=p.folder_id)
-          SELECT folder_id FROM tree ORDER BY folder_id`).all(spaceId, command.folderId).map(row => row.folder_id);
+        const selected = this.currentFolder(spaceId, command.folderId);
+        const eligible = activeFolderCopySources(this.listFolders(spaceId, selected.area, undefined, 'all'), actualMetadata, command.folderId);
+        const actual = eligible.folders.map(folder => folder.folderId).sort();
         const ids = plan.folders.map(item => item.source.folderId).sort();
         if (stable(actual) !== stable(ids)) throw new Fault('CONFLICT');
-        const noteIds = actualMetadata.filter(page => page.parentFolderId && ids.includes(page.parentFolderId)).map(page => page.pageId).sort();
+        const noteIds = eligible.notes.map(page => page.pageId).sort();
         if (stable(noteIds) !== stable(plan.pages.filter(page => page.source.kind === 'note').map(page => page.source.pageId).sort())) throw new Fault('CONFLICT');
       }
       const store = this.storeFor(spaceId);

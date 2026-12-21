@@ -6352,7 +6352,7 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   assert.deepEqual(split.errors, []);
 });
 
-test('bundled note and folder Duplicate preserve navigation and use exact retry without selecting the copy', async t => {
+test('bundled Duplicate opens topbar copies while sidebar actions retain navigation and exact retries', async t => {
   const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
   const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
   const profile = SqliteProfile.create(join(realpathSync(base), 'resource-duplicate'));
@@ -6370,8 +6370,8 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
     await exec({ method: 'page.create', pageId, kind: 'note', parentFolderId: folder.folderId, content: pageContent(title, 'Keep body'), properties: {}, operationId: 'create-' + pageId });
   await exec({ method: 'page.metadata.update', pageId: 'a', expectedRevision: 1,
     operationId: 'favorite-source', patch: { favorite: true } });
-  const layout = new WindowStateStore(profile.directory), writes = [];
-  let loseReply = false;
+  const layout = new WindowStateStore(profile.directory), writes = [], copies = new Map();
+  let loseReply = false, holdReply, releaseReply;
   const request = async (address, options) => {
     const path = new URL(address).pathname, input = JSON.parse(options.body);
     if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
@@ -6380,6 +6380,10 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
     assert.equal(path, '/api');
     if (input.method.endsWith('.duplicate')) writes.push(input);
     const reply = await route(input);
+    if (input.method.endsWith('.duplicate') && reply.ok) {
+      copies.set(input.operationId, reply.value.resourceId);
+      if (holdReply) { const held = holdReply; holdReply = null; await held; }
+    }
     if (input.method.endsWith('.duplicate') && loseReply) { loseReply = false; assert.equal(reply.ok, true); throw Error('Lost duplication response'); }
     return Response.json(reply);
   };
@@ -6388,10 +6392,11 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
   t.after(() => { ui.dom.window.close(); profile.close(); });
   const row = title => [...ui.doc.querySelectorAll('.sidebar__note-title')].find(node => node.textContent === title)?.closest('.entry');
   const tree = () => [...ui.doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit')?.closest('.entry');
+  const currentPage = () => ui.doc.querySelector('[data-pane][data-active=true]')?.dataset.page;
   await ui.wait(() => tree() && ui.active()?.querySelector('h1')?.textContent === 'Apricot');
   tree().querySelector('button[aria-label="Expand folder"]').click();
   await ui.wait(() => row('Banana'));
-  const retained = ui.active();
+  let retained = ui.active();
   async function duplicate(trigger) {
     trigger.click();
     const item = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'Duplicate');
@@ -6402,8 +6407,9 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
   assert.equal(ui.active(), retained); assert.equal(writes.length, 1); assert.equal(writes[0].pageId, 'b');
   assert.equal(ui.doc.querySelector('.sidebar [role="textbox"]'), null);
   await duplicate(ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'));
-  await ui.wait(() => row('Copy of Apricot'));
-  assert.equal(ui.active(), retained); assert.equal(writes.at(-1).pageId, 'a');
+  await ui.wait(() => row('Copy of Apricot') && ui.active()?.querySelector('h1')?.textContent === 'Copy of Apricot');
+  assert.notEqual(ui.active(), retained); assert.equal(writes.at(-1).pageId, 'a');
+  retained = ui.active();
   const favorites = [...ui.doc.querySelectorAll('.section-header__title')].find(node => node.textContent === 'Favorites').closest('.section');
   assert.deepEqual([...favorites.querySelectorAll('.sidebar__note-title')].map(node => node.textContent), ['Apricot'], 'duplicate does not join Favorites');
   const originalDisclosure = tree().querySelector('button[aria-expanded]').getAttribute('aria-expanded');
@@ -6418,9 +6424,31 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
   const retry = () => [...ui.doc.querySelectorAll('.toast button')].find(node => node.textContent.trim() === 'Retry');
   await ui.wait(retry); retry().click();
   await ui.wait(() => writes.filter(input => input.pageId === 'b').length === 3);
+  await ui.wait(() => !retry() && [...ui.doc.querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Copy of Banana').length === 2);
   const attempts = writes.filter(input => input.pageId === 'b');
   assert.deepEqual(attempts[1], attempts[2]);
   assert.equal(ui.active(), retained);
+  // A topbar retry opens the accepted copy, without issuing a second operation.
+  loseReply = true;
+  const topbarSource = currentPage(), beforeRetry = writes.length;
+  await duplicate(ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'));
+  await ui.wait(() => writes.length === beforeRetry + 1 && retry());
+  const accepted = writes.at(-1), copiedId = copies.get(accepted.operationId);
+  assert.equal(accepted.pageId, topbarSource); assert.equal(ui.active(), retained);
+  retry().click();
+  await ui.wait(() => currentPage() === copiedId);
+  assert.equal(writes.length, beforeRetry + 2); assert.deepEqual(writes.at(-1), accepted);
+  // User navigation after invocation supersedes a slow copy's reveal.
+  holdReply = new Promise(resolve => { releaseReply = resolve; });
+  const beforeDelayed = writes.length;
+  await duplicate(ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'));
+  await ui.wait(() => writes.length === beforeDelayed + 1 && copies.has(writes.at(-1).operationId));
+  const delayedId = copies.get(writes.at(-1).operationId);
+  row('Banana').querySelector('.sidebar__note-title').click();
+  await ui.wait(() => currentPage() === 'b');
+  releaseReply();
+  await ui.wait(() => row('Copy of Copy of Copy of Apricot'));
+  assert.notEqual(delayedId, 'b'); assert.equal(currentPage(), 'b');
   // A silent menu action also retains its uncertain request for the close guard.
   loseReply = true;
   await duplicate(row('Banana').querySelector('button[aria-label="More actions"]'));
@@ -6429,6 +6457,7 @@ test('bundled note and folder Duplicate preserve navigation and use exact retry 
   assert.equal(closed.safe, true);
   const finalAttempts = writes.filter(input => input.pageId === 'b');
   assert.deepEqual(finalAttempts.at(-1), finalAttempts.at(-2));
+  assert.equal(currentPage(), 'b', 'a completed delayed copy never replaces newer user navigation');
 });
 
 test('bundled Note Rename and Edit reuse shared fields and Core guards without navigating the invoking note', async t => {

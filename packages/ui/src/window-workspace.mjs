@@ -677,6 +677,23 @@ export class WindowWorkspace {
   duplicateNote(pageId) {
     return this.duplicateResource('page', pageId);
   }
+  duplicateAndOpenNote(pageId) {
+    const location = this.navigation.location(), epoch = ++this.focusEpoch;
+    let saved, copy = () => this.duplicateNote(pageId);
+    const attempt = async () => {
+      try {
+        saved ??= await copy();
+        if (epoch === this.focusEpoch)
+          await this.navigate(nav => nav.open(saved.resourceId, location), { route: JSON.stringify(location), epoch });
+        return saved;
+      } catch (error) {
+        if (typeof error.retryChange === 'function') copy = error.retryChange;
+        if (error.uncertain) error.retryChange = attempt;
+        throw error;
+      }
+    };
+    return attempt();
+  }
   duplicateResource(kind, resourceId, expectedRevision) {
     if (this.frozen) return Promise.reject(Error('Wait until the window is ready.'));
     const target = 'duplicate:' + kind + ':' + resourceId;
@@ -689,10 +706,21 @@ export class WindowWorkspace {
             pageId: resourceId, expectedHead: captured.page.head, expectedRevision: captured.revision };
         } else input = { apiVersion: 1, method: 'folder.duplicate', spaceId: this.spaceId, folderId: resourceId, expectedRevision };
       }
-      const result = this.submitResourceChange(target, input);
-      const pending = this.resourceWrites.get(target);
-      if (pending) pending.retryOnClose = true;
-      return result;
+      const prior = this.resourceWrites.get(target);
+      if (prior) input = prior.input;
+      const operationId = prior?.command.operationId ?? this.nextId();
+      const attempt = async () => {
+        try {
+          const result = this.submitResourceChange(target, input, operationId);
+          const pending = this.resourceWrites.get(target);
+          if (pending) pending.retryOnClose = true;
+          return await result;
+        } catch (error) {
+          if (error.uncertain) error.retryChange = attempt;
+          throw error;
+        }
+      };
+      return attempt();
     })().finally(() => this.preparing.delete(task));
     this.preparing.add(task);
     return task;
@@ -812,7 +840,8 @@ export class WindowWorkspace {
   submitResourceChange(target, input, operationId) {
     const { folderId } = input;
     let entry = this.resourceWrites.get(target);
-    if (entry && stable(entry.input) !== stable(input))
+    if (entry && (stable(entry.input) !== stable(input) ||
+        (operationId !== undefined && entry.command.operationId !== operationId)))
       throw Object.assign(Error('Retry the previous change before making another change.'), { uncertain: Boolean(entry.uncertain) });
     if (entry?.promise) return entry.promise;
     if (!entry) {

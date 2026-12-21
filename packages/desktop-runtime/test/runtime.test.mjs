@@ -3189,6 +3189,60 @@ test('deleting a transfer destination preserves source retries as tombstones wit
 });
 
 
+test('folder copies skip direct and inherited Trash and filter ordering while preserving task values', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-active-copy-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Active copies'), principal = { spaceId, peerId: 'copies', scopes: ['read','write'] };
+  let core, service;
+  const attach = () => { core = new ProfileSpaces(profile, undefined, qualifiedEngine); service = new SpaceService(profile.space(spaceId), qualifiedEngine); };
+  attach();
+  const exec = input => { const command = parseCommand({ apiVersion: 1, spaceId, ...input });
+    return isProfileCommand(command) ? core.execute(command, principal) : service.execute(command, principal); };
+  const folder = (name, parentFolderId = null) => exec({ method: 'folder.create', operationId: 'create-' + name,
+    area: 'notes', parentFolderId, name }).then(ok);
+  const root = await folder('Work'), active = await folder('Active', root.folderId), trash = await folder('Old', root.folderId);
+  const hidden = await folder('Hidden', trash.folderId);
+  for (const [pageId, parentFolderId, taskId] of [['active',root.folderId,'keep-task'],['trashed',root.folderId,'discard-task'],['hidden',hidden.folderId,null]]) {
+    const content = body('Keep content', pageId);
+    if (taskId) content.value.content.push({ type: 'task_block', attrs: { blockId: 'task-slot', indent: 0, parentId: null, taskId } });
+    ok(await exec(create(spaceId, { pageId, parentFolderId, operationId: 'create-' + pageId + '-note', content })));
+  }
+  let task = ok(await exec({ method: 'page.read', pageId: 'keep-task' }));
+  ok(await exec({ method: 'task.update', pageId: 'keep-task', expectedHead: task.head, completed: true, operationId: 'complete' }));
+  task = ok(await exec({ method: 'page.read', pageId: 'keep-task' }));
+  const properties = { due: { type: 'date', value: '2026-12-25' } };
+  ok(await exec({ method: 'page.update', pageId: 'keep-task', expectedHead: task.head, operationId: 'due', patch: { properties } }));
+  ok(await exec({ method: 'collection.view.update', area: 'notes', parentFolderId: root.folderId, expectedRevision: 0,
+    operationId: 'order', sort: { key: 'manual', descending: false }, manualOrder: [
+      { resourceType: 'folder', resourceId: active.folderId }, { resourceType: 'folder', resourceId: trash.folderId },
+      { resourceType: 'page', resourceId: 'active' }, { resourceType: 'page', resourceId: 'trashed' }] }));
+  ok(await exec({ method: 'page.trash', pageId: 'trashed', expectedRevision: 1, operationId: 'trash-note' }));
+  ok(await exec({ method: 'folder.trash', folderId: trash.folderId, expectedRevision: 1, operationId: 'trash-folder' }));
+  const command = { method: 'folder.duplicate', folderId: root.folderId, expectedRevision: 1, operationId: 'copy' };
+  assert.deepEqual(core.affectedPageIds(parseCommand({ apiVersion: 1, spaceId, ...command }), principal).sort(), ['active','keep-task']);
+  const result = ok(await exec(command));
+  assert.deepEqual(result.folders.map(item => item.sourceId).sort(), [root.folderId,active.folderId].sort());
+  assert.deepEqual(result.pages.map(item => item.sourceId).sort(), ['active','keep-task']);
+  const copiedTask = ok(await exec({ method: 'page.read', pageId: result.pages.find(item => item.sourceId === 'keep-task').resourceId }));
+  assert.equal(copiedTask.task.completed, true); assert.equal(stable(copiedTask.properties), stable(properties));
+  const view = profile.listCollectionViews(spaceId, 'notes').find(item => item.parentFolderId === result.resourceId);
+  assert.deepEqual(view.manualOrder.map(item => item.resourceId), [
+    result.folders.find(item => item.sourceId === active.folderId).resourceId,
+    result.pages.find(item => item.sourceId === 'active').resourceId ]);
+  assert.equal(profile.listPageMetadata(spaceId).find(item => item.pageId === 'trashed').status, 'trashed');
+  assert.equal(profile.listPageMetadata(spaceId).find(item => item.pageId === 'hidden').status, 'trashed');
+  assert.deepEqual(core.affectedPageIds(parseCommand({ apiVersion: 1, spaceId, ...command }), principal), []);
+  ok(await exec({ method: 'folder.restore', folderId: trash.folderId, expectedRevision: 2, operationId: 'restore' }));
+  assert.equal(stable(ok(await exec(command))), stable(result), 'retry preserves the original active-only snapshot');
+  const restored = ok(await exec({ ...command, operationId: 'new-copy' }));
+  assert.ok(restored.folders.some(item => item.sourceId === hidden.folderId));
+  assert.ok(restored.pages.some(item => item.sourceId === 'hidden'));
+  assert.ok(restored.pages.every(item => item.sourceId !== 'trashed' && item.sourceId !== 'discard-task'));
+  profile.close(); profile = SqliteProfile.reopen(directory); attach();
+  assert.equal(stable(ok(await exec(command))), stable(result));
+});
+
 test('schema 21 upgrade removes folder-name uniqueness consistently and preserves existing identities', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-names-')), directory = join(fixture, 'profile');
   let profile = SqliteProfile.create(directory);
@@ -3285,7 +3339,8 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   assert.notEqual(snapshot.content.value.content[3].attrs.attachmentId, 'picture');
   assert.notEqual(snapshot.content.value.content[3].attrs.blockId, 'image');
   assert.equal(snapshot.content.value.content[3].attrs.hash, preparedImage.preparedAsset);
-  assert.deepEqual(core.affectedPageIds({ apiVersion: 1, spaceId, ...copy }, principal).sort(), ['owned-task', 'p']);
+  assert.deepEqual(core.affectedPageIds({ apiVersion: 1, spaceId, ...copy, operationId: 'new-scope' }, principal).sort(), ['owned-task', 'p']);
+  assert.deepEqual(core.affectedPageIds({ apiVersion: 1, spaceId, ...copy }, principal), [], 'an accepted retry does not settle the source again');
   const m = profile.listPageMetadata(spaceId).find(page => page.pageId === duplicated.resourceId);
   assert.equal(m.parentFolderId, child.folderId); assert.equal(m.description, 'Keep description');
   assert.equal(m.favorite, false); assert.deepEqual({ ...m.icon }, { type: 'emoji', emoji: '🍋' });
@@ -3296,6 +3351,9 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   assert.equal(ok(await exec({ method: 'page.read', pageId: repeated.resourceId })).title, snapshot.title);
   const nested = ok(await exec({ ...copy, pageId: duplicated.resourceId, expectedHead: snapshot.head, expectedRevision: 1, operationId: 'copy-of-copy' }));
   assert.equal(ok(await exec({ method: 'page.read', pageId: nested.resourceId })).title, 'Copy of Copy of Rich title');
+  ok(await exec(create(spaceId, { pageId: 'trashed-child', parentFolderId: child.folderId,
+    operationId: 'create-trashed-child', content: body('Omit from copies') })));
+  ok(await exec({ method: 'page.trash', pageId: 'trashed-child', expectedRevision: 1, operationId: 'trash-child' }));
   const folderCommand = { method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: favoriteFolder.revision, operationId: 'folder-copy' };
   const { runHumanCli } = await import('../src/cli.mjs');
   let out = '';
@@ -3303,6 +3361,7 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
     { connect: async () => client, input: { isTTY: false }, output: { write: value => { out += value; } }, errorOutput: { write: value => assert.fail(value) } });
   assert.equal(human.ok, true);
   const tree = JSON.parse(out), rows = profile.listFolders(spaceId, 'notes');
+  assert.ok(tree.pages.every(page => page.sourceId !== 'trashed-child'), 'human CLI skips trashed children');
   let noteOut = '';
   const humanNote = await runHumanCli(['pages', 'duplicate', 'p', '--space', spaceId, '--head', before.head,
     '--revision', '2', '--operation-id', copy.operationId, '--json'],
@@ -3331,6 +3390,7 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   const namedNote = JSON.parse(result.out.trim().split('\n').map(JSON.parse).find(row => row.id === 3).result.content[0].text);
   assert.equal(stable(ok(namedNote)), stable(duplicated), 'named note duplicate replays the same Core command');
   const secondTree = ok(named); assert.notEqual(secondTree.resourceId, tree.resourceId);
+  assert.ok(secondTree.pages.every(page => page.sourceId !== 'trashed-child'), 'named MCP uses the same active-only selection');
   assert.equal(profile.listFolders(spaceId, 'notes').filter(f => f.name === 'Copy of Projects').length, 2);
   fail = true;
   const folderCount = profile.listFolders(spaceId, 'notes').length, pageCount = profile.space(spaceId).list('', 100).length;

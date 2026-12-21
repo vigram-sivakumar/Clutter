@@ -634,6 +634,40 @@ test('uncertain creation retries exactly once per operation and accepted late cr
   assert.equal((await model.prepareClose()).safe, true);
 });
 
+test('a retained Duplicate retry cannot join a newer operation with identical source guards', async () => {
+  const commands = [], receipts = new Map();
+  const fake = { execute: async command => {
+    if (command.method === 'folder.duplicate') {
+      commands.push(structuredClone(command));
+      if (!receipts.has(command.operationId)) {
+        receipts.set(command.operationId, { resourceId: 'copy-' + receipts.size });
+        return { ok: false, error: { code: 'OUTCOME_UNKNOWN' } };
+      }
+      return { ok: true, value: receipts.get(command.operationId) };
+    }
+    const values = { 'page.list': { pages: [] }, 'folder.list': { folders: [] },
+      'page.metadata.list': { metadata: [] }, 'resource.metadata.list': { resources: [] },
+      'collection.view.list': { views: [] } };
+    assert.ok(values[command.method], command.method);
+    return { ok: true, value: values[command.method] };
+  } };
+  const model = unitWindow({ client: fake, spaceId: 's', windowId: 'w', nextId: ids() });
+  const first = await model.duplicateFolder('folder', 1).catch(error => error);
+  assert.equal(first.uncertain, true);
+  const accepted = await model.duplicateFolder('folder', 1);
+  assert.deepEqual(commands[0], commands[1]);
+  const newer = await model.duplicateFolder('folder', 1).catch(error => error);
+  assert.equal(newer.uncertain, true);
+  const count = commands.length;
+  await assert.rejects(first.retryChange(), error => error.uncertain === true);
+  assert.equal(commands.length, count, 'the old retry neither submits nor adopts the newer copy');
+  const next = await newer.retryChange();
+  assert.notEqual(next.resourceId, accepted.resourceId);
+  assert.deepEqual(await first.retryChange(), accepted);
+  assert.deepEqual(commands.at(-1), commands[0]);
+  assert.equal(new Set(commands.map(command => command.operationId)).size, 2);
+});
+
 test('duplicate split admission defaults off, ignores history/other tabs, and has one explicit enabling option', async () => {
   const nav = new WindowNavigation(ids());
   nav.open('a');
