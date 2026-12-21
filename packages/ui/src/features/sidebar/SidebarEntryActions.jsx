@@ -23,6 +23,7 @@ export function SidebarEntryActions({
         triggerRef={triggerRef}
         buttonSize="xs"
         alignment="start"
+        handoffOpen={active}
         buttonProps={{ 'aria-label': moreLabel, isActive: menu.open || active }}
       />
     </>

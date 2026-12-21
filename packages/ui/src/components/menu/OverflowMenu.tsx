@@ -111,6 +111,11 @@ export interface OverflowMenuProps {
   triggerRef?: RefObject<HTMLButtonElement>;
   /** The trigger button's icon. Defaults to the vertical dots every other caller uses. */
   icon?: SystemIcon;
+  /**
+   * A picker handed off from this menu (see `useMenuHandoff`) is open on the trigger. The menu itself is closed,
+   * but the trigger still anchors an open popup, so it stays expanded and a hover-revealed slot stays revealed.
+   */
+  handoffOpen?: boolean;
 
   buttonProps?: Omit<
     ButtonProps,
@@ -154,6 +159,7 @@ export function OverflowMenu({
   buttonProps,
   triggerRef,
   icon = 'moreVertical',
+  handoffOpen = false,
 }: OverflowMenuProps) {
   // Called unconditionally, before the items.length early return below —
   // a component instance can transition between an empty and non-empty
@@ -209,7 +215,7 @@ export function OverflowMenu({
         {...buttonProps}
         ref={anchorRef}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={open || handoffOpen}
         onClick={(event) => {
           event.stopPropagation();
           setPointer(null);

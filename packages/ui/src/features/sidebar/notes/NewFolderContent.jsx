@@ -126,6 +126,8 @@ export function NewFolderContent({ onClose, canCreate, onSubmit, initialName = '
             ? iconSource ? <AppThumbnail src={iconSource} fallback={<AppIcon icon="image" />} showFallbackWhileLoading /> : <AppIcon icon="image" />
             : icon ? <span className="new-folder__emoji">{icon.emoji}</span> : <AppIcon icon="smile" />}
           aria-label={icon ? 'Change icon' : 'Choose icon'}
+          aria-haspopup="dialog"
+          aria-expanded={pickerOpen && !isSubmitting}
           disabled={isSubmitting}
           onClick={() => setPickerOpen(open => !open)}
         /> : <span />}

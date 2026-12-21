@@ -27,11 +27,11 @@ function IconPickerContent({
   );
 
   if (emojiOnly) {
-    return <div role="dialog" aria-label="Choose icon">{emojiTray}</div>;
+    return emojiTray;
   }
 
   return (
-    <div className="icon-picker__card" data-standalone={!showTabs ? '' : undefined} role="dialog" aria-label="Choose icon">
+    <div className="icon-picker__card" data-standalone={!showTabs ? '' : undefined}>
       {showTabs && (
         <div className="icon-picker__tabs">
           <Tabs id={id} value={tab} variant="flat" size="small" aria-label="Icon source" onValueChange={setTab}>
@@ -82,6 +82,8 @@ export function IconPicker({ anchorRef, returnFocusRef, open, onClose, onEscape,
     <Overlay
       anchorRef={anchorRef}
       returnFocusRef={returnFocusRef}
+      modal
+      aria-label="Choose icon"
       open={open}
       onClose={onClose}
       onEscape={onEscape}

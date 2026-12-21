@@ -6,6 +6,7 @@ import { isUnsplashImageUrl, unsplashCoverUrl } from '../../components/image-pic
 import { useDisplayImage } from '../../components/image-picker/useDisplayImage';
 import { MenuPointAnchor } from '../../components/menu/MenuAnchor';
 import { OverflowMenu, OverflowMenuBody } from '../../components/menu/OverflowMenu';
+import { useMenuHandoff } from '../../components/menu/useMenuHandoff';
 import { Overlay } from '../../components/overlay/Overlay';
 import { buildPageCoverMenu } from '../resource-actions/buildResourceMenu.ts';
 
@@ -28,6 +29,7 @@ export function PageCover({
   triggerRef, handlers, openExternal, titlebarOverlay, notify, onFocusCapture, onPointerDown,
 }) {
   const [open, setOpen] = useState(false);
+  const handoff = useMenuHandoff({ onOpenChange: setOpen }, triggerRef, 'end');
   const [repositioning, setRepositioning] = useState(false);
   const [dragPreview, setDragPreview] = useState(null);
   const [contextPoint, setContextPoint] = useState(null);
@@ -246,6 +248,7 @@ export function PageCover({
             {...buildPageCoverMenu(resource, placement, {
               ...handlers,
               ...imageHandlers,
+              'change-cover-image': handlers['change-cover-image'] && (() => handoff.openChild(handlers['change-cover-image'])),
               'reposition-cover-image': ready ? () => {
                 setOpen(false);
                 setRepositioning(true);
@@ -258,7 +261,8 @@ export function PageCover({
             icon="moreVertical"
             buttonSize="small"
             menuLabel="Cover actions"
-            buttonProps={{ 'aria-label': 'Cover actions', isActive: open }}
+            handoffOpen={handoff.active}
+            buttonProps={{ 'aria-label': 'Cover actions', isActive: open || handoff.active }}
           />
         )}
       </div>

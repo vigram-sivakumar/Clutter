@@ -1588,7 +1588,12 @@ test('bundled startup reveals the static sidebar and restored editor together in
     coverPicker().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
       key: 'Escape', bubbles: true, cancelable: true,
     }));
-    await ui.wait(() => !coverPicker() && ui.doc.activeElement === headerMore);
+    // The picker was handed off from the title section menu: Escape steps back to that menu, then closes it.
+    await ui.wait(() => !coverPicker() && ui.doc.querySelector('[role="menu"]') && headerMore.getAttribute('aria-expanded') === 'true');
+    ui.doc.querySelector('[role="menu"]').dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    }));
+    await ui.wait(() => !ui.doc.querySelector('[role="menu"]') && ui.doc.activeElement === headerMore);
     const picker = () => ui.doc.querySelector('[role=dialog][aria-label="Choose icon"]');
     const iconButton = () => headerPreview.querySelector('button[aria-label="Change icon"]');
     iconButton().click();

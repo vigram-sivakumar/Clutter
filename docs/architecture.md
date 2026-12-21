@@ -391,12 +391,16 @@ caller, not a detail of its first one. Adding or changing one requires:
      state. A trigger inside a hover- or focus-revealed slot stays revealed,
      and keeps its hover treatment, for as long as it is expanded. The
      component that hides the slot owns this, so callers do not re-implement it
-     with their own prop.
+     with their own prop. A picker handed off from a menu (`useMenuHandoff`)
+     anchors on the same trigger after the menu has closed, so the trigger stays
+     expanded through the handoff (`OverflowMenu` `handoffOpen`).
    - *Overlays* dismiss the topmost layer first on Escape and dismiss on an
      outside click unless they are not dismissible. Focus returns to the opener
      only when the overlay was opened and closed with the keyboard. An action
      that hands focus to a field it mounts suppresses that return once. A modal
-     contains focus.
+     contains focus. A picker (icon, cover, destination) is modal: it carries
+     its accessible name on the Overlay, not on an inner element, so Tab cannot
+     leave it. Only a menu is non-modal.
    - *Keyboard navigation* skips disabled rows, supports Home and End, and
      activates with Enter and Space. A nested control owns its own activation
      and never activates its row. Disabled rows are inert.

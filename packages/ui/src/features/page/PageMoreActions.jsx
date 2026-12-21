@@ -31,6 +31,7 @@ export function PageMoreActions({ resource, handlers, prepareIcon, onIconChange,
         onOpenChange={setOpen}
         menuLabel="Page actions"
         buttonSize="medium"
+        handoffOpen={handoff.active}
         buttonProps={{ isActive: open || handoff.active }}
       />
       {iconPicker.picker}

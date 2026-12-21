@@ -103,3 +103,62 @@ for (const { id, name, trigger } of [
     expect(await paint()).toBe(resting);
   });
 }
+
+// Contract: a trigger that anchors an open popup reports it, and a hover-revealed slot stays revealed, also when
+// the popup is a picker handed off from the trigger's menu (the menu has closed, the pointer is on a backdrop).
+test('Cover actions stay expanded and visible while the cover picker is open', async ({ page }) => {
+  expect(await openStory(page, 'features-page-cover--with-cover')).toEqual([]);
+  const controls = page.locator('.page-cover__controls');
+  const trigger = page.getByRole('button', { name: 'Cover actions' });
+  await page.mouse.move(850, 560);
+  await settled(page);
+  await expect(controls).toHaveCSS('opacity', '0');
+  await page.locator('.page-cover').hover();
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Change cover image' }).click();
+  await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeVisible();
+  await page.mouse.move(850, 560);
+  await settled(page);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(controls).toHaveCSS('opacity', '1');
+  // Escape steps back to the menu the picker was handed off from; a second Escape closes the flow.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeHidden();
+  await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeHidden();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toBeFocused();
+});
+
+test('Title section actions stay expanded and visible while the cover picker is open', async ({ page }) => {
+  expect(await openStory(page, 'features-page-cover--without-cover')).toEqual([]);
+  const trigger = page.getByRole('button', { name: 'Title section actions' });
+  await page.locator('.page-title-section').hover();
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Cover image', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeVisible();
+  await page.mouse.move(850, 560);
+  await settled(page);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(trigger).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeHidden();
+  await expect(page.getByRole('menu', { name: 'Title section actions' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Title section actions' })).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+// Contract: a modal surface contains Tab. The icon picker is a picker, so Tab and Shift+Tab wrap inside it
+// instead of leaving to the page behind it.
+test('Icon picker contains Tab in both directions', async ({ page }) => {
+  expect(await openStory(page, 'components-icon-picker--picker-emoji-and-image')).toEqual([]);
+  const inPicker = () => page.evaluate(() => Boolean(document.activeElement?.closest('.icon-picker')));
+  await expect(page.getByRole('dialog', { name: 'Choose icon' })).toBeVisible();
+  for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await inPicker(), `focus left the picker after ${key}`).toBe(true);
+  }
+});

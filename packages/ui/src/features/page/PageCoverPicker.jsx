@@ -144,7 +144,7 @@ function CoverSources({ onSelect, onRemove, browse, openExternal, orientation, s
   );
 }
 
-export function PageCoverPicker({ open, anchorRef, returnFocusRef, fromCover, onClose, onSelect, onRemove, browse, openExternal, orientation, savedNote }) {
+export function PageCoverPicker({ open, anchorRef, returnFocusRef, fromCover, onClose, onEscape, onSelect, onRemove, browse, openExternal, orientation, savedNote }) {
   return (
     <Overlay
       open={open}
@@ -155,6 +155,7 @@ export function PageCoverPicker({ open, anchorRef, returnFocusRef, fromCover, on
       modal
       aria-label="Cover image"
       onClose={onClose}
+      onEscape={onEscape}
     >
       {open && <CoverSources
         onSelect={onSelect}

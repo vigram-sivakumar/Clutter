@@ -18,12 +18,12 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
   const mountIdentity = visible || (saved && page.image && loadState.status === 'loading');
   const anchorRef = picker?.origin === 'menu' ? actionsButton : iconButton;
 
-  function openPicker(origin) {
+  function openPicker(origin, handoff) {
     if (!onIconChange || busy.current) return;
     setError(undefined);
     const target = Promise.resolve(prepareIcon?.());
     target.catch(() => {});
-    setPicker({ origin, target });
+    setPicker({ origin, target, handoff });
   }
   async function changeIcon(choice) {
     if (!picker || busy.current) {
@@ -36,6 +36,7 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
     try {
       await onIconChange(choice, current.target);
       setPicker(old => old === current ? null : old);
+      current.handoff?.onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update the note icon.');
     } finally {
@@ -74,13 +75,14 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
         </Button>
       )}
       {page.status!=='trashed'&&<PageHeaderActions resource={page} triggerRef={actionsButton}
-        handlers={{ ...coverActions, 'change-icon': onIconChange && !visible ? () => openPicker('menu') : undefined }}
+        handlers={{ ...coverActions, 'change-icon': onIconChange && !visible ? (handoff) => openPicker('menu', handoff) : undefined }}
         hasCover={hasCover} hasDescription={page.hasDescription} />}
       <IconPicker
         anchorRef={anchorRef}
         returnFocusRef={visible ? anchorRef : actionsButton}
         open={Boolean(picker)}
-        onClose={() => setPicker(null)}
+        onClose={() => { picker?.handoff?.onClose(); setPicker(null); }}
+        onEscape={() => { picker?.handoff?.onEscape(); setPicker(null); }}
         hasIcon={hasIcon}
         error={error}
         onSelect={emoji => void changeIcon({ type: 'emoji', emoji })}

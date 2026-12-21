@@ -100,6 +100,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   }
 
   function closePicker() {
+    picker?.handoff?.onClose();
     setPicker((current) => current === picker && current ? { ...current, open: false } : current);
   }
 
@@ -157,12 +158,19 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
     }
   }
 
-  function openPicker(origin) {
-    setPicker({ pageId: page.id, origin, open: true });
+  // Escape steps back to the menu the picker was handed off from; without one it simply closes.
+  function escapePicker() {
+    if (!picker?.handoff) return closePicker();
+    picker.handoff.onEscape();
+    setPicker(current => current === picker ? { ...current, open: false } : current);
+  }
+
+  function openPicker(origin, handoff) {
+    setPicker({ pageId: page.id, origin, open: true, handoff });
   }
 
   const titleActions = {
-    'add-cover-image': () => openPicker('header'),
+    'add-cover-image': (handoff) => openPicker('header', handoff),
     'add-description': savedNote && page.descriptionAvailable && !page.hasDescription
       ? (id) => model.openDescription(id) : undefined,
     'show-cover-image': hidden && cover && !coverFailed
@@ -193,7 +201,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
       openExternal={model.openUnsplashLink}
       notify={(message) => model.notify(message)}
       handlers={{
-        'change-cover-image': () => openPicker('cover'),
+        'change-cover-image': (handoff) => openPicker('cover', handoff),
         'cover-right': () => changePlacement('side'),
         'cover-top': () => changePlacement('above'),
         'hide-cover-image': hideCover,
@@ -266,6 +274,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
           returnFocusRef={fromCover && visibleCover ? coverActions : headerActions}
           fromCover={fromCover}
           onClose={closePicker}
+          onEscape={escapePicker}
           onSelect={selectCover}
           onRemove={hasCover ? removeCover : undefined}
         />

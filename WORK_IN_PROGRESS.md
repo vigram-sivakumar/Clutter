@@ -384,6 +384,50 @@ Next action: pushed commit 585120a17 stands; the follow-up commit is local until
 asks for a push. The user decides the remaining gaps listed above and when the other
 session lands so the deferred InlineMessage migrations can finish.
 
+#### Picker focus and handed-off trigger visibility — 21 December 2026
+
+Reported: Tab leaves the emoji picker (a dialog contains it), and the cover's More
+action disappears after Change cover. Investigated against the live code before changing it.
+
+Findings (assumptions challenged):
+- Tab: containment exists only for an Overlay with `modal`. Dialog, PageCoverPicker and
+  MoveDestinationPicker pass it; IconPicker (6 consumers) did not, while its card declared
+  `role="dialog"`. Reproduced in the browser: focus stayed in the Dialog and wandered out
+  of the picker. Not an accepted decision: START-HERE lists picker focus acceptance as pending.
+  Markdown main has the same gap, so it is not approved behaviour to port.
+- Cover: reproduced with the real PageWithCover (stubbed host model): after Change cover the
+  trigger reported aria-expanded=false and the controls faded to opacity 0 under the backdrop.
+  The same applies to Title section actions then Cover image. My first idea, Overlay writing
+  aria-expanded on its anchor, was rejected: the rulebook gives each trigger owner its
+  state, and useMenuHandoff is the existing channel for a picker replacing a menu.
+- NewFolderContent's icon trigger had no aria-haspopup/aria-expanded.
+
+Fix at the owners: IconPicker is modal and names the dialog on the Overlay (inner
+role=dialog removed). OverflowMenu gains `handoffOpen` (aria-expanded = open || handoffOpen);
+wired from PageCover (pickerOpen), PageHeaderActions/PageHeaderControls, PageMoreActions and
+SidebarEntryActions. NewFolderContent trigger now declares its popup. The Entry
+forceHover on handoff stays: a jsdom product test asserts that class, and removing it was
+tried and reverted.
+Contracts (tools/playwright/interactions.spec.mjs, new stories/PageCover.stories.jsx):
+cover actions and title section actions stay expanded and visible while the cover picker is
+open; the icon picker contains Tab and Shift+Tab. Each failed without its fix.
+Verification: check:boundaries PASS; lint:hooks 0 errors/2 deliberate warnings; Playwright
+309 passed; npm test 373 passed, 6 failed on the first run: the 5 pre-existing failures plus
+the forceHover assertion, which passed after the revert.
+Not done, needs a decision: the emoji grid has one tab stop per emoji (no roving focus); a
+`menu` vs `picker` surface-kind type was not added (existing `modal` already expresses it).
+Follow-up (user confirmed the gap, not intentional): Escape in a picker handed off from a
+menu returns to that menu on the sidebar/page menus but not on the cover. PageCover and
+PageHeaderActions now use useMenuHandoff; PageWithCover/PageHeaderControls store the handoff
+with the picker, close it on selection/outside click and step back on Escape
+(PageCoverPicker gained onEscape). This replaced the earlier pickerOpen/coverPickerOpen props
+with handoff.active. The title section's Change icon uses the same path. Contracts: both
+Playwright flows now press Escape (picker, then menu, then closed with focus on the trigger);
+each failed without the fix. foundation-desktop 'bundled startup reveals…' pinned the old
+Escape result (picker closed, focus on More); updated to the new behaviour at the user's
+direction.
+Uncommitted.
+
 ### Local development quality tools — 21 December 2026
 
 Authorised: install account-free development tooling to improve reusable component
