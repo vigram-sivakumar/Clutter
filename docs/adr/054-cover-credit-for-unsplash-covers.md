@@ -128,3 +128,13 @@ resource key resets both slots and presentation on navigation. A placement chang
 retains the decoded image, any in-flight quality candidate and the attribution;
 it does not restart admission or image loading. Crop axes, source identity,
 credit, retry, quality policy and existing metadata operations are unchanged.
+
+Merge evidence (21 December 2026): implementation checkpoint 7586070b9 was
+self-reviewed. The focused portable run passed 2,767 tests across 148 files;
+the final two page regression files passed 85 tests; app TypeScript and diff
+checks passed. The owner then explicitly requested push, fast-forward merge and
+branch deletion, and instructed that no regression tests be run. The newly
+started full portable/native runs were interrupted; they are not passes.
+Full final-gate, native visual and advisory verification are incomplete. The
+owner's instruction is a task-specific execution exception, not a standing
+change to repository verification rules.
