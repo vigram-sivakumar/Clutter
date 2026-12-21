@@ -9,17 +9,26 @@ Permanent authorities remain the architecture, contracts and scoped records.
 ### Note Rename and Edit publication — 21 December 2026
 
 User explicitly authorised commit/push after receiving the verified source patch.
-Original local checkout is clean at a92c4bc67659ac7b5f8f23000340cc974d0744ae on
-work/structured-ui-shell; the remote branch independently matches that commit.
-This session still cannot write the original checkout. A normal local clone
-was created at new-chat-8/work/Clutter-publish, and the guarded 31-file patch
-applied there. Source files match the verified candidate exactly; this
-publication record is the sole additional ledger change. Publish only the
-Rename/Edit increment to that same task branch, without force or a main merge.
-Original checkout stays unchanged and will need git pull --ff-only afterward.
+Published source checkpoint abfd8e76a76a7ed3cbd7bd87ab8a13721bfb9fbe on
+work/structured-ui-shell, parent a92c4bc67659ac7b5f8f23000340cc974d0744ae.
+Its tree 23a09716b289b9b346a0ed23f2234093321f78b4 exactly matches the reviewed
+local commit ca204551dc481a5251806125729d60d0b17de84c, including every blob.
+The remote branch was independently reread after its guarded fast-forward.
+
+The ordinary SSH push failed because this sandbox cannot resolve github.com.
+Used the connected GitHub service to publish verified immutable blobs/tree,
+create a source-equivalent commit and move the branch with the exact expected
+parent, force=false. No TLS bypass, force push, main merge or lost local work.
+The publication clone retains its original local history on
+recovery/note-rename-edit-local; remote commit metadata has a different identity.
+This following checkpoint changes only this publication record.
+
+Original local checkout is still clean at a92c4bc67 on work/structured-ui-shell;
+it is outside this session's write boundary. Run git pull --ff-only there to
+receive the published changes, then rebuild with npm run desktop -- --new.
 The 280 affected checks, six emitted-app checks, final focused Rename/Edit pass,
-TypeScript, boundaries and Storybook build retain their recorded scopes;
-installed/browser/native blockers remain. Duplicate is excluded.
+TypeScript, boundaries and Storybook build retain their recorded scopes.
+Installed/browser/native blockers remain. Duplicate is excluded.
 
 ### Note Rename and Edit — 21 December 2026
 
