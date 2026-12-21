@@ -78,8 +78,17 @@ Logs: /tmp/clutter-{copy-cover-before-concise,delete-settlement-before,
 delete-settlement-after,copy-cover-tests,copy-cover-window-host,
 cover-delete-final-emitted,cover-delete-final-recovery,cover-delete-final-hooks,
 cover-delete-final-storybook,copy-cover-browser}.log.
-Next: publish this reviewed candidate under the standing push authority,
-then native acceptance after pull; no merge.
+Published source at 2c7bb24c13bf21cbeed9630768ce966f3945ad39 on work/structured-ui-shell,
+parent 199ef99c4. All 14 blobs and tree
+0f77ca53e86810a3d7316a14fd4096ef8f3e1558 exactly match reviewed local
+candidate 0bd50ecdb. Expected-head fast-forward and independent remote read
+confirmed publication. Local history is preserved under
+recovery/cover-delete-presentation-local because API commit metadata differs.
+This final follow-up is ledger-only; no merge.
+Next: pull --ff-only in the original checkout and check native duplicate-cover
+continuity and deletion feedback. Exact original failure trigger and browser
+paint/axe remain unconfirmed; implemented regressions pass at their recorded
+boundaries. Do not bypass save protection or call native acceptance complete.
 
 ### Active-only copies and topbar reveal — 21 December 2026
 
