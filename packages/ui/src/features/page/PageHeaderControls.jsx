@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
-import { AppThumbnail, useThumbnailLoadState, hasVisibleThumbnail } from '../../components/icon/AppThumbnail.jsx';
+import { AppThumbnail, useThumbnailLoadState } from '../../components/icon/AppThumbnail.jsx';
 import { IconPicker } from '../../components/icon-picker/IconPicker.jsx';
 import { PageHeaderActions } from './PageHeaderActions.jsx';
 
@@ -14,8 +14,8 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
   const iconButton = useRef(null);
   const loadState = useThumbnailLoadState(page.image?.src ?? '');
   const hasIcon = Boolean(page.emoji || page.image || page.configuredIcon);
-  const visible = saved && page.configuredIcon && !page.emoji ? hasVisibleThumbnail(loadState) : hasIcon;
-  const mountIdentity = visible || (saved && page.image && loadState.status === 'loading');
+  const visible = hasIcon;
+  const mountIdentity = visible;
   const anchorRef = picker?.origin === 'menu' ? actionsButton : iconButton;
 
   function openPicker(origin, handoff) {
@@ -64,7 +64,7 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
           <span aria-hidden="true">
             {page.image ? (
               <AppThumbnail
-                {...(saved ? { loadState } : { src: page.image.src })}
+                {...(saved ? { loadState: page.image.pending ? { ...loadState, status: 'loading' } : loadState } : { src: page.image.src })}
                 size={72} radius={12} className="icon-picker-trigger__visual"
                 referrerPolicy="no-referrer"
                 fallback={<AppIcon icon={page.icon} size={64} />}

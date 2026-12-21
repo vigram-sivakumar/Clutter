@@ -1,3 +1,5 @@
+import { createDiagnostics, parseClientDiagnostic } from './diagnostics.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { WindowLifecycle } from './window-lifecycle.mjs';
 import { SpaceAdmission } from './space-admission.mjs';
 // Node composition: route each command to its SpaceService.
@@ -7,7 +9,7 @@ import { dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Fault, parseCommand, isProfileCommand, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
+import { Fault, commandIdentity, parseCommand, isProfileCommand, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
 import { SqliteProfile, SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
 import { MediaIngress } from '../media-ingress.mjs';
@@ -24,6 +26,9 @@ if (
 )
   throw Error('BUNDLED_PINNED_RUNTIME_REQUIRED');
 const m = readSession(directory, resources);
+const diagnostics = createDiagnostics(directory);
+const requestContext = new AsyncLocalStorage();
+const reportCoreFailure = ({ command, error }) => diagnostics('core.failure', { ...requestContext.getStore(), ...command }, error);
 const developmentUrl = process.env.CLUTTER_DEVELOPMENT_URL
   ? new URL(process.env.CLUTTER_DEVELOPMENT_URL) : null;
 if (developmentUrl && (
@@ -36,6 +41,7 @@ const origin = `http://127.0.0.1:${m.port}`,
   flags = { failSaves: false, failProtection: false, failViewState: false };
 let vault, profile, profileSpaces, windowStates, ready = false, draining = false;
 const windows = new WindowLifecycle({
+  report: (event, details, error) => diagnostics(event, { ...requestContext.getStore(), ...details }, error),
   exists: spaceId => Boolean(profile?.findSpace(spaceId)),
   fallback: windowId => {
     const spaces = profile.listSpaces();
@@ -106,6 +112,7 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
       return service.execute(command, principal(peerId, spaceId, scopes));
     }, command.method==='page.create');
   } catch (error) {
+    diagnostics('owner.command.failure', { ...requestContext.getStore(), ...commandIdentity(input) }, error);
     return { ok: false, error: { code: error instanceof Fault ? error.code : 'INTERNAL_ERROR' } };
   }
 }
@@ -148,6 +155,7 @@ function ensureDirectory(directory) {
 async function attachSpace(store, spaceId, pendingDirectory) {
   const service = new SpaceService(store, qualifiedEngine, {
     newGrant: () => randomUUID(),
+    onCommandFailure: reportCoreFailure,
     onCoverSelected: (cover) => unsplash.reportSelection(cover),
   });
   const ingress = new MediaIngress({
@@ -304,7 +312,7 @@ const server = createServer(
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
           'content-security-policy':
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob: data: https://images.unsplash.com https://plus.unsplash.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc://localhost http://ipc.localhost; img-src blob: data: https: http:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
         });
         res.end(readFileSync(join(resources, 'web', name)));
         return;
@@ -384,6 +392,12 @@ const server = createServer(
         }
         return;
       }
+      if (url.pathname === '/diagnostics') {
+        if (token !== 'ui') return reply({ error: 'FORBIDDEN' }, 403);
+        const value = parseClientDiagnostic(await body(req, 4096));
+        diagnostics('client.failure', value);
+        return reply({ ok: true });
+      }
       if(url.pathname==='/window-lifecycle' && token==='ui' && profile) {
         const value=await body(req,4096);
         if(!value || Object.keys(value).sort().join()!=='safe,token,windowId' || !isWindowId(value.windowId) || !isWindowId(value.token) || typeof value.safe!=='boolean')
@@ -408,9 +422,19 @@ const server = createServer(
         if (draining) throw Error('OWNER_STOPPING');
         if (url.pathname === '/workspace' && token === 'ui' && profile)
           return workspace(c);
-        if (url.pathname === '/api')
-          return execute(c, token === 'ui' ? 'ui' : 'automation', token === 'ui' ? req.headers['x-clutter-window-id'] : undefined,
-            token === 'automation' ? access?.scopes : undefined);
+        if (url.pathname === '/api') {
+          const identity = { requestId: randomUUID(), ...commandIdentity(c),
+            ...(token === 'ui' ? { windowId: req.headers['x-clutter-window-id'] } : {}) };
+          return requestContext.run(identity, async () => {
+            const trace = identity.method && !identity.method.endsWith('.list') && !identity.method.endsWith('.read') ||
+              /^(media|page.icon|folder.icon|space.avatar)\.read$/.test(identity.method ?? '');
+            if (trace) diagnostics('command.start', identity);
+            const result = await execute(c, token === 'ui' ? 'ui' : 'automation', identity.windowId,
+              token === 'automation' ? access?.scopes : undefined);
+            if (trace || !result.ok) diagnostics('command.result', { ...identity, ok: result.ok, code: result.error?.code });
+            return result;
+          });
+        }
         if (url.pathname === '/view-state' && token === 'ui') {
           const { spaceId, ...state } = c;
           if (spaceId !== undefined && (!profile || typeof spaceId !== 'string' ||
@@ -440,6 +464,7 @@ const server = createServer(
         pending.delete(request);
       }
     } catch (e) {
+      diagnostics('owner.request.failure', { requestId: randomUUID() }, e);
       if (!res.headersSent && !res.destroyed)
         reply({ error: e.message }, 400);
     }
@@ -463,7 +488,7 @@ server.listen(
         if (flags.failViewState) throw Error('WINDOW_STATE_WRITE_FAILED');
       });
       if (profile) {
-        profileSpaces = new ProfileSpaces(profile, undefined, qualifiedEngine);
+        profileSpaces = new ProfileSpaces(profile, undefined, qualifiedEngine, reportCoreFailure);
         await Promise.all(profile.listSpaces().map(({ spaceId }) => routeProfileSpace(spaceId)));
       } else {
         vault = SqliteStore.reopenDisposable(m.vaultDir, storeHooks);
@@ -473,7 +498,9 @@ server.listen(
         await route;
       }
       ready = true;
-    } catch {
+      diagnostics('owner.ready', { bundleId: m.bundleId });
+    } catch (error) {
+      diagnostics('owner.start.failure', {}, error);
       if (profile) profile.close();
       else vault?.close();
       server.close();

@@ -7,13 +7,13 @@ import { IdentityImageContext } from './IdentityImageContext';
 export function IconImage({ reference, size, radius, fallback }) {
   const resolve = useContext(IdentityImageContext);
   const src = resolve(reference);
-  return src ? (
+  return src !== null ? (
     <AppThumbnail
       src={src}
+      pending={src === undefined}
       size={size}
       radius={radius}
       fallback={fallback}
-      showFallbackWhileLoading
     />
   ) : (
     <>{fallback}</>

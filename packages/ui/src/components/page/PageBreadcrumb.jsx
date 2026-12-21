@@ -10,8 +10,8 @@ function BreadcrumbIcon({ item }) {
   if (!item.image) return fallback;
 
   return (
-    <AppThumbnail src={item.image.src} size={20} radius={4} fallback={fallback}
-      showFallbackWhileLoading referrerPolicy="no-referrer" />
+    <AppThumbnail src={item.image.src} pending={item.image.pending} size={20} radius={4} fallback={fallback}
+      referrerPolicy="no-referrer" />
   );
 }
 

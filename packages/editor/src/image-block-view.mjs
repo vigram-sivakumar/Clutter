@@ -1,8 +1,7 @@
-// The block owns only an immutable attachment reference. Core serves verified
-// bytes; this view owns a disposable rendering URL, never another media store.
-export function imageBlockView(node, parent, { load, watch }) {
+// PM owns the node DOM. Its host supplies a scoped presentation subscription;
+// media authorisation, URL lifetime and caching stay outside the editor.
+export function imageBlockView(node, parent, { source, watch }) {
   const document = parent.dom.ownerDocument,
-    window = document.defaultView,
     dom = document.createElement('figure'),
     status = document.createElement('span'),
     img = document.createElement('img');
@@ -12,32 +11,29 @@ export function imageBlockView(node, parent, { load, watch }) {
   img.hidden = true;
   status.className = 'image-block-status';
   dom.append(img, status);
-  let current, url, revision = 0, loading = false, destroyed = false, refresh = false;
-  const revoke = () => {
-    if (url) window.URL.revokeObjectURL(url);
-    url = undefined;
-    img.removeAttribute('src');
-    img.hidden = true;
-  };
-  const loadCurrent = async () => {
-    if (destroyed || url) return;
-    if (loading) { refresh = true; return; }
-    loading = true;
-    const requested = revision;
-    try {
-      const { bytes, mime } = await load(current.attrs.attachmentId, current.attrs.hash);
-      if (destroyed || requested !== revision) return;
-      url = window.URL.createObjectURL(new window.Blob([bytes], { type: mime }));
-      img.src = url;
-      img.hidden = false;
-      status.hidden = true;
-    } catch {
-      if (!destroyed && requested === revision)
-        status.textContent = 'Waiting for image: ' + current.attrs.name;
-    } finally {
-      loading = false;
-      if (refresh) { refresh = false; void loadCurrent(); }
+  let current, resource, release, destroyed = false, refresh = false;
+  const render = () => {
+    if (destroyed) return;
+    const state = resource.getSnapshot();
+    if (state.status === 'failed' && refresh) {
+      refresh = false;
+      resource.retry();
+      return;
     }
+    if (state.status === 'loaded') refresh = false;
+    const ready = Boolean(state.src);
+    dom.toggleAttribute('data-loading', state.status === 'loading');
+    if (ready && img.getAttribute('src') !== state.src) img.src = state.src;
+    else if (!ready) img.removeAttribute('src');
+    img.hidden = !ready;
+    status.hidden = ready;
+    status.textContent = (state.status === 'failed' ? 'Waiting for image: ' : 'Loading ') + current.attrs.name;
+  };
+  const connect = () => {
+    release?.();
+    resource = source(current.attrs.attachmentId, current.attrs.hash);
+    release = resource.subscribe(render);
+    render();
   };
   function update(next) {
     if (next.type.name !== 'image_block') return false;
@@ -49,31 +45,22 @@ export function imageBlockView(node, parent, { load, watch }) {
     dom.dataset.indent = String(next.attrs.indent);
     dom.style.setProperty('--block-indent', String(next.attrs.indent));
     img.alt = next.attrs.name;
-    if (changed) {
-      revision++;
-      revoke();
-      status.hidden = false;
-      status.textContent = 'Loading ' + next.attrs.name + '…';
-      void loadCurrent();
-    }
+    if (changed) connect();
     return true;
   }
   img.addEventListener('error', () => {
-    if (destroyed || !url) return;
+    if (destroyed) return;
     img.hidden = true;
     status.hidden = false;
     status.textContent = 'Preview unavailable: ' + current.attrs.name;
   });
-  const unsubscribe = watch?.(loadCurrent);
+  const unsubscribe = watch?.(() => {
+    if (resource?.getSnapshot().status === 'loading') refresh = true;
+    else if (resource?.getSnapshot().status === 'failed') resource.retry();
+  });
   update(node);
   return {
-    dom,
-    update,
-    ignoreMutation: () => true,
-    destroy() {
-      destroyed = true;
-      unsubscribe?.();
-      revoke();
-    },
+    dom, update, ignoreMutation: () => true,
+    destroy() { destroyed = true; unsubscribe?.(); release?.(); },
   };
 }

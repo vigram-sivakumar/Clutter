@@ -59,3 +59,46 @@ export const SameSourceCopyKeepsImage = {
     expect(image).toBeVisible();
   },
 };
+
+function DelayedMedia() {
+  const [gate] = useState(() => {
+    let resolve;
+    const ready = new Promise(done => { resolve = done; });
+    return { ready, resolve };
+  });
+  const [host] = useState(() => ({ ...model,
+    readPageCover: async () => { await gate.ready; return (await fetch(sampleWide)).blob(); },
+  }));
+  const [icon, setIcon] = useState({ src: '', pending: true });
+  async function load() {
+    gate.resolve();
+    setIcon({ src: sampleWide, pending: false });
+  }
+  return <div style={{ height: 520, display: 'grid' }}>
+    <Button onClick={load}>Load media</Button>
+    <PageWithCover page={{ ...page, emoji: undefined, configuredIcon: true, image: icon,
+      cover: { provider: 'asset', attachmentId: 'story-cover', hash: 'story-hash' } }}
+      model={host} ownerDocument={document}>
+      {({ topCover, controls }) => <>{topCover}<PageTitleSection title={page.title} controls={controls} /></>}
+    </PageWithCover>
+  </div>;
+}
+
+export const ConfiguredMediaReservesLayout = {
+  render: () => <DelayedMedia />,
+  play: async ({ canvasElement }) => {
+    const title = canvasElement.querySelector('h1');
+    const before = title.getBoundingClientRect();
+    const slot = canvasElement.querySelector('.page-header-controls__identity');
+    const coverWidth = canvasElement.querySelector('.page-cover').getBoundingClientRect().width;
+    expect(slot).toBeVisible();
+    expect(slot.querySelector('img')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Load media' }));
+    await waitFor(() => expect(slot.querySelector('[data-thumbnail-state=loaded]')).not.toBeNull());
+    const image = canvasElement.querySelector('.page-cover__image');
+    await waitFor(() => expect(image?.complete && image?.naturalWidth > 0).toBe(true));
+    await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})));
+    expect(title.getBoundingClientRect().top).toBe(before.top);
+    expect(canvasElement.querySelector('.page-cover').getBoundingClientRect().width).toBe(coverWidth);
+  },
+};

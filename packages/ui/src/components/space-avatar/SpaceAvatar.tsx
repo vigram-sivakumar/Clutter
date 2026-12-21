@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback } from 'react';
+import { useMediaSource } from '../image-picker/useMediaSource';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { AppThumbnail } from '../icon/AppThumbnail.jsx';
 
@@ -21,34 +22,21 @@ export function SpaceAvatar({ avatar, name, spaceId, readImage }: {
   readImage?: ReadSpaceAvatar;
 }) {
   const hash = avatar && 'hash' in avatar ? avatar.hash : undefined;
-  const [loaded, setLoaded] = useState<{ spaceId: string; hash: string; url: string }>();
-  useEffect(() => {
-    if (!hash || !spaceId || !readImage) return;
-    let active = true;
-    let url: string | undefined;
-    void readImage(spaceId, hash).then((image) => {
-      if (!active || !image) return;
-      url = URL.createObjectURL(image);
-      setLoaded({ spaceId, hash, url });
-    }).catch(() => {});
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [hash, spaceId, readImage]);
+  const load = useCallback(() => readImage!(spaceId!, hash!), [readImage, spaceId, hash]);
+  const loaded = useMediaSource(readImage, spaceId, hash, load, hash);
 
   const src = avatar && 'src' in avatar ? avatar.src
-    : loaded?.hash === hash && loaded?.spaceId === spaceId ? loaded?.url : undefined;
+    : loaded.src;
   const initial = <span className="space__initial">{firstLetter(name)}</span>;
   if (avatar?.type === 'emoji' && avatar.emoji) return <AppIcon emoji={avatar.emoji} />;
-  if (avatar?.type === 'image' && src?.trim()) {
+  if (avatar?.type === 'image') {
     return (
       <AppThumbnail
         src={src}
+        pending={Boolean(hash) && loaded.status === 'loading'}
         className="space__avatar"
         fallback={initial}
         referrerPolicy="no-referrer"
-        showFallbackWhileLoading
       />
     );
   }

@@ -98,10 +98,10 @@ function RoundedDocumentExample() {
       sideCover={<PageCover image={{ src: sampleWide }} resource={{ kind: 'note', id: 'clip-example' }}
         placement="side" position={50} triggerRef={trigger} handlers={{}}
         onSavePosition={() => {}} onLoadFailureChange={() => {}} />}>
-      <div data-testid="opaque-scroll-content" role="region" tabIndex={0} aria-label="Page content"
+      <section data-testid="opaque-scroll-content" tabIndex={0} aria-label="Page content"
         style={{ background: 'var(--surface-primary)', flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ minHeight: 800 }}><PageTitleSection title="Rounded document" />{body}</div>
-      </div>
+      </section>
     </Page>
   </Viewport>;
 }

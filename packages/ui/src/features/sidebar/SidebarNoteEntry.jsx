@@ -64,7 +64,7 @@ export function SidebarNoteEntry({
       selected={selected}
       onClick={onSelect}
       forceHover={handoff.active || Boolean(rename)}
-      leading={<IdentityImageContext.Provider value={() => image ?? null}><AppIcon icon="note" emoji={item.icon?.emoji ?? item.emoji} iconImage={image} /></IdentityImageContext.Provider>}
+      leading={<IdentityImageContext.Provider value={() => image}><AppIcon icon="note" emoji={item.icon?.emoji ?? item.emoji} iconImage={item.icon?.hash ?? item.icon?.src} /></IdentityImageContext.Provider>}
       actions={<SidebarEntryActions menu={noteMenu} active={handoff.active} triggerRef={triggerRef} />}
     >
       {rename ? <EditableText value={rename.title} placeholder="New note" ariaLabel="Note title"

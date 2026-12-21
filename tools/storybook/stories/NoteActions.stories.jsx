@@ -21,14 +21,16 @@ export const InlineRename = {
   render: () => <RenameExample />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
+    canvas.getByRole('button', { name: 'More actions' }).focus();
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
     const field = canvas.getByRole('textbox', { name: 'Note title' });
     expect(field).toHaveFocus();
     await userEvent.keyboard('{End} v2{Enter}');
     await waitFor(() => expect(canvas.queryByRole('textbox')).toBeNull());
     expect(canvas.getByText('Project plan v2')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
+    canvas.getByRole('button', { name: 'More actions' }).focus();
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
     await userEvent.keyboard(' discarded{Escape}');
     expect(canvas.getByText('Project plan v2')).toBeVisible();
@@ -72,7 +74,8 @@ export const DuplicateMenus = {
     const canvas = within(canvasElement);
     const buttons = canvas.getAllByRole('button', { name: 'More actions' });
     for (const [index, id] of ['note', 'folder'].entries()) {
-      await userEvent.click(buttons[index]);
+      buttons[index].focus();
+      await userEvent.keyboard('{Enter}');
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
       await waitFor(() => expect(canvas.getByLabelText('Duplicated resource')).toHaveTextContent(id));
       expect(canvas.queryByRole('textbox')).toBeNull();

@@ -10,6 +10,7 @@ import { PageCoverPicker } from './PageCoverPicker.jsx';
 import { PageTitleSection } from '../../components/page/PageTitleSection.jsx';
 import { PageBanner } from '../../components/page/PageBanner.jsx';
 import { PageHeaderControls } from './PageHeaderControls.jsx';
+import { useMediaSource } from '../../components/image-picker/useMediaSource';
 import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
@@ -23,45 +24,15 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   const [picker, setPicker] = useState(null);
   const layout = layouts.get(page.id) ?? defaultLayout;
   const { placement, hidden } = layout;
-  const [loadedAsset, setLoadedAsset] = useState(null);
-  const assetDisplay = useRef(null);
   const asset = savedNote && page.cover?.provider === 'asset' ? page.cover : null;
   const attachmentId = asset?.attachmentId, assetHash = asset?.hash;
-  const assetKey = asset && JSON.stringify([page.id, attachmentId, assetHash, attempt]);
-  useEffect(() => {
-    if (!assetKey) {
-      assetDisplay.current = null;
-      setLoadedAsset(null);
-      return;
-    }
-    let active = true;
-    void model.readPageCover(page.id, { attachmentId, hash: assetHash }).then(blob => {
-      if (!active) return;
-      const previous = assetDisplay.current;
-      const display = previous?.model === model && previous.hash === assetHash && previous.attempt === attempt
-        ? previous
-        : { model, hash: assetHash, attempt, src: URL.createObjectURL(blob) };
-      assetDisplay.current = display;
-      setLoadedAsset(display);
-    }).catch(() => {
-      if (active) {
-        assetDisplay.current = null;
-        setLoadedAsset({ model, hash: assetHash, attempt, failed: true });
-      }
-    });
-    return () => { active = false; };
-  }, [assetKey, attachmentId, assetHash, model, page.id, attempt]);
-  const loadedSrc = loadedAsset?.src;
-  useEffect(() => () => {
-    if (loadedSrc) URL.revokeObjectURL(loadedSrc);
-  }, [loadedSrc]);
-  // A scoped read still validates each new attachment. Already decoded bytes
-  // of the same immutable object remain visible while that read settles.
-  const loaded = loadedAsset?.model === model && loadedAsset.hash === assetHash && loadedAsset.attempt === attempt
-    ? loadedAsset : null;
+  const loadCover = useCallback(() => model.readPageCover(page.id, { attachmentId, hash: assetHash }),
+    [model, page.id, attachmentId, assetHash]);
+  const loaded = useMediaSource(model.readPageCover, page.id,
+    asset ? JSON.stringify([attachmentId, assetHash, attempt]) : undefined, loadCover, assetHash, true);
   const savedCover = useMemo(() => {
     if (!page.cover) return null;
-    if (page.cover.provider === 'asset') return loaded?.src ? { src: loaded.src, isLocal: true } : null;
+    if (page.cover.provider === 'asset') return { src: loaded.src ?? '', isLocal: true, pending: !loaded.src && loaded.status === 'loading' };
     return { src: page.cover.src, ...(page.cover.provider === 'unsplash' ? { unsplash: page.cover } : {}) };
   }, [page.cover, loaded]);
   const cover = savedNote ? savedCover : preview;
@@ -79,7 +50,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   const attachCover = useCallback((slot) => {
     if (slot && coverHost.parentNode !== slot) slot.appendChild(coverHost);
   }, [coverHost]);
-  const coverFailed = Boolean(asset && loaded?.failed) || (cover !== null && failedCover === cover);
+  const coverFailed = Boolean(asset && loaded.status === 'failed') || (cover !== null && failedCover === cover);
   const coverHidden = hidden || (placement === 'side' && coverSuppressed);
   const visibleCover = cover && !coverHidden && !coverFailed;
   const hasTopCover = placement === 'above' && Boolean(visibleCover);
@@ -199,7 +170,9 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
     if (tab && pane && model.pageId === page.id) model.selectPane(tab.id, pane.id, false, userIntent);
   }
   const inNotePane = savedNote && placement === 'above';
-  const coverView = cover && (
+  const coverView = cover && (cover.pending ? (
+    <aside className="page-cover" data-hidden={coverHidden || undefined} aria-busy="true" />
+  ) : (
     <PageCover
       key={JSON.stringify([cover.src, attempt])}
       image={cover}
@@ -223,7 +196,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
         'remove-cover-image': removeCover,
       }}
     />
-  );
+  ));
 
   const recovery = coverFailed && (
     <div className="page-cover-recovery" role="status">

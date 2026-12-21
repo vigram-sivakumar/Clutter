@@ -2,18 +2,21 @@ import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt,
 import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput } from './contracts.ts';
 import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
 import { activeFolderCopySources, planResourceDuplication } from './resource-duplication.ts';
+import { reportCommandFailure, type CommandFailureObserver } from './command-diagnostics.ts';
 
 /** Profile-level operations share one catalogue and admission path with every client. */
 export class ProfileSpaces {
   private readonly store: ProfileSpaceStore;
   private readonly now: () => string;
   private readonly engine?: PageEngine;
+  private readonly onCommandFailure?: CommandFailureObserver;
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(store: ProfileSpaceStore, now: () => string = () => new Date().toISOString(), engine?: PageEngine) {
+  constructor(store: ProfileSpaceStore, now: () => string = () => new Date().toISOString(), engine?: PageEngine, onCommandFailure?: CommandFailureObserver) {
     this.store = store;
     this.now = now;
     this.engine = engine;
+    this.onCommandFailure = onCommandFailure;
   }
 
   /** Core owns semantic task placement; storage only sees the exact root
@@ -237,6 +240,7 @@ export class ProfileSpaces {
             command.patch.avatar && await this.prepareAvatar(command.patch.avatar), operation);
       return { ok: true, value: { ...space, operationId: command.operationId } };
     } catch (error) {
+      reportCommandFailure(this.onCommandFailure, value, error);
       return { ok: false, error: { code: error instanceof Fault ? error.code : 'INTERNAL_ERROR' } };
     }
   }

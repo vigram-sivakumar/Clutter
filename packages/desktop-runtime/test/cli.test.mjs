@@ -212,7 +212,7 @@ test('folder rename and icon changes preserve identity, guard revisions and repl
   assert.equal((await call('clutter_folder_icon_read', readArgs)).error.code, 'FOLDER_ICON_NOT_FOUND');
   const listed = (await json(f, ['folders', 'list', '--space', space.spaceId])).folders;
   assert.equal(listed.find(item => item.folderId === child.folderId).parentFolderId, folder.folderId);
-  assert.equal(listed.find(item => item.folderId === taken.folderId).name, 'Taken');
+  assert.equal(listed.find(item => item.folderId === taken.folderId).name, sameName.name);
   await json(f, ['access', 'enable', '--read-only']);
   const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_folder_rename', arguments: {

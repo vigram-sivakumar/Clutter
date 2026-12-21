@@ -1,3 +1,4 @@
+import { mediaResources } from './components/image-picker/mediaResources.mjs';
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
@@ -23,6 +24,8 @@ export class WindowWorkspace {
     insertionPolicies,
     browseUnsplash,
     openUnsplashLink,
+    reportDiagnostic,
+    readAvatar,
   }) {
     Object.assign(this, {
       client,
@@ -38,6 +41,8 @@ export class WindowWorkspace {
       insertionPolicies,
       browseUnsplash,
       openUnsplashLink,
+      reportDiagnostic,
+      readAvatar,
     });
     this.navigationOptions = Object.freeze({ allowDuplicateNoteInTab });
     this.navigation = new WindowNavigation(
@@ -186,6 +191,10 @@ export class WindowWorkspace {
     const reply = await this.client.execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: this.spaceId });
     if (!reply.ok || version !== this.pageMetadataVersion) return false;
     if(stable(reply.value.metadata)===stable(this.pageMetadata))return true;
+    for (const old of this.pageMetadata) {
+      const next = reply.value.metadata.find(item => item.pageId === old.pageId);
+      if (stable(old.icon) !== stable(next?.icon)) mediaResources.invalidate(this.readPageIcon, old.pageId);
+    }
     this.pageMetadata = reply.value.metadata;
     for(const [pageId,editor] of this.editors)editor.setReadOnly(this.metadataFor(editor.ownerNoteId ?? pageId)?.status==='trashed');
     this.descriptionChanged();return true;
@@ -195,7 +204,8 @@ export class WindowWorkspace {
     return this.metadataFor(ownerId)?.status==='trashed' || [...this.resourceSettlements.values()].some(item=>item.pageIds.includes(pageId)||item.pageIds.includes(ownerId));
   }
   async prepareResourceMutation(token,pageIds) {
-    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || this.creating || this.pendingCreate)return false;
+    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || this.creating || this.pendingCreate){
+      this.recordResourceFailure('resource.prepare',pageIds[0],'window.not-ready',Error('WINDOW_NOT_READY'),undefined,token);return false;}
     if(this.resourceSettlements.has(token))return this.resourceSettlements.get(token).safe;
     const item={pageIds:[...new Set(pageIds)],editors:new Map(),safe:false};
     this.resourceSettlements.set(token,item);
@@ -215,7 +225,7 @@ export class WindowWorkspace {
       }
       item.safe=!this.frozen;
       return item.safe;
-    } catch {this.notify('Could not save affected notes. The change was refused; your work is retained.');return false;}
+    } catch(error) {this.recordResourceFailure('resource.prepare',pageIds[0],'window.flush',error,undefined,token);this.notify('Could not save affected notes. The change was refused; your work is retained.');return false;}
   }
   finishResourceMutation(token, unavailablePageIds = []) {
     const finish = () => this.finishSettledResources(token, unavailablePageIds);
@@ -232,6 +242,7 @@ export class WindowWorkspace {
         if(remaining)throw Error('NAVIGATION_CHECKPOINT_REQUIRED');
       }
       for(const id of unavailablePageIds){
+        this.retireMedia(id);
         const editor=this.editors.get(id);if(!editor)continue;
         if(!item.safe || !await editor.retireAfterSavedMutation())throw Error('UNSAVED_CONTEXT');
         this.surfaces?.retirePages([id]);this.editors.delete(id);
@@ -255,6 +266,17 @@ export class WindowWorkspace {
       await this.finishResourceMutation(token,missing);
     }
   }
+  recordResourceFailure(method, pageId, stage, error, operationId, settlementId) {
+    const raw = error?.code ?? error?.message;
+    const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]{1,79}$/.test(raw) ? raw : error?.name ?? 'Error';
+    try { this.reportDiagnostic?.({ method, spaceId: this.spaceId, pageId, stage, code, operationId, settlementId }); } catch {}
+  }
+  retireMedia(pageId) {
+    mediaResources.invalidate(this.readPageIcon, pageId);
+    mediaResources.invalidate(this.readPageCover, pageId);
+    mediaResources.invalidate(this.readFolderIcon, pageId);
+    for (const id of pageId ? [pageId] : this.editors.keys()) mediaResources.invalidate(this.client, id);
+  }
   changeNote(pageId,method,revision,extra={}) {
     if(this.frozen)return Promise.reject(Error('Wait until the window is ready.'));
     const key='note:'+pageId;
@@ -270,25 +292,31 @@ export class WindowWorkspace {
         });
       }
       const token=pending?.localToken??this.nextId();
+      let stage='metadata.prepare', operationId=pending?.command?.operationId;
       try {
         let input=pending?.input;
         if(!pending?.uncertain){
           const captured=await this.preparePageMetadataAction(pageId,revision);
           if(this.metadataFor(pageId)?.revision!==captured.revision)throw Error('This note changed elsewhere. Reopen the action.');
+          stage='window.save';
           if(!await this.prepareResourceMutation(token,[pageId]))throw Error('The note could not be saved.');
+          stage='head.guard';
           const read=await this.client.execute({apiVersion:1,method:'page.read',spaceId:this.spaceId,pageId});
           if(!read.ok)throw Error('This note is no longer available.');
           if(extra.expectedHead && extra.expectedHead!==read.value.head)throw Error('The note changed. Confirm deletion again.');
           input={apiVersion:1,method,spaceId:this.spaceId,pageId,expectedRevision:captured.revision,...extra,
             ...(['page.move','page.delete'].includes(method)?{expectedHead:read.value.head}:{})};
         }
+        stage='command.submit';
         const promise=this.submitResourceChange(key,input);
-        const entry=this.resourceWrites.get(key);if(entry)entry.localToken=token;
+        const entry=this.resourceWrites.get(key);if(entry){entry.localToken=token;operationId=entry.command?.operationId;}
         const saved=await promise;
         const unavailable=method==='page.delete'?(saved.pageIds??[pageId]):method==='page.move'&&saved.spaceId!==this.spaceId?[pageId]:[];
+        stage='window.reconcile';
         await this.finishResourceMutation(token,unavailable);
         return saved;
       } catch(error){
+        this.recordResourceFailure(method,pageId,stage,error,operationId,token);
         if(!this.resourceWrites.get(key)?.uncertain)await this.finishResourceMutation(token,[]).catch(()=>{});
         throw error;
       }
@@ -668,6 +696,10 @@ export class WindowWorkspace {
     });
     if (!result.ok || version !== this.folderListVersion ||
         stable(result.value.folders) === stable(this.folders)) return;
+    for (const old of this.folders) {
+      const next = result.value.folders.find(item => item.folderId === old.folderId);
+      if (stable(old.icon) !== stable(next?.icon)) mediaResources.invalidate(this.readFolderIcon, old.folderId);
+    }
     this.folders = result.value.folders;
     this.changed();
   }
@@ -902,6 +934,7 @@ export class WindowWorkspace {
           draft.revision = saved.revision;
         const existing = this.metadataFor(saved.pageId);
         if (!existing || existing.revision <= saved.revision) {
+          if (existing && stable(existing.icon) !== stable(saved.icon)) mediaResources.invalidate(this.readPageIcon, saved.pageId);
           this.pageMetadata = [...this.pageMetadata.filter(item => item.pageId !== saved.pageId), saved];
           this.descriptionChanged();
         }
@@ -910,6 +943,8 @@ export class WindowWorkspace {
       }
       ++this.folderListVersion;
       if (input.method === 'folder.update') {
+        const existing = this.folders.find(item => item.folderId === folderId);
+        if (existing && stable(existing.icon) !== stable(saved.icon)) mediaResources.invalidate(this.readFolderIcon, folderId);
         this.folders = this.folders.map(current => current.folderId === folderId ? saved : current);
         this.changed();
       }
@@ -932,6 +967,11 @@ export class WindowWorkspace {
   async refreshSpaces() {
     const result = await this.client.execute({ apiVersion: 1, method: 'space.list' });
     if (!result.ok || JSON.stringify(result.value.spaces) === JSON.stringify(this.spaces)) return;
+    for (const old of this.spaces) {
+      const next = result.value.spaces.find(item => item.spaceId === old.spaceId);
+      if (stable(old.avatar) !== stable(next?.avatar) && this.readAvatar)
+        mediaResources.invalidate(this.readAvatar, old.spaceId);
+    }
     this.spaces = result.value.spaces;
     const current = this.spaces.find(space => space.spaceId === this.spaceId);
     if (current) this.spaceName = current.displayName;
@@ -1344,6 +1384,7 @@ export class WindowWorkspace {
         onChanged: ({ title, cover }) => {
           const coverChanged = JSON.stringify(this.covers.get(pageId)) !== JSON.stringify(cover);
           if (coverChanged) {
+            if (this.covers.has(pageId)) mediaResources.invalidate(this.readPageCover, pageId);
             if (cover) this.covers.set(pageId, cover);
             else this.covers.delete(pageId);
           }
@@ -1506,6 +1547,7 @@ export class WindowWorkspace {
           accepted = read.value.cover;
         }
         this.coverWrites.delete(entry.pageId);
+        if (stable(this.covers.get(entry.pageId)) !== stable(accepted)) mediaResources.invalidate(this.readPageCover, entry.pageId);
         if (accepted) this.covers.set(entry.pageId, accepted);
         else this.covers.delete(entry.pageId);
         this.changed();

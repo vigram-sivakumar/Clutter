@@ -50,10 +50,10 @@ export function Folder({ title, icon, folderId, revision, onEdit, onMove, onNewS
       forceHover={entryProps.forceHover || handoff.active}
       trailing={count > 0 && <CountBadge size="small" count={count} className="count-badge--on-sidebar-hover" />}
       leading={(
-        <IdentityImageContext.Provider value={() => iconImage ?? null}>
+        <IdentityImageContext.Provider value={() => iconImage}>
           <TreeEntryLeading icon="folder" itemType="folder" emoji={icon?.emoji}
             hasCaret={hasCaret}
-            iconImage={iconImage} isEmpty={isEmpty} isExpanded={isExpanded}
+            iconImage={icon?.hash ?? icon?.src} isEmpty={isEmpty} isExpanded={isExpanded}
             onExpandToggle={onExpandToggle} />
         </IdentityImageContext.Provider>
       )}

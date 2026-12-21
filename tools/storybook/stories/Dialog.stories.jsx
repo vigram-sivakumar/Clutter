@@ -64,12 +64,16 @@ function ConfirmationExample(props) {
 }
 
 export const ConfirmDanger = {
-  render: () => <NoteDeleteDialog onConfirm={() => {}} onClose={() => {}} />,
-  play: async () => {
+  args: { onConfirm: fn(), onClose: fn() },
+  render: (args) => <NoteDeleteDialog {...args} />,
+  play: async ({ args }) => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete permanently?' });
-    expect(within(dialog).getByText('This note will be permanently deleted. You can’t undo this action.')).toBeVisible();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByText('This note will be permanently deleted. You can’t undo this action.')).toBeVisible());
+    await waitFor(() => expect(dialog).toHaveFocus());
     expect(within(dialog).getByRole('button', { name: 'Delete permanently' })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    expect(args.onClose).toHaveBeenCalledTimes(1);
+    expect(args.onConfirm).not.toHaveBeenCalled();
   },
 };
 export const ConfirmPrimary = {

@@ -5,6 +5,7 @@ import { Input } from '../../../components/input/Input.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { Button } from '../../../components/button/Button.jsx';
 import { RoundIconButton } from '../../../components/button/RoundIconButton';
+import { useResourceIconSource } from '../../../components/icon/useResourceIconSource';
 import { IconPicker } from '../../../components/icon-picker/IconPicker.jsx';
 
 const defaultLabels = {
@@ -19,20 +20,7 @@ export function NewFolderContent({ onClose, onSubmit, initialName = '', initialD
   const [description, setDescription] = useState(initialDescription);
   const [icon, setIcon] = useState(initialIcon);
   const [iconEdited, setIconEdited] = useState(false);
-  const [loadedIcon, setLoadedIcon] = useState();
-  const hash = icon?.hash;
-  useEffect(() => {
-    if (!hash || !readIcon || !folderId) return;
-    let active = true;
-    let url;
-    void readIcon(folderId, hash).then(blob => {
-      if (!active || !blob) return;
-      url = URL.createObjectURL(blob);
-      setLoadedIcon({ hash, url });
-    }).catch(() => {});
-    return () => { active = false; if (url) URL.revokeObjectURL(url); };
-  }, [folderId, hash, readIcon]);
-  const iconSource = icon?.src ?? (loadedIcon?.hash === hash ? loadedIcon?.url : undefined);
+  const iconSource = useResourceIconSource(folderId, icon, readIcon);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState();
@@ -121,7 +109,7 @@ export function NewFolderContent({ onClose, onSubmit, initialName = '', initialD
           size="medium"
           interaction="subtle"
           leading={icon?.type === 'image'
-            ? iconSource ? <AppThumbnail src={iconSource} fallback={<AppIcon icon="image" />} showFallbackWhileLoading /> : <AppIcon icon="image" />
+            ? <AppThumbnail src={iconSource ?? ''} pending={Boolean(icon?.hash) && iconSource === undefined} fallback={<AppIcon icon="image" />} />
             : icon ? <span className="new-folder__emoji">{icon.emoji}</span> : <AppIcon icon="smile" />}
           aria-label={icon ? 'Change icon' : 'Choose icon'}
           aria-haspopup="dialog"

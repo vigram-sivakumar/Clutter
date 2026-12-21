@@ -11,7 +11,7 @@ function ThumbnailFrame({
   fallback,
   showFallbackWhileLoading = false,
   loading = 'eager',
-  referrerPolicy,
+  referrerPolicy = 'no-referrer',
   ...appearance
 }) {
   const { src, status, onLoad, onError, imageKey, retainedImage, showSpinner } =
@@ -38,7 +38,7 @@ function ThumbnailFrame({
           referrerPolicy={referrerPolicy}
         />
       )}
-      {status !== 'failed' && (
+      {src && status !== 'failed' && (
         <img
           key={imageKey ?? src}
           className="app-thumbnail__image"
@@ -58,9 +58,9 @@ function ThumbnailFrame({
     </span>
   );
 }
-function ThumbnailImage({ src, ...options }) {
+function ThumbnailImage({ src = '', pending = false, ...options }) {
   const loadState = useImagePresentation(src);
-  return <ThumbnailFrame {...options} loadState={loadState} />;
+  return <ThumbnailFrame {...options} loadState={pending ? { ...loadState, status: 'loading' } : loadState} />;
 }
 /** A decorative image identity in an AppIcon-sized slot. The surrounding
  * row, link or avatar owns interaction. */

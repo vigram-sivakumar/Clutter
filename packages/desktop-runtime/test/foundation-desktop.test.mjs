@@ -806,19 +806,16 @@ test('bundled folder Move transfers across Spaces, retries uncertain results and
   await ui.wait(() => titles().length === 1 && titles()[0] === 'Dinners');
   ui.doc.getElementById(before[1].folders.find(folder => folder.name === 'Dinners').folderId).click();
   await admitted.promise;
-  let settled = false;
-  const closing = ui.dom.window.clutterWindow.prepareClose().then(result => { settled = true; return result; });
-  await new Promise(resolve => setTimeout(resolve, 30));
-  assert.equal(settled, false, 'close waits for admitted movement');
+  const closing = await ui.dom.window.clutterWindow.prepareClose();
+  assert.equal(closing.safe, false, 'an active resource settlement immediately refuses close');
   release.resolve();
-  assert.equal((await closing).safe, false, 'uncertain movement prevents unsafe close');
   await ui.wait(() => picker()?.textContent.includes('Could not confirm the change'));
   const movesBefore = requests.filter(input => input.method === 'folder.move');
   assert.equal(movesBefore.length, 1);
   picker().querySelector('button[aria-label="Dismiss"]').click();
   assert.ok(picker(), 'unknown outcome keeps its retry control open');
   [...picker().querySelectorAll('button')].find(node => node.textContent === 'Retry move').click();
-  await ui.wait(() => !picker() && ui.doc.querySelector('.toast')?.textContent.includes('Moved Projects'));
+  await ui.wait(() => !picker() && ui.doc.querySelector('.toast')?.textContent.includes('Moved “Projects”'));
   assert.equal(row('Projects'), undefined);
   const moves = requests.filter(input => input.method === 'folder.move');
   assert.equal(moves.length, 2); assert.deepEqual(moves[0], moves[1], 'retry uses original revision, operation and destination');
@@ -827,6 +824,7 @@ test('bundled folder Move transfers across Spaces, retries uncertain results and
   await destinationPeer.wait(() => peerRow('Recipes'));
   peerRow('Recipes').querySelector('[aria-label="Expand folder"]').click();
   await destinationPeer.wait(() => peerRow('Dinners'));
+  await destinationPeer.wait(() => peerRow('Dinners')?.querySelector('[aria-label="Expand folder"]')?.disabled === false);
   peerRow('Dinners').querySelector('[aria-label="Expand folder"]').click();
   await destinationPeer.wait(() => peerRow('Projects'));
   const moved = (await snapshot())[1].folders.find(folder => folder.folderId === source.folderId);
@@ -5558,10 +5556,10 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   assert.equal((await metadata()).icon.hash, saved.icon.hash);
   picker().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await ui.wait(() => !picker());
-  // Broken images stay recoverable from the title-section menu.
+  // Failed images preserve the configured slot and remain directly recoverable.
   image.dispatchEvent(new ui.dom.window.Event('error'));
-  await ui.wait(() => !icon(ui));
-  await openPicker();
+  await ui.wait(() => icon(ui)?.querySelector('[data-thumbnail-state=failed]'));
+  icon(ui).click(); await ui.wait(picker);
   lose = true; picker().querySelector('button[aria-label="Remove icon"]').click();
   await ui.wait(() => picker()?.textContent.includes('Retry with the same details'));
   assert.equal((await metadata()).icon, null);
@@ -6478,6 +6476,8 @@ test('bundled repeated cover copies can be permanently deleted through the guard
     patch: { cover: { provider: 'link', src: 'https://images.unsplash.com/photo-apricot?w=1080' } } });
   await accepted({ method: 'page.metadata.update', pageId: 'a', expectedRevision: 1, operationId: 'icon',
     patch: { icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(3, 3)) } } });
+  await accepted({ method: 'collection.view.update', area: 'notes', parentFolderId: null, expectedRevision: 0,
+    sort: { key: 'created', descending: true }, operationId: 'sort-before-purge' });
   const profileDir = profile.directory;
   profile.close();
   const dir = await createSession(resources, { profileDir }); sessions.push(dir);
@@ -6577,20 +6577,20 @@ test('bundled repeated cover copies can be permanently deleted through the guard
   assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 1);
   assert.ok(!revoked.includes(uploaded.src));
   assert.equal(new Set(mediaReads.map(input => input.pageId)).size, 3);
-  // A failed scoped read retires the prior display rather than showing it
-  // indefinitely. Retry uses the existing recovery action and a fresh URL.
+  // A failed scoped read retires this view's prior display. Other authorised
+  // references and the bounded warm cache retain their shared immutable URL.
   failMediaRead = true;
   const beforeFailure = currentPage();
   await action('Duplicate');
   await ui.wait(() => currentPage() !== beforeFailure && ui.doc.querySelector('.page-cover-recovery'));
   assert.equal(ui.doc.querySelector('.page-cover__image'), null);
-  assert.ok(revoked.includes(uploaded.src));
+  assert.ok(!revoked.includes(uploaded.src));
   assert.equal((await accepted({ method: 'page.read', pageId: currentPage() })).cover.provider, 'asset');
   failMediaRead = false;
   [...ui.doc.querySelectorAll('.page-cover-recovery button')].find(button => button.textContent === 'Retry').click();
   await ui.wait(() => ui.doc.querySelector('.page-cover__image')?.src.startsWith('blob:display-'));
-  assert.notEqual(ui.doc.querySelector('.page-cover__image').src, uploaded.src);
-  assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 2);
+  assert.equal(ui.doc.querySelector('.page-cover__image').src, uploaded.src);
+  assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 1);
 });
 
 test('bundled Note Rename and Edit reuse shared fields and Core guards without navigating the invoking note', async t => {
@@ -6718,4 +6718,57 @@ test('bundled Note Rename and Edit reuse shared fields and Core guards without n
   assert.equal(close.safe, true);
   assert.equal((await accepted({ method: 'page.read', pageId: 'b' })).title, 'Close saved');
   assert.deepEqual(ui.errors, []);
+});
+
+test('packed owner records original purge failure and safe client diagnostics with exact IPC policy', async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const { DatabaseSync } = await import('node:sqlite');
+  const profile = SqliteProfile.create(join(realpathSync(base), 'diagnostic-purge'));
+  const { spaceId } = profile.createSpace('Diagnostic space');
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const accepted = async input => {
+    const command = { apiVersion: 1, spaceId, ...input };
+    const reply = await (isProfileCommand(command) ? core : service).execute(command, principal);
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const created = await accepted({ method: 'page.create', pageId: 'failed-note', kind: 'note',
+    content: pageContent('PRIVATE_NOTE_TITLE', 'PRIVATE_NOTE_BODY'), properties: {}, operationId: 'create' });
+  const trashed = await accepted({ method: 'page.trash', pageId: 'failed-note', expectedRevision: 1, operationId: 'trash' });
+  const profileDir = profile.directory; profile.close();
+  const db = new DatabaseSync(join(profileDir, 'clutter.sqlite'));
+  db.exec("CREATE TRIGGER diagnostic_purge_failure BEFORE DELETE ON heads WHEN OLD.page_id='failed-note' BEGIN SELECT RAISE(ABORT,'DIAGNOSTIC_PURGE_FAILURE'); END;");
+  db.close();
+  const dir = await createSession(resources, { profileDir }); sessions.push(dir);
+  const started = await run(dir); assert.equal(started.code, 0, started.err);
+  const m = readSession(dir, resources), url = 'http://127.0.0.1:' + m.port;
+  const post = (path, value, token = m.tokens.ui) => fetch(url + path, { method: 'POST', headers: {
+    authorization: 'Bearer ' + token, 'content-type': 'application/json', 'x-clutter-window-id': 'diagnostic-window',
+  }, body: JSON.stringify(value) });
+  const response = await post('/api', { apiVersion: 1, method: 'page.delete', spaceId, pageId: 'failed-note',
+    expectedRevision: trashed.revision, expectedHead: created.head, confirm: true, operationId: 'failed-purge' });
+  const reply = await response.json();
+  assert.equal(reply.error.code, 'INTERNAL_ERROR');
+  const records = () => readFileSync(join(dir, 'diagnostics.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const failure = records().find(record => record.event === 'core.failure' && record.operationId === 'failed-purge');
+  assert.ok(failure, JSON.stringify(records()));
+  assert.equal(failure.error.code, 'ERR_SQLITE_ERROR');
+  assert.equal(failure.error.sqliteCode, 1811);
+  assert.ok(failure.error.message.includes('DIAGNOSTIC_PURGE_FAILURE'));
+  assert.equal(failure.pageId, 'failed-note');
+  assert.equal(failure.windowId, 'diagnostic-window');
+  assert.ok(records().some(record => record.event === 'command.result' && record.requestId === failure.requestId && record.code === 'INTERNAL_ERROR'));
+  assert.equal((await (await post('/api', { apiVersion: 1, method: 'page.read', spaceId, pageId: 'failed-note' })).json()).ok, true,
+    'a failed purge leaves the note intact');
+  assert.equal((await post('/diagnostics', { windowId: 'diagnostic-window', stage: 'ui.confirm-delete', code: 'INTERNAL_ERROR', operationId: 'failed-purge' })).status, 200);
+  assert.equal((await post('/diagnostics', { windowId: 'diagnostic-window', stage: 'ui.confirm-delete', payload: 'private' })).status, 400);
+  assert.equal((await post('/diagnostics', { windowId: 'diagnostic-window', stage: 'ui.confirm-delete' }, m.tokens.automation)).status, 403);
+  assert.ok(records().some(record => record.event === 'client.failure' && record.stage === 'ui.confirm-delete'));
+  assert.ok(!/PRIVATE_NOTE_TITLE|PRIVATE_NOTE_BODY/.test(readFileSync(join(dir, 'diagnostics.jsonl'), 'utf8')));
+  const policy = (await fetch(url + '/')).headers.get('content-security-policy');
+  assert.ok(policy.includes("connect-src 'self' ipc://localhost http://ipc.localhost;"));
+  assert.ok(policy.includes('img-src blob: data: https: http:;'), 'approved HTTP(S) cover links can reach the image loader');
+  assert.ok(!policy.includes('connect-src *'));
 });

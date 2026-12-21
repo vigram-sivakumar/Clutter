@@ -3,6 +3,7 @@ import { renderSlashMenu } from './slash-menu.mjs';
 import { EditorSession, EditingContextRegistry, sha256, toBase64, fromBase64, MAX_ASSET_BYTES, isImageMime } from '@clutter/core';
 import { createEditorReplica, browserCodec, OrderedHistory } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
+import { mediaResources } from './components/image-picker/mediaResources.mjs';
 function chooseImageFile(document) {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -95,7 +96,8 @@ export class EditorWorkspace {
             ...(!inline ? {
               requestImage: (document) => this.requestImage(document),
               onInsertionError: this.onStatus,
-              loadImage: async (attachmentId, hash) => {
+              imageSource: (attachmentId, hash) => mediaResources.reference(client,
+                [scope.pageId, attachmentId + ':' + hash], async () => {
                 const reply = await this.client.execute({
                   apiVersion: 1, spaceId, pageId: scope.pageId,
                   method: 'media.read', attachmentId,
@@ -103,8 +105,8 @@ export class EditorWorkspace {
                 if (!reply.ok) throw Error(reply.error.code);
                 if (reply.value.hash !== hash || reply.value.role !== 'image' || !isImageMime(reply.value.mime))
                   throw Error('IMAGE_REFERENCE_CHANGED');
-                return { bytes: fromBase64(reply.value.payload), mime: reply.value.mime };
-              },
+                return new Blob([fromBase64(reply.value.payload)], { type: reply.value.mime });
+              }, hash),
               watchImages: (reload) => {
                 this.imageRefreshers.add(reload);
                 const unsubscribe = client.subscribe((hint) => {

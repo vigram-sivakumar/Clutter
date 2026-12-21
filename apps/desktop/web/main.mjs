@@ -67,6 +67,15 @@ function buildWorkspace(space, initialPageId) {
     browseUnsplash,
     openUnsplashLink: globalThis.__clutterOpenUnsplashLink,
     onStartupPhase,
+    reportDiagnostic: value => {
+      const diagnostic = Object.fromEntries(Object.entries({ ...value, windowId: config.windowId })
+        .filter(([, item]) => typeof item === 'string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(item)));
+      console.error('[Clutter resource failure]', diagnostic);
+      void fetch(config.url + '/diagnostics', {
+        method: 'POST', headers: { authorization: 'Bearer ' + config.token, 'content-type': 'application/json' },
+        body: JSON.stringify(diagnostic), signal: AbortSignal.timeout(2000),
+      }).catch(() => {});
+    },
     openWindow:
       typeof globalThis.__clutterOpenWindow === 'function'
         ? (request) => globalThis.__clutterOpenWindow(space
@@ -229,6 +238,7 @@ async function applyDeletionAction(event) {
   const source = model;
   switching = (async () => {
     await source.discardAfterSpaceDeletion();
+    source.retireMedia();
     source.surfaces.destroy();
     workspaceRoot?.unmount();
     workspaceRoot = undefined;
@@ -281,6 +291,7 @@ async function switchSpace(space) {
       await source.resumeAfterRefusedClose();
       return 'Could not open that Space. This window is still in ' + source.spaceName + '.';
     }
+    source.retireMedia();
     showWorkspace(workspace);
   })().finally(() => { switching = undefined; });
   return switching;

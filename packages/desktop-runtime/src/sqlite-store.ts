@@ -656,7 +656,10 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (prior) {
         if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
         if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
-        const operationRequest = JSON.parse(request);
+        // The stored request is an opaque replay fingerprint. Optional values
+        // in older accepted fingerprints are not necessarily JSON. Core has
+        // already validated this input; do not parse the fingerprint as data.
+        const operationRequest = input as { method: string; pageId: string };
         if (operationRequest.method === 'page.metadata.update' &&
           !this.pageMetadata(spaceId, operationRequest.pageId).length) throw new Fault('NOT_FOUND');
         return parse(JSON.parse(String(prior.result)));
@@ -1121,10 +1124,12 @@ export class SqliteProfile implements ProfileSpaceStore {
           .run(stable(next), view.space_id!, view.area!, view.parent_id!);
       }
       for (const row of this.db.prepare('SELECT * FROM resource_operations').all()) {
-        const request = JSON.parse(String(row.request));
-        // These receipts do not own content, but must not retain purged activity/views.
-        if ((request.resourceType === 'folder' && ids.has(request.resourceId)) || ids.has(request.parentFolderId) ||
-            request.manualOrder?.some((item: ResourceRef) => item.resourceType === 'folder' && ids.has(item.resourceId)))
+        const result = JSON.parse(String(row.result));
+        if ('sourceId' in result) continue; // Duplicate replay identities contain no source content.
+        // Canonical receipts describe accepted activity/views. Request
+        // fingerprints are opaque and cannot safely be decoded as JSON.
+        if ((result.resourceType === 'folder' && ids.has(result.resourceId)) || ids.has(result.parentFolderId) ||
+            result.manualOrder?.some((item: ResourceRef) => item.resourceType === 'folder' && ids.has(item.resourceId)))
           this.db.prepare('DELETE FROM resource_operations WHERE space_id=? AND operation_id=?').run(row.space_id!, row.operation_id!);
       }
       // Immediate parent references require children before parents; one statement removes the whole set.
@@ -1173,12 +1178,12 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.prepare('INSERT OR IGNORE INTO retired_page_operations VALUES(?,?,?,?)')
         .run(c.space_id!,c.operation_id!,c.actor_id!,c.fingerprint!);
     for (const row of this.db.prepare('SELECT * FROM resource_operations').all()) {
-      const request = JSON.parse(String(row.request));
-      // Duplicate results contain IDs only, with no source content or assets.
-      // Retain that retry identity even after the original is purged.
-      if (request.method === 'page.duplicate') continue;
-      if ((request.pageId && ids.includes(request.pageId)) && row.space_id === spaceId) {
-        const hash = JSON.parse(String(row.result)).icon?.hash;
+      const result = JSON.parse(String(row.result));
+      // Duplicate receipts contain IDs only and no pageId/content. Their
+      // retry identity survives source purge. Inspect the canonical receipt,
+      // not a potentially non-JSON request fingerprint.
+      if ((result.pageId && ids.includes(result.pageId)) && row.space_id === spaceId) {
+        const hash = result.icon?.hash;
         if (typeof hash === 'string') assets.add(hash);
         this.db.prepare('DELETE FROM resource_operations WHERE space_id=? AND operation_id=?').run(row.space_id!,row.operation_id!);
       }

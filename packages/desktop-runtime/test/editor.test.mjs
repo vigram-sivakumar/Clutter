@@ -1,4 +1,5 @@
 import { buildSync } from 'esbuild';
+import { mediaResources } from '../../ui/src/components/image-picker/mediaResources.mjs';
 import { screenshotPng, gifImage } from './fixtures/image-data.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -4807,7 +4808,7 @@ test('image picker inserts one selected block, preserves content, and shares med
   const fixture = { name: 'image.png', size: png.length, arrayBuffer: async () => Uint8Array.from(png).buffer };
   const statuses = [], prepared = [], revoked = [];
   let choose, picks = 0, urls = 0, loseReceipt = true;
-  const windowURL = document.defaultView.URL;
+  const windowURL = globalThis.URL;
   const createURL = windowURL.createObjectURL;
   const revokeURL = windowURL.revokeObjectURL;
   windowURL.createObjectURL = (blob) => {
@@ -4924,11 +4925,13 @@ test('image picker inserts one selected block, preserves content, and shares med
     await wait(() => statuses.includes('The insertion target changed. Choose the image again.'));
     assert.deepEqual(Object.keys(await list()), []);
     assert.match(view.state.doc.child(1).textContent, /New /);
-    assert.ok(revoked.length >= 2);
+    assert.equal(urls, 1, 'both views and undo reuse one immutable source');
+    assert.equal(revoked.length, 0, 'unmount does not defeat the bounded warm cache');
   } finally {
     if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
     host.remove();
     peer.remove();
+    mediaResources.clear();
   }
 });
 
@@ -4944,7 +4947,7 @@ test('image picker accepts original formats, keeps MIME and handles an unavailab
   ];
   let file, pickerCalls = 0;
   const blobTypes = [], revoked = [];
-  const url = document.defaultView.URL;
+  const url = globalThis.URL;
   const createURL = url.createObjectURL, revokeURL = url.revokeObjectURL;
   url.createObjectURL ??= () => '';
   url.revokeObjectURL ??= () => {};
@@ -5020,10 +5023,12 @@ test('image picker accepts original formats, keeps MIME and handles an unavailab
       view.dispatch(view.state.tr.delete(from, from + 6));
     }
     assert.equal(pickerCalls, files.length);
-    assert.ok(revoked.length >= files.length);
+    assert.equal(blobTypes.length, files.length, 'undo/redo does not recreate each original URL');
+    assert.equal(revoked.length, 0);
   } finally {
     if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
     host.remove();
+    mediaResources.clear();
   }
 });
 
@@ -5255,7 +5260,7 @@ test('stage3 mixed task, image and formatted table preserve surfaces through his
     return view;
   });
   const bytes = gifImage;
-  const url = document.defaultView.URL;
+  const url = globalThis.URL;
   const originalCreate = url.createObjectURL, originalRevoke = url.revokeObjectURL;
   url.createObjectURL = () => 'blob:mixed-content';
   url.revokeObjectURL = () => {};

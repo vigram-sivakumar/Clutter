@@ -6,6 +6,107 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Shared media resources, diagnostics and deletion — 21 December 2026
+
+**Authority/state.** User authorised validating installed libraries, proceeding
+with app-wide media architecture, instrumenting the native delete failure, and
+pushing when done (no merge). Recovered published c50577de2 into isolated
+/workspace/scratch/152d58f637f9/Clutter, branch work/structured-ui-shell. Previous
+Mac uncommitted diagnostics were unavailable/unpublished and have been rebuilt
+here. Other scratch checkouts remain untouched. Git uses the supplied proxy CA
+with TLS verification enabled. Implementation and source review are complete. Local implementation commit 311e210 is clean and its final 12 resource/diagnostic tests pass. No merge.
+
+**Library validation.** React/react-dom 18.3.1: useSyncExternalStore supplies
+shared subscriptions; useMemo is per-component and cache() is for Server
+Components. No TanStack Query/SWR installed. Promoted already locked lru-cache
+11.5.1 from a dev transitive copy to exact UI runtime dependency. Its public
+fetch/deduplication, size bounds and disposeAfter APIs own cache mechanics.
+Browser HTTP cache, native load/error/decode and existing progressive quality
+policy remain owners of external image delivery/readiness.
+
+**Implemented impact matrix (source-reviewed).**
+
+| Contract | Owner/change | Verification |
+| --- | --- | --- |
+| Scoped media and lifetime | mediaResources / useMediaSource; authorisation keys separate from immutable byte retention, mounted pins, bounded idle cache, late-read retirement | Ten lifecycle tests pass, including scope denial, pressure, retry and cleanup |
+| Known identity geometry | Header, breadcrumb, sidebar/favourites, SpaceAvatar, details, Move picker; configured slot precedes bytes, fallback only after failure | New light/dark browser geometry/warm navigation stories pass |
+| Covers | Shared source lease replaces PageWithCover URL effect; same-content transition retains old authorised display until new read settles | Final packed copy/purge, saved icon and picker checks pass |
+| Body images | UI injects same subscription into PM NodeView; retires old per-view URL owner; handles association hint arriving during a pending read | Three editor media cases pass; actual format/history/peer test coverage retained |
+| Invalidation | Metadata replacement, confirmed unavailable page, Space switch and avatar changes retire relevant scoped reads without clearing another workspace | Source review plus emitted/native limits below |
+| Failure diagnosis | Core optional best-effort observer; runtime bounded private JSONL; request/operation/window/settlement IDs; allowlisted UI stages | Unit privacy/rotation/file-safety tests and packed SQLite-trigger failure test pass |
+| Native policy | Exact IPC connect origins; approved HTTP(S) covers admitted in img-src, no-referrer images | Packed emitted CSP test passes; macOS observation pending |
+| Delete/receipt correctness | SQLite replay/cleanup reads validated input or canonical receipt, never an opaque fingerprint as JSON | Regression fails before fix; 86 storage/media tests and CLI/emitted sorting reruns pass |
+
+**Concrete defect found.** New diagnostics exposed a SyntaxError in an existing
+sort receipt: stable(input) includes manualOrder:undefined when optional order
+is absent. That string is an opaque exact-retry fingerprint. Replay, note purge
+and folder purge incorrectly decoded it as JSON. Sorting then deleting a copy
+reproduces INTERNAL_ERROR. Fixed those consumers using already validated input
+and canonical saved results, preserving existing fingerprints/receipts without
+migration or a JSON-repair parser. Duplicate replay identities remain retained.
+The user's native failure is consistent with this case, not yet confirmed by
+its own logs. The synthetic SQLite-trigger error remains a separate logging test.
+
+**Verification/current limits.**
+- Initial full pinned Node run: 397 tests, 391 passed, 6 failed. Every failure
+  was investigated and subsequently passed its focused rerun. The original
+  full run predates the final fixes; do not describe it as a green full suite.
+- PASS final storage/media suite: 86 tests. The additional note/folder sort
+  receipt purge/replay/reopen pair also passes. The note regression demonstrably
+  failed before the storage correction. PASS all 182 tests in the editor,
+  shared-components, window-host, diagnostics and media-resource files before
+  final allocation/recency edge additions; final resources/diagnostics run:
+  12 tests pass (10 lifecycle + 2 diagnostic cases).
+- PASS installed CLI folder rename after correcting its stale final name
+  assertion; PASS installed CLI sort replay + emitted per-level sorting (2).
+  PASS final emitted saved-icon, shared pickers/linked cover, sorted copy/purge
+  with peer refusal/retry, and original SQLite failure/CSP diagnostics (4).
+  PASS complete emitted folder Move/retry/Undo/creation case after correcting
+  its old close-wait assertion, quoted toast copy and waiting for the peer's
+  actual non-empty destination before clicking its enabled caret.
+- Separate c505 baseline source copy reproduces both sorting failures and
+  the old Move close assertion. No production close/expansion rule changed.
+- Browser catalogue + pointer run: 325 cases, 317 initially passed. Eight
+  failures were fixture defects and all pass targeted corrected reruns:
+  confirmation waits for animation, asserts the existing neutral dialog focus
+  and Cancel-on-Enter; Note-action stories enter hover-hidden controls through
+  keyboard focus rather than pretending synthetic clicks establish :hover;
+  rounded document fixture uses a real section like the production pane so its
+  title header is not a banner nested inside an artificial region. No axe
+  exclusion, relaxed pointer check or production interaction rule was added.
+  Final corrected confirmation: 2 pass; Note actions: 6 pass; rounded document
+  axe + real hit-testing/scrolling: 4 pass. New shared-media/cover/geometry
+  stories and all other catalogue cases pass in both themes. This is partitioned
+  verification, not a claim that one final full catalogue run was green.
+- PASS Storybook build, Core/runtime typecheck, boundaries (404 sources),
+  whitespace and hooks lint (0 errors, the same two previously explained
+  description/focus warnings). Public lru-cache implementation is delivered by
+  esbuild in the actual browser graph. Final source search leaves durable URL
+  creation only in the shared owner; upload previews/export retain explicit
+  temporary lifetimes. No feature imports from shared controls or UI imports
+  from the editor. No storage/schema/serialisation format change.
+- Tests use pinned Node24.22.1 on Linux. Browser uses temporary npm-supplied
+  Chromium158.0.1 because the system wrapper lacks its binary and Playwright's
+  CDN is blocked; no project browser dependency was added. No user data touched.
+- Native WebKit/macOS paint/devtools and deletion in the reported profile remain
+  unobserved. The reproduced sort-fingerprint defect is fixed, but the user's
+  exact native error still needs its own matching diagnostic record. Cold
+  external transfers and body images without persisted dimensions retain the
+  architectural limits documented in architecture.md.
+
+**Publication.** Local commit 311e210 contains the reviewed implementation;
+its source tree is 4a43f4f152bd54be93ac167bdca3b63ae53bcf5f. Ordinary Git push
+failed because the cloud shell has no HTTPS write credentials. Connected GitHub
+App access can publish the exact reviewed blobs/tree, with a guarded normal
+branch ref update expected at c50577de2. This handover-only update records that
+route. API-created commit metadata may differ from the local implementation
+commit; verify tree equality before moving the branch and preserve the local
+commit in a recovery ref while reconciling. No force push or merge.
+
+**Next.** Complete/verify publication, then native macOS acceptance of media,
+IPC and deletion in the reported profile. Later ledger updates should record
+the resulting remote commit, not treat the private local SHA as published.
+
 ### Duplicate cover continuity and permanent-delete failure — 21 December 2026
 
 User reports a disappearing/reappearing cover when opening a duplicate and a

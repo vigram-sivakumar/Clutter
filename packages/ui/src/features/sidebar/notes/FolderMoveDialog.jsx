@@ -1,5 +1,6 @@
 import { showFolderMoveToast } from './folderChangeToast.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { mediaResources } from '../../../components/image-picker/mediaResources.mjs';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
 import { Button } from '../../../components/button/Button.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
@@ -48,7 +49,7 @@ function destinationItems(folders, space, source) {
     const displayedAncestors = ancestors.filter(ancestor => !excluded.has(ancestor.id));
     return { id: folder.folderId, title: folder.name, parentId: displayedAncestors.at(-1)?.id ?? null,
       level: displayedAncestors.length, ancestors, emoji: folder.icon?.emoji,
-      iconImage: folder.icon?.hash ?? folder.icon?.src };
+      iconImage: folder.icon?.hash ? JSON.stringify([folder.folderId, folder.icon.hash]) : folder.icon?.src };
   })];
 }
 
@@ -76,31 +77,35 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
   }, [spaces, spaceId, onClose, retryDestination, createUncertain]);
   useEffect(() => {
     let active = true;
-    const urls = [];
-    void listFolders(spaceId).then(async folders => {
-      const images = {};
-      await Promise.all(folders.map(async folder => {
-        if (folder.icon?.src) images[folder.icon.src] = folder.icon.src;
-        const hash = folder.icon?.hash;
-        if (!hash || !readFolderIcon) return;
-        try {
-          const blob = await readFolderIcon(folder.folderId, hash, spaceId);
-          if (!active || !blob) return;
-          const url = URL.createObjectURL(blob);
-          urls.push(url);
-          images[hash] = url;
-        } catch { /* An unavailable image keeps the shared folder fallback. */ }
-      }));
-      if (active) setResult({ spaceId, folders, images });
+    void listFolders(spaceId).then(folders => {
+      if (active) setResult({ spaceId, folders });
     }).catch(() => {
-      if (active) setResult({ spaceId, folders: [], images: {}, error: 'Could not load folders. Try again.' });
+      if (active) setResult({ spaceId, folders: [], error: 'Could not load folders. Try again.' });
     });
-    return () => { active = false; urls.forEach(url => URL.revokeObjectURL(url)); };
-  }, [spaceId, retry, listFolders, readFolderIcon]);
+    return () => { active = false; };
+  }, [spaceId, retry, listFolders]);
+  const [images, setImages] = useState({});
+  useEffect(() => {
+    if (result.spaceId !== spaceId) return;
+    const sources = result.folders.map(folder => {
+      const hash = folder.icon?.hash;
+      if (!hash || !readFolderIcon) return [folder.icon?.src, null];
+      return [JSON.stringify([folder.folderId, hash]), mediaResources.reference(readFolderIcon,
+        [folder.folderId, JSON.stringify([spaceId, hash, retry])],
+        () => readFolderIcon(folder.folderId, hash, spaceId), hash)];
+    });
+    const update = () => setImages(Object.fromEntries(sources.filter(([key]) => key).map(([key, source]) => {
+      const snapshot = source?.getSnapshot();
+      return [key, !source ? key : snapshot.status === 'failed' ? null : snapshot.src];
+    })));
+    const releases = sources.flatMap(([, source]) => source ? [source.subscribe(update)] : []);
+    update();
+    return () => releases.forEach(release => release());
+  }, [spaceId, result, readFolderIcon, retry]);
   const ready = result.spaceId === spaceId && !result.error;
   const items = useMemo(() => ready && space ? destinationItems(result.folders, space, source) : [],
     [ready, space, source, result.folders]);
-  const resolveImage = useMemo(() => reference => result.images[reference] ?? null, [result.images]);
+  const resolveImage = useMemo(() => reference => images[reference], [images]);
 
   async function select(id, createdDestination) {
     if (pending.current || (!createdDestination && !retryDestination && (!ready || !space))) return;

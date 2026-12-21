@@ -3432,6 +3432,11 @@ test('a duplicated note with an uploaded icon can be trashed and permanently del
     patch: { cover: { provider: 'link', src: 'https://images.unsplash.com/photo-1?w=1080' } } }));
   const icon = ok(await exec({ method: 'page.metadata.update', pageId: 'p', expectedRevision: 1, operationId: 'icon',
     patch: { favorite: true, icon: { type: 'image', mime: 'image/png', payload: toBase64(screenshotPng(3, 3)) } } }));
+  // A persisted sort fingerprint may contain an absent optional value. It is
+  // an opaque replay identity, not JSON to parse while deleting other records.
+  const sort = { method: 'collection.view.update', area: 'notes', parentFolderId: null,
+    expectedRevision: 0, sort: { key: 'created', descending: true }, operationId: 'sort-before-delete' };
+  ok(await exec(sort));
   const copies = [];
   let id = 'p';
   for (let index = 0; index < 3; index++) {
@@ -3444,6 +3449,7 @@ test('a duplicated note with an uploaded icon can be trashed and permanently del
   const trashed = ok(await exec({ method: 'page.trash', pageId: id, expectedRevision: 1, operationId: 'trash' }));
   const deletion = { method: 'page.delete', pageId: id, expectedRevision: trashed.revision, expectedHead: page.head, confirm: true, operationId: 'delete' };
   const result = ok(await exec(deletion));
+  assert.equal(stable(ok(await exec(sort)).sort), stable(sort.sort));
   assert.deepEqual(ok(await exec(deletion)), result);
   for (const pageId of ['p', ...copies.slice(0, -1).map(item => item.copy.resourceId)]) {
     assert.equal(ok(await exec({ method: 'page.read', pageId })).cover.src, page.cover.src);
@@ -3500,4 +3506,29 @@ test('Note placement and lifecycle are atomic, guarded and retain history and ow
   code(await exec({...read,spaceId:b.spaceId}),'NOT_FOUND');
   code(await exec(create(b.spaceId,{operationId:'resurrect'})),'PAGE_DELETED');
   profile.close();profile=SqliteProfile.reopen(directory);assert.equal(profile.space(b.spaceId).findRoot('p',created.head),undefined);
+});
+
+test('folder purge treats sort fingerprints as opaque and preserves duplicate replay after reopen', async t => {
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-sort-purge-'));
+  let profile = SqliteProfile.create(join(directory, 'profile'));
+  t.after(() => { profile.close(); rmSync(directory, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Sort receipts');
+  const principal = { peerId: 'ui', scopes: ['read', 'write'] };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const exec = input => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const folder = ok(await exec({ method: 'folder.create', area: 'notes', name: 'Original', parentFolderId: null, operationId: 'folder' }));
+  const duplicate = { method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: 1, operationId: 'copy' };
+  const copy = ok(await exec(duplicate));
+  ok(await exec({ method: 'collection.view.update', area: 'notes', parentFolderId: copy.resourceId,
+    expectedRevision: 0, sort: { key: 'created', descending: true }, operationId: 'sort' }));
+  const trashed = ok(await exec({ method: 'folder.trash', folderId: copy.resourceId, expectedRevision: 1, operationId: 'trash' }));
+  const deletion = { method: 'folder.delete', folderId: copy.resourceId, expectedRevision: trashed.revision,
+    confirmationName: 'Copy of Original', operationId: 'delete' };
+  const deleted = ok(await exec(deletion));
+  assert.deepEqual(ok(await exec(duplicate)), copy);
+  assert.equal(ok(await exec({ method: 'folder.list', area: 'notes', status: 'all' })).folders.length, 1);
+  profile.close(); profile = SqliteProfile.reopen(join(directory, 'profile'));
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  assert.deepEqual(ok(await exec(deletion)), deleted);
+  assert.deepEqual(ok(await exec(duplicate)), copy);
 });

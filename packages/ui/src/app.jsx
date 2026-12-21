@@ -292,7 +292,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if(deleteBusy||!deleteTarget)return;
     setDeleteBusy(true);setDeleteError(null);
     try{await model.deleteNote(deleteTarget.id,deleteTarget.revision,deleteTarget.head);setDeleteTarget(null);}
-    catch(error){setDeleteError(error.message);}
+    catch(error){model.recordResourceFailure('page.delete',deleteTarget.id,'ui.confirm-delete',error);setDeleteError(error.message);}
     finally{setDeleteBusy(false);}
   };
   const iconSrc = useResourceIconSource(pageId, savedIcon, model.readPageIcon);
@@ -373,7 +373,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   }
 
   const breadcrumb = spaceName
-    ? [{ title: pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: iconSrc ? { src: iconSrc } : undefined }]
+    ? [{ title: pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined }]
     : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
@@ -462,7 +462,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
                 cover,status:savedMetadata?.status,
-                icon: 'note', emoji: savedIcon?.emoji, image: iconSrc ? { src: iconSrc } : undefined,
+                icon: 'note', emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined,
                 configuredIcon: Boolean(savedIcon), metadataRevision: model.metadataFor(pageId)?.revision,
                 hasDescription: description.visible,
                 descriptionAvailable: description.available && !model.frozen && !model.isPageReadOnly(pageId),

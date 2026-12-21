@@ -173,9 +173,9 @@ export function createEditorReplica(
           table: (node, parent, getPos) => tableBlockView(node, parent, getPos, {
             nextId: nextBlockId, canEdit: options.canEdit,
           }),
-          ...(options.loadImage && schema.nodes.image_block ? {
+          ...(options.imageSource && schema.nodes.image_block ? {
             image_block: (node, parent) => imageBlockView(node, parent, {
-              load: options.loadImage,
+              source: options.imageSource,
               watch: options.watchImages,
             }),
           } : {}),

@@ -4,6 +4,7 @@ export * from './core.ts';
 export * from './profile-spaces.ts';
 export * from './resource-sort.ts';
 export * from './client.ts';
+export * from './command-diagnostics.ts';
 export * from './editor-session.ts';
 export * from './context-registry.ts';
 export { sha256 } from './root-envelope.ts';

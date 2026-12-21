@@ -816,3 +816,54 @@ anchorFolderId, edge (before/after) and expectedViewRevision. Reuse the entire
 request on an uncertain result. Move, destination Manual sort/order, source-order
 cleanup and receipt commit together. A stale view/invalid anchor changes nothing.
 Same-parent positioning leaves folder revision and edit time unchanged.
+
+
+### Media and resource-failure diagnostics
+
+The window presentation layer shares scoped media reads and URL leases through
+React 18 subscriptions and `lru-cache` 11.5.1. See
+[shared media presentation](architecture.md#shared-media-presentation).
+A fresh reference must still be authorised by Core; returning to a warm view
+reuses its URL. Loading icons and covers reserve geometry before their bytes
+arrive. The media lifecycle tests cover concurrent/warm reads, scoped denial,
+inflight invalidation, eviction and cleanup. The existing emitted-app and
+Storybook checks exercise saved icons, covers and navigation.
+
+Each runtime connection directory (beside its `session.json`) contains private
+`diagnostics.jsonl` and at most one rotated `diagnostics.jsonl.1`, 2 MiB each.
+Files are mode 0600 and unsafe symlink/hardlink targets are refused. Logging is
+best effort and cannot alter command replies. Logs project IDs, method, stage,
+request/operation IDs and window settlement IDs, never full command bodies.
+Exception details are bounded and redact paths, URLs, credentials and named
+content fields. Review diagnostics before sharing; arbitrary dependency error
+messages can contain unexpected data.
+
+For a failed permanent deletion, match `page.delete` / `operationId` across
+`command.start`, `core.failure` or `owner.command.failure`, and `command.result`.
+The original Core exception includes its safe bounded stack/code and SQLite
+error number before conversion to a public reply. `settlement.prepare`,
+`settlement.ack` and `settlement.failure` explain peer-save refusal or timeout;
+settlement IDs link acknowledgements to their initiating operation. The UI also
+prints `[Clutter resource failure]` with the stage and IDs to the console and
+sends the same allowlisted fields to the authenticated UI-only `/diagnostics`
+endpoint. Stages distinguish metadata preparation, window save, head guard,
+command submission and reconciliation. Media reads also receive runtime traces;
+metadata polling successes are not logged on every refresh.
+
+The injected-purge-failure regression uses a synthetic SQLite trigger in a
+disposable test profile. It verifies the original SQLite error is logged,
+correlated and rolled back, without deleting the note or logging its title/body.
+It does not establish the cause of an individual native-session failure.
+The emitted CSP regression verifies the exact Tauri IPC origins and approved
+HTTP(S) image delivery. Actual macOS WebKit paint/devtools behaviour still needs
+native observation after building these sources.
+
+A reproduced deletion defect involved an existing collection-sort fingerprint
+with an absent optional `manualOrder`. That replay identity is not necessarily
+JSON. Resource replay now uses the validated input for its metadata guard;
+note/folder cleanup reads canonical saved receipts to find affected content.
+This preserves exact retry identities, including old sort/duplicate receipts,
+without changing serialisation, schema or repairing arbitrary JSON. The copy
+purge regression seeds the sort receipt and verifies purge, replay and reopen;
+the packed UI/owner test exercises the same sequence. The native-session cause
+still requires matching its own failure record.

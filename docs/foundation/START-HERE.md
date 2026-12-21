@@ -15,6 +15,27 @@ Older dates are unknown (null), and the date stays hidden in graphical UI.
 Explicit visible-window switching commands and graphical CLI installation remain
 future work; terminal Space selection stays independent of desktop windows.
 
+## Shared media and delete diagnostics
+
+Window-local media presentation now uses React 18 subscriptions and the public
+lru-cache runtime APIs for shared scoped reads, bounded idle byte/URL retention
+and mounted leases. Sidebar/favourites, page identities, avatars, forms, Move
+pickers, covers and injected editor NodeViews share the lifecycle. Known icon
+and cover slots exist before bytes arrive; warm navigation reuses a stable URL.
+Core still authorises each new scoped reference. Browser HTTP/decode caching
+and the existing Unsplash quality policy remain in place. See
+[media architecture](../architecture.md#shared-media-presentation).
+
+Private bounded runtime diagnostics correlate original Core/SQLite errors and
+frontend stages with operations/window settlements. The emitted CSP admits the
+exact Tauri IPC origins and approved linked images. A reproduced sort-receipt
+parsing defect blocked deletion after sorting; receipt consumers now inspect
+validated input/canonical results while preserving opaque retry identities.
+Native WebKit paint and the user's specific profile failure still require
+observation; automated coverage does not establish those. See
+[diagnostics and evidence](../development.md#media-and-resource-failure-diagnostics)
+and the current branch ledger for final check results.
+
 ## Current Note client work
 
 The Note milestone's first slice adds human CLI create/edit and named MCP

@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { expect, userEvent, within, waitFor } from 'storybook/test';
+import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { AppThumbnail } from '../../../packages/ui/src/components/icon/AppThumbnail.jsx';
 import { iconRegistry } from '../../../packages/ui/src/components/icon/iconRegistry';
@@ -108,4 +110,37 @@ export const Gradients = {
       ))}
     </div>
   ),
+};
+
+function SharedAvatars() {
+  const [visible, setVisible] = useState(true);
+  const [reader] = useState(() => {
+    const read = async () => { read.count++; return (await fetch(sampleSquare)).blob(); };
+    read.count = 0;
+    return read;
+  });
+  return <>
+    <Button onClick={() => setVisible(value => !value)}>{visible ? 'Leave view' : 'Return to view'}</Button>
+    <Button onClick={() => { if (reader.count !== 1) throw Error('Media was read again'); }}>Check one read</Button>
+    {visible && <Section title="One image in two consumers">
+      <SpaceAvatar name="Orange" spaceId="media-story" avatar={{ type: 'image', hash: 'immutable-story' }} readImage={reader} />
+      <SpaceAvatar name="Orange" spaceId="media-story" avatar={{ type: 'image', hash: 'immutable-story' }} readImage={reader} />
+    </Section>}
+  </>;
+}
+
+export const SharedMediaSurvivesNavigation = {
+  render: () => <SharedAvatars />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-thumbnail-state=loaded]').length).toBe(2));
+    const images = [...canvasElement.querySelectorAll('img')];
+    expect(images[0].src).toBe(images[1].src);
+    const src = images[0].src;
+    await userEvent.click(canvas.getByRole('button', { name: 'Leave view' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Return to view' }));
+    expect([...canvasElement.querySelectorAll('img')].every(image => image.src === src)).toBe(true);
+    expect(canvasElement.querySelectorAll('[data-thumbnail-state=loading]').length).toBe(0);
+    await userEvent.click(canvas.getByRole('button', { name: 'Check one read' }));
+  },
 };

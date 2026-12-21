@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { decodeLoadedImage } from './loadImageElement';
+import { imageReadiness } from './mediaResources.mjs';
 
 type ImageStatus = 'loading' | 'loaded' | 'failed';
 
@@ -60,7 +61,7 @@ function startAttempt(src: string, retention?: ImageRetention, previous?: LoadAt
   }
   return {
     src, generation: (previous?.generation ?? -1) + 1, imageKey: (previous?.generation ?? -1) + 1,
-    status: src.trim() ? 'loading' : 'failed', retention, retainedImage, retainedFallback,
+    status: src.trim() ? imageReadiness.has(src) ? 'loaded' : 'loading' : 'failed', retention, retainedImage, retainedFallback,
   };
 }
 
@@ -77,6 +78,11 @@ export function useImagePresentation(src: string, retention?: ImageRetention, ti
     attempt.retention?.retainOnFailure === retention?.retainOnFailure;
   const current = sameRequest ? attempt : startAttempt(src, retention, attempt);
   if (current !== attempt) setAttempt(current);
+  const committed = useRef<LoadAttempt>();
+  useLayoutEffect(() => {
+    committed.current = current;
+    return () => { if (committed.current === current) committed.current = undefined; };
+  }, [current]);
 
   const replacing = !retention?.silent && current.status === 'loading' && !!(current.retainedImage || current.retainedFallback);
   const [spinnerAttempt, setSpinnerAttempt] = useState<LoadAttempt | null>(null);
@@ -87,12 +93,15 @@ export function useImagePresentation(src: string, retention?: ImageRetention, ti
   }, [current, replacing]);
 
   const settle = useCallback((status: ImageStatus) => {
+    if (committed.current !== current) return;
+    if (status === 'loaded') imageReadiness.set(src, true);
+    else if (status === 'failed') imageReadiness.delete(src);
     setAttempt(previous => previous === current && previous.status !== status
       ? { ...previous, status,
           ...(status === 'loaded' || (status === 'failed' && previous.retention?.retainOnFailure === false)
             ? { retainedImage: undefined, retainedFallback: undefined } : {}) }
       : previous);
-  }, [current]);
+  }, [current, src]);
   // A blocking batch can opt into bounded settlement. Other callers retain
   // their existing load/error lifecycle; retired attempts cannot settle.
   useEffect(() => {

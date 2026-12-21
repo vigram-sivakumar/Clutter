@@ -616,6 +616,59 @@ display image before replacing the current cover. Shared image presentation
 keeps the loaded tier on screen while a larger image decodes. Resizing changes
 display URLs without modifying the stored photo reference or its credit.
 
+### Shared media presentation
+
+The installed React 18.3.1 supplies `useSyncExternalStore` for subscriptions;
+`useMemo` does not provide a durable shared resource cache and React `cache()`
+is a Server Component API. The UI uses the public `lru-cache` 11.5.1 runtime
+APIs for inflight request deduplication, bounds and eviction. No framework
+upgrade, query framework or custom eviction algorithm is needed.
+
+`components/image-picker/mediaResources.mjs` owns window-local presentation
+resources. Its reference identity contains the scoped Core reader, owner ID
+and immutable reference. A bounded authorisation-result cache stores only
+content keys. The content cache owns Blobs and display URLs, limited to 256
+idle resources / 64 MiB of original bytes. Mounted subscribers pin their
+resources outside the idle budget; eviction cannot revoke an image still in
+use. Browser decoded-pixel memory is managed by the browser, not this byte
+budget. Every previously unseen scoped reference still goes through Core;
+a matching content hash alone never grants a new page/attachment access.
+Only successfully verified hashes may share an existing content resource
+within that reader scope. An evicted byte resource requires a new scoped read.
+Failures are occurrence state, not permanent negative cache entries.
+
+The React adapter subscribes with `useSyncExternalStore`. Imperative editor
+NodeViews consume the same source/subscription contract injected by the UI
+host; the editor neither imports UI nor allocates/revokes its own display URLs.
+Sidebar notes/folders, favourites, breadcrumbs, page icons, Space avatars,
+details forms, move destinations and uploaded covers use this owner. Temporary
+upload previews and export/download URLs remain explicit, short-lived local
+resources, not persisted or cached identities.
+
+Known icon/cover references reserve their fixed slots before bytes resolve.
+Loading does not first display a different system identity. Failed icons keep
+their slot and existing fallback/recovery controls. Warm references synchronously
+supply the same URL. A bounded decoded-URL hint lets presentation avoid hiding
+an already usable image on remount; native load/error/decode events remain
+authoritative. External linked images keep canonical URLs and the browser's
+HTTP cache; Unsplash keeps the existing progressive quality policy and credit.
+A cold network load still takes time and HTTP cache retention is not guaranteed.
+Editor image blocks currently have no persisted dimensions, so exact cold-load
+body aspect ratios cannot be reserved without a future metadata contract. They
+already share source lifetimes; this change does not invent document dimensions.
+
+Metadata replacement invalidates the old scoped icon/cover reference. Confirmed
+purge/move retires unavailable page sources; Space switches retire the previous
+workspace's readers without invalidating the newly opened workspace. Pending
+reads cannot publish after invalidation. Shutdown releases resources; failure
+of a new reference never revokes another authorised view's shared bytes.
+
+The emitted CSP permits the existing HTTP(S) linked-cover contract in `img-src`
+and only the exact Tauri IPC origins in `connect-src`, alongside self. Image
+requests use no-referrer. This does not permit remote scripts or cross-origin
+application API connections. The WebKit devtools IPC fallback warning is distinct
+from a Core/HTTP command error.
+
 The shared PageTitleSection uses the same content-width and maximum-width
 tokens for preview title and live note controls/retained editor surface.
 The outer full-width selection canvas retains the existing pane's hit targets;
@@ -640,8 +693,11 @@ belong to the current page, while the mounted image belongs to its source.
 Opening a duplicate with the same image keeps the decoded element and quality
 state. Each new local attachment still receives a scoped media read; identical
 immutable bytes retain the one existing display URL while that read settles.
-Different content, model or explicit retry replaces the relevant occurrence;
-failure and removal release it. Display URLs retire on replacement/unmount.
+Different content and model replace the relevant occurrence. A failed scoped
+read removes that view's retained display; Retry reauthorises the reference and
+may reuse successfully cached immutable bytes. Unmount releases a lease rather
+than revoking the shared URL. The window media owner retires idle URLs on
+bounded-cache eviction and all URLs at shutdown.
 Resizing may request
 a sharper tier, while the existing presentation retains the decoded visible
 image until the replacement is ready. Input within the top cover follows the
@@ -649,7 +705,7 @@ active pane's existing focus-intent path, including two views of one note.
 EditorWorkspace publishes the accepted initial page projection through the
 same callback as subsequent updates; saved covers resolve on reopening without
 a second document reader. Neither placement nor presentation creates a Core
-write, media attachment, or additional image cache. The cover credit stays on
+write or media attachment. The cover credit stays on
 one line and opens the photographer's profile and Unsplash through the existing host
 link action. Export produces a PNG of the displayed image. The desktop
 download handler accepts cover downloads from its own window origin and

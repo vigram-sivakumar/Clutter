@@ -39,10 +39,12 @@ import type {
   CommitOptions,
   PageMetadataPatch,
 } from './ports.ts';
+import { reportCommandFailure, type CommandFailureObserver } from './command-diagnostics.ts';
 export type ContextOptions = {
   now?: () => string;
   newGrant: () => string;
   onCoverSelected?: (cover: UnsplashCover) => Promise<void>;
+  onCommandFailure?: CommandFailureObserver;
 };
 type ContextGrant = { pageId: string; peerId: string; grant: string };
 function taskSlots(content: Json): Map<string, string> {
@@ -545,6 +547,7 @@ const boundVaults = new WeakSet<SpaceStore>();
 export class SpaceService {
   readonly spaceId: string;
   private readonly operations: PageOperations;
+  private readonly onCommandFailure?: CommandFailureObserver;
   private tail: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<
     (hint: { pageIds: string[]; sequence: number }) => void
@@ -553,6 +556,7 @@ export class SpaceService {
     if (boundVaults.has(vault)) throw new Fault('SERVICE_ALREADY_BOUND');
     this.spaceId = vault.spaceId;
     this.operations = new PageOperations(vault, engine, options);
+    this.onCommandFailure = options?.onCommandFailure;
     boundVaults.add(vault);
   }
   subscribe(
@@ -584,6 +588,7 @@ export class SpaceService {
       )
         throw new Fault('FORBIDDEN');
     } catch (e) {
+      reportCommandFailure(this.onCommandFailure, value, e);
       return Promise.resolve({
         ok: false,
         error: { code: e instanceof Fault ? e.code : 'INVALID_REQUEST' },
@@ -603,6 +608,7 @@ export class SpaceService {
           }
         return { ok: true, value };
       } catch (e) {
+        reportCommandFailure(this.onCommandFailure, c, e);
         return {
           ok: false,
           error: {
