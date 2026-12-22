@@ -323,7 +323,9 @@ fn create_window(
         .decorations(true)
         .theme(None)
         .visible(false)
-        .incognito(true)
+        // App-private persistent WebView store: the HTTP cache keeps decoded
+        // media sources across launches. SQLite remains the only durable product
+        // store; WebView data is a disposable cache.
         .devtools(config["development"] == true)
         .initialization_script(script);
     #[cfg(target_os = "macos")]

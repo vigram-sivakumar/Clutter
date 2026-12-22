@@ -1,6 +1,6 @@
 import { showFolderMoveToast } from './folderChangeToast.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { mediaResources } from '../../../components/image-picker/mediaResources.mjs';
+import { useMediaUrlResolver } from '../../../components/image-picker/mediaUrl';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
 import { Button } from '../../../components/button/Button.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
@@ -54,7 +54,7 @@ function destinationItems(folders, space, source) {
 }
 
 /** Feature adapter for the shared picker. All writes use WindowWorkspace/Core. */
-export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, readAvatar, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose, onEscape }) {
+export function FolderMoveDialog({ source, spaces, listFolders, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose, onEscape }) {
   const anchor = useRef(source.trigger);
   const [spaceId, setSpaceId] = useState(source.spaceId);
   const [retry, setRetry] = useState(0);
@@ -84,28 +84,16 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
     });
     return () => { active = false; };
   }, [spaceId, retry, listFolders]);
-  const [images, setImages] = useState({});
-  useEffect(() => {
-    if (result.spaceId !== spaceId) return;
-    const sources = result.folders.map(folder => {
-      const hash = folder.icon?.hash;
-      if (!hash || !readFolderIcon) return [folder.icon?.src, null];
-      return [JSON.stringify([folder.folderId, hash]), mediaResources.reference(readFolderIcon,
-        [folder.folderId, JSON.stringify([spaceId, hash, retry])],
-        () => readFolderIcon(folder.folderId, hash, spaceId), hash)];
-    });
-    const update = () => setImages(Object.fromEntries(sources.filter(([key]) => key).map(([key, source]) => {
-      const snapshot = source?.getSnapshot();
-      return [key, !source ? key : snapshot.status === 'failed' ? null : snapshot.src];
-    })));
-    const releases = sources.flatMap(([, source]) => source ? [source.subscribe(update)] : []);
-    update();
-    return () => releases.forEach(release => release());
-  }, [spaceId, result, readFolderIcon, retry]);
   const ready = result.spaceId === spaceId && !result.error;
   const items = useMemo(() => ready && space ? destinationItems(result.folders, space, source) : [],
     [ready, space, source, result.folders]);
-  const resolveImage = useMemo(() => reference => images[reference], [images]);
+  // Destination icons belong to the chosen Space, which may differ from the window's.
+  const mediaUrl = useMediaUrlResolver();
+  const resolveImage = useMemo(() => reference => {
+    if (!reference.startsWith('[')) return reference;
+    const [folderId, hash] = JSON.parse(reference);
+    return mediaUrl({ kind: 'folder-icon', spaceId, folderId, hash }) ?? null;
+  }, [mediaUrl, spaceId]);
 
   async function select(id, createdDestination) {
     if (pending.current || (!createdDestination && !retryDestination && (!ready || !space))) return;
@@ -141,7 +129,7 @@ export function FolderMoveDialog({ source, spaces, listFolders, readFolderIcon, 
       <MoveDestinationPicker anchorRef={anchor} returnFocusRef={anchor} open={createName === null}
         onClose={close} onEscape={() => { if (!pending.current && !retryDestination) (onEscape ?? onClose)(); }}
         side="bottom" alignment={source.alignment ?? 'start'} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
-        spaceId={spaceId} onSpaceChange={changeSpace} readSpaceAvatar={readAvatar}
+        spaceId={spaceId} onSpaceChange={changeSpace}
         onSelect={id => { if (!retryDestination) void select(id); }} onCreate={ready && !moving && !retryDestination ? setCreateName : undefined}
         recentDestinationIds={recentDestinations[spaceId]}
         footer={(moving || moveError) && <div className="folder-move-dialog__status">

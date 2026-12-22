@@ -16,7 +16,6 @@ export function SidebarNoteEntry({
   selected,
   onSelect,
   menu,
-  readIcon,
   prepareIcon,
   onIconChange,
   onMove,
@@ -55,7 +54,7 @@ export function SidebarNoteEntry({
     'move-to': onMove && (() => handoff.openChild(context => onMove(item.id, context))),
   });
   const handoff = useMenuHandoff(noteMenu, triggerRef);
-  const image = useResourceIconSource(item.id, item.icon, readIcon);
+  const image = useResourceIconSource(item.icon, { kind: 'page-icon', pageId: item.id });
   return (
     <>
     <Entry

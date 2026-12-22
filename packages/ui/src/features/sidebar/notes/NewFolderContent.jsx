@@ -15,12 +15,13 @@ export const editFolderLabels = {
   title: 'Edit folder', nameLabel: 'Folder name', namePlaceholder: 'New folder', submitLabel: 'Save', failureMessage: 'Failed to update folder',
 };
 
-export function NewFolderContent({ onClose, onSubmit, initialName = '', initialDescription = '', initialIcon, folderId, readIcon, labels = defaultLabels, withDescription = true, withIcon = true, withCancel = false, allowEmptyName = false, onBusyChange, onDraftChange }) {
+export function NewFolderContent({ onClose, onSubmit, initialName = '', initialDescription = '', initialIcon, folderId, iconKind = 'folder-icon', labels = defaultLabels, withDescription = true, withIcon = true, withCancel = false, allowEmptyName = false, onBusyChange, onDraftChange }) {
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
   const [icon, setIcon] = useState(initialIcon);
   const [iconEdited, setIconEdited] = useState(false);
-  const iconSource = useResourceIconSource(folderId, icon, readIcon);
+  const iconSource = useResourceIconSource(icon, iconKind === 'page-icon'
+    ? { kind: 'page-icon', pageId: folderId } : { kind: 'folder-icon', folderId });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState();

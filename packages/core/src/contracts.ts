@@ -250,6 +250,8 @@ const binaryValue = (max: number) => scalar<string>(
 );
 const binary = binaryValue(700000);
 const mediaBinary = binaryValue(MAX_ASSET_BASE64_LENGTH);
+// Display hosts revalidate a known reference without transferring its bytes.
+const mediaPayloadOption = optional(literal(false));
 const imageMimePattern = '^image/[a-z0-9][a-z0-9!#$&^_.+~-]*$';
 export const isImageMime = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 128 &&
@@ -357,7 +359,7 @@ export const parseSpaceCreation = spaceCreation.parse;
 const spaceDeletion = object({ spaceId: id, operationId: id, deleted: literal(true) });
 export type SpaceDeletion = Infer<typeof spaceDeletion>;
 export const parseSpaceDeletion = spaceDeletion.parse;
-const spaceAvatarFile = object({ spaceId: id, hash: head, mime: imageMime, payload: mediaBinary, bytes: assetBytes });
+const spaceAvatarFile = object({ spaceId: id, hash: head, mime: imageMime, payload: optional(mediaBinary), bytes: assetBytes });
 export type SpaceAvatarFile = Infer<typeof spaceAvatarFile>;
 export const parseSpaceAvatarFile = spaceAvatarFile.parse;
 export type SpaceList = { spaces: Space[] };
@@ -389,7 +391,7 @@ const folderFields = {
 export const parseFolder = object(folderFields).parse;
 export const parseFolderCreation = object({ ...folderFields, operationId: id }).parse;
 export const parseFolderIconFile = object({
-  spaceId: id, folderId: id, hash: head, mime: imageMime, payload: mediaBinary, bytes: assetBytes,
+  spaceId: id, folderId: id, hash: head, mime: imageMime, payload: optional(mediaBinary), bytes: assetBytes,
 }).parse;
 export type Folder = ReturnType<typeof parseFolder>;
 export type FolderCreation = ReturnType<typeof parseFolderCreation>;
@@ -442,7 +444,7 @@ export const parseResourceOpened = object({
 }).parse;
 export type ResourceOpened = ReturnType<typeof parseResourceOpened>;
 export const parsePageIconFile = object({
-  spaceId: id, pageId: id, hash: head, mime: imageMime, payload: mediaBinary, bytes: assetBytes,
+  spaceId: id, pageId: id, hash: head, mime: imageMime, payload: optional(mediaBinary), bytes: assetBytes,
 }).parse;
 export type PageIconFile = ReturnType<typeof parsePageIconFile>;
 const pageMetadataPatchFields = object({
@@ -501,7 +503,7 @@ export const catalogue = {
   'page.metadata.list': object({ ...base, method: literal('page.metadata.list') }),
   'page.metadata.update': object({ ...base, method: literal('page.metadata.update'), operationId: id,
     pageId: id, expectedRevision: sequence, patch: pageMetadataPatch }),
-  'page.icon.read': object({ ...base, method: literal('page.icon.read'), pageId: id, hash: head }),
+  'page.icon.read': object({ ...base, method: literal('page.icon.read'), pageId: id, hash: head, payload: mediaPayloadOption }),
   'resource.metadata.list': object({ ...base, method: literal('resource.metadata.list') }),
   'resource.opened': object({ ...base, method: literal('resource.opened'), operationId: id, resourceType, resourceId: id }),
   'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: folderArea }),
@@ -522,7 +524,7 @@ export const catalogue = {
   'folder.trash': object({ ...base, method: literal('folder.trash'), folderId: id, expectedRevision: sequence, operationId: id }),
   'folder.restore': object({ ...base, method: literal('folder.restore'), folderId: id, expectedRevision: sequence, operationId: id }),
   'folder.delete': object({ ...base, method: literal('folder.delete'), folderId: id, expectedRevision: sequence, operationId: id, confirmationName: folderName }),
-  'folder.icon.read': object({ ...base, method: literal('folder.icon.read'), folderId: id, hash: head }),
+  'folder.icon.read': object({ ...base, method: literal('folder.icon.read'), folderId: id, hash: head, payload: mediaPayloadOption }),
   'space.list': object({ apiVersion: literal(1), method: literal('space.list') }),
   'space.create': object({
     apiVersion: literal(1),
@@ -537,7 +539,7 @@ export const catalogue = {
     ...base, method: literal('space.update'), operationId: id,
     patch: object({ avatar: union(avatarInput, literalNull()) }),
   }),
-  'space.avatar.read': object({ ...base, method: literal('space.avatar.read'), hash: head }),
+  'space.avatar.read': object({ ...base, method: literal('space.avatar.read'), hash: head, payload: mediaPayloadOption }),
   'task.update': object({
     ...base,
     method: literal('task.update'),
@@ -611,6 +613,7 @@ export const catalogue = {
     method: literal('media.read'),
     attachmentId: id,
     atSequence: optional(sequence),
+    payload: mediaPayloadOption,
   }),
   'editor.open': object({ ...editorBase, method: literal('editor.open') }),
   'editor.apply': editorApply,
@@ -748,7 +751,8 @@ export type MediaFile = AssetDescriptor & {
   head: string;
   sequence: number;
   attachmentId: string;
-  payload: string;
+  /** Absent only when the read requested `payload: false`. */
+  payload?: string;
 };
 const duplicatedIdentity = object({ sourceId: id, resourceId: id });
 export const parseResourceDuplication = object({
@@ -757,7 +761,10 @@ export const parseResourceDuplication = object({
 }).parse;
 export type ResourceDuplication = ReturnType<typeof parseResourceDuplication>;
 export type DuplicateCommand = Extract<Command, { method: 'page.duplicate' | 'folder.duplicate' }>;
-export type ResultFor<C extends Command> = C extends { method: 'page.metadata.list' } ? PageMetadataList
+/** A media read with `payload: false` authorizes the same reference and returns its metadata only. */
+export type ResultFor<C extends Command> = C extends { payload: false }
+  ? Omit<FullResultFor<C>, 'payload'> : FullResultFor<C>;
+type FullResultFor<C extends Command> = C extends { method: 'page.metadata.list' } ? PageMetadataList
   : C extends DuplicateCommand ? ResourceDuplication
   : C extends { method: 'page.metadata.update' | 'page.trash' | 'page.restore' | 'page.move' } ? PageMetadataUpdate
   : C extends { method: 'page.delete' } ? PageDeletion

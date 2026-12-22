@@ -42,8 +42,12 @@ export function PageCover({
   const above = placement === 'above';
   const unsplash = isUnsplashImageUrl(image.src);
   const source = unsplash ? unsplashCoverUrl(image.src) : image.src;
+  // A same-content replacement (another page's URL for the same bytes) keeps
+  // the loaded image until it settles; its failure never shows the old bytes.
   const { presentation, visibleRef } = useDisplayImage(source, {
-    scope: source,
+    scope: image.identity ?? source,
+    reference: source,
+    retainOnFailure: false,
     enabled: !hidden,
   });
   const retained = presentation.retainedImage;

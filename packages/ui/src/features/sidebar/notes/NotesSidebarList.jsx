@@ -48,7 +48,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, selectedPageId, readIcon, readPageIcon, prepareNoteIcon, onNoteIconChange, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, selectedPageId, prepareNoteIcon, onNoteIconChange, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -147,7 +147,6 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       onUpdateIcon={onUpdateFolder}
       title={row.title}
       icon={row.icon}
-      readIcon={readIcon}
       navigationId={favoriteRow ? favoriteKey(row) : row.id}
       level={favoriteRow ? 0 : row.level}
       selected={state.selected === row.id}
@@ -181,7 +180,6 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
               key={favoriteKey(item)}
               navigationId={favoriteKey(item)}
               item={item}
-              readIcon={readPageIcon}
               prepareRename={prepareRenameNote} onRename={onRenameNote} onEdit={onEditNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel}
               onMove={onMoveNote}
               prepareIcon={prepareNoteIcon}
@@ -244,7 +242,6 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
                 key={row.id}
                 item={row}
                 navigationId={row.id}
-                readIcon={readPageIcon}
                 prepareRename={prepareRenameNote} onRename={onRenameNote} onEdit={onEditNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel}
               onMove={onMoveNote}
                 prepareIcon={prepareNoteIcon}

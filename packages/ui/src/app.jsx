@@ -16,6 +16,7 @@ import { avatarInput } from './components/space-avatar/spaceAvatarInput';
 import { PageDescription } from './components/page/PageDescription';
 import { PageTitleSection } from './components/page/PageTitleSection.jsx';
 import { useResourceIconSource } from './components/icon/useResourceIconSource';
+import { MediaUrlProvider } from './components/image-picker/mediaUrl';
 import { Page } from './components/page/Page.jsx';
 import { PageBreadcrumb } from './components/page/PageBreadcrumb.jsx';
 import { PageTopBar } from './components/page/PageTopBar.jsx';
@@ -231,7 +232,7 @@ export function mountWelcome(target, options) {
   return root;
 }
 
-function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
   const pageId = useModel(model, activePageId);
@@ -295,7 +296,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     catch(error){model.recordResourceFailure('page.delete',deleteTarget.id,'ui.confirm-delete',error);setDeleteError(error.message);}
     finally{setDeleteBusy(false);}
   };
-  const iconSrc = useResourceIconSource(pageId, savedIcon, model.readPageIcon);
+  const iconSrc = useResourceIconSource(savedIcon, { kind: 'page-icon', pageId });
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
@@ -424,11 +425,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onRenameCancel={id => model.cancelNoteDetails(id)}
                       onEditNote={model.frozen ? undefined : editNote}
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
-                      onFavoriteNote={model.frozen ? undefined : favoriteNote} readPageIcon={model.readPageIcon}
+                      onFavoriteNote={model.frozen ? undefined : favoriteNote}
                       prepareNoteIcon={model.frozen ? undefined : prepareNoteIcon} onNoteIconChange={model.frozen ? undefined : changeNoteIcon}
                       onDuplicateFolder={model.frozen ? undefined : (id, revision) => runResourceMenuChange(toast, () => model.duplicateFolder(id, revision), 'duplicate')}
                       onCreateFolder={(...input) => model.createFolder(...input)}
-                      onUpdateFolder={(...input) => model.updateFolder(...input)} readFolderIcon={model.readFolderIcon}
+                      onUpdateFolder={(...input) => model.updateFolder(...input)}
                       onFavoriteFolder={(...input) => model.setFolderFavorite(...input)}
                       onTrashFolder={(...input) => model.trashFolder(...input)}
                       onPrepareTrashUndo={trashed => model.prepareFolderTrashUndo(trashed)}
@@ -439,7 +440,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onSort={(parent, key) => model.setCollectionSort(parent, key)}
                       sidebarState={sidebarState} onSidebarStateChange={update => model.setSidebarState(update)}
                       onSwitchSpace={onSwitchSpace} onCreateSpace={onCreateSpace}
-                      onUpdateSpace={onUpdateSpace} onRenameSpace={onRenameSpace} onDeleteSpace={onDeleteSpace} readAvatar={readAvatar}
+                      onUpdateSpace={onUpdateSpace} onRenameSpace={onRenameSpace} onDeleteSpace={onDeleteSpace}
                       onOpen={(id) => model.open(id)} onCreate={() => model.create()} />
                   : sidebar}
               </div>
@@ -480,11 +481,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           </main>
         </div>
       )}
-      {noteEdit && <NoteEditDialog target={noteEdit} readIcon={model.readPageIcon}
+      {noteEdit && <NoteEditDialog target={noteEdit}
         onClose={() => { model.cancelNoteDetails(noteEdit.page.pageId); setNoteEdit(null); }}
         onDraftChange={(...args) => model.stageNoteDetails(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))}
         onSubmit={(...args) => model.editNote(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))} />}
-      {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders} readFolderIcon={model.readFolderIcon} readAvatar={readAvatar}
+      {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
         onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
       {deleteTarget&&<NoteDeleteDialog busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
@@ -540,7 +541,7 @@ export function createWorkspace(target, {
   onUpdateSpace,
   onRenameSpace,
   onDeleteSpace,
-  readAvatar,
+  mediaUrl,
   sidebar = <WorkspaceSidebar />,
   ...options
 }) {
@@ -548,6 +549,7 @@ export function createWorkspace(target, {
   const listeners = new Set();
   const model = new WindowWorkspace({
     ...options,
+    mediaUrl,
     spaceName,
     changed: () => {
       revision++;
@@ -566,6 +568,7 @@ export function createWorkspace(target, {
     mount(root = createRoot(target)) {
       root.render(
         <ToastProvider key={model.spaceId}>
+        <MediaUrlProvider resolve={mediaUrl} spaceId={model.spaceId}>
         <App
           model={model}
           onStartupPhase={onStartupPhase}
@@ -577,9 +580,9 @@ export function createWorkspace(target, {
           onUpdateSpace={onUpdateSpace}
           onRenameSpace={onRenameSpace}
           onDeleteSpace={onDeleteSpace}
-          readAvatar={readAvatar}
           sidebar={sidebar}
         />
+        </MediaUrlProvider>
         </ToastProvider>
       );
       return root;

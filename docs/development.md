@@ -820,14 +820,25 @@ Same-parent positioning leaves folder revision and edit time unchanged.
 
 ### Media and resource-failure diagnostics
 
-The window presentation layer shares scoped media reads and URL leases through
-React 18 subscriptions and `lru-cache` 11.5.1. See
+Stored media is displayed through owner-served `/media/v1/...` URLs. See
 [shared media presentation](architecture.md#shared-media-presentation).
-A fresh reference must still be authorised by Core; returning to a warm view
-reuses its URL. Loading icons and covers reserve geometry before their bytes
-arrive. The media lifecycle tests cover concurrent/warm reads, scoped denial,
-inflight invalidation, eviction and cleanup. The existing emitted-app and
-Storybook checks exercise saved icons, covers and navigation.
+The WebView's HTTP cache holds bytes, and every display revalidates through Core
+(`304` after a `payload: false` authorisation), so a fresh reference is always
+authorised. To diagnose a media slot that won't display:
+
+- Check the request in the WebView network panel. `403` means the
+  `clutter_media` cookie is missing: no UI-token reply has reached this window
+  since the owner started. `404` with `no-store` means Core refused the reference,
+  or the reply's hash or MIME did not match. `503` means the owner is draining.
+- The owner traces the underlying Core read like any other command.
+- WebView storage is a disposable cache. Deleting the app's WebKit data store is
+  safe and only costs refetching.
+
+The runtime codec test and the foundation owner-route test cover the codec,
+cookie gating, `ETag`/`304`, denial after removal and the response headers. The
+emitted-app tests cover saved icons, breadcrumbs, peer windows, covers across
+placement and duplicates. The editor tests cover image blocks with bounded
+retry. Storybook covers shared avatars and same-content cover copies.
 
 Each runtime connection directory (beside its `session.json`) contains private
 `diagnostics.jsonl` and at most one rotated `diagnostics.jsonl.1`, 2 MiB each.
@@ -854,8 +865,8 @@ The injected-purge-failure regression uses a synthetic SQLite trigger in a
 disposable test profile. It verifies the original SQLite error is logged,
 correlated and rolled back, without deleting the note or logging its title/body.
 It does not establish the cause of an individual native-session failure.
-The emitted CSP regression verifies the exact Tauri IPC origins and approved
-HTTP(S) image delivery. Actual macOS WebKit paint/devtools behaviour still needs
+The emitted CSP regression verifies the exact Tauri IPC origins, `'self'` owner
+media and approved HTTP(S) image delivery. Actual macOS WebKit paint/devtools behaviour still needs
 native observation after building these sources.
 
 A reproduced deletion defect involved an existing collection-sort fingerprint

@@ -1,5 +1,7 @@
-// PM owns the node DOM. Its host supplies a scoped presentation subscription;
-// media authorisation, URL lifetime and caching stay outside the editor.
+// PM owns the node DOM. Its host resolves a display URL for the reference;
+// media authorisation, fetching and caching stay outside the editor.
+// Host refreshes (commits and polling) retry a failed image this many times.
+const RETRIES = 3;
 export function imageBlockView(node, parent, { source, watch }) {
   const document = parent.dom.ownerDocument,
     dom = document.createElement('figure'),
@@ -11,29 +13,28 @@ export function imageBlockView(node, parent, { source, watch }) {
   img.hidden = true;
   status.className = 'image-block-status';
   dom.append(img, status);
-  let current, resource, release, destroyed = false, refresh = false;
-  const render = () => {
-    if (destroyed) return;
-    const state = resource.getSnapshot();
-    if (state.status === 'failed' && refresh) {
-      refresh = false;
-      resource.retry();
-      return;
-    }
-    if (state.status === 'loaded') refresh = false;
-    const ready = Boolean(state.src);
-    dom.toggleAttribute('data-loading', state.status === 'loading');
-    if (ready && img.getAttribute('src') !== state.src) img.src = state.src;
-    else if (!ready) img.removeAttribute('src');
-    img.hidden = !ready;
-    status.hidden = ready;
-    status.textContent = (state.status === 'failed' ? 'Waiting for image: ' : 'Loading ') + current.attrs.name;
+  // failures counts errors for the current reference. Early ones may precede its
+  // association commit; one that survives the bounded retries is unavailable.
+  let current, url, failed = false, failures = 0, destroyed = false;
+  const show = (state) => {
+    failed = state === 'failed';
+    dom.toggleAttribute('data-loading', state === 'loading');
+    img.hidden = state !== 'loaded';
+    status.hidden = state === 'loaded';
+    status.textContent = (!failed ? 'Loading ' : failures > RETRIES ? 'Preview unavailable: ' : 'Waiting for image: ') +
+      current.attrs.name;
   };
-  const connect = () => {
-    release?.();
-    resource = source(current.attrs.attachmentId, current.attrs.hash);
-    release = resource.subscribe(render);
-    render();
+  const load = () => {
+    if (url) img.src = url;
+    else img.removeAttribute('src');
+    show(url ? 'loading' : 'failed');
+  };
+  // An image added in this editor may load before its association commits.
+  // Its error response is never cached, so asking again after a commit works.
+  const retry = () => {
+    if (destroyed || !failed || !url || failures > RETRIES) return;
+    img.removeAttribute('src');
+    load();
   };
   function update(next) {
     if (next.type.name !== 'image_block') return false;
@@ -45,22 +46,27 @@ export function imageBlockView(node, parent, { source, watch }) {
     dom.dataset.indent = String(next.attrs.indent);
     dom.style.setProperty('--block-indent', String(next.attrs.indent));
     img.alt = next.attrs.name;
-    if (changed) connect();
+    if (changed) {
+      url = source(next.attrs.attachmentId, next.attrs.hash);
+      failures = 0;
+      load();
+    }
     return true;
   }
-  img.addEventListener('error', () => {
+  img.addEventListener('load', () => {
     if (destroyed) return;
-    img.hidden = true;
-    status.hidden = false;
-    status.textContent = 'Preview unavailable: ' + current.attrs.name;
+    failures = 0;
+    show('loaded');
   });
-  const unsubscribe = watch?.(() => {
-    if (resource?.getSnapshot().status === 'loading') refresh = true;
-    else if (resource?.getSnapshot().status === 'failed') resource.retry();
+  img.addEventListener('error', () => {
+    if (destroyed || !img.getAttribute('src')) return;
+    failures++;
+    show('failed');
   });
+  const unsubscribe = watch?.(retry);
   update(node);
   return {
     dom, update, ignoreMutation: () => true,
-    destroy() { destroyed = true; unsubscribe?.(); release?.(); },
+    destroy() { destroyed = true; unsubscribe?.(); },
   };
 }

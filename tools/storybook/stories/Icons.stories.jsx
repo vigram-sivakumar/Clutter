@@ -5,6 +5,7 @@ import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { AppThumbnail } from '../../../packages/ui/src/components/icon/AppThumbnail.jsx';
 import { iconRegistry } from '../../../packages/ui/src/components/icon/iconRegistry';
 import { SpaceAvatar } from '../../../packages/ui/src/components/space-avatar/SpaceAvatar';
+import { MediaUrlProvider } from '../../../packages/ui/src/components/image-picker/mediaUrl';
 import { Spinner } from '../../../packages/ui/src/components/spinner/Spinner';
 import { StartupFrame } from '../../../packages/ui/src/components/startup/StartupFrame.jsx';
 import { GradientGrainy, GRADIENT_GRAINY_PALETTES } from '../../../packages/ui/src/components/gradient-grainy/GradientGrainy';
@@ -112,21 +113,19 @@ export const Gradients = {
   ),
 };
 
+// Stored media is a URL the host resolves from a Core reference; the browser
+// owns fetching and caching, so consumers of one reference share one URL.
+const resolveStoryMedia = () => sampleSquare;
+
 function SharedAvatars() {
   const [visible, setVisible] = useState(true);
-  const [reader] = useState(() => {
-    const read = async () => { read.count++; return (await fetch(sampleSquare)).blob(); };
-    read.count = 0;
-    return read;
-  });
-  return <>
+  return <MediaUrlProvider resolve={resolveStoryMedia} spaceId="media-story">
     <Button onClick={() => setVisible(value => !value)}>{visible ? 'Leave view' : 'Return to view'}</Button>
-    <Button onClick={() => { if (reader.count !== 1) throw Error('Media was read again'); }}>Check one read</Button>
     {visible && <Section title="One image in two consumers">
-      <SpaceAvatar name="Orange" spaceId="media-story" avatar={{ type: 'image', hash: 'immutable-story' }} readImage={reader} />
-      <SpaceAvatar name="Orange" spaceId="media-story" avatar={{ type: 'image', hash: 'immutable-story' }} readImage={reader} />
+      <SpaceAvatar name="Orange" spaceId="media-story" avatar={{ type: 'image', hash: 'immutable-story' }} />
+      <SpaceAvatar name="Orange" spaceId="media-story" avatar={{ type: 'image', hash: 'immutable-story' }} />
     </Section>}
-  </>;
+  </MediaUrlProvider>;
 }
 
 export const SharedMediaSurvivesNavigation = {
@@ -141,6 +140,5 @@ export const SharedMediaSurvivesNavigation = {
     await userEvent.click(canvas.getByRole('button', { name: 'Return to view' }));
     expect([...canvasElement.querySelectorAll('img')].every(image => image.src === src)).toBe(true);
     expect(canvasElement.querySelectorAll('[data-thumbnail-state=loading]').length).toBe(0);
-    await userEvent.click(canvas.getByRole('button', { name: 'Check one read' }));
   },
 };

@@ -37,6 +37,10 @@ import {
   MAX_ASSET_BYTES,
   toBase64,
   fromBase64,
+  mediaReferencePath,
+  parseMediaReferencePath,
+  mediaReadCommand,
+  mediaReplyMatches,
 } from '../../core/src/index.ts';
 import { qualifiedEngine } from '../../editor/src/engine.mjs';
 import { decode } from '../../editor/src/page-codec.mjs';
@@ -159,6 +163,40 @@ test('catalogue generates strict schemas and inferred commands from the same fie
     /INVALID_REQUEST/
   );
 });
+test('media references share one path codec and map to their existing scoped Core read', () => {
+  const hash = 'a'.repeat(64);
+  const references = [
+    { kind: 'page-icon', spaceId: 's1', pageId: 'p1', hash },
+    { kind: 'folder-icon', spaceId: 's1', folderId: 'f1', hash },
+    { kind: 'space-avatar', spaceId: 's1', hash },
+    { kind: 'page-attachment', spaceId: 's1', pageId: 'p1', attachmentId: 'a_1-x', hash },
+  ];
+  const methods = ['page.icon.read', 'folder.icon.read', 'space.avatar.read', 'media.read'];
+  references.forEach((reference, index) => {
+    const path = mediaReferencePath(reference);
+    assert.ok(path.startsWith('/media/v1/' + reference.kind + '/'));
+    assert.ok(path.endsWith('/' + hash), 'content identity is the final segment');
+    assert.deepEqual(parseMediaReferencePath(path), reference);
+    for (const payload of [true, false]) {
+      // The mapped command is a valid catalogue command; only payload mode differs.
+      const command = parseCommand(mediaReadCommand(reference, { payload }));
+      assert.equal(command.method, methods[index]);
+      assert.equal(command.spaceId, 's1');
+      assert.equal(command.payload, payload ? undefined : false);
+    }
+  });
+  assert.equal(mediaReadCommand(references[3], { payload: true }).attachmentId, 'a_1-x');
+  for (const invalid of [
+    '/media/v2/page-icon/s1/p1/' + hash, '/media/v1/page-icon/s1/' + hash, '/media/v1/page-icon/s1/p1/x/' + hash,
+    '/media/v1/page-icon/s1/p1/' + hash.toUpperCase(), '/media/v1/other/s1/' + hash, '/media/v1/page-icon/s%201/p1/' + hash,
+    '/media/v1/page-icon//p1/' + hash, '/api',
+  ]) assert.equal(parseMediaReferencePath(invalid), null, invalid);
+  assert.throws(() => mediaReferencePath({ kind: 'page-icon', spaceId: '../x', pageId: 'p', hash }), /INVALID_MEDIA_REFERENCE/);
+  assert.throws(() => mediaReferencePath({ kind: 'space-avatar', spaceId: 's', hash: 'nothex' }), /INVALID_MEDIA_REFERENCE/);
+  assert.equal(mediaReplyMatches(references[3], { hash, mime: 'image/png' }), true);
+  assert.equal(mediaReplyMatches(references[3], { hash: 'b'.repeat(64), mime: 'image/png' }), false);
+  assert.equal(mediaReplyMatches(references[3], { hash, mime: 'application/pdf' }), false, 'display URLs serve images only');
+});
 test('real Y root persists once; note and task share the same page operations', async (t) => {
   const x = await seeded(t);
   const task = ok(
@@ -267,6 +305,11 @@ test('two Spaces share an app database and reopen with isolated pages, history a
   const media = { method: 'media.read', pageId: 'p', attachmentId: 'picture' };
   const hash = ok(await a.run(media)).hash;
   code(await b.run(media), 'ATTACHMENT_NOT_FOUND');
+  const mediaMeta = ok(await a.run({ ...media, payload: false }));
+  assert.equal(mediaMeta.hash, hash);
+  assert.equal(mediaMeta.mime, 'image/png');
+  assert.equal('payload' in mediaMeta, false);
+  code(await b.run({ ...media, payload: false }), 'ATTACHMENT_NOT_FOUND');
   assert.throws(() => b.store.readAsset(hash), /ASSET_NOT_FOUND/);
   code(await b.run({ ...photo, expectedHead: first.head }), 'CONFLICT');
   assert.equal(ok(await b.run({ ...photo, expectedHead: second.head, name: 'work.png' })).sequence, 4);
@@ -2673,6 +2716,21 @@ test('schema 17 note icon migration, guarded metadata, scoped media, folder purg
   assert.equal(ok(await run(iconRead)).payload, image.payload);
   code(await run({ ...iconRead, pageId: 'q' }), 'PAGE_ICON_NOT_FOUND');
   code(await run({ ...iconRead, spaceId: other.spaceId }), 'PAGE_ICON_NOT_FOUND');
+  // Display revalidation authorizes the same reference without transferring bytes.
+  const iconMeta = { ...iconRead, payload: false };
+  assert.deepEqual(ok(await run(iconMeta)), { spaceId, pageId: 'p', hash: saved.icon.hash, mime: 'image/png', bytes: png.length });
+  code(await run({ ...iconMeta, pageId: 'q' }), 'PAGE_ICON_NOT_FOUND');
+  code(await run({ ...iconMeta, spaceId: other.spaceId }), 'PAGE_ICON_NOT_FOUND');
+  code(await run({ ...iconRead, payload: true }), 'INVALID_REQUEST');
+  const metaClient = new CoreClient(async (c) => core.execute(c, principal));
+  assert.equal(ok(await metaClient.execute({ apiVersion: 1, spaceId, ...iconMeta })).payload, undefined);
+  assert.equal(ok(await metaClient.execute({ apiVersion: 1, spaceId, ...iconRead })).payload, image.payload);
+  const leaky = new CoreClient(async () => ({ ok: true, value: { spaceId, pageId: 'p', hash: saved.icon.hash,
+    mime: 'image/png', bytes: png.length, payload: image.payload } }));
+  code(await leaky.execute({ apiVersion: 1, spaceId, ...iconMeta }), 'TRANSPORT_UNAVAILABLE');
+  const missing = new CoreClient(async () => ({ ok: true, value: { spaceId, pageId: 'p', hash: saved.icon.hash,
+    mime: 'image/png', bytes: png.length } }));
+  code(await missing.execute({ apiVersion: 1, spaceId, ...iconRead }), 'TRANSPORT_UNAVAILABLE');
   code(await core.execute({ ...upload, apiVersion: 1, spaceId }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
   code(await core.execute({ ...upload, apiVersion: 1, spaceId }, { ...principal, peerId: 'other' }), 'OPERATION_NOT_OWNED');
   code(await run({ ...upload, patch: { icon: null } }), 'OPERATION_ID_REUSED');
@@ -2686,6 +2744,7 @@ test('schema 17 note icon migration, guarded metadata, scoped media, folder purg
   const cleared = ok(await run(patch(5, 'clear', { icon: null })));
   assert.equal(cleared.description, 'Both'); assert.equal(cleared.icon, null);
   code(await run(iconRead), 'PAGE_ICON_NOT_FOUND');
+  code(await run(iconMeta), 'PAGE_ICON_NOT_FOUND');
   const second = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Historical image', icon: image, operationId: 'second-folder' }));
   const secondTrash = ok(await run({ method: 'folder.trash', folderId: second.folderId, expectedRevision: second.revision, operationId: 'second-trash' }));
   ok(await run({ method: 'folder.delete', folderId: second.folderId, expectedRevision: secondTrash.revision, confirmationName: second.name, operationId: 'second-purge' }));

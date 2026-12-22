@@ -1,4 +1,4 @@
-import { CoreClient, fromBase64 } from '@clutter/core';
+import { CoreClient, mediaReferencePath } from '@clutter/core';
 import { createWorkspace, mountWelcome } from '@clutter/ui/app';
 const config = globalThis.__clutterHost;
 if (
@@ -62,8 +62,8 @@ function buildWorkspace(space, initialPageId) {
         apiVersion: 1, method: 'space.rename', spaceId, name, operationId,
       }),
       onDeleteSpace: deleteProfileSpace,
-      readAvatar: readSpaceAvatar,
     } : {}),
+    mediaUrl,
     browseUnsplash,
     openUnsplashLink: globalThis.__clutterOpenUnsplashLink,
     onStartupPhase,
@@ -238,7 +238,6 @@ async function applyDeletionAction(event) {
   const source = model;
   switching = (async () => {
     await source.discardAfterSpaceDeletion();
-    source.retireMedia();
     source.surfaces.destroy();
     workspaceRoot?.unmount();
     workspaceRoot = undefined;
@@ -260,10 +259,10 @@ addEventListener('pagehide', () => {
   eventsController?.abort();
 });
 
-async function readSpaceAvatar(spaceId, hash) {
-  const result = await client.execute({ apiVersion: 1, method: 'space.avatar.read', spaceId, hash });
-  if (result.ok) return new Blob([fromBase64(result.value.payload)], { type: result.value.mime });
-}
+// Stored media is displayed from same-origin owner URLs. The owner authorizes
+// each request through Core (its UI replies carry the media session cookie);
+// the WebView owns fetching, decoding and caching.
+const mediaUrl = (reference) => mediaReferencePath(reference);
 
 async function switchSpace(space) {
   if (model?.spaceId === space.spaceId) return;
@@ -291,7 +290,6 @@ async function switchSpace(space) {
       await source.resumeAfterRefusedClose();
       return 'Could not open that Space. This window is still in ' + source.spaceName + '.';
     }
-    source.retireMedia();
     showWorkspace(workspace);
   })().finally(() => { switching = undefined; });
   return switching;

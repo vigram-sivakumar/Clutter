@@ -1,5 +1,4 @@
 import { buildSync } from 'esbuild';
-import { mediaResources } from '../../ui/src/components/image-picker/mediaResources.mjs';
 import { screenshotPng, gifImage } from './fixtures/image-data.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -18,6 +17,7 @@ import {
   toBase64,
   fromBase64,
   MAX_ASSET_BYTES,
+  mediaReferencePath,
 } from '../../core/src/index.ts';
 import { SqliteStore } from '../src/sqlite-store.ts';
 const domErrors = [];
@@ -4806,24 +4806,13 @@ test('image picker inserts one selected block, preserves content, and shares med
   const png = screenshotPng();
   assert.ok(png.length > 1024 * 1024);
   const fixture = { name: 'image.png', size: png.length, arrayBuffer: async () => Uint8Array.from(png).buffer };
-  const statuses = [], prepared = [], revoked = [];
-  let choose, picks = 0, urls = 0, loseReceipt = true;
-  const windowURL = globalThis.URL;
-  const createURL = windowURL.createObjectURL;
-  const revokeURL = windowURL.revokeObjectURL;
-  windowURL.createObjectURL = (blob) => {
-    assert.equal(blob.size, png.length);
-    assert.equal(blob.type, 'image/png');
-    return 'blob:clutter-test/' + ++urls;
-  };
-  windowURL.revokeObjectURL = (url) => revoked.push(url);
-  t.after(() => {
-    if (createURL) windowURL.createObjectURL = createURL;
-    else delete windowURL.createObjectURL;
-    if (revokeURL) windowURL.revokeObjectURL = revokeURL;
-    else delete windowURL.revokeObjectURL;
-  });
+  const statuses = [], prepared = [], resolved = [];
+  let choose, picks = 0, loseReceipt = true;
   const workspace = new EditorWorkspace({
+    mediaUrl: (reference) => {
+      resolved.push(reference);
+      return mediaReferencePath(reference);
+    },
     client: x.client('desktop', async (command) => {
       const result = await x.run(command);
       if (command.method === 'media.prepare') {
@@ -4896,6 +4885,10 @@ test('image picker inserts one selected block, preserves content, and shares med
     assert.equal(peerView.state.doc.lastChild.attrs.attachmentId, attachmentId);
     await wait(() => host.querySelector('figure img')?.getAttribute('src') &&
       peer.querySelector('figure img')?.getAttribute('src'));
+    const expectedSource = mediaReferencePath({ kind: 'page-attachment', spaceId: x.v.spaceId,
+      pageId: 'p', attachmentId, hash: assets[attachmentId].hash });
+    assert.equal(host.querySelector('figure img').getAttribute('src'), expectedSource);
+    assert.equal(peer.querySelector('figure img').getAttribute('src'), expectedSource);
 
     // Normal selected-object keyboard path; no separate image undo mechanism.
     keydown(view, 'Enter');
@@ -4925,13 +4918,16 @@ test('image picker inserts one selected block, preserves content, and shares med
     await wait(() => statuses.includes('The insertion target changed. Choose the image again.'));
     assert.deepEqual(Object.keys(await list()), []);
     assert.match(view.state.doc.child(1).textContent, /New /);
-    assert.equal(urls, 1, 'both views and undo reuse one immutable source');
-    assert.equal(revoked.length, 0, 'unmount does not defeat the bounded warm cache');
+    // Both views and undo/redo address the same immutable source; the browser
+    // owns fetching and caching, so no window-local URL is allocated.
+    assert.ok(resolved.length > 0);
+    assert.ok(resolved.every((reference) => reference.kind === 'page-attachment' &&
+      reference.spaceId === x.v.spaceId && reference.pageId === 'p' &&
+      reference.attachmentId === attachmentId && reference.hash === assets[attachmentId].hash));
   } finally {
     if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
     host.remove();
     peer.remove();
-    mediaResources.clear();
   }
 });
 
@@ -4946,21 +4942,7 @@ test('image picker accepts original formats, keeps MIME and handles an unavailab
     { name: 'other.custom', type: 'image/vnd.custom', bytes: Buffer.from('opaque original format'), mime: 'image/vnd.custom' },
   ];
   let file, pickerCalls = 0;
-  const blobTypes = [], revoked = [];
-  const url = globalThis.URL;
-  const createURL = url.createObjectURL, revokeURL = url.revokeObjectURL;
-  url.createObjectURL ??= () => '';
-  url.revokeObjectURL ??= () => {};
-  t.after(() => {
-    t.mock.restoreAll();
-    if (!createURL) delete url.createObjectURL;
-    if (!revokeURL) delete url.revokeObjectURL;
-  });
-  t.mock.method(url, 'createObjectURL', (blob) => {
-    blobTypes.push(blob.type);
-    return 'blob:original/' + blobTypes.length;
-  });
-  t.mock.method(url, 'revokeObjectURL', (value) => revoked.push(value));
+  t.after(() => t.mock.restoreAll());
   t.mock.method(document.defaultView.HTMLInputElement.prototype, 'click', function () {
     assert.equal(this.type, 'file');
     assert.equal(this.accept, 'image/*');
@@ -4973,6 +4955,7 @@ test('image picker accepts original formats, keeps MIME and handles an unavailab
     this.dispatchEvent(new document.defaultView.Event('change'));
   });
   const workspace = new EditorWorkspace({
+    mediaUrl: mediaReferencePath,
     client: x.client('desktop', undefined, false), spaceId: x.v.spaceId, pageId: 'p', windowId: 'formats-window',
     nextId: x.next, viewOptions: { handleScrollToSelection: () => true },
   });
@@ -5003,12 +4986,24 @@ test('image picker accepts original formats, keeps MIME and handles an unavailab
       }));
       assert.equal(accepted.mime, file.mime);
       assert.deepEqual(Buffer.from(fromBase64(accepted.payload)), file.bytes);
-      assert.equal(blobTypes.at(-1), file.mime);
-      // An unsupported decoder does not delete the accepted original.
       const img = host.querySelector('figure img');
+      assert.equal(img.getAttribute('src'), mediaReferencePath({ kind: 'page-attachment',
+        spaceId: x.v.spaceId, pageId: 'p', attachmentId, hash: accepted.hash }));
+      // An unsupported decoder does not delete the accepted original. Errors are
+      // retried on host refreshes (the association may still be committing); one
+      // that survives the bounded retries reports an unavailable preview.
+      const status = () => host.querySelector('.image-block-status').textContent;
       img.dispatchEvent(new document.defaultView.Event('error'));
       assert.equal(img.hidden, true);
-      assert.equal(host.querySelector('.image-block-status').textContent, 'Preview unavailable: ' + file.name);
+      assert.equal(status(), 'Waiting for image: ' + file.name);
+      for (let retry = 0; retry < 3; retry++) {
+        await workspace.sync();
+        assert.equal(status(), 'Loading ' + file.name, 'a refresh asks for the same source again');
+        img.dispatchEvent(new document.defaultView.Event('error'));
+      }
+      assert.equal(status(), 'Preview unavailable: ' + file.name);
+      await workspace.sync();
+      assert.equal(status(), 'Preview unavailable: ' + file.name, 'retries are bounded');
       assert.equal(view.state.doc.child(1).attrs.attachmentId, attachmentId);
       assert.equal(workspace.history('view', 'undo'), true);
       await workspace.flush();
@@ -5023,12 +5018,9 @@ test('image picker accepts original formats, keeps MIME and handles an unavailab
       view.dispatch(view.state.tr.delete(from, from + 6));
     }
     assert.equal(pickerCalls, files.length);
-    assert.equal(blobTypes.length, files.length, 'undo/redo does not recreate each original URL');
-    assert.equal(revoked.length, 0);
   } finally {
     if ((await workspace.prepareClose()).safe) await workspace.releaseAfterClose();
     host.remove();
-    mediaResources.clear();
   }
 });
 

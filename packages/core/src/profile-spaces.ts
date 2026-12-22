@@ -137,21 +137,22 @@ export class ProfileSpaces {
       if (command.method === 'collection.view.list')
         return { ok: true, value: { views: this.store.listCollectionViews(command.spaceId, command.area) } };
       if (command.method === 'space.avatar.read') {
-        const image = this.store.readAvatarImage(command.spaceId, command.hash);
-        return { ok: true, value: {
-          spaceId: command.spaceId, hash: command.hash, mime: image.mime,
-          bytes: image.bytes.length, payload: toBase64(image.bytes),
-        } };
+        const { spaceId, hash } = command;
+        if (command.payload === false) return { ok: true, value: { spaceId, hash, ...this.store.avatarAsset(spaceId, hash) } };
+        const image = this.store.readAvatarImage(spaceId, hash);
+        return { ok: true, value: { spaceId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
       }
       if (command.method === 'folder.list')
         return { ok: true, value: { folders: this.store.listFolders(command.spaceId, command.area, command.parentFolderId, command.status) } };
       if (command.method === 'folder.icon.read') {
         const { spaceId, folderId, hash } = command;
+        if (command.payload === false) return { ok: true, value: { spaceId, folderId, hash, ...this.store.folderIconAsset(spaceId, folderId, hash) } };
         const image = this.store.readFolderIcon(spaceId, folderId, hash);
         return { ok: true, value: { spaceId, folderId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
       }
       if (command.method === 'page.icon.read') {
         const { spaceId, pageId, hash } = command;
+        if (command.payload === false) return { ok: true, value: { spaceId, pageId, hash, ...this.store.pageIconAsset(spaceId, pageId, hash) } };
         const image = this.store.readPageIcon(spaceId, pageId, hash);
         return { ok: true, value: { spaceId, pageId, hash, mime: image.mime, bytes: image.bytes.length, payload: toBase64(image.bytes) } };
       }

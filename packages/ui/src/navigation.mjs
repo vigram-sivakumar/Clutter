@@ -1,4 +1,6 @@
 const ID = /^[a-zA-Z0-9_-]{1,128}$/;
+/** Back/Forward entries per pane. Opening past it drops the oldest entries. */
+export const MAX_PANE_HISTORY = 128;
 const object = (value, keys) =>
   value &&
   typeof value === 'object' &&
@@ -37,7 +39,7 @@ export function parseNavigation(value) {
         pane.visited.some((id) => typeof id !== 'string' || !ID.test(id)) ||
         new Set(pane.visited).size !== pane.visited.length ||
         !Array.isArray(pane.history) ||
-        pane.history.length > 128 ||
+        pane.history.length > MAX_PANE_HISTORY ||
         pane.history.some(
           (id) =>
             typeof id !== 'string' || !ID.test(id) || !pane.visited.includes(id)
@@ -139,7 +141,9 @@ export class WindowNavigation {
       const { tab, pane } = this.pane(draft, location);
       if (!pane) throw Error('VIEW_NOT_AVAILABLE');
       if (this.page(pane) === pageId) return false;
-      pane.history = [...pane.history.slice(0, pane.index + 1), pageId];
+      // Like a browser, a full history drops its oldest Back entries so that
+      // opening a note never fails. Visited references are kept.
+      pane.history = [...pane.history.slice(0, pane.index + 1), pageId].slice(-MAX_PANE_HISTORY);
       pane.index = pane.history.length - 1;
       if (!pane.visited.includes(pageId)) pane.visited.push(pageId);
       draft.activeTabId = tab.id;

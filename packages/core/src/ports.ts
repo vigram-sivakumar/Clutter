@@ -53,6 +53,8 @@ export interface ProfileSpaceStore {
   updatePageMetadata(spaceId: string, pageId: string, expectedRevision: number,
     patch: PageMetadataPatch, operation: SpaceOperation, updatedAt: string): PageMetadata;
   readPageIcon(spaceId: string, pageId: string, hash: string): { mime: string; bytes: Uint8Array };
+  /** Authorizes the same reference as readPageIcon without reading its bytes. */
+  pageIconAsset(spaceId: string, pageId: string, hash: string): AssetMeta;
   recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
   listCollectionViews(spaceId: string, area: FolderArea): CollectionView[];
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,
@@ -67,6 +69,8 @@ export interface ProfileSpaceStore {
   changeFolderLifecycle(spaceId: string, folderId: string, expectedRevision: number, action: 'trash' | 'restore', operation: SpaceOperation, timestamp: string): Folder;
   deleteFolder(spaceId: string, folderId: string, expectedRevision: number, confirmationName: string, operation: SpaceOperation, pages?: readonly PageTransfer[]): FolderDeletion;
   readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
+  /** Authorizes the same reference as readFolderIcon without reading its bytes. */
+  folderIconAsset(spaceId: string, folderId: string, hash: string): AssetMeta;
   listSpaces(): Space[];
   findSpace(spaceId: string): Space | undefined;
   assertSpaceCreationAvailable(operation: SpaceOperation): void;
@@ -76,6 +80,8 @@ export interface ProfileSpaceStore {
   updateSpaceAvatar(spaceId: string, avatar: SpaceAvatar | null, operation: SpaceOperation): Space;
   publishAvatarImage(mime: string, bytes: Uint8Array): Promise<Extract<SpaceAvatar, { hash: string }>>;
   readAvatarImage(spaceId: string, hash: string): { mime: string; bytes: Uint8Array };
+  /** Authorizes the same reference as readAvatarImage without reading its bytes. */
+  avatarAsset(spaceId: string, hash: string): AssetMeta;
 }
 export type Root = {
   pageId: string;

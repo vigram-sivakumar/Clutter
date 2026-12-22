@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CoreClient } from '@clutter/core';
-import { WindowNavigation, parseNavigation } from '../../ui/src/navigation.mjs';
+import { MAX_PANE_HISTORY, WindowNavigation, parseNavigation } from '../../ui/src/navigation.mjs';
 import { WindowWorkspace } from '../../ui/src/window-workspace.mjs';
 import { WindowStateStore } from '../src/host/view-state.mjs';
 import { hash } from '../src/host/session.mjs';
@@ -48,6 +48,35 @@ test('ordinary note navigation stays in the current tab/pane and Back/Forward hi
   assert.deepEqual(nav.activePane.history, ['a', 'c']);
   assert.deepEqual(nav.activePane.visited, ['a', 'b', 'c']);
   assert.equal(nav.travel(1), false);
+});
+test('a full pane history drops its oldest Back entries instead of refusing navigation', () => {
+  const nav = new WindowNavigation(ids());
+  for (let n = 0; n < MAX_PANE_HISTORY; n++) nav.open(n % 2 ? 'a' : 'b');
+  assert.equal(nav.activePane.history.length, MAX_PANE_HISTORY);
+  const location = nav.location();
+  assert.equal(nav.open('c'), true);
+  assert.equal(nav.page(), 'c');
+  assert.equal(nav.activePane.history.length, MAX_PANE_HISTORY);
+  assert.equal(nav.activePane.index, MAX_PANE_HISTORY - 1);
+  assert.deepEqual(nav.activePane.history.slice(-3), ['b', 'a', 'c']);
+  assert.deepEqual(nav.activePane.visited, ['b', 'a', 'c']);
+  assert.deepEqual(nav.location(), location);
+  // A restored full history (the state that previously refused every open) recovers.
+  const restored = new WindowNavigation(ids(), nav.snapshot());
+  assert.equal(restored.open('d'), true);
+  assert.equal(restored.page(), 'd');
+  assert.equal(restored.travel(-1), true);
+  assert.equal(restored.page(), 'c');
+  // Branching from Back still replaces Forward entries before any trimming.
+  restored.open('e');
+  assert.deepEqual(restored.activePane.history.slice(-2), ['c', 'e']);
+  assert.equal(restored.activePane.history.length, MAX_PANE_HISTORY);
+  assert.equal(restored.travel(1), false);
+  // The decode bound itself is unchanged.
+  const tooLong = structuredClone(nav.snapshot());
+  tooLong.tabs[0].panes[0].history.push('c');
+  tooLong.tabs[0].panes[0].index++;
+  assert.throws(() => parseNavigation(tooLong), /INVALID_WINDOW_LAYOUT/);
 });
 test('each tab owns a split layout and each pane navigates independently, including notes open in another tab', () => {
   const nav = new WindowNavigation(ids(), undefined, {

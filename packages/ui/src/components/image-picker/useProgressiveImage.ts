@@ -4,6 +4,11 @@ import { imageQualityRegistry, isHigherImageQuality } from './imageQualityRegist
 
 interface Options {
   readonly scope: string;
+  /** The displayed reference within the scope. A changed reference keeps the
+   * loaded image on screen until its replacement settles. Defaults to scope. */
+  readonly reference?: string;
+  /** False when a failed replacement must not leave the previous image visible. */
+  readonly retainOnFailure?: boolean;
   readonly initialSrc: string;
   readonly enabled: boolean;
   /** Exact canonical identity, opt-in only for eligible quality variants. */
@@ -26,22 +31,26 @@ interface QualityRequest {
   readonly rejectedUpgrades?: readonly string[];
 }
 
-export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource, variantWidth, selectUpgrade }: Options) {
-  const start = (): QualityRequest => ({
-    scope, initialSrc, qualitySource,
-    src: qualitySource ? imageQualityRegistry.preferred(qualitySource, initialSrc) : initialSrc,
-  });
+export function useProgressiveImage({ scope, reference = scope, retainOnFailure, initialSrc, enabled, qualitySource, variantWidth, selectUpgrade }: Options) {
+  // Every occurrence starts from the light initial tier, which decodes in a few
+  // milliseconds. Starting a revisit directly at the remembered sharpest tier
+  // (up to ~7 MP) painted nothing until WebKit re-decoded it, after it had
+  // evicted the decoded bitmap. The remembered tier is still used: the first
+  // upgrade jumps straight to it while this tier stays on screen.
+  const start = (): QualityRequest => ({ scope, initialSrc, qualitySource, src: initialSrc });
   const [request, setRequest] = useState(start);
   const current = request.scope === scope && request.initialSrc === initialSrc && request.qualitySource === qualitySource
     ? request : start();
   if (current !== request) setRequest(current);
-  const presentation = useImagePresentation(current.src, { scope, reference: scope, silent: true });
+  const presentation = useImagePresentation(current.src, { scope, reference, silent: true, retainOnFailure });
   const visibleRef = useRef<HTMLImageElement>(null);
 
   // A hidden or actively repositioned surface should not have its visible
   // image node replaced mid-gesture. Return to the already loaded candidate
-  // without a new request; a later resize may reconsider the upgrade.
-  if (!enabled && presentation.status === 'loading' && presentation.retainedImage) {
+  // without a new request; a later resize may reconsider the upgrade. Only a
+  // quality candidate rolls back: a replaced reference must load its own URL.
+  if (!enabled && presentation.status === 'loading' && presentation.retainedImage &&
+    current.src !== initialSrc) {
     setRequest({ ...current, src: presentation.retainedImage.src });
   }
 
@@ -85,7 +94,10 @@ export function useProgressiveImage({ scope, initialSrc, enabled, qualitySource,
 
   const onLoad = (image?: HTMLImageElement) => {
     const retained = presentation.retainedImage;
-    if (retained && (!image || !visibleRef.current || !isHigherImageQuality(image, visibleRef.current))) {
+    // Only a quality candidate competes with the retained image; a replaced
+    // reference (the request's own initial source) always settles as loaded.
+    if (retained && current.src !== initialSrc &&
+      (!image || !visibleRef.current || !isHigherImageQuality(image, visibleRef.current))) {
       // A CDN may return fewer pixels than the requested tier. Restore the
       // already mounted node and retire only this URL for this occurrence.
       // Actual pixels also contradict any matching session quality hint.

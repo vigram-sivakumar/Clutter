@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import { PageWithCover } from '../../../packages/ui/src/features/page/PageWithCover.jsx';
 import { PageTitleSection } from '../../../packages/ui/src/components/page/PageTitleSection.jsx';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
+import { MediaUrlProvider } from '../../../packages/ui/src/components/image-picker/mediaUrl';
 import { sampleWide } from '../sampleMedia.mjs';
 import '../../../packages/ui/src/App.css';
 
@@ -17,7 +18,6 @@ const page = {
 const model = {
   browseUnsplash: async () => ({ results: [] }), openUnsplashLink() {}, notify() {}, setCover: async () => {},
   setPageIcon: async () => {}, preparePageIcon: async () => ({}), navigation: {}, selectPane() {}, pageId: page.id,
-  readPageCover: async () => new Blob(),
 };
 
 function Flow({ cover }) {
@@ -60,28 +60,57 @@ export const SameSourceCopyKeepsImage = {
   },
 };
 
+// Each page's stored cover has its own authorized URL; identical bytes keep
+// the decoded cover on screen while the copy's URL loads.
+function SameContentCopy() {
+  const [copy, setCopy] = useState(false);
+  const resolve = useCallback((reference) => `${sampleWide}#${reference.pageId}`, []);
+  return <MediaUrlProvider resolve={resolve} spaceId="story-space">
+    <div style={{ height: 520, display: 'grid' }}>
+      <Button onClick={() => setCopy(true)}>Open copy</Button>
+      <PageWithCover page={{ ...page, id: copy ? 'copy-of-cover-page' : page.id,
+        cover: { provider: 'asset', attachmentId: copy ? 'copy-cover' : 'story-cover', hash: 'story-hash' } }}
+        model={model} ownerDocument={document}>
+        {({ topCover, controls }) => <>{topCover}<PageTitleSection title={copy ? 'Copy of Weeknight pasta' : page.title} controls={controls} /></>}
+      </PageWithCover>
+    </div>
+  </MediaUrlProvider>;
+}
+
+export const SameContentCopyKeepsImage = {
+  render: () => <SameContentCopy />,
+  play: async ({ canvasElement }) => {
+    const image = canvasElement.querySelector('.page-cover__image');
+    await waitFor(() => expect(image?.complete && image?.naturalWidth > 0).toBe(true));
+    const cover = canvasElement.querySelector('.page-cover');
+    await userEvent.click(screen.getByRole('button', { name: 'Open copy' }));
+    await screen.findByText('Copy of Weeknight pasta');
+    expect(canvasElement.querySelector('.page-cover')).toBe(cover);
+    await waitFor(() => expect(canvasElement.querySelector('.page-cover__image')?.getAttribute('src'))
+      .toBe(`${sampleWide}#copy-of-cover-page`));
+    expect(canvasElement.querySelector('.page-cover__image')).toBeVisible();
+  },
+};
+
 function DelayedMedia() {
-  const [gate] = useState(() => {
-    let resolve;
-    const ready = new Promise(done => { resolve = done; });
-    return { ready, resolve };
-  });
-  const [host] = useState(() => ({ ...model,
-    readPageCover: async () => { await gate.ready; return (await fetch(sampleWide)).blob(); },
-  }));
+  const [ready, setReady] = useState(false);
+  // Until the host can name the URL, the stored cover reserves its frame.
+  const resolve = useCallback(() => ready ? sampleWide : '', [ready]);
   const [icon, setIcon] = useState({ src: '', pending: true });
-  async function load() {
-    gate.resolve();
+  function load() {
+    setReady(true);
     setIcon({ src: sampleWide, pending: false });
   }
-  return <div style={{ height: 520, display: 'grid' }}>
-    <Button onClick={load}>Load media</Button>
-    <PageWithCover page={{ ...page, emoji: undefined, configuredIcon: true, image: icon,
-      cover: { provider: 'asset', attachmentId: 'story-cover', hash: 'story-hash' } }}
-      model={host} ownerDocument={document}>
-      {({ topCover, controls }) => <>{topCover}<PageTitleSection title={page.title} controls={controls} /></>}
-    </PageWithCover>
-  </div>;
+  return <MediaUrlProvider resolve={resolve} spaceId="story-space">
+    <div style={{ height: 520, display: 'grid' }}>
+      <Button onClick={load}>Load media</Button>
+      <PageWithCover page={{ ...page, emoji: undefined, configuredIcon: true, image: icon,
+        cover: { provider: 'asset', attachmentId: 'story-cover', hash: 'story-hash' } }}
+        model={model} ownerDocument={document}>
+        {({ topCover, controls }) => <>{topCover}<PageTitleSection title={page.title} controls={controls} /></>}
+      </PageWithCover>
+    </div>
+  </MediaUrlProvider>;
 }
 
 export const ConfiguredMediaReservesLayout = {

@@ -1,8 +1,7 @@
-import { mediaResources } from './components/image-picker/mediaResources.mjs';
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { pickCollectionSort, fromBase64, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
+import { pickCollectionSort, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
@@ -25,7 +24,7 @@ export class WindowWorkspace {
     browseUnsplash,
     openUnsplashLink,
     reportDiagnostic,
-    readAvatar,
+    mediaUrl,
   }) {
     Object.assign(this, {
       client,
@@ -42,7 +41,7 @@ export class WindowWorkspace {
       browseUnsplash,
       openUnsplashLink,
       reportDiagnostic,
-      readAvatar,
+      mediaUrl,
     });
     this.navigationOptions = Object.freeze({ allowDuplicateNoteInTab });
     this.navigation = new WindowNavigation(
@@ -191,10 +190,6 @@ export class WindowWorkspace {
     const reply = await this.client.execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: this.spaceId });
     if (!reply.ok || version !== this.pageMetadataVersion) return false;
     if(stable(reply.value.metadata)===stable(this.pageMetadata))return true;
-    for (const old of this.pageMetadata) {
-      const next = reply.value.metadata.find(item => item.pageId === old.pageId);
-      if (stable(old.icon) !== stable(next?.icon)) mediaResources.invalidate(this.readPageIcon, old.pageId);
-    }
     this.pageMetadata = reply.value.metadata;
     for(const [pageId,editor] of this.editors)editor.setReadOnly(this.metadataFor(editor.ownerNoteId ?? pageId)?.status==='trashed');
     this.descriptionChanged();return true;
@@ -242,7 +237,6 @@ export class WindowWorkspace {
         if(remaining)throw Error('NAVIGATION_CHECKPOINT_REQUIRED');
       }
       for(const id of unavailablePageIds){
-        this.retireMedia(id);
         const editor=this.editors.get(id);if(!editor)continue;
         if(!item.safe || !await editor.retireAfterSavedMutation())throw Error('UNSAVED_CONTEXT');
         this.surfaces?.retirePages([id]);this.editors.delete(id);
@@ -270,12 +264,6 @@ export class WindowWorkspace {
     const raw = error?.code ?? error?.message;
     const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]{1,79}$/.test(raw) ? raw : error?.name ?? 'Error';
     try { this.reportDiagnostic?.({ method, spaceId: this.spaceId, pageId, stage, code, operationId, settlementId }); } catch {}
-  }
-  retireMedia(pageId) {
-    mediaResources.invalidate(this.readPageIcon, pageId);
-    mediaResources.invalidate(this.readPageCover, pageId);
-    mediaResources.invalidate(this.readFolderIcon, pageId);
-    for (const id of pageId ? [pageId] : this.editors.keys()) mediaResources.invalidate(this.client, id);
   }
   changeNote(pageId,method,revision,extra={}) {
     if(this.frozen)return Promise.reject(Error('Wait until the window is ready.'));
@@ -667,11 +655,6 @@ export class WindowWorkspace {
       .map(([key, entry]) => this.submitResourceChange(key, entry.input)));
     return !this.pageMetadataTasks.size && ![...this.resourceWrites.keys()].some(key => key.startsWith('page-metadata-action:'));
   }
-  readPageIcon = async (pageId, hash) => {
-    const result = await this.client.execute({ apiVersion: 1, method: 'page.icon.read',
-      spaceId: this.spaceId, pageId, hash });
-    return result.ok ? new Blob([fromBase64(result.value.payload)], { type: result.value.mime }) : undefined;
-  };
   setCollectionSort(parentFolderId, key) {
     if (this.frozen) throw Error('Wait until the window is ready.');
     const target = 'view:' + (parentFolderId ?? 'root');
@@ -696,10 +679,6 @@ export class WindowWorkspace {
     });
     if (!result.ok || version !== this.folderListVersion ||
         stable(result.value.folders) === stable(this.folders)) return;
-    for (const old of this.folders) {
-      const next = result.value.folders.find(item => item.folderId === old.folderId);
-      if (stable(old.icon) !== stable(next?.icon)) mediaResources.invalidate(this.readFolderIcon, old.folderId);
-    }
     this.folders = result.value.folders;
     this.changed();
   }
@@ -934,7 +913,6 @@ export class WindowWorkspace {
           draft.revision = saved.revision;
         const existing = this.metadataFor(saved.pageId);
         if (!existing || existing.revision <= saved.revision) {
-          if (existing && stable(existing.icon) !== stable(saved.icon)) mediaResources.invalidate(this.readPageIcon, saved.pageId);
           this.pageMetadata = [...this.pageMetadata.filter(item => item.pageId !== saved.pageId), saved];
           this.descriptionChanged();
         }
@@ -943,8 +921,6 @@ export class WindowWorkspace {
       }
       ++this.folderListVersion;
       if (input.method === 'folder.update') {
-        const existing = this.folders.find(item => item.folderId === folderId);
-        if (existing && stable(existing.icon) !== stable(saved.icon)) mediaResources.invalidate(this.readFolderIcon, folderId);
         this.folders = this.folders.map(current => current.folderId === folderId ? saved : current);
         this.changed();
       }
@@ -958,20 +934,9 @@ export class WindowWorkspace {
     if (!result.ok) throw Error('Could not load folders.');
     return result.value.folders;
   };
-  readFolderIcon = async (folderId, hash, spaceId = this.spaceId) => {
-    const result = await this.client.execute({
-      apiVersion: 1, method: 'folder.icon.read', spaceId, folderId, hash,
-    });
-    return result.ok ? new Blob([fromBase64(result.value.payload)], { type: result.value.mime }) : undefined;
-  };
   async refreshSpaces() {
     const result = await this.client.execute({ apiVersion: 1, method: 'space.list' });
     if (!result.ok || JSON.stringify(result.value.spaces) === JSON.stringify(this.spaces)) return;
-    for (const old of this.spaces) {
-      const next = result.value.spaces.find(item => item.spaceId === old.spaceId);
-      if (stable(old.avatar) !== stable(next?.avatar) && this.readAvatar)
-        mediaResources.invalidate(this.readAvatar, old.spaceId);
-    }
     this.spaces = result.value.spaces;
     const current = this.spaces.find(space => space.spaceId === this.spaceId);
     if (current) this.spaceName = current.displayName;
@@ -1363,6 +1328,7 @@ export class WindowWorkspace {
         nextId: this.nextId,
         isReadOnly: () => this.isPageReadOnly(pageId),
         viewOptions: { insertionPolicies: this.insertionPolicies },
+        mediaUrl: this.mediaUrl,
         openTask: async (taskId, source) => {
           if (!this.canNavigate || this.pageId !== pageId ||
             source.closest('[data-pane]')?.dataset.pane !== this.navigation.activePane?.id)
@@ -1384,7 +1350,6 @@ export class WindowWorkspace {
         onChanged: ({ title, cover }) => {
           const coverChanged = JSON.stringify(this.covers.get(pageId)) !== JSON.stringify(cover);
           if (coverChanged) {
-            if (this.covers.has(pageId)) mediaResources.invalidate(this.readPageCover, pageId);
             if (cover) this.covers.set(pageId, cover);
             else this.covers.delete(pageId);
           }
@@ -1505,15 +1470,6 @@ export class WindowWorkspace {
     this.coverWrites.set(pageId, entry);
     return this.submitCover(entry);
   }
-  readPageCover = async (pageId, cover) => {
-    const result = await this.client.execute({
-      apiVersion: 1, spaceId: this.spaceId, pageId, method: 'media.read',
-      attachmentId: cover.attachmentId,
-    });
-    if (!result.ok || result.value.role !== 'cover' || result.value.hash !== cover.hash)
-      throw Error('COVER_REFERENCE_CHANGED');
-    return new Blob([fromBase64(result.value.payload)], { type: result.value.mime });
-  };
 
   submitCover(entry) {
     if (entry.inflight) return entry.inflight;
@@ -1547,7 +1503,6 @@ export class WindowWorkspace {
           accepted = read.value.cover;
         }
         this.coverWrites.delete(entry.pageId);
-        if (stable(this.covers.get(entry.pageId)) !== stable(accepted)) mediaResources.invalidate(this.readPageCover, entry.pageId);
         if (accepted) this.covers.set(entry.pageId, accepted);
         else this.covers.delete(entry.pageId);
         this.changed();

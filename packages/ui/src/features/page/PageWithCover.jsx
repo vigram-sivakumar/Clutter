@@ -10,7 +10,7 @@ import { PageCoverPicker } from './PageCoverPicker.jsx';
 import { PageTitleSection } from '../../components/page/PageTitleSection.jsx';
 import { PageBanner } from '../../components/page/PageBanner.jsx';
 import { PageHeaderControls } from './PageHeaderControls.jsx';
-import { useMediaSource } from '../../components/image-picker/useMediaSource';
+import { useMediaUrl } from '../../components/image-picker/mediaUrl';
 import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
@@ -25,16 +25,18 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   const layout = layouts.get(page.id) ?? defaultLayout;
   const { placement, hidden } = layout;
   const asset = savedNote && page.cover?.provider === 'asset' ? page.cover : null;
-  const attachmentId = asset?.attachmentId, assetHash = asset?.hash;
-  const loadCover = useCallback(() => model.readPageCover(page.id, { attachmentId, hash: assetHash }),
-    [model, page.id, attachmentId, assetHash]);
-  const loaded = useMediaSource(model.readPageCover, page.id,
-    asset ? JSON.stringify([attachmentId, assetHash, attempt]) : undefined, loadCover, assetHash, true);
+  // A stored cover has a display URL from its first render, like an external one.
+  const assetUrl = useMediaUrl(asset
+    ? { kind: 'page-attachment', pageId: page.id, attachmentId: asset.attachmentId, hash: asset.hash } : null);
   const savedCover = useMemo(() => {
     if (!page.cover) return null;
-    if (page.cover.provider === 'asset') return { src: loaded.src ?? '', isLocal: true, pending: !loaded.src && loaded.status === 'loading' };
+    // Identical stored bytes are one presentation identity across pages, so a
+    // duplicate keeps the decoded cover while its own authorized URL settles.
+    if (page.cover.provider === 'asset') {
+      return { src: assetUrl ?? '', identity: `asset:${page.cover.hash}`, isLocal: true, pending: !assetUrl };
+    }
     return { src: page.cover.src, ...(page.cover.provider === 'unsplash' ? { unsplash: page.cover } : {}) };
-  }, [page.cover, loaded]);
+  }, [page.cover, assetUrl]);
   const cover = savedNote ? savedCover : preview;
   const hasCover = savedNote ? Boolean(page.cover) : Boolean(cover);
   const headerActions = useRef(null);
@@ -50,7 +52,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   const attachCover = useCallback((slot) => {
     if (slot && coverHost.parentNode !== slot) slot.appendChild(coverHost);
   }, [coverHost]);
-  const coverFailed = Boolean(asset && loaded.status === 'failed') || (cover !== null && failedCover === cover);
+  const coverFailed = cover !== null && failedCover === cover;
   const coverHidden = hidden || (placement === 'side' && coverSuppressed);
   const visibleCover = cover && !coverHidden && !coverFailed;
   const hasTopCover = placement === 'above' && Boolean(visibleCover);
@@ -174,7 +176,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
     <aside className="page-cover" data-hidden={coverHidden || undefined} aria-busy="true" />
   ) : (
     <PageCover
-      key={JSON.stringify([cover.src, attempt])}
+      key={JSON.stringify([cover.identity ?? cover.src, attempt])}
       image={cover}
       resource={page}
       placement={placement}

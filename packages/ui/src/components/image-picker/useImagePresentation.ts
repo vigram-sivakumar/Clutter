@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { decodeLoadedImage } from './loadImageElement';
-import { imageReadiness } from './mediaResources.mjs';
+import { imageReadiness } from './imageReadiness.mjs';
 
 type ImageStatus = 'loading' | 'loaded' | 'failed';
 

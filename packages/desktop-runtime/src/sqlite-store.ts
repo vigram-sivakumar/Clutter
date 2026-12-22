@@ -497,12 +497,16 @@ export class SqliteProfile implements ProfileSpaceStore {
     return { type: 'image', hash: result.digest, mime, bytes: result.meta.bytes };
   }
 
-  readAvatarImage(spaceId: string, hash: string): { mime: string; bytes: Uint8Array } {
+  avatarAsset(spaceId: string, hash: string): AssetMeta {
     const avatar = this.findSpace(spaceId)?.avatar;
     if (!avatar || !('hash' in avatar) || avatar.hash !== hash)
       throw new Fault('AVATAR_NOT_FOUND');
-    const { mime, bytes } = avatar;
-    return { mime, bytes: readObject({ dir: this.directory }, hash, { mime, bytes }) };
+    return { mime: avatar.mime, bytes: avatar.bytes };
+  }
+
+  readAvatarImage(spaceId: string, hash: string): { mime: string; bytes: Uint8Array } {
+    const asset = this.avatarAsset(spaceId, hash);
+    return { mime: asset.mime, bytes: readObject({ dir: this.directory }, hash, asset) };
   }
 
   listResourceMetadata(spaceId: string): ResourceMetadata[] {
@@ -625,10 +629,15 @@ export class SqliteProfile implements ProfileSpaceStore {
     return next;
   }
 
-  readPageIcon(spaceId: string, pageId: string, hash: string): { mime: string; bytes: Uint8Array } {
+  pageIconAsset(spaceId: string, pageId: string, hash: string): AssetMeta {
     const icon = this.pageMetadata(spaceId, pageId)[0]?.icon;
     if (!icon || !('hash' in icon) || icon.hash !== hash) throw new Fault('PAGE_ICON_NOT_FOUND');
-    return { mime: icon.mime, bytes: readObject({ dir: this.directory }, hash, { mime: icon.mime, bytes: icon.bytes }) };
+    return { mime: icon.mime, bytes: icon.bytes };
+  }
+
+  readPageIcon(spaceId: string, pageId: string, hash: string): { mime: string; bytes: Uint8Array } {
+    const asset = this.pageIconAsset(spaceId, pageId, hash);
+    return { mime: asset.mime, bytes: readObject({ dir: this.directory }, hash, asset) };
   }
 
   private resourceMetadata(spaceId: string, resource?: ResourceRef): ResourceMetadata[] {
@@ -1242,13 +1251,18 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (checkpoint?.busy) throw new Fault('STORE_UNAVAILABLE');
   }
 
-  readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array } {
+  folderIconAsset(spaceId: string, folderId: string, hash: string): AssetMeta {
     const row = this.db.prepare('SELECT icon FROM folders WHERE space_id=? AND folder_id=? AND icon_hash=?')
       .get(spaceId, folderId, hash);
     if (!row) throw new Fault('FOLDER_ICON_NOT_FOUND');
     const icon = parseSpaceAvatar(JSON.parse(String(row.icon)));
     if (!('hash' in icon) || icon.hash !== hash) throw new Fault('FOLDER_ICON_NOT_FOUND');
-    return { mime: icon.mime, bytes: readObject({ dir: this.directory }, hash, { mime: icon.mime, bytes: icon.bytes }) };
+    return { mime: icon.mime, bytes: icon.bytes };
+  }
+
+  readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array } {
+    const asset = this.folderIconAsset(spaceId, folderId, hash);
+    return { mime: asset.mime, bytes: readObject({ dir: this.directory }, hash, asset) };
   }
 
   assertSpaceCreationAvailable(operation: SpaceOperation): void {

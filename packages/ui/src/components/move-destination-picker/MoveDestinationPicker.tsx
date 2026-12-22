@@ -4,7 +4,6 @@ import type { RefObject, ReactNode } from 'react';
 import { MoveSpaceSelector } from './MoveSpaceSelector';
 import type { MoveSpaceOption } from './MoveSpaceSelector';
 import { SpaceAvatar } from '../space-avatar/SpaceAvatar';
-import type { ReadSpaceAvatar } from '../space-avatar/SpaceAvatar';
 
 import { Overlay } from '../overlay/Overlay';
 import { Popover } from '../popover/Popover';
@@ -26,7 +25,6 @@ export interface MoveDestinationPickerProps {
   spaces?: readonly MoveSpaceOption[];
   spaceId?: string;
   onSpaceChange?: (id: string) => void;
-  readSpaceAvatar?: ReadSpaceAvatar;
   /** Caller-owned feedback, including preview, loading or errors. */
   status?: ReactNode;
   /** Omit the anchor for a centered picker when the triggering surface disappears. */
@@ -88,7 +86,6 @@ export function MoveDestinationPicker({
   spaces,
   spaceId,
   onSpaceChange,
-  readSpaceAvatar,
   status,
   footer,
   recentDestinationIds,
@@ -105,7 +102,7 @@ export function MoveDestinationPicker({
   }, [recentDestinationIds]);
   const destinations = useMemo(() => orderDestinations(items, compare), [items, compare]);
   const header = spaces && spaceId && onSpaceChange
-    ? <MoveSpaceSelector spaces={spaces} value={spaceId} onChange={onSpaceChange} readAvatar={readSpaceAvatar} />
+    ? <MoveSpaceSelector spaces={spaces} value={spaceId} onChange={onSpaceChange} />
     : rootAvatar ? <span className="move-destination-picker__space-label"><SpaceAvatar {...rootAvatar} />{rootAvatar.name}</span>
       : 'Choose a destination';
 

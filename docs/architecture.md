@@ -593,8 +593,8 @@ file (base64 input, existing 20 MiB asset limit). Local uploads use the
 existing immutable asset publication and single revision-owned `cover`
 attachment role, preserving original bytes and image MIME. Both codecs
 derive `{ provider: "asset", attachmentId, hash }` from that attachment;
-the UI loads bytes through scoped `media.read` and owns only a temporary
-display URL. The upload payload is not document content or icon metadata.
+the UI displays it through the owner media URL described in Shared media
+presentation. The upload payload is not document content or icon metadata.
 Replacing or clearing any cover changes its attachment and external
 reference atomically; historical roots retain their original links. The
 existing media import/replace commands for the cover role clear an external
@@ -615,56 +615,103 @@ The picker uses small thumbnails. A selected cover checks its initial
 display image before replacing the current cover. Shared image presentation
 keeps the loaded tier on screen while a larger image decodes. Resizing changes
 display URLs without modifying the stored photo reference or its credit.
+Every occurrence, including a revisit, first shows the light initial tier. The
+session quality hint only lets the first upgrade jump straight to the
+sharpest tier already seen. Revisits used to start at that remembered tier (up
+to about 7 MP). WebKit had often evicted its decoded bitmap, so the cover
+stayed blank for roughly 70–190 ms while it re-decoded (measured in the native
+app, 22 December 2026).
 
 ### Shared media presentation
 
-The installed React 18.3.1 supplies `useSyncExternalStore` for subscriptions;
-`useMemo` does not provide a durable shared resource cache and React `cache()`
-is a Server Component API. The UI uses the public `lru-cache` 11.5.1 runtime
-APIs for inflight request deduplication, bounds and eviction. No framework
-upgrade, query framework or custom eviction algorithm is needed.
+Stored media (page icons, folder icons, Space avatars and page image
+attachments, which include uploaded covers and editor image blocks) is
+displayed through one owner-served URL contract. Every present and future
+surface that shows stored media uses it; no surface reads bytes, creates Blob
+URLs or invalidates media.
 
-`components/image-picker/mediaResources.mjs` owns window-local presentation
-resources. Its reference identity contains the scoped Core reader, owner ID
-and immutable reference. A bounded authorisation-result cache stores only
-content keys. The content cache owns Blobs and display URLs, limited to 256
-idle resources / 64 MiB of original bytes. Mounted subscribers pin their
-resources outside the idle budget; eviction cannot revoke an image still in
-use. Browser decoded-pixel memory is managed by the browser, not this byte
-budget. Every previously unseen scoped reference still goes through Core;
-a matching content hash alone never grants a new page/attachment access.
-Only successfully verified hashes may share an existing content resource
-within that reader scope. An evicted byte resource requires a new scoped read.
-Failures are occurrence state, not permanent negative cache entries.
+**Reference codec.** `@clutter/core` `media-reference.ts` defines the
+`MediaReference` union and its one path codec,
+`/media/v1/<kind>/<spaceId>/<owner ids…>/<sha256>`. IDs are restricted
+to `[A-Za-z0-9_-]{1,128}` and the hash to 64 lowercase hex digits; anything
+else is `INVALID_MEDIA_REFERENCE`. `mediaReadCommand` maps a reference to the
+existing scoped Core read (`page.icon.read`, `folder.icon.read`,
+`space.avatar.read`, `media.read`). A new media kind adds a union member and its
+existing read; it never adds a second delivery path.
 
-The React adapter subscribes with `useSyncExternalStore`. Imperative editor
-NodeViews consume the same source/subscription contract injected by the UI
-host; the editor neither imports UI nor allocates/revokes its own display URLs.
-Sidebar notes/folders, favourites, breadcrumbs, page icons, Space avatars,
-details forms, move destinations and uploaded covers use this owner. Temporary
-upload previews and export/download URLs remain explicit, short-lived local
-resources, not persisted or cached identities.
+**Metadata-only authorisation.** Those four reads accept `payload: false`.
+Core then performs the identical reference, scope and attachment checks and
+returns the file metadata (`mime`, `bytes`, `hash`) without reading the vault
+object. `payload: true` is not a valid value. `CoreClient` rejects a
+metadata reply that carries a payload, and a full reply whose payload length
+or SHA-256 does not match.
 
-Known icon/cover references reserve their fixed slots before bytes resolve.
-Loading does not first display a different system identity. Failed icons keep
-their slot and existing fallback/recovery controls. Warm references synchronously
-supply the same URL. A bounded decoded-URL hint lets presentation avoid hiding
-an already usable image on remount; native load/error/decode events remain
-authoritative. External linked images keep canonical URLs and the browser's
-HTTP cache; Unsplash keeps the existing progressive quality policy and credit.
-A cold network load still takes time and HTTP cache retention is not guaranteed.
-Editor image blocks currently have no persisted dimensions, so exact cold-load
-body aspect ratios cannot be reserved without a future metadata contract. They
-already share source lifetimes; this change does not invent document dimensions.
+**Owner route.** The detached owner serves `GET /media/v1/...` on its loopback
+origin. The route requires the HttpOnly, SameSite=Strict, `Path=/media/`
+`clutter_media` cookie. The owner sets this cookie, with a random value per owner
+process, on every reply authenticated with the UI token. Admin, automation and
+unknown tokens never receive it, and the cookie is not a bearer credential for
+`/api`. Each request runs the mapped Core read as the UI peer with read scope,
+inside the owner's request context and drain tracking:
 
-Metadata replacement invalidates the old scoped icon/cover reference. Confirmed
-purge/move retires unavailable page sources; Space switches retire the previous
-workspace's readers without invalidating the newly opened workspace. Pending
-reads cannot publish after invalidation. Shutdown releases resources; failure
-of a new reference never revokes another authorised view's shared bytes.
+- A query string, a malformed path, an unauthorised or missing reference, or a
+  reply whose hash or `image/*` MIME does not match gives `404` with
+  `Cache-Control: no-store`. No cookie gives `403`, and draining gives `503`.
+- `If-None-Match` equal to the content `ETag` is authorised with
+  `payload: false` and answered `304`. Otherwise the full read's bytes are
+  returned.
+- Successful replies carry `ETag "<sha256>"`, `Cache-Control: private,
+  no-cache`, `X-Content-Type-Options: nosniff`,
+  `Cross-Origin-Resource-Policy: same-origin` and the CSP
+  `default-src 'none'; sandbox`.
 
-The emitted CSP permits the existing HTTP(S) linked-cover contract in `img-src`
-and only the exact Tauri IPC origins in `connect-src`, alongside self. Image
+So the WebView's HTTP cache serves warm bytes, but every display revalidates
+through Core. A removed, moved or purged reference stops displaying on its
+next request without any UI invalidation. Identical content shares cached
+bytes only after its own reference is authorised; a matching hash alone never
+grants access.
+
+**WebView storage is a disposable cache.** The Tauri window uses the
+app-private persistent WebKit data store (it is no longer `incognito`), so
+cached media survives relaunch and a cold open of uploaded media is a local
+revalidation. Nothing durable may live in WebView storage; deleting it only
+costs a refetch. Linked and Unsplash images keep their canonical remote URLs
+and the browser HTTP cache. Unsplash's hotlinking terms forbid proxying, so
+offline display of remote images depends on that cache and is not guaranteed.
+
+**UI resolver.** The host (`apps/desktop/web/main.mjs`) supplies
+`mediaUrl(reference)`. Shared UI consumes it only through
+`components/image-picker/mediaUrl.tsx`:
+
+- `MediaUrlProvider`, mounted around the workspace with the window's Space as the
+  default `spaceId`.
+- `useMediaUrl(reference)` for one slot.
+- `useMediaUrlResolver()` for lists and imperative owners.
+
+An invalid reference resolves to `undefined`, and its slot keeps its fallback.
+`useResourceIconSource(icon, owner)` returns a linked icon's `src` or the
+media URL for page and folder icons. Its consumers are sidebar notes and
+folders, favourites, breadcrumbs, the page header, details forms and move
+destinations. `SpaceAvatar` resolves `space-avatar`. Covers resolve
+`page-attachment`. EditorWorkspace injects the same resolver into editor
+image NodeViews, so the editor neither imports UI nor allocates display URLs.
+Temporary upload previews and export/download URLs remain explicit,
+short-lived local resources, not stored media identities.
+
+Known icon/cover references reserve their fixed slots and have a display URL
+on their first render; loading does not first display a different system
+identity. Native load/error/decode events are authoritative. The bounded
+`imageReadiness` hint (512 URLs) lets presentation avoid hiding an already
+decoded URL on remount. Failed icons keep their slot and existing
+fallback/recovery controls. Editor image blocks show "Waiting for image" after
+a load error and retry on the workspace refresh, at most three times per
+reference, before showing "Preview unavailable", so an undecodable image is
+not refetched forever. Editor image blocks have no persisted dimensions, so
+cold-load body aspect ratios cannot be reserved without a future metadata
+contract.
+
+The emitted CSP permits `'self'` (owner media URLs) and the existing HTTP(S)
+linked-cover contract in `img-src`, and only the exact Tauri IPC origins in `connect-src`, alongside self. Image
 requests use no-referrer. This does not permit remote scripts or cross-origin
 application API connections. The WebKit devtools IPC fallback warning is distinct
 from a Core/HTTP command error.
@@ -691,13 +738,14 @@ recreate the cover, image element, or shared progressive loading state. The
 slots and host contribute no layout boxes of their own. Cover actions and layout
 belong to the current page, while the mounted image belongs to its source.
 Opening a duplicate with the same image keeps the decoded element and quality
-state. Each new local attachment still receives a scoped media read; identical
-immutable bytes retain the one existing display URL while that read settles.
-Different content and model replace the relevant occurrence. A failed scoped
-read removes that view's retained display; Retry reauthorises the reference and
-may reuse successfully cached immutable bytes. Unmount releases a lease rather
-than revoking the shared URL. The window media owner retires idle URLs on
-bounded-cache eviction and all URLs at shutdown.
+state. A stored cover's presentation identity is its content hash: a copy's
+own authorised URL loads while the identical decoded image stays on screen
+(`useDisplayImage` scope = identity, reference = URL). A linked cover's identity
+is its URL. Different content replaces the occurrence. A copy URL that fails
+to load never keeps the previous page's bytes (`retainOnFailure: false`); the
+cover shows its recovery, and Retry reloads that URL. Progressive
+quality rollback applies only to quality candidates, never to a replaced
+reference.
 Resizing may request
 a sharper tier, while the existing presentation retains the decoded visible
 image until the replacement is ready. Input within the top cover follows the
@@ -748,8 +796,12 @@ native durability/security and release qualification remain open.
 
 Current bounds (64 tabs,8 panes/tab,128 history entries,1024 visited references/pane,
 512KiB serialized layout) are explicit development admission limits, not final
-product UX commitments. Limit refusal does not truncate histories or silently discard
-contexts. Tab/pane closing/reordering/resizing, native navigation gestures and complete
+product UX commitments. Pane history is the one exception to refusal (user decision,
+22 December 2026): like a browser, opening a note in a full pane drops the oldest
+Back entries (`MAX_PANE_HISTORY`) and keeps its visited references, so navigation
+never stops working. Refusing that open left a window unable to open any note once
+ordinary use reached 128 entries. Decoding still rejects a stored history over the
+bound. Other limit refusals do not truncate or silently discard contexts. Tab/pane closing/reordering/resizing, native navigation gestures and complete
 multi-window UX are outside54. Stage3 editor/familiar-UI UX must be discussed with the
 user one question at a time before implementation. Current UI is still provisional.
 

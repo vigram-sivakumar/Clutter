@@ -294,7 +294,7 @@ class PageOperations {
         attachmentId: c.attachmentId,
         ...link,
         ...this.vault.assetMeta(link.hash),
-        payload: toBase64(this.vault.readAsset(link.hash)),
+        ...(c.payload === false ? {} : { payload: toBase64(this.vault.readAsset(link.hash)) }),
       };
     }
     if (c.method === 'editor.open') {

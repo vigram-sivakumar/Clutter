@@ -1,6 +1,6 @@
 import { parseWindowState } from '../../ui/src/windowState.mjs';
 import { screenshotPng } from './fixtures/image-data.mjs';
-import { SpaceService } from '@clutter/core';
+import { SpaceService, mediaReferencePath } from '@clutter/core';
 import { qualifiedEngine } from '@clutter/editor/backend';
 import { SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { build } from 'esbuild';
@@ -257,6 +257,92 @@ test('parallel app-closed launchers attach to one reserved owner; CLI, MCP and U
     JSON.parse((await run(dir, [], JSON.stringify(command(m)))).out),
     expected
   );
+});
+test('owner media URLs need the UI media session cookie and revalidate every display through Core', async () => {
+  const dir = await session(),
+    m = readSession(dir, resources);
+  assert.equal((await run(dir)).code, 0);
+  const url = `http://127.0.0.1:${m.port}`;
+  const rpc = async (c) => {
+    const response = await fetch(url + '/api', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + m.tokens.ui, 'content-type': 'application/json' },
+      body: JSON.stringify(c),
+    });
+    const reply = await response.json();
+    assert.equal(reply.ok, true, JSON.stringify(reply));
+    return reply.value;
+  };
+  const content = pageContent('Media URL');
+  const created = await rpc(command(m, {
+    method: 'page.create', operationId: 'create-media-url-page', kind: 'note', content, properties: {},
+  }));
+  const original = screenshotPng();
+  const prepared = await rpc(command(m, {
+    method: 'media.prepare', operationId: 'media-url-image', mime: 'image/png', payload: original.toString('base64'),
+  }));
+  content.value.content.push({
+    type: 'image_block',
+    attrs: { blockId: 'media-url-image', attachmentId: 'media-url-image', hash: prepared.preparedAsset,
+      name: 'screenshot.png', indent: 0, parentId: null },
+  });
+  const placed = await rpc(command(m, {
+    method: 'page.update', operationId: 'place-media-url-image', expectedHead: created.head, patch: { content },
+  }));
+  const path = mediaReferencePath({ kind: 'page-attachment', spaceId: m.spaceId, pageId: created.pageId,
+    attachmentId: 'media-url-image', hash: prepared.preparedAsset });
+  const get = (address, headers = {}) => fetch(url + address, { headers });
+
+  // No session: refused without revealing whether the reference exists.
+  const anonymous = await get(path);
+  assert.equal(anonymous.status, 403);
+  assert.equal(anonymous.headers.get('cache-control'), 'no-store');
+  // Only UI-authenticated replies carry the media session; the window therefore
+  // holds it before any reply tells it about a media reference.
+  const status = (token) => fetch(url + '/status', { headers: { authorization: 'Bearer ' + token } });
+  for (const token of [m.tokens.admin, m.tokens.automation, 'wrong'].filter(Boolean))
+    assert.equal((await status(token)).headers.get('set-cookie'), null);
+  const started = await status(m.tokens.ui);
+  assert.equal(started.status, 200);
+  const setCookie = started.headers.get('set-cookie');
+  assert.match(setCookie, /^clutter_media=[0-9a-f-]{36}; Path=\/media\/v1\/; HttpOnly; SameSite=Strict$/);
+  const cookie = setCookie.split(';')[0];
+  assert.equal((await get(path, { cookie: 'clutter_media=forged' })).status, 403);
+
+  // Full read: exact bytes, validated MIME, content-hash ETag, revalidation required.
+  const full = await get(path, { cookie });
+  assert.equal(full.status, 200);
+  assert.deepEqual(Buffer.from(await full.arrayBuffer()), original);
+  assert.equal(full.headers.get('content-type'), 'image/png');
+  assert.equal(full.headers.get('etag'), `"${prepared.preparedAsset}"`);
+  assert.equal(full.headers.get('cache-control'), 'private, no-cache');
+  assert.equal(full.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(full.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.equal(full.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+
+  // Revalidation authorizes through Core and transfers no bytes.
+  const revalidated = await get(path, { cookie, 'if-none-match': `"${prepared.preparedAsset}"` });
+  assert.equal(revalidated.status, 304);
+  assert.equal((await revalidated.arrayBuffer()).byteLength, 0);
+
+  // A reference that does not name this content, or is malformed, is not served.
+  const otherHash = 'f'.repeat(64);
+  for (const address of [
+    path.replace(prepared.preparedAsset, otherHash),
+    path + '?refresh=1',
+    path.replace('/page-attachment/', '/page-icon/'),
+    '/media/v1/page-attachment/../secret/' + prepared.preparedAsset,
+  ]) assert.equal((await get(address, { cookie })).status, 404, address);
+
+  // Removing the image from the page revokes the URL, including revalidation.
+  content.value.content.pop();
+  await rpc(command(m, {
+    method: 'page.update', operationId: 'remove-media-url-image', expectedHead: placed.head, patch: { content },
+  }));
+  assert.equal((await get(path, { cookie })).status, 404);
+  const stale = await get(path, { cookie, 'if-none-match': `"${prepared.preparedAsset}"` });
+  assert.equal(stale.status, 404);
+  assert.equal(stale.headers.get('cache-control'), 'no-store');
 });
 test('an unrelated listener cannot cause a fallback owner or writes through another endpoint', async () => {
   const dir = await session(),
@@ -5527,8 +5613,6 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   let count = 0;
   ui.dom.window.URL.createObjectURL = () => 'blob:note-icon-' + (++count);
   ui.dom.window.URL.revokeObjectURL = src => revoked.push(src);
-  peer.dom.window.URL.createObjectURL = () => 'blob:peer-note-icon';
-  peer.dom.window.URL.revokeObjectURL = () => {};
   const input = picker().querySelector('input[type=file]');
   const imageBytes = screenshotPng(3, 2);
   const file = new ui.dom.window.File([imageBytes], 'icon.png', { type: 'image/png' });
@@ -5538,13 +5622,20 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   assert.ok(validationImage);
   validationImage.dispatchEvent(new ui.dom.window.Event('load'));
   ui.dom.window.Image = OriginalImage;
-  await ui.wait(() => !picker() && ui.doc.querySelector('.page-title-section__controls img')?.src.startsWith('blob:note-icon-'));
-  await peer.wait(() => peer.doc.querySelector('.page-title-section__controls img')?.src === 'blob:peer-note-icon');
+  // The saved icon displays from its owner media URL in every window and in the
+  // breadcrumb; only the upload preview was a temporary local Blob URL.
+  const savedSource = (browser) => browser.doc.querySelector('.page-title-section__controls img')?.src;
+  await ui.wait(() => !picker() && savedSource(ui)?.includes('/media/v1/page-icon/'));
+  await peer.wait(() => savedSource(peer)?.includes('/media/v1/page-icon/'));
+  const saved = await metadata();
+  const savedUrl = owner.url + mediaReferencePath({ kind: 'page-icon', spaceId, pageId, hash: saved.icon.hash });
+  assert.equal(savedSource(ui), savedUrl);
+  assert.equal(savedSource(peer), savedUrl);
+  await ui.wait(() => breadcrumb(ui)?.querySelector('img')?.src === savedUrl);
   const image = ui.doc.querySelector('.page-title-section__controls img');
   image.dispatchEvent(new ui.dom.window.Event('load'));
   peer.doc.querySelector('.page-title-section__controls img').dispatchEvent(new peer.dom.window.Event('load'));
   await ui.wait(() => icon(ui) && revoked.includes('blob:note-icon-1'));
-  const saved = await metadata();
   const read = await command({ method: 'page.icon.read', spaceId, pageId, hash: saved.icon.hash });
   assert.equal(read.payload, imageBytes.toString('base64'));
   // A concurrent edit may not be overwritten by an already-open picker.
@@ -6289,7 +6380,7 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   await ui.wait(() => coverPicker()?.textContent.includes('Couldn’t add this image. Try again.'));
   failCover = false; upload(); await ui.wait(() => validationImage);
   validationImage.dispatchEvent(new ui.dom.window.Event('load'));
-  await ui.wait(() => !coverPicker() && ui.doc.querySelector('.page-cover__image')?.src === 'blob:cover-upload-3');
+  await ui.wait(() => !coverPicker() && ui.doc.querySelector('.page-cover__image')?.src.includes('/media/v1/page-attachment/'));
   ui.dom.window.Image = OriginalImage;
   assert.deepEqual(writes.at(-1), writes.at(-2), 'uploaded cover retries the same guarded command');
   assert.equal(ui.active(), retained);
@@ -6299,12 +6390,16 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   assert.ok(revokedCoverUrls.includes('blob:cover-upload-1'));
   assert.ok(revokedCoverUrls.includes('blob:cover-upload-2'));
   const assetImage = ui.doc.querySelector('.page-cover__image');
+  // The saved cover displays from its owner media URL on first render: no read
+  // of its bytes into the window and no display Blob URL.
+  assert.equal(assetImage.src, 'http://127.0.0.1:12345' + mediaReferencePath({ kind: 'page-attachment', spaceId,
+    pageId: 'a', attachmentId: uploadedCover.attachmentId, hash: uploadedCover.hash }));
   assert.notEqual(assetImage, oldImage, 'a genuinely different source gets a new image lifecycle');
   assetImage.dispatchEvent(new ui.dom.window.Event('load'));
   await changePlacement(assetImage, 'Top', 'above');
   await changePlacement(assetImage, 'Right', 'side');
-  assert.equal(objectCount, 3, 'placement never resolves or creates another asset URL');
-  assert.ok(!revokedCoverUrls.includes(assetImage.src));
+  assert.equal(objectCount, 2, 'only the two upload previews allocate local URLs; placement creates none');
+  assert.equal(ui.doc.querySelector('.page-cover__image'), assetImage);
   topTrigger().click(); await ui.wait(() => choice('Move to Trash')); choice('Move to Trash').click();
   await ui.wait(() => ui.doc.querySelector('.page-banner'));
   const identity = ui.doc.querySelector('.page-header-controls__identity');
@@ -6323,8 +6418,6 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   layout.execute({ action: 'write', windowId: 'cover-split', revision: 1,
     value: JSON.stringify({ version: 1, tabs: [{ id: 'cover-tab', panes, activePaneId: 'left' }], activeTabId: 'cover-tab' }) }, spaceId);
   split = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui', bootNonce: 'cover-split', windowId: 'cover-split' }, { request });
-  split.dom.window.URL.createObjectURL = () => 'blob:cover-split';
-  split.dom.window.URL.revokeObjectURL = () => {};
   const paneScroll = id => split.doc.querySelector('[data-pane="' + id + '"] .note-scroll');
   const splitChoice = label => [...split.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
   await split.wait(() => paneScroll('left')?.querySelector('.ProseMirror') && paneScroll('middle')?.querySelector('.ProseMirror') && paneScroll('right')?.querySelector('.ProseMirror') && split.doc.querySelector('.page-cover__image'));
@@ -6486,8 +6579,8 @@ test('bundled repeated cover copies can be permanently deleted through the guard
   raw = async input => (await fetch(url + '/api', { method: 'POST', headers: {
     authorization: 'Bearer ' + m.tokens.ui, 'content-type': 'application/json',
   }, body: JSON.stringify(input) })).json();
-  const deletions = [], mediaReads = [];
-  let holdMediaRead = false, releaseMediaRead, refusePeer = false, failMediaRead = false;
+  const deletions = [];
+  let refusePeer = false;
   const request = async (address, options) => {
     if (new URL(address).pathname === '/window-lifecycle') {
       const input = JSON.parse(options.body);
@@ -6498,14 +6591,6 @@ test('bundled repeated cover copies can be permanently deleted through the guard
     if (new URL(address).pathname === '/api') {
       const input = JSON.parse(options.body);
       if (input.method === 'page.delete') deletions.push({ input, reply: await response.clone().json() });
-      if (input.method === 'media.read') {
-        if (holdMediaRead) {
-          holdMediaRead = false;
-          await new Promise(resolve => { releaseMediaRead = resolve; });
-        }
-        mediaReads.push(input);
-        if (failMediaRead) return Response.json({ ok: false, error: { code: 'NOT_FOUND' } });
-      }
     }
     return response;
   };
@@ -6553,44 +6638,46 @@ test('bundled repeated cover copies can be permanently deleted through the guard
   await ui.wait(() => !dialog() && currentPage() === copies[1]);
   assert.equal((await raw({ apiVersion: 1, method: 'page.read', spaceId, pageId: copies[2] })).error.code, 'NOT_FOUND');
   assert.equal((await accepted({ method: 'page.read', pageId: 'a' })).title, 'Apricot');
-  // Uploaded copies keep their one display URL while validating each newly
-  // scoped attachment; holding that read must not collapse the cover.
-  const displayUrls = [], revoked = [];
-  ui.dom.window.URL.createObjectURL = blob => { const value = 'blob:display-' + displayUrls.length; displayUrls.push({ value, bytes: blob.size }); return value; };
-  ui.dom.window.URL.revokeObjectURL = value => revoked.push(value);
+  // Each uploaded copy displays its own owner-authorized URL. Identical bytes
+  // are one presentation identity, so the decoded cover stays on screen while
+  // the copy's URL loads instead of collapsing to an empty frame.
+  const coverUrl = pageId => {
+    const cover = ui.doc.querySelector('.page-cover__image');
+    return cover && cover.getAttribute('src') === pageId;
+  };
+  const urlFor = (pageId, cover) => mediaReferencePath({ kind: 'page-attachment', spaceId, pageId,
+    attachmentId: cover.attachmentId, hash: cover.hash });
+  const pending = () => [...ui.doc.querySelectorAll('.page-cover__image')].at(-1);
   const sourceId = currentPage(), source = await accepted({ method: 'page.read', pageId: sourceId });
   const coverBytes = screenshotPng(30, 10);
   await accepted({ method: 'page.update', pageId: sourceId, expectedHead: source.head, operationId: 'uploaded-cover',
     patch: { cover: { provider: 'upload', name: 'Apricot.png', mime: 'image/png', payload: toBase64(coverBytes) } } });
-  await ui.wait(() => ui.doc.querySelector('.page-cover__image')?.src.startsWith('blob:display-'));
+  const sourceCover = (await accepted({ method: 'page.read', pageId: sourceId })).cover;
+  await ui.wait(() => coverUrl(urlFor(sourceId, sourceCover)));
   const uploaded = ui.doc.querySelector('.page-cover__image'); uploaded.dispatchEvent(new ui.dom.window.Event('load'));
-  holdMediaRead = true;
   await action('Duplicate');
-  await ui.wait(() => currentPage() !== sourceId && releaseMediaRead);
-  assert.ok(ui.doc.querySelector('.page-cover__image') === uploaded, 'same immutable bytes stay visible during the new scoped read');
-  releaseMediaRead();
-  await ui.wait(() => mediaReads.some(input => input.pageId === currentPage()));
-  const uploadedCopy = currentPage();
+  await ui.wait(() => currentPage() !== sourceId);
+  const uploadedCopy = currentPage(), copyCover = (await accepted({ method: 'page.read', pageId: uploadedCopy })).cover;
+  assert.equal(copyCover.hash, sourceCover.hash);
+  await ui.wait(() => pending()?.getAttribute('src') === urlFor(uploadedCopy, copyCover));
+  assert.ok(uploaded.isConnected, 'same immutable bytes stay visible while the copy URL loads');
+  pending().dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => !uploaded.isConnected && coverUrl(urlFor(uploadedCopy, copyCover)));
+  const loadedCopy = ui.doc.querySelector('.page-cover__image');
+  // A failed copy URL never keeps showing the previous page's bytes.
   await action('Duplicate');
-  await ui.wait(() => currentPage() !== uploadedCopy && mediaReads.some(input => input.pageId === currentPage()));
-  assert.ok(ui.doc.querySelector('.page-cover__image') === uploaded);
-  assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 1);
-  assert.ok(!revoked.includes(uploaded.src));
-  assert.equal(new Set(mediaReads.map(input => input.pageId)).size, 3);
-  // A failed scoped read retires this view's prior display. Other authorised
-  // references and the bounded warm cache retain their shared immutable URL.
-  failMediaRead = true;
-  const beforeFailure = currentPage();
-  await action('Duplicate');
-  await ui.wait(() => currentPage() !== beforeFailure && ui.doc.querySelector('.page-cover-recovery'));
+  await ui.wait(() => currentPage() !== uploadedCopy);
+  const failing = currentPage(), failingCover = (await accepted({ method: 'page.read', pageId: failing })).cover;
+  await ui.wait(() => pending()?.getAttribute('src') === urlFor(failing, failingCover));
+  assert.ok(loadedCopy.isConnected);
+  pending().dispatchEvent(new ui.dom.window.Event('error'));
+  await ui.wait(() => ui.doc.querySelector('.page-cover-recovery'));
   assert.equal(ui.doc.querySelector('.page-cover__image'), null);
-  assert.ok(!revoked.includes(uploaded.src));
-  assert.equal((await accepted({ method: 'page.read', pageId: currentPage() })).cover.provider, 'asset');
-  failMediaRead = false;
+  assert.equal((await accepted({ method: 'page.read', pageId: failing })).cover.provider, 'asset');
   [...ui.doc.querySelectorAll('.page-cover-recovery button')].find(button => button.textContent === 'Retry').click();
-  await ui.wait(() => ui.doc.querySelector('.page-cover__image')?.src.startsWith('blob:display-'));
-  assert.equal(ui.doc.querySelector('.page-cover__image').src, uploaded.src);
-  assert.equal(displayUrls.filter(item => item.bytes === coverBytes.length).length, 1);
+  await ui.wait(() => coverUrl(urlFor(failing, failingCover)));
+  ui.doc.querySelector('.page-cover__image').dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => !ui.doc.querySelector('.page-cover-recovery'));
 });
 
 test('bundled Note Rename and Edit reuse shared fields and Core guards without navigating the invoking note', async t => {
@@ -6769,6 +6856,6 @@ test('packed owner records original purge failure and safe client diagnostics wi
   assert.ok(!/PRIVATE_NOTE_TITLE|PRIVATE_NOTE_BODY/.test(readFileSync(join(dir, 'diagnostics.jsonl'), 'utf8')));
   const policy = (await fetch(url + '/')).headers.get('content-security-policy');
   assert.ok(policy.includes("connect-src 'self' ipc://localhost http://ipc.localhost;"));
-  assert.ok(policy.includes('img-src blob: data: https: http:;'), 'approved HTTP(S) cover links can reach the image loader');
+  assert.ok(policy.includes("img-src 'self' blob: data: https: http:;"), 'owner media URLs and approved HTTP(S) cover links can reach the image loader');
   assert.ok(!policy.includes('connect-src *'));
 });

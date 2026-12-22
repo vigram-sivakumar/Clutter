@@ -9,7 +9,7 @@ import { CreateSpaceDialog } from '../space-creation/CreateSpaceDialog';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { SpaceAvatar } from '../../components/space-avatar/SpaceAvatar';
 
-export function SidebarSpaceMenu({ name, activeSpaceId, spaces, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function SidebarSpaceMenu({ name, activeSpaceId, spaces, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
   const anchorRef = useRef(null);
@@ -35,7 +35,7 @@ export function SidebarSpaceMenu({ name, activeSpaceId, spaces, onSwitchSpace, o
 
   const renderAvatar = (space) => (
     <span className="sidebar__space-avatar" aria-hidden="true">
-      <SpaceAvatar avatar={space.avatar} name={space.displayName} spaceId={space.spaceId} readImage={readAvatar} />
+      <SpaceAvatar avatar={space.avatar} name={space.displayName} spaceId={space.spaceId} />
     </span>
   );
   const title = <span className="sidebar__space-title">{currentSpace.displayName}</span>;
@@ -98,7 +98,6 @@ export function SidebarSpaceMenu({ name, activeSpaceId, spaces, onSwitchSpace, o
         <SettingsDialog
           spaces={entries}
           activeSpaceId={activeSpaceId}
-          readAvatar={readAvatar}
           onUpdateSpace={onUpdateSpace}
           onRenameSpace={onRenameSpace}
           onDeleteSpace={onDeleteSpace}

@@ -55,7 +55,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, readPageIcon, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, readFolderIcon, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace, readAvatar }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -239,7 +239,6 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             onUpdateSpace={!switching ? onUpdateSpace : undefined}
             onRenameSpace={onRenameSpace}
             onDeleteSpace={onDeleteSpace}
-            readAvatar={readAvatar}
           />
           <div className="sidebar__footer-actions">
             <SidebarHelpMenu />
@@ -275,8 +274,6 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             onNewNote={live&&onNewNote ? id=>{setNotesState(state=>({...state,folders:{...state.folders,[id]:true}}));onNewNote(id);} : undefined}
             onOpenNote={live ? onOpen : undefined}
             selectedPageId={selectedPageId}
-            readIcon={readFolderIcon}
-            readPageIcon={readPageIcon}
             prepareNoteIcon={prepareNoteIcon}
             onNoteIconChange={onNoteIconChange}
             onEditFolder={onUpdateFolder && showEditDialog}
@@ -327,7 +324,6 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
           initialDescription={folderDialog.folder?.description}
           initialIcon={folderDialog.folder?.icon}
           folderId={folderDialog.folder?.folderId}
-          readIcon={readFolderIcon}
           withCancel={Boolean(folderDialog.folder)}
           onSubmit={async (name, icon, description) => {
             if (folderDialog.folder) {
@@ -357,7 +353,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
         />
       )}
       {folderMove && <FolderMoveDialog source={folderMove} spaces={spaces?.length ? spaces : [{ spaceId, displayName: spaceName }]}
-        listFolders={listFolders} readFolderIcon={readFolderIcon} readAvatar={readAvatar}
+        listFolders={listFolders}
         recentDestinations={folderMove.recentDestinations} onUseDestination={rememberMoveDestination}
         onMoveFolder={onMoveFolder} onPrepareMoveUndo={onPrepareMoveUndo} onCreateFolder={onCreateFolder}
         onClose={() => { folderMove.onClose(); setFolderMove(null); }}

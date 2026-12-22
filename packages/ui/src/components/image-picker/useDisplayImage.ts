@@ -5,8 +5,10 @@ import { useProgressiveImage } from './useProgressiveImage';
 /** Shared cover-fit display policy. Canonical identity, provider URL
  * eligibility and decoded quality remain with their existing owners.
  * Callers supply surface lifetime and whether an upgrade is allowed. */
-export function useDisplayImage(source: string, { scope, size = 'regular', enabled = true }: {
+export function useDisplayImage(source: string, { scope, reference, retainOnFailure, size = 'regular', enabled = true }: {
   readonly scope: string;
+  readonly reference?: string;
+  readonly retainOnFailure?: boolean;
   readonly size?: 'regular' | 'thumb';
   readonly enabled?: boolean;
 }) {
@@ -20,7 +22,7 @@ export function useDisplayImage(source: string, { scope, size = 'regular', enabl
     });
   }, [source]);
   return { ...useProgressiveImage({
-    scope, initialSrc, enabled: progressive && enabled,
+    scope, reference, retainOnFailure, initialSrc, enabled: progressive && enabled,
     qualitySource: progressive ? source : undefined, variantWidth: unsplashDisplayMaxWidth, selectUpgrade,
   }), progressive };
 }

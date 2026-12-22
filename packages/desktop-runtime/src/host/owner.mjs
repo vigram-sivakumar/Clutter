@@ -9,7 +9,8 @@ import { dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Fault, commandIdentity, parseCommand, isProfileCommand, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES } from '@clutter/core';
+import { Fault, commandIdentity, parseCommand, isProfileCommand, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES,
+  MEDIA_PATH_PREFIX, parseMediaReferencePath, mediaReadCommand, mediaReplyMatches } from '@clutter/core';
 import { SqliteProfile, SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
 import { MediaIngress } from '../media-ingress.mjs';
@@ -226,6 +227,59 @@ async function workspace(request) {
   windows.select(windowId, space?.spaceId ?? null);
   return { ok: true, value: space };
 }
+// Images cannot send the bearer token. Every UI-authenticated response carries
+// this owner-session cookie, so a window holds it before it learns any media
+// reference; image URLs carry no secret and keep stable cache keys.
+const MEDIA_COOKIE = 'clutter_media';
+const mediaSession = randomUUID();
+const mediaCookie = `${MEDIA_COOKIE}=${mediaSession}; Path=${MEDIA_PATH_PREFIX}; HttpOnly; SameSite=Strict`;
+function hasMediaSession(req) {
+  return String(req.headers.cookie ?? '').split(';')
+    .some(part => part.trim() === `${MEDIA_COOKIE}=${mediaSession}`);
+}
+/** Delivery only: Core authorizes every request, including revalidation. The
+ * content hash is the ETag, so unchanged bytes are reused from the WebView cache. */
+async function serveMedia(req, res, url) {
+  const refuse = (status) => {
+    res.writeHead(status, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    res.end();
+  };
+  if (url.search) return refuse(404);
+  if (!hasMediaSession(req)) return refuse(403);
+  if (draining) return refuse(503);
+  const reference = parseMediaReferencePath(url.pathname);
+  if (!reference) return refuse(404);
+  const etag = `"${reference.hash}"`;
+  const revalidating = String(req.headers['if-none-match'] ?? '').split(',')
+    .some(tag => tag.trim() === etag);
+  const command = mediaReadCommand(reference, { payload: !revalidating });
+  const request = requestContext.run({ requestId: randomUUID(), ...commandIdentity(command) },
+    () => execute(command, 'ui', undefined, ['read']));
+  pending.add(request);
+  let result;
+  try {
+    result = await request;
+  } finally {
+    pending.delete(request);
+  }
+  if (res.destroyed) return;
+  if (!result.ok || !mediaReplyMatches(reference, result.value)) return refuse(404);
+  const headers = {
+    etag,
+    'cache-control': 'private, no-cache',
+    'x-content-type-options': 'nosniff',
+    'cross-origin-resource-policy': 'same-origin',
+    'content-security-policy': "default-src 'none'; sandbox",
+  };
+  if (revalidating) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  const bytes = Buffer.from(result.value.payload, 'base64');
+  res.writeHead(200, { ...headers, 'content-type': result.value.mime, 'content-length': bytes.length });
+  res.end(bytes);
+}
 async function body(req, limit = MAX_COMMAND_FRAME_BYTES) {
   let size = 0;
   const chunks = [];
@@ -312,17 +366,20 @@ const server = createServer(
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
           'content-security-policy':
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc://localhost http://ipc.localhost; img-src blob: data: https: http:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc://localhost http://ipc.localhost; img-src 'self' blob: data: https: http:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
         });
         res.end(readFileSync(join(resources, 'web', name)));
         return;
       }
+      if (req.method === 'GET' && url.pathname.startsWith(MEDIA_PATH_PREFIX))
+        return await serveMedia(req, res, url);
       const access = m.format === 'clutter-profile-connection-v1' ? readAccess(directory) : null;
       const tokens = access ? { ...m.tokens, automation: access.token } : m.tokens;
       const token = Object.entries(tokens).find(
         ([, t]) => t && req.headers.authorization === 'Bearer ' + t
       )?.[0];
       if (!token) return reply({ error: 'FORBIDDEN' }, 403);
+      if (token === 'ui') res.setHeader('set-cookie', mediaCookie);
       if (req.method === 'GET' && url.pathname === '/status')
         return reply({
           spaceId: profile?.startupSpace()?.spaceId ?? m.spaceId,

@@ -1,17 +1,23 @@
-import { useMediaSource } from '../image-picker/useMediaSource';
-import { useCallback } from 'react';
 import type { SpaceAvatar } from '@clutter/core';
+import { useMediaUrl } from '../image-picker/mediaUrl';
 
-/** Resolve a persisted image reference once for its visible owner; the caller
- * supplies the scoped read. Blob URLs never become persisted metadata. */
+type IconOwner =
+  | { readonly kind: 'page-icon'; readonly pageId: string | null | undefined; readonly spaceId?: string }
+  | { readonly kind: 'folder-icon'; readonly folderId: string | null | undefined; readonly spaceId?: string };
+
+/** Display source for a resource icon: a linked image keeps its URL; an
+ * uploaded image resolves through the shared media URL owner. */
 export function useResourceIconSource(
-  id: string | null | undefined,
   icon: SpaceAvatar | null | undefined,
-  read?: (id: string, hash: string) => Promise<Blob | undefined>
-): string | null | undefined {
+  owner: IconOwner
+): string | undefined {
   const hash = icon && 'hash' in icon ? icon.hash : undefined;
-  const load = useCallback(() => read!(id!, hash!), [read, id, hash]);
-  const loaded = useMediaSource(read, id, hash, load, hash);
+  const id = owner.kind === 'page-icon' ? owner.pageId : owner.folderId;
+  const url = useMediaUrl(hash && id
+    ? owner.kind === 'page-icon'
+      ? { kind: 'page-icon', pageId: id, hash, spaceId: owner.spaceId }
+      : { kind: 'folder-icon', folderId: id, hash, spaceId: owner.spaceId }
+    : null);
   if (icon && 'src' in icon) return icon.src;
-  return loaded.status === 'failed' ? null : loaded.src;
+  return url;
 }

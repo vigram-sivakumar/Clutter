@@ -31,6 +31,16 @@ import type {
   MediaFile,
 } from './contracts.ts';
 export type Transport = (command: Command) => Promise<unknown>;
+/** A metadata-only read carries no payload; a full read carries exactly the declared bytes. */
+async function matchesPayload(
+  command: { payload?: false },
+  file: { payload?: string; bytes: number; hash: string }
+): Promise<boolean> {
+  if (command.payload === false) return file.payload === undefined;
+  if (file.payload === undefined) return false;
+  const bytes = fromBase64(file.payload);
+  return bytes.length === file.bytes && (await sha256(bytes)) === file.hash;
+}
 export class CoreClient {
   private readonly transport: Transport;
   readonly subscribe: (
@@ -101,9 +111,8 @@ export class CoreClient {
         }
         if (c.method === 'page.icon.read') {
           const file = parsePageIconFile(v);
-          const bytes = fromBase64(file.payload);
           if (file.spaceId !== c.spaceId || file.pageId !== c.pageId || file.hash !== c.hash ||
-              bytes.length !== file.bytes || await sha256(bytes) !== file.hash) throw Error('INVALID_REPLY');
+              !await matchesPayload(c, file)) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'resource.metadata.list') {
@@ -167,9 +176,7 @@ export class CoreClient {
         }
         if (c.method === 'space.avatar.read') {
           const file = parseSpaceAvatarFile(v);
-          const bytes = fromBase64(file.payload);
-          if (file.spaceId !== c.spaceId || file.hash !== c.hash ||
-              bytes.length !== file.bytes || (await sha256(bytes)) !== file.hash)
+          if (file.spaceId !== c.spaceId || file.hash !== c.hash || !await matchesPayload(c, file))
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
@@ -237,9 +244,8 @@ export class CoreClient {
         }
         if (c.method === 'folder.icon.read') {
           const file = parseFolderIconFile(v);
-          const bytes = fromBase64(file.payload);
           if (file.spaceId !== c.spaceId || file.folderId !== c.folderId || file.hash !== c.hash ||
-              bytes.length !== file.bytes || await sha256(bytes) !== file.hash) throw Error('INVALID_REPLY');
+              !await matchesPayload(c, file)) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'page.list') {
@@ -286,8 +292,7 @@ export class CoreClient {
           parseAssetMeta({ mime: m.mime, bytes: m.bytes });
           if (
             m.attachmentId !== c.attachmentId ||
-            fromBase64(m.payload).length !== m.bytes ||
-            (await sha256(fromBase64(m.payload))) !== m.hash ||
+            !await matchesPayload(c, m) ||
             (c.atSequence !== undefined && m.sequence > c.atSequence)
           )
             throw Error('INVALID_REPLY');
