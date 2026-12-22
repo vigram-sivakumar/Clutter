@@ -9,7 +9,8 @@
 }
 
 @media (hover: hover) {
-  .page-header-controls__menu {
+  .page-header-controls__menu,
+  .page-header-controls__daily {
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms ease;
@@ -17,16 +18,18 @@
     will-change: opacity;
   }
 
-  .page-title-section:not([data-unified-editor]):hover .page-header-controls__menu,
-  .page-title-section[data-unified-editor]:has(> .page-title-section__controls:hover, > .editor-content > .editor-surface > .ProseMirror > h1[data-title]:hover, > .editor-content > .editor-surface > .ProseMirror > .page-description-slot:hover) .page-header-controls__menu,
-  .page-header-controls__menu:is(:focus-visible, [aria-expanded='true']) {
+  .page-title-section:not([data-unified-editor]):hover :is(.page-header-controls__menu, .page-header-controls__daily),
+  .page-title-section[data-unified-editor]:has(> .page-title-section__controls:hover, > .editor-content > .editor-surface > .ProseMirror > h1[data-title]:hover, > .editor-content > .editor-surface > .ProseMirror > .page-description-slot:hover) :is(.page-header-controls__menu, .page-header-controls__daily),
+  .page-header-controls__menu:is(:focus-visible, [aria-expanded='true']),
+  .page-header-controls__daily:has(:focus-visible, [aria-expanded='true']) {
     opacity: 1;
     pointer-events: auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-header-controls__menu {
+  .page-header-controls__menu,
+  .page-header-controls__daily {
     transition: none;
   }
 }
@@ -53,4 +56,56 @@
 .page-header-controls__identity[aria-disabled='true'] {
   pointer-events: none;
   cursor: default;
+}
+
+/* The hover area runs from the top bar through the description. Pseudo-elements fill the gaps
+   between those parts (their own hover counts), and never overlap them or the body below. */
+.page-title-section[data-unified-editor] > .page-title-section__controls {
+  position: relative;
+}
+.page-title-section[data-unified-editor]:not([data-banner-without-top-cover]) > .page-title-section__controls::before,
+.page-title-section[data-unified-editor] > .page-title-section__controls::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+}
+.page-title-section[data-unified-editor]:not([data-banner-without-top-cover]) > .page-title-section__controls::before {
+  bottom: 100%;
+  height: var(--space-40);
+}
+.page-title-section[data-unified-editor] > .page-title-section__controls::after {
+  top: 100%;
+  height: var(--space-12);
+}
+.editor-surface > .ProseMirror > h1[data-title]:has(+ .page-description-slot)::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: var(--space-4);
+}
+
+/* A 24px button in a row whose floor is 16px would make the row, and the title below it, taller. Equal negative
+   block margins give it the "…" button's 16px footprint, centred on that button (same rule as Markdown main). */
+.page-header-controls__daily {
+  display: flex;
+  align-items: center;
+  margin-block: calc((var(--space-16) - var(--height-sm)) / 2);
+}
+
+.page-header-controls__daily-button {
+  border-radius: var(--radius-md);
+}
+
+.daily-notes-calendar {
+  background: var(--surface-secondary);
+  border-radius: var(--radius-xxl);
+  padding: var(--space-12);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
+  inline-size: calc(280px - (var(--space-12) * 2));
+}
+
+/* The overlay shows the month only; the week/month toggle belongs to the sidebar. */
+.daily-notes-calendar .calendar-toggle {
+  display: none;
 }

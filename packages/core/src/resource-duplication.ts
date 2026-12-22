@@ -37,6 +37,7 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     if (!page) throw new Fault('PAGE_NOT_FOUND');
     if (page.revision !== command.expectedRevision) throw new Fault('CONFLICT');
     if (page.status === 'trashed') throw new Fault('PAGE_TRASHED');
+    if (page.role === 'daily-note') throw new Fault('DAILY_NOTE_NOT_DUPLICABLE');
   }
   const noteIds = new Set(notes.map(page => page.pageId));
   const source = store.space(spaceId), roots: Stored[] = [];

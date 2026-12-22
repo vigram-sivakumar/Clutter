@@ -20,12 +20,12 @@ stop; the user approves the next. No full regression until all steps are done;
 each step runs only focused checks and states which were not run. No commit,
 push or merge without the user's request.
 
-**Git.** Same branch work/structured-ui-shell, baseline b63050546. The tree was
-already dirty (about 48 modified files, 3 untracked) from the media phase below
-before this phase started. Daily Notes edits touch some of the same files
-(contracts.ts, core.ts, profile-spaces.ts, sqlite-store.ts, cli.mjs, stdio.ts,
-WorkspaceSidebar.jsx). Never stage media changes; tests on this dirty tree do not
-verify any commit. Current schema version is 22 (sqlite-schema.ts).
+**Git.** Same branch work/structured-ui-shell. Phase started at baseline b63050546 with
+a dirty tree from the media phase below. During step 1 the media work was committed
+by the user (ab1977058, 08857788b); HEAD is now 08857788b and the only uncommitted
+changes are this phase's (step 1 files, runtime.test.mjs, daily-notes.test.mjs, this
+ledger). Step 1 checks were re-run on this tree. Nothing of this phase is committed.
+Schema version is now 23 (sqlite-schema.ts).
 
 **Decisions (approved).**
 - Identity is a stored label, never the title. `page_metadata.role`
@@ -69,7 +69,34 @@ verify any commit. Current schema version is 22 (sqlite-schema.ts).
   and date format keep the shared Calendar's existing default (`weekStart` prop,
   `DEFAULT_WEEK_START`); no Structured preference exists yet, so nothing is added.
 
-**Still to ask.** Nothing outstanding for steps 1 to 3. Draft close/quit and
+**Draft design proposal (step 3, awaiting user choice, 22 December 2026).**
+Evidence: `EditorSession.open` calls Core `editor.open`, which needs a saved page; a root
+cannot be made in the browser (backend codec is excluded from the UI bundle); icon, cover
+and description writes need a saved page; navigation and window state store page IDs.
+So a real editor cannot mount on an unsaved page.
+- Option A (literal draft): inert placeholder body; first typed or pasted text calls
+  `page.create` with that text, then mounts the editor and moves the caret. Needs a draft
+  reference in navigation/window state, key/IME buffering and caret hand-off (a known
+  fragile area, builds 72-75), a lost-race rule for a second window, and create-then-apply
+  for icon/cover/description.
+- Option B (save empty, list when it has content): opening a date creates the empty note
+  through the normal path; Core keeps a stored `has_content` flag maintained at commit
+  (body text or non-empty block, task, image, table, cover, icon, description,
+  property). Lists, calendar dots and Daily Notes counts show only notes with content;
+  the Today row is always shown. Empty notes stay hidden and are reused when the day
+  reopens; nothing is auto-deleted. Reuses saved-page machinery (close guard, history,
+  second window, crash) unchanged. Redefines "persist" as "listed", and CLI/MCP
+  `pages daily` follow the same listing rule. Adds a column to schema 23 (step 1 amendment).
+**Decision (approved 22 December 2026): Option B.** Opening a date saves an empty daily
+note; it is listed only once it has content. "Persist" for the UI means "listed".
+Planned split, each needing the user's go-ahead: 2b Core `has_content` (schema 23
+amendment, commit-time computation, exposed on metadata, CLI `pages metadata`/`daily`
+and MCP descriptions, focused tests); 3a live Daily Notes sidebar and calendar from
+listed notes plus the always-present Today row, opening/creating a day through the
+existing navigation path; 3b daily-note page frame (read-only date title, menu profile
+with real handlers, Trash profile). Content rule to confirm in 2b: any non-empty body
+block or text, task, image, table, separator, cover, icon, description or property.
+**Still to ask.** Nothing before 2b. Draft close/quit and
 second-window behaviour will be proposed when step 3 is designed.
 
 **Evidence.** Main: DailyNotePath.ts, DailyNoteService.ts, formatDailyNoteTitle.ts,
@@ -81,16 +108,151 @@ navigation fallback.
 
 **Steps.**
 0. Ledger and UX questions: done 22 December 2026 (documentation only).
-1. Core and storage (not started).
-2. CLI and MCP parity (not started).
+1. Core and storage: implemented and focused-checked 22 December 2026, uncommitted. Not yet accepted.
+   - Schema 23: `page_metadata.role` and `daily_date` with shared column definitions
+     (sqlite-schema.ts), CHECKs, and a partial unique index on active days. Upgrades
+     from 4–22 add the columns and make every page `note` (sqlite-store.ts
+     `ensurePageRoleColumns`). Role/day are exposed as optional `role`/`day` on
+     PageMetadata (list, update/trash/restore/move results, `page.read` metadata);
+     absent means note, so historical receipts replay unchanged.
+   - `page.create` accepts optional `role`/`day`; Core validates (real calendar day,
+     day iff daily-note, no folder, notes only, template rejected as
+     TEMPLATE_UNAVAILABLE). Store guards: DAILY_NOTE_EXISTS on create and on Restore
+     into a taken day; DAILY_NOTE_NOT_MOVABLE, DAILY_NOTE_NOT_DUPLICABLE,
+     DAILY_NOTE_TITLE_READ_ONLY (title patch or content patch that changes the title).
+     Port `SpaceStore.pageRole`. Role/day cannot be changed by `page.metadata.update`
+     (strict patch). Not changed: `editor.apply` title edits are not blocked in Core;
+     the UI shows the title from the day (step 3).
+   - Deviations from the plan, for approval: `page.list` summaries do not carry
+     type/day (UI reads `page.metadata.list`); DAILY_NOTE_EXISTS is a plain Fault
+     code without the existing page ID (Fault has no payload; clients find the page
+     by day in the metadata list).
+2. CLI and MCP parity: implemented and focused-checked 22 December 2026, uncommitted. Not yet accepted.
+   - CLI (cli.mjs): `pages create --day` (rejects title/folder/content file/invalid day),
+     new `pages daily [day]` (local today by default; find by role+day in
+     `page.metadata.list`, else create; handles a lost race by re-finding),
+     `pages metadata` shows TYPE and DAY, messages for the new codes, completion entry.
+   - MCP (stdio.ts): tools derive from the catalogue, so `role`/`day` appear in
+     `clutter_page_create`; descriptions of page.create and page.metadata.list updated.
+     No new tool; tool count unchanged.
+   - Docs: development.md Note page commands.
+2b. Core `hasContent` (Option B): implemented and focused-checked 22 December 2026, uncommitted.
+   - `page_metadata.has_content` (sticky, Daily Notes only), maintained inside the commit
+     transaction from `RootChange.hasContent` (Core `change()`, rule in `page-content.ts`: body
+     text or task, image, table, separator, date, note reference; also cover, property) and in
+     `applyPageMetadata` for icon/description. Exposed as `hasContent` on PageMetadata for
+     Daily Notes only (absent for notes). Open of an existing schema 23 profile adds the
+     column. CLI `pages metadata` has a CONTENT column; MCP description updated.
+   - Whitespace-only text does not count; an emptied note stays listed. Not covered by a
+     test: property-only and cover-only content, and a real editor.apply save (same `change()`).
 3. UI live wiring (not started).
 4. Navigation extras, each separately approved (not started).
 5. Final gate and ledger removal before merge (not started).
 
-**Verification.** None yet; documentation edit only.
+**Verification (step 1, uncommitted changes on top of 08857788b).** Run with local Node v24.11.0,
+not the pinned 24.22.1 runtime; not the full suite.
+- `npm run typecheck`: passed. `npm run check:boundaries`: passed (405 files).
+- New `packages/desktop-runtime/test/daily-notes.test.mjs`: 6 of 6 passed (role vs title,
+  one active day with Trash/Restore, invalid requests, title/move/duplicate/immutability,
+  database CHECK/UNIQUE, schema 22 upgrade).
+- Existing tests run by name: 19 schema/migration/metadata tests, the CLI+MCP note test
+  and the catalogue schema test passed after updating expectations. Intentional updates in
+  runtime.test.mjs: metadata deepEqual now includes `role: 'note', day: null` (3 places),
+  schema 15 test expects user_version 23, and the schema 20 fixture also drops the new
+  columns/index when building an old database.
+- Not run (step 1): full suite, browser/storybook, native checks.
 
-**Next action.** Wait for the user's approval to start step 1 (Core and storage:
-schema 23 with `role` and `daily_date`, contracts, guards, focused Core/SQLite tests).
+**Verification (step 2, uncommitted on top of 08857788b).**
+- Typecheck and boundaries passed. daily-notes.test.mjs: 8 of 8 passed, adding a human-CLI
+  test (daily create/find/today/explicit create/clash message/invalid/trash frees day/rename
+  refused) and an MCP stdio test (schema carries role/day, create, DAILY_NOTE_EXISTS).
+- Installed CLI/MCP tests in cli.test.mjs ran with the pinned Node 24.22.1 via `node tools/test.mjs
+  --test-name-pattern`: 37 passed, 0 failed (includes real installed owner processes). One
+  expectation updated (cli.test.mjs metadata deepEqual now includes `role: 'note', day: null`).
+  On local Node 24.11.0 those installed tests fail with OWNER_UNAVAILABLE_NO_FALLBACK; use the
+  pinned runner. Step 1 checks used 24.11.0 and were not repeated on 24.22.1 except as part
+  of the runs above.
+- Not run: the full suite, browser/storybook, a hand-run installed `clutter pages daily`
+  against a real profile, native checks.
+3a. Live Daily Notes sidebar and calendar: implemented and focused-checked 22 December 2026, uncommitted.
+   - `WindowWorkspace.dailyNoteFor(day)` and `openDailyNote(day)` (open the day's note, else
+     `page.create` with role and day through the existing create path; a `DAILY_NOTE_EXISTS`
+     race refreshes metadata and opens the winner). Day comes from the caller, never Core.
+   - Sidebar: Daily Notes are excluded from the Notes tree and Inbox count; the list and
+     calendar read `page.metadata.list` entries with role `daily-note`, `hasContent` and not
+     trashed; Today always has a row; any calendar date or row opens through the workspace;
+     Create menu gains "Today's daily note"; selected day follows the open page. Row text is
+     the description, else the weekday (`page.list` has no body preview). New `weekday` date format.
+   - Interim gap until 3b: the opened Daily Note still shows the editor's editable empty title.
+   - Not covered by tests: Inbox count exclusion, Create menu item click, calendar noted-date
+     dots, native appearance.
+3b. Daily Note menu and Trash (partial): implemented and focused-checked 22 December 2026, uncommitted.
+   - Page header menu uses the `daily-note` profile (change icon, create template, copy link,
+     Trash; no rename, duplicate, move, favorite); create template and copy link have no
+     handler yet, same as notes. Trash profile now includes daily-note (Restore, Delete
+     permanently) via the existing noteAction path. Sidebar rows get Trash. Breadcrumb shows
+     the day ("Tuesday, 22 December") instead of the empty stored title.
+   - Read-only title (3b2, same day): editor option `lockedTitle()` (title-interactions.mjs): title
+     node is non-editable, shows the fixed day text as its placeholder, and a filterTransaction
+     refuses local title edits (remote Y updates still apply). `WindowWorkspace` supplies it from
+     role/day metadata via `dailyTitle()`. Core `editor.apply` refuses a title change on a Daily
+     Note with `DAILY_NOTE_TITLE_READ_ONLY`. Known limit: the lock is read when the editor draws
+     the title, so a view opened before metadata loads is guarded by the filter but may show the
+     old placeholder until its next redraw.
+   - Follow-ups (22 December): locked title uses the normal title color. Daily Note rows draw the
+     note's icon in the trailing slot (as Markdown main does; the leading slot is the day number).
+     Shown by default; `showDailyNoteIcons` prop on `WorkspaceSidebar` (default true) is the single
+     switch for the future Show emoji setting. Settings not built yet; nothing wired to it.
+   - Change icon on Daily Note rows (22 December): each row is now `DailyNoteRow` using the same
+     `useNoteIconPicker`, menu handoff, captured revision and `onNoteIconChange` write as a Note
+     row; the page header menu already used it. Test opens a row menu and checks the item set and
+     that the picker captures revision 1. Not exercised: choosing an emoji, native look.
+   - Daily Notes list layout (22 December): the list is now sibling sections in `SidebarView`, as in
+     Notes: earlier month sections, a header-less section holding the Hide earlier divider, the
+     current month, and a collapsible Upcoming section. Spacing comes from the existing section
+     rules (16px between groups, equal above and below the divider); no new CSS. Row navigation
+     moved to `DailyNotesView` so arrow keys still cross groups. Not verified on screen.
+   - Breadcrumb and top bar (22 December): the breadcrumb lists parent folders as a dropdown
+     (choice reveals the folder in the Notes sidebar; emoji and image icons; no item is disabled).
+     Page top bar menu has its own `pageMenuProfiles` / `buildPageMenu` (note: Duplicate, Move to,
+     Save as template, Copy link, Trash; daily note: template, link, Trash). Rename, Edit, Change icon
+     and Favorite are left to the page and the star button; the sidebar lists are unchanged.
+     Hover area for the title section controls now runs from the top bar through the description.
+     Not verified on screen.
+   - Daily Note title row calendar (22 December, user-approved): a calendar button sits in the title
+     section row between the page icon and the "…" actions, for saved Daily Notes only (not Trash,
+     not while frozen). Previous/next arrows were tried and removed at the user's request; main
+     hides them too. New features/page/DailyNoteNavControls.jsx reuses the shared Calendar in an
+     Overlay (month mode, toggle hidden, noted days marked) and opens the picked day through
+     model.openDailyNote, the same path as the sidebar. Fixes taken from main: the slot has main's
+     negative block margin so it takes the "…" button's 16px footprint and aligns with it, and
+     .daily-notes-calendar has main's surface (secondary background, xxl radius, 12px padding,
+     ring and md shadow). Fades in with the "…" button. Main places this slot after "…"; here it is
+     before, as requested.
+     Checks: jsdom test (only the calendar button, pick opens the day), typecheck, boundaries,
+     foundation/menu/daily tests 29 of 29. Not run: full suite, browser, native. Not verified on
+     screen: alignment, overlay position, hover fade.
+   - Not covered: row-menu Trash click, row change-icon, native appearance.
+
+**Verification (2b, uncommitted on top of 08857788b).** Typecheck and boundaries passed (406
+files). daily-notes.test.mjs 10 of 10. Pinned Node 24.22.1 via `node tools/test.mjs
+--test-name-pattern`: 50 of 50 passed (schema upgrades, metadata, note CLI/MCP, installed page
+CLI/MCP, daily). Not run: full suite, browser, native.
+
+**Verification (3a, uncommitted).** Typecheck, boundaries (406 files) passed; lint:hooks 0 errors,
+2 existing warnings in app.jsx. Pinned Node via `node tools/test.mjs --test-name-pattern`: new
+workspace test (create, reopen without a second write, trashed day, race) and new jsdom sidebar
+test (listing rules, Today row, open any date, Notes tree) pass. Not run: full suite, native.
+
+**Verification (3b).** Typecheck, boundaries, lint:hooks (0 errors) pass. Pinned Node: daily tests
+27 of 27 (new menu test), existing Trash/sidebar/menu tests 39 of 39.
+
+**Verification (3b2).** Typecheck, boundaries (407 files), lint:hooks (0 errors) pass. Pinned Node: new
+editor tests (locked title view, Core refusal) pass. By mistake the whole node suite also ran
+once (`node tools/test.mjs --test-name-pattern .`): 410 of 410 passed. Not the final gate: browser,
+native and installed CLI/MCP checks were not run.
+
+**Next action.** Report 3b2; wait for approval of step 4 items.
 
 ### Owner-served media delivery and persistent WebView cache — 22 December 2026 (separate scope, committed and pushed)
 

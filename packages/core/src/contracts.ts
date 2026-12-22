@@ -460,8 +460,22 @@ const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
     return patch;
   },
 };
+/** A page's identity: a stored role, never its title. A Daily Note also has an immutable calendar day. */
+export const pageRoles = ['note', 'daily-note', 'template'] as const;
+export type PageRole = (typeof pageRoles)[number];
+const pageRole = union(literal('note'), literal('daily-note'), literal('template'));
+const dailyDay = text(10, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+/** A real calendar day (no 2026-02-30), not just the right shape. */
+export function isCalendarDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const date = new Date(day + 'T00:00:00Z');
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}
 const pageMetadataFields = {
   spaceId: id, pageId: id, revision: sequence,
+  role: optional(pageRole), day: optional(union(dailyDay, literalNull())),
+  /** Daily Notes only: whether the note has ever held content, an icon or a description. Sticky. */
+  hasContent: optional(boolean),
   parentFolderId: union(id, literalNull()),
   status: optional(folderStatus), trashedAt: optional(utcTimestamp), restoreFolderId: optional(id),
   description: union(text(4096), literalNull()), icon: union(avatar, literalNull()), favorite: boolean,
@@ -638,6 +652,8 @@ export const catalogue = {
     pageId: id,
     kind: union(literal('note'), literal('task')),
     parentFolderId: optional(union(id,literalNull())),
+    role: optional(pageRole),
+    day: optional(dailyDay),
     content,
     properties,
   }),

@@ -244,7 +244,7 @@ export function createEditorReplica(
               canEdit: options.canEdit,
               stopCapturing: () => history.manager.stopCapturing(),
             }),
-            titleInteractions(nextBlockId, options.canEdit),
+            titleInteractions(nextBlockId, options.canEdit, options.lockedTitle),
             tableEditing({ allowTableNodeSelection: true }),
             ]),
             keymap({

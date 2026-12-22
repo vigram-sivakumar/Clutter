@@ -15,7 +15,7 @@ import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
 
-export function PageWithCover({ page, topBar, banner, onIconChange, model, ownerDocument, coverSuppressed, titlebarOverlay, children }) {
+export function PageWithCover({ page, topBar, banner, onIconChange, model, ownerDocument, coverSuppressed, titlebarOverlay, dailyNav, children }) {
   const savedNote = Boolean(children);
   const [preview, setPreview] = useState(null);
   const [layouts, setLayouts] = useState(() => new Map());
@@ -214,7 +214,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
 
   const controls = (
     <PageHeaderControls key={page.id} page={page} actionsButton={headerActions}
-      coverActions={titleActions} hasCover={hasCover && !coverFailed} saved={savedNote}
+      coverActions={titleActions} dailyNav={dailyNav} hasCover={hasCover && !coverFailed} saved={savedNote}
       prepareIcon={savedNote ? () => model.preparePageIcon(page.id, page.metadataRevision) : undefined}
       onIconChange={savedNote
         ? page.descriptionAvailable

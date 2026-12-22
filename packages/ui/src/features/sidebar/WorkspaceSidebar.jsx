@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
 import { toISODate } from '../../components/calendar/dates/toISODate';
+import { formatDate } from '../../components/calendar/dates/format';
 import { CountBadge } from '../../components/count-badge/CountBadge.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
@@ -55,7 +56,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, onOpen, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -101,7 +102,8 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
       siblings?.push(rows.get(folder.folderId));
     }
     const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
-    const notes=pages.filter(page=>page.kind==='note'&&saved.get(page.pageId)?.status!=='trashed')
+    // Daily Notes belong to the Daily Notes view, never the Notes tree or Inbox.
+    const notes=pages.filter(page=>page.kind==='note'&&saved.get(page.pageId)?.status!=='trashed'&&saved.get(page.pageId)?.role!=='daily-note')
       .map(page=>({...metadata.get('page:'+page.pageId),...saved.get(page.pageId),id:page.pageId,rawTitle:page.title,title:page.title||'New note',resourceType:'page',resourceId:page.pageId}));
     for(const note of notes)if(note.parentFolderId)rows.get(note.parentFolderId)?.children.push(note);
     const favoriteNotes=notes.filter(note=>note.favorite);
@@ -161,7 +163,13 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
     selectedNote: null,
   });
   const today = toISODate(new Date());
-  const dailyEntries = useMemo(() => live ? [] : createSampleDailyNotes(today), [today, live]);
+  // Live: only saved Daily Notes that have had content are listed (empty ones stay hidden).
+  // The row text is the description, else the weekday; the day number sits in the leading label.
+  const dailyEntries = useMemo(() => live
+    ? pageMetadata.filter(item => item.role === 'daily-note' && item.hasContent && item.status !== 'trashed')
+      .map(item => ({ date: item.day, pageId: item.pageId, icon: item.icon, revision: item.revision, title: item.description?.trim() || formatDate(item.day, 'weekday') }))
+    : createSampleDailyNotes(today), [today, live, pageMetadata]);
+  const activeDay = live ? pageMetadata.find(item => item.pageId === selectedPageId && item.role === 'daily-note')?.day : undefined;
   const tasks = useMemo(
     () =>
       live ? [] : createSampleTasks(today).filter(
@@ -199,7 +207,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
       controls={
         <>
           <SidebarAction label="Search" icon="magnifyingGlass" />
-          <SidebarCreateMenu onCreate={onCreate} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
+          <SidebarCreateMenu onCreate={onCreate} onOpenToday={live && onOpenDailyNote ? () => onOpenDailyNote(today) : undefined} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
         </>
       }
       tabs={
@@ -296,8 +304,14 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
         <DailyNotesView
           entries={dailyEntries}
           today={today}
-          state={dailyState}
+          state={live ? { ...dailyState, selected: activeDay } : dailyState}
           setState={setDailyState}
+          onOpenDate={live ? onOpenDailyNote : undefined}
+          showIcons={showDailyNoteIcons}
+          prepareIcon={live ? prepareNoteIcon : undefined}
+          onIconChange={live ? onNoteIconChange : undefined}
+          buildEntryMenu={live ? (entry, handlers) => buildResourceMenu({ kind: 'daily-note', id: entry.pageId, status: 'active' },
+            { ...handlers, ...(onNoteAction ? { trash: () => onNoteAction('trash', entry.pageId) } : {}) }) : undefined}
         />
       )}
       {activeView === 'tasks' && (

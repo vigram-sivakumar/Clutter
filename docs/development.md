@@ -250,6 +250,9 @@ can also address task pages; CLI creation currently produces notes.
 ```sh
 clutter pages create "Planning" --body "First paragraph" --space SPACE_ID
 clutter pages create --space SPACE_ID
+clutter pages daily --space SPACE_ID
+clutter pages daily 2026-12-22 --space SPACE_ID
+clutter pages create --day 2026-12-22 --space SPACE_ID
 clutter pages list --space SPACE_ID
 clutter pages list --space SPACE_ID --limit 20 --after PAGE_ID
 clutter pages read PAGE_ID --space SPACE_ID --json
@@ -270,6 +273,16 @@ clutter pages icon PAGE_ID --file /absolute/path/icon.png --space SPACE_ID --rev
 clutter pages icon PAGE_ID --clear --space SPACE_ID --revision REVISION
 clutter resources list --space SPACE_ID
 ```
+
+A Daily Note is a note whose stored role is `daily-note` and whose stored calendar
+day is set only at creation; the title is never what identifies it. `pages daily
+[day]` opens the Daily Note for a day (default: today in your time zone) or creates
+it, and prints `pageId`, `day` and `created`. `pages create --day` is the explicit
+form (no title, folder or content file). One active Daily Note exists per Space and
+day; a second create fails with `DAILY_NOTE_EXISTS`, and Trash frees the day.
+`pages metadata` shows each note's type and day. A Daily Note cannot be renamed,
+moved or duplicated. The named MCP `clutter_page_create` accepts `role` and `day`
+and `clutter_page_metadata_list` returns them.
 
 `pages create` translates plain title/body into the editor's existing structured
 page format, with one paragraph per body line. Alternatively supply

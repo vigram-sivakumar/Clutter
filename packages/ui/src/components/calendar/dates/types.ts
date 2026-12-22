@@ -11,6 +11,7 @@ export type ISODate = string;
  */
 export type DateFormat =
   | 'date' // 12
+  | 'weekday' // Monday
   | 'monthLong' // January
   | 'monthYear' // Jan 2027
   | 'year'; // 2027

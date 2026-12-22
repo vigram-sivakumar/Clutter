@@ -501,6 +501,143 @@ test('shared pointer drag captures on the document only during a drag and releas
   } finally { dom.window.close(); }
 });
 
+test('live Daily Notes sidebar lists only noted days, keeps Today, opens any date and stays out of the Notes tree', async () => {
+  const now = new Date(), pad = n => String(n).padStart(2, '0');
+  const day = offset => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const today = day(0), noted = day(-3), hidden = day(-2), gone = day(-1), anyDay = day(-5);
+  const entry = (pageId, extra) => ({ pageId, status: 'active', revision: 1, favorite: false, role: 'note', day: null, ...extra });
+  const metadata = [
+    entry('d-noted', { role: 'daily-note', day: noted, hasContent: true, description: 'Planning', icon: { emoji: '🌱' } }),
+    entry('d-hidden', { role: 'daily-note', day: hidden, hasContent: false }),
+    entry('d-gone', { role: 'daily-note', day: gone, hasContent: true, status: 'trashed' }),
+    entry('plain'),
+  ];
+  const pages = [{ pageId: 'd-noted', title: '' }, { pageId: 'd-hidden', title: '' }, { pageId: 'plain', title: 'Plain note' }];
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React from 'react';
+      import './App.css';
+      import {createRoot} from 'react-dom/client';
+      import {WorkspaceSidebar} from './features/sidebar/WorkspaceSidebar.jsx';
+      import {ToastProvider} from './components/toast/ToastProvider.tsx';
+      import {initialSidebarState} from './features/sidebar/sidebarState.mjs';
+      window.opened=[];window.prepared=[];window.view='daily-notes';window.renderSidebar=()=>{};
+      const root=createRoot(document.querySelector('#root'));
+      window.renderSidebar=view=>root.render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
+        spaces={[{spaceId:'s',displayName:'Space'}]} pages={${JSON.stringify(pages)}} pageMetadata={${JSON.stringify(metadata)}}
+        sidebarState={{...initialSidebarState(),activeView:view}} onSidebarStateChange={()=>{}} selectedPageId="d-noted"
+        onOpenDailyNote={day=>window.opened.push(day)}
+        prepareNoteIcon={(id,revision)=>{window.prepared.push([id,revision]);return Promise.resolve({})}} onNoteIconChange={async()=>{}} /></ToastProvider>);
+      window.renderSidebar('daily-notes');
+    ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
+  });
+  const errors = [], virtual = new VirtualConsole(); virtual.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: virtual });
+  Object.assign(dom.window, { ResizeObserver: class { observe() {} disconnect() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+  const doc = dom.window.document;
+  const wait = async check => { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(r => setTimeout(r, 10)); } assert.ok(check(), JSON.stringify({ body: doc.body.textContent, errors })); };
+  try {
+    const style = doc.createElement('style'); style.textContent = output.outputFiles.find(file => file.path.endsWith('.css')).text; doc.head.append(style);
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    const row = date => doc.querySelector('[data-daily-date="' + date + '"]');
+    await wait(() => row(noted));
+    assert.ok(row(today), 'Today always has a row');
+    assert.ok(row(noted), 'a day with content is listed');
+    assert.equal(row(hidden), null, 'an empty day is not listed');
+    assert.equal(row(gone), null, 'a trashed day is not listed');
+    assert.match(row(noted).textContent, /Planning/);
+    assert.ok(row(noted).textContent.includes('🌱'), 'the note icon is drawn by default');
+    assert.equal(row(today).textContent.includes('🌱'), false);
+    row(anyDay)?.click();
+    row(noted).click();
+    assert.deepEqual(dom.window.opened.at(-1), noted);
+    row(noted).querySelector('button[aria-label="More actions"]').click();
+    const item = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+    await wait(() => item('Change icon'));
+    assert.ok(item('Move to Trash'));
+    for (const refused of ['Rename', 'Duplicate', 'Move to', 'Add to favorites']) assert.equal(item(refused), undefined, refused);
+    assert.notEqual(item('Change icon').getAttribute('aria-disabled'), 'true');
+    item('Change icon').click();
+    await wait(() => dom.window.prepared.length === 1);
+    assert.equal(JSON.stringify(dom.window.prepared[0]), '["d-noted",1]', 'the picker captures the note revision, as a Note row does');
+    dom.window.renderSidebar('notes');
+    await wait(() => doc.body.textContent.includes('Inbox') && !row(noted));
+    assert.equal(doc.body.textContent.includes('Planning'), false, 'daily notes stay out of the Notes tree');
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('breadcrumb lists parent folders as a dropdown and a folder choice runs its action', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React from 'react';
+      import './App.css';
+      import {createRoot} from 'react-dom/client';
+      import {PageBreadcrumb} from './components/page/PageBreadcrumb.jsx';
+      window.revealed=[];
+      const items=[{id:'folder:a',title:'Fruit',icon:'folder',iconSource:{icon:{type:'emoji',emoji:'🍋'},ref:{kind:'folder-icon',folderId:'a'}},onClick:()=>window.revealed.push('a')},
+        {id:'folder:b',title:'Citrus',icon:'folder',onClick:()=>window.revealed.push('b')},{id:'page',title:'Lemon',icon:'note'}];
+      createRoot(document.querySelector('#root')).render(<><PageBreadcrumb items={items} /><div id="solo"><PageBreadcrumb items={[items[2]]} /></div></>);
+    ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
+  });
+  const errors = [], virtual = new VirtualConsole(); virtual.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: virtual });
+  Object.assign(dom.window, { ResizeObserver: class { observe() {} disconnect() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+  const doc = dom.window.document;
+  const wait = async check => { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(r => setTimeout(r, 10)); } assert.ok(check(), JSON.stringify({ body: doc.body.textContent, errors })); };
+  try {
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    await wait(() => doc.querySelector('button.page-breadcrumb'));
+    assert.equal(doc.querySelector('#solo button'), null, 'a page with no parent folders has no dropdown');
+    doc.querySelector('button.page-breadcrumb').click();
+    const item = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim().endsWith(label));
+    await wait(() => item('Fruit'));
+    assert.equal(item('Fruit').textContent.trim(), '🍋Fruit', 'a parent folder shows its emoji');
+    assert.notEqual(item('Citrus').getAttribute('aria-disabled'), 'true');
+    assert.notEqual(item('Lemon').getAttribute('aria-disabled'), 'true', 'the current page is ticked, not disabled');
+    assert.equal(item('Lemon').getAttribute('aria-current'), 'page');
+    item('Citrus').click();
+    await wait(() => dom.window.revealed.length === 1);
+    assert.equal(dom.window.revealed[0], 'b');
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('Daily Note title row: the calendar button opens a day through one handler', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React from 'react';
+      import './App.css';
+      import {createRoot} from 'react-dom/client';
+      import {DailyNoteNavControls} from './features/page/DailyNoteNavControls.jsx';
+      window.opened=[];
+      createRoot(document.querySelector('#root')).render(<DailyNoteNavControls day="2026-12-31" notedDates={new Set(['2026-12-30'])} onOpenDay={day=>window.opened.push(day)} />);
+    ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
+  });
+  const errors = [], virtual = new VirtualConsole(); virtual.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: virtual });
+  Object.assign(dom.window, { ResizeObserver: class { observe() {} disconnect() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+  const doc = dom.window.document;
+  const wait = async check => { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(r => setTimeout(r, 10)); } assert.ok(check(), JSON.stringify({ body: doc.body.textContent, errors })); };
+  const button = label => doc.querySelector(`button[aria-label="${label}"]`);
+  try {
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    await wait(() => button('Open calendar'));
+    assert.deepEqual([...doc.querySelectorAll('.page-header-controls__daily button')].map(node => node.getAttribute('aria-label')), ['Open calendar'], 'only the calendar, no arrows');
+    button('Open calendar').click();
+    await wait(() => doc.querySelector('.daily-notes-calendar'));
+    assert.equal(button('Open calendar').getAttribute('aria-expanded'), 'true');
+    const cells = [...doc.querySelectorAll('.daily-notes-calendar button[aria-label]')].map(node => node.getAttribute('aria-label'));
+    assert.ok(cells.some(label => /30/.test(label) && label.endsWith('has note')), 'noted days are marked');
+    const date = [...doc.querySelectorAll('.daily-notes-calendar button[aria-label]')].find(node => /24/.test(node.getAttribute('aria-label')) && /December/.test(node.getAttribute('aria-label')));
+    assert.ok(date, 'the calendar shows the month of the open day');
+    date.click();
+    await wait(() => dom.window.opened.length === 1);
+    assert.equal(dom.window.opened[0], '2026-12-24');
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
 test('shared rendered sidebar Trash menu binds the actual folder in tree and Favorites, with no Archive presentation', async () => {
   const longName = 'waef wewiefowief woeifnw oeifnwo eifnwo efinwo efinowiefnowi efnowienf oweifnw oefinwoeifnwoeifnwe';
   const output=await build({

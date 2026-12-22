@@ -663,7 +663,7 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   assert.equal(historical.title, 'Edited');
   assert.deepEqual(await json(f, ['pages', 'read', created.pageId, '--at-head', edited.head, ...flags]), historical);
   const initialMetadata = await json(f, ['pages', 'metadata', ...flags]);
-  assert.deepEqual(initialMetadata.metadata, [{ ...readArgs, revision: 1, parentFolderId: null, description: null, icon: null, favorite: false }]);
+  assert.deepEqual(initialMetadata.metadata, [{ ...readArgs, revision: 1, parentFolderId: null, description: null, icon: null, favorite: false, role: 'note', day: null }]);
   const descriptionArgs = ['pages', 'description', created.pageId, 'About this note', '--revision', '1', '--operation-id', 'installed-description', ...flags];
   const description = await json(f, descriptionArgs);
   assert.equal(description.revision, 2);

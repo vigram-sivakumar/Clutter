@@ -39,7 +39,13 @@
   content: attr(data-placeholder);
   position: absolute;
   color: var(--foreground-tertiary);
+  opacity: var(--opacity-low);
   pointer-events: none;
+}
+/* A fixed title (Daily Note day) is real text, not a hint: use the normal title color. */
+.ProseMirror h1[data-title][data-title-locked]::before {
+  color: inherit;
+  opacity: 1;
 }
 
 .ProseMirror h1:not([data-title]) {

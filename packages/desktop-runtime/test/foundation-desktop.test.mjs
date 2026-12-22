@@ -1559,11 +1559,10 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.deepEqual(locations.map((item) => item.querySelector('.menu__item-label').textContent), [
       'Space', 'Projects', 'Project kickoff',
     ]);
-    assert.ok(locations.every((item) => item.getAttribute('aria-disabled') === 'true'));
+    assert.ok(locations.every((item) => item.getAttribute('aria-disabled') !== 'true'), 'no location item is disabled');
     assert.equal(locationMenu().querySelector('[aria-current=page] [data-icon=tick]').dataset.icon, 'tick');
     locations[1].click();
-    assert.ok(locationMenu());
-    locationMenu().closest('.overlay').querySelector('.overlay__backdrop').click();
+    await ui.wait(() => !locationMenu());
     await ui.wait(() => !locationMenu());
     assert.equal(breadcrumb.getAttribute('aria-expanded'), 'false');
     breadcrumb.focus();
@@ -2257,12 +2256,16 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(openMenu().getAttribute('aria-label'), 'Page actions');
     assert.ok(pageMore.classList.contains('button--active'));
     assert.equal(pageMore.getAttribute('aria-expanded'), 'true');
-    assert.deepEqual(menuAppearance(), noteMenuPreview);
+    // The top bar has its own list: Rename, Edit, Change icon and Favorite stay with the sidebar and the page itself.
+    assert.deepEqual(menuAppearance().filter((row) => row.role === 'menuitem').map((row) => [row.label, row.disabled]), [
+      ['Duplicate', 'true'], ['Move to…', 'true'], ['Save as template', 'true'], ['Copy link', 'true'], ['Move to Trash', 'true'],
+    ]);
+    assert.ok(noteMenuPreview.some((row) => row.label === 'Rename'), 'the sidebar note menu keeps Rename');
     menuSurface().getBoundingClientRect = () => ({ width: 224, height: 300 });
     ui.dom.window.dispatchEvent(new ui.dom.window.Event('resize'));
     await ui.wait(() => menuSurface().style.left === '344px');
     assert.equal(menuSurface().style.top, '50px');
-    menuItem('Remove from favorites').click();
+    menuItem('Duplicate').click();
     assert.ok(openMenu(), 'preview actions do not dispatch or dismiss');
     arrow(openMenu(), 'Escape');
     await ui.wait(() => !openMenu() && ui.doc.activeElement === pageMore);
@@ -2337,7 +2340,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(emptyDailyNote.querySelector('.daily-note__title--placeholder')?.textContent, 'Start typing…');
     assert.ok(emptyDailyNote.querySelector('.date-label'));
     const earlier = panel.querySelector('button.daily-notes-earlier-disclosure__action');
-    const upcoming = entry('Show upcoming');
+    // Upcoming is a titled, collapsible section like Favorites and Folders.
+    const upcoming = entry('Upcoming');
+    assert.ok(upcoming.closest('.section'), 'Upcoming is its own section');
+    const upcomingBadge = upcoming.querySelector('.count-badge--on-sidebar-hover');
+    assert.ok(upcomingBadge, 'Upcoming shows the shared hover count badge');
     const currentDate = panel.querySelector('.view--content [data-daily-date]').dataset.dailyDate;
     assert.deepEqual(actionLabels(panel.querySelector('[data-daily-date]')), ['More actions']);
     await openRowMenu(panel.querySelector('[data-daily-date]'));
@@ -2361,6 +2368,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     upcoming.click();
     await ui.wait(() => upcoming.getAttribute('aria-expanded') === 'true');
     assert.ok(listedDates().at(-1).slice(0, 7) > currentMonth);
+    assert.equal(Number(upcomingBadge.textContent), listedDates().filter((date) => date.slice(0, 7) > currentMonth).length, 'the badge counts the upcoming notes');
     upcoming.click();
     await ui.wait(() => upcoming.getAttribute('aria-expanded') === 'false');
     assert.ok(listedDates().every((date) => date.slice(0, 7) <= currentMonth));
@@ -2810,6 +2818,9 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.match(headerMenuButtonStyles, /display:\s*inline-flex;/);
   assert.match(headerMenuButtonStyles, /block-size:\s*var\(--space-16\);/);
   assert.match(headerMenuButtonStyles, /inline-size:\s*var\(--height-sm\);/);
+  // The hover area runs from the top bar through the description: pseudo-elements fill the gaps.
+  assert.match(styles, /\.page-title-section\[data-unified-editor\] > \.page-title-section__controls::after\s*\{[^}]*top:\s*100%;[^}]*height:\s*var\(--space-12\)/);
+  assert.match(styles, /h1\[data-title\]:has\(\+ \.page-description-slot\)::after\s*\{[^}]*top:\s*100%;[^}]*height:\s*var\(--space-4\)/);
   assert.match(styles, /\.sidebar__controls\s*\{/);
   assert.ok(graph.styleInputs.some((path) => path.endsWith('features/sidebar/SidebarResizeHandle.css')));
   const collapsedHandle = styles.match(/\[data-sidebar-collapsed=true\] > \.sidebar-resize-handle\s*\{([^}]+)\}/)?.[1] ?? '';
@@ -6175,8 +6186,14 @@ test('bundled Note Change icon binds sidebar tree, Favorites and page menus to g
   picker().querySelector('button[aria-label="Remove icon"]').click();
   await ui.wait(() => !picker() && !row(ui, 'Favorites', 'Banana').querySelector('.emoji-icon'));
   assert.equal((await metadata()).icon, null);
-  // The same single-note capability is enabled in the page menu too.
+  // The top bar menu leaves Change icon to the title section menu, which writes through the same guarded path.
   ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+  const menuLabels = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].map(node => node.textContent.trim());
+  await ui.wait(() => menuLabels().includes('Duplicate'));
+  for (const hidden of ['Rename', 'Edit', 'Change icon', 'Add to favorites', 'Remove from favorites']) assert.equal(menuLabels().includes(hidden), false, hidden + ' is not in the top bar menu');
+  ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+  await ui.wait(() => !ui.doc.querySelector('[role="menu"]'));
+  ui.doc.querySelector('button[aria-label="Title section actions"]').click();
   const topIcon = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'Change icon');
   await ui.wait(topIcon); assert.equal(topIcon().getAttribute('aria-disabled'), null);
   topIcon().click(); await ui.wait(picker); picker().querySelector('.emoji-tray__grid button').click();
@@ -6297,7 +6314,8 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   ]) {
     const trigger = getTrigger();
     trigger.getBoundingClientRect = () => ({ left: 420, right: 444, top: 180, bottom: 204, width: 24, height: 24 });
-    for (const [label, picker] of [['Move to…', move], ['Change icon', icon]]) {
+    // The page top bar edits icons from the title section menu, so it only offers Move.
+    for (const [label, picker] of row ? [['Move to…', move], ['Change icon', icon]] : [['Move to…', move]]) {
       trigger.click(); await ui.wait(() => choice(label));
       const parentLeft = choice(label).closest('.overlay__surface').style.left;
       assert.notEqual(parentLeft, '0px');

@@ -5515,3 +5515,36 @@ test('upstream table drag selection and clearing keep cells, selection and share
   assert.ok(view.state.selection.from >= view.state.doc.firstChild.nodeSize);
   assert.ok(view.state.doc.eq(peer.state.doc));
 });
+
+test('a locked title shows its fixed text and refuses local edits while the body stays editable', async (t) => {
+  const x = await seeded(t);
+  const a = await EditorSession.open({
+    client: x.client(), spaceId: x.v.spaceId, pageId: 'p', contextId: 'L', nextId: x.next,
+    createReplica: (c, onLocal) => createQualifiedReplica(c, onLocal, x.next, {
+      handleScrollToSelection: () => true, lockedTitle: () => 'Tuesday, 22 December',
+    }),
+  });
+  x.sessions.push(a);
+  const view = x.mount(a);
+  const title = () => view.state.doc.firstChild.textContent;
+  const before = title();
+  view.dispatch(view.state.tr.insertText('Typed', 1));
+  assert.equal(title(), before, 'a local title edit is refused');
+  const node = view.dom.querySelector('[data-title-locked]');
+  assert.equal(node.getAttribute('data-placeholder'), 'Tuesday, 22 December');
+  assert.equal(node.getAttribute('contenteditable'), 'false');
+  insert(view, 'BODY ');
+  assert.match(text(view), /^BODY /, 'the body is still editable');
+});
+
+test('Core refuses an editor save that changes a Daily Note title', async (t) => {
+  const x = setup(t);
+  ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p', method: 'page.create', operationId: 'create-daily',
+    kind: 'note', role: 'daily-note', day: '2030-05-01', content: body(), properties: {} }));
+  const a = await x.open('D'), view = x.mount(a);
+  view.dispatch(view.state.tr.insertText('Typed', 1));
+  const refused = await a.save();
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error.code, 'DAILY_NOTE_TITLE_READ_ONLY');
+  assert.equal(ok(await x.read()).title, '');
+});

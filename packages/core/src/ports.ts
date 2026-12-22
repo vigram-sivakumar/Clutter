@@ -106,6 +106,8 @@ export type RootChange = {
   root: Root;
   expectedHead: string | null;
   links?: AssetLinks;
+  /** Evaluated by storage only for a Daily Note, to keep its sticky has-content flag. */
+  hasContent?: () => boolean;
 };
 export type ProtectionPlan = {
   contextId: string;
@@ -119,6 +121,8 @@ export type CommitOptions = {
   metadata?: { expectedRevision: number; patch: PageMetadataPatch };
   timestamp?: string;
   creationFolderId?: string|null;
+  /** Calendar day of a Daily Note being created; set by Core after validating the request. */
+  creationDay?: string;
   /** Current page/owning note IDs whose effective lifecycle must allow a
    * content mutation. Storage rechecks after async preparation in the same
    * transaction as the root and receipt. Protection is not a content edit. */
@@ -142,6 +146,8 @@ export interface SpaceStore {
    * persisted membership yet and is separately guarded by expectedHead. */
   assertWritablePages(pageIds: readonly string[]): void;
   assertPageCreationAvailable(pageId: string): void;
+  /** The stored role of an existing page; absent pages are plain notes. */
+  pageRole(pageId: string): 'note' | 'daily-note' | 'template';
   publishAsset(
     command: Mutation & { mime: AssetMeta['mime'] },
     bytes: Uint8Array

@@ -7,7 +7,7 @@ import { PageHeaderActions } from './PageHeaderActions.jsx';
 
 /** Shared main-style title-section controls for a preview or a saved page.
  * The caller supplies the persistence and captures the resource revision. */
-export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsButton, coverActions, hasCover, saved = false }) {
+export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsButton, coverActions, hasCover, dailyNav, saved = false }) {
   const [picker, setPicker] = useState(null);
   const [error, setError] = useState();
   const busy = useRef(false);
@@ -74,6 +74,7 @@ export function PageHeaderControls({ page, onIconChange, prepareIcon, actionsBut
           </span>
         </Button>
       )}
+      {page.status!=='trashed'&&dailyNav}
       {page.status!=='trashed'&&<PageHeaderActions resource={page} triggerRef={actionsButton}
         handlers={{ ...coverActions, 'change-icon': onIconChange && !visible ? (handoff) => openPicker('menu', handoff) : undefined }}
         hasCover={hasCover} hasDescription={page.hasDescription} />}

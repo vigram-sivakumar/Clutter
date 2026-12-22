@@ -1900,7 +1900,7 @@ test('schema 16 note metadata upgrade preserves dates, guarded receipts and inde
   service = new SpaceService(profile.space(spaceId), qualifiedEngine, { now: () => now, newGrant: () => 'description-upgrade' });
   let core = new ProfileSpaces(profile, () => now);
   assert.deepEqual(profile.listResourceMetadata(spaceId), before);
-  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, parentFolderId: null, description: null, icon: null, favorite: false }]);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 1, parentFolderId: null, description: null, icon: null, favorite: false, role: 'note', day: null }]);
   const read = () => service.execute({ apiVersion: 1, method: 'page.read', pageId: 'p', spaceId }, principal);
   const snapshot = ok(await read());
   now = '2026-12-19T02:00:00.000Z';
@@ -1915,7 +1915,7 @@ test('schema 16 note metadata upgrade preserves dates, guarded receipts and inde
   now = '2026-12-19T03:00:00.000Z';
   const edited = ok(await service.execute(update(spaceId, original.head, { patch: { content: body('new body') } }), principal));
   assert.notEqual(edited.head, original.head);
-  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, parentFolderId: null, description: 'Description', icon: null, favorite: false }]);
+  assert.deepEqual(profile.listPageMetadata(spaceId).map(item => ({ ...item })), [{ spaceId, pageId: 'p', revision: 2, parentFolderId: null, description: 'Description', icon: null, favorite: false, role: 'note', day: null }]);
   assert.equal(profile.listResourceMetadata(spaceId).find(item => item.resourceId === 'p').lastEditedAt, now);
   profile.close(); profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, () => now);
@@ -2243,7 +2243,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,22);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,23);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2469,7 +2469,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
   const metaRead = { spaceId: space.spaceId };
   const initialMetadata = await human(['pages', 'metadata', ...args]);
   const firstMetadata = initialMetadata.metadata.find(x => x.pageId === created.pageId);
-  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, parentFolderId: null, description: null, icon: null, favorite: false });
+  assert.deepEqual(firstMetadata, { spaceId: space.spaceId, pageId: created.pageId, revision: 1, parentFolderId: null, description: null, icon: null, favorite: false, role: 'note', day: null });
   assert.deepEqual(ok(await mcp('clutter_page_metadata_list', metaRead)), initialMetadata);
   now = '2026-12-19T03:30:00.000Z';
   const descriptionArgs = ['pages', 'description', created.pageId, '  Optional description  ', '--revision', '1', ...args];
@@ -2850,7 +2850,7 @@ test('schema 19 migration exposes persisted unfiled location without enabling un
   const client = new CoreClient(input => core.execute(input, principal));
   const list = ok(await client.execute(metadataList));
   assert.deepEqual(list.metadata.map(item => ({ ...item })), [{ spaceId, pageId: 'p', parentFolderId: null,
-    revision: 2, description: null, icon: null, favorite: true }]);
+    revision: 2, description: null, icon: null, favorite: true, role: 'note', day: null }]);
   assert.deepEqual(ok(await service.execute(read, principal)), snapshot);
   assert.deepEqual(profile.listResourceMetadata(spaceId).filter(item => item.resourceType === 'page'), dates);
   const badUpdate = { ...update, expectedRevision: 2, operationId: 'unsafe-location',
@@ -3182,6 +3182,7 @@ test('schema 20 history migration preserves colliding Space sequences and exact 
       FOREIGN KEY(space_id,page_id,base_head) REFERENCES roots(space_id,page_id,root_hash));
     INSERT INTO protections SELECT space_id,sequence,page_id,context_id,actor_id,generation,base_head,root_hash,pending FROM new_protections;
     DROP TABLE retired_revisions; DROP TABLE new_protections; DROP TABLE new_revisions; DROP TABLE new_commits;
+    DROP INDEX page_metadata_daily_day; ALTER TABLE page_metadata DROP COLUMN daily_date; ALTER TABLE page_metadata DROP COLUMN role;
     ALTER TABLE page_metadata DROP COLUMN trashed_at;
     DROP TABLE history_clock; DROP TABLE retired_page_operations; DROP TABLE retired_pages;
     PRAGMA user_version=20; COMMIT;

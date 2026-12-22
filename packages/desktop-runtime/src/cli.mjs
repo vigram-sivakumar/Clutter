@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { join, extname, resolve, basename } from 'node:path';
 import { homedir } from 'node:os';
 import { stripVTControlCharacters } from 'node:util';
-import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES } from '../../core/src/contracts.ts';
+import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES, isCalendarDay } from '../../core/src/contracts.ts';
 import { pageContent, paragraph } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
 
@@ -63,6 +63,11 @@ function avatar(options) {
   return undefined;
 }
 const messages = {
+  DAILY_NOTE_EXISTS: 'That day already has a Daily Note. Use clutter pages daily DAY to open it.',
+  DAILY_NOTE_TITLE_READ_ONLY: 'A Daily Note’s title is its date and cannot be changed.',
+  DAILY_NOTE_NOT_MOVABLE: 'A Daily Note cannot be moved.',
+  DAILY_NOTE_NOT_DUPLICABLE: 'A Daily Note cannot be duplicated.',
+  TEMPLATE_UNAVAILABLE: 'Templates are not available yet.',
   RICH_TITLE: 'This title contains links, dates or references. Read its structured content and use --patch or --patch-file to edit it.',
   FOLDER_INACTIVE: 'Restore this folder and its ancestors before editing or moving it.',
   FOLDER_PARENT_INACTIVE: 'Restore the trashed parent first.',
@@ -98,8 +103,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       write(value.spaces.length ? 'SPACE ID\tNAME\tCREATED AT' : 'No Spaces yet. Run clutter spaces create.');
       for (const space of value.spaces) write([space.spaceId, space.displayName, space.createdAt ?? 'Unknown'].map(clean).join('\t'));
     } else if (Array.isArray(value.metadata)) {
-      write(value.metadata.length ? 'PAGE ID\tREVISION\tDESCRIPTION\tICON\tFAVORITE' : 'No notes in this Space.');
-      for (const item of value.metadata) write([item.pageId, item.revision, item.description ?? '-', item.icon?.emoji ?? item.icon?.src ?? item.icon?.hash ?? '-', item.favorite ? 'Yes' : 'No'].map(clean).join('\t'));
+      write(value.metadata.length ? 'PAGE ID\tTYPE\tDAY\tCONTENT\tREVISION\tDESCRIPTION\tICON\tFAVORITE' : 'No notes in this Space.');
+      for (const item of value.metadata) write([item.pageId, item.role ?? 'note', item.day ?? '-', item.hasContent === undefined ? '-' : item.hasContent ? 'Yes' : 'No', item.revision, item.description ?? '-', item.icon?.emoji ?? item.icon?.src ?? item.icon?.hash ?? '-', item.favorite ? 'Yes' : 'No'].map(clean).join('\t'));
     } else if (value.resources) {
       write(value.resources.length ? 'TYPE\tID\tCREATED\tLAST EDITED\tLAST OPENED' : 'No items here yet.');
       for (const item of value.resources) write([item.resourceType, item.resourceId, item.createdAt ?? 'Unknown',
@@ -409,19 +414,45 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }
   action(pageOptions(pages.command('create [title]').description('Create a note; title may be empty'))
     .option('--folder <id>','Create directly in this Notes folder')
+    .option('--day <date>', 'Create the Daily Note for this day (YYYY-MM-DD); it has no title or folder')
     .option('--body <text>', 'Plain text body, one paragraph per line')
     .option('--content-file <path>', 'Structured page content JSON instead of title/body')
     .option('--properties <json>', 'Typed properties as JSON')
     .option('--page-id <id>', 'Explicit stable page ID; otherwise derived from the Space and operation ID'), async ([title], options) => {
     if (options.contentFile !== undefined && (title !== undefined || options.body !== undefined))
       throw failure('INVALID_ARGUMENT', 'Choose --content-file or a plain title/body.');
+    if (options.day !== undefined && (title !== undefined || options.folder !== undefined || options.contentFile !== undefined))
+      throw failure('INVALID_ARGUMENT', 'A Daily Note has no title, folder or content file. Use --day with an optional --body.');
+    if (options.day !== undefined && !isCalendarDay(options.day)) throw failure('INVALID_ARGUMENT', 'Use a real day as YYYY-MM-DD.');
     const content = options.contentFile !== undefined ? jsonFile(options.contentFile, 'Content file') : plainPageContent(title ?? '', options.body);
     const properties = options.properties === undefined ? {} : jsonInput(options.properties, 'Properties');
     const space = await target(options.space, options);
     const command = base('page.create', options, space.spaceId);
     // Stable translation: an uncertain create must retry with exactly the same page identity.
     const pageId = options.pageId ?? 'page-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
-    result(await execute({ ...command, pageId, kind:'note',content,properties,...(options.folder?{parentFolderId:options.folder}:{}) }));
+    result(await execute({ ...command, pageId, kind:'note',content,properties,...(options.folder?{parentFolderId:options.folder}:{}),...(options.day?{role:'daily-note',day:options.day}:{}) }));
+  }, true);
+  action(pageOptions(pages.command('daily [day]').description('Open the Daily Note for a day (default: today in your time zone), creating it when it does not exist')), async ([day], options) => {
+    const now = new Date(), pad = value => String(value).padStart(2, '0');
+    const date = day ?? now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    if (!isCalendarDay(date)) throw failure('INVALID_ARGUMENT', 'Use a real day as YYYY-MM-DD.');
+    const space = await target(options.space, options);
+    const find = async () => (await execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: space.spaceId }))
+      .metadata.find(item => item.role === 'daily-note' && item.day === date && item.status !== 'trashed');
+    const existing = await find();
+    if (existing) return result({ pageId: existing.pageId, day: date, created: false });
+    const command = base('page.create', options, space.spaceId);
+    const pageId = options.pageId ?? 'page-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
+    try {
+      await execute({ ...command, pageId, kind: 'note', role: 'daily-note', day: date, content: plainPageContent(''), properties: {} });
+    } catch (error) {
+      // Another window or client created the day first: open that one.
+      if (error.code !== 'DAILY_NOTE_EXISTS') throw error;
+      const raced = await find();
+      if (!raced) throw error;
+      return result({ pageId: raced.pageId, day: date, created: false });
+    }
+    result({ pageId, day: date, created: true });
   }, true);
   action(pageOptions(pages.command('list'))
     .option('--limit <number>', 'Maximum number of pages', Number).option('--after <id>', 'Pagination token'), async (_, options) => {
@@ -512,7 +543,7 @@ export async function runInteractiveCli(options) {
   const { input = process.stdin, output = process.stdout } = options;
   const state = { spaceId: null, name: null };
   output.write('Clutter\nType help for commands, or exit to leave.\n');
-  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'pages icon', 'access status', 'help', 'exit'];
+  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages daily', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'pages icon', 'access status', 'help', 'exit'];
   // Node's public readline owns editing, completion, history and cancellation.
   const rl = createInterface({ input, output, terminal: true,
     completer: line => [completions.filter(value => value.startsWith(line)), line] });

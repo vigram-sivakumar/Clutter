@@ -1,16 +1,32 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { ySyncPluginKey } from 'y-prosemirror';
 import { BodyBlockSelection } from './body-selection.mjs';
 
 function isEmptyParagraph(node) {
   return node?.type.name === 'paragraph' && node.content.size === 0;
 }
 
-export function titleInteractions(nextId, canEdit) {
+/** `lockedTitle()` returns the text a page shows as its fixed title, or null when the title is editable. */
+export function titleInteractions(nextId, canEdit, lockedTitle) {
   return new Plugin({
+    // A locked title never changes through a local edit; accepted remote updates still apply.
+    filterTransaction(tr, state) {
+      if (!tr.docChanged || tr.getMeta(ySyncPluginKey)?.isChangeOrigin || lockedTitle?.() == null) return true;
+      return state.doc.firstChild.eq(tr.doc.firstChild);
+    },
     props: {
       decorations(state) {
         const title = state.doc.firstChild;
+        const locked = lockedTitle?.() ?? null;
+        if (locked !== null)
+          return DecorationSet.create(state.doc, [
+            Decoration.node(0, title.nodeSize, {
+              'data-placeholder': locked,
+              contenteditable: 'false',
+              'data-title-locked': 'true',
+            }),
+          ]);
         if (title.content.size) return null;
         return DecorationSet.create(state.doc, [
           Decoration.node(0, title.nodeSize, {

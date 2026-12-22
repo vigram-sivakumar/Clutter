@@ -14,6 +14,9 @@ export function formatDate(date: ISODate, format: DateFormat, locale: string = g
     case 'date':
       return new Intl.DateTimeFormat(locale, { day: 'numeric' }).format(currentDate);
 
+    case 'weekday':
+      return new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(currentDate);
+
     case 'monthLong':
       return new Intl.DateTimeFormat(locale, { month: 'long' }).format(currentDate);
 

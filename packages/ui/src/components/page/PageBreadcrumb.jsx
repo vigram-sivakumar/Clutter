@@ -1,11 +1,24 @@
 import React, { useRef, useState } from 'react';
 import { AppIcon } from '../icon/AppIcon.jsx';
+import { useResourceIconSource } from '../icon/useResourceIconSource';
 import { AppThumbnail } from '../icon/AppThumbnail.jsx';
 import { Menu } from '../menu/Menu';
 import { MenuItem } from '../menu/MenuItem';
 import { Overlay } from '../overlay/Overlay';
 
+/** A folder's own icon: emoji directly, image through the shared resource icon source. */
+function SourcedBreadcrumbIcon({ item }) {
+  const { icon, ref } = item.iconSource;
+  const src = useResourceIconSource(icon, ref);
+  return <PlainBreadcrumbIcon item={{ ...item, emoji: icon?.emoji,
+    image: icon?.type === 'image' ? { src: src ?? '', pending: src === undefined } : undefined }} />;
+}
+
 function BreadcrumbIcon({ item }) {
+  return item.iconSource ? <SourcedBreadcrumbIcon item={item} /> : <PlainBreadcrumbIcon item={item} />;
+}
+
+function PlainBreadcrumbIcon({ item }) {
   const fallback = <AppIcon icon={item.icon} emoji={item.emoji} />;
   if (!item.image) return fallback;
 
@@ -60,7 +73,7 @@ export function PageBreadcrumb({ items }) {
           {items.map((item) => (
             <MenuItem
               key={item.id}
-              disabled
+              onClick={() => { setOpen(false); item.onClick?.(); }}
               aria-current={item === current ? 'page' : undefined}
               leading={<BreadcrumbIcon item={item} />}
               trailing={item === current ? <AppIcon icon="tick" /> : undefined}

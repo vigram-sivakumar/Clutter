@@ -1,4 +1,5 @@
-import { renamePageContent } from './page-fields.ts';
+import { plainTitle, renamePageContent } from './page-fields.ts';
+import { hasBodyContent } from './page-content.ts';
 import { admitImport, validateAssociations } from './media-policy.mjs';
 import {
   Fault,
@@ -10,6 +11,7 @@ import {
   parseAssetLinks,
   isImageMime,
   parseSpaceCreatedAt,
+  isCalendarDay,
 } from './contracts.ts';
 import type {
   SpaceCommand,
@@ -132,7 +134,14 @@ class PageOperations {
       if (link.role !== 'image' && owners.length)
         throw new Fault('IMAGE_ATTACHMENT_CONFLICT');
     }
-    return { root, expectedHead, links };
+    return { root, expectedHead, links, hasContent: () => this.hasContent(root, links) };
+  }
+  /** Body content, a cover or a property. Icon and description are metadata, counted by storage. */
+  private hasContent(root: Root, links: AssetLinks): boolean {
+    const fields = this.engine.project(root);
+    return hasBodyContent(fields.content.value) || fields.cover !== undefined ||
+      Object.keys(fields.properties ?? {}).length > 0 ||
+      Object.values(links).some(link => link.role === 'cover');
   }
   private pageChanges(root: Root, previous?: Stored, objects: Record<string, AssetMeta> = {}): RootChange[] {
     const changes = [this.change(root, previous?.head ?? null, objects)];
@@ -347,7 +356,12 @@ class PageOperations {
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
       const root = this.engine.create(c.pageId, c.kind, c);
       if (c.kind!=='note' && c.parentFolderId!=null) throw new Fault('INVALID_REQUEST');
-      return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId});
+      const role = c.role ?? 'note';
+      if (c.kind !== 'note' && (c.role !== undefined || c.day !== undefined)) throw new Fault('INVALID_REQUEST');
+      if (role === 'template') throw new Fault('TEMPLATE_UNAVAILABLE');
+      if ((role === 'daily-note') !== (c.day !== undefined)) throw new Fault('INVALID_REQUEST');
+      if (c.day !== undefined && (!isCalendarDay(c.day) || c.parentFolderId != null)) throw new Fault('INVALID_REQUEST');
+      return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId,creationDay:c.day});
     }
     const previous = this.page(c.pageId, c.method === 'editor.protect');
     // Protection may preserve a draft that existed before Trash, but never
@@ -447,6 +461,10 @@ class PageOperations {
       const update = fromBase64(c.update);
       if (c.method === 'editor.apply') {
         const root = this.engine.applyUpdate(previous, base, update);
+        // A Daily Note's title is its day; an editor save cannot change it either.
+        if (this.vault.pageRole(c.pageId) === 'daily-note' &&
+            this.engine.project(root).title !== this.engine.project(previous).title)
+          throw new Fault('DAILY_NOTE_TITLE_READ_ONLY');
         return this.commit(c, this.pageChanges(root, previous), { actorId });
       }
       if (
@@ -486,6 +504,10 @@ class PageOperations {
     const fields = this.engine.project(previous);
     const { cover, title, ...patch } = c.patch;
     if (title !== undefined && patch.content !== undefined) throw new Fault('INVALID_REQUEST');
+    // A Daily Note's title is its day. Its stored title never changes.
+    if (this.vault.pageRole(c.pageId) === 'daily-note' &&
+        (title !== undefined || (patch.content !== undefined && plainTitle(patch.content.value) !== fields.title)))
+      throw new Fault('DAILY_NOTE_TITLE_READ_ONLY');
     if (c.metadata && previous.kind !== 'note') throw new Fault('NOTE_REQUIRED');
     if (title !== undefined) patch.content = { ...fields.content,
       value: renamePageContent(fields.content.value, title) };

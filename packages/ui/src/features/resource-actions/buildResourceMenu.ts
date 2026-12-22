@@ -16,6 +16,7 @@ import {
   helpMenuProfile,
   pageHeaderMenuProfile,
   pageCoverMenuProfile,
+  pageMenuProfiles,
   resourceMenuProfiles,
   trashedResourceMenuProfiles,
   spaceMenuProfile,
@@ -86,6 +87,17 @@ export function buildResourceMenu(
 ) {
   const profile=target.status==='trashed'?trashedResourceMenuProfiles[target.kind as keyof typeof trashedResourceMenuProfiles]??[]:resourceMenuProfiles[target.kind];
   return buildTargetMenu(target,profile,handlers);
+}
+
+/** The menu in the page top bar: the page-specific list, or the shared Trash list for a trashed page. */
+export function buildPageMenu(
+  target: ResourceMenuTarget,
+  handlers: ResourceActionHandlers = {}
+) {
+  const profile = target.status === 'trashed'
+    ? trashedResourceMenuProfiles[target.kind as keyof typeof trashedResourceMenuProfiles] ?? []
+    : pageMenuProfiles[target.kind as keyof typeof pageMenuProfiles] ?? resourceMenuProfiles[target.kind];
+  return buildTargetMenu(target, profile, handlers);
 }
 
 export function buildPageHeaderMenu(

@@ -78,7 +78,7 @@ import type {
   DuplicationPlan,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profilePagePlacementIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profilePagePlacementIndex, pageRoleColumn, pageDailyDateColumn, pageHasContentColumn, profilePageRoleIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -157,7 +157,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -175,9 +175,10 @@ export class SqliteProfile implements ProfileSpaceStore {
           if (existingDisposableId) this.insertSpace(existingDisposableId, 'Development');
         });
         syncDirectory(directory);
-      } else if (version === 21) {
+      } else if (version === 21 || version === 22 || version === 23) {
         atomic(this.db, () => {
           this.db.exec('DROP INDEX IF EXISTS folders_sibling_name');
+          this.ensurePageRoleColumns();
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -234,6 +235,7 @@ export class SqliteProfile implements ProfileSpaceStore {
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN parent_folder_id TEXT REFERENCES folders(folder_id)');
           if (!pageColumns.some(row=>row.name==='trashed_at')) this.db.exec('ALTER TABLE page_metadata ADD COLUMN trashed_at TEXT');
           this.db.exec(profilePagePlacementIndex);
+          this.ensurePageRoleColumns();
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.icon',NULL)
@@ -262,6 +264,19 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.close();
       throw error;
     }
+  }
+
+  /** Schema 23. Existing pages become plain notes; no day is invented. Fresh
+   * stores already have the columns from the shared definitions. */
+  private ensurePageRoleColumns(): void {
+    const columns = this.db.prepare('PRAGMA table_info(page_metadata)').all();
+    if (!columns.some(row => row.name === 'role'))
+      this.db.exec(`ALTER TABLE page_metadata ADD COLUMN ${pageRoleColumn}`);
+    if (!columns.some(row => row.name === 'daily_date'))
+      this.db.exec(`ALTER TABLE page_metadata ADD COLUMN ${pageDailyDateColumn}`);
+    if (!columns.some(row => row.name === 'has_content'))
+      this.db.exec(`ALTER TABLE page_metadata ADD COLUMN ${pageHasContentColumn}`);
+    this.db.exec(profilePageRoleIndex);
   }
 
   private migrateFolderTrash(): void {
@@ -602,6 +617,8 @@ export class SqliteProfile implements ProfileSpaceStore {
       ORDER BY m.page_id`).all(spaceId, ...(pageId ? [pageId] : []))
       .map(row => parsePageMetadata({ spaceId, pageId: row.page_id,
         parentFolderId: row.parent_folder_id, ...this.pageLifecycle(spaceId,row.trashed_at,row.parent_folder_id), description: row.description, revision: row.metadata_revision, favorite: Boolean(row.favorite),
+        role: row.role, day: row.daily_date === null ? null : String(row.daily_date),
+        ...(row.role === 'daily-note' ? { hasContent: Boolean(row.has_content) } : {}),
         icon: row.icon === null ? null : JSON.parse(String(row.icon)) }));
   }
 
@@ -626,7 +643,10 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (patch.icon && 'hash' in patch.icon) this.registerAsset(spaceId, patch.icon.hash, { mime: patch.icon.mime, bytes: patch.icon.bytes });
     this.db.prepare('UPDATE page_metadata SET description=?,metadata_revision=?,updated_at=?,icon=?,icon_hash=?,favorite=? WHERE space_id=? AND page_id=?')
       .run(next.description, next.revision, updatedAt, next.icon ? stable(next.icon) : null, iconHash, next.favorite ? 1 : 0, spaceId, pageId);
-    return next;
+    // A Daily Note with an icon or description counts as having content, and stays that way.
+    if (next.role === 'daily-note' && (next.icon || next.description))
+      this.db.prepare('UPDATE page_metadata SET has_content=1 WHERE space_id=? AND page_id=?').run(spaceId, pageId);
+    return next.role === 'daily-note' && (next.icon || next.description) ? { ...next, hasContent: true } : next;
   }
 
   pageIconAsset(spaceId: string, pageId: string, hash: string): AssetMeta {
@@ -771,12 +791,22 @@ export class SqliteProfile implements ProfileSpaceStore {
     const row=this.db.prepare('SELECT trashed_at,parent_folder_id FROM page_metadata WHERE space_id=? AND page_id=?').get(spaceId,pageId);
     if(row && this.pageLifecycle(spaceId,row.trashed_at,row.parent_folder_id).status==='trashed') throw new Fault('PAGE_TRASHED');
   }
+  /** A day has at most one active Daily Note. Checked inside the writing transaction. */
+  assertDailyDayFree(spaceId:string,day:string):void {
+    if(this.db.prepare('SELECT 1 FROM page_metadata WHERE space_id=? AND daily_date=? AND trashed_at IS NULL').get(spaceId,day))
+      throw new Fault('DAILY_NOTE_EXISTS');
+  }
+  pageRole(spaceId:string,pageId:string):'note'|'daily-note'|'template' {
+    const row=this.db.prepare('SELECT role FROM page_metadata WHERE space_id=? AND page_id=?').get(spaceId,pageId);
+    return (row?.role as 'note'|'daily-note'|'template'|undefined)??'note';
+  }
   changePageLifecycle(spaceId:string,pageId:string,expectedRevision:number,action:'trash'|'restore',operation:SpaceOperation,timestamp:string):PageMetadata {
     return this.resourceOperation(spaceId,{method:'page.'+action,pageId,expectedRevision},operation,parsePageMetadata,()=>{
       const current=this.pageMetadata(spaceId,pageId)[0];if(!current)throw new Fault('PAGE_NOT_FOUND');
       if(current.revision!==expectedRevision)throw new Fault('CONFLICT');
       if(action==='trash' && current.status==='trashed')throw new Fault('PAGE_TRASHED');
       if(action==='restore' && !current.trashedAt)throw new Fault(current.restoreFolderId?'PAGE_PARENT_TRASHED':'PAGE_NOT_TRASHED');
+      if(action==='restore' && current.day)this.assertDailyDayFree(spaceId,current.day);
       this.db.prepare('UPDATE page_metadata SET trashed_at=?,metadata_revision=metadata_revision+1,updated_at=? WHERE space_id=? AND page_id=?').run(action==='trash'?timestamp:null,timestamp,spaceId,pageId);
       return this.pageMetadata(spaceId,pageId)[0]!;
     });
@@ -785,6 +815,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     return this.resourceOperation(spaceId,{method:'page.move',pageId,expectedRevision,expectedHead,destinationSpaceId,parentFolderId},operation,parsePageMetadata,()=>{
       const current=this.pageMetadata(spaceId,pageId)[0];if(!current)throw new Fault('PAGE_NOT_FOUND');
       if(current.revision!==expectedRevision || this.storeFor(spaceId).load(pageId)?.head!==expectedHead)throw new Fault('CONFLICT');
+      if(current.role==='daily-note')throw new Fault('DAILY_NOTE_NOT_MOVABLE');
       this.assertPageWritable(spaceId,pageId);if(!this.findSpace(destinationSpaceId))throw new Fault('SPACE_NOT_FOUND');
       if(parentFolderId)this.assertFolderParent(destinationSpaceId,'notes',parentFolderId);
       if(destinationSpaceId===spaceId && parentFolderId===current.parentFolderId)return current;
@@ -1625,6 +1656,9 @@ export class SqliteStore implements SpaceStore {
     if (this.db.prepare('SELECT 1 FROM retired_pages WHERE space_id=? AND page_id=?').get(this.spaceId,pageId))
       throw new Fault('PAGE_DELETED');
   }
+  pageRole(pageId: string): 'note' | 'daily-note' | 'template' {
+    return this.owner.pageRole(this.spaceId, pageId);
+  }
   assertWritablePages(pageIds: readonly string[]): void {
     if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');
     for (const pageId of new Set(pageIds))
@@ -1798,6 +1832,7 @@ export class SqliteStore implements SpaceStore {
           this.assertWritablePages(options.writablePageIds ?? []);
           if(command.method==='page.create' && options.creationFolderId)this.owner.assertNoteDestination(this.spaceId,options.creationFolderId);
           if (command.method === 'page.create') this.assertPageCreationAvailable(command.pageId);
+          if (command.method === 'page.create' && options.creationDay) this.owner.assertDailyDayFree(this.spaceId, options.creationDay);
           // All guards are checked before any root/head/outcome write.
           for (const { root, expectedHead } of changes)
             if ((this.load(root.pageId)?.head ?? null) !== expectedHead)
@@ -1885,6 +1920,9 @@ export class SqliteStore implements SpaceStore {
                 .run(this.spaceId, root.pageId, options.timestamp ?? null, options.timestamp ?? null);
             }
           }
+          if(command.method==='page.create' && options.creationDay)this.db.prepare("UPDATE page_metadata SET role='daily-note',daily_date=? WHERE space_id=? AND page_id=?").run(options.creationDay,this.spaceId,command.pageId);
+          for (const change of changes) if (change.hasContent && this.owner.pageRole(this.spaceId, change.root.pageId) === 'daily-note' && change.hasContent())
+            this.db.prepare('UPDATE page_metadata SET has_content=1 WHERE space_id=? AND page_id=?').run(this.spaceId, change.root.pageId);
           if(command.method==='page.create' && options.creationFolderId)this.db.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?').run(options.creationFolderId,this.spaceId,command.pageId);
           this.hooks.beforeCommit?.(command);
           return receipt;

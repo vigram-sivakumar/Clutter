@@ -1,4 +1,4 @@
-export const schemaVersion = 22;
+export const schemaVersion = 23;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -159,6 +159,26 @@ export const profilePagePlacementIndex = `
     ON page_metadata(space_id,parent_folder_id,page_id);
 `;
 
+/** A page's identity is this stored role, never its title. A day belongs to a
+ * Daily Note and only to one, and only one active Daily Note owns a day. Existing
+ * pages are plain notes. The two column definitions are shared by new stores and
+ * by the migration, so both enforce the identical rules. */
+export const pageRoleColumn =
+  "role TEXT NOT NULL DEFAULT 'note' CHECK(role IN ('note','daily-note','template'))";
+/** Sticky: set once a Daily Note has had body content, a cover, a property, an icon or a
+ * description, and never cleared, so an emptied note stays listed. Only Daily Notes use it. */
+export const pageHasContentColumn =
+  'has_content INTEGER NOT NULL DEFAULT 0 CHECK(has_content IN (0,1))';
+export const pageDailyDateColumn =
+  "daily_date TEXT CHECK((role='daily-note')=(daily_date IS NOT NULL) AND (daily_date IS NULL OR daily_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'))";
+const pageRoleColumns = `${pageRoleColumn},
+    ${pageDailyDateColumn},
+    ${pageHasContentColumn}`;
+export const profilePageRoleIndex = `
+  CREATE UNIQUE INDEX IF NOT EXISTS page_metadata_daily_day
+    ON page_metadata(space_id,daily_date) WHERE daily_date IS NOT NULL AND trashed_at IS NULL;
+`;
+
 /** Content dates and personal activity/views are separate owners. Legacy page
  * dates remain unknown; migration time is never a substitute for creation. */
 export const profileResourceSchema = `
@@ -170,6 +190,7 @@ export const profileResourceSchema = `
     favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),
     parent_folder_id TEXT REFERENCES folders(folder_id),
     trashed_at TEXT,
+    ${pageRoleColumns},
     PRIMARY KEY(space_id,page_id),
     FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
   );
@@ -340,4 +361,5 @@ export const profileSchema = `
   ${profileHistoryClockSchema}
   ${profileResourceSchema}
   ${profilePagePlacementIndex}
+  ${profilePageRoleIndex}
 `;

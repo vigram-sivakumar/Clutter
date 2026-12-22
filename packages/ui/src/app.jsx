@@ -26,6 +26,7 @@ import { noteTrashBanner, NoteDeleteDialog } from './features/page/NoteLifecycle
 import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
 import { showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
+import { DailyNoteNavControls } from './features/page/DailyNoteNavControls.jsx';
 import { PageMoreActions } from './features/page/PageMoreActions.jsx';
 import { samplePage, samplePageAncestors } from './features/page/samples/pageSamples.mjs';
 import { WindowWorkspace } from './window-workspace.mjs';
@@ -39,6 +40,7 @@ import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useMaxWidth } from './interaction/useMaxWidth';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
 import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
+import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
 import { ToastProvider, useToast } from './components/toast/ToastProvider';
 import { runResourceMenuChange } from './features/resource-actions/resourceChangeToast.jsx';
 
@@ -296,6 +298,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     catch(error){model.recordResourceFailure('page.delete',deleteTarget.id,'ui.confirm-delete',error);setDeleteError(error.message);}
     finally{setDeleteBusy(false);}
   };
+  const notedDays = React.useMemo(() => new Set(model.pageMetadata.filter(item => item.role === 'daily-note' && item.hasContent && item.status !== 'trashed').map(item => item.day)), [model.pageMetadata]);
   const iconSrc = useResourceIconSource(savedIcon, { kind: 'page-icon', pageId });
   const pageSummary = pages.find((page) => page.pageId === pageId);
   const [sampleIdentity, setSampleIdentity] = useState({ emoji: samplePage.emoji });
@@ -373,15 +376,34 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     setSidebarVisible((visible) => !visible);
   }
 
+  // Parent folders, outermost first. Choosing one reveals it in the Notes sidebar.
+  const revealFolder = folderId => model.setSidebarState(previous => {
+    const open = {};
+    for (let at = folders.find(item => item.folderId === folderId)?.parentFolderId, guard = 0; at && guard < 100; guard++) {
+      open[at] = true;
+      at = folders.find(item => item.folderId === at)?.parentFolderId;
+    }
+    return { ...previous, activeView: 'notes', selected: folderId,
+      sections: { ...previous.sections, folders: true }, folders: { ...previous.folders, ...open } };
+  });
+  const ancestorFolders = [];
+  if (savedMetadata?.role !== 'daily-note')
+    for (let next = folders.find(item => item.folderId === savedMetadata?.parentFolderId), guard = 0; next && guard < 100; guard++) {
+      const folder = next;
+      ancestorFolders.unshift({ id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
+        iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
+        onClick: () => revealFolder(folder.folderId) });
+      next = folder.parentFolderId ? folders.find(item => item.folderId === folder.parentFolderId) : undefined;
+    }
   const breadcrumb = spaceName
-    ? [{ title: pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined }]
+    ? [...ancestorFolders, { id: pageId, title: savedMetadata?.role === 'daily-note' && savedMetadata.day ? dailyTitle(savedMetadata.day) : pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined }]
     : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
       titlebarOverlay={titlebarOverlay}
       leading={<PageBreadcrumb items={breadcrumb} />}
       trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
-        <PageMoreActions key={pageId} resource={{ kind:'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
+        <PageMoreActions key={pageId} resource={{ kind:savedMetadata.role==='daily-note'?'daily-note':'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
           onEdit={model.frozen ? undefined : editNote}
           onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
           prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
@@ -441,7 +463,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       sidebarState={sidebarState} onSidebarStateChange={update => model.setSidebarState(update)}
                       onSwitchSpace={onSwitchSpace} onCreateSpace={onCreateSpace}
                       onUpdateSpace={onUpdateSpace} onRenameSpace={onRenameSpace} onDeleteSpace={onDeleteSpace}
-                      onOpen={(id) => model.open(id)} onCreate={() => model.create()} />
+                      onOpen={(id) => model.open(id)} onCreate={() => model.create()}
+                      onOpenDailyNote={model.frozen || model.resourceSettlements.size ? undefined : day => runResourceMenuChange(toast, () => model.openDailyNote(day), 'calendarToday')} />
                   : sidebar}
               </div>
               <SidebarResizeHandle
@@ -475,6 +498,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               ownerDocument={ownerDocument}
               coverSuppressed={coverSuppressed}
               titlebarOverlay={titlebarOverlay}
+              dailyNav={editorOpen && savedMetadata?.role === 'daily-note' && savedMetadata.day && !model.frozen && model.openDailyNote
+                ? <DailyNoteNavControls day={savedMetadata.day} notedDates={notedDays}
+                    onOpenDay={day => runResourceMenuChange(toast, () => model.openDailyNote(day), 'calendarToday')} /> : undefined}
             >
               {editorOpen && ((heading) => <Panels model={model} focusReady={revealed} heading={heading} />)}
             </PageWithCover>}

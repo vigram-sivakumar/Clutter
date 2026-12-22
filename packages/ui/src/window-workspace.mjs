@@ -4,6 +4,7 @@ import { initialSidebarState, parseSidebarState } from './features/sidebar/sideb
 import { pickCollectionSort, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
+import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
 import { WindowNavigation } from './navigation.mjs';
 /** Window-local navigation/lifecycle. Core owns accepted page content. */
@@ -1327,6 +1328,7 @@ export class WindowWorkspace {
         windowId: this.windowId,
         nextId: this.nextId,
         isReadOnly: () => this.isPageReadOnly(pageId),
+        lockedTitle: () => { const meta = this.metadataFor(pageId); return meta?.role === 'daily-note' && meta.day ? dailyTitle(meta.day) : null; },
         viewOptions: { insertionPolicies: this.insertionPolicies },
         mediaUrl: this.mediaUrl,
         openTask: async (taskId, source) => {
@@ -1371,9 +1373,18 @@ export class WindowWorkspace {
     }
     return this.editors.get(pageId);
   }
-  create(parentFolderId=null) {
+  /** The active Daily Note for a local YYYY-MM-DD day, from the current metadata projection. */
+  dailyNoteFor(day) {
+    return this.pageMetadata.find(item => item.role === 'daily-note' && item.day === day && item.status !== 'trashed');
+  }
+  /** Open the day's Daily Note, making it first when it does not exist. The day is chosen by the caller, never by Core. */
+  openDailyNote(day) {
+    const existing = this.dailyNoteFor(day);
+    return existing ? this.open(existing.pageId) : this.create(null, day);
+  }
+  create(parentFolderId=null, day) {
     if(this.resourceSettlements.size){this.notify('Wait until the current note change finishes.');return Promise.resolve();}
-    if(this.pendingCreate&&(this.pendingCreate.parentFolderId??null)!==parentFolderId)return Promise.reject(Error('Retry the original note creation first.'));
+    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)))return Promise.reject(Error('Retry the original note creation first.'));
     if (!this.canSelectView) return Promise.resolve();
     if (this.creating) return this.creating;
     if (!this.pendingCreate) {
@@ -1386,6 +1397,7 @@ export class WindowWorkspace {
         operationId: this.nextId(),
         kind: 'note',
         ...(parentFolderId?{parentFolderId}:{}),
+        ...(day?{role:'daily-note',day}:{}),
         content: pageContent('', '', {
           title: this.nextId(),
           body: this.nextId(),
@@ -1400,6 +1412,15 @@ export class WindowWorkspace {
     this.changed();
     this.creating = (async () => {
       const result = await this.client.execute(command);
+      if (!result.ok && result.error.code === 'DAILY_NOTE_EXISTS') {
+        // Another window or client made the day first: open that note instead.
+        this.pendingCreate = null;
+        this.creationState = 'idle';
+        await this.refreshPageMetadata().catch(() => {});
+        const existing = this.dailyNoteFor(command.day);
+        if (existing && epoch === this.focusEpoch) await this.open(existing.pageId);
+        return;
+      }
       if (!result.ok) {
         if (result.error.code !== 'OUTCOME_UNKNOWN') this.pendingCreate = null;
         this.creationState = this.pendingCreate ? 'uncertain' : 'failed';

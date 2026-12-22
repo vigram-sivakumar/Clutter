@@ -83,6 +83,13 @@ export const resourceMenuProfiles = {
   ],
 } as const satisfies Record<string, readonly ResourceActionId[]>;
 
+/** The page top bar menu. The page already edits the title, icon and description in place, and the star
+ * button owns Favorite, so Rename, Edit, Change icon and Favorite stay with the sidebar's lists above. */
+export const pageMenuProfiles = {
+  note: ['duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
+  'daily-note': ['create-template', 'copy-path', 'trash'],
+} as const satisfies Partial<Record<keyof typeof resourceMenuProfiles, readonly ResourceActionId[]>>;
+
 export type ResourceKind = keyof typeof resourceMenuProfiles;
 
-export const trashedResourceMenuProfiles = { note:['restore','delete-permanently'],folder:['restore','delete-permanently'] } as const satisfies Partial<Record<ResourceKind,readonly ResourceActionId[]>>;
+export const trashedResourceMenuProfiles = { note:['restore','delete-permanently'],folder:['restore','delete-permanently'],'daily-note':['restore','delete-permanently'] } as const satisfies Partial<Record<ResourceKind,readonly ResourceActionId[]>>;
