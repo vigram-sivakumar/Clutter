@@ -6,6 +6,247 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Daily Notes — 22 December 2026 (active phase)
+
+**Objective (approved 22 December 2026).** Make Daily Notes real through the
+shared Core, CLI, MCP and UI path, replacing the sample Daily Notes sidebar.
+Markdown main is a read-only reference for behaviour; its path-based storage is
+not adopted. Non-goals for the first delivery: templates (label reserved only),
+version history, tasks created into today's note, year/month collection pages,
+previous/next day, empty-pane fallback, temporary empty drafts, default template.
+
+**Working method (approved).** One step at a time: implement a step, report,
+stop; the user approves the next. No full regression until all steps are done;
+each step runs only focused checks and states which were not run. No commit,
+push or merge without the user's request.
+
+**Git.** Same branch work/structured-ui-shell, baseline b63050546. The tree was
+already dirty (about 48 modified files, 3 untracked) from the media phase below
+before this phase started. Daily Notes edits touch some of the same files
+(contracts.ts, core.ts, profile-spaces.ts, sqlite-store.ts, cli.mjs, stdio.ts,
+WorkspaceSidebar.jsx). Never stage media changes; tests on this dirty tree do not
+verify any commit. Current schema version is 22 (sqlite-schema.ts).
+
+**Decisions (approved).**
+- Identity is a stored label, never the title. `page_metadata.role`
+  (`note`, `daily-note`, `template`; default `note`; template reserved, creation
+  rejected until templates exist) and `daily_date` (`YYYY-MM-DD`), with a CHECK that
+  the day is present if and only if role is `daily-note`. Core exposes `type` and
+  `day` in list, metadata and read results; UI, menus and restrictions branch on
+  `type`.
+- One active Daily Note per Space per day (partial unique index, non-trashed).
+  Role and day are set only at creation and are immutable. A day clash returns
+  `DAILY_NOTE_EXISTS` with the existing page ID. The client resolves Today to an
+  explicit local day before calling Core.
+- A Daily Note has no folder, no rename or title edit, no favorite, duplicate or
+  move. It supports editing, cover, description, properties, change icon, create
+  template (copy, no day), copy path, Trash, Restore, Delete permanently. The Trash
+  menu profile needs the daily note added.
+- No Reveal in Finder, References or Lock toggles for now.
+
+**Decisions (UX, approved 22 December 2026, one question at a time).**
+- Any calendar date can be opened, not only Today and dates with notes (differs
+  from Markdown main). An unsaved date opens as a draft held in the window only.
+- Persist rule: a draft daily note is saved through Core `page.create` (accepted
+  receipt) on the first deliberate change: real body content, icon, cover,
+  description or property. Opening, clicking in, blank space/lines and view-only
+  choices do not persist it. Icon/cover/description/property changes on a draft
+  first save the note, then apply the metadata through the existing owners. Once
+  persisted it stays even if emptied; nothing is auto-deleted.
+- The Daily Notes sidebar lists only persisted notes (it reads the saved list),
+  so a draft never appears there.
+- Consequence: Structured has no note draft state today (New note calls
+  `page.create` immediately, window-workspace.mjs `create()`). Daily Note drafts
+  are new window-layer work in step 3: lazy create with a client-generated page
+  ID, stale history entries skipped, close/quit and second-window behaviour to be
+  designed. Not yet traced: whether the editor session needs an existing saved head.
+  This moves "temporary empty drafts" from step 4 into step 3.
+
+- Today always shows a row in the Daily Notes list, even when today's note is not
+  saved yet (same as Markdown main). It opens today's draft and is the one
+  exception to "only persisted notes are listed".
+- Default Daily Note template is deferred with templates (not built). Week start
+  and date format keep the shared Calendar's existing default (`weekStart` prop,
+  `DEFAULT_WEEK_START`); no Structured preference exists yet, so nothing is added.
+
+**Still to ask.** Nothing outstanding for steps 1 to 3. Draft close/quit and
+second-window behaviour will be proposed when step 3 is designed.
+
+**Evidence.** Main: DailyNotePath.ts, DailyNoteService.ts, formatDailyNoteTitle.ts,
+resourceActionDefinitions.ts, PageHost.tsx; ADR-017/019/042/059. Structured: sample
+UI in packages/ui/src/features/sidebar/daily-notes/ with `live ? [] : sample` in
+WorkspaceSidebar.jsx; `daily-note` profile in resourceMenuProfiles.ts; page.create
+accepts kind note or task only; stage3-ux.md says Daily Notes later become the final
+navigation fallback.
+
+**Steps.**
+0. Ledger and UX questions: done 22 December 2026 (documentation only).
+1. Core and storage (not started).
+2. CLI and MCP parity (not started).
+3. UI live wiring (not started).
+4. Navigation extras, each separately approved (not started).
+5. Final gate and ledger removal before merge (not started).
+
+**Verification.** None yet; documentation edit only.
+
+**Next action.** Wait for the user's approval to start step 1 (Core and storage:
+schema 23 with `role` and `daily_date`, contracts, guards, focused Core/SQLite tests).
+
+### Owner-served media delivery and persistent WebView cache — 22 December 2026 (separate scope, committed and pushed)
+
+**Objective (approved 22 December 2026).** The user reported that saved covers
+appear about a second after a note opens, while Markdown main paints them
+immediately. The user rejected a spot fix and asked for one app-wide media
+architecture: covers, page icons (header, breadcrumb, sidebar, favourites,
+dialogs), folder icons, Space avatars, editor body images and future media
+consumers. The user also approved dropping `.incognito(true)`. Scope is limited
+to this Structured checkout; Markdown main is a read-only reference. Not in
+scope: Unsplash/linked image proxying (Unsplash requires hotlinking), and image
+dimension metadata.
+
+**Git.** Branch work/structured-ui-shell. Baseline b63050546 (published on
+origin/work/structured-ui-shell). Clean tree at start. The user authorised commit
+and push of this phase on 22 December 2026 (two commits). No merge.
+
+**Decisions.**
+- Approved: owner-served media URLs replace Core base64 → Blob URL display.
+  Core keeps the authorization rules: the four existing reads (`page.icon.read`,
+  `folder.icon.read`, `space.avatar.read`, `media.read`) accept optional
+  `payload: false` and then return metadata only. CLI/MCP keep payload reads.
+- Approved: drop WebView incognito (app-private persistent store). SQLite stays
+  the only durable product store; WebView storage is a cache that can be wiped.
+- Approved (recommended default): authorization keeps the existing serialized
+  Core path; measure before relaxing it.
+- Implementation choices: a single Core media-reference codec (kind, IDs, hash ↔
+  path and ↔ authorizing read) shared by host and runtime. Runtime `GET
+  /media/v1/...` checks an HttpOnly SameSite=Strict `clutter_media` cookie
+  (random per owner process) that the owner sets on every UI-token-authenticated
+  reply (no secret in image URLs, so cache keys stay stable). The first design,
+  an awaited `POST /media-session` before startup, was dropped: it blocked the
+  startup loading event when the owner was slow, which the existing startup-error
+  test caught. Responses: `private, no-cache`, `ETag` = content hash, so every
+  display revalidates through Core (revocation holds), while unchanged bytes come
+  from the WebView cache (304). The UI receives one host-supplied resolver
+  through context; the editor receives a URL resolver instead of a Blob
+  subscription. mediaResources/useMediaSource and their invalidation calls are
+  removed; upload previews/export keep explicit temporary Blob URLs.
+- Rejected: per-launch keys in URLs (defeat persistent cache); owner-side cache
+  of remote images (Unsplash terms); separate new read commands per kind
+  (duplicate authorization rules).
+
+**Evidence (current owners and consumers).**
+- Core reads: core.ts media.read (loads root, validates links, base64 payload);
+  profile-spaces.ts page/folder icon and avatar reads; client.ts decodes and
+  re-hashes payloads; SpaceService serializes every command on `tail`.
+- Runtime: owner.mjs serves the app and `/api` at 127.0.0.1; objects are
+  content-addressed under profile `media/objects/<sha256>` (media-files.mjs).
+- Native: main.rs `.incognito(true)` since a74ea8c81, no recorded reason.
+- UI consumers: PageWithCover (cover), useResourceIconSource (app header,
+  sidebar note/folder rows, NewFolderContent, NoteEditDialog), SpaceAvatar
+  (sidebar Space menu, Settings, Move Space selector), FolderMoveDialog
+  destinations, editor-workspace imageSource → image-block-view NodeView.
+  Readers in window-workspace.mjs and apps/desktop/web/main.mjs.
+
+**Impact matrix.**
+
+| Contract | Owner/change | Preserve | Verify |
+| --- | --- | --- | --- |
+| Scoped authorization | Core reads + `payload:false` | Same rules/errors per kind; CLI/MCP payload unchanged | Core tests both modes; denial cases |
+| Delivery | Runtime `/media/v1` + cookie on UI-token replies | Host/origin checks; no bearer token in URLs | Runtime tests: no cookie, wrong hash/owner, trashed/purged page, 304 |
+| Display identity | Core codec + host resolver + UI context | Fixed slots, fallback on failure, progressive Unsplash | UI/component tests, Storybook |
+| Editor images | image-block-view URL contract | Waiting/unavailable status, retry on association hint | Editor media tests |
+| Cache/persistence | main.rs drops incognito; CSP `img-src 'self'` | No durable product state in WebView | Emitted CSP test; native observation |
+
+**Implemented (uncommitted).** Core codec (`media-reference.ts`) and
+`payload: false` on the four reads, with store metadata methods and CoreClient
+reply checks. Owner route, cookie and CSP `img-src 'self'`. Host `mediaUrl`.
+UI `MediaUrlProvider`/`useMediaUrl`/`useMediaUrlResolver`, adopted by the
+header, breadcrumb, sidebar rows, favourites, details forms, move destinations,
+Space avatars, covers and editor image NodeViews. Removed: mediaResources,
+useMediaSource, every reader prop and invalidation call. main.rs no longer uses
+incognito. Covers use a content identity (asset hash) so duplicates keep the
+decoded image while the copy's URL loads, and a failed copy URL does not keep
+the old bytes. useProgressiveImage rollback is limited to quality candidates
+(previously it reverted any non-progressive replacement to the retained src).
+Editor image blocks retry a failed URL at most three times on refresh.
+Docs updated: architecture.md Page covers and Shared media presentation;
+development.md media diagnostics.
+
+**Changed or removed tests (with reason).**
+- media-resources.test.mjs deleted: it tested the removed Blob owner. Its
+  invariants (scoped denial, no cross-reference grant by hash, no stale display
+  after removal) are now asserted by the runtime codec/`payload:false` tests and
+  the foundation owner-route test.
+- Editor formats test: "Preview unavailable" now follows three bounded retries
+  ("Waiting for image" first), replacing the immediate unavailable state.
+- Foundation saved-icon, shared-picker, CSP and repeated-cover-copy tests now
+  expect owner media URLs instead of `blob:display-*`. The copy test asserts the
+  same-content continuity, the no-retain-on-failure rule and Retry.
+- Storybook: SpaceAvatar shared-media story uses MediaUrlProvider. PageCover
+  delayed story uses a resolver, and a new SameContentCopyKeepsImage story
+  was added.
+
+**Verification (22 December 2026, pinned Node 24.22.1).**
+- PASS: `npm run typecheck`, `npm run check:boundaries` (405 sources),
+  `npm run lint:hooks` (0 errors; the 2 app.jsx warnings are identical on the
+  baseline), `npm run storybook:build`, `npm run test:browser` (327 passed).
+- Full `npm test` run 1: 394 tests, 392 passed, 2 failed ("bundled Notes
+  sidebar creates and edits folders atomically…" at 49.8 s and "bundled folder
+  Move transfers across Spaces…" at 138.9 s; both folder flows, no media URL
+  involvement). Both pass rerun in isolation (13.0 s, 19.9 s). Full run 2:
+  PASS, 394/394.
+- Not verified: native macOS observation. Requires `npm run desktop -- --new`
+  to rebuild main.rs and the owner, then check that a cover paints on reopen,
+  that a relaunch is a 304 revalidation, and that removing a cover stops display.
+
+**Native observation (22 December 2026).** The user confirmed covers now load
+much faster. A slight delay remains on one or two notes. Temporary media timing
+logs (owner `media.serve`, WebView `client.media`) showed owner media requests
+under 1 ms (`304`, `inflight` 0), and the delayed notes' covers were external
+images served from cache. Those logs have been removed again, so the cover delay
+is still undiagnosed.
+
+**Defect found while testing: window could not open any note.** After about
+128 note opens in one pane, every navigation failed silently. Cause:
+`WindowNavigation.open` appended to the pane history without bound, and
+`parseNavigation` rejects histories over 128 entries (`INVALID_WINDOW_LAYOUT`).
+This predates the media work. It was reproduced headlessly against a copy of the
+user's profile. User decision: drop the oldest Back entries, as a browser does.
+Implemented in `navigation.mjs` (`MAX_PANE_HISTORY`), with a new
+navigation test. architecture.md's limits paragraph records the exception. The
+same profile copy now opens the clicked note. Visited references (1024
+per pane) still refuse at their bound; that is not yet decided.
+
+**Cover delay diagnosed (22 December 2026).** A temporary image timing trace
+(`imageTrace.mjs`, `client.media` in diagnostics.jsonl) showed the cover renders
+together with the page (`sinceCommitMs` 1–4 ms). Slow cases were revisits of a
+3200×2136 Unsplash cover: revisits started at the remembered sharpest tier, and
+WebKit re-decoded it before painting (67–185 ms blank). First visits start at the
+1080 tier (6–18 ms) and upgrade in the background, so they looked instant. Fix:
+`useProgressiveImage` always starts from the initial tier. The quality hint
+now only lets the first upgrade skip intermediate tiers. architecture.md was
+updated. User decision: all temporary diagnostics (owner media timing, WebView
+resource timing, image trace) were removed before commit.
+
+**Verification.** PASS: typecheck, boundaries, storybook build, test:browser
+(327). Full `npm test`: two runs each had one different intermittent failure
+("bundled folder Favorites share actions…" at line 5371, then "bundled folder
+Move transfers across Spaces…" at line 1021). Both assert `prepareClose().safe`
+right after an injected lost reply. Both pass in isolation (Favorites 2/2,
+Move 1/1). Move also failed in this morning's first run, before these changes. Pre-existing close-guard timing flake, not
+fixed here; there was no fully green full run after this change.
+
+**Untitled duplicate title (22 December 2026).** Duplicating an untitled note
+stored the title "Copy of " (an empty title with the prefix). User decision: the copy
+stays untitled and shows the UI placeholder. Core (`resource-duplication.ts`)
+now adds the prefix only when the title has content. architecture.md,
+development.md, MCP and CLI descriptions were updated. The runtime duplication test
+covers empty and whitespace-only titles.
+
+**Next action.** The user rebuilds and confirms instant covers on revisit.
+Native observation of the final build is still pending. User authorised commit
+and push (two commits: media work, then the untitled duplicate). No merge.
+
 ### Shared media resources, diagnostics and deletion — 21 December 2026
 
 **Authority/state.** User authorised validating installed libraries, proceeding

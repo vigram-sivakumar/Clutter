@@ -353,7 +353,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read, edit and duplicate saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
-  action(pageOptions(pages.command('duplicate <page>').description('Copy a note in the same location with a Copy of title'))
+  action(pageOptions(pages.command('duplicate <page>').description('Copy a note in the same location with a Copy of title (an untitled note stays untitled)'))
     .requiredOption('--revision <number>', 'Current metadata revision', Number)
     .requiredOption('--head <hash>', 'Current content head'), async ([pageId], options) => {
     const space = await target(options.space, options);

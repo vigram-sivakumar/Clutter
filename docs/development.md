@@ -598,7 +598,8 @@ clutter folders duplicate FOLDER_ID --space SPACE_ID --revision FOLDER_REVISION 
 Named MCP tools are `clutter_page_duplicate` and `clutter_folder_duplicate`.
 They take the same IDs, guards and operation ID. Retain the entire request on
 retry; an exact replay returns the same copied identities. Only the selected
-note title or folder name gets `Copy of `, with no number. Subfolder/note names
+note title or folder name gets `Copy of `, with no number. An untitled note's copy
+stays untitled. Subfolder/note names
 inside a copied folder remain unchanged. Copying a copy adds another prefix.
 Only active folders/notes are copied; a trashed folder and its whole branch are
 skipped, as are directly trashed notes. Included resources receive new IDs and

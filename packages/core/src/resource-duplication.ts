@@ -97,7 +97,11 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     remap(content.value);
     if (command.method === 'page.duplicate' && previous.pageId === command.pageId) {
       const title = (content.value as { content: { content?: Json[] }[] }).content[0];
-      title.content = [{ type: 'text', text: 'Copy of ' }, ...(title.content ?? [])];
+      // An untitled note stays untitled: the UI shows its own placeholder, and
+      // a bare "Copy of " would store that word without a name after it.
+      const untitled = !title.content?.some(node =>
+        (node as { type?: unknown }).type !== 'text' || String((node as { text?: unknown }).text ?? '').trim() !== '');
+      if (!untitled) title.content = [{ type: 'text', text: 'Copy of ' }, ...(title.content ?? [])];
     }
     let root = engine.create(pageIds.get(previous.pageId)!, previous.kind, { content, properties: projected.properties });
     if (projected.cover && projected.cover.provider !== 'asset')

@@ -3384,6 +3384,16 @@ test('note and folder duplication use fresh identities, root-only names, atomic 
   code(await exec({ ...copy, expectedRevision: 1 }), 'OPERATION_ID_REUSED');
   const snapshot = ok(await exec({ method: 'page.read', pageId: duplicated.resourceId }));
   assert.equal(snapshot.title, 'Copy of Rich title');
+  // An untitled note's copy stays untitled (shown with the UI placeholder),
+  // instead of storing a bare "Copy of ".
+  for (const [pageId, title] of [['untitled', ''], ['blank-title', '   ']]) {
+    const blank = ok(await exec(create(spaceId, { pageId, operationId: 'create-' + pageId, content: body('Body', title) })));
+    const blankCopy = ok(await exec({ method: 'page.duplicate', pageId, expectedHead: blank.head, expectedRevision: 1,
+      operationId: 'copy-' + pageId }));
+    const copied = ok(await exec({ method: 'page.read', pageId: blankCopy.resourceId }));
+    assert.equal(copied.title.trim(), '', pageId);
+    assert.ok(!copied.title.includes('Copy of'), pageId);
+  }
   assert.equal(snapshot.content.value.content[0].content[1].marks[0].type, 'link');
   assert.deepEqual(snapshot.content.value.content[1].content, before.content.value.content[1].content);
   assert.notEqual(snapshot.content.value.content[0].attrs.blockId, before.content.value.content[0].attrs.blockId);

@@ -484,7 +484,9 @@ guards source snapshots and commits the subtree, current metadata, remapped
 container sorts, fresh page history and retry result in one profile transaction.
 The existing root/head/reference writer joins that transaction. Immutable asset
 bytes are reused with new attachment identities and independent reachability.
-Only the selected root receives the literal `Copy of ` prefix. Child names,
+Only the selected root receives the literal `Copy of ` prefix. An untitled note's
+copy stays untitled (the UI shows its placeholder), so Core never stores a bare
+`Copy of ` or the UI's placeholder word. Child names,
 rich content, task values and outgoing note-reference targets are preserved.
 Core explicitly sets favorite=false for every copied note and folder, including
 descendants; source metadata remains unchanged. The typed duplication plan
