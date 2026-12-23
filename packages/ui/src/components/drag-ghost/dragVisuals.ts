@@ -31,6 +31,8 @@ export const DRAG_SOURCE_ATTRIBUTE = 'data-drag-source';
 export const DRAG_VISUAL_POLICY = {
   /** While a drag is on, every source element in the drag is dimmed and inert (see `DRAG_SOURCE_ATTRIBUTE`). */
   dimOriginals: 'dragged-items',
+  /** A multi-item ghost states how many items it carries (`.drag-snapshot__count`). Off for now: the ghost shows the items only. */
+  showCount: false,
 } as const;
 
 /** What a multi-item snapshot shows of the collection. */
@@ -230,7 +232,7 @@ export function createDragVisuals(): DragVisuals {
     for (const { source, rect } of measured) {
       ghost.append(pieceOf(source, prepareClone(source === lead ? session.snapshot : (source.cloneNode(true) as HTMLElement)), rect, origin));
     }
-    if (multi) {
+    if (multi && DRAG_VISUAL_POLICY.showCount) {
       // The rows above are a sample (`SNAPSHOT.maxRows`); the badge is the whole drag's size.
       const badge = document.createElement('div');
       badge.className = 'drag-snapshot__count';

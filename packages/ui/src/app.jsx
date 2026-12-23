@@ -25,7 +25,8 @@ import { PageBanner } from './components/page/PageBanner.jsx';
 import { NoteEditDialog } from './features/page/NoteEditDialog.jsx';
 import { noteTrashBanner, NoteDeleteDialog } from './features/page/NoteLifecycle.jsx';
 import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
-import { showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
+import { AppIcon } from './components/icon/AppIcon.jsx';
+import { showFolderMoveToast, showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
 import { DailyNoteNavControls } from './features/page/DailyNoteNavControls.jsx';
 import { PageMoreActions } from './features/page/PageMoreActions.jsx';
@@ -332,6 +333,12 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     },'trash');
     if(action==='restore')runResourceMenuChange(toast,()=>model.restoreNote(id,metadata.revision),'restore');
   };
+  // A move source for each note or folder entry, as the move dialog and the drop need it.
+  const moveSources = entries => entries.map(entry => {
+    if (entry.kind === 'folder') return { spaceId: model.spaceId, folder: entry.record };
+    const metadata = model.metadataFor(entry.id);
+    return metadata && { kind: 'note', spaceId: model.spaceId, folder: { ...metadata, folderId: entry.id, name: model.pages.find(page => page.pageId === entry.id)?.title || 'New note' } };
+  }).filter(Boolean);
   // What a right-click on a note or a subfolder card on a collection page can do: the sidebar's own actions, through the same
   // dialogs and model commands. A frozen window offers none.
   const itemActions = model.frozen ? undefined : {
@@ -343,14 +350,26 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     moveFolder: (folder, handoff) => { setFolderMove({ folder, spaceId: model.spaceId, ...handoff, recentDestinations: {} }); return true; },
     // Several selected notes and subfolders to one destination: a batch source for the move dialog, each item as its own source.
     moveItems: (entries, handoff) => {
-      const batch = entries.map(entry => {
-        if (entry.kind === 'folder') return { spaceId: model.spaceId, folder: entry.record };
-        const metadata = model.metadataFor(entry.id);
-        return metadata && { kind: 'note', spaceId: model.spaceId, folder: { ...metadata, folderId: entry.id, name: model.pages.find(page => page.pageId === entry.id)?.title || 'New note' } };
-      }).filter(Boolean);
+      const batch = moveSources(entries);
       if (!batch.length) return false;
       setBatchMove({ kind: 'batch', spaceId: model.spaceId, ...handoff, batch, folder: batch[0].folder, recentDestinations: {} });
       return true;
+    },
+    // Dragged onto a subfolder card: the same moves, one after the other. One item keeps its Undo; several report a count.
+    dropItems: (entries, destinationId) => {
+      const sources = moveSources(entries);
+      if (!sources.length) return;
+      runResourceMenuChange(toast, async () => {
+        const moved = [];
+        for (const source of sources) {
+          const { folderId, revision } = source.folder;
+          moved.push(source.kind === 'note' ? await model.moveNote(folderId, revision, model.spaceId, destinationId)
+            : await model.moveFolder(folderId, revision, model.spaceId, destinationId));
+        }
+        if (sources.length === 1) showFolderMoveToast(toast, sources[0], moved[0], (result, original) =>
+          sources[0].kind === 'note' ? model.prepareNoteMoveUndo(result, original) : model.prepareFolderMoveUndo(result, original));
+        else toast.show({ title: `Moved ${sources.length} items`, leading: <AppIcon icon="arrowDownRight" /> });
+      }, 'arrowDownRight');
     },
     trashFolder: (id, revision) => runResourceMenuChange(toast, async () => {
       showFolderTrashToast(toast, await model.trashFolder(id, revision), trashed => model.prepareFolderTrashUndo(trashed));

@@ -12,7 +12,7 @@ const NOTE_CARD_COLUMNS = { min: 200, max: 5 };
 
 /** One note as a card. A card draws only what a card has a place for: the title (always), the description, the two dates as
  * their own lines (a date a note has none of is left out), and the cover banner. `visible` is the properties the card shows. */
-function NoteCard({ note, onOpen, onContextMenu, selection, now, visible, previewState, previewSource }) {
+function NoteCard({ note, onOpen, onContextMenu, selection, dragProps, now, visible, previewState, previewSource }) {
   const date = (id, label, value) => visible.includes(id) && formatTableDate(value, now) ? `${label} ${formatTableDate(value, now)}` : undefined;
   const cover = visible.includes('cover') && note.cover;
   return (
@@ -27,6 +27,7 @@ function NoteCard({ note, onOpen, onContextMenu, selection, now, visible, previe
       onOpen={onOpen ? () => onOpen(note.pageId) : undefined}
       onContextMenu={onContextMenu ? event => onContextMenu(event, note) : undefined}
       selection={selection}
+      {...dragProps}
       aria-label={note.title}
     >
       {cover && <NoteCoverBanner pageId={note.pageId} cover={note.cover} title={note.title} />}
@@ -39,10 +40,10 @@ function NoteCard({ note, onOpen, onContextMenu, selection, now, visible, previe
  * drawing the cards and laying them out is the shared components' job. `onOpen(pageId)` opens a note. `previewSource` supplies
  * each card's body preview (see `notePreviewSource`); `previewState` forces every card's preview area to one state instead
  * (the stories use it), and with neither a card shows the loading skeleton. */
-export function NoteCardGrid({ notes, label, onOpen, onContextMenu, selectionFor, now = new Date(), visible, previewState, previewSource }) {
+export function NoteCardGrid({ notes, label, onOpen, onContextMenu, selectionFor, dragFor, now = new Date(), visible, previewState, previewSource }) {
   return (
     <CardGrid label={label} columns={NOTE_CARD_COLUMNS}>
-      {notes.map(note => <NoteCard key={note.pageId} note={note} onOpen={onOpen} onContextMenu={onContextMenu} selection={selectionFor?.(note)} now={now} visible={visible} previewState={previewState} previewSource={previewSource} />)}
+      {notes.map(note => <NoteCard key={note.pageId} note={note} onOpen={onOpen} onContextMenu={onContextMenu} selection={selectionFor?.(note)} dragProps={dragFor?.('note', note.pageId)} now={now} visible={visible} previewState={previewState} previewSource={previewSource} />)}
     </CardGrid>
   );
 }

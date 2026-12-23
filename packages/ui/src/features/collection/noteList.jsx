@@ -10,7 +10,7 @@ import { SelectableLeading } from '../../components/selectable-leading/Selectabl
  * layout's order, with Name as the divider: what comes before it is the row's leading slot and what comes after it the
  * trailing slot. The description is an ordinary text value (cut at a maximum width), the cover a thumbnail. A value a note has
  * none of (a note never opened, no description) is left out. `onContextMenu(event, note)` is the row's right-click. */
-export function noteListItems(notes, { onOpen, onContextMenu, selectionFor, now = new Date(), visible = PROPERTY_IDS } = {}) {
+export function noteListItems(notes, { onOpen, onContextMenu, selectionFor, dragFor, now = new Date(), visible = PROPERTY_IDS } = {}) {
   const split = visible.indexOf('name');
   const before = split === -1 ? [] : visible.slice(0, split), after = split === -1 ? visible : visible.slice(split + 1);
   return notes.map(note => {
@@ -25,6 +25,7 @@ export function noteListItems(notes, { onOpen, onContextMenu, selectionFor, now 
       id: note.pageId,
       leading: selectionFor ? <SelectableLeading leading={<NoteLeading note={note} />} selection={selectionFor(note)} /> : <NoteLeading note={note} />,
       ...(selectionFor ? { selection: selectionFor(note) } : {}),
+      ...(dragFor ? { dragProps: dragFor('note', note.pageId) } : {}),
       title: note.title,
       ...(onOpen ? { onOpen: () => onOpen(note.pageId) } : {}),
       ...(onContextMenu ? { onContextMenu: event => onContextMenu(event, note) } : {}),

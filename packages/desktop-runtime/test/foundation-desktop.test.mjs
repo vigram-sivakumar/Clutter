@@ -7475,6 +7475,31 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
   pressKey('Escape');
   await ui.wait(() => checkedNow().length === 0);
 
+  // Dragging a note onto a subfolder card moves it into that folder (one item: with Undo, which puts it back). Cherry is the newest
+  // note, so a move and its undo leave the default order as it was.
+  const dragPointer = (target, type, x, y) => {
+    const event = new ui.dom.window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
+    Object.defineProperty(event, 'pointerId', { value: 1 }); Object.defineProperty(event, 'isPrimary', { value: true });
+    target.dispatchEvent(event);
+  };
+  for (const name of ['setPointerCapture', 'releasePointerCapture']) ui.dom.window.Element.prototype[name] = () => {};
+  ui.dom.window.Element.prototype.hasPointerCapture = () => false;
+  const cardRect = { left: 100, top: 100, right: 300, bottom: 164, width: 200, height: 64, x: 100, y: 100 };
+  const target = folderCards()[0];
+  const realRect = target.getBoundingClientRect;
+  target.getBoundingClientRect = () => cardRect;
+  dragPointer(rowOf('Cherry'), 'pointerdown', 10, 300);
+  dragPointer(doc, 'pointermove', 150, 130);
+  await ui.wait(() => doc.querySelector('[data-drop-feedback="inside"]'));
+  dragPointer(doc, 'pointerup', 150, 130);
+  target.getBoundingClientRect = realRect;
+  await ui.wait(() => rows().length === 1 && folderCards()[0].querySelector('.card__description').textContent === '0 Subfolders · 2 Notes');
+  assert.equal(doc.querySelector('[data-drop-feedback]'), null, 'the indicator goes with the drag');
+  const undo = () => [...doc.querySelectorAll('button')].find(node => node.textContent === 'Undo');
+  await ui.wait(() => undo());
+  undo().click();
+  await ui.wait(() => rows().length === 2 && folderCards()[0].querySelector('.card__description').textContent === '0 Subfolders · 1 Notes');
+
   // The columns, in the requested order, and only this folder's notes (not the unfiled Apricot).
   assert.deepEqual([...pane('Fruit').querySelectorAll('[role="columnheader"]')].map(node => node.textContent.trim()),
     ['Name', 'Last edited', 'Cover image']);

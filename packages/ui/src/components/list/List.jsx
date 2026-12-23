@@ -16,6 +16,7 @@ import { withSelectionToggle, selectionCaptureProps, selectionRowProps } from '.
  *   selected?: boolean,
  *   onOpen?: () => void,
  *   onContextMenu?: (event: React.MouseEvent<HTMLDivElement>) => void,
+ *   dragProps?: Record<string, unknown>,
  *   selection?: import('../selectable-leading/SelectableLeading.jsx').ItemSelection,
  * }} ListItem
  */
@@ -50,6 +51,7 @@ export function List({ items, label, className, ...props }) {
             {...selectionRowProps(item.selection)}
             aria-current={item.selected || undefined}
             onContextMenu={item.onContextMenu}
+            {...item.dragProps}
             className={['list__row', item.selected && 'list__row--selected', item.selection?.checked && 'list__row--checked'].filter(Boolean).join(' ')}
           >
             <div className="list__body">

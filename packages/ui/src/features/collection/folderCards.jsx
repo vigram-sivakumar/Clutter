@@ -51,7 +51,7 @@ function FolderLeading({ folder }) {
 
 /** Subfolders (from `childFolders`) as a row of compact cards above a folder's notes, in every layout. There is no create
  * card: a folder is made from the header. `onOpen(folderId)` opens one; `onContextMenu(event, folder)` is its right-click. */
-export function FolderCardGrid({ folders, label, onOpen, onContextMenu, selectionFor }) {
+export function FolderCardGrid({ folders, label, onOpen, onContextMenu, selectionFor, dragFor }) {
   return (
     <CardGrid label={label} columns={FOLDER_CARD_COLUMNS} rowHeight={FOLDER_CARD_ROW_HEIGHT}>
       {folders.map(folder => (
@@ -63,6 +63,7 @@ export function FolderCardGrid({ folders, label, onOpen, onContextMenu, selectio
           onOpen={onOpen ? () => onOpen(folder.folderId) : undefined}
           onContextMenu={onContextMenu ? event => onContextMenu(event, folder) : undefined}
           selection={selectionFor?.(folder)}
+          {...dragFor?.('folder', folder.folderId)}
           aria-label={folder.title}
         />
       ))}

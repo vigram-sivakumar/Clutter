@@ -17,6 +17,7 @@ import { withSelectionToggle, selectionCaptureProps, selectionRowProps } from '.
  *   selected?: boolean,
  *   onOpen?: () => void,
  *   onContextMenu?: (event: React.MouseEvent<HTMLDivElement>) => void,
+ *   dragProps?: Record<string, unknown>,
  *   selection?: import('../selectable-leading/SelectableLeading.jsx').ItemSelection,
  * }} TableRow
  */
@@ -81,6 +82,7 @@ export function Table({ columns, rows, label, className, style, ...props }) {
             role="row"
             aria-selected={(row.selection ? row.selection.checked : row.selected) || undefined}
             onContextMenu={row.onContextMenu}
+            {...row.dragProps}
             className={['table__row', row.selected && !row.selection?.checked && 'table__row--selected', row.selection?.checked && 'table__row--checked'].filter(Boolean).join(' ')}
           >
             {columns.map((column) => {

@@ -20,6 +20,7 @@ import { NoteCardGrid } from './noteCards.jsx';
 import { notePreviewSource } from './notePreviewSource.mjs';
 import { FolderCardGrid, childFolders } from './folderCards.jsx';
 import { useCollectionSelection } from './useCollectionSelection.js';
+import { useCollectionMoveDrag } from './useCollectionMoveDrag.jsx';
 import { useMarqueeSelection } from '../../interaction/useMarqueeSelection';
 import { useContextMenu } from '../../components/context-menu/ContextMenu.jsx';
 import { buildSelectionMenu } from './selectionMenu.js';
@@ -91,6 +92,13 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   // Selecting: one selection across the subfolder cards and the notes, in the order they are drawn.
   const selection = useCollectionSelection(useMemo(() => [...subfolders.map(child => 'folder:' + child.folderId), ...notes.map(note => 'note:' + note.pageId)], [subfolders, notes]));
   const marquee = useMarqueeSelection(selection);
+  // Dragging notes and subfolder cards onto a subfolder card moves them into it.
+  const moveDrag = useCollectionMoveDrag({
+    enabled: Boolean(itemActions) && writable, folders, selection,
+    onDrop: (items, destinationId) => itemActions.dropItems(
+      items.map(item => item.kind === 'note' ? { kind: 'note', id: item.id } : { kind: 'folder', record: folders?.find(folder => folder.folderId === item.id) }).filter(entry => entry.kind === 'note' || entry.record),
+      destinationId),
+  });
   const noteSelection = note => selection.selectionFor('note:' + note.pageId, note.title);
   const folderSelection = child => selection.selectionFor('folder:' + child.folderId, child.title);
   // Right-click on a note (a row or a card) or on a subfolder card: the same actions as the sidebar, minus Rename (Edit changes
@@ -177,8 +185,8 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       'trash': () => itemActions.trashFolder(id, record.revision),
     }));
   });
-  const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, visible: properties.visible }) : [];
-  const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, visible: properties.visible }) : [];
+  const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
+  const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
   const actions = !descriptor.missing && (
     <CollectionHeaderActions resourceId={folderId}
       selection={itemActions && selection.active && selectedTargets().length > 0 ? {
@@ -241,15 +249,16 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
     >
       {!descriptor.missing && (notes.length || subfolders.length
         ? <div className="collection-body" ref={marquee.ref} {...selection.scopeProps} onKeyDown={selectionKeys}>
-          {subfolders.length > 0 && <FolderCardGrid label={'Subfolders in ' + descriptor.title} folders={subfolders} onOpen={id => model.openFolder(id)} onContextMenu={folderMenu} selectionFor={folderSelection} />}
+          {subfolders.length > 0 && <FolderCardGrid label={'Subfolders in ' + descriptor.title} folders={subfolders} onOpen={id => model.openFolder(id)} onContextMenu={folderMenu} selectionFor={folderSelection} dragFor={moveDrag.dragFor} />}
           {notes.length > 0 && (layout === 'card'
-            ? <NoteCardGrid label={'Notes in ' + descriptor.title} notes={notes} onOpen={id => model.open(id)} onContextMenu={noteMenu} selectionFor={noteSelection} visible={properties.visible} previewSource={notePreviewSource(model)} />
+            ? <NoteCardGrid label={'Notes in ' + descriptor.title} notes={notes} onOpen={id => model.open(id)} onContextMenu={noteMenu} selectionFor={noteSelection} dragFor={moveDrag.dragFor} visible={properties.visible} previewSource={notePreviewSource(model)} />
             : layout === 'list'
               ? <List label={'Notes in ' + descriptor.title} items={items} />
               : <Table label={'Notes in ' + descriptor.title} columns={noteTableColumns(explicitSort, changeSort, properties.visible)} rows={rows} />)}
         </div>
         : <div className="collection-body"><EmptyEntry>No notes yet</EmptyEntry></div>)}
       {itemMenuElement}
+      {moveDrag.overlay}
     </CollectionPage>
   );
 });
