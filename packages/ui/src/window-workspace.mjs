@@ -65,6 +65,11 @@ export class WindowWorkspace {
     // Trashed folders are not in the sidebar tree, but their own page still needs the record (banner, Restore).
     this.trashedFolders = [];
     this.folderRecords = [];
+    // The Templates area: its own folders (active, and trashed for a page's banner) and saved views. Template folders are
+    // never in `folders` (the Notes tree reads that); `folderRecords` has both so a page can find any folder.
+    this.templateFolders = [];
+    this.trashedTemplateFolders = [];
+    this.templateViews = [];
     this.sidebarState = initialSidebarState();
     this.resourceMetadata = [];
     this.collectionViews = [];
@@ -188,14 +193,17 @@ export class WindowWorkspace {
   }
   async refreshResourceState() {
     const version = ++this.resourceStateVersion;
-    const [metadata, views] = await Promise.all([
+    const [metadata, views, templateViews] = await Promise.all([
       this.client.execute({ apiVersion: 1, method: 'resource.metadata.list', spaceId: this.spaceId }),
       this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'notes' }),
+      this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'templates' }),
     ]);
-    if (!metadata.ok || !views.ok || version !== this.resourceStateVersion) return;
-    if (stable(metadata.value.resources) === stable(this.resourceMetadata) && stable(views.value.views) === stable(this.collectionViews)) return;
+    if (!metadata.ok || !views.ok || !templateViews.ok || version !== this.resourceStateVersion) return;
+    if (stable(metadata.value.resources) === stable(this.resourceMetadata) && stable(views.value.views) === stable(this.collectionViews)
+      && stable(templateViews.value.views) === stable(this.templateViews)) return;
     this.resourceMetadata = metadata.value.resources;
     this.collectionViews = views.value.views;
+    this.templateViews = templateViews.value.views;
     this.changed();
   }
   // Reads every note's status. A read overtaken by a newer one (a move is followed by several refreshes) answers with the newer
@@ -400,7 +408,7 @@ export class WindowWorkspace {
   restoreNote(pageId,revision){
     const metadata=this.metadataFor(pageId);
     if(metadata?.restoreFolderId&&!metadata.trashedAt)return (async()=>{
-      const all=await this.client.execute({apiVersion:1,method:'folder.list',spaceId:this.spaceId,area:'notes',status:'all'});
+      const all=await this.client.execute({apiVersion:1,method:'folder.list',spaceId:this.spaceId,area:metadata.role==='template'?'templates':'notes',status:'all'});
       if(!all.ok)throw Error('Could not load the containing folder.');
       const folder=all.value.folders.find(item=>item.folderId===metadata.restoreFolderId);
       if(!folder)throw Error('The containing folder is no longer available.');
@@ -681,63 +689,66 @@ export class WindowWorkspace {
       .map(([key, entry]) => this.submitResourceChange(key, entry.input)));
     return !this.pageMetadataTasks.size && ![...this.resourceWrites.keys()].some(key => key.startsWith('page-metadata-action:'));
   }
-  setCollectionSort(parentFolderId, key) {
+  /** The saved views of an area ('notes' by default), and the key a write of one is tracked under. */
+  viewsFor(area = 'notes') { return area === 'templates' ? this.templateViews : this.collectionViews; }
+  viewTarget(parentFolderId, area = 'notes') { return 'view:' + (area === 'notes' ? '' : area + ':') + (parentFolderId ?? 'root'); }
+  setCollectionSort(parentFolderId, key, area = 'notes') {
     if (this.frozen) throw Error('Wait until the window is ready.');
-    const target = 'view:' + (parentFolderId ?? 'root');
+    const target = this.viewTarget(parentFolderId, area);
     const pending = this.resourceWrites.get(target);
     if (pending) {
       if (pending.command.sort?.key !== key) throw Error(changeFeedback.pending);
       return this.submitResourceChange(target, pending.input);
     }
-    const view = this.collectionViews.find(view => view.parentFolderId === parentFolderId);
+    const view = this.viewsFor(area).find(view => view.parentFolderId === parentFolderId);
     return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
-      area: 'notes', parentFolderId, expectedRevision: view?.revision ?? 0, sort: pickCollectionSort(view?.sort, key) });
+      area, parentFolderId, expectedRevision: view?.revision ?? 0, sort: pickCollectionSort(view?.sort, key) });
   }
   /** One write of a folder's saved view (sort, property choices), through the same `collection.view.update` as Sort by.
    * `build(view)` returns the fields to change, or nothing when there is nothing to do. A property change that is still
    * settling is awaited first, so turning several properties on in a row works; an uncertain one must be retried first. */
-  async changeCollectionView(parentFolderId, build) {
+  async changeCollectionView(parentFolderId, build, area = 'notes') {
     if (this.frozen) throw Error('Wait until the window is ready.');
-    const target = 'view:' + (parentFolderId ?? 'root');
+    const target = this.viewTarget(parentFolderId, area);
     const pending = this.resourceWrites.get(target);
     if (pending?.promise && !pending.uncertain) await pending.promise.catch(() => {});
-    const view = this.collectionViews.find(view => view.parentFolderId === parentFolderId);
+    const view = this.viewsFor(area).find(view => view.parentFolderId === parentFolderId);
     const change = build(view);
     if (!change) return view;
     return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
-      area: 'notes', parentFolderId, expectedRevision: view?.revision ?? 0, ...change });
+      area, parentFolderId, expectedRevision: view?.revision ?? 0, ...change });
   }
   /** Show or hide one property for every layout. A choice equal to the default is not stored. */
-  setCollectionProperty(parentFolderId, id, visible) {
+  setCollectionProperty(parentFolderId, id, visible, area = 'notes') {
     return this.changeCollectionView(parentFolderId, view => {
       const settings = view?.properties ?? {};
       const visibility = setPropertyVisible(FOLDER_COLLECTION, settings.visibility, id, visible);
       const properties = normalizePropertySettings({ ...settings, visibility });
       return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
-    });
+    }, area);
   }
   /** Arrange the properties as `ids` (every property, first to last) for every layout. An arrangement equal to the default
    * order is not stored, so a changed default reaches everyone who has not chosen. */
-  setCollectionPropertyOrder(parentFolderId, ids) {
+  setCollectionPropertyOrder(parentFolderId, ids, area = 'notes') {
     return this.changeCollectionView(parentFolderId, view => {
       const properties = normalizePropertySettings({ ...(view?.properties ?? {}), order: setPropertyOrder(FOLDER_COLLECTION, ids) });
       return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
-    });
+    }, area);
   }
   /** Choose a folder's layout. The default layout is stored as no choice, so a changed default reaches everyone who has
    * not chosen. */
-  setCollectionLayout(parentFolderId, layout) {
+  setCollectionLayout(parentFolderId, layout, area = 'notes') {
     return this.changeCollectionView(parentFolderId, view => {
       if (!FOLDER_COLLECTION.layouts.includes(layout) || resolveLayout(FOLDER_COLLECTION, view?.layout) === layout) return undefined;
       return { layout: layout === FOLDER_COLLECTION.defaultLayout ? null : layout };
-    });
+    }, area);
   }
   /** Reset view: the default sort and every property (and their order) at its default, in one write. The chosen layout and the
    * manual order are kept: the layout is where the user is looking, not a setting of how it is shown. */
-  resetCollectionView(parentFolderId) {
+  resetCollectionView(parentFolderId, area = 'notes') {
     return this.changeCollectionView(parentFolderId, view =>
       view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort))
-        ? { sort: defaultCollectionSort, properties: null } : undefined);
+        ? { sort: defaultCollectionSort, properties: null } : undefined, area);
   }
   recordPageOpened(pageId) {
     if (this.spaceName === undefined || this.frozen) return Promise.resolve();
@@ -746,13 +757,21 @@ export class WindowWorkspace {
   }
   async refreshFolders() {
     const version = ++this.folderListVersion;
-    const result = await this.client.execute({
-      apiVersion: 1, method: 'folder.list', spaceId: this.spaceId, area: 'notes', status: 'all',
-    });
-    if (!result.ok || version !== this.folderListVersion) return;
-    const active = result.value.folders.filter(folder => folder.status !== 'trashed');
-    const trashed = result.value.folders.filter(folder => folder.status === 'trashed');
-    if (stable(active) === stable(this.folders) && stable(trashed) === stable(this.trashedFolders)) return;
+    const [result, templates] = await Promise.all(['notes', 'templates'].map(area => this.client.execute({
+      apiVersion: 1, method: 'folder.list', spaceId: this.spaceId, area, status: 'all',
+    })));
+    if (!result.ok || !templates.ok || version !== this.folderListVersion) return;
+    // Each list holds the folders of its own area (a folder's area is part of the record).
+    const notesList = result.value.folders.filter(folder => folder.area === 'notes');
+    const templatesList = templates.value.folders.filter(folder => folder.area === 'templates');
+    const active = notesList.filter(folder => folder.status !== 'trashed');
+    const trashed = notesList.filter(folder => folder.status === 'trashed');
+    const templateActive = templatesList.filter(folder => folder.status !== 'trashed');
+    const templateTrashed = templatesList.filter(folder => folder.status === 'trashed');
+    if (stable(active) === stable(this.folders) && stable(trashed) === stable(this.trashedFolders)
+      && stable(templateActive) === stable(this.templateFolders) && stable(templateTrashed) === stable(this.trashedTemplateFolders)) return;
+    this.templateFolders = templateActive;
+    this.trashedTemplateFolders = templateTrashed;
     this.setFolders(active, trashed);
     this.changed();
   }
@@ -760,13 +779,18 @@ export class WindowWorkspace {
   setFolders(active, trashed = this.trashedFolders) {
     this.folders = active;
     this.trashedFolders = trashed;
-    this.folderRecords = [...active, ...trashed];
+    this.folderRecords = [...active, ...trashed, ...this.templateFolders, ...this.trashedTemplateFolders];
   }
   duplicateFolder(folderId, expectedRevision) {
     return this.duplicateResource('folder', folderId, expectedRevision);
   }
   duplicateNote(pageId) {
     return this.duplicateResource('page', pageId);
+  }
+  /** A new note from a template, in a Notes folder (null is the top level), then opened in the active pane. The template is not
+   * changed. The same `page.duplicate` the CLI and MCP use, asked to make an ordinary note. */
+  createNoteFromTemplate(templateId, parentFolderId = null) {
+    return this.duplicateThenOpen(() => this.duplicateResource('page', templateId, undefined, { fromTemplate: { parentFolderId } }), saved => saved.resourceId);
   }
   duplicateAndOpenNote(pageId) {
     return this.duplicateThenOpen(() => this.duplicateNote(pageId), saved => saved.resourceId);
@@ -794,16 +818,17 @@ export class WindowWorkspace {
     };
     return attempt();
   }
-  duplicateResource(kind, resourceId, expectedRevision) {
+  duplicateResource(kind, resourceId, expectedRevision, { fromTemplate } = {}) {
     if (this.frozen) return Promise.reject(Error('Wait until the window is ready.'));
-    const target = 'duplicate:' + kind + ':' + resourceId;
+    const target = (fromTemplate ? 'from-template:' : 'duplicate:') + kind + ':' + resourceId;
     const task = (async () => {
       let input = this.resourceWrites.get(target)?.input;
       if (!input) {
         if (kind === 'page') {
           const captured = await this.prepareNoteEdit(resourceId);
           input = { apiVersion: 1, method: 'page.duplicate', spaceId: this.spaceId,
-            pageId: resourceId, expectedHead: captured.page.head, expectedRevision: captured.revision };
+            pageId: resourceId, expectedHead: captured.page.head, expectedRevision: captured.revision,
+            ...(fromTemplate ? { fromTemplate: { parentFolderId: fromTemplate.parentFolderId } } : {}) };
         } else input = { apiVersion: 1, method: 'folder.duplicate', spaceId: this.spaceId, folderId: resourceId, expectedRevision };
       }
       const prior = this.resourceWrites.get(target);
@@ -825,17 +850,17 @@ export class WindowWorkspace {
     this.preparing.add(task);
     return task;
   }
-  createFolder(parentFolderId, name, icon, description, spaceId = this.spaceId) {
+  createFolder(parentFolderId, name, icon, description, spaceId = this.spaceId, area = 'notes') {
     if (this.frozen) throw Error('Wait until the window is ready.');
     const task = Promise.resolve().then(() => typeof icon === 'function' ? icon() : icon)
-      .then(prepared => this.submitFolderCreate(parentFolderId, name, prepared, description, spaceId))
+      .then(prepared => this.submitFolderCreate(parentFolderId, name, prepared, description, spaceId, area))
       .finally(() => this.preparing.delete(task));
     this.preparing.add(task);
     return task;
   }
-  submitFolderCreate(parentFolderId, name, icon, description, spaceId) {
+  submitFolderCreate(parentFolderId, name, icon, description, spaceId, area = 'notes') {
     if (this.frozen || this.folderCreate) throw Error('Wait for the current folder action to finish.');
-    const input = { apiVersion: 1, method: 'folder.create', spaceId, area: 'notes',
+    const input = { apiVersion: 1, method: 'folder.create', spaceId, area,
       parentFolderId, name, ...(icon ? { icon } : {}), ...(description ? { description } : {}) };
     if (this.pendingFolderCreate && stable(this.pendingFolderCreate.input) !== stable(input))
       throw Object.assign(Error('Retry the original folder creation before changing its details.'), { uncertain: true });
@@ -867,7 +892,12 @@ export class WindowWorkspace {
       this.pendingFolderCreate = null;
       const { operationId: _, ...folder } = result.value;
       ++this.folderListVersion;
-      if (spaceId === this.spaceId && !this.folders.some(value => value.folderId === folder.folderId))
+      if (spaceId === this.spaceId && area === 'templates') {
+        if (!this.templateFolders.some(value => value.folderId === folder.folderId)) {
+          this.templateFolders = [...this.templateFolders, folder];
+          this.setFolders(this.folders);
+        }
+      } else if (spaceId === this.spaceId && !this.folders.some(value => value.folderId === folder.folderId))
         this.setFolders([...this.folders, folder]);
       this.changed();
       void Promise.all([this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})]);
@@ -889,6 +919,15 @@ export class WindowWorkspace {
     if (this.frozen) throw Error('Wait until the window is ready.');
     return this.submitFolderChange({ apiVersion: 1, method: 'folder.move', spaceId: this.spaceId,
       folderId, expectedRevision, destinationSpaceId, parentFolderId, ...(position ? { position } : {}) });
+  }
+  /** Make a template the default for new notes in a Notes folder; null clears it. */
+  setFolderDefaultTemplate(folderId, expectedRevision, defaultTemplateId) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const task = this.submitFolderChange({ apiVersion: 1, method: 'folder.update', spaceId: this.spaceId,
+      folderId, expectedRevision, patch: { defaultTemplateId } });
+    const entry = this.resourceWrites.get('folder:' + folderId);
+    if (entry) entry.retryOnClose = true;
+    return task;
   }
   setFolderFavorite(folderId, expectedRevision, favorite) {
     if (this.frozen) throw Error('Wait until the window is ready.');
@@ -985,6 +1024,7 @@ export class WindowWorkspace {
           INVALID_ORDER: 'This destination changed. Try again.',
           FOLDER_CYCLE: 'Choose a destination outside this folder and its subfolders.',
           SPACE_NOT_FOUND: 'This Space is no longer available.',
+          NOT_A_TEMPLATE: 'This note is no longer a template.',
           INVALID_FOLDER_NAME: 'Enter a folder name without control characters.',
           OUTCOME_UNKNOWN: input.method === 'collection.view.update' ? changeFeedback.unconfirmed : 'Could not confirm the change. Retry with the same details.',
         }[result.error.code] ?? 'Could not save the change. Try again.'), { uncertain: Boolean(pending.uncertain), code: result.error.code });
@@ -1026,8 +1066,8 @@ export class WindowWorkspace {
     })().finally(() => { pending.promise = null; });
     return pending.promise;
   }
-  listFolders = async (spaceId) => {
-    const result = await this.client.execute({ apiVersion: 1, method: 'folder.list', spaceId, area: 'notes' });
+  listFolders = async (spaceId, area = 'notes') => {
+    const result = await this.client.execute({ apiVersion: 1, method: 'folder.list', spaceId, area });
     if (!result.ok) throw Error('Could not load folders.');
     return result.value.folders;
   };
@@ -1502,9 +1542,10 @@ export class WindowWorkspace {
     const existing = this.dailyNoteFor(day);
     return existing ? this.open(existing.pageId) : this.create(null, day);
   }
-  create(parentFolderId=null, day) {
+  /** `title` names a note made with a name already chosen (a template made from the From template picker). */
+  create(parentFolderId=null, day, role, title='') {
     if(this.resourceSettlements.size){this.notify('Wait until the current note change finishes.');return Promise.resolve();}
-    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)))return Promise.reject(Error('Retry the original note creation first.'));
+    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)||(this.pendingCreate.role==='template')!==(role==='template')))return Promise.reject(Error('Retry the original note creation first.'));
     if (!this.canSelectView) return Promise.resolve();
     if (this.creating) return this.creating;
     if (!this.pendingCreate) {
@@ -1518,7 +1559,8 @@ export class WindowWorkspace {
         kind: 'note',
         ...(parentFolderId?{parentFolderId}:{}),
         ...(day?{role:'daily-note',day}:{}),
-        content: pageContent('', '', {
+        ...(role==='template'?{role:'template'}:{}),
+        content: pageContent(title, '', {
           title: this.nextId(),
           body: this.nextId(),
         }),

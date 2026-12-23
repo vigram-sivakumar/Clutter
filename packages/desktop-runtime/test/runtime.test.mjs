@@ -2245,7 +2245,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,26);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,27);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2433,7 +2433,7 @@ test('schema 24 upgrade adds folder cover columns to an existing schema 23 store
   assert.equal(JSON.stringify(ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, patch: { cover: link }, operationId: 'cover' })).cover), JSON.stringify(link));
   profile.close();
   const after = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  assert.equal(after.prepare('PRAGMA user_version').get().user_version, 26);
+  assert.equal(after.prepare('PRAGMA user_version').get().user_version, 27);
   assert.deepEqual(['cover', 'cover_hash'].filter(name => after.prepare('PRAGMA table_info(folders)').all().some(row => row.name === name)), ['cover', 'cover_hash']);
   after.close();
   profile = SqliteProfile.reopen(directory);
@@ -3878,7 +3878,7 @@ test('schema 25 upgrade adds the property choices column to an existing schema 2
   sameJson(updated.properties, { visibility: { created: true } }); assert.equal(updated.sort.key, 'name');
   profile.close();
   const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 26);
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 27);
   assert.equal(check.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'properties'), true);
   check.close();
   profile = SqliteProfile.reopen(directory);
@@ -3993,7 +3993,7 @@ test('schema 26 upgrade adds the layout column to an existing schema 25 store wi
   assert.equal(updated.layout, 'list'); sameJson(updated.properties, { visibility: { created: true } });
   profile.close();
   const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 26);
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 27);
   assert.equal(check.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'), true);
   check.close();
   profile = SqliteProfile.reopen(directory);

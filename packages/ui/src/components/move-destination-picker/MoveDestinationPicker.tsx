@@ -34,6 +34,8 @@ export interface MoveDestinationPickerProps {
   open: boolean;
   onClose: () => void;
   onEscape?: () => void;
+  /** The header's Dismiss button; defaults to `onClose`. A picker opened from a menu steps back to it here, as on Escape. */
+  onDismiss?: () => void;
   items: PickerListItem[];
   /** False requires the user to explicitly highlight or choose a destination. Defaults to true. */
   autoHighlightFirst?: boolean;
@@ -45,6 +47,12 @@ export interface MoveDestinationPickerProps {
   rootAvatar?: PickerListProps['rootAvatar'];
   side?: OverlaySide;
   alignment?: OverlayAlignment;
+  /** The picker's accessible name (default "Move to"). Another list reusing it (the templates picker) names itself here. */
+  label?: string;
+  /** The search box's placeholder (default "Search folders"). */
+  placeholder?: string;
+  /** The header when there is no Space selector or Space label (default "Choose a destination"). */
+  title?: ReactNode;
 }
 
 /** Order sibling rows without flattening their hierarchy. Shared PickerList owns
@@ -76,6 +84,7 @@ export function MoveDestinationPicker({
   open,
   onClose,
   onEscape,
+  onDismiss,
   items,
   onSelect,
   onCreate,
@@ -89,6 +98,9 @@ export function MoveDestinationPicker({
   status,
   footer,
   recentDestinationIds,
+  label = 'Move to',
+  placeholder = 'Search folders',
+  title = 'Choose a destination',
 }: MoveDestinationPickerProps) {
   const compare = useMemo(() => {
     const ranks = new Map((recentDestinationIds ?? []).map((id, index) => [id, index]));
@@ -104,7 +116,7 @@ export function MoveDestinationPicker({
   const header = spaces && spaceId && onSpaceChange
     ? <MoveSpaceSelector spaces={spaces} value={spaceId} onChange={onSpaceChange} />
     : rootAvatar ? <span className="move-destination-picker__space-label"><SpaceAvatar {...rootAvatar} />{rootAvatar.name}</span>
-      : 'Choose a destination';
+      : title;
 
   const select = (id: string | null) => {
     if (open) onSelect(id);
@@ -116,9 +128,9 @@ export function MoveDestinationPicker({
         listKey={spaceId}
         status={status}
         footer={footer}
-        onClose={onClose}
+        onClose={onDismiss ?? onClose}
         items={destinations}
-        placeholder="Search folders"
+        placeholder={placeholder}
         showPath={false}
         showSectionTitles={false}
         compareSearchItems={compare}
@@ -128,11 +140,11 @@ export function MoveDestinationPicker({
       />
   );
   return anchorRef ? (
-    <Popover className="move-destination-picker" anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} onEscape={onEscape} side={side} alignment={alignment} modal aria-label="Move to">
+    <Popover className="move-destination-picker" anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} onEscape={onEscape} side={side} alignment={alignment} modal aria-label={label}>
       {card}
     </Popover>
   ) : (
-    <Overlay className="move-destination-picker" open={open} onClose={onClose} onEscape={onEscape} returnFocusRef={returnFocusRef} position="centered" modal aria-label="Move to" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
+    <Overlay className="move-destination-picker" open={open} onClose={onClose} onEscape={onEscape} returnFocusRef={returnFocusRef} position="centered" modal aria-label={label} top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
       {card}
     </Overlay>
   );

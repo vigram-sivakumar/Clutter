@@ -71,6 +71,8 @@ const resourceDefinitions = [
   { id: 'add-folder', label: 'New folder', icon: 'folder', group: 'create' },
   { id: 'from-template', label: 'From template', icon: 'template', group: 'create' },
   { id: 'select-default-template', label: 'Select template', icon: 'plus', group: 'default-template' },
+  { id: 'edit-default-template', label: 'Edit template', icon: 'edit', group: 'default-template' },
+  { id: 'remove-default-template', label: 'Remove', icon: 'dismiss', group: 'default-template' },
   // The collection Preferences menu (a folder page's settings button): Layout, Properties, Sort by, Reset view.
   { id: 'layout-table', label: 'Table', icon: 'table', group: 'layout' },
   { id: 'layout-gallery', label: 'Gallery', icon: 'card', group: 'layout' },
@@ -132,6 +134,8 @@ const resourceDefinitions = [
     icon: 'template',
     group: 'organize',
   },
+  // A template's own counterpart of Save as template: it makes an ordinary note from this template.
+  { id: 'new-note-from-template', label: 'New note from template', icon: 'plus', group: 'organize' },
   {
     id: 'sort-by',
     label: 'Sort by',

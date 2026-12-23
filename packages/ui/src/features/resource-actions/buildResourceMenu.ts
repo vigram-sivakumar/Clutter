@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   OverflowMenuItemConfig,
   OverflowMenuPanelConfig,
@@ -13,6 +14,7 @@ import {
 } from './resourceActions.ts';
 import {
   collectionCreateMenuProfile,
+  templatesCreateMenuProfile,
   collectionItemMenuProfiles,
   collectionPreferencesMenuProfile,
   createMenuProfile,
@@ -152,11 +154,20 @@ export function buildCollectionPreferencesMenu(
 /** A collection page's Create menu: New folder, From template, then the Default template group. */
 export function buildCollectionCreateMenu(
   target: ResourceMenuTarget,
-  handlers: ResourceActionHandlers
+  handlers: ResourceActionHandlers,
+  inTemplates = false,
+  defaultTemplate?: { name: string; leading?: ReactNode } | null
 ) {
-  const menu = buildTargetMenu(target, collectionCreateMenuProfile, handlers);
+  // A Templates page has no default template to choose.
+  const menu = buildTargetMenu(target, inTemplates ? templatesCreateMenuProfile : collectionCreateMenuProfile, handlers);
+  // With a default chosen, its own row replaces Select template (and opens the picker to change it) with Edit template and
+  // Remove below it; with none, only Select template shows.
+  menu.items = menu.items.filter(item => defaultTemplate || (item.id !== 'edit-default-template' && item.id !== 'remove-default-template'));
   for (const item of menu.items) {
-    if (item.id === 'select-default-template') item.groupTitle = 'Default template';
+    if (item.id === 'select-default-template') {
+      item.groupTitle = 'Default template';
+      if (defaultTemplate) { item.label = defaultTemplate.name; item.icon = 'template'; if (defaultTemplate.leading) item.leading = defaultTemplate.leading; }
+    }
   }
   return menu;
 }

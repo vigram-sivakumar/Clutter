@@ -100,6 +100,11 @@ type Row = {
   sequence: number;
 };
 
+/** The folder area a page lives in: a template in templates, every other note in notes. */
+function pageArea(role: 'note' | 'daily-note' | 'template' | undefined): FolderArea {
+  return role === 'template' ? 'templates' : 'notes';
+}
+
 function regularFile(path: string): void {
   const stat = lstatSync(path);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1)
@@ -160,7 +165,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== 23 && version !== 24 && version !== 25 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== 23 && version !== 24 && version !== 25 && version !== 26 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -178,13 +183,14 @@ export class SqliteProfile implements ProfileSpaceStore {
           if (existingDisposableId) this.insertSpace(existingDisposableId, 'Development');
         });
         syncDirectory(directory);
-      } else if (version === 21 || version === 22 || version === 23 || version === 24 || version === 25) {
+      } else if (version === 21 || version === 22 || version === 23 || version === 24 || version === 25 || version === 26) {
         atomic(this.db, () => {
           this.db.exec('DROP INDEX IF EXISTS folders_sibling_name');
           this.ensurePageRoleColumns();
           this.ensureFolderCoverColumns();
           this.ensureCollectionViewProperties();
           this.ensureCollectionViewLayout();
+          this.ensureFolderDefaultTemplateColumn();
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -245,6 +251,7 @@ export class SqliteProfile implements ProfileSpaceStore {
           this.ensureFolderCoverColumns();
           this.ensureCollectionViewProperties();
           this.ensureCollectionViewLayout();
+          this.ensureFolderDefaultTemplateColumn();
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.icon',NULL)
@@ -283,6 +290,13 @@ export class SqliteProfile implements ProfileSpaceStore {
     const columns = this.db.prepare('PRAGMA table_info(folders)').all();
     if (!columns.some(row => row.name === 'cover')) this.db.exec('ALTER TABLE folders ADD COLUMN cover TEXT');
     if (!columns.some(row => row.name === 'cover_hash')) this.db.exec('ALTER TABLE folders ADD COLUMN cover_hash TEXT');
+  }
+
+  /** Schema 27: a folder's default template (a template note's id; NULL: none). Not a foreign key: a template that is trashed
+   * or deleted simply stops resolving, and the choice is kept. */
+  private ensureFolderDefaultTemplateColumn(): void {
+    if (!this.db.prepare('PRAGMA table_info(folders)').all().some(row => row.name === 'default_template_id'))
+      this.db.exec('ALTER TABLE folders ADD COLUMN default_template_id TEXT');
   }
 
   /** Schema 25: the user's property choices on a collection view (NULL: none). */
@@ -467,7 +481,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       JOIN revisions v ON v.space_id=h.space_id AND v.sequence=h.sequence AND v.page_id=h.page_id
       JOIN roots r ON r.space_id=v.space_id AND r.page_id=v.page_id AND r.root_hash=v.root_hash
       JOIN folders f ON f.folder_id=m.parent_folder_id
-      WHERE r.kind!='note' OR f.space_id!=m.space_id OR f.area!='notes' LIMIT 1`).get())
+      WHERE r.kind!='note' OR f.space_id!=m.space_id OR f.area!=CASE m.role WHEN 'template' THEN 'templates' ELSE 'notes' END LIMIT 1`).get())
       throw new Fault('BROKEN_STORE');
     for (const asset of this.db.prepare('SELECT hash,mime,bytes FROM asset_objects').all()) {
       const { hash, ...metadata } = asset;
@@ -605,6 +619,10 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (prior) return prior;
     const spaceId = command.spaceId;
     return this.writeProfile(() => {
+      // A new note from a template goes in an active Notes folder (or the top level).
+      const target = command.method === 'page.duplicate' ? command.fromTemplate?.parentFolderId : undefined;
+      if (target && !this.db.prepare("SELECT 1 FROM folders WHERE space_id=? AND area='notes' AND folder_id=? AND trashed_at IS NULL").get(spaceId, target))
+        throw new Fault('FOLDER_PARENT_NOT_FOUND');
       // Source snapshots and complete membership are guarded before any write.
       const actualMetadata = this.listPageMetadata(spaceId);
       for (const { source } of plan.folders)
@@ -645,9 +663,10 @@ export class SqliteProfile implements ProfileSpaceStore {
         if (!m) continue; // Task metadata has no independent editable fields.
         const icon = m.icon;
         if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
-        this.db.prepare(`UPDATE page_metadata SET parent_folder_id=?,description=?,icon=?,icon_hash=?,favorite=?,trashed_at=?
+        // A copy of a template is a template, so it stays in the templates area with its source, unless it is a new note made from one.
+        this.db.prepare(`UPDATE page_metadata SET parent_folder_id=?,description=?,icon=?,icon_hash=?,favorite=?,trashed_at=?,role=?
           WHERE space_id=? AND page_id=?`).run(page.parentFolderId, m.description, icon ? stable(icon) : null,
-            icon && 'hash' in icon ? icon.hash : null, page.favorite ? 1 : 0, m.trashedAt ?? null, spaceId, page.root.pageId);
+            icon && 'hash' in icon ? icon.hash : null, page.favorite ? 1 : 0, m.trashedAt ?? null, page.role, spaceId, page.root.pageId);
       }
       for (const { source, copy } of plan.views) {
         const current = this.listCollectionViews(spaceId, source.area).find(view => view.parentFolderId === source.parentFolderId);
@@ -808,7 +827,7 @@ export class SqliteProfile implements ProfileSpaceStore {
             const sibling = resource.resourceType === 'folder' ? this.db.prepare(
               'SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND folder_id=? AND trashed_at IS NULL')
               .get(spaceId, area, parentFolderId, resource.resourceId)
-              : area === 'notes' && parentFolderId !== null && this.db.prepare('SELECT 1 FROM page_metadata WHERE space_id=? AND parent_folder_id=? AND page_id=? AND trashed_at IS NULL')
+              : parentFolderId !== null && this.db.prepare('SELECT 1 FROM page_metadata WHERE space_id=? AND parent_folder_id=? AND page_id=? AND trashed_at IS NULL')
                 .get(spaceId,parentFolderId,resource.resourceId);
             if (!sibling) throw new Fault('INVALID_ORDER');
           }
@@ -840,6 +859,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       ...(row.description === null ? {} : { description: row.description }),
       ...(row.icon === null ? {} : { icon: JSON.parse(String(row.icon)) }),
       ...(row.cover === null || row.cover === undefined ? {} : { cover: JSON.parse(String(row.cover)) }),
+      ...(row.default_template_id ? { defaultTemplateId: row.default_template_id } : {}),
     });
   }
 
@@ -897,12 +917,13 @@ export class SqliteProfile implements ProfileSpaceStore {
       if(current.revision!==expectedRevision || this.storeFor(spaceId).load(pageId)?.head!==expectedHead)throw new Fault('CONFLICT');
       if(current.role==='daily-note')throw new Fault('DAILY_NOTE_NOT_MOVABLE');
       this.assertPageWritable(spaceId,pageId);if(!this.findSpace(destinationSpaceId))throw new Fault('SPACE_NOT_FOUND');
-      if(parentFolderId)this.assertFolderParent(destinationSpaceId,'notes',parentFolderId);
+      const area=pageArea(current.role);
+      if(parentFolderId)this.assertFolderParent(destinationSpaceId,area,parentFolderId);
       if(destinationSpaceId===spaceId && parentFolderId===current.parentFolderId)return current;
-      const previousView = this.listCollectionViews(spaceId, 'notes').find(view => view.parentFolderId === current.parentFolderId);
+      const previousView = this.listCollectionViews(spaceId, area).find(view => view.parentFolderId === current.parentFolderId);
       if (previousView?.manualOrder.some(item => item.resourceType === 'page' && item.resourceId === pageId))
         this.db.prepare('UPDATE collection_views SET manual_order=?,revision=revision+1 WHERE space_id=? AND area=? AND parent_id=?')
-          .run(stable(previousView.manualOrder.filter(item => item.resourceType !== 'page' || item.resourceId !== pageId)), spaceId, 'notes', current.parentFolderId ?? '');
+          .run(stable(previousView.manualOrder.filter(item => item.resourceType !== 'page' || item.resourceId !== pageId)), spaceId, area, current.parentFolderId ?? '');
       if(destinationSpaceId!==spaceId)this.transferFolderPages(spaceId,destinationSpaceId,undefined,pages,timestamp);
       this.db.prepare('UPDATE page_metadata SET parent_folder_id=?,metadata_revision=metadata_revision+?,updated_at=? WHERE space_id=? AND page_id=?')
         .run(parentFolderId,destinationSpaceId===spaceId?1:0,timestamp,destinationSpaceId,pageId);
@@ -992,7 +1013,8 @@ export class SqliteProfile implements ProfileSpaceStore {
       : retired.kind === 'superseded' ? 'OPERATION_ID_REUSED' : 'FOLDER_DELETED');
   }
 
-  assertNoteDestination(spaceId:string,parentFolderId:string):void {this.assertFolderParent(spaceId,'notes',parentFolderId);}
+  /** A template lives in the templates area (its own folders and root), every other note in the notes area. */
+  assertNoteDestination(spaceId:string,parentFolderId:string,role:'note'|'daily-note'|'template'='note'):void {this.assertFolderParent(spaceId,pageArea(role),parentFolderId);}
   private assertFolderParent(spaceId: string, area: FolderArea, parentFolderId: string): void {
     if (!this.db.prepare('SELECT 1 FROM folders WHERE space_id=? AND area=? AND folder_id=?')
         .get(spaceId, area, parentFolderId)) throw new Fault('FOLDER_PARENT_NOT_FOUND');
@@ -1056,6 +1078,15 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.assertActiveFolder(spaceId, folderId);
       if (patch.favorite !== undefined)
         this.db.prepare('UPDATE folders SET favorite=? WHERE folder_id=?').run(patch.favorite ? 1 : 0, folderId);
+      if (patch.defaultTemplateId !== undefined) {
+        // Only a Notes folder has one, and only a live template of this Space can be chosen; null clears it.
+        if (patch.defaultTemplateId !== null) {
+          if (row.area !== 'notes') throw new Fault('FOLDER_HAS_NO_DEFAULT_TEMPLATE');
+          const template = this.db.prepare("SELECT 1 FROM page_metadata WHERE space_id=? AND page_id=? AND role='template' AND trashed_at IS NULL").get(spaceId, patch.defaultTemplateId);
+          if (!template) throw new Fault('NOT_A_TEMPLATE');
+        }
+        this.db.prepare('UPDATE folders SET default_template_id=? WHERE folder_id=?').run(patch.defaultTemplateId, folderId);
+      }
       if (patch.name !== undefined) {
         this.db.prepare('UPDATE folders SET name=?,name_key=? WHERE folder_id=?')
           .run(patch.name, patch.nameKey!, folderId);
@@ -1940,7 +1971,7 @@ export class SqliteStore implements SpaceStore {
           // Recheck persisted lifecycle after asynchronous media publication,
           // inside the same transaction as roots, heads and the receipt.
           this.assertWritablePages(options.writablePageIds ?? []);
-          if(command.method==='page.create' && options.creationFolderId)this.owner.assertNoteDestination(this.spaceId,options.creationFolderId);
+          if(command.method==='page.create' && options.creationFolderId)this.owner.assertNoteDestination(this.spaceId,options.creationFolderId,options.creationRole);
           if (command.method === 'page.create') this.assertPageCreationAvailable(command.pageId);
           if (command.method === 'page.create' && options.creationDay) this.owner.assertDailyDayFree(this.spaceId, options.creationDay);
           // All guards are checked before any root/head/outcome write.
@@ -2030,6 +2061,7 @@ export class SqliteStore implements SpaceStore {
                 .run(this.spaceId, root.pageId, options.timestamp ?? null, options.timestamp ?? null);
             }
           }
+          if(command.method==='page.create' && options.creationRole==='template')this.db.prepare("UPDATE page_metadata SET role='template' WHERE space_id=? AND page_id=?").run(this.spaceId,command.pageId);
           if(command.method==='page.create' && options.creationDay)this.db.prepare("UPDATE page_metadata SET role='daily-note',daily_date=? WHERE space_id=? AND page_id=?").run(options.creationDay,this.spaceId,command.pageId);
           for (const change of changes) if (change.hasContent && this.owner.pageRole(this.spaceId, change.root.pageId) === 'daily-note' && change.hasContent())
             this.db.prepare('UPDATE page_metadata SET has_content=1 WHERE space_id=? AND page_id=?').run(this.spaceId, change.root.pageId);

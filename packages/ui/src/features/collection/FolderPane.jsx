@@ -10,9 +10,10 @@ import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.j
 import { collectionCoverHeaderMenuProfile, collectionHeaderMenuProfile } from '../resource-actions/resourceMenuProfiles.ts';
 import { CollectionPage } from './CollectionPage.jsx';
 import { CollectionHeaderActions } from './CollectionHeaderActions.jsx';
-import { folderDescriptor } from './collectionDescriptors.mjs';
+import { folderDescriptor, viewDescriptor } from './collectionDescriptors.mjs';
 import { folderTrashBanner } from './folderBanner.jsx';
 import { folderNotes, noteTableColumns } from './noteTableData.mjs';
+import { resolveDefaultTemplate } from './templatePickerItems.mjs';
 import { noteTableRows } from './noteTable.jsx';
 import { noteListItems } from './noteList.jsx';
 import { NoteCardGrid } from './noteCards.jsx';
@@ -36,9 +37,12 @@ const returnFocusTo = (element, alignment) => ({ trigger: element, ...(alignment
  * is `model.openFolder`; there is no create card, a folder is made from the header). Name, icon and description
  * changes go through the existing folder.update path (the one the sidebar, the CLI and MCP use); there is no
  * second writer. */
-export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folderId, folder, folders, itemActions, active, visible, heading, view, pages, pageMetadata, resourceMetadata, onNewFolder }) {
+export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folderId = null, area = 'notes', folder, folders, itemActions, active, visible, heading, view, pages, pageMetadata, resourceMetadata, onNewFolder }) {
   const toast = useToast();
-  const descriptor = folderDescriptor(folder);
+  // The Templates top level is this page with no folder: titled Templates, nothing on it to rename or decorate.
+  const isRoot = folderId === null;
+  const templates = area === 'templates';
+  const descriptor = isRoot ? viewDescriptor('templates') : folderDescriptor(folder);
   const iconSrc = useResourceIconSource(folder?.icon, { kind: 'folder-icon', folderId });
   const latest = useRef(folder);
   latest.current = folder;
@@ -72,21 +76,21 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   const writable = editable && folder?.status !== 'trashed';
   const sort = view?.sort;
   // One sort writer for the Preferences menu and the table headers.
-  const changeSort = !model.frozen ? key => runResourceMenuChange(toast, () => model.setCollectionSort(folderId, key), 'folder') : undefined;
+  const changeSort = !model.frozen ? key => runResourceMenuChange(toast, () => model.setCollectionSort(folderId, key, area), 'folder') : undefined;
   // The layout is the folder's saved choice (the definition's default until chosen); every layout shares the folder's properties.
   // What it shows is the registry's resolution of the folder's saved choices.
   const layout = resolveLayout(FOLDER_COLLECTION, view?.layout);
   const properties = useMemo(() => resolveProperties(FOLDER_COLLECTION, view?.properties), [view?.properties]);
-  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, ids), 'folder') : undefined;
-  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, id, visible), 'folder') : undefined;
-  const changeLayout = !model.frozen ? next => runResourceMenuChange(toast, () => model.setCollectionLayout(folderId, next), 'folder') : undefined;
+  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, ids, area), 'folder') : undefined;
+  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, id, visible, area), 'folder') : undefined;
+  const changeLayout = !model.frozen ? next => runResourceMenuChange(toast, () => model.setCollectionLayout(folderId, next, area), 'folder') : undefined;
   // The header arrow marks a sort the user chose; the default order (Last edited, newest first) shows none, as in main.
   const explicitSort = view && stable(view.sort) !== stable(defaultCollectionSort) ? view.sort : undefined;
   // The chosen layout is not part of this: Reset view and the dot are about sort and properties only.
   const hasChoices = Boolean(view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort)));
-  const resetView = !model.frozen && hasChoices ? () => runResourceMenuChange(toast, () => model.resetCollectionView(folderId), 'folder') : undefined;
-  const notes = useMemo(() => folderNotes({ folderId, pages, pageMetadata, resourceMetadata, view }),
-    [folderId, pages, pageMetadata, resourceMetadata, view]);
+  const resetView = !model.frozen && hasChoices ? () => runResourceMenuChange(toast, () => model.resetCollectionView(folderId, area), 'folder') : undefined;
+  const notes = useMemo(() => folderNotes({ folderId, pages, pageMetadata, resourceMetadata, view, template: templates }),
+    [folderId, pages, pageMetadata, resourceMetadata, view, templates]);
   const subfolders = useMemo(() => childFolders({ folderId, folders, pages, pageMetadata, resourceMetadata, view }),
     [folderId, folders, pages, pageMetadata, resourceMetadata, view]);
   // Selecting: one selection across the subfolder cards and the notes, in the order they are drawn.
@@ -94,7 +98,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   const marquee = useMarqueeSelection(selection);
   // Dragging notes and subfolder cards onto a subfolder card moves them into it.
   const moveDrag = useCollectionMoveDrag({
-    enabled: Boolean(itemActions) && writable, folders, selection,
+    enabled: Boolean(itemActions) && writable, folders, selection, tree: !templates,
     // Into a folder, or between two folders of the tree: the parent and, for a line, where in it (before or after a row).
     onDrop: (items, target) => itemActions.dropItems(
       items.map(item => item.kind === 'note' ? { kind: 'note', id: item.id } : { kind: 'folder', record: folders?.find(folder => folder.folderId === item.id) }).filter(entry => entry.kind === 'note' || entry.record),
@@ -172,7 +176,8 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
     const saved = pageMetadata.find(item => item.pageId === note.pageId);
     if (!saved) return;
     const id = note.pageId, trigger = event.currentTarget;
-    showItemMenu(event, buildCollectionItemMenu({ kind: 'note', id, status: saved.status, favorite: saved.favorite }, {
+    showItemMenu(event, buildCollectionItemMenu({ kind: saved.role === 'template' ? 'template' : 'note', id, status: saved.status, favorite: saved.favorite }, {
+      'new-note-from-template': () => itemActions.noteAction('new-from-template', id),
       'edit': () => itemActions.editNote(id, trigger),
       'toggle-favorite': () => itemActions.favoriteNote(id, saved.revision, !saved.favorite),
       'duplicate': () => itemActions.noteAction('duplicate', id),
@@ -197,7 +202,12 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
   const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
   // New note: the header's Create and the empty state's action are the same command.
-  const createNote = writable && !model.resourceSettlements?.size ? () => runResourceMenuChange(toast, () => model.create(folderId), 'note') : undefined;
+  // A Notes folder's default template, while it still resolves to a template; the plus then makes the note from it, else a blank note.
+  const defaultTemplate = useMemo(() => templates ? null : resolveDefaultTemplate({ defaultTemplateId: folder?.defaultTemplateId, pageMetadata, pages }),
+    [templates, folder?.defaultTemplateId, pageMetadata, pages]);
+  const createNote = writable && !model.resourceSettlements?.size ? () => runResourceMenuChange(toast, () => defaultTemplate
+    ? model.createNoteFromTemplate(defaultTemplate.id, folderId)
+    : model.create(folderId, undefined, templates ? 'template' : undefined), 'note') : undefined;
   const actions = !descriptor.missing && (
     <CollectionHeaderActions resourceId={folderId}
       selection={itemActions && selection.active && selectedTargets().length > 0 ? {
@@ -222,7 +232,12 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       }}
       create={{
         onAdd: createNote,
-        onAddFolder: writable && onNewFolder ? trigger => onNewFolder(folderId, trigger) : undefined,
+        addLabel: templates ? 'New template' : undefined,
+        inTemplates: templates,
+        onFromTemplate: writable && !templates && itemActions?.fromTemplate ? handoff => itemActions.fromTemplate(folderId, handoff) : undefined,
+        onSelectDefaultTemplate: writable && !templates && folder && itemActions?.selectDefaultTemplate ? handoff => itemActions.selectDefaultTemplate(folder, handoff) : undefined,
+        defaultTemplate: writable && defaultTemplate && itemActions ? { id: defaultTemplate.id, name: defaultTemplate.name, icon: defaultTemplate.icon, onEdit: () => itemActions.openTemplate(defaultTemplate.id), onRemove: () => itemActions.setDefaultTemplate(folder, null) } : undefined,
+        onAddFolder: writable && onNewFolder ? trigger => onNewFolder(folderId, trigger, area) : undefined,
       }}
     />
   );
@@ -231,7 +246,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       label={'Folder pane: ' + descriptor.title}
       visible={visible}
       paneProps={{
-        'data-pane': paneId, 'data-folder': folderId, 'data-active': active,
+        'data-pane': paneId, 'data-folder': folderId ?? undefined, 'data-view': isRoot ? 'templates' : undefined, 'data-active': active,
         onFocusCapture: () => model.selectPane(tabId, paneId),
         onPointerDown: () => model.selectPane(tabId, paneId, false, true),
       }}
@@ -268,7 +283,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
               : <Table label={'Notes in ' + descriptor.title} columns={noteTableColumns(explicitSort, changeSort, properties.visible)} rows={rows} />)}
         </div>
         // A folder with nothing in it: main's empty state, with a New note action where the header's Create is available.
-        : <div className="collection-body collection-body--empty"><CollectionEmptyState message="Create notes or folders to organize your notes" action={createNote ? { label: 'New note', onClick: createNote } : undefined} /></div>)}
+        : <div className="collection-body collection-body--empty"><CollectionEmptyState message={templates ? 'Create templates or folders to organize your templates' : 'Create notes or folders to organize your notes'} action={createNote ? { label: templates ? 'New template' : 'New note', onClick: createNote } : undefined} /></div>)}
       {itemMenuElement}
       {moveDrag.overlay}
     </CollectionPage>

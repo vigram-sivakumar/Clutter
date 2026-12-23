@@ -31,7 +31,7 @@ import type {
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
-export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; cover?: FolderCover | null; favorite?: boolean };
+export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; cover?: FolderCover | null; favorite?: boolean; defaultTemplateId?: string | null };
 export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 /** A Core-projected exact set of current roots, including all owned tasks.
  * The storage transaction independently validates note membership and heads. */
@@ -39,7 +39,8 @@ export type PageTransfer = { pageId: string; expectedHead: string; kind: PageKin
 export type PageSortProjection = { pageId: string; expectedHead: string; title: string };
 export type DuplicationPlan = {
   folders: { source: Folder; copy: Folder }[];
-  pages: { source: Stored; metadata?: PageMetadata; root: Root; links: AssetLinks; parentFolderId: string | null; favorite: boolean }[];
+  /** `role` is what the copy is stored as: a copy of a template is a template, unless it is made from one (a new note). */
+  pages: { source: Stored; metadata?: PageMetadata; root: Root; links: AssetLinks; parentFolderId: string | null; favorite: boolean; role: 'note' | 'template' }[];
   creation?: Extract<Mutation, { method: 'page.create' }>;
   views: { source: CollectionView; copy: CollectionView }[];
 };
@@ -127,6 +128,8 @@ export type CommitOptions = {
   metadata?: { expectedRevision: number; patch: PageMetadataPatch };
   timestamp?: string;
   creationFolderId?: string|null;
+  /** The stored role of a page being created (Core validates it); a template lives in the templates area. */
+  creationRole?: 'note' | 'daily-note' | 'template';
   /** Calendar day of a Daily Note being created; set by Core after validating the request. */
   creationDay?: string;
   /** Current page/owning note IDs whose effective lifecycle must allow a

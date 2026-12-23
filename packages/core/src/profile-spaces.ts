@@ -28,7 +28,10 @@ export class ProfileSpaces {
   /** Core owns semantic task placement; storage only sees the exact root
    * set and expected heads. No parsing of encoded content in the adapter. */
   private folderTransferPages(spaceId: string, folderId: string): PageTransfer[] {
-    const folders = this.store.listFolders(spaceId, 'notes', undefined, 'all');
+    // A folder's descendants are in its own area (a templates folder has templates folders and template pages).
+    const area = (['notes', 'templates'] as const).find(candidate =>
+      this.store.listFolders(spaceId, candidate, undefined, 'all').some(folder => folder.folderId === folderId)) ?? 'notes';
+    const folders = this.store.listFolders(spaceId, area, undefined, 'all');
     const ids = new Set([folderId]);
     // Include all descendants, including independently trashed folders.
     for (;;) {
@@ -239,11 +242,12 @@ export class ProfileSpaces {
       }
       if (command.method === 'folder.rename' || command.method === 'folder.update') {
         if (!this.store.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
-        const input: { name?: string; description?: string | null; icon?: SpaceAvatarInput | null; cover?: CoverInput | null; favorite?: boolean } =
+        const input: { name?: string; description?: string | null; icon?: SpaceAvatarInput | null; cover?: CoverInput | null; favorite?: boolean; defaultTemplateId?: string | null } =
           command.method === 'folder.rename' ? { name: command.name } : command.patch;
         this.store.assertFolderOperationAvailable(command.spaceId, operation);
         const patch: FolderPatch = {};
         if (input.favorite !== undefined) patch.favorite = input.favorite;
+        if (input.defaultTemplateId !== undefined) patch.defaultTemplateId = input.defaultTemplateId;
         if (input.name !== undefined) {
           const name = input.name.trim();
           if (/[\u0000-\u001f\u007f]/u.test(name)) throw new Fault('INVALID_FOLDER_NAME');

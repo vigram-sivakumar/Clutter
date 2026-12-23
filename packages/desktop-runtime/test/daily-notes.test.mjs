@@ -80,7 +80,8 @@ test('invalid creation requests are rejected before anything is saved', async t 
     { role: 'daily-note', day: '2026-12-22', parentFolderId: 'folder' },
     { kind: 'task', role: 'daily-note', day: '2026-12-22' },
   ].entries()) await rejects(x.run(x.note('bad' + index, extra)), 'INVALID_REQUEST');
-  code(await x.run(x.note('template', { role: 'template' })), 'TEMPLATE_UNAVAILABLE');
+  // A template is a note with its own role (it lives in Templates, see templates.test.mjs); a task cannot be one.
+  await rejects(x.run(x.note('task-template', { kind: 'task', role: 'template' })), 'INVALID_REQUEST');
   assert.equal(ok(await x.run({ method: 'page.metadata.list' })).metadata.length, 0);
 });
 
@@ -312,6 +313,7 @@ test('the page top bar menu drops what the page edits in place, and keeps Trash 
   assert.deepEqual(ids({ kind: 'note', id: 'n', status: 'active' }), ['duplicate', 'move-to', 'create-template', 'copy-path', 'trash']);
   assert.deepEqual(ids({ kind: 'daily-note', id: 'd', status: 'active' }), ['create-template', 'copy-path', 'trash']);
   assert.deepEqual(ids({ kind: 'note', id: 'n', status: 'trashed' }), ['restore', 'delete-permanently']);
-  // The sidebar's list is unchanged.
-  assert.ok(buildResourceMenu({ kind: 'note', id: 'n' }, all).items.some(item => item.id === 'rename'));
+  // The sidebar's list has Edit as its one identity action: no Rename.
+  const sidebarIds = buildResourceMenu({ kind: 'note', id: 'n' }, all).items.map(item => item.id);
+  assert.ok(sidebarIds.includes('edit') && !sidebarIds.includes('rename'));
 });

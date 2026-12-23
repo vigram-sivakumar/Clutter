@@ -1,4 +1,3 @@
-import { focusPageTitle } from '@clutter/editor/browser';
 
 /** Browser view resources only. Sessions/content/history stay in EditorWorkspace/Core. */
 export class SurfaceRegistry {
@@ -90,9 +89,6 @@ export class SurfaceRegistry {
       throw error;
     }
     return release;
-  }
-  focusTitle(pageId, viewKey) {
-    return focusPageTitle(this.entries.get(this.identity(pageId, viewKey))?.view);
   }
   attach(pageId, viewKey, target) {
     const entry = this.entries.get(this.identity(pageId, viewKey));

@@ -57,7 +57,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -74,6 +74,14 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
       [targetSpaceId]: [folderId, ...(previous[targetSpaceId] ?? []).filter(id => id !== folderId)].slice(0, 100),
     }));
   }
+  // A template folder's actions are the app's own, area aware ones (the same the Templates page runs): the sidebar's dialogs act on Notes.
+  const templateActions = templateFolderActions && {
+    ...templateFolderActions,
+    moveFolder: (folderId, handoff) => {
+      const record = templateFolders.find(item => item.folderId === folderId);
+      return record ? templateFolderActions.moveFolder(record, handoff) : false;
+    },
+  };
   function showFolderMove(folderId, handoff) {
     const folder = folders.find(item => item.folderId === folderId);
     if (!folder) return false;
@@ -85,12 +93,12 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
     setFolderDialog({ parentFolderId });
   }
   function showEditDialog(folderId, trigger) {
-    const folder = folders.find(item => item.folderId === folderId);
+    const folder = folders.find(item => item.folderId === folderId) ?? templateFolders.find(item => item.folderId === folderId);
     if (!folder) return;
     folderTrigger.current = trigger;
     setFolderDialog({ parentFolderId: folder.parentFolderId, folder });
   }
-  const { tree: liveFolders, favorites: liveFavorites, inboxCount } = useMemo(() => {
+  const { tree: liveFolders, favorites: liveFavorites, inboxCount, templateCount } = useMemo(() => {
     const metadata = new Map(resourceMetadata.map(item => [item.resourceType + ':' + item.resourceId, item]));
     const rows = new Map(folders.map(folder => [folder.folderId, {
       ...metadata.get('folder:' + folder.folderId),
@@ -104,12 +112,21 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
     }
     const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
     // Daily Notes belong to the Daily Notes view, never the Notes tree or Inbox.
-    const notes=pages.filter(page=>page.kind==='note'&&saved.get(page.pageId)?.status!=='trashed'&&saved.get(page.pageId)?.role!=='daily-note')
+    const notes=pages.filter(page=>page.kind==='note'&&saved.get(page.pageId)?.status!=='trashed'&&!['daily-note','template'].includes(saved.get(page.pageId)?.role))
       .map(page=>({...metadata.get('page:'+page.pageId),...saved.get(page.pageId),id:page.pageId,rawTitle:page.title,title:page.title||'New note',resourceType:'page',resourceId:page.pageId}));
     for(const note of notes)if(note.parentFolderId)rows.get(note.parentFolderId)?.children.push(note);
-    const favoriteNotes=notes.filter(note=>note.favorite);
-    return { tree: root, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteNotes), { key: 'name', descending: false }) };
-  }, [folders, resourceMetadata, pages, pageMetadata]);
+    // A favorite template note is a Favorites row like any note (the Notes tree and Unsorted never list it); a favorite template
+    // folder is a plain row that opens its Templates page. Neither is part of the Notes tree.
+    const favoriteTemplates = pages.filter(page => page.kind === 'note' && saved.get(page.pageId)?.role === 'template' && saved.get(page.pageId)?.status !== 'trashed' && saved.get(page.pageId)?.favorite)
+      .map(page => ({ ...metadata.get('page:' + page.pageId), ...saved.get(page.pageId), id: page.pageId, rawTitle: page.title, title: page.title || 'New note', resourceType: 'page', resourceId: page.pageId }));
+    const favoriteTemplateFolders = templateFolders.filter(folder => folder.favorite === true && folder.status !== 'trashed').map(folder => ({
+      ...metadata.get('folder:' + folder.folderId), id: folder.folderId, title: folder.name, icon: folder.icon, revision: folder.revision,
+      favorite: true, resourceType: 'folder', resourceId: folder.folderId, children: [], area: 'templates' }));
+    const favoriteNotes=notes.filter(note=>note.favorite).concat(favoriteTemplates);
+    // Templates counts the template notes at every depth, never the template folders.
+    const templateCount = pages.filter(page => page.kind === 'note' && saved.get(page.pageId)?.role === 'template' && saved.get(page.pageId)?.status !== 'trashed').length;
+    return { tree: root, templateCount, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteTemplateFolders, favoriteNotes), { key: 'name', descending: false }) };
+  }, [folders, templateFolders, resourceMetadata, pages, pageMetadata]);
   function favoriteFolder(...input) {
     runResourceMenuChange(toast, () => onFavoriteFolder(...input), 'favouriteOutline');
   }
@@ -187,11 +204,12 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
     const saved = pageMetadata.find(item => item.pageId === noteId);
     return buildResourceMenu(
       {
-        kind: 'note',
+        kind: saved?.role === 'template' ? 'template' : 'note',
         id: noteId, status:saved?.status,
         favorite: live ? saved?.favorite : notesState.favorites.some(({ id }) => id === noteId),
       },
       live ? { ...handlers, 'toggle-favorite': saved && onFavoriteNote ? () => onFavoriteNote(noteId, saved.revision, !saved.favorite) : undefined,
+        'new-note-from-template': onNoteAction && (() => onNoteAction('new-from-template', noteId)),
         ...Object.fromEntries(['duplicate','trash','restore','delete-permanently'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
         'toggle-favorite': (id) =>
           setNotesState((state) => ({
@@ -264,7 +282,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
                 <SidebarNavigation
                   key={label}
                   title={label}
-                  trailing={live && view === 'unsorted' && <CountBadge size="small" count={inboxCount} className="count-badge--on-sidebar-hover" />}
+                  trailing={live && (view === 'unsorted' || view === 'templates') && <CountBadge size="small" count={view === 'unsorted' ? inboxCount : templateCount} className="count-badge--on-sidebar-hover" />}
                   leading={<AppIcon icon={icon} />}
                   selected={live && view !== undefined && selectedViewId === view}
                   onClick={label === 'New' ? onCreate : view && live ? onOpenView && (() => onOpenView(view)) : undefined}
@@ -278,7 +296,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             state={notesState}
             setState={setNotesState}
             buildNoteMenu={buildNoteMenu}
-            prepareRenameNote={prepareRenameNote} onRenameNote={onRenameNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel} onEditNote={onEditNote}
+            onEditNote={onEditNote}
             onMoveNote={onNoteAction && ((id, context) => onNoteAction('move-to', id, context))}
             onNewFolder={onCreateFolder && showFolderDialog}
             onNewNote={live&&onNewNote ? id=>{setNotesState(state=>({...state,folders:{...state.folders,[id]:true}}));onNewNote(id);} : undefined}
@@ -295,6 +313,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], pag
             onDuplicateFolder={onDuplicateFolder}
             onMoveFolder={listFolders && onMoveFolder && showFolderMove}
             dropFolders={folders}
+            templateActions={templateActions} templateViews={live ? templateViews : undefined}
             onDropFolder={live ? onDropFolder : undefined}
             collectionViews={live ? collectionViews : undefined}
             onSort={onSort && (async (parent, key) => {

@@ -39,14 +39,15 @@ const find = (kind, id) => [...document.querySelectorAll(`[data-drag-kind="${kin
  * selection's order); pressing an unchecked one drags only it.
  *
  * `dragFor(kind, id)` gives an item's element its drag attributes and press handler (undefined when the page offers no drag).
+ * `tree` is false for a page whose items do not belong in the sidebar tree (Templates): only its subfolder cards are targets.
  * `onDrop(items, target)` receives `[{ kind: 'note' | 'folder', id }]` and the target: `{ kind: 'inside', folderId }` or
  * `{ kind: 'insert', parentId, rowId, edge }` (before or after the row `rowId`, in the folder `parentId`, null for the top level). `selection` is the page's
  * (`isChecked`, `selectedIds` as `note:<id>` and `folder:<id>`). `folders` is the Core folder list, for the move rules. `overlay`
  * is rendered once.
  */
-export function useCollectionMoveDrag({ enabled, folders, selection, onDrop }) {
+export function useCollectionMoveDrag({ enabled, folders, selection, onDrop, tree = true }) {
   const latest = useRef();
-  latest.current = { folders, selection, onDrop };
+  latest.current = { folders, selection, onDrop, tree };
   const shown = useRef(null);
   const storeRef = useRef(null);
   storeRef.current ??= createTargetStore();
@@ -93,6 +94,8 @@ export function useCollectionMoveDrag({ enabled, folders, selection, onDrop }) {
     // The tree's own resolver, for a drag of folders over the sidebar. It excludes the first dragged folder; the other dragged
     // ones are refused afterwards (a folder is not a place for itself, and a line next to a moved folder is no place).
     const overTree = () => {
+      // Templates are not in the sidebar tree: a drag of template items never targets it.
+      if (!latest.current.tree) return null;
       const root = document.querySelector('[data-folder-drop-root]');
       if (!root) return null;
       const target = resolveFolderDropTarget({ pointer: session.pointer, rows: collectFolderDragRows(root),

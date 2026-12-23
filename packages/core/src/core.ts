@@ -360,10 +360,9 @@ class PageOperations {
       if (c.kind!=='note' && c.parentFolderId!=null) throw new Fault('INVALID_REQUEST');
       const role = c.role ?? 'note';
       if (c.kind !== 'note' && (c.role !== undefined || c.day !== undefined)) throw new Fault('INVALID_REQUEST');
-      if (role === 'template') throw new Fault('TEMPLATE_UNAVAILABLE');
       if ((role === 'daily-note') !== (c.day !== undefined)) throw new Fault('INVALID_REQUEST');
       if (c.day !== undefined && (!isCalendarDay(c.day) || c.parentFolderId != null)) throw new Fault('INVALID_REQUEST');
-      return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId,creationDay:c.day});
+      return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId,creationDay:c.day,creationRole:role});
     }
     const previous = this.page(c.pageId, c.method === 'editor.protect');
     // Protection may preserve a draft that existed before Trash, but never

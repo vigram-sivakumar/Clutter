@@ -2260,7 +2260,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.deepEqual(menuAppearance().filter((row) => row.role === 'menuitem').map((row) => [row.label, row.disabled]), [
       ['Duplicate', 'true'], ['Move to…', 'true'], ['Save as template', 'true'], ['Copy link', 'true'], ['Move to Trash', 'true'],
     ]);
-    assert.ok(noteMenuPreview.some((row) => row.label === 'Rename'), 'the sidebar note menu keeps Rename');
+    assert.ok(!noteMenuPreview.some((row) => row.label === 'Rename'), 'the sidebar note menu has Edit, not Rename');
     menuSurface().getBoundingClientRect = () => ({ width: 224, height: 300 });
     ui.dom.window.dispatchEvent(new ui.dom.window.Event('resize'));
     await ui.wait(() => menuSurface().style.left === '344px');
@@ -6713,7 +6713,7 @@ test('bundled repeated cover copies can be permanently deleted through the guard
   await ui.wait(() => !ui.doc.querySelector('.page-cover-recovery'));
 });
 
-test('bundled Note Rename and Edit reuse shared fields and Core guards without navigating the invoking note', async t => {
+test('bundled Note Edit reuses shared fields and Core guards without navigating the invoking note', async t => {
   const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
   const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
   const profile = SqliteProfile.create(join(realpathSync(base), 'note-rename-edit'));
@@ -6764,20 +6764,9 @@ test('bundled Note Rename and Edit reuse shared fields and Core guards without n
   await ui.wait(() => row(ui, 'Banana') && ui.active()?.querySelector('h1')?.textContent === 'Apricot');
   await peer.wait(() => row(peer, 'Banana'));
   const retained = ui.active(), original = await accepted({ method: 'page.read', pageId: 'b' });
-  const renameTrigger = await open('Banana', 'Rename');
-  await ui.wait(field);
-  assert.equal(ui.doc.activeElement, field());
-  assert.equal(ui.dom.window.getSelection().anchorOffset, 'Banana'.length, 'main-derived EditableText retains its caret-at-end contract');
-  field().textContent = 'Cancelled'; key(field(), 'Escape'); await ui.wait(() => !field());
-  assert.equal(writes.length, 0); assert.equal(ui.doc.activeElement, renameTrigger);
-  await open('Banana', 'Rename'); await ui.wait(field);
-  field().textContent = 'Blueberry'; key(field(), 'Enter');
-  await ui.wait(() => !field() && row(ui, 'Blueberry'));
-  await peer.wait(() => row(peer, 'Blueberry'));
-  assert.equal(ui.active(), retained); assert.equal(writes.at(-1).pageId, 'b');
-  assert.deepEqual((await accepted({ method: 'page.read', pageId: 'b' })).content.value.content.slice(1), original.content.value.content.slice(1));
-  await open('Blueberry', 'Edit'); await ui.wait(dialog);
-  assert.equal(dialog().querySelector('input[aria-label="Note title"]').value, 'Blueberry');
+  assert.equal(writes.length, 0);
+  await open('Banana', 'Edit'); await ui.wait(dialog);
+  assert.equal(dialog().querySelector('input[aria-label="Note title"]').value, 'Banana');
   assert.equal(dialog().querySelector('[aria-label="Description"]').value, 'Description');
   dialog().querySelector('button[aria-label="Choose icon"]').click();
   const noteIconPicker = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
@@ -6805,23 +6794,13 @@ test('bundled Note Rename and Edit reuse shared fields and Core guards without n
   assert.equal(dialog().querySelector('input[aria-label="Note title"]').value, 'Conflict');
   assert.equal((await accepted({ method: 'page.read', pageId: 'b' })).title, 'Blackberry');
   key(dialog(), 'Escape'); await ui.wait(() => !dialog());
-  // Unknown title outcomes retain and replay one exact command.
-  await open('Blackberry', 'Rename'); await ui.wait(field);
-  loseReply = true; field().textContent = 'Cranberry'; key(field(), 'Enter');
-  await ui.wait(() => ui.doc.querySelector('.sidebar [role="alert"]'));
-  await ui.wait(() => field()?.getAttribute('contenteditable') === 'true');
-  field().focus(); key(field(), 'Enter');
-  await ui.wait(() => !field() && row(ui, 'Cranberry'));
-  const retries = writes.filter(command => command.patch.title === 'Cranberry');
-  assert.equal(retries.length, 2); assert.deepEqual(retries[0], retries[1]);
-  assert.equal(ui.active(), retained);
   // The title is edited in the page, so the top bar menu no longer offers Rename or Edit.
   ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
   const topItems = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].map(node => node.textContent.trim());
   await ui.wait(() => topItems().includes('Move to Trash'));
   assert.ok(!topItems().includes('Rename') && !topItems().includes('Edit'));
   key(ui.doc.activeElement, 'Escape'); await ui.wait(() => topItems().length === 0);
-  await open('Cranberry', 'Edit'); await ui.wait(dialog);
+  await open('Blackberry', 'Edit'); await ui.wait(dialog);
   input(dialog().querySelector('input[aria-label="Note title"]'), 'Dialog draft');
   input(dialog().querySelector('[aria-label="Description"]'), 'Dialog description');
   const beforeClose = (await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === 'b');
@@ -6831,13 +6810,6 @@ test('bundled Note Rename and Edit reuse shared fields and Core guards without n
   await ui.dom.window.clutterWindow.resume();
   [...dialog().querySelectorAll('button')].find(button => button.textContent === 'Cancel').click();
   await ui.wait(() => !dialog());
-  // Unblurred input participates in the existing close guard.
-  await open('Cranberry', 'Rename'); await ui.wait(field);
-  field().textContent = 'Close saved';
-  field().dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
-  const close = await ui.dom.window.clutterWindow.prepareClose();
-  assert.equal(close.safe, true);
-  assert.equal((await accepted({ method: 'page.read', pageId: 'b' })).title, 'Close saved');
   assert.deepEqual(ui.errors, []);
 });
 
@@ -7153,13 +7125,13 @@ test('bundled folder page Create and Preferences: New note, New folder and Sort 
   const created = (await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId !== 'a');
   assert.equal(created.folderId ?? created.parentFolderId, fruit.folderId);
 
-  // The caret menu has New folder, From template and Default template; only New folder is live today.
+  // The caret menu has New folder, From template and Default template, all live on a Notes folder.
   await ui.wait(() => pane('Fruit') && group('Create'));
   const caret = () => group('Create').querySelector('button[aria-label="Add options"]');
   await open(caret(), 'New folder');
   assert.equal(menuItem('New folder').getAttribute('aria-disabled'), null);
-  assert.equal(menuItem('From template').getAttribute('aria-disabled'), 'true');
-  assert.equal(menuItem('Select template').getAttribute('aria-disabled'), 'true');
+  assert.equal(menuItem('From template').getAttribute('aria-disabled'), null);
+  assert.equal(menuItem('Select template').getAttribute('aria-disabled'), null);
   assert.ok([...doc.querySelectorAll('.menu__group-title')].some(node => node.textContent === 'Default template'));
   menuItem('New folder').click();
   await ui.wait(() => doc.querySelector('[role="dialog"] input'));
@@ -7329,6 +7301,8 @@ test('bundled folder page batch actions: favorite, move, trash, the Delete key a
     if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
     if (path === '/workspace') return Response.json({ ok: true, value: space });
     if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    // A real store takes time to trash a note: a batch must wait for each before starting the next, not fire them together.
+    if (input.method === 'page.trash') await new Promise(resolve => setTimeout(resolve, 60));
     assert.equal(path, '/api'); return Response.json(await route(input));
   };
   const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
@@ -7380,6 +7354,20 @@ test('bundled folder page batch actions: favorite, move, trash, the Delete key a
   undoButton().click();
   await settled(async () => (await info('b')).parentFolderId === fruit.folderId && (await info('c')).parentFolderId === fruit.folderId, 'Undo returned both notes to Fruit');
   await ui.wait(() => titles().length === 7 && toastText().includes('Moves undone'));
+
+  // A folder and two notes selected, then the folder deselected with a Cmd click: Trash takes exactly the two notes left.
+  await select('Berries', 'Date', 'Fig');
+  pane().querySelector(`[data-selection-id="folder:${berries.folderId}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
+  await ui.wait(() => checkedNow().length === 2 && !checkedNow().includes('folder:' + berries.folderId));
+  groupButton('Move to Trash').click();
+  await settled(async () => (await info('e')).status === 'trashed' && (await info('f')).status === 'trashed', 'both notes trashed after the folder was deselected');
+  assert.notEqual((await accepted({ method: 'folder.list', area: 'notes' })).folders.find(folder => folder.folderId === berries.folderId).status, 'trashed', 'the deselected folder is untouched');
+  // Put them back through Core so the next step starts from the same page.
+  for (const [pageId, id] of [['e', 'e'], ['f', 'f']]) {
+    const item = await info(id);
+    await accepted({ method: 'page.restore', pageId, operationId: 'restore-' + pageId, expectedRevision: item.revision });
+  }
+  await ui.wait(() => titles().length === 7);
 
   // Trash from the group trashes every selected note.
   await select('Date', 'Fig');
@@ -7520,6 +7508,8 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
   const closeMenu = async () => { key(doc.querySelector('.menu'), 'Escape'); await ui.wait(() => !doc.querySelector('.menu')); };
   contextMenu(rows()[0]);
   await ui.wait(() => doc.querySelector('.menu'));
+  // The item the menu opened on carries the marker the accent tint hangs on, for as long as the menu is open.
+  assert.ok(rows()[0].hasAttribute('data-context-open'), 'the right-clicked row is marked while its menu is open');
   assert.ok(menuLabels().includes('Edit') && menuLabels().includes('Add to favorites') && menuLabels().includes('Duplicate') && !menuLabels().includes('Rename'), menuLabels().join());
   assert.ok(menuLabels().some(label => label.startsWith('Move to')) && menuLabels().some(label => label.includes('Trash')), menuLabels().join());
   [...doc.querySelectorAll('.menu [role="menuitem"]')].find(node => node.textContent === 'Edit').click();
@@ -7530,7 +7520,9 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
   contextMenu(folderCards()[0]);
   await ui.wait(() => doc.querySelector('.menu'));
   assert.ok(menuLabels().some(label => label.includes('subfolder')) && menuLabels().includes('Edit') && !menuLabels().includes('Rename'), menuLabels().join());
+  assert.ok(folderCards()[0].hasAttribute('data-context-open'), 'the right-clicked card is marked while its menu is open');
   await closeMenu();
+  assert.equal(folderCards()[0].hasAttribute('data-context-open'), false, 'the mark is gone once the menu closes');
   // Favorite writes through Core like the sidebar's.
   contextMenu(rows()[0]);
   await ui.wait(() => doc.querySelector('.menu'));
@@ -7973,4 +7965,374 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
   assert.equal(pane('Empty').querySelector('.collection-empty-state')?.getAttribute('role'), 'status');
   assert.ok([...pane('Empty').querySelectorAll('.collection-empty-state button')].some(button => button.textContent === 'New note'), 'the empty state offers New note');
   assert.equal(pane('Empty').querySelector('[role="table"]'), null);
+});
+
+for (const withTemplates of [true, false]) test(`bundled From template: ${withTemplates ? 'makes a note from a template in the folder' : 'says there are no templates'}`, async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'from-template-' + withTemplates);
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('From template'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  const meetings = await accepted({ method: 'folder.create', area: 'templates', parentFolderId: null, name: 'Meetings', operationId: 'meetings' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  if (withTemplates) await accepted({ method: 'page.create', pageId: 't1', operationId: 'create-t1', kind: 'note', role: 'template',
+    parentFolderId: meetings.folderId, content: pageContent('Agenda', 'Template body'), properties: {} });
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'from-template', initialPageId: 'a', windowId: 'from-template-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const pane = name => doc.querySelector(`section[aria-label="Folder pane: ${name}"]`);
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').click();
+  await ui.wait(() => pane('Fruit'));
+  pane('Fruit').querySelector('button[aria-label="Add options"]').click();
+  await ui.wait(() => menuItem('From template'));
+  assert.notEqual(menuItem('From template').getAttribute('aria-disabled'), 'true', 'From template is available on a Notes folder');
+  menuItem('From template').click();
+  const dialog = () => doc.querySelector('[role="dialog"][aria-label="Templates"], [role="dialog"]');
+  await ui.wait(dialog);
+  if (!withTemplates) {
+    await ui.wait(() => dialog().textContent.includes('No templates yet. Type a name to create one.'));
+    // Typing a name offers Create, as the folder picker does: it makes a template in Templates and opens it, and no note.
+    const typed = dialog().querySelector('input');
+    Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(typed, 'Standup');
+    typed.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+    await ui.wait(() => doc.querySelector('.picker-list__create-row'));
+    doc.querySelector('.picker-list__create-row').click();
+    const templates = async () => (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.role === 'template');
+    for (let attempt = 0; attempt < 100 && !(await templates()).length; attempt++) await new Promise(resolve => setTimeout(resolve, 30));
+    const [made] = await templates();
+    assert.ok(made, 'a template was made');
+    assert.equal(made.parentFolderId, null);
+    assert.equal((await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.role === 'note').length, 1, 'no note was made');
+    await ui.wait(() => doc.querySelector('.ProseMirror') && doc.body.textContent.includes('Standup'), 5000);
+    // A template note says so in the top bar.
+    await ui.wait(() => doc.querySelector('.page-topbar__trailing')?.textContent.includes('Editing template'), 5000);
+    // A template's menu has New note from template where an ordinary note has Save as template.
+    doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+    await ui.wait(() => menuItem('New note from template'));
+    assert.equal(menuItem('Save as template'), undefined, 'a template is not saved as a template');
+    menuItem('New note from template').click();
+    const notesNow = async () => (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.role === 'note' && item.pageId !== 'a');
+    for (let attempt = 0; attempt < 100 && !(await notesNow()).length; attempt++) await new Promise(resolve => setTimeout(resolve, 30));
+    const [fromMenu] = await notesNow();
+    assert.ok(fromMenu, 'an ordinary note was made from the template');
+    assert.equal(fromMenu.parentFolderId, null);
+    return;
+  }
+  // The tree opens at its folders; searching lists the templates with their folders.
+  await ui.wait(() => dialog().textContent.includes('Meetings'));
+  const search = dialog().querySelector('input');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(search, 'Agenda');
+  search.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  await ui.wait(() => dialog().textContent.includes('Agenda'));
+  const row = [...dialog().querySelectorAll('.picker-list *')].filter(node => node.textContent.includes('Agenda') && node.tagName !== 'INPUT').at(-1);
+  assert.ok(row, 'the template is listed');
+  row.click();
+  const made = async () => (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.pageId !== 'a' && item.role === 'note');
+  for (let attempt = 0; attempt < 100 && !(await made()).length; attempt++) await new Promise(resolve => setTimeout(resolve, 30));
+  const [note] = await made();
+  assert.ok(note, 'an ordinary note was made');
+  await ui.wait(() => doc.querySelector('.ProseMirror')?.textContent.includes('Template body'), 5000);
+  assert.ok(!doc.querySelector('.page-topbar__trailing').textContent.includes('Editing template'), 'a note made from a template is an ordinary note');
+  assert.equal(note.parentFolderId, fruit.folderId);
+  assert.equal((await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === 't1').role, 'template', 'the template is untouched');
+});
+
+test('bundled default template: a folder\'s plus makes its notes from the template chosen in the picker', async t => {
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'default-template');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Default template'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  await accepted({ method: 'page.create', pageId: 't1', operationId: 'create-t1', kind: 'note', role: 'template', content: pageContent('Agenda', 'Template body'), properties: {} });
+  await accepted({ method: 'page.metadata.update', pageId: 't1', operationId: 'icon-t1', expectedRevision: 1, patch: { icon: { type: 'emoji', emoji: '🍊' } } });
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'default-template', initialPageId: 'a', windowId: 'default-template-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc, win = ui.dom.window;
+  const pane = name => doc.querySelector(`section[aria-label="Folder pane: ${name}"]`);
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim().includes(label));
+  const dialog = () => doc.querySelector('[role="dialog"]');
+  const folderNow = async () => (await accepted({ method: 'folder.list', area: 'notes' })).folders.find(folder => folder.folderId === fruit.folderId);
+  const settled = async (check, what) => { for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise(resolve => setTimeout(resolve, 30)); } assert.fail(what); };
+  await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').click();
+  await ui.wait(() => pane('Fruit'));
+  const caret = () => pane('Fruit').querySelector('button[aria-label="Add options"]');
+  caret().click();
+  await ui.wait(() => menuItem('Select template'));
+  assert.equal(menuItem('Edit template'), undefined, 'no default yet: no Edit or Remove');
+  menuItem('Select template').click();
+  await ui.wait(dialog);
+  const search = () => dialog().querySelector('input');
+  const type = text => { Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set.call(search(), text); search().dispatchEvent(new win.Event('input', { bubbles: true })); };
+  await ui.wait(() => dialog().textContent.includes('Agenda'));
+  const pick = () => [...dialog().querySelectorAll('.picker-list *')].filter(node => node.textContent.includes('Agenda') && node.tagName !== 'INPUT').at(-1);
+  // Nothing is highlighted on open; searching highlights the first result, and only that one row.
+  assert.equal(dialog().querySelectorAll('.entry-force-hover').length, 0, 'no row is highlighted on open');
+  type('Agenda');
+  await ui.wait(() => dialog().querySelectorAll('.entry-force-hover').length === 1);
+  type('');
+  await ui.wait(() => dialog().querySelectorAll('.entry-force-hover').length === 0);
+  // The picker anchors under the caret (end aligned); Escape and Dismiss step back to the Create menu, as every menu picker does.
+  doc.querySelector('[role="dialog"]').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !dialog() && menuItem('Select template'));
+  menuItem('Select template').click();
+  await ui.wait(() => dialog());
+  dialog().querySelector('button[aria-label="Dismiss"]').click();
+  await ui.wait(() => !dialog() && menuItem('Select template'));
+  menuItem('Select template').click();
+  await ui.wait(() => dialog() && dialog().textContent.includes('Agenda'));
+  pick().click();
+  await settled(async () => (await folderNow()).defaultTemplateId === 't1', 'the default template was saved on the folder');
+  // The menu now shows the default with a Default pill, plus Edit template and Remove.
+  await ui.wait(() => !dialog());
+  caret().click();
+  await ui.wait(() => menuItem('Agenda'));
+  assert.ok(!menuItem('Agenda').textContent.includes('Change'));
+  assert.ok(menuItem('Agenda').textContent.includes('🍊'), 'the row shows the template\'s own page icon, not the generic template icon');
+  assert.ok(menuItem('Edit template') && menuItem('Remove'));
+  doc.querySelector('.menu').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !doc.querySelector('.menu'));
+  // The plus now makes a note from it, in the folder.
+  pane('Fruit').querySelector('button[aria-label="New note"]').click();
+  await settled(async () => (await accepted({ method: 'page.metadata.list' })).metadata.some(item => item.role === 'note' && item.parentFolderId === fruit.folderId), 'a note was made in the folder');
+  await ui.wait(() => doc.querySelector('.ProseMirror')?.textContent.includes('Template body'), 5000);
+  // Remove clears it.
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').click();
+  await ui.wait(() => pane('Fruit'));
+  caret().click();
+  await ui.wait(() => menuItem('Remove'));
+  menuItem('Remove').click();
+  await settled(async () => (await folderNow()).defaultTemplateId === undefined, 'the default was cleared');
+});
+
+test('bundled Templates page: the top level and its folders are collection pages; items move within Templates and never into the sidebar tree', async t => {
+  // Real emitted application, SQLite and Core; only the host transport is injected.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'templates-page');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Templates page'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  const meetings = await accepted({ method: 'folder.create', area: 'templates', parentFolderId: null, name: 'Meetings', operationId: 'meetings' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  for (const [pageId, title] of [['t1', 'Agenda'], ['t2', 'Retro']])
+    await accepted({ method: 'page.create', pageId, operationId: 'create-' + pageId, kind: 'note', role: 'template', content: pageContent(title, 'Body'), properties: {} });
+  const info = async id => (await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === id);
+  const settled = async (check, what) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (await check()) return;
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+    assert.fail(what);
+  };
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'templates-page', initialPageId: 'a', windowId: 'templates-page-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc, win = ui.dom.window;
+  const pane = name => doc.querySelector(`section[aria-label="Folder pane: ${name}"]`);
+  const rows = name => [...pane(name).querySelectorAll('[role="table"] [role="rowgroup"] [role="row"]')];
+  const titles = name => rows(name).map(row => row.querySelector('.table-name__title').textContent);
+  const cards = name => [...pane(name).querySelectorAll('ul.card-grid[aria-label^="Subfolders in"] > li > .card')];
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  const treeTitles = () => [...doc.querySelectorAll('.folder__title')].map(node => node.textContent);
+
+  await ui.wait(() => doc.querySelector('.ProseMirror') && treeTitles().includes('Fruit'));
+  // Template folders and template notes are not in the Notes tree.
+  assert.ok(!treeTitles().includes('Meetings') && !treeTitles().includes('Agenda') && !treeTitles().includes('Retro'), treeTitles().join());
+
+  // The Templates shortcut carries a count of template notes (the two templates, not the Meetings folder), shown on hover like Unsorted's.
+  const templatesEntry = [...doc.querySelectorAll('.entry')].find(node => node.textContent.trim().startsWith('Templates'));
+  assert.equal(templatesEntry.querySelector('.count-badge')?.textContent, '2', 'the badge counts template notes, not folders');
+  assert.ok(templatesEntry.querySelector('.count-badge').className.includes('count-badge--on-sidebar-hover'));
+  // A favorite template and a favorite template folder show in the sidebar Favorites (still not in the Notes tree).
+  const t1 = await info('t1');
+  await accepted({ method: 'page.metadata.update', pageId: 't1', operationId: 'fav-t1', expectedRevision: t1.revision, patch: { favorite: true } });
+  await accepted({ method: 'folder.update', folderId: meetings.folderId, operationId: 'fav-meetings', expectedRevision: meetings.revision, patch: { favorite: true } });
+  const favoriteTitles = () => /Favorites(.*?)Folders/s.exec(doc.body.textContent)?.[1] ?? '';
+  await ui.wait(() => favoriteTitles().includes('Agenda') && favoriteTitles().includes('Meetings'), 8000);
+  assert.ok(!favoriteTitles().includes('Retro'), 'an unfavorited template is not listed');
+  // The favorite template folder's sidebar menu runs the same actions as its Templates page: none is left unavailable.
+  const favoriteRow = [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Meetings').closest('.entry');
+  favoriteRow.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+  await ui.wait(() => menuItem('New subfolder'));
+  for (const label of ['New subfolder', 'Move to…', 'Sort by', 'Duplicate'])
+    assert.notEqual(menuItem(label)?.getAttribute('aria-disabled'), 'true', label + ' is available on a template folder in the sidebar');
+  doc.querySelector('.menu').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !doc.querySelector('.menu'));
+  // The Templates shortcut opens the page for the top level: its subfolders as cards, its template notes as rows.
+  [...doc.querySelectorAll('.entry')].find(node => node.textContent.trim().startsWith('Templates')).click();
+  await ui.wait(() => pane('Templates') && rows('Templates').length === 2);
+  assert.equal(pane('Templates').getAttribute('data-view'), 'templates');
+  assert.deepEqual(titles('Templates').sort(), ['Agenda', 'Retro']);
+  assert.deepEqual(cards('Templates').map(card => card.querySelector('.card__title').textContent), ['Meetings']);
+  assert.ok(!titles('Templates').includes('Apricot'), 'a regular note is not a template');
+  const slot = pane('Templates').querySelector('.page-title-section__actions');
+  assert.ok(slot.querySelector('button[aria-label="New template"]'), 'the Create button makes a template');
+  // The caret menu on a Templates page has only New folder: no From template and no default template.
+  slot.querySelector('button[aria-label="Add options"]').click();
+  await ui.wait(() => menuItem('New folder'));
+  assert.equal(menuItem('From template'), undefined, 'a Templates page has no From template');
+  assert.equal(menuItem('Select template'), undefined, 'a Templates page has no default template');
+  assert.ok(![...doc.querySelectorAll('.menu__group-title')].some(node => node.textContent === 'Default template'));
+  doc.querySelector('.menu').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !doc.querySelector('.menu'));
+
+  // Layout, Properties and Sort by are the folder page's: the choice is saved for Templates, apart from Notes.
+  slot.querySelector('[role="group"][aria-label="Preferences"] button').click();
+  await ui.wait(() => menuItem('Gallery'));
+  assert.deepEqual(['Table', 'Gallery', 'List'].map(label => menuItem(label).getAttribute('aria-disabled')), [null, null, null]);
+  menuItem('Gallery').click();
+  await settled(async () => (await accepted({ method: 'collection.view.list', area: 'templates' })).views.some(view => view.parentFolderId === null && view.layout === 'gallery'), 'Gallery saved for Templates');
+  assert.deepEqual((await accepted({ method: 'collection.view.list', area: 'notes' })).views.filter(view => view.layout), [], 'the Notes views are untouched');
+  await ui.wait(() => pane('Templates').querySelector('.card-grid:not([aria-label^="Subfolders"])'));
+
+  // A template card or row: Move to lists Templates only (its top level and folders), never the Notes folders.
+  const contextMenu = node => node.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 30, clientY: 30 }));
+  const noteCards = () => [...pane('Templates').querySelectorAll('.card-grid:not([aria-label^="Subfolders"]) .card')];
+  contextMenu(noteCards().find(card => card.querySelector('.card__title').textContent === 'Agenda'));
+  await ui.wait(() => menuItem('Edit'));
+  [...doc.querySelectorAll('.menu [role="menuitem"]')].find(node => node.textContent.startsWith('Move to')).click();
+  await ui.wait(() => doc.querySelector('[role="dialog"]')?.textContent.includes('Meetings'));
+  const dialog = doc.querySelector('[role="dialog"]').textContent;
+  assert.ok(!dialog.includes('Fruit'), 'the picker offers no Notes folder: ' + dialog);
+  doc.querySelector('[role="dialog"]').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !doc.querySelector('[role="dialog"]'));
+
+  // Dragging a template: the Meetings card is a target, the sidebar tree is not.
+  for (const name of ['setPointerCapture', 'releasePointerCapture']) win.Element.prototype[name] = () => {};
+  win.Element.prototype.hasPointerCapture = () => false;
+  const pointer = (target, type, x, y) => {
+    const event = new win.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
+    Object.defineProperty(event, 'pointerId', { value: 1 }); Object.defineProperty(event, 'isPrimary', { value: true });
+    target.dispatchEvent(event);
+  };
+  const tree = doc.querySelector('[data-folder-drop-root]');
+  [...tree.querySelectorAll('[data-drag-id]')].forEach((row, index) => { row.getBoundingClientRect = () => ({ left: 0, top: 500 + index * 30, right: 200, bottom: 530 + index * 30, width: 200, height: 30, x: 0, y: 500 + index * 30 }); });
+  const agenda = () => noteCards().find(card => card.querySelector('.card__title').textContent === 'Agenda');
+  pointer(agenda(), 'pointerdown', 10, 300);
+  pointer(doc, 'pointermove', 100, 502);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(doc.querySelector('[data-drop-feedback]'), null, 'the sidebar tree is not a target for a template');
+  pointer(doc, 'pointerup', 100, 502);
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal((await info('t1')).parentFolderId, null, 'nothing moved');
+  const meetingsCard = cards('Templates')[0];
+  meetingsCard.getBoundingClientRect = () => ({ left: 100, top: 100, right: 300, bottom: 164, width: 200, height: 64, x: 100, y: 100 });
+  pointer(agenda(), 'pointerdown', 10, 300);
+  pointer(doc, 'pointermove', 150, 130);
+  await ui.wait(() => doc.querySelector('[data-drop-feedback="inside"]'));
+  pointer(doc, 'pointerup', 150, 130);
+  await settled(async () => (await info('t1')).parentFolderId === meetings.folderId, 'the template moved into Meetings');
+  assert.equal((await info('t1')).role, 'template');
+
+  // A Templates folder is a page of its own: its path starts at Templates and it shows what is in it.
+  meetingsCard.click();
+  await ui.wait(() => pane('Meetings'));
+  // The breadcrumb shows the current folder and its menu the path, which starts at the Templates page.
+  await ui.wait(() => doc.querySelector('button.page-breadcrumb'));
+  doc.querySelector('button.page-breadcrumb').click();
+  await ui.wait(() => menuItem('Templates'));
+  menuItem('Templates').click();
+  await ui.wait(() => pane('Templates') && !pane('Meetings'));
+  cards('Templates')[0].click();
+  await ui.wait(() => pane('Meetings') && pane('Meetings').textContent.includes('Agenda'));
+  assert.ok(!pane('Meetings').textContent.includes('Retro'));
+  assert.equal(treeTitles().filter(title => title === 'Meetings').length, 1, 'Meetings is only the Favorites row, not in the Folders tree: ' + treeTitles().join());
+
+  // From inside a Templates folder the picker offers the Space's top level as "Move to <Space> templates", so it is clear that it
+  // stays in Templates, and any Space's Templates folders; never a Notes folder.
+  contextMenu(rows('Meetings')[0]);
+  await ui.wait(() => menuItem('Edit'));
+  [...doc.querySelectorAll('.menu [role="menuitem"]')].find(node => node.textContent.startsWith('Move to')).click();
+  await ui.wait(() => doc.querySelector('[role="dialog"]')?.textContent.includes('Move to Templates page templates'));
+  assert.ok(!doc.querySelector('[role="dialog"]').textContent.includes('Fruit'));
+  doc.querySelector('[role="dialog"]').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !doc.querySelector('[role="dialog"]'));
+
+  // New folder on a Templates page makes a Templates folder: at the top level, and inside a Templates folder (a subfolder).
+  const fill = (input, text) => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set.call(input, text);
+    input.dispatchEvent(new win.Event('input', { bubbles: true }));
+  };
+  const newFolder = async (name, paneName) => {
+    pane(paneName).querySelector('button[aria-label="Add options"]').click();
+    await ui.wait(() => menuItem('New folder'));
+    menuItem('New folder').click();
+    const dialog = () => doc.querySelector('[role="dialog"][aria-label="New folder"]');
+    await ui.wait(dialog);
+    fill(dialog().querySelector('input[aria-label="Folder name"]'), name);
+    dialog().querySelector('button[type="submit"]').click();
+    await ui.wait(() => !dialog());
+  };
+  const listed = async () => (await accepted({ method: 'folder.list', area: 'templates' })).folders;
+  await newFolder('Standups', 'Meetings');
+  await settled(async () => (await listed()).some(folder => folder.name === 'Standups'), 'the subfolder was created');
+  const standups = (await listed()).find(folder => folder.name === 'Standups');
+  assert.deepEqual([standups.area, standups.parentFolderId], ['templates', meetings.folderId]);
+  await ui.wait(() => pane('Standups'), 5000);
+  // From the top level: back to Templates through the breadcrumb path, then New folder.
+  doc.querySelector('button.page-breadcrumb').click();
+  await ui.wait(() => menuItem('Templates'));
+  menuItem('Templates').click();
+  await ui.wait(() => pane('Templates'));
+  await newFolder('Reviews', 'Templates');
+  await settled(async () => (await listed()).some(folder => folder.name === 'Reviews'), 'the top level folder was created');
+  assert.equal((await listed()).find(folder => folder.name === 'Reviews').parentFolderId, null);
+  assert.deepEqual((await accepted({ method: 'folder.list', area: 'notes' })).folders.map(folder => folder.name), ['Fruit'], 'no Notes folder was made');
+  assert.ok(!treeTitles().includes('Standups') && !treeTitles().includes('Reviews'), 'still not in the Notes tree');
 });

@@ -86,10 +86,10 @@ export function PickerList({
   // on mount, which would fight this picker's own requirement to focus
   // the search input instead (see the focus effect below).
   //
-  // Opt in to the shared first-row resolution by default; sensitive flows
-  // can omit the preference so Enter never selects a folder implicitly.
+  // No row is highlighted when the picker opens. Searching highlights the first result (see the effect below), so Enter
+  // chooses it; sensitive flows set `autoHighlightFirst` false so Enter never selects implicitly.
   const keyboard = useMenuKeyboard(listRef, {
-    preferredActiveId: autoHighlightFirst ? null : undefined,
+    preferredActiveId: autoHighlightFirst && query.trim() ? null : undefined,
     reconciliation: query.trim() ? 'prefer' : 'retain',
     onArrowRight: id => hierarchyKey(id, 'ArrowRight'),
     onArrowLeft: () => hierarchyKey(keyboard.activeId, 'ArrowLeft'),
@@ -107,6 +107,18 @@ export function PickerList({
   useEffect(() => {
     searchRef.current?.focus();
   }, []);
+
+  // Every change to the search text starts the highlight over, whatever the pointer or the arrow keys last set: one row is
+  // highlighted at a time, the first result while searching and none once the search is cleared.
+  const searchText = query.trim().toLowerCase();
+  useEffect(() => {
+    const first = searchText && autoHighlightFirst
+      ? listRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.id
+      : undefined;
+    keyboard.setActiveId(first);
+    // `keyboard.setActiveId` is stable; the highlight is reset only when the search text changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText, autoHighlightFirst]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const isSearching = normalizedQuery.length > 0;

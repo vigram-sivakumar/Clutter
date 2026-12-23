@@ -619,6 +619,7 @@ clutter folders duplicate FOLDER_ID --space SPACE_ID --revision FOLDER_REVISION 
 ```
 
 Named MCP tools are `clutter_page_duplicate` and `clutter_folder_duplicate`.
+A note from a template: `clutter pages from-template TEMPLATE_ID [--folder FOLDER_ID] --space SPACE_ID --head CONTENT_HEAD --revision METADATA_REVISION` (the same `page.duplicate` with `fromTemplate`; the copy is an ordinary note keeping the template's title; a non-template is refused with `NOT_A_TEMPLATE`).
 They take the same IDs, guards and operation ID. Retain the entire request on
 retry; an exact replay returns the same copied identities. Only the selected
 note title or folder name gets `Copy of `, with no number. An untitled note's copy

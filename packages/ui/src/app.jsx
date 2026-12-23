@@ -25,6 +25,8 @@ import { PageBanner } from './components/page/PageBanner.jsx';
 import { NoteEditDialog } from './features/page/NoteEditDialog.jsx';
 import { noteTrashBanner, NoteDeleteDialog } from './features/page/NoteLifecycle.jsx';
 import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
+import { Pill } from './components/pill/Pill';
+import { TemplatePickerDialog } from './features/collection/TemplatePickerDialog.jsx';
 import { showFolderMoveToast, showFolderMovesToast, showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
 import { DailyNoteNavControls } from './features/page/DailyNoteNavControls.jsx';
@@ -76,6 +78,7 @@ const savedFolderRecords = (m) => m.folderRecords;
 const savedResourceMetadata = (m) => m.resourceMetadata;
 const savedPageMetadata = (m) => m.pageMetadata;
 const savedCollectionViews = (m) => m.collectionViews;
+const savedTemplateViews = (m) => m.templateViews;
 const descriptionState = (m) => m.descriptionRevision;
 const savedSidebarState = (m) => m.sidebarState;
 const activePageId = (m) => m.pageId;
@@ -289,14 +292,12 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const favoriteNote = (id, revision, favorite) => runResourceMenuChange(toast, () => model.setPageFavorite(id, revision, favorite), 'favouriteOutline');
   const [noteEdit, setNoteEdit] = useState(null);
   const noteEditRequest = useRef(0);
-  const prepareRenameNote = (id, title) => model.prepareNoteEdit(id, title);
   const prepareNoteDetails = (base, title, icon, description) => async () => {
     const metadata = {};
     if (description !== base.metadata.description) metadata.description = description;
     if (icon !== undefined) metadata.icon = await avatarInput(icon);
     return { title, metadata };
   };
-  const renameNote = (id, captured, title) => model.editNote(id, captured, async () => ({ title }));
   const editNote = (id, trigger) => {
     const request = ++noteEditRequest.current;
     return runResourceMenuChange(toast, async () => {
@@ -308,16 +309,30 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const [noteMove,setNoteMove]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
   const [folderMove,setFolderMove]=useState(null);
   const [batchMove,setBatchMove]=useState(null);
-  const [subfolderParent,setSubfolderParent]=useState(null);
+  // The folder being created: its parent (null is the top level of the area) and its area. Null when no dialog is open.
+  const [subfolderTarget,setSubfolderTarget]=useState(null);
   const subfolderTrigger=useRef(null);
+  // The From template picker: the Notes folder the note goes in (null is the top level) and the button it opened from.
+  const [templatePick,setTemplatePick]=useState(null);
   const [folderEdit,setFolderEdit]=useState(null);
   const folderEditTrigger=useRef(null);
-  const newFolderIn=useCallback((parent,trigger)=>{subfolderTrigger.current=trigger;setSubfolderParent(parent);},[]);
+  const newFolderIn=useCallback((parent,trigger,area='notes')=>{subfolderTrigger.current=trigger;setSubfolderTarget({parent,area});},[]);
+  // Templates move within Templates, in any Space (the picker lists that Space's Templates folders); Notes have their own.
+  const listTemplateFolders = useCallback(spaceId => model.listFolders(spaceId, 'templates'), [model]);
+  const areaOfSource = item => (item.kind === 'note' ? item.folder.role === 'template' : item.folder.area === 'templates') ? 'templates' : 'notes';
+  const moveProps = source => {
+    const area = areaOfSource(source.batch?.[0] ?? source);
+    return area === 'templates'
+      ? { area, spaces, listFolders: listTemplateFolders, onCreateFolder: (parent, name, icon, description, spaceId) => model.createFolder(parent, name, icon, description, spaceId, 'templates') }
+      : { area, spaces, listFolders: model.listFolders, onCreateFolder: (...args) => model.createFolder(...args) };
+  };
   const [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(null);
   const noteAction=(action,id,handoff)=>{
     const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
     if(!metadata)return false;
-    if(action==='duplicate') { runResourceMenuChange(toast,()=>model.duplicateNote(id),'duplicate'); return; }
+    if(action==='duplicate') return runResourceMenuChange(toast,()=>model.duplicateNote(id),'duplicate');
+    // From a template: an ordinary note at the top level of Notes (Unsorted), opened; the template is untouched.
+    if(action==='new-from-template') return runResourceMenuChange(toast,()=>model.createNoteFromTemplate(id,null),'duplicate');
     if(action==='move-to'){
       setNoteMove({kind:'note',spaceId:model.spaceId,...handoff,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return true;
     }
@@ -327,11 +342,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
         setDeleteError(null);setDeleteTarget({id,revision:metadata.revision,head:snapshot.head});
       },'delete');return;
     }
-    if(action==='trash')runResourceMenuChange(toast,async()=>{
+    if(action==='trash')return runResourceMenuChange(toast,async()=>{
       const result=await model.trashNote(id,metadata.revision);
       showFolderTrashToast(toast,{...result,name:summary?.title||'New note'},saved=>model.prepareNoteTrashUndo(saved));
     },'trash');
-    if(action==='restore')runResourceMenuChange(toast,()=>model.restoreNote(id,metadata.revision),'restore');
+    if(action==='restore')return runResourceMenuChange(toast,()=>model.restoreNote(id,metadata.revision),'restore');
   };
   // The inverse of a move for a note or a folder source.
   const prepareMoveUndo = (source, moved, original) =>
@@ -346,7 +361,12 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   // dialogs and model commands. A frozen window offers none.
   const itemActions = model.frozen ? undefined : {
     editNote, favoriteNote, noteAction,
-    newSubfolder: (id, trigger) => { subfolderTrigger.current = trigger; setSubfolderParent(id); },
+    // The picker opens from the Create menu: `handoff` is that menu's hand-off (its caret, where the picker anchors, and the way back).
+    fromTemplate: (parentFolderId, handoff) => setTemplatePick({ parentFolderId, handoff, purpose: 'create' }),
+    selectDefaultTemplate: (folder, handoff) => setTemplatePick({ parentFolderId: folder.folderId, folder, handoff, purpose: 'default' }),
+    setDefaultTemplate: (folder, templateId) => runResourceMenuChange(toast, () => model.setFolderDefaultTemplate(folder.folderId, folder.revision, templateId), 'template'),
+    openTemplate: templateId => model.open(templateId),
+    newSubfolder: (id, trigger) => newFolderIn(id, trigger, folderRecords.find(folder => folder.folderId === id)?.area ?? 'notes'),
     editFolder: (folder, trigger) => { folderEditTrigger.current = trigger; setFolderEdit(folder); },
     favoriteFolder: (id, revision, favorite) => runResourceMenuChange(toast, () => model.setFolderFavorite(id, revision, favorite), 'favouriteOutline'),
     duplicateFolder: (id, revision) => runResourceMenuChange(toast, () => model.duplicateFolder(id, revision), 'duplicate'),
@@ -503,9 +523,21 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
     onClick: index < path.length - 1 ? () => { revealFolder(folder.folderId); if (!model.frozen) void model.openFolder(folder.folderId); } : undefined,
   })) : [];
+  // A template or a Templates folder sits under Templates: its path starts at the Templates page, and is never revealed in the
+  // Notes tree (template folders are not in it).
+  const templatePath = (leafId, leafOpens) => [
+    { id: 'view:templates', title: 'Templates', icon: 'template', onClick: () => { if (!model.frozen) void model.openView('templates'); } },
+    ...(leafId ? folderPath(folderRecords, leafId) : []).map((folder, index, path) => ({
+      id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
+      iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
+      onClick: leafOpens || index < path.length - 1 ? () => { if (!model.frozen) void model.openFolder(folder.folderId); } : undefined,
+    })),
+  ];
+  if (savedMetadata?.role === 'template') ancestorFolders.splice(0, ancestorFolders.length, ...templatePath(savedMetadata.parentFolderId, true));
+  const pathFolderCrumbs = openFolder?.area === 'templates' ? templatePath(folderId, false) : folderCrumbs;
   // A system view has no parent, so it shows no breadcrumb; the page title already names it.
   const breadcrumb = viewId && spaceName ? []
-    : folderId && spaceName ? (folderCrumbs.length ? folderCrumbs : [{ id: 'folder:' + folderId, title: 'Folder not found', icon: 'folder' }])
+    : folderId && spaceName ? (pathFolderCrumbs.length ? pathFolderCrumbs : [{ id: 'folder:' + folderId, title: 'Folder not found', icon: 'folder' }])
     : spaceName
     ? [...ancestorFolders, { id: pageId, title: savedMetadata?.role === 'daily-note' && savedMetadata.day ? dailyTitle(savedMetadata.day) : pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined }]
     : [...samplePageAncestors, previewPage];
@@ -517,7 +549,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
         <PageMoreActions key={folderId} resource={{ kind: 'folder', id: folderId, favorite: openFolder.favorite, status: openFolder.status, revision: openFolder.revision, icon: openFolder.icon }}
           onMove={model.frozen ? undefined : (id, context) => { setFolderMove({ folder: openFolder, spaceId: model.spaceId, ...context, recentDestinations: {} }); return true; }}
           handlers={model.frozen ? {} : {
-            'new-subfolder': id => { subfolderTrigger.current = ownerDocument.querySelector('.page-topbar__trailing button[aria-label="More actions"]'); setSubfolderParent(id); },
+            'new-subfolder': id => { subfolderTrigger.current = ownerDocument.querySelector('.page-topbar__trailing button[aria-label="More actions"]'); newFolderIn(id, subfolderTrigger.current, openFolder?.area ?? 'notes'); },
             'duplicate': id => runResourceMenuChange(toast, () => model.duplicateAndOpenFolder(id, openFolder.revision), 'duplicate'),
             'sort-by': {
               panel: { title: 'Sort by', items: folderSortMenu(collectionViews?.find(view => view.parentFolderId === folderId)?.sort) },
@@ -532,13 +564,18 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
             'restore': id => runResourceMenuChange(toast, () => model.restoreFolder(id, openFolder.revision), 'restore'),
           }} />)
         : editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
-        <PageMoreActions key={pageId} resource={{ kind:savedMetadata.role==='daily-note'?'daily-note':'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
+        <>
+        {/* A template note says so in the top bar, as in Markdown main, so it is not mistaken for an ordinary note. */}
+        {savedMetadata.role === 'template' && <Pill size="small" variant="accent-subtle">Editing template</Pill>}
+        <PageMoreActions key={pageId} resource={{ kind:savedMetadata.role==='daily-note'?'daily-note':savedMetadata.role==='template'?'template':'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
           onEdit={model.frozen ? undefined : editNote}
           onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
           prepareIcon={model.frozen ? undefined : prepareNoteIcon} onIconChange={model.frozen ? undefined : changeNoteIcon}
-          handlers={model.frozen ? {} : { 'rename': () => model.surfaces.focusTitle(pageId, model.navigation.viewKey(model.navigation.activeTab, model.navigation.activePane)), 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
+          handlers={model.frozen ? {} : { 'toggle-favorite':id=>favoriteNote(id,savedMetadata.revision,!savedMetadata.favorite),
             'duplicate': id => runResourceMenuChange(toast, () => model.duplicateAndOpenNote(id), 'duplicate'),
-            ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} /> : undefined)
+            'new-note-from-template': id => noteAction('new-from-template', id),
+            ...Object.fromEntries(['trash','restore','delete-permanently'].map(action=>[action,id=>noteAction(action,id)])) }} />
+        </> : undefined)
         : <PageMoreActions resource={samplePage} />}
     />
   );
@@ -569,12 +606,13 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               >
                 {spaceName && sidebar.type === WorkspaceSidebar
                   ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
-                      spaces={spaces} folders={folders} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId} selectedFolderId={folderId} selectedViewId={viewId} onOpenView={model.frozen ? undefined : id => void model.openView(id)}
+                      spaces={spaces} folders={folders} templateFolders={model.templateFolders} templateViews={model.templateViews}
+                      templateFolderActions={itemActions && { newSubfolder: itemActions.newSubfolder, moveFolder: itemActions.moveFolder,
+                        sort: (id, key) => runResourceMenuChange(toast, () => model.setCollectionSort(id, key, 'templates'), 'folder'),
+                        newTemplate: id => runResourceMenuChange(toast, () => model.create(id, undefined, 'template'), 'note') }}
+                      pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId} selectedFolderId={folderId} selectedViewId={viewId} onOpenView={model.frozen ? undefined : id => void model.openView(id)}
                       onOpenFolder={model.frozen ? undefined : id => void model.openFolder(id)}
                       onNoteAction={model.frozen?undefined:noteAction}
-                      prepareRenameNote={model.frozen ? undefined : prepareRenameNote} onRenameNote={model.frozen ? undefined : renameNote}
-                      onRenameDraft={(id, captured, title) => model.stageNoteDetails(id, captured, async () => ({ title }))}
-                      onRenameCancel={id => model.cancelNoteDetails(id)}
                       onEditNote={model.frozen ? undefined : editNote}
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote}
@@ -654,25 +692,35 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
         onClose={() => { model.cancelNoteDetails(noteEdit.page.pageId); setNoteEdit(null); }}
         onDraftChange={(...args) => model.stageNoteDetails(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))}
         onSubmit={(...args) => model.editNote(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))} />}
-      {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders}
+      {noteMove&&<FolderMoveDialog source={noteMove} {...moveProps(noteMove)}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
-        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
-      {batchMove&&<FolderMoveDialog source={batchMove} spaces={spaces} listFolders={model.listFolders}
+        onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
+      {batchMove&&<FolderMoveDialog source={batchMove} {...moveProps(batchMove)}
         recentDestinations={{}} onUseDestination={()=>{}}
         onMoveFolder={(id,revision,...rest)=>batchMove.batch.find(item=>item.folder.folderId===id)?.kind==='note'?model.moveNote(id,revision,...rest):model.moveFolder(id,revision,...rest)}
         onPrepareMoveUndo={(moved,original,item)=>prepareMoveUndo(item,moved,original)}
-        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{batchMove.onClose();setBatchMove(null);}} onEscape={()=>{batchMove.onEscape();setBatchMove(null);}} />}
-      {folderMove&&<FolderMoveDialog source={folderMove} spaces={spaces} listFolders={model.listFolders}
+        onClose={()=>{batchMove.onClose();setBatchMove(null);}} onEscape={()=>{batchMove.onEscape();setBatchMove(null);}} />}
+      {folderMove&&<FolderMoveDialog source={folderMove} {...moveProps(folderMove)}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveFolder(...args)} onPrepareMoveUndo={(moved,original)=>model.prepareFolderMoveUndo(moved,original)}
-        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{folderMove.onClose();setFolderMove(null);}} onEscape={()=>{folderMove.onEscape();setFolderMove(null);}} />}
-      {subfolderParent&&<NewFolderDialog open onClose={()=>setSubfolderParent(null)} returnFocusRef={subfolderTrigger}
+        onClose={()=>{folderMove.onClose();setFolderMove(null);}} onEscape={()=>{folderMove.onEscape();setFolderMove(null);}} />}
+      {templatePick&&<TemplatePickerDialog trigger={templatePick.handoff.trigger} alignment={templatePick.handoff.alignment} folders={model.templateFolders} pageMetadata={model.pageMetadata} pages={model.pages}
+        purpose={templatePick.purpose} defaultId={templatePick.folder?.defaultTemplateId ?? null}
+        onChoose={templateId=>{const {parentFolderId,folder,purpose,handoff}=templatePick;handoff.onClose();setTemplatePick(null);
+          if(purpose==='default')runResourceMenuChange(toast,()=>model.setFolderDefaultTemplate(folder.folderId,folder.revision,templateId),'duplicate');
+          else runResourceMenuChange(toast,()=>model.createNoteFromTemplate(templateId,parentFolderId),'duplicate');}}
+        onCreate={name=>{templatePick.handoff.onClose();setTemplatePick(null);runResourceMenuChange(toast,()=>model.create(null,undefined,'template',name),'note');}}
+        onClose={()=>{templatePick.handoff.onClose();setTemplatePick(null);}} onEscape={()=>{templatePick.handoff.onEscape();setTemplatePick(null);}} />}
+      {subfolderTarget&&<NewFolderDialog open onClose={()=>setSubfolderTarget(null)} returnFocusRef={subfolderTrigger}
         onSubmit={async (name, icon, description) => {
-          const parent = subfolderParent;
-          const created = await model.createFolder(parent, name, () => icon && avatarInput(icon), description);
-          const open = Object.fromEntries(folderPath(folders, parent).map(item => [item.folderId, true]));
-          model.setSidebarState(previous => ({ ...previous, activeView: 'notes',
-            sections: { ...previous.sections, folders: true }, limits: { ...previous.limits, [parent]: true },
-            folders: { ...previous.folders, ...open } }));
+          const { parent, area: subfolderArea } = subfolderTarget;
+          const created = await model.createFolder(parent, name, () => icon && avatarInput(icon), description, model.spaceId, subfolderArea);
+          // Template folders are not in the Notes tree, so there is nothing to reveal for one.
+          if (subfolderArea === 'notes') {
+            const open = Object.fromEntries(folderPath(folders, parent).map(item => [item.folderId, true]));
+            model.setSidebarState(previous => ({ ...previous, activeView: 'notes',
+              sections: { ...previous.sections, folders: true }, limits: { ...previous.limits, [parent]: true },
+              folders: { ...previous.folders, ...open } }));
+          }
           await model.openFolder(created.folderId);
         }} />}
       {folderEdit&&<NewFolderDialog open onClose={()=>setFolderEdit(null)} returnFocusRef={folderEditTrigger}
@@ -690,7 +738,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
 const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, itemActions }) {
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, navigation);
-  const folders = useModel(model, savedFolderRecords);
+  const allFolders = useModel(model, savedFolderRecords);
+  const templateViews = useModel(model, savedTemplateViews);
+  // Every folder record has its area: Notes folders and Templates folders are separate trees.
+  const folders = useMemo(() => allFolders.filter(folder => folder.area !== 'templates'), [allFolders]);
+  const templateFolders = useMemo(() => allFolders.filter(folder => folder.area === 'templates'), [allFolders]);
   // What a folder's notes table reads: the same saved data the sidebar tree is built from.
   const pages = useModel(model, pageSummaries);
   const pageMetadata = useModel(model, savedPageMetadata);
@@ -702,7 +754,27 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
       id={'tab-panel-' + tab.id}
       hidden={tab.id !== model.navigation.activeTab?.id}
     >
-      {tab.panes.map((item) => model.navigation.target(item)?.kind === 'view' ? (
+      {tab.panes.map((item) => model.navigation.target(item)?.kind === 'view' && model.navigation.target(item).id === 'templates' ? (
+        // Templates: the same collection page as a folder, for the top level of the Templates area.
+        <FolderPane
+          key={item.id}
+          model={model}
+          tabId={tab.id}
+          paneId={item.id}
+          folderId={null}
+          area="templates"
+          folders={templateFolders}
+          visible={tab.id === model.navigation.activeTab?.id}
+          active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
+          heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}
+          view={templateViews?.find(view => view.parentFolderId === null)}
+          pages={pages}
+          pageMetadata={pageMetadata}
+          resourceMetadata={resourceMetadata}
+          onNewFolder={onNewFolder}
+          itemActions={itemActions}
+        />
+      ) : model.navigation.target(item)?.kind === 'view' ? (
         <ViewPane
           key={item.id}
           model={model}
@@ -719,12 +791,13 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
           tabId={tab.id}
           paneId={item.id}
           folderId={model.navigation.target(item).id}
-          folder={folders.find((folder) => folder.folderId === model.navigation.target(item).id)}
-          folders={folders}
+          area={templateFolders.some(folder => folder.folderId === model.navigation.target(item).id) ? 'templates' : 'notes'}
+          folder={allFolders.find((folder) => folder.folderId === model.navigation.target(item).id)}
+          folders={templateFolders.some(folder => folder.folderId === model.navigation.target(item).id) ? templateFolders : folders}
           visible={tab.id === model.navigation.activeTab?.id}
           active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
           heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}
-          view={collectionViews?.find(view => view.parentFolderId === model.navigation.target(item).id)}
+          view={(templateFolders.some(folder => folder.folderId === model.navigation.target(item).id) ? templateViews : collectionViews)?.find(view => view.parentFolderId === model.navigation.target(item).id)}
           pages={pages}
           pageMetadata={pageMetadata}
           resourceMetadata={resourceMetadata}

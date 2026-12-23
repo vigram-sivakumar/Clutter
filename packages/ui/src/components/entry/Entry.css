@@ -38,8 +38,16 @@
 }
 
 .entry-interactive:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus),
-.entry-force-hover:not(.entry-disabled):not(.entry-selected) {
+.entry-force-hover:not(.entry-disabled):not(.entry-selected),
+/* A row whose own actions menu is open stays highlighted after the pointer moves onto the menu, like its open trigger. */
+.entry-interactive:not(.entry-disabled):not(.entry-selected):has(.entry__actions [aria-expanded='true']) {
   background: var(--entry-hover-surface);
+}
+
+/* Inside a keyboard-navigated list (a menu, a picker) the active row is the one highlighted row: the pointer entering a row
+   makes it active, so the CSS hover alone must not paint a second row while the active one is elsewhere. */
+[data-active-navigation] .entry-interactive:not(.entry-force-hover):not(.entry-selected):hover {
+  background: transparent;
 }
 
 /* .entry-interactive:active:not(.entry-selected):not(:has(button:active)) {

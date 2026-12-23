@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 import { COLLISION_PADDING } from '../collisionPadding';
@@ -80,6 +80,12 @@ export function useOverlayPosition({
     placement: side,
   }));
 
+  // The anchor's last measured rectangle. An anchor that leaves the document while its overlay is open (a picker opened from a
+  // button that the chosen action removes) would measure as an empty rectangle and send the overlay to the top left corner, so
+  // the last rectangle is kept for as long as the overlay stays open.
+  const lastAnchorRect = useRef<DOMRect | null>(null);
+  useEffect(() => { if (!open) lastAnchorRect.current = null; }, [open]);
+
   // Measure both elements and calculate the overlay position.
   const updatePosition = useCallback(() => {
     const anchorElement = anchorRef.current;
@@ -89,7 +95,8 @@ export function useOverlayPosition({
       return;
     }
 
-    const anchorRect = anchorElement.getBoundingClientRect();
+    if (anchorElement.isConnected) lastAnchorRect.current = anchorElement.getBoundingClientRect();
+    const anchorRect = lastAnchorRect.current ?? anchorElement.getBoundingClientRect();
 
     const overlayRect = surfaceElement.getBoundingClientRect();
 

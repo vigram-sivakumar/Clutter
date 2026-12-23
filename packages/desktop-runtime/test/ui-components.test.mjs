@@ -1105,3 +1105,82 @@ test('the sidebar collapses in a narrow window, a toggle there is temporary and 
     dom.window.close();
   }
 });
+
+test('an anchored overlay keeps its place when its anchor leaves the page while it is open', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React, { useRef, useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { useOverlayPosition } from './components/overlay/hooks/useOverlayPosition';
+        function Host() {
+          const [gone, setGone] = useState(false);
+          const anchorRef = useRef(null), surfaceRef = useRef(null);
+          const layout = useOverlayPosition({ open: true, anchorRef, surfaceRef, side: 'bottom', alignment: 'start', offset: 6 });
+          window.layout = layout; window.removeAnchor = () => setGone(true);
+          return <>
+            {!gone && <button id="anchor" ref={node => { if (node) { node.getBoundingClientRect = () => ({ left: 600, top: 50, width: 40, height: 36, right: 640, bottom: 86 }); anchorRef.current = node; } }} />}
+            <div ref={node => { if (node) { node.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }); surfaceRef.current = node; } }} />
+          </>;
+        }
+        createRoot(document.querySelector('#root')).render(<Host />);
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    const { document } = dom.window;
+    dom.window.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} };
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    const until = async check => { for (let n = 0; n < 100 && !check(); n++) await new Promise(resolve => setTimeout(resolve, 5)); assert.ok(check()); };
+    await until(() => dom.window.layout?.top > 0);
+    const placed = { top: dom.window.layout.top, left: dom.window.layout.left };
+    dom.window.removeAnchor();
+    await until(() => !document.querySelector('#anchor'));
+    // A reposition with the anchor gone (a resize) uses the last rectangle, not an empty one at the top left corner.
+    dom.window.dispatchEvent(new dom.window.Event('resize'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual({ top: dom.window.layout.top, left: dom.window.layout.left }, placed);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the Move picker says so when there are no folders to move to', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
+        import './App.css';
+        const spaces = [{ spaceId: 's1', displayName: 'Space' }];
+        const trigger = document.createElement('button');
+        document.body.append(trigger);
+        const source = (kind, extra) => ({ kind, spaceId: 's1', trigger, folder: { folderId: 'n1', name: 'Note', parentFolderId: null, ...extra } });
+        window.show = (area, noFolders) => createRoot(document.querySelector('#root')).render(
+          <FolderMoveDialog area={area} source={source('note')} spaces={spaces} recentDestinations={{}} onUseDestination={() => {}}
+            listFolders={async () => noFolders ? [] : [{ folderId: 'f1', name: 'Fruit', parentFolderId: null, spaceId: 's1', area }]}
+            onMoveFolder={async () => {}} onPrepareMoveUndo={() => {}} onCreateFolder={async () => {}} onClose={() => {}} />);
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  for (const [area, expected] of [['notes', 'No folders yet. Type a name to create one.'], ['templates', 'No template folders yet. Type a name to create one.']]) {
+    const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+    try {
+      const { document } = dom.window;
+      Object.assign(dom.window, { ResizeObserver: class { observe() {} disconnect() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+      dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+      const text = () => document.body.textContent;
+      dom.window.show(area, true);
+      for (let n = 0; n < 100 && !text().includes(expected); n++) await new Promise(resolve => setTimeout(resolve, 10));
+      assert.ok(text().includes(expected), text());
+    } finally {
+      dom.window.close();
+    }
+  }
+});

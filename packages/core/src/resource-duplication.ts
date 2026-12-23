@@ -38,7 +38,10 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     if (page.revision !== command.expectedRevision) throw new Fault('CONFLICT');
     if (page.status === 'trashed') throw new Fault('PAGE_TRASHED');
     if (page.role === 'daily-note') throw new Fault('DAILY_NOTE_NOT_DUPLICABLE');
+    if (command.fromTemplate && page.role !== 'template') throw new Fault('NOT_A_TEMPLATE');
   }
+  // A new note from a template: an ordinary note in the chosen Notes folder, with the template's title as it is.
+  const fromTemplate = command.method === 'page.duplicate' ? command.fromTemplate : undefined;
   const noteIds = new Set(notes.map(page => page.pageId));
   const source = store.space(spaceId), roots: Stored[] = [];
   let after = '';
@@ -96,7 +99,7 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
       if (Array.isArray(value.content)) value.content.forEach(remap);
     };
     remap(content.value);
-    if (command.method === 'page.duplicate' && previous.pageId === command.pageId) {
+    if (command.method === 'page.duplicate' && !fromTemplate && previous.pageId === command.pageId) {
       const title = (content.value as { content: { content?: Json[] }[] }).content[0];
       // An untitled note stays untitled: the UI shows its own placeholder, and
       // a bare "Copy of " would store that word without a name after it.
@@ -123,8 +126,10 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
     }
     const current = metadata.find(page => page.pageId === previous.pageId);
     if (previous.kind === 'note' && !current) throw new Fault('PAGE_NOT_FOUND');
+    const made = fromTemplate && command.method === 'page.duplicate' && previous.pageId === command.pageId;
     plan.pages.push({ source: previous, ...(current ? { metadata: current as PageMetadata } : {}), root, links,
-      parentFolderId: folderIds.get(current?.parentFolderId ?? '') ?? current?.parentFolderId ?? null, favorite: false });
+      parentFolderId: made ? fromTemplate.parentFolderId : folderIds.get(current?.parentFolderId ?? '') ?? current?.parentFolderId ?? null, favorite: false,
+      role: current?.role === 'template' && !made ? 'template' : 'note' });
     if (!plan.creation) plan.creation = { apiVersion: 1, method: 'page.create', operationId: command.operationId,
       spaceId, pageId: root.pageId, kind: root.kind, content, properties: projected.properties };
   }

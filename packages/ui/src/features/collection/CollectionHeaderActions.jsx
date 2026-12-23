@@ -4,6 +4,8 @@ import { ButtonGroup, ButtonGroupDivider } from '../../components/button/ButtonG
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { OverflowMenuBody } from '../../components/menu/OverflowMenu';
 import { Overlay } from '../../components/overlay/Overlay';
+import { NoteLeading } from './noteCells.jsx';
+import { useMenuHandoff } from '../../components/menu/useMenuHandoff';
 import { buildCollectionCreateMenu, buildCollectionPreferencesMenu } from '../resource-actions/buildResourceMenu.ts';
 import { folderSortMenu, sortKeyFromAction } from '../resource-actions/sortChoices.mjs';
 import { ReorderList } from '../../components/reorder-list/ReorderList.jsx';
@@ -55,16 +57,21 @@ export function CollectionPreferences({ resourceId, view, onSortChange, onProper
 
 /** The collection Create control: a plus that runs the default creation straight away (New note), and a caret with
  * its menu. The menu's entries come from the catalog (`collectionCreateMenuProfile`); this supplies the handlers.
- * From template and the default template stay unavailable until Core has templates. */
-export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplate, onSelectDefaultTemplate, addLabel = 'New note' }) {
+ * `defaultTemplate` ({ name, onEdit, onRemove }) is the folder's chosen default, when it has one. */
+export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplate, onSelectDefaultTemplate, defaultTemplate, addLabel = 'New note', inTemplates }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const suppressReturnFocusRef = useRef(false);
+  // From template and Select template hand off from this menu to a picker; Escape or Dismiss there returns here.
+  const handoff = useMenuHandoff({ onOpenChange: setOpen }, anchorRef, 'end');
   const menu = buildCollectionCreateMenu({ id: resourceId, kind: 'folder' }, {
     ...(onAddFolder && { 'add-folder': () => onAddFolder(anchorRef.current) }),
-    ...(onFromTemplate && { 'from-template': () => onFromTemplate(anchorRef.current) }),
-    ...(onSelectDefaultTemplate && { 'select-default-template': () => onSelectDefaultTemplate(anchorRef.current) }),
-  });
+    ...(onFromTemplate && { 'from-template': () => handoff.openChild(onFromTemplate) }),
+    ...(onSelectDefaultTemplate && { 'select-default-template': () => handoff.openChild(onSelectDefaultTemplate) }),
+    ...(defaultTemplate && { 'edit-default-template': defaultTemplate.onEdit, 'remove-default-template': defaultTemplate.onRemove }),
+  }, inTemplates, defaultTemplate && { name: defaultTemplate.name,
+    // The template's own page icon (emoji or image) when it has one; otherwise the menu's template icon.
+    ...(defaultTemplate.icon && { leading: <NoteLeading note={{ pageId: defaultTemplate.id, icon: defaultTemplate.icon }} /> }) });
   return (
     <>
       <ButtonGroup aria-label="Create">
@@ -73,7 +80,7 @@ export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplat
         </Button>
         <ButtonGroupDivider />
         <Button ref={anchorRef} className="collection-header-actions__caret" isIconOnly size="medium"
-          aria-label="Add options" aria-haspopup="menu" aria-expanded={open}
+          aria-label="Add options" aria-haspopup="menu" aria-expanded={open || handoff.active}
           onClick={() => { suppressReturnFocusRef.current = false; setOpen((value) => !value); }}>
           <AppIcon icon="caretDown" size={12} />
         </Button>

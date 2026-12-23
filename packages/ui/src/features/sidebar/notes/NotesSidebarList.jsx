@@ -49,7 +49,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders, templateActions, templateViews }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
@@ -60,6 +60,11 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
     if (!key) return;
     if (onSort) { onSort(parent === 'root' ? null : parent, key); return; }
     setState(value => ({ ...value, sorts: { ...value.sorts, [parent]: pickCollectionSort(value.sorts[parent], key) } }));
+  };
+  // A template folder row (Favorites only) runs the area aware actions of the app, the same as its Templates page.
+  const templateSortSelection = (parent, action) => {
+    const key = sortKeyFromAction(action);
+    if (key) templateActions?.sort(parent, key);
   };
   const favoriteKey = item => 'favorite:' + (item.children ? 'folder:' : 'page:') + item.id;
   const noteMenu = (item, key) => handlers => menu(key, buildNoteMenu(item.id, handlers));
@@ -73,13 +78,15 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
           'duplicate': onDuplicateFolder ? () => onDuplicateFolder(row.id, row.revision) : undefined,
           'trash': onTrashFolder ? () => onTrashFolder(row.id, row.revision) : undefined,
           'toggle-favorite': onFavoriteFolder ? () => onFavoriteFolder(row.id, row.revision, !row.favorite) : undefined,
-          'sort-by': {
-            panel: {
-              title: 'Sort by',
-              items: folderSortMenu(currentSort(row.id)),
+          'sort-by': row.area === 'templates'
+            ? templateActions && { panel: { title: 'Sort by', items: folderSortMenu(templateViews?.find(view => view.parentFolderId === row.id)?.sort) }, onSelect: templateSortSelection }
+            : {
+              panel: {
+                title: 'Sort by',
+                items: folderSortMenu(currentSort(row.id)),
+              },
+              onSelect: sortMenuSelection,
             },
-            onSelect: sortMenuSelection,
-          },
         }
       )
     );
@@ -143,8 +150,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       folderId={row.id}
       revision={row.revision}
       onEdit={onEditFolder}
-      onNewSubfolder={onNewFolder}
-      onMove={onMoveFolder}
+      onNewSubfolder={row.area === 'templates' ? templateActions?.newSubfolder : onNewFolder}
+      onMove={row.area === 'templates' ? templateActions?.moveFolder : onMoveFolder}
       onUpdateIcon={onUpdateFolder}
       title={row.title}
       icon={row.icon}
@@ -156,8 +163,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       onClick={() => { select(row.id); onOpenFolder?.(row.id); }}
       menu={handlers => folderMenu(row, handlers, favoriteRow)}
       count={favoriteRow ? undefined : row.children.length}
-      addLabel="New note"
-      onAddClick={onNewNote && (()=>onNewNote(row.id))}
+      addLabel={row.area === 'templates' ? 'New template' : 'New note'}
+      onAddClick={row.area === 'templates' ? templateActions?.newTemplate && (() => templateActions.newTemplate(row.id)) : onNewNote && (()=>onNewNote(row.id))}
       hasCaret={!favoriteRow}
       isEmpty={row.children.length === 0}
       isExpanded={state.folders[row.id]}
@@ -183,7 +190,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
               key={favoriteKey(item)}
               navigationId={favoriteKey(item)}
               item={item}
-              prepareRename={prepareRenameNote} onRename={onRenameNote} onEdit={onEditNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel}
+              onEdit={onEditNote}
               onMove={onMoveNote}
               prepareIcon={prepareNoteIcon}
               onIconChange={onNoteIconChange}
@@ -246,7 +253,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
                 key={row.id}
                 item={row}
                 navigationId={row.id}
-                prepareRename={prepareRenameNote} onRename={onRenameNote} onEdit={onEditNote} onRenameDraft={onRenameDraft} onRenameCancel={onRenameCancel}
+                onEdit={onEditNote}
               onMove={onMoveNote}
                 prepareIcon={prepareNoteIcon}
                 onIconChange={onNoteIconChange}

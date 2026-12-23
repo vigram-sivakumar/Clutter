@@ -50,7 +50,9 @@
 
 /* Checked for selection: the accent tint the editor's block selection uses. */
 .list__row--checked,
-.list__row--checked:is(:hover, :focus-visible) {
+.list__row--checked:is(:hover, :focus-visible),
+.list__row[data-context-open],
+.list__row[data-context-open]:is(:hover, :focus-visible) {
   background: var(--surface-selected-accent);
 }
 

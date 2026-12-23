@@ -49,7 +49,9 @@
 
 /* Checked for selection: the accent tint the editor's block selection uses, not the neutral selected surface. */
 .card--checked,
-.card--checked:is(:hover, :focus-visible) {
+.card--checked:is(:hover, :focus-visible),
+.card[data-context-open],
+.card[data-context-open]:is(:hover, :focus-visible) {
   background: var(--surface-selected-accent);
 }
 

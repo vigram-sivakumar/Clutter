@@ -5,14 +5,15 @@ import { PROPERTY_IDS, defaultCollectionSort, propertyLabel, propertySortKey, pr
 
 /** A folder's notes, in the folder's saved order. Same rule as the sidebar: active notes only, Daily Notes belong to
  * their own view. `source` is what the model already holds: the page list (with each cover), saved note metadata and
- * resource dates; `view` is the folder's saved collection view (sort and manual order). */
-export function folderNotes({ folderId, pages = [], pageMetadata = [], resourceMetadata = [], view }) {
+ * resource dates; `view` is the folder's saved collection view (sort and manual order). `template` is true for the Templates area. */
+export function folderNotes({ folderId, pages = [], pageMetadata = [], resourceMetadata = [], view, template = false }) {
   const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
   const dates = new Map(resourceMetadata.filter(item => item.resourceType === 'page').map(item => [item.resourceId, item]));
   const notes = pages.flatMap(page => {
     const metadata = saved.get(page.pageId);
-    if (page.kind !== 'note' || !metadata || metadata.parentFolderId !== folderId
-      || metadata.status === 'trashed' || metadata.role === 'daily-note') return [];
+    // A template page belongs to Templates, every other note to Notes; the top level of each is a folder of null.
+    if (page.kind !== 'note' || !metadata || (metadata.parentFolderId ?? null) !== (folderId ?? null)
+      || metadata.status === 'trashed' || metadata.role === 'daily-note' || (metadata.role === 'template') !== template) return [];
     const date = dates.get(page.pageId);
     return [{
       resourceType: 'page', resourceId: page.pageId, pageId: page.pageId, head: page.head,

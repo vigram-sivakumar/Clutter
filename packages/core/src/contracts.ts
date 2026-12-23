@@ -395,6 +395,8 @@ const folderFields = {
   icon: optional(avatar),
   cover: optional(folderCover),
   favorite: optional(boolean),
+  /** A Notes folder's default template: the template a new note in it is made from. Absent: none. */
+  defaultTemplateId: optional(id),
   status: optional(folderStatus), trashedAt: optional(utcTimestamp),
 };
 export const parseFolder = object(folderFields).parse;
@@ -424,6 +426,7 @@ export function parseFolderList(value: unknown): FolderList {
 const folderPatchFields = object({
   name: optional(folderName),
   favorite: optional(boolean),
+  defaultTemplateId: optional(union(id, literalNull())),
   description: optional(union(text(4096), literalNull())),
   icon: optional(union(avatarInput, literalNull())),
   // The same three inputs a note cover accepts; null clears it.
@@ -533,8 +536,11 @@ export const parseFolderPosition = folderPosition.parse;
 export type FolderPosition = ReturnType<typeof parseFolderPosition>;
 
 export const catalogue = {
+  // `fromTemplate` makes a new note from a template: the copy is an ordinary note (not a template) in the given Notes folder
+  // (null is the top level), titled as the template is, instead of a copy beside its source.
   'page.duplicate': object({ ...base, method: literal('page.duplicate'), operationId: id,
-    pageId: id, expectedHead: head, expectedRevision: sequence }),
+    pageId: id, expectedHead: head, expectedRevision: sequence,
+    fromTemplate: optional(object({ parentFolderId: union(id, literalNull()) })) }),
   'folder.duplicate': object({ ...base, method: literal('folder.duplicate'), operationId: id,
     folderId: id, expectedRevision: sequence }),
   'page.trash': object({...base,method:literal('page.trash'),operationId:id,pageId:id,expectedRevision:sequence}),

@@ -51,6 +51,7 @@
 @import './features/sidebar/notes/Folder.css';
 @import './features/sidebar/notes/NewFolderContent.css';
 @import './features/sidebar/notes/FolderMoveDialog.css';
+@import './features/collection/TemplatePickerDialog.css';
 @import './components/tabs/Tabs.css';
 @import './features/sidebar/sidebar-styles.css';
 @import './components/overlay/Overlay.css';

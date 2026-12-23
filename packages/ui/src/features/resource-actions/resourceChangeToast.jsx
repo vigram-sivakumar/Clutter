@@ -14,5 +14,7 @@ export function runResourceMenuChange(toast, change, icon) {
         actions: error.uncertain ? (dismiss, size) => <Button size={size} variant="ghost" onClick={() => { dismiss(); void retry(); }}>Retry</Button> : undefined });
     }
   };
-  void retry();
+  // Resolves once the change has settled (a refusal is already shown as a toast, so it never rejects): a batch of changes
+  // awaits each before starting the next, as the model runs one note change at a time.
+  return retry();
 }

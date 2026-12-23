@@ -13,7 +13,6 @@ test('resource menu derives note items, dividers and availability from one actio
   assert.deepEqual(
     menu.items.map(({ id }) => id),
     [
-      'rename',
       'edit',
       'change-icon',
       'toggle-favorite',
@@ -249,6 +248,8 @@ test('collection Preferences and Create menus take their actions, order and divi
     ['select-default-template', 'Select template', true, true],
   ]);
   assert.equal(create.items[2].groupTitle, 'Default template');
+  // A Templates page (the top level or a template folder) offers New folder only.
+  assert.deepEqual(buildCollectionCreateMenu(target, { 'add-folder': () => {} }, true).items.map(item => item.id), ['add-folder']);
   create.onSelect('add-folder'); create.onSelect('from-template');
   assert.deepEqual(calls.at(-1), ['folder', 'fruit']);
 });

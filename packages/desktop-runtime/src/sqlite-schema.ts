@@ -1,4 +1,4 @@
-export const schemaVersion = 26;
+export const schemaVersion = 27;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -136,6 +136,7 @@ export const profileFolderSchema = `
     icon_hash TEXT,
     cover TEXT,
     cover_hash TEXT,
+    default_template_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     revision INTEGER NOT NULL CHECK (revision >= 1),

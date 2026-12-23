@@ -111,7 +111,9 @@
 
 /* Checked for selection: the accent tint the editor's block selection uses. */
 .table__row--checked,
-.table__row--checked:is(:hover, :focus-visible) {
+.table__row--checked:is(:hover, :focus-visible),
+.table__row[data-context-open],
+.table__row[data-context-open]:is(:hover, :focus-visible) {
   background: var(--surface-selected-accent);
 }
 

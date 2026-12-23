@@ -11,7 +11,7 @@ import { useToast } from '../../../components/toast/ToastProvider';
 import { NewFolderDialog } from './NewFolderDialog.jsx';
 
 // Presentation filters impossible choices; Core validates every move transaction.
-function destinationItems(folders, space, source) {
+function destinationItems(folders, space, source, area = 'notes') {
   const byId = new Map(folders.map(folder => [folder.folderId, folder]));
   const excluded = new Set();
   // One source, or a batch (`source.batch`): a destination is left out when it is any source's own folder or descendant, or
@@ -40,7 +40,7 @@ function destinationItems(folders, space, source) {
   const allAtRoot = sources.every(item => space.spaceId === item.spaceId && item.folder.parentFolderId === null);
   const allNotes = sources.every(item => item.kind === 'note');
   const root = allAtRoot ? []
-    : [{ id: ROOT_DESTINATION_ID, title: allNotes ? 'Move to Inbox' : `Move to ${space.displayName}`, icon: 'arrowDownRight',
+    : [{ id: ROOT_DESTINATION_ID, title: area === 'templates' ? `Move to ${space.displayName} templates` : allNotes ? 'Move to Inbox' : `Move to ${space.displayName}`, icon: 'arrowDownRight',
       isRoot: true, level: 0, parentId: null }];
   return [...root, ...folders.filter(folder => !excluded.has(folder.folderId)).map(folder => {
     const ancestors = [];
@@ -61,8 +61,11 @@ function destinationItems(folders, space, source) {
 }
 
 /** Feature adapter for the shared picker. All writes use WindowWorkspace/Core. */
-export function FolderMoveDialog({ source, spaces, listFolders, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose, onEscape }) {
-  const anchor = useRef(source.trigger);
+/** `area` is where the source lives: 'templates' moves within Templates (a Space's top level reads "Move to <Space> templates"), 'notes' within Notes. The caller
+ * passes the matching `listFolders`, `spaces` and `onCreateFolder`. */
+export function FolderMoveDialog({ area = 'notes', source, spaces, listFolders, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose, onEscape }) {
+  // The Overlay keeps its place if this button goes away mid-move (the selection group's Move to).
+  const anchor = useRef(source.trigger), returnFocus = anchor;
   const [spaceId, setSpaceId] = useState(source.spaceId);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState({ spaceId: null, folders: [], images: {} });
@@ -94,8 +97,8 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
     return () => { active = false; };
   }, [spaceId, retry, listFolders]);
   const ready = result.spaceId === spaceId && !result.error;
-  const items = useMemo(() => ready && space ? destinationItems(result.folders, space, source) : [],
-    [ready, space, source, result.folders]);
+  const items = useMemo(() => ready && space ? destinationItems(result.folders, space, source, area) : [],
+    [ready, space, source, result.folders, area]);
   // Destination icons belong to the chosen Space, which may differ from the window's.
   const mediaUrl = useMediaUrlResolver();
   const resolveImage = useMemo(() => reference => {
@@ -153,7 +156,7 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
   }
   return <>
     <IdentityImageContext.Provider value={resolveImage}>
-      <MoveDestinationPicker anchorRef={anchor} returnFocusRef={anchor} open={createName === null}
+      <MoveDestinationPicker anchorRef={anchor} returnFocusRef={returnFocus} open={createName === null}
         onClose={close} onEscape={() => { if (!pending.current && !retryDestination) (onEscape ?? onClose)(); }}
         side="bottom" alignment={source.alignment ?? 'start'} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
         spaceId={spaceId} onSpaceChange={changeSpace}
@@ -164,7 +167,8 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
           {moveError && <InlineMessage>{moveError}</InlineMessage>}
           {retryDestination && <Button size="small" onClick={() => void select(retryDestination.id)}>Retry move</Button>}
         </div>}
-        status={!ready && <div className="folder-move-dialog__status">
+        status={(!ready || items.length === 0) && <div className="folder-move-dialog__status">
+          {ready && <span role="status">{area === 'templates' ? 'No template folders yet. Type a name to create one.' : 'No folders yet. Type a name to create one.'}</span>}
           {!ready && result.spaceId !== spaceId && <span role="status">Loading folders…</span>}
           {result.spaceId === spaceId && result.error && <>
             <InlineMessage>{result.error}</InlineMessage>
@@ -172,7 +176,7 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
           </>}
         </div>} />
     </IdentityImageContext.Provider>
-    {createName !== null && <NewFolderDialog open onClose={() => { if (!pending.current && !createUncertain) setCreateName(null); }} returnFocusRef={anchor}
+    {createName !== null && <NewFolderDialog open onClose={() => { if (!pending.current && !createUncertain) setCreateName(null); }} returnFocusRef={returnFocus}
       initialName={createName}
       onSubmit={async (name, icon, description) => {
         pending.current = true;

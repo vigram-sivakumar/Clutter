@@ -941,7 +941,8 @@ test('trashed folders stay available to their own page without joining the activ
   const model = unitWindow({ client: new CoreClient(async command => {
     requests.push(command.method + ':' + (command.status ?? ''));
     return command.method === 'folder.list'
-      ? { ok: true, value: { folders: [folder('live', 'active'), folder('gone', 'trashed')] } }
+      // Each area lists its own folders (the window reads Notes and Templates).
+      ? { ok: true, value: { folders: command.area === 'notes' ? [folder('live', 'active'), folder('gone', 'trashed')] : [] } }
       : { ok: true, value: { pages: [] } };
   }), spaceId: 's', windowId: 'w', nextId: ids() });
   await model.refreshFolders();

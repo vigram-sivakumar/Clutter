@@ -51,7 +51,13 @@ export const collectionPreferencesMenuProfile = [
 
 /** A collection page's Create menu (the caret beside the plus): New folder, From template, Default template. */
 export const collectionCreateMenuProfile = [
-  'add-folder', 'from-template', 'select-default-template',
+  'add-folder', 'from-template', 'select-default-template', 'edit-default-template', 'remove-default-template',
+] as const satisfies readonly ResourceActionId[];
+
+/** The Create menu on a Templates page (the top level or a template folder): only New folder. A template is not made from another
+ * template here (From template makes a note, in a Notes folder) and a template folder has no default template. */
+export const templatesCreateMenuProfile = [
+  'add-folder',
 ] as const satisfies readonly ResourceActionId[];
 
 export const pageCoverMenuProfile = [
@@ -62,13 +68,23 @@ export const pageCoverMenuProfile = [
 /** Profiles choose membership. The catalog supplies the order and dividers. */
 export const resourceMenuProfiles = {
   note: [
-    'rename',
     'edit',
     'change-icon',
     'toggle-favorite',
     'duplicate',
     'move-to',
     'create-template',
+    'copy-path',
+    'trash',
+  ],
+  // A template note: no Save as template (it already is one); New note from template takes its place.
+  template: [
+    'edit',
+    'change-icon',
+    'toggle-favorite',
+    'duplicate',
+    'move-to',
+    'new-note-from-template',
     'copy-path',
     'trash',
   ],
@@ -105,6 +121,7 @@ export const resourceMenuProfiles = {
  * action: it changes the name, icon and description together, so there is no Rename or Change icon beside it. */
 export const collectionItemMenuProfiles = {
   note: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
+  template: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'new-note-from-template', 'copy-path', 'trash'],
   folder: ['new-subfolder', 'edit', 'toggle-favorite', 'duplicate', 'move-to', 'copy-path', 'trash'],
 } as const satisfies Partial<Record<ResourceKind, readonly ResourceActionId[]>>;
 
@@ -113,10 +130,11 @@ export const collectionItemMenuProfiles = {
 export const pageMenuProfiles = {
   note: ['duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
   'daily-note': ['create-template', 'copy-path', 'trash'],
+  template: ['duplicate', 'move-to', 'new-note-from-template', 'copy-path', 'trash'],
   // Copy link has no handler yet, as for notes. Rename, Edit, Change icon and Favorite stay with the page and the star.
   folder: ['new-subfolder', 'duplicate', 'move-to', 'sort-by', 'copy-path', 'trash'],
 } as const satisfies Partial<Record<keyof typeof resourceMenuProfiles, readonly ResourceActionId[]>>;
 
 export type ResourceKind = keyof typeof resourceMenuProfiles;
 
-export const trashedResourceMenuProfiles = { note:['restore','delete-permanently'],folder:['restore','delete-permanently'],'daily-note':['restore','delete-permanently'] } as const satisfies Partial<Record<ResourceKind,readonly ResourceActionId[]>>;
+export const trashedResourceMenuProfiles = { note:['restore','delete-permanently'],template:['restore','delete-permanently'],folder:['restore','delete-permanently'],'daily-note':['restore','delete-permanently'] } as const satisfies Partial<Record<ResourceKind,readonly ResourceActionId[]>>;

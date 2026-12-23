@@ -13,6 +13,17 @@ the final diff against these rules and run the applicable boundary and behavior
 checks. Changes to accepted architecture require an explicit user decision
 and a coordinated update to its implementation, tests, and documentation.
 
+## Read every component and its usage before using it
+
+Before you use, wire, or change any shared component, hook, or menu helper,
+read its source and at least one live usage in this checkout, every time. Do
+this even if you used it earlier in the same task or session; do not rely on
+memory of how it works. Read how its owner positions it, hands off to child
+pickers, returns focus, and handles Escape. Compare with an existing caller
+(for example `useMenuHandoff` for a menu that opens a picker) and reuse that
+wiring. Do not add a per-screen workaround for behavior the shared component
+should own; fix the owner once. Say in your report which components you read.
+
 ## Porting UI from Markdown main
 
 Start with the actual component files and their associated styles from main.
