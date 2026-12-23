@@ -3781,15 +3781,15 @@ test('a folder view saves property choices through the shared Core, keeps them a
   assert.equal(await view(), undefined, 'no saved view: the default applies');
 
   // Property choices alone create the view, starting from the default sort (Last edited, newest first).
-  const shown = ok(await update({ properties: { table: { opened: true, cover: false } } }, 0, 'show-opened'));
-  sameJson(shown.properties, { table: { opened: true, cover: false } });
+  const shown = ok(await update({ properties: { visibility: { opened: true, cover: false } } }, 0, 'show-opened'));
+  sameJson(shown.properties, { visibility: { opened: true, cover: false } });
   sameJson(shown.sort, { key: 'updated', descending: true });
   assert.equal(shown.revision, 1);
-  sameJson((await view()).properties, { table: { opened: true, cover: false } });
+  sameJson((await view()).properties, { visibility: { opened: true, cover: false } });
   // The same request replays exactly; a changed one under the same operation id is refused.
-  sameJson(ok(await update({ properties: { table: { opened: true, cover: false } } }, 0, 'show-opened')), shown);
-  code(await update({ properties: { table: { opened: true } } }, 0, 'show-opened'), 'OPERATION_ID_REUSED');
-  code(await update({ properties: { table: { created: true } } }, 0, 'stale'), 'CONFLICT');
+  sameJson(ok(await update({ properties: { visibility: { opened: true, cover: false } } }, 0, 'show-opened')), shown);
+  code(await update({ properties: { visibility: { opened: true } } }, 0, 'show-opened'), 'OPERATION_ID_REUSED');
+  code(await update({ properties: { visibility: { created: true } } }, 0, 'stale'), 'CONFLICT');
 
   // A sort or a manual order change keeps the saved choices (an omitted field is unchanged).
   const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
@@ -3797,42 +3797,63 @@ test('a folder view saves property choices through the shared Core, keeps them a
   const manual = ok(await update({ sort: { key: 'manual', descending: false }, manualOrder: [] }, 2, 'manual'));
   sameJson(manual.properties, shown.properties);
 
-  // Layouts are independent, and the whole object replaces the choices.
-  const replaced = ok(await update({ properties: { list: { description: false }, table: { opened: true } } }, 3, 'replace'));
-  sameJson(replaced.properties, { list: { description: false }, table: { opened: true } });
+  // The whole object replaces the choices, and one shape serves every layout.
+  const replaced = ok(await update({ properties: { visibility: { description: false }, order: ['cover', 'name'] } }, 3, 'replace'));
+  sameJson(replaced.properties, { visibility: { description: false }, order: ['cover', 'name'] });
   assert.equal(replaced.sort.key, 'manual', 'changing only properties leaves the sort alone');
 
-  // An empty layout is not stored, and null clears every choice; "no choices" has one stored form.
-  sameJson(ok(await update({ properties: { list: { description: false }, table: {} } }, 4, 'empty-layout')).properties, { list: { description: false } });
-  const cleared = ok(await update({ properties: null }, 5, 'clear'));
+  // An empty visibility or order is not stored, and null clears every choice; "no choices" has one stored form.
+  sameJson(ok(await update({ properties: { visibility: {}, order: [] } }, 4, 'empty')).properties ?? null, null);
+  ok(await update({ properties: { visibility: { description: false } } }, 5, 'again-hidden'));
+  const cleared = ok(await update({ properties: null }, 6, 'clear'));
   assert.equal('properties' in cleared, false);
   assert.equal('properties' in (await view()), false);
   assert.equal(cleared.sort.key, 'manual');
 
   // Only known layouts and property ids are accepted, and an update must change something.
-  for (const properties of [{ table: { size: true } }, { grid: { name: true } }, { table: { cover: 'yes' } }, { table: { toString: true } }])
-    code(await update({ properties }, 6, 'invalid'), 'INVALID_REQUEST');
-  code(await update({}, 6, 'nothing'), 'INVALID_REQUEST');
+  for (const properties of [{ visibility: { size: true } }, { visibility: { cover: 'yes' } }, { visibility: { toString: true } }, { order: ['size'] }, { table: { opened: true } }])
+    code(await update({ properties }, 7, 'invalid'), 'INVALID_REQUEST');
+  code(await update({}, 7, 'nothing'), 'INVALID_REQUEST');
   code(await core.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: folder.folderId,
-    expectedRevision: 6, operationId: 'read-only', properties: { table: { opened: true } } }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+    expectedRevision: 7, operationId: 'read-only', properties: { visibility: { opened: true } } }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
 
   // A folder copy carries its property choices, and they survive a restart.
-  ok(await update({ properties: { table: { opened: true } } }, 6, 'again'));
+  ok(await update({ properties: { visibility: { opened: true } } }, 7, 'again'));
   // The shared client validates the reply of a properties-only request (it names no sort) and of a clear.
   const client = new CoreClient(command => core.execute(command, principal));
   const viaClient = ok(await client.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: folder.folderId,
-    expectedRevision: 7, operationId: 'client-props', properties: { table: { created: true } } }));
-  sameJson(viaClient.properties, { table: { created: true } });
+    expectedRevision: 8, operationId: 'client-props', properties: { visibility: { created: true } } }));
+  sameJson(viaClient.properties, { visibility: { created: true } });
   assert.equal('properties' in ok(await client.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: folder.folderId,
-    expectedRevision: 8, operationId: 'client-clear', properties: null })), false);
-  ok(await update({ properties: { table: { opened: true } } }, 9, 'client-restore'));
+    expectedRevision: 9, operationId: 'client-clear', properties: null })), false);
+  ok(await update({ properties: { visibility: { opened: true } } }, 10, 'client-restore'));
   const duplicated = ok(await core.execute({ apiVersion: 1, spaceId, method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: 1, operationId: 'duplicate' }, principal));
   const copyId = duplicated.folders.find(item => item.sourceId === folder.folderId).resourceId;
-  sameJson((await views()).find(item => item.parentFolderId === copyId).properties, { table: { opened: true } });
+  sameJson((await views()).find(item => item.parentFolderId === copyId).properties, { visibility: { opened: true } });
   profile.close(); profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
-  sameJson((await view()).properties, { table: { opened: true } });
+  sameJson((await view()).properties, { visibility: { opened: true } });
 });
+
+test('choices saved per layout before the layouts shared them are read as the folder layout choices', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-properties-legacy-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Legacy'), principal = { scopes: ['read', 'write'], peerId: 'legacy' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 0, operationId: 'list', layout: 'list', sort: { key: 'name', descending: false } }));
+  profile.close();
+  const raw = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  raw.prepare('UPDATE collection_views SET properties=?').run(JSON.stringify({ table: { opened: true }, list: { created: true }, order: { list: ['updated', 'name'] } }));
+  raw.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const views = ok(await run({ method: 'collection.view.list' })).views;
+  sameJson(views.find(item => item.parentFolderId === folder.folderId).properties, { visibility: { created: true }, order: ['updated', 'name'] });
+});
+
 
 test('schema 25 upgrade adds the property choices column to an existing schema 24 store without touching saved views', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-properties-upgrade-')), directory = join(fixture, 'profile');
@@ -3853,8 +3874,8 @@ test('schema 25 upgrade adds the property choices column to an existing schema 2
   const list = async () => ok(await core.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.list' }, principal)).views;
   const { operationId: _receipt, ...savedView } = JSON.parse(JSON.stringify(saved));
   sameJson((await list())[0], savedView, 'an existing view reads back exactly as before');
-  const updated = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'props', properties: { table: { created: true } } }));
-  sameJson(updated.properties, { table: { created: true } }); assert.equal(updated.sort.key, 'name');
+  const updated = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'props', properties: { visibility: { created: true } } }));
+  sameJson(updated.properties, { visibility: { created: true } }); assert.equal(updated.sort.key, 'name');
   profile.close();
   const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
   assert.equal(check.prepare('PRAGMA user_version').get().user_version, 26);
@@ -3886,10 +3907,10 @@ test('a folder view saves its layout through the shared Core, keeps it across so
   // Sort and property changes keep the layout; a layout change keeps the sort and the properties.
   const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
   assert.equal(sorted.layout, 'list');
-  const shown = ok(await update({ properties: { list: { created: true } } }, 2, 'props'));
-  assert.equal(shown.layout, 'list'); sameJson(shown.properties, { list: { created: true } });
+  const shown = ok(await update({ properties: { visibility: { created: true } } }, 2, 'props'));
+  assert.equal(shown.layout, 'list'); sameJson(shown.properties, { visibility: { created: true } });
   const table = ok(await update({ layout: 'table' }, 3, 'table'));
-  assert.equal(table.layout, 'table'); assert.equal(table.sort.key, 'name'); sameJson(table.properties, { list: { created: true } });
+  assert.equal(table.layout, 'table'); assert.equal(table.sort.key, 'name'); sameJson(table.properties, { visibility: { created: true } });
 
   // Null returns to the default (no stored layout); an unknown layout and an empty update are refused.
   const cleared = ok(await update({ layout: null }, 4, 'clear'));
@@ -3917,34 +3938,34 @@ test('a folder view saves a property order through the shared Core, keeps it acr
   const update = (extra, revision, operationId) => run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: revision, operationId, ...extra });
 
   // An order is part of the saved property choices, so it creates the view like any other choice.
-  const ordered = ok(await update({ properties: { order: { table: ['cover', 'updated', 'name'] } } }, 0, 'order'));
-  sameJson(ordered.properties, { order: { table: ['cover', 'updated', 'name'] } });
-  sameJson(ok(await update({ properties: { order: { table: ['cover', 'updated', 'name'] } } }, 0, 'order')), ordered, 'the same request replays exactly');
-  code(await update({ properties: { order: { table: ['name'] } } }, 0, 'order'), 'OPERATION_ID_REUSED');
+  const ordered = ok(await update({ properties: { order: ['cover', 'updated', 'name'] } }, 0, 'order'));
+  sameJson(ordered.properties, { order: ['cover', 'updated', 'name'] });
+  sameJson(ok(await update({ properties: { order: ['cover', 'updated', 'name'] } }, 0, 'order')), ordered, 'the same request replays exactly');
+  code(await update({ properties: { order: ['name'] } }, 0, 'order'), 'OPERATION_ID_REUSED');
   // Other changes keep it, and it sits beside the show or hide choices.
   const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
   sameJson(sorted.properties, ordered.properties);
-  const both = ok(await update({ properties: { table: { created: true }, order: { table: ['cover', 'updated', 'name'], list: ['cover'] } } }, 2, 'both'));
-  sameJson(both.properties, { table: { created: true }, order: { table: ['cover', 'updated', 'name'], list: ['cover'] } });
-  // Empty orders are dropped, repeated ids collapse, and only known layouts and property ids are accepted.
-  sameJson(ok(await update({ properties: { order: { table: [], list: ['name', 'name'] } } }, 3, 'tidy')).properties, { order: { list: ['name'] } });
-  for (const properties of [{ order: { table: ['size'] } }, { order: { grid: ['name'] } }, { order: { table: 'name' } }, { order: { table: ['toString'] } }])
+  const both = ok(await update({ properties: { visibility: { created: true }, order: ['cover', 'updated', 'name'] } }, 2, 'both'));
+  sameJson(both.properties, { visibility: { created: true }, order: ['cover', 'updated', 'name'] });
+  // An empty order is dropped, repeated ids collapse, and only known property ids are accepted.
+  sameJson(ok(await update({ properties: { order: ['name', 'name'] } }, 3, 'tidy')).properties, { order: ['name'] });
+  for (const properties of [{ order: ['size'] }, { order: { table: ['name'] } }, { order: 'name' }, { order: ['toString'] }])
     code(await update({ properties }, 4, 'invalid'), 'INVALID_REQUEST');
 
   // The order survives closing and reopening the store: it is saved with the Space, not held by the window.
-  ok(await update({ properties: { order: { table: ['cover', 'updated', 'name'] } } }, 4, 'again'));
+  ok(await update({ properties: { order: ['cover', 'updated', 'name'] } }, 4, 'again'));
   profile.close();
   const raw = new DatabaseSync(join(directory, 'clutter.sqlite'));
   assert.match(String(raw.prepare('SELECT properties FROM collection_views').get().properties), /"order"/, 'it is in the database file, so a copied or synced file carries it');
   raw.close();
   profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
-  sameJson((await view()).properties, { order: { table: ['cover', 'updated', 'name'] } }, 'the order is there after a restart');
+  sameJson((await view()).properties, { order: ['cover', 'updated', 'name'] }, 'the order is there after a restart');
 
   // A folder copy carries it; null clears it with every other property choice.
   const copy = ok(await core.execute({ apiVersion: 1, spaceId, method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'copy' }, principal));
   const copyId = copy.folders.find(item => item.sourceId === folder.folderId).resourceId;
-  sameJson(ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === copyId)?.properties, { order: { table: ['cover', 'updated', 'name'] } });
+  sameJson(ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === copyId)?.properties, { order: ['cover', 'updated', 'name'] });
   const cleared = ok(await update({ properties: null }, 5, 'clear'));
   assert.equal('properties' in cleared, false);
 });
@@ -3957,7 +3978,7 @@ test('schema 26 upgrade adds the layout column to an existing schema 25 store wi
   let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
   const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
   const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
-  const saved = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 0, operationId: 'props', properties: { table: { created: true } } }));
+  const saved = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 0, operationId: 'props', properties: { visibility: { created: true } } }));
   profile.close();
   const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
   legacy.exec('ALTER TABLE collection_views DROP COLUMN layout; PRAGMA user_version=25;');
@@ -3969,11 +3990,52 @@ test('schema 26 upgrade adds the layout column to an existing schema 25 store wi
   const { operationId: _receipt, ...savedView } = JSON.parse(JSON.stringify(saved));
   sameJson((await list())[0], savedView, 'an existing view reads back exactly as before');
   const updated = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'layout', layout: 'list' }));
-  assert.equal(updated.layout, 'list'); sameJson(updated.properties, { table: { created: true } });
+  assert.equal(updated.layout, 'list'); sameJson(updated.properties, { visibility: { created: true } });
   profile.close();
   const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
   assert.equal(check.prepare('PRAGMA user_version').get().user_version, 26);
   assert.equal(check.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'), true);
+  check.close();
+  profile = SqliteProfile.reopen(directory);
+});
+
+test('a store that still allows the card layout is rebuilt for the gallery and its saved card layouts become gallery', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-gallery-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Gallery'), principal = { scopes: ['read', 'write'], peerId: 'gallery' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const other = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Veg', operationId: 'create-other' }));
+  ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 0, operationId: 'gallery', layout: 'gallery' }));
+  ok(await run({ method: 'collection.view.update', parentFolderId: other.folderId, expectedRevision: 0, operationId: 'list', layout: 'list' }));
+  profile.close();
+  // Put the store back as it was before the rename: the old CHECK and a row saved as `card`.
+  const raw = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  raw.exec('PRAGMA legacy_alter_table=ON');
+  raw.exec(`ALTER TABLE collection_views RENAME TO current_views;
+    CREATE TABLE collection_views (
+      space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+      area TEXT NOT NULL CHECK(area IN ('notes','assets','templates')),
+      parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
+      descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
+      revision INTEGER NOT NULL CHECK(revision>=1), properties TEXT,
+      layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','card')), PRIMARY KEY(space_id,area,parent_id));
+    INSERT INTO collection_views SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,
+      CASE layout WHEN 'gallery' THEN 'card' ELSE layout END FROM current_views;
+    DROP TABLE current_views;`);
+  assert.match(String(raw.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql), /'card'/, 'the fixture really is the old shape');
+  raw.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const views = ok(await run({ method: 'collection.view.list' })).views;
+  assert.equal(views.find(item => item.parentFolderId === folder.folderId).layout, 'gallery', 'a saved card is now the gallery');
+  assert.equal(views.find(item => item.parentFolderId === other.folderId).layout, 'list', 'other layouts are untouched');
+  ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'again', layout: 'table' }));
+  profile.close();
+  const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.doesNotMatch(String(check.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql), /'card'/, 'the table now allows the gallery');
   check.close();
   profile = SqliteProfile.reopen(directory);
 });

@@ -46,7 +46,7 @@ export const collectionCoverHeaderMenuProfile = ['change-icon', 'add-cover-image
 /** A collection page's Preferences menu (the settings button right of the title). The catalog supplies the order and
  * dividers: Layout, Properties, Sort by, Reset view. An entry with no handler is drawn unavailable. */
 export const collectionPreferencesMenuProfile = [
-  'layout-list', 'layout-table', 'layout-card', 'view-properties', 'sort-by', 'reset-view',
+  'layout-table', 'layout-gallery', 'layout-list', 'view-properties', 'sort-by', 'reset-view',
 ] as const satisfies readonly ResourceActionId[];
 
 /** A collection page's Create menu (the caret beside the plus): New folder, From template, Default template. */

@@ -74,6 +74,7 @@ export class WindowWorkspace {
     this.resourceSettlementTail = Promise.resolve();
     this.pageMetadata = [];
     this.pageMetadataVersion = 0;
+    this.pageMetadataLatest = null;
     this.descriptionEdits = new Map();
     this.pageMetadataTasks = new Map();
     this.descriptionRevision = 0;
@@ -197,14 +198,24 @@ export class WindowWorkspace {
     this.collectionViews = views.value.views;
     this.changed();
   }
-  async refreshPageMetadata() {
+  // Reads every note's status. A read overtaken by a newer one (a move is followed by several refreshes) answers with the newer
+  // read's result instead of failing; a read discarded on purpose (`++pageMetadataVersion`, with no newer read) still reports false.
+  refreshPageMetadata() {
     const version = ++this.pageMetadataVersion;
-    const reply = await this.client.execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: this.spaceId });
-    if (!reply.ok || version !== this.pageMetadataVersion) return false;
-    if(stable(reply.value.metadata)===stable(this.pageMetadata))return true;
-    this.pageMetadata = reply.value.metadata;
-    for(const [pageId,editor] of this.editors)editor.setReadOnly(this.metadataFor(editor.ownerNoteId ?? pageId)?.status==='trashed');
-    this.descriptionChanged();return true;
+    const task = (async () => {
+      const reply = await this.client.execute({ apiVersion: 1, method: 'page.metadata.list', spaceId: this.spaceId });
+      if (!reply.ok) return false;
+      if (version !== this.pageMetadataVersion) {
+        const newer = this.pageMetadataLatest;
+        return newer && newer !== task ? newer : false;
+      }
+      if(stable(reply.value.metadata)===stable(this.pageMetadata))return true;
+      this.pageMetadata = reply.value.metadata;
+      for(const [pageId,editor] of this.editors)editor.setReadOnly(this.metadataFor(editor.ownerNoteId ?? pageId)?.status==='trashed');
+      this.descriptionChanged();return true;
+    })();
+    this.pageMetadataLatest = task;
+    return task;
   }
   isPageReadOnly(pageId) {
     const ownerId=this.editors.get(pageId)?.ownerNoteId ?? pageId;
@@ -242,7 +253,8 @@ export class WindowWorkspace {
   }
   async finishSettledResources(token,unavailablePageIds=[]) {
     const item=this.resourceSettlements.get(token);if(!item)return;
-    if(!await this.refreshPageMetadata())throw Error('NOTE_STATUS_UNAVAILABLE');
+    // One more read before giving up: the first can fail or be discarded while the move itself is already saved.
+    if(!await this.refreshPageMetadata() && !await this.refreshPageMetadata())throw Error('NOTE_STATUS_UNAVAILABLE');
     if(unavailablePageIds.length) {
       if(!await this.reconcileUnavailablePages(unavailablePageIds)) {
         const remaining=this.navigation.snapshot().tabs.some(tab=>tab.panes.some(pane=>pane.visited.some(id=>unavailablePageIds.includes(id))));
@@ -292,7 +304,7 @@ export class WindowWorkspace {
         });
       }
       const token=pending?.localToken??this.nextId();
-      let stage='metadata.prepare', operationId=pending?.command?.operationId;
+      let stage='metadata.prepare', operationId=pending?.command?.operationId, saved;
       try {
         let input=pending?.input;
         if(!pending?.uncertain){
@@ -310,7 +322,7 @@ export class WindowWorkspace {
         stage='command.submit';
         const promise=this.submitResourceChange(key,input);
         const entry=this.resourceWrites.get(key);if(entry){entry.localToken=token;operationId=entry.command?.operationId;}
-        const saved=await promise;
+        saved=await promise;
         const unavailable=method==='page.delete'?(saved.pageIds??[pageId]):method==='page.move'&&saved.spaceId!==this.spaceId?[pageId]:[];
         stage='window.reconcile';
         await this.finishResourceMutation(token,unavailable);
@@ -318,6 +330,8 @@ export class WindowWorkspace {
       } catch(error){
         this.recordResourceFailure(method,pageId,stage,error,operationId,token);
         if(!this.resourceWrites.get(key)?.uncertain)await this.finishResourceMutation(token,[]).catch(()=>{});
+        // The change was saved and only the window's follow-up failed: callers can still report it as done.
+        if(saved&&stage==='window.reconcile'&&error&&typeof error==='object')error.saved=saved;
         throw error;
       }
     })().finally(()=>this.preparing.delete(task));
@@ -693,24 +707,20 @@ export class WindowWorkspace {
     return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
       area: 'notes', parentFolderId, expectedRevision: view?.revision ?? 0, ...change });
   }
-  /** Show or hide one property (a table column) of a layout. A choice equal to the default is not stored. */
-  setCollectionProperty(parentFolderId, layout, id, visible) {
+  /** Show or hide one property for every layout. A choice equal to the default is not stored. */
+  setCollectionProperty(parentFolderId, id, visible) {
     return this.changeCollectionView(parentFolderId, view => {
       const settings = view?.properties ?? {};
-      const overrides = setPropertyVisible(FOLDER_COLLECTION, layout, settings[layout], id, visible);
-      const { [layout]: _previous, ...others } = settings;
-      const properties = normalizePropertySettings({ ...others, ...(overrides ? { [layout]: overrides } : {}) });
+      const visibility = setPropertyVisible(FOLDER_COLLECTION, settings.visibility, id, visible);
+      const properties = normalizePropertySettings({ ...settings, visibility });
       return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
     });
   }
-  /** Arrange a layout's properties as `ids` (every property, first to last). Pinned properties keep their place, and an
-   * arrangement equal to the default order is not stored, so a changed default reaches everyone who has not chosen. */
-  setCollectionPropertyOrder(parentFolderId, layout, ids) {
+  /** Arrange the properties as `ids` (every property, first to last) for every layout. An arrangement equal to the default
+   * order is not stored, so a changed default reaches everyone who has not chosen. */
+  setCollectionPropertyOrder(parentFolderId, ids) {
     return this.changeCollectionView(parentFolderId, view => {
-      const { order, ...rest } = view?.properties ?? {};
-      const { [layout]: _previous, ...otherOrders } = order ?? {};
-      const saved = setPropertyOrder(FOLDER_COLLECTION, layout, ids);
-      const properties = normalizePropertySettings({ ...rest, order: { ...otherOrders, ...(saved ? { [layout]: saved } : {}) } });
+      const properties = normalizePropertySettings({ ...(view?.properties ?? {}), order: setPropertyOrder(FOLDER_COLLECTION, ids) });
       return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
     });
   }

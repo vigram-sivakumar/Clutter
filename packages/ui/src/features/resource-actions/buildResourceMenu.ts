@@ -139,12 +139,12 @@ export function buildPageHeaderMenu(
 export function buildCollectionPreferencesMenu(
   target: ResourceMenuTarget,
   handlers: ResourceActionHandlers,
-  layout: 'list' | 'table' | 'card' = 'list'
+  layout: 'list' | 'table' | 'gallery' = 'list'
 ) {
   const menu = buildTargetMenu(target, collectionPreferencesMenuProfile, handlers);
   for (const item of menu.items) {
     if (item.id === `layout-${layout}`) item.selected = true;
-    if (item.id === 'layout-list') item.groupTitle = 'Layout';
+    if (item.id === 'layout-table') item.groupTitle = 'Layout';
   }
   return menu;
 }

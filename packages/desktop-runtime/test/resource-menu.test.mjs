@@ -229,9 +229,9 @@ test('collection Preferences and Create menus take their actions, order and divi
     'sort-by': { panel: { title: 'Sort by', items: [{ id: 'sort:name', label: 'Name' }] }, onSelect: (id, action) => calls.push(['sort', id, action]) },
   }, 'table');
   assert.deepEqual(preferences.items.map(item => [item.id, item.label, item.disabled === true, item.separatorBefore === true]), [
-    ['layout-list', 'List', true, false],
     ['layout-table', 'Table', false, false],
-    ['layout-card', 'Card', true, false],
+    ['layout-gallery', 'Gallery', true, false],
+    ['layout-list', 'List', true, false],
     ['view-properties', 'Properties', false, true],
     ['sort-by', 'Sort by', false, true],
     ['reset-view', 'Reset view', true, true],

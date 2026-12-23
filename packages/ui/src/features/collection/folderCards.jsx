@@ -35,8 +35,13 @@ export function childFolders({ folderId, folders = [], pages = [], pageMetadata 
   return sortResources(children, view?.sort, view?.manualOrder ?? []);
 }
 
-/** "2 Subfolders · 3 Notes", the wording and casing main's folder card uses. */
-export const folderSummary = folder => `${folder.subfolderCount} Subfolders · ${folder.noteCount} Notes`;
+/** "2 Subfolders" and "3 Notes", the wording and casing main's folder card uses, as two parts with a gap between them (no dot). */
+export const folderSummary = folder => (
+  <span className="folder-summary">
+    <span>{folder.subfolderCount} Subfolders</span>
+    <span>{folder.noteCount} Notes</span>
+  </span>
+);
 
 /** The folder's emoji or image icon (the folder icon when it has none). */
 function FolderLeading({ folder }) {

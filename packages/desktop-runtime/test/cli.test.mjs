@@ -798,49 +798,52 @@ test('installed CLI and MCP show, hide, reset and report folder properties throu
   assert.deepEqual(initial.sortable, ['name', 'created', 'updated', 'opened']);
   assert.equal(initial.revision, 0);
 
-  // The CLI turns Last opened on and Cover image off for the table; the saved choice holds only what differs from the default.
+  // The CLI turns Last opened on and Cover image off for every layout; the saved choice holds only what differs from the default.
   const shown = await json(f, ['folders', 'set-properties', ...common, '--revision', '0', '--show', 'opened', '--hide', 'cover', '--operation-id', 'cli-properties']);
-  assert.deepEqual(shown.properties, { table: { opened: true, cover: false } });
+  assert.deepEqual(shown.properties, { visibility: { opened: true, cover: false } });
   assert.equal(shown.revision, 1);
   assert.deepEqual(await json(f, ['folders', 'set-properties', ...common, '--revision', '0', '--show', 'opened', '--hide', 'cover', '--operation-id', 'cli-properties']), shown, 'replay returns the original receipt');
   assert.deepEqual((await viewOf()).properties, shown.properties);
   assert.deepEqual((await json(f, ['folders', 'properties', ...common])).visible, ['name', 'description', 'updated', 'opened']);
   // Turning something back to its default removes the entry. Name cannot be hidden.
   const back = await json(f, ['folders', 'set-properties', ...common, '--revision', '1', '--show', 'cover', '--hide', 'name', '--operation-id', 'cli-back']);
-  assert.deepEqual(back.properties, { table: { opened: true } });
+  assert.deepEqual(back.properties, { visibility: { opened: true } });
 
   // MCP reads the same choice and changes it with the same command; the CLI report follows.
   const listed = value(await client.callTool({ name: 'clutter_collection_view_list', arguments: { spaceId: space.spaceId, area: 'notes' } })).value.views;
-  assert.deepEqual(listed.find(item => item.parentFolderId === folder.folderId).properties, { table: { opened: true } });
+  assert.deepEqual(listed.find(item => item.parentFolderId === folder.folderId).properties, { visibility: { opened: true } });
   const viaMcp = value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
-    expectedRevision: 2, operationId: 'mcp-properties', properties: { list: { description: false }, table: { opened: true } } } })).value;
-  assert.deepEqual(viaMcp.properties, { list: { description: false }, table: { opened: true } });
+    expectedRevision: 2, operationId: 'mcp-properties', properties: { visibility: { description: false }, order: ['cover', 'name'] } } })).value;
+  assert.deepEqual(viaMcp.properties, { visibility: { description: false }, order: ['cover', 'name'] });
   assert.equal(viaMcp.sort.key, 'updated', 'a properties-only change leaves the sort alone');
-  assert.deepEqual((await json(f, ['folders', 'properties', ...common, '--layout', 'list'])).visible, ['name']);
-  // Unknown ids and layouts are refused by the CLI and by Core.
+  const viaCli = await json(f, ['folders', 'properties', ...common]);
+  assert.deepEqual(viaCli.available, ['cover', 'name', 'description', 'created', 'updated', 'opened']);
+  assert.deepEqual(viaCli.visible, ['cover', 'name', 'updated']);
+  // Unknown ids and the old per-layout shape are refused by the CLI and by Core.
   assert.equal((await json(f, ['folders', 'set-properties', ...common, '--revision', '3', '--show', 'size'], 1)).error.code, 'INVALID_ARGUMENT');
-  assert.equal(value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
-    expectedRevision: 3, operationId: 'mcp-bad', properties: { table: { size: true } } } })).error.code, 'INVALID_REQUEST');
+  for (const properties of [{ visibility: { size: true } }, { table: { opened: true } }])
+    assert.equal(value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
+      expectedRevision: 3, operationId: 'mcp-bad', properties } })).error.code, 'INVALID_REQUEST');
 
-  // Reset clears one layout and leaves the others; a sort change through the CLI keeps the choices.
-  const reset = await json(f, ['folders', 'set-properties', ...common, '--revision', '3', '--layout', 'table', '--reset', '--operation-id', 'cli-reset']);
-  assert.deepEqual(reset.properties, { list: { description: false } });
+  // Reset clears the properties and the order; a sort change through the CLI keeps the choices.
+  const reset = await json(f, ['folders', 'set-properties', ...common, '--revision', '3', '--reset', '--operation-id', 'cli-reset']);
+  assert.equal(reset.properties, undefined);
   const sorted = await json(f, ['folders', 'sort', ...common, '--revision', '4', '--by', 'name', '--operation-id', 'cli-sort']);
-  assert.deepEqual(sorted.properties, { list: { description: false } });
+  assert.equal(sorted.properties, undefined);
   assert.equal(sorted.sort.key, 'name');
 
-  // --order arranges a layout's properties: the saved order is the whole resolved order (Description keeps its place), it
-  // is reported with the properties, and a reset of that layout clears it while the other layouts' choices stay.
+  // --order arranges the properties: the saved order is the whole resolved order, it is reported with the properties, and a
+  // reset clears it.
   const ordered = await json(f, ['folders', 'set-properties', ...common, '--revision', '5', '--order', 'cover,updated', '--operation-id', 'cli-order']);
-  assert.deepEqual(ordered.properties, { list: { description: false }, order: { table: ['cover', 'description', 'updated', 'name', 'created', 'opened'] } });
+  assert.deepEqual(ordered.properties, { order: ['cover', 'updated', 'name', 'description', 'created', 'opened'] });
   const report = await json(f, ['folders', 'properties', ...common]);
-  assert.deepEqual(report.available, ['cover', 'description', 'updated', 'name', 'created', 'opened']);
-  assert.deepEqual(report.visible, ['cover', 'description', 'updated', 'name']);
+  assert.deepEqual(report.available, ['cover', 'updated', 'name', 'description', 'created', 'opened']);
+  assert.deepEqual(report.visible, ['cover', 'updated', 'name', 'description']);
   assert.deepEqual(report.sortable, ['name', 'created', 'updated', 'opened'], 'Sort by keeps the registry order');
   assert.equal((await json(f, ['folders', 'set-properties', ...common, '--revision', '6', '--order', 'size'], 1)).error.code, 'INVALID_ARGUMENT');
   assert.equal((await json(f, ['folders', 'set-properties', ...common, '--revision', '6', '--order', 'cover', '--reset'], 1)).error.code, 'INVALID_ARGUMENT');
   const cleared = await json(f, ['folders', 'set-properties', ...common, '--revision', '6', '--reset', '--operation-id', 'cli-order-reset']);
-  assert.deepEqual(cleared.properties, { list: { description: false } });
+  assert.equal(cleared.properties, undefined);
 });
 
 test('installed CLI and MCP read, choose and clear a folder layout through the same Core as the app', async t => {
@@ -853,7 +856,7 @@ test('installed CLI and MCP read, choose and clear a folder layout through the s
 
   // Nothing saved: the folder opens as a table and offers list, table and card.
   const initial = await json(f, ['folders', 'layout', ...common]);
-  assert.deepEqual([initial.layout, initial.saved, initial.default, initial.offered, initial.revision], ['table', null, 'table', ['list', 'table', 'card'], 0]);
+  assert.deepEqual([initial.layout, initial.saved, initial.default, initial.offered, initial.revision], ['table', null, 'table', ['table', 'gallery', 'list'], 0]);
 
   const chosen = await json(f, ['folders', 'set-layout', ...common, '--revision', '0', '--layout', 'list', '--operation-id', 'cli-layout']);
   assert.equal(chosen.layout, 'list'); assert.equal(chosen.revision, 1);

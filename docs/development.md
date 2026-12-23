@@ -676,10 +676,9 @@ preserves the order.
 `folders properties` reports which properties (the table's columns) a folder shows:
 `available`, `visible`, `locked` (Name is always shown) and `sortable`, resolved from
 Core's property registry and the saved choice. `folders set-properties` shows or
-hides properties for one `--layout` (table by default, list or card) with `--show`
+hides properties, the same for every layout, with `--show`
 and `--hide` (comma-separated IDs: name, description, created, updated, opened,
-cover), puts them in an order with `--order` (a property left out follows; in a table Description keeps its
-place, in a list Name divides the leading properties from the trailing ones; `folders properties` reports `order`) or returns the layout to its defaults and default order with `--reset`. `folders layout` reports the layout a folder opens in (`layout`, what is `saved`, the `default` and the `offered` layouts) and `folders set-layout` chooses `list`, `table` or `card` with `--layout`, or returns to the default with `--reset`; MCP does the same with `layout` (null returns to the default). It is the same
+cover), puts them in an order with `--order` (a property left out follows; in a list Name divides the leading properties from the trailing ones; `folders properties` reports `order`) or returns the properties to their defaults and default order with `--reset`. `folders layout` reports the layout a folder opens in (`layout`, what is `saved`, the `default` and the `offered` layouts) and `folders set-layout` chooses `table`, `gallery` or `list` with `--layout`, or returns to the default with `--reset`; MCP does the same with `layout` (null returns to the default). It is the same
 `collection.view.update` the app uses; a saved choice is only what differs from the
 default, and it is kept when the sort or order changes. The app's Properties panel reorders by drag or Alt+Arrow and
 saves through the same operation. Retry every mutation with the original inputs, revision and
@@ -692,7 +691,7 @@ Named MCP tools `clutter_collection_view_list` and
 `clutter_collection_view_update` expose `spaceId`, `area`, nullable
 `parentFolderId`, `sort: {key, descending}`, `expectedRevision`, `operationId`,
 optional `manualOrder: [{resourceType: "folder" | "page", resourceId}]` and optional
-`properties` (`{table: {opened: true, cover: false}}`, per layout, true shows and
+`properties` (`{visibility: {opened: true, cover: false}, order: ["cover", "name"]}`, shared by every layout, true shows and
 false hides; null clears every choice; omitted keeps them). `sort` is optional too,
 and an update must change at least one of sort, manualOrder or properties.
 View listing needs only the Space and area. Manual uses descending false.

@@ -1,6 +1,6 @@
 /** The I1a catalogue is the single source for request types and runtime schemas. */
 import { COLLECTION_LAYOUTS, PROPERTY_IDS } from './collection-properties.ts';
-import type { CollectionLayout, PropertyId, PropertyOverrides, PropertySettings } from './collection-properties.ts';
+import type { CollectionLayout, PropertyId, PropertySettings } from './collection-properties.ts';
 export type Json =
   null | boolean | number | string | Json[] | { [key: string]: Json };
 type Schema<T> = { json: Record<string, unknown>; parse(value: unknown): T };
@@ -504,15 +504,14 @@ export type PageMetadata = ReturnType<typeof parsePageMetadata>;
 export type PageMetadataList = ReturnType<typeof parsePageMetadataList>;
 export type PageMetadataUpdate = ReturnType<typeof parsePageMetadataUpdate>;
 const collectionSort = object({ key: union(literal('name'), literal('created'), literal('updated'), literal('opened'), literal('manual')), descending: boolean });
-// A saved choice per layout, per property: only a known layout and a known property id is accepted (the registry in
-// collection-properties.ts is the one list), and the value is true (show) or false (hide).
+// The saved property choices, shared by every layout: which properties are shown (true or false, by property id) and the
+// order they are in. Only a known property id is accepted (the registry in collection-properties.ts is the one list).
 const propertyOverrides = object(Object.fromEntries(PROPERTY_IDS.map(key => [key, optional(boolean)])) as Record<PropertyId, Schema<boolean | undefined>>);
 const propertyId = union(...PROPERTY_IDS.map(key => literal(key))) as Schema<PropertyId>;
-const propertyOrders = object(Object.fromEntries(COLLECTION_LAYOUTS.map(layout => [layout, optional(arrayOf(propertyId, PROPERTY_IDS.length))])) as Record<CollectionLayout, Schema<readonly PropertyId[] | undefined>>);
 const collectionProperties = object({
-  ...Object.fromEntries(COLLECTION_LAYOUTS.map(layout => [layout, optional(propertyOverrides)])) as Record<CollectionLayout, Schema<PropertyOverrides | undefined>>,
-  // The order each layout shows its properties in (intent only; the registry's order when absent).
-  order: optional(propertyOrders),
+  visibility: optional(propertyOverrides),
+  // The order the properties are shown in (intent only; the registry's order when absent).
+  order: optional(arrayOf(propertyId, PROPERTY_IDS.length)),
 }) as Schema<PropertySettings>;
 const collectionLayout = union(...COLLECTION_LAYOUTS.map(layout => literal(layout))) as Schema<CollectionLayout>;
 const collectionFields = {
@@ -551,7 +550,7 @@ export const catalogue = {
   'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: folderArea }),
   'collection.view.update': object({ ...base, method: literal('collection.view.update'), area: folderArea,
     parentFolderId: union(id, literalNull()), sort: optional(collectionSort), manualOrder: optional(arrayOf(resourceRef, 10000)),
-    // Omitted keeps the saved choices; null clears them; an object replaces them (a layout's overrides, by property id).
+    // Omitted keeps the saved choices; null clears them; an object replaces them (`visibility` by property id, and `order`).
     properties: optional(union(collectionProperties, literalNull())),
     // Omitted keeps the saved layout; null returns to the collection's default.
     layout: optional(union(collectionLayout, literalNull())),

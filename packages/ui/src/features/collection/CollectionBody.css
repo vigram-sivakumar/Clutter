@@ -5,14 +5,13 @@
 }
 
 /* A collection page's body: the same side inset (--content-width) and cap (--page-width-max) as the title above it.
-   No margin: spacing is padding only. */
+   No margin and no padding above or below, as in main: the space is the page's own gap under the title and its scroll clearance after the body. */
 .collection-body {
   align-self: center;
   flex: none;
   width: var(--content-width);
   max-width: var(--page-width-max);
   min-width: 0;
-  padding-block: var(--space-16) var(--space-40);
 }
 
 /* The sections of a collection body (subfolder cards, then the notes) are one column with a gap between them. */
@@ -25,4 +24,9 @@
 /* The body is the selection's scope (Select all, Escape): focusable by script, never drawn as focused. */
 .collection-body[data-item-selection-scope]:focus {
   outline: none;
+}
+
+/* An empty collection: the body takes the room left under the title, so its empty state is centered in the page body area. */
+.collection-body--empty {
+  flex: 1 1 auto;
 }

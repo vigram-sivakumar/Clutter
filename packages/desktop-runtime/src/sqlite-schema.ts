@@ -212,8 +212,8 @@ export const profileResourceSchema = `
     revision INTEGER NOT NULL CHECK(revision>=1),
     -- Schema 25: the user's shown/hidden property choices per layout (JSON, intent only); NULL is no choices.
     properties TEXT,
-    -- Schema 26: the layout the user chose (list, table or card); NULL is the collection's default.
-    layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','card')), PRIMARY KEY(space_id,area,parent_id)
+    -- Schema 26: the layout the user chose (list, table or gallery; it was called card until renamed); NULL is the collection's default.
+    layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery')), PRIMARY KEY(space_id,area,parent_id)
   );
   CREATE TABLE IF NOT EXISTS resource_operations (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,

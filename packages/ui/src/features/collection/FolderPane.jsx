@@ -1,7 +1,6 @@
 import React, { memo, useMemo, useRef, useState } from 'react';
 import { FOLDER_COLLECTION, defaultCollectionSort, resolveLayout, resolveProperties, stable } from '@clutter/core';
 import { PageDescription } from '../../components/page/PageDescription';
-import { EmptyEntry } from '../../components/entry/EmptyEntry.jsx';
 import { Table } from '../../components/table/Table.jsx';
 import { List } from '../../components/list/List.jsx';
 import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
@@ -17,6 +16,7 @@ import { folderNotes, noteTableColumns } from './noteTableData.mjs';
 import { noteTableRows } from './noteTable.jsx';
 import { noteListItems } from './noteList.jsx';
 import { NoteCardGrid } from './noteCards.jsx';
+import { CollectionEmptyState } from './CollectionEmptyState.jsx';
 import { notePreviewSource } from './notePreviewSource.mjs';
 import { FolderCardGrid, childFolders } from './folderCards.jsx';
 import { useCollectionSelection } from './useCollectionSelection.js';
@@ -73,12 +73,12 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   const sort = view?.sort;
   // One sort writer for the Preferences menu and the table headers.
   const changeSort = !model.frozen ? key => runResourceMenuChange(toast, () => model.setCollectionSort(folderId, key), 'folder') : undefined;
-  // The layout is the folder's saved choice (the definition's default until chosen); each layout has its own properties.
+  // The layout is the folder's saved choice (the definition's default until chosen); every layout shares the folder's properties.
   // What it shows is the registry's resolution of the folder's saved choices.
   const layout = resolveLayout(FOLDER_COLLECTION, view?.layout);
-  const properties = useMemo(() => resolveProperties(FOLDER_COLLECTION, layout, view?.properties?.[layout], view?.properties?.order?.[layout]), [layout, view?.properties]);
-  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, layout, ids), 'folder') : undefined;
-  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, layout, id, visible), 'folder') : undefined;
+  const properties = useMemo(() => resolveProperties(FOLDER_COLLECTION, view?.properties), [view?.properties]);
+  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, ids), 'folder') : undefined;
+  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, id, visible), 'folder') : undefined;
   const changeLayout = !model.frozen ? next => runResourceMenuChange(toast, () => model.setCollectionLayout(folderId, next), 'folder') : undefined;
   // The header arrow marks a sort the user chose; the default order (Last edited, newest first) shows none, as in main.
   const explicitSort = view && stable(view.sort) !== stable(defaultCollectionSort) ? view.sort : undefined;
@@ -95,9 +95,11 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   // Dragging notes and subfolder cards onto a subfolder card moves them into it.
   const moveDrag = useCollectionMoveDrag({
     enabled: Boolean(itemActions) && writable, folders, selection,
-    onDrop: (items, destinationId) => itemActions.dropItems(
+    // Into a folder, or between two folders of the tree: the parent and, for a line, where in it (before or after a row).
+    onDrop: (items, target) => itemActions.dropItems(
       items.map(item => item.kind === 'note' ? { kind: 'note', id: item.id } : { kind: 'folder', record: folders?.find(folder => folder.folderId === item.id) }).filter(entry => entry.kind === 'note' || entry.record),
-      destinationId),
+      target.kind === 'inside' ? target.folderId : target.parentId,
+      target.kind === 'insert' ? { anchorFolderId: target.rowId, edge: target.edge } : undefined),
   });
   const noteSelection = note => selection.selectionFor('note:' + note.pageId, note.title);
   const folderSelection = child => selection.selectionFor('folder:' + child.folderId, child.title);
@@ -105,9 +107,10 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   // the name, icon and description together). The handlers are the window's own (`itemActions`, from the app); a frozen
   // window has none, so its items keep the platform's menu.
   const { show: showItemMenu, element: itemMenuElement } = useContextMenu();
-  // Right-click on a checked item while several are selected opens one menu for the whole selection. The actions are offered
-  // when the window has handlers; each runs the same single-item handler per item, one after the other.
-  const selectedTargets = () => selection.selectedIds.map(id => {
+  // In selection mode a right-click on any item opens one menu for the selection (an unchecked item is added to it first). The
+  // actions are offered when the window has handlers; each runs the same single-item handler per item, one after the other.
+  // Each takes the targets it acts on, so a menu opened from this render acts on the selection it was opened with.
+  const targetsFor = ids => ids.map(id => {
     if (id.startsWith('note:')) {
       const saved = pageMetadata.find(item => item.pageId === id.slice(5));
       return saved && { kind: 'note', id: saved.pageId, saved, favorite: saved.favorite === true };
@@ -115,37 +118,43 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
     const record = folders?.find(item => item.folderId === id.slice(7));
     return record && { kind: 'folder', id: record.folderId, saved: record, favorite: record.favorite === true };
   }).filter(Boolean);
-  const runOnSelection = async (action) => {
-    for (const target of selectedTargets()) await action(target);
+  const selectedTargets = () => targetsFor(selection.selectedIds);
+  const runOn = async (targets, action) => {
+    for (const target of targets) await action(target);
   };
-  const favoriteSelection = () => {
-    const targets = selectedTargets();
+  const favoriteTargets = targets => {
     const favorite = !targets.every(target => target.favorite);
-    return runOnSelection(target => target.favorite === favorite ? undefined : target.kind === 'note'
+    return runOn(targets, target => target.favorite === favorite ? undefined : target.kind === 'note'
       ? itemActions.favoriteNote(target.id, target.saved.revision, favorite)
       : itemActions.favoriteFolder(target.id, target.saved.revision, favorite));
   };
-  const trashSelection = () => runOnSelection(target => target.kind === 'note'
+  const trashTargets = targets => runOn(targets, target => target.kind === 'note'
     ? itemActions.noteAction('trash', target.id) : itemActions.trashFolder(target.id, target.saved.revision));
   // While the move picker opened from the header button is open, the button shows its open state (as Preferences does).
   const [moveOpen, setMoveOpen] = useState(false);
-  const moveSelection = trigger => {
+  const moveTargets = (targets, trigger) => {
     const header = Boolean(trigger?.closest?.('.page-title-section__actions'));
     const handoff = returnFocusTo(trigger, header ? 'end' : undefined);
     const opened = itemActions.moveItems(
-      selectedTargets().map(target => target.kind === 'note' ? { kind: 'note', id: target.id } : { kind: 'folder', record: target.saved }),
+      targets.map(target => target.kind === 'note' ? { kind: 'note', id: target.id } : { kind: 'folder', record: target.saved }),
       header ? { ...handoff, onClose: () => { setMoveOpen(false); handoff.onClose(); }, onEscape: () => { setMoveOpen(false); handoff.onEscape(); } } : handoff);
     if (header && opened) setMoveOpen(true);
   };
+  const favoriteSelection = () => favoriteTargets(selectedTargets());
+  const trashSelection = () => trashTargets(selectedTargets());
+  const moveSelection = trigger => moveTargets(selectedTargets(), trigger);
   const openSelectionMenu = (event, id) => {
-    if (!itemActions || selection.selectedIds.length < 2 || !selection.isChecked(id)) return false;
-    const targets = selectedTargets();
-    if (targets.length < 2 || targets.some(target => target.saved.status === 'trashed')) return false;
+    if (!itemActions || !selection.active) return false;
+    const ids = selection.isChecked(id) ? selection.selectedIds : [...selection.selectedIds, id];
+    const targets = targetsFor(ids);
+    if (targets.length === 0 || targets.some(target => target.saved.status === 'trashed')) return false;
+    if (!selection.isChecked(id)) selection.toggle(id);
+    const trigger = event.currentTarget;
     showItemMenu(event, buildSelectionMenu({
       count: targets.length, total: selection.total, allFavorite: targets.every(target => target.favorite),
       onSelectAll: selection.selectAll, onClear: selection.clear,
-      onFavorite: favoriteSelection, onTrash: trashSelection,
-      onMove: () => moveSelection(event.currentTarget),
+      onFavorite: () => favoriteTargets(targets), onTrash: () => trashTargets(targets),
+      onMove: () => moveTargets(targets, trigger),
     }));
     return true;
   };
@@ -187,6 +196,8 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   });
   const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
   const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
+  // New note: the header's Create and the empty state's action are the same command.
+  const createNote = writable && !model.resourceSettlements?.size ? () => runResourceMenuChange(toast, () => model.create(folderId), 'note') : undefined;
   const actions = !descriptor.missing && (
     <CollectionHeaderActions resourceId={folderId}
       selection={itemActions && selection.active && selectedTargets().length > 0 ? {
@@ -210,7 +221,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
         hasChoices,
       }}
       create={{
-        onAdd: writable && !model.resourceSettlements?.size ? () => runResourceMenuChange(toast, () => model.create(folderId), 'note') : undefined,
+        onAdd: createNote,
         onAddFolder: writable && onNewFolder ? trigger => onNewFolder(folderId, trigger) : undefined,
       }}
     />
@@ -250,13 +261,14 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       {!descriptor.missing && (notes.length || subfolders.length
         ? <div className="collection-body" ref={marquee.ref} {...selection.scopeProps} onKeyDown={selectionKeys}>
           {subfolders.length > 0 && <FolderCardGrid label={'Subfolders in ' + descriptor.title} folders={subfolders} onOpen={id => model.openFolder(id)} onContextMenu={folderMenu} selectionFor={folderSelection} dragFor={moveDrag.dragFor} />}
-          {notes.length > 0 && (layout === 'card'
+          {notes.length > 0 && (layout === 'gallery'
             ? <NoteCardGrid label={'Notes in ' + descriptor.title} notes={notes} onOpen={id => model.open(id)} onContextMenu={noteMenu} selectionFor={noteSelection} dragFor={moveDrag.dragFor} visible={properties.visible} previewSource={notePreviewSource(model)} />
             : layout === 'list'
               ? <List label={'Notes in ' + descriptor.title} items={items} />
               : <Table label={'Notes in ' + descriptor.title} columns={noteTableColumns(explicitSort, changeSort, properties.visible)} rows={rows} />)}
         </div>
-        : <div className="collection-body"><EmptyEntry>No notes yet</EmptyEntry></div>)}
+        // A folder with nothing in it: main's empty state, with a New note action where the header's Create is available.
+        : <div className="collection-body collection-body--empty"><CollectionEmptyState message="Create notes or folders to organize your notes" action={createNote ? { label: 'New note', onClick: createNote } : undefined} /></div>)}
       {itemMenuElement}
       {moveDrag.overlay}
     </CollectionPage>

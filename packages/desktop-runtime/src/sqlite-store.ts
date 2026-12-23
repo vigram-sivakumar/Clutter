@@ -2,6 +2,7 @@ import { resolveFolderStatuses } from '../../core/src/folder-lifecycle.ts';
 import { folderMoveError } from '../../core/src/folder-placement.ts';
 import { activeFolderCopySources } from '../../core/src/resource-duplication.ts';
 import { defaultCollectionSort, placeResource } from '../../core/src/resource-sort.ts';
+import { upgradePropertySettings } from '../../core/src/collection-properties.ts';
 import type { CollectionLayout, PropertySettings } from '../../core/src/collection-properties.ts';
 import { purgeSpaceFiles } from './purge-space-files.mjs';
 import { hash } from './media-formats.mjs';
@@ -265,6 +266,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         this.finishUnreferencedAssets();
         return;
       }
+      this.migrateGalleryLayout();
       this.verify(existingDisposableId);
       this.finishSpaceDeletions();
       this.finishUnreferencedAssets();
@@ -289,10 +291,38 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.exec('ALTER TABLE collection_views ADD COLUMN properties TEXT');
   }
 
+  /** The gallery layout was stored as `card`. A store whose `collection_views` still allows `card` is rebuilt to allow `gallery`
+   * (SQLite cannot change a CHECK in place) and its saved `card` layouts become `gallery`. A store already rebuilt, or one
+   * without the layout column yet (an older schema the upgrade adds it to), is left alone. */
+  private migrateGalleryLayout(): void {
+    const table = this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='collection_views'").get();
+    if (!table || !String(table.sql).includes("'card'")) return;
+    // Legacy rename behaviour: triggers that name `collection_views` must keep naming it, not follow the rename.
+    this.db.exec('PRAGMA legacy_alter_table=ON');
+    try {
+      atomic(this.db, () => {
+        this.db.exec('ALTER TABLE collection_views RENAME TO collection_views_before_gallery');
+        this.db.exec(`CREATE TABLE collection_views (
+          space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+          area TEXT NOT NULL CHECK(area IN ('notes','assets','templates')),
+          parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
+          descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
+          revision INTEGER NOT NULL CHECK(revision>=1),
+          properties TEXT,
+          layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery')), PRIMARY KEY(space_id,area,parent_id)
+        )`);
+        this.db.exec(`INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout)
+          SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,CASE layout WHEN 'card' THEN 'gallery' ELSE layout END
+          FROM collection_views_before_gallery`);
+        this.db.exec('DROP TABLE collection_views_before_gallery');
+      });
+    } finally { this.db.exec('PRAGMA legacy_alter_table=OFF'); }
+  }
+
   /** Schema 26: the layout the user chose on a collection view (NULL: the collection's default). */
   private ensureCollectionViewLayout(): void {
     if (!this.db.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'))
-      this.db.exec("ALTER TABLE collection_views ADD COLUMN layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','card'))");
+      this.db.exec("ALTER TABLE collection_views ADD COLUMN layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery'))");
   }
 
   private ensurePageRoleColumns(): void {
@@ -746,10 +776,15 @@ export class SqliteProfile implements ProfileSpaceStore {
   listCollectionViews(spaceId: string, area: FolderArea): CollectionView[] {
     if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
     return this.db.prepare('SELECT * FROM collection_views WHERE space_id=? AND area=? ORDER BY parent_id').all(spaceId, area)
-      .map(row => parseCollectionView({ spaceId, area, parentFolderId: row.parent_id || null,
-        sort: { key: row.sort_key, descending: Boolean(row.descending) }, manualOrder: JSON.parse(String(row.manual_order)), revision: row.revision,
-        ...(row.properties === null || row.properties === undefined ? {} : { properties: JSON.parse(String(row.properties)) }),
-        ...(row.layout === null || row.layout === undefined ? {} : { layout: String(row.layout) }) }));
+      .map(row => {
+        // Choices saved per layout, before the layouts shared them, are read as the shared choices of the folder's layout.
+        const properties = row.properties === null || row.properties === undefined ? undefined
+          : upgradePropertySettings(JSON.parse(String(row.properties)), row.layout === null ? null : String(row.layout));
+        return parseCollectionView({ spaceId, area, parentFolderId: row.parent_id || null,
+          sort: { key: row.sort_key, descending: Boolean(row.descending) }, manualOrder: JSON.parse(String(row.manual_order)), revision: row.revision,
+          ...(properties ? { properties } : {}),
+          ...(row.layout === null || row.layout === undefined ? {} : { layout: String(row.layout) }) });
+      });
   }
 
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null, expectedRevision: number,

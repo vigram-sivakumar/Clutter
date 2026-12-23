@@ -5,7 +5,7 @@ import { FOLDER_COLLECTION, defaultCollectionSort, propertyLabel, propertySortKe
  * the folder offers, in the property registry's order and with its labels, then Manual (a saved order, not a property).
  * The catalog owns the action and where it appears; the registry owns what the choices are. */
 const sortChoices = [
-  ...resolveProperties(FOLDER_COLLECTION, 'table').sortable.map(id => ({ id: propertySortKey(id), label: propertyLabel(id) })),
+  ...resolveProperties(FOLDER_COLLECTION).sortable.map(id => ({ id: propertySortKey(id), label: propertyLabel(id) })),
   { id: 'manual', label: 'Manual' },
 ];
 

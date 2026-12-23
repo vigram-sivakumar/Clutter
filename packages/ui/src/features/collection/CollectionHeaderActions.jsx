@@ -24,18 +24,10 @@ export function CollectionPreferences({ resourceId, view, onSortChange, onProper
     // Only the layouts the collection offers are available; the others stay unavailable.
     ...(onLayoutChange && Object.fromEntries((view?.layouts ?? []).map(offered => [`layout-${offered}`, () => onLayoutChange(offered)]))),
     ...(onPropertyChange && view?.properties && {
-      // The panel: the properties that have a place (each switches on or off and drags, or Alt+Arrow, into a new order), then a
-      // divider and the ones that have no place (a table's Description, drawn under the title): an eye only, no grip.
+      // The panel: every property switches on or off and drags (or Alt+Arrow) into a new order, the same in every layout.
       'view-properties': { panel: { title: 'Properties', items: [], content: (() => {
-        const { ordered, detached } = propertyItems(view.properties);
         const toggle = id => onPropertyChange(id, !view.properties.visible.includes(id));
-        return (
-          <>
-            {ordered.length > 0 && <ReorderList label="Properties" rowRole="menuitemcheckbox" items={ordered} onToggle={toggle} onReorder={onPropertyOrderChange} />}
-            {ordered.length > 0 && detached.length > 0 && <div className="menu__divider" role="separator" />}
-            {detached.length > 0 && <ReorderList label={ordered.length ? 'Title options' : 'Properties'} rowRole="menuitemcheckbox" items={detached} onToggle={toggle} alignGrip={ordered.length > 0} />}
-          </>
-        );
+        return <ReorderList label="Properties" rowRole="menuitemcheckbox" items={propertyItems(view.properties)} onToggle={toggle} onReorder={onPropertyOrderChange} />;
       })() }, onSelect: () => {} },
     }),
     ...(onSortChange && {

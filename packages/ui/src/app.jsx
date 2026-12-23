@@ -25,8 +25,7 @@ import { PageBanner } from './components/page/PageBanner.jsx';
 import { NoteEditDialog } from './features/page/NoteEditDialog.jsx';
 import { noteTrashBanner, NoteDeleteDialog } from './features/page/NoteLifecycle.jsx';
 import { FolderMoveDialog } from './features/sidebar/notes/FolderMoveDialog.jsx';
-import { AppIcon } from './components/icon/AppIcon.jsx';
-import { showFolderMoveToast, showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
+import { showFolderMoveToast, showFolderMovesToast, showFolderTrashToast } from './features/sidebar/notes/folderChangeToast.jsx';
 import { PageWithCover } from './features/page/PageWithCover.jsx';
 import { DailyNoteNavControls } from './features/page/DailyNoteNavControls.jsx';
 import { PageMoreActions } from './features/page/PageMoreActions.jsx';
@@ -40,6 +39,7 @@ import { SidebarToggle } from './features/sidebar/SidebarToggle.jsx';
 import { OverlayBackdropChrome } from './components/overlay/Overlay';
 import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useMaxWidth } from './interaction/useMaxWidth';
+import { useSidebarVisibility } from './features/sidebar/useSidebarVisibility.mjs';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
 import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
 import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
@@ -58,7 +58,7 @@ import { folderPath } from './features/collection/collectionDescriptors.mjs';
 const DEFAULT_PAGE_DIVIDER = 'solid';
 
 const COVER_HIDE_BREAKPOINT = 720;
-const COVER_SIDEBAR_BREAKPOINT = 920;
+const SIDEBAR_COLLAPSE_BREAKPOINT = 920;
 const STARTUP_REVEAL_TIMEOUT_MS = 500;
 
 function useModel(model, select) {
@@ -333,6 +333,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     },'trash');
     if(action==='restore')runResourceMenuChange(toast,()=>model.restoreNote(id,metadata.revision),'restore');
   };
+  // The inverse of a move for a note or a folder source.
+  const prepareMoveUndo = (source, moved, original) =>
+    source.kind === 'note' ? model.prepareNoteMoveUndo(moved, original) : model.prepareFolderMoveUndo(moved, original);
   // A move source for each note or folder entry, as the move dialog and the drop need it.
   const moveSources = entries => entries.map(entry => {
     if (entry.kind === 'folder') return { spaceId: model.spaceId, folder: entry.record };
@@ -355,20 +358,28 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       setBatchMove({ kind: 'batch', spaceId: model.spaceId, ...handoff, batch, folder: batch[0].folder, recentDestinations: {} });
       return true;
     },
-    // Dragged onto a subfolder card: the same moves, one after the other. One item keeps its Undo; several report a count.
-    dropItems: (entries, destinationId) => {
-      const sources = moveSources(entries);
+    // Dropped into a folder, or between two folders of the sidebar tree (`placement`: a row and before or after it): the same
+    // moves, one after the other. One item keeps its Undo; several report a count. With a placement each folder is placed
+    // against its destination's current order (read again after every move, since each placement changes it): before the row,
+    // they keep their order; after it, each follows the one before. An item already in the destination stays put, except a
+    // folder placed between rows, which is a reorder.
+    dropItems: (entries, destinationId, placement) => {
+      const sources = moveSources(entries).filter(source => (placement && source.kind === 'folder')
+        || (source.folder.parentFolderId ?? null) !== (destinationId ?? null));
       if (!sources.length) return;
       runResourceMenuChange(toast, async () => {
         const moved = [];
+        let anchor = placement?.anchorFolderId;
         for (const source of sources) {
           const { folderId, revision } = source.folder;
-          moved.push(source.kind === 'note' ? await model.moveNote(folderId, revision, model.spaceId, destinationId)
-            : await model.moveFolder(folderId, revision, model.spaceId, destinationId));
+          if (source.kind === 'note') { moved.push(await model.moveNote(folderId, revision, model.spaceId, destinationId)); continue; }
+          const position = placement && { anchorFolderId: anchor, edge: placement.edge,
+            expectedViewRevision: model.collectionViews.find(view => (view.parentFolderId ?? null) === (destinationId ?? null))?.revision ?? 0 };
+          moved.push(await model.moveFolder(folderId, revision, model.spaceId, destinationId, position));
+          if (placement?.edge === 'after') anchor = folderId;
         }
-        if (sources.length === 1) showFolderMoveToast(toast, sources[0], moved[0], (result, original) =>
-          sources[0].kind === 'note' ? model.prepareNoteMoveUndo(result, original) : model.prepareFolderMoveUndo(result, original));
-        else toast.show({ title: `Moved ${sources.length} items`, leading: <AppIcon icon="arrowDownRight" /> });
+        if (sources.length === 1) showFolderMoveToast(toast, sources[0], moved[0], (result, original) => prepareMoveUndo(sources[0], result, original));
+        else showFolderMovesToast(toast, sources.map((source, index) => ({ source, moved: moved[index] })), prepareMoveUndo);
       }, 'arrowDownRight');
     },
     trashFolder: (id, revision) => runResourceMenuChange(toast, async () => {
@@ -389,14 +400,14 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const previewPage = { ...samplePage, emoji: sampleIdentity.emoji, image: sampleIdentity.image };
   const [revealed, setRevealed] = useState(false);
   const sidebarState = useModel(model, savedSidebarState);
-  const sidebarVisible = sidebarState.visible;
   const sidebarWidth = sidebarState.width ?? undefined;
-  const setSidebarVisible = update => model.setSidebarState(previous => ({ ...previous,
-    visible: typeof update === 'function' ? update(previous.visible) : update }));
+  const setSavedSidebarVisible = visible => model.setSidebarState(previous => ({ ...previous, visible }));
   const setSidebarWidth = width => model.setSidebarState(previous => ({ ...previous, width }));
   const [sidebarSliding, setSidebarSliding] = useState(false);
   const compact = useMaxWidth(ownerDocument.defaultView, COVER_HIDE_BREAKPOINT);
-  const narrow = useMaxWidth(ownerDocument.defaultView, COVER_SIDEBAR_BREAKPOINT);
+  const narrow = useMaxWidth(ownerDocument.defaultView, SIDEBAR_COLLAPSE_BREAKPOINT);
+  const { visible: sidebarVisible, toggle: toggleSidebarVisible } =
+    useSidebarVisibility(ownerDocument.defaultView, sidebarState.visible, setSavedSidebarVisible, narrow);
   const coverSuppressed = compact || (narrow && Boolean(sidebar && sidebarVisible));
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
@@ -457,7 +468,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if (sidebarVisible && sidebarSlot.current?.contains(ownerDocument.activeElement)) {
       sidebarToggle.current?.focus({ preventScroll: true });
     }
-    setSidebarVisible((visible) => !visible);
+    toggleSidebarVisible();
   }
 
   // Parent folders, outermost first. Choosing one reveals it in the Notes sidebar.
@@ -649,7 +660,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       {batchMove&&<FolderMoveDialog source={batchMove} spaces={spaces} listFolders={model.listFolders}
         recentDestinations={{}} onUseDestination={()=>{}}
         onMoveFolder={(id,revision,...rest)=>batchMove.batch.find(item=>item.folder.folderId===id)?.kind==='note'?model.moveNote(id,revision,...rest):model.moveFolder(id,revision,...rest)}
-        onPrepareMoveUndo={()=>()=>Promise.resolve()}
+        onPrepareMoveUndo={(moved,original,item)=>prepareMoveUndo(item,moved,original)}
         onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{batchMove.onClose();setBatchMove(null);}} onEscape={()=>{batchMove.onEscape();setBatchMove(null);}} />}
       {folderMove&&<FolderMoveDialog source={folderMove} spaces={spaces} listFolders={model.listFolders}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveFolder(...args)} onPrepareMoveUndo={(moved,original)=>model.prepareFolderMoveUndo(moved,original)}

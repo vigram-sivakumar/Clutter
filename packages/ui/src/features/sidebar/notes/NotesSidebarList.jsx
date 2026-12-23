@@ -197,7 +197,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       <SidebarSection
         hasHeader
         title="Folders"
-        contentProps={{ ref: drag.rootRef }}
+        // The tree is also where a folder page's folders are dropped, between rows like the tree's own reorder (useCollectionMoveDrag).
+        contentProps={{ ref: drag.rootRef, 'data-folder-drop-root': onDropFolder ? '' : undefined }}
         headerRef={foldersHeader}
         isCollapsible
         isTitleToggle

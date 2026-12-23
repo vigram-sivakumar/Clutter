@@ -39,6 +39,23 @@ export function showFolderMoveToast(toast, source, moved, prepareUndo) {
     pendingTitle: 'Undoing move…', successTitle: 'Move undone', undoChange });
 }
 
+/** Several moved items as one toast. Undo puts each back where it came from, last move first; one already put back is not
+ * touched again when Retry resumes after an unconfirmed attempt. `moves` is `[{source, moved}]` and `prepareUndo` is called with
+ * `(source, moved, original)` for each, as the single-item toast does. */
+export function showFolderMovesToast(toast, moves, prepareUndo) {
+  const steps = moves.map(({ source, moved }) => ({ done: false,
+    run: prepareUndo(source, moved, { spaceId: source.spaceId, parentFolderId: source.folder.parentFolderId }) }));
+  const undoChange = async () => {
+    for (const step of [...steps].reverse()) {
+      if (step.done) continue;
+      await step.run();
+      step.done = true;
+    }
+  };
+  showUndoToast(toast, { icon: 'arrowDownRight', title: `Moved ${moves.length} items`,
+    pendingTitle: 'Undoing move…', successTitle: 'Moves undone', undoChange });
+}
+
 export function showFolderTrashToast(toast, trashed, prepareUndo) {
   const undoChange = prepareUndo(trashed);
   showUndoToast(toast, { icon: 'trash', title: <>Moved “<span className="toast__name">{trashed.name}</span>” to Trash</>,

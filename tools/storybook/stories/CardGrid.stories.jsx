@@ -149,7 +149,7 @@ export const ReadyPreview = {
 
 export const ReadyPreviewDark = { ...ReadyPreview, globals: { theme: 'dark' }, play: undefined };
 
-// Subfolders: a row of compact header-only cards (title, then "N Subfolders · N Notes"), above the notes. There is no create card.
+// Subfolders: a row of compact header-only cards (title, then "N Subfolders" and "N Notes" with a gap), above the notes. There is no create card.
 function SubfoldersAndNotes() {
   const folders = childFolders(subfolderSource);
   const notes = folderNotes({ ...folderSource({ wide: sampleWide, square: sampleSquare }), view: { sort: { key: 'updated', descending: true } } }).slice(0, 3);
@@ -166,8 +166,9 @@ export const Subfolders = {
   play: async ({ canvasElement }) => {
     const cards = within(canvasElement).getAllByRole('list')[0].querySelectorAll('.card');
     expect([...cards].map(card => card.querySelector('.card__title').textContent.slice(0, 7))).toEqual(['Berries', 'Citrus', 'Stone f']);
-    expect(cards[0].querySelector('.card__description').textContent).toBe('1 Subfolders · 2 Notes');
-    expect(cards[1].querySelector('.card__description').textContent).toBe('0 Subfolders · 1 Notes');
+    const counts = card => [...card.querySelectorAll('.folder-summary > span')].map(node => node.textContent).join(' | ');
+    expect(counts(cards[0])).toBe('1 Subfolders | 2 Notes');
+    expect(counts(cards[1])).toBe('0 Subfolders | 1 Notes');
   },
 };
 

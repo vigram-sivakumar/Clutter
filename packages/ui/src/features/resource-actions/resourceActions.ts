@@ -72,9 +72,9 @@ const resourceDefinitions = [
   { id: 'from-template', label: 'From template', icon: 'template', group: 'create' },
   { id: 'select-default-template', label: 'Select template', icon: 'plus', group: 'default-template' },
   // The collection Preferences menu (a folder page's settings button): Layout, Properties, Sort by, Reset view.
-  { id: 'layout-list', label: 'List', icon: 'multiLine', group: 'layout' },
   { id: 'layout-table', label: 'Table', icon: 'table', group: 'layout' },
-  { id: 'layout-card', label: 'Card', icon: 'card', group: 'layout' },
+  { id: 'layout-gallery', label: 'Gallery', icon: 'card', group: 'layout' },
+  { id: 'layout-list', label: 'List', icon: 'multiLine', group: 'layout' },
   { id: 'view-properties', label: 'Properties', icon: 'info', group: 'properties' },
   { id: 'reset-view', label: 'Reset view', icon: 'refresh', group: 'reset' },
   { id: 'rename', label: 'Rename', icon: 'notePencil', group: 'identity' },

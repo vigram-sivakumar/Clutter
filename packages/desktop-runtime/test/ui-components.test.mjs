@@ -1050,3 +1050,58 @@ test('Card draws its header, divider and content, opens by click or key only whe
   for (const file of ['components/card/Card.css', 'components/card-grid/CardGrid.css'])
     assert.equal(/(^|[\s;{])margin(-[a-z]+)?\s*:/m.test(readFileSync(resolve('packages/ui/src', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/margin\s*:\s*0\s*;/g, '')), false, file + ' sets a margin');
 });
+
+test('the sidebar collapses in a narrow window, a toggle there is temporary and survives a remount', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React, { useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { useSidebarVisibility } from './features/sidebar/useSidebarVisibility.mjs';
+        window.saved = { visible: true };
+        function Probe({ narrow }) {
+          const [, again] = useState(0);
+          const { visible, toggle } = useSidebarVisibility(window, window.saved.visible,
+            value => { window.saved.visible = value; again(n => n + 1); }, narrow);
+          return <button onClick={toggle}>{visible ? 'open' : 'closed'}</button>;
+        }
+        const root = createRoot(document.querySelector('#root'));
+        window.show = (narrow, key = 'a') => root.render(<Probe key={key} narrow={narrow} />);
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    const { document } = dom.window;
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    const label = async (expected) => {
+      for (let n = 0; n < 100 && document.querySelector('button')?.textContent !== expected; n++)
+        await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(document.querySelector('button').textContent, expected);
+    };
+    dom.window.show(false);
+    await label('open');
+    dom.window.show(true);
+    await label('closed');
+    document.querySelector('button').click();
+    await label('open');
+    assert.equal(dom.window.saved.visible, true, 'a narrow toggle never changes the saved choice');
+    dom.window.show(true, 'b');
+    await label('open');
+    dom.window.show(false, 'b');
+    await label('open');
+    // Let the wide render and its effect finish before narrowing again.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    dom.window.show(true, 'c');
+    await label('closed');
+    dom.window.show(false, 'c');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    document.querySelector('button').click();
+    await label('closed');
+    assert.equal(dom.window.saved.visible, false, 'a wide toggle changes the saved choice');
+  } finally {
+    dom.window.close();
+  }
+});

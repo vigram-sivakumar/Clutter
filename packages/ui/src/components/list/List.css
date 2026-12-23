@@ -15,7 +15,10 @@
 
 .list__row {
   position: relative;
-  display: flex;
+  /* Two columns, so the name keeps the room it needs before anything else gives way: the body (icon, title, description) is as wide
+     as its content up to the whole row, and the trailing values take what is left and shrink (a text value first). */
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-16);
   width: 100%;
@@ -98,22 +101,24 @@
   color: var(--foreground-tertiary);
 }
 
-/* The trailing values sit at the row's end and are never squeezed; a value's own text never wraps. */
+/* The trailing values sit at the row's end, in the room the name leaves. Only a text value gives way (it is cut with an ellipsis);
+   a date or a thumbnail keeps its size, and a value's own text never wraps. */
 .list__values {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-12);
-  flex-shrink: 0;
-  margin-inline-start: auto;
+  min-width: 0;
   min-height: var(--space-20);
+  overflow: hidden;
 }
 
 /* Leading values sit before the icon and title, in the body, and keep their room like the trailing ones. */
 .list__values--leading {
   flex-shrink: 0;
   justify-content: flex-start;
-  margin-inline-start: 0;
+  min-width: auto;
+  overflow: visible;
 }
 
 /* A text value is cut at a maximum width so it cannot take the row from the title. */
@@ -128,10 +133,16 @@
 .list__value {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
   white-space: nowrap;
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   color: var(--foreground-tertiary);
+}
+
+/* A text value (a description) is the one value that shrinks when the row is tight, before the name does. */
+.list__value:has(> .list__text) {
+  flex: 0 1 auto;
 }

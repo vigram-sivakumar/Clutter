@@ -53,10 +53,10 @@ export const propertySortKey = (id: PropertyId): CollectionSortKey | undefined =
 export const propertyForSortKey = (key: string): PropertyId | undefined =>
   PROPERTY_IDS.find(id => propertySortKey(id) === key);
 
-export type CollectionLayout = 'list' | 'table' | 'card';
+export type CollectionLayout = 'list' | 'table' | 'gallery';
 
 /** The layouts in the order the Layout menu lists them. */
-export const COLLECTION_LAYOUTS: readonly CollectionLayout[] = ['list', 'table', 'card'];
+export const COLLECTION_LAYOUTS: readonly CollectionLayout[] = ['table', 'gallery', 'list'];
 
 /** The layout a collection draws when the user has chosen none, or has saved one the collection does not offer. */
 export function resolveLayout(definition: CollectionDefinition, saved: CollectionLayout | undefined): CollectionLayout {
@@ -64,38 +64,50 @@ export function resolveLayout(definition: CollectionDefinition, saved: Collectio
 }
 
 /**
- * What a user has chosen for one layout: `true` shows a property, `false` hides it. USER INTENT ONLY: a property
- * returned to its default has no entry, and a default is never copied here, so changing a default in the definition
- * reaches everyone who has not chosen.
+ * What a user has chosen: `true` shows a property, `false` hides it. USER INTENT ONLY: a property returned to its default
+ * has no entry, and a default is never copied here, so changing a default in the definition reaches everyone who has not
+ * chosen.
  */
 export type PropertyOverrides = Partial<Record<PropertyId, boolean>>;
 
-/** The order the user gave a layout's properties: property ids, first to last. Intent only, like the overrides: a layout
- * left in its canonical order has none, and ids the collection no longer offers are ignored when it is resolved. */
-export type PropertyOrders = Partial<Record<CollectionLayout, readonly PropertyId[]>>;
+/** A collection's saved property choices, shared by every layout: which properties are shown (`visibility`) and the order
+ * they are in (`order`, property ids first to last). Intent only, like the overrides: the canonical order has none, and ids
+ * the collection no longer offers are ignored when it is resolved. */
+export interface PropertySettings {
+  visibility?: PropertyOverrides;
+  order?: readonly PropertyId[];
+}
 
-/** A collection's saved property choices: the overrides of each layout the user has customized, and (under `order`) the
- * order each layout shows its properties in. */
-export type PropertySettings = Partial<Record<CollectionLayout, PropertyOverrides>> & { order?: PropertyOrders };
-
-/** The settings without empty layouts or orders, or `undefined` when nothing is left, so "no choices" has one stored form. */
+/** The settings without an empty visibility or order, or `undefined` when nothing is left, so "no choices" has one stored form. */
 export function normalizePropertySettings(settings: PropertySettings | undefined): PropertySettings | undefined {
-  const kept: [string, unknown][] = COLLECTION_LAYOUTS.flatMap(layout => {
-    const overrides = settings?.[layout];
-    return overrides && Object.keys(overrides).length ? [[layout, overrides] as [string, unknown]] : [];
-  });
-  const orders = COLLECTION_LAYOUTS.flatMap(layout => {
-    const ids = [...new Set(settings?.order?.[layout] ?? [])];
-    return ids.length ? [[layout, ids] as [string, unknown]] : [];
-  });
-  if (orders.length) kept.push(['order', Object.fromEntries(orders)]);
-  return kept.length ? Object.fromEntries(kept) as PropertySettings : undefined;
+  const visibility = settings?.visibility && Object.keys(settings.visibility).length ? settings.visibility : undefined;
+  const order = [...new Set(settings?.order ?? [])];
+  return visibility || order.length ? { ...(visibility ? { visibility } : {}), ...(order.length ? { order } : {}) } : undefined;
+}
+
+/**
+ * Settings saved before the layouts shared them (`{ table: {...}, list: {...}, order: { table: [...] } }`) as shared
+ * settings: the choices of the layout the folder was in (the default layout when none was chosen) are kept and the rest
+ * dropped. Settings already in the shared shape pass through.
+ */
+export function upgradePropertySettings(saved: unknown, layout?: string | null): PropertySettings | undefined {
+  if (!saved || typeof saved !== 'object') return undefined;
+  const value = saved as Record<string, unknown>;
+  if ('visibility' in value || Array.isArray(value.order)) return normalizePropertySettings(value as PropertySettings);
+  const current = (layout && (COLLECTION_LAYOUTS as readonly string[]).includes(layout) ? layout : FOLDER_COLLECTION.defaultLayout) as CollectionLayout;
+  // The gallery was called `card` when these were saved.
+  const chosen = current === 'gallery' ? 'card' : current;
+  const orders = value.order && typeof value.order === 'object' ? value.order as Record<string, unknown> : {};
+  const order = Array.isArray(orders[chosen]) ? (orders[chosen] as unknown[]).filter(isPropertyId) : [];
+  const visibility = value[chosen] && typeof value[chosen] === 'object' ? value[chosen] as PropertyOverrides : undefined;
+  return normalizePropertySettings({ ...(visibility ? { visibility } : {}), order });
 }
 
 /**
  * What a kind of collection is, as policy: a selection from the registry, never another copy of it (no labels, types or
  * sorting). `properties` is membership only; its order means nothing, because the default order comes from the registry
- * (the user's own order is a choice, saved per layout).
+ * (the user's own order is a choice). Every layout offers the same properties with the same defaults; how a layout draws
+ * one (a table puts Description under the title, the gallery draws the cover as its banner) is the layout's own business.
  */
 export interface CollectionDefinition {
   /** The layouts this collection can be drawn in, in the order the Layout menu lists them. */
@@ -106,101 +118,73 @@ export interface CollectionDefinition {
   readonly properties: readonly PropertyId[];
   /** The offered properties that are shown until the user says otherwise. */
   readonly defaultVisible: readonly PropertyId[];
-  /** A layout's own default where it differs from `defaultVisible`. */
-  readonly defaultVisibleByLayout?: Partial<Record<CollectionLayout, readonly PropertyId[]>>;
-  /** Properties a layout always shows and the user cannot hide. */
-  readonly required: Partial<Record<CollectionLayout, readonly PropertyId[]>>;
-  /** Properties a layout keeps in their canonical place: the user cannot move them, and the others move around them. */
-  readonly pinned?: Partial<Record<CollectionLayout, readonly PropertyId[]>>;
-  /** Offered properties a layout has nowhere to draw (a card has no Last opened line): left out of that layout's choices. */
-  readonly omitted?: Partial<Record<CollectionLayout, readonly PropertyId[]>>;
+  /** Properties that are always shown and the user cannot hide. */
+  readonly required: readonly PropertyId[];
 }
 
-/** A folder's notes. The table starts as Name, Description, Cover image and Last edited; Created and Last opened are
- * offered but off until turned on. Name anchors every layout and cannot be hidden. In a table Description is drawn under the
- * title, so it has no column or place of its own to move to (pinned); in a list it is an ordinary property, and Name moves
- * too: what is above it in the order is the row's leading slot and what is below it the trailing slot. A card draws Name,
- * Description, the two dates and the cover in fixed places, so it has no Last opened and nothing to reorder. */
+/** A folder's notes. Every layout starts with Name, Description, Cover image and Last edited; Created and Last opened are
+ * offered but off until turned on. Name anchors every layout and cannot be hidden. */
 export const FOLDER_COLLECTION: CollectionDefinition = {
-  layouts: ['list', 'table', 'card'],
+  layouts: ['table', 'gallery', 'list'],
   defaultLayout: 'table',
   properties: ['name', 'description', 'created', 'updated', 'opened', 'cover'],
   defaultVisible: ['name', 'description', 'cover', 'updated'],
-  defaultVisibleByLayout: { list: ['name'], card: ['name', 'cover'] },
-  required: { list: ['name'], table: ['name'], card: ['name'] },
-  // A card's header stacks Name, Description and the dates in the user's order; the cover banner has one place, so it only shows or hides.
-  pinned: { table: ['description'], card: ['cover'] },
+  required: ['name'],
 };
 
 export interface ResolvedProperties {
-  /** Everything the collection offers, in the layout's order (the user's, else canonical). Properties lists these. */
+  /** Everything the collection offers, in the user's order (else canonical). Properties lists these. */
   readonly available: readonly PropertyId[];
-  /** What the layout shows now, in the layout's order, required ones included. */
+  /** What is shown now, in that order, required ones included. */
   readonly visible: readonly PropertyId[];
-  /** The visible properties the layout requires: shown, and not toggleable. */
+  /** The visible properties that are required: shown, and not toggleable. */
   readonly locked: readonly PropertyId[];
-  /** The available properties the user cannot move in this layout. */
-  readonly pinned: readonly PropertyId[];
   /** The available properties that can be sorted by, in canonical order. Sort by lists these. */
   readonly sortable: readonly PropertyId[];
 }
 
-/** What `layout` shows when the user has chosen nothing. */
-export const defaultVisibleFor = (definition: CollectionDefinition, layout: CollectionLayout): readonly PropertyId[] =>
-  definition.defaultVisibleByLayout?.[layout] ?? definition.defaultVisible;
-
 /**
- * The one place a layout's properties are resolved, a pure function of the registry, the definition and the user's
+ * The one place a collection's properties are resolved, a pure function of the registry, the definition and the user's
  * choices. Rules: membership comes from the definition; the order is the registry's until the user gave one (a saved id
- * the collection does not offer is ignored, and an offered one the user never placed follows in registry order); a pinned
- * property keeps its registry place; default visibility comes from the definition and the user's overrides modify it; a
- * required property is always visible, whatever was saved.
+ * the collection does not offer is ignored, and an offered one the user never placed follows in registry order); default
+ * visibility comes from the definition and the user's overrides modify it; a required property is always visible, whatever
+ * was saved.
  */
-export function resolveProperties(
-  definition: CollectionDefinition, layout: CollectionLayout, overrides?: PropertyOverrides, order?: readonly PropertyId[]
-): ResolvedProperties {
-  const offered = PROPERTY_IDS.filter(id => definition.properties.includes(id) && !definition.omitted?.[layout]?.includes(id));
-  const pinned = offered.filter(id => definition.pinned?.[layout]?.includes(id));
-  const locked = offered.filter(id => definition.required[layout]?.includes(id));
-  const movable = offered.filter(id => !pinned.includes(id));
-  const placed = [...new Set(order ?? [])].filter(id => movable.includes(id));
-  const sequence = [...placed, ...movable.filter(id => !placed.includes(id))];
-  let next = 0;
-  const available = offered.map(id => (pinned.includes(id) ? id : sequence[next++]!));
-  const defaults = defaultVisibleFor(definition, layout);
+export function resolveProperties(definition: CollectionDefinition, settings?: PropertySettings): ResolvedProperties {
+  const offered = PROPERTY_IDS.filter(id => definition.properties.includes(id));
+  const placed = [...new Set(settings?.order ?? [])].filter(id => offered.includes(id));
+  const available = [...placed, ...offered.filter(id => !placed.includes(id))];
+  const locked = available.filter(id => definition.required.includes(id));
+  const overrides = settings?.visibility;
   return {
     available,
-    pinned,
     locked,
-    visible: available.filter(id => locked.includes(id) || (overrides?.[id] ?? defaults.includes(id))),
+    visible: available.filter(id => locked.includes(id) || (overrides?.[id] ?? definition.defaultVisible.includes(id))),
     sortable: offered.filter(id => propertySortKey(id) !== undefined),
   };
 }
 
 /**
  * The overrides after the user turns one property on or off. A locked or unoffered property changes nothing, and a
- * choice equal to the layout's default is removed rather than stored. No overrides left is `undefined`.
+ * choice equal to the default is removed rather than stored. No overrides left is `undefined`.
  */
 export function setPropertyVisible(
-  definition: CollectionDefinition, layout: CollectionLayout, overrides: PropertyOverrides | undefined,
-  id: PropertyId, visible: boolean
+  definition: CollectionDefinition, overrides: PropertyOverrides | undefined, id: PropertyId, visible: boolean
 ): PropertyOverrides | undefined {
-  const { available, locked } = resolveProperties(definition, layout, overrides);
+  const { available, locked } = resolveProperties(definition, overrides ? { visibility: overrides } : undefined);
   if (!available.includes(id) || locked.includes(id)) return overrides;
   const { [id]: _previous, ...rest } = overrides ?? {};
-  const next: PropertyOverrides = visible === defaultVisibleFor(definition, layout).includes(id) ? rest : { ...rest, [id]: visible };
+  const next: PropertyOverrides = visible === definition.defaultVisible.includes(id) ? rest : { ...rest, [id]: visible };
   return Object.keys(next).length ? next : undefined;
 }
 
 /**
- * The saved order after the user arranges a layout's properties as `ids`. Pinned properties keep their place and
- * unknown ids are dropped, so any input resolves to a valid order; an arrangement equal to the canonical one is removed
+ * The saved order after the user arranges the properties as `ids`. Unknown ids are dropped and any offered one left out
+ * follows in registry order, so any input resolves to a valid order; an arrangement equal to the canonical one is removed
  * rather than stored. No order left is `undefined`.
  */
-export function setPropertyOrder(
-  definition: CollectionDefinition, layout: CollectionLayout, ids: readonly PropertyId[]
-): readonly PropertyId[] | undefined {
-  const { available } = resolveProperties(definition, layout, undefined, ids);
-  const canonical = resolveProperties(definition, layout).available;
+export function setPropertyOrder(definition: CollectionDefinition, ids: readonly PropertyId[]): readonly PropertyId[] | undefined {
+  const { available } = resolveProperties(definition, { order: ids });
+  const canonical = resolveProperties(definition).available;
   return available.every((id, index) => id === canonical[index]) ? undefined : available;
 }

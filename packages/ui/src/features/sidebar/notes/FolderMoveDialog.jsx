@@ -1,8 +1,7 @@
-import { showFolderMoveToast } from './folderChangeToast.jsx';
+import { showFolderMoveToast, showFolderMovesToast } from './folderChangeToast.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMediaUrlResolver } from '../../../components/image-picker/mediaUrl';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
-import { AppIcon } from '../../../components/icon/AppIcon.jsx';
 import { Button } from '../../../components/button/Button.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { IdentityImageContext } from '../../../components/icon/IdentityImageContext';
@@ -75,7 +74,7 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
   const [retryDestination, setRetryDestination] = useState(null);
   const [createUncertain, setCreateUncertain] = useState(false);
   // A batch moves its sources one after the other; one already moved is not moved again when a retry resumes.
-  const movedBatch = useRef(new Set());
+  const movedBatch = useRef(new Map());
   const close = () => { if (!pending.current && !retryDestination) onClose(); };
   const space = spaces.find(item => item.spaceId === spaceId);
   useEffect(() => {
@@ -105,6 +104,12 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
     return mediaUrl({ kind: 'folder-icon', spaceId, folderId, hash }) ?? null;
   }, [mediaUrl, spaceId]);
 
+  // A move Core saved but whose follow-up refresh failed carries `saved`: it happened, so it counts as done (the window settles
+  // its own state again); any other error is a failed move.
+  const moveOne = async (item, destination) => {
+    try { return await onMoveFolder(item.folderId, item.revision, destination.spaceId, destination.id); }
+    catch (error) { if (error?.saved) return error.saved; throw error; }
+  };
   async function select(id, createdDestination) {
     if (pending.current || (!createdDestination && !retryDestination && (!ready || !space))) return;
     const item = items.find(item => item.id === (id ?? ROOT_DESTINATION_ID));
@@ -117,14 +122,15 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
       if (source.batch) {
         for (const item of source.batch) {
           if (movedBatch.current.has(item.folder.folderId)) continue;
-          await onMoveFolder(item.folder.folderId, item.folder.revision, destination.spaceId, destination.id);
-          movedBatch.current.add(item.folder.folderId);
+          movedBatch.current.set(item.folder.folderId, { source: item,
+            moved: await moveOne(item.folder, destination) });
         }
         onUseDestination(destination.spaceId, destination.id ?? ROOT_DESTINATION_ID);
-        // Each item has its own undo in a single move; a batch reports the count.
-        toast.show({ title: `Moved ${source.batch.length} items`, leading: <AppIcon icon="arrowDownRight" /> });
+        // One toast for the batch; its Undo puts every item back.
+        showFolderMovesToast(toast, source.batch.map(item => movedBatch.current.get(item.folder.folderId)),
+          (item, moved, original) => onPrepareMoveUndo(moved, original, item));
       } else {
-        const moved = await onMoveFolder(source.folder.folderId, source.folder.revision, destination.spaceId, destination.id);
+        const moved = await moveOne(source.folder, destination);
         onUseDestination(destination.spaceId, destination.id ?? ROOT_DESTINATION_ID);
         showFolderMoveToast(toast, source, moved, onPrepareMoveUndo);
       }

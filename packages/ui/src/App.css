@@ -18,6 +18,7 @@
 @import './features/collection/CollectionHeaderActions.css';
 @import './features/collection/CollectionBody.css';
 @import './features/collection/NoteCards.css';
+@import './features/collection/CollectionEmptyState.css';
 @import './components/input/Input.css';
 @import './components/calendar/Calendar.css';
 @import './components/calendar/CalendarHeader.css';

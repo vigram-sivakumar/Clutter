@@ -10,7 +10,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES, isCalendarDay } from '../../core/src/contracts.ts';
 import { pageContent, paragraph } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
-import { COLLECTION_LAYOUTS, FOLDER_COLLECTION, isPropertyId, normalizePropertySettings, resolveLayout, resolveProperties, setPropertyOrder, setPropertyVisible } from '../../core/src/collection-properties.ts';
+import { FOLDER_COLLECTION, isPropertyId, normalizePropertySettings, resolveLayout, resolveProperties, setPropertyOrder, setPropertyVisible } from '../../core/src/collection-properties.ts';
 
 const clean = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x1f\x7f]/g, ' ');
 const failure = (code, message) => Object.assign(new Error(message), { code });
@@ -363,13 +363,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       parentFolderId: options.parent ?? null, expectedRevision: options.revision,
       sort: { key: 'manual', descending: false }, manualOrder }));
   }, true);
-  // Properties are the columns a folder's table shows. The registry (ids, labels, order, defaults) is Core's; these two
-  // commands only translate arguments, and the write is the same collection.view.update the app uses.
-  const layoutOption = options => {
-    const layout = options.layout ?? 'table';
-    if (!COLLECTION_LAYOUTS.includes(layout)) throw failure('INVALID_ARGUMENT', 'Layout must be ' + COLLECTION_LAYOUTS.join(', ') + '.');
-    return layout;
-  };
+  // Properties are what a folder's items show, the same in every layout. The registry (ids, labels, order, defaults) is Core's;
+  // these two commands only translate arguments, and the write is the same collection.view.update the app uses.
   const propertyIds = (value, label) => (value ? value.split(',').map(id => id.trim()).filter(Boolean) : []).map(id => {
     if (!isPropertyId(id)) throw failure('INVALID_ARGUMENT', label + ' has an unknown property: ' + id);
     return id;
@@ -377,35 +372,30 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   const savedView = async (space, options) => (await execute({ apiVersion: 1, method: 'collection.view.list', spaceId: space.spaceId, area: options.area }))
     .views?.find(view => (view.parentFolderId ?? null) === (options.parent ?? null));
   action(folderOptions(folders.command('properties').description('Show which properties a folder shows, and which can be turned on or off'))
-    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'table (default), list or card'), async (_, options) => {
+    .option('--parent <id>', 'The folder; omit for top level'), async (_, options) => {
     const space = await target(options.space, options);
-    const layout = layoutOption(options);
     const view = await savedView(space, options);
-    result({ parentFolderId: options.parent ?? null, layout, revision: view?.revision ?? 0,
-      ...resolveProperties(FOLDER_COLLECTION, layout, view?.properties?.[layout], view?.properties?.order?.[layout]),
-      overrides: view?.properties?.[layout] ?? {}, order: view?.properties?.order?.[layout] ?? [] });
+    result({ parentFolderId: options.parent ?? null, revision: view?.revision ?? 0,
+      ...resolveProperties(FOLDER_COLLECTION, view?.properties),
+      overrides: view?.properties?.visibility ?? {}, order: view?.properties?.order ?? [] });
   });
-  action(folderOptions(folders.command('set-properties').description('Show, hide or reorder properties for one layout of a folder'))
-    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'table (default), list or card')
+  action(folderOptions(folders.command('set-properties').description('Show, hide or reorder the properties of a folder, for every layout'))
+    .option('--parent <id>', 'The folder; omit for top level')
     .option('--show <ids>', 'Comma-separated property IDs to show').option('--hide <ids>', 'Comma-separated property IDs to hide')
-    .option('--order <ids>', 'Comma-separated property IDs in the order to show them; a property left out follows; in a table Description stays in its place')
-    .option('--reset', 'Return this layout to its default properties and order')
+    .option('--order <ids>', 'Comma-separated property IDs in the order to show them; a property left out follows')
+    .option('--reset', 'Return the properties and their order to the default')
     .requiredOption('--revision <number>', 'Expected settings revision; zero before the first saved setting', Number), async (_, options) => {
-    const layout = layoutOption(options);
     const show = propertyIds(options.show, '--show'), hide = propertyIds(options.hide, '--hide'), order = propertyIds(options.order, '--order');
     if (options.reset && (show.length || hide.length || order.length)) throw failure('INVALID_ARGUMENT', 'Choose --reset or --show/--hide/--order.');
     if (!options.reset && !show.length && !hide.length && !order.length) throw failure('INPUT_REQUIRED', 'Choose --show, --hide, --order or --reset.');
     if (show.some(id => hide.includes(id))) throw failure('INVALID_ARGUMENT', 'A property cannot be both shown and hidden.');
     const space = await target(options.space, options);
     const view = await savedView(space, options);
-    let overrides = options.reset ? undefined : view?.properties?.[layout];
-    for (const id of show) overrides = setPropertyVisible(FOLDER_COLLECTION, layout, overrides, id, true);
-    for (const id of hide) overrides = setPropertyVisible(FOLDER_COLLECTION, layout, overrides, id, false);
-    const { [layout]: _previous, order: orders, ...others } = view?.properties ?? {};
-    const saved = options.reset ? undefined : order.length ? setPropertyOrder(FOLDER_COLLECTION, layout, order) : orders?.[layout];
-    const { [layout]: _replaced, ...otherOrders } = orders ?? {};
-    const properties = normalizePropertySettings({ ...others, ...(overrides ? { [layout]: overrides } : {}),
-      order: { ...otherOrders, ...(saved ? { [layout]: saved } : {}) } }) ?? null;
+    let visibility = options.reset ? undefined : view?.properties?.visibility;
+    for (const id of show) visibility = setPropertyVisible(FOLDER_COLLECTION, visibility, id, true);
+    for (const id of hide) visibility = setPropertyVisible(FOLDER_COLLECTION, visibility, id, false);
+    const saved = options.reset ? undefined : order.length ? setPropertyOrder(FOLDER_COLLECTION, order) : view?.properties?.order;
+    const properties = normalizePropertySettings({ visibility, order: saved }) ?? null;
     result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
       parentFolderId: options.parent ?? null, expectedRevision: options.revision, properties }));
   }, true);
@@ -417,7 +407,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       default: FOLDER_COLLECTION.defaultLayout, offered: FOLDER_COLLECTION.layouts, revision: view?.revision ?? 0 });
   });
   action(folderOptions(folders.command('set-layout').description('Choose the layout a folder opens in, or return it to the default'))
-    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'list or table')
+    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'table, gallery or list')
     .option('--reset', 'Return to the default layout')
     .requiredOption('--revision <number>', 'Expected settings revision; zero before the first saved setting', Number), async (_, options) => {
     if (Boolean(options.reset) === Boolean(options.layout)) throw failure('INVALID_ARGUMENT', 'Choose --layout or --reset.');

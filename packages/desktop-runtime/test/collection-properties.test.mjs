@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COLLECTION_PROPERTIES, FOLDER_COLLECTION, PROPERTY_IDS, isPropertyId, propertyForSortKey, propertyLabel, propertySortKey,
-  resolveProperties, setPropertyVisible, defaultVisibleFor, setPropertyOrder, normalizePropertySettings,
+  resolveProperties, setPropertyVisible, setPropertyOrder, normalizePropertySettings, upgradePropertySettings,
 } from '@clutter/core';
 import { sortKeyFromAction, folderSortMenu } from '../../ui/src/features/resource-actions/sortChoices.mjs';
 import { noteTableColumns } from '../../ui/src/features/collection/noteTableData.mjs';
@@ -24,35 +24,32 @@ test('the registry is the one canonical order and label list', () => {
   assert.ok(Object.isFrozen(COLLECTION_PROPERTIES) || typeof COLLECTION_PROPERTIES === 'object');
 });
 
-test('a folder table starts as Name, Description, Cover image and Last edited, with Name locked', () => {
-  const view = resolveProperties(FOLDER_COLLECTION, 'table');
+test('every layout starts as Name, Description, Cover image and Last edited, with Name locked', () => {
+  const view = resolveProperties(FOLDER_COLLECTION);
   assert.deepEqual(view.available, ['name', 'description', 'created', 'updated', 'opened', 'cover']);
   assert.deepEqual(view.visible, ['name', 'description', 'updated', 'cover'], 'canonical order, not the order the default lists them');
   assert.deepEqual(view.locked, ['name']);
   assert.deepEqual(view.sortable, ['name', 'created', 'updated', 'opened']);
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'list').visible, ['name']);
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'card').visible, ['name', 'cover']);
-  assert.deepEqual([...defaultVisibleFor(FOLDER_COLLECTION, 'table')], ['name', 'description', 'cover', 'updated']);
+  assert.deepEqual([...FOLDER_COLLECTION.defaultVisible], ['name', 'description', 'cover', 'updated']);
+  assert.deepEqual('pinned' in view, false, 'no property is held in place: every layout shares one list');
 });
 
 test('user choices modify the default, a required property cannot be hidden and a default is never stored', () => {
-  const shown = setPropertyVisible(FOLDER_COLLECTION, 'table', undefined, 'opened', true);
+  const shown = setPropertyVisible(FOLDER_COLLECTION, undefined, 'opened', true);
   assert.deepEqual(shown, { opened: true });
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'table', shown).visible, ['name', 'description', 'updated', 'opened', 'cover']);
-  const hidden = setPropertyVisible(FOLDER_COLLECTION, 'table', shown, 'cover', false);
+  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, { visibility: shown }).visible, ['name', 'description', 'updated', 'opened', 'cover']);
+  const hidden = setPropertyVisible(FOLDER_COLLECTION, shown, 'cover', false);
   assert.deepEqual(hidden, { opened: true, cover: false });
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'table', hidden).visible, ['name', 'description', 'updated', 'opened']);
+  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, { visibility: hidden }).visible, ['name', 'description', 'updated', 'opened']);
   // Back to the default removes the entry; nothing left is no overrides at all.
-  assert.deepEqual(setPropertyVisible(FOLDER_COLLECTION, 'table', hidden, 'cover', true), { opened: true });
-  assert.equal(setPropertyVisible(FOLDER_COLLECTION, 'table', shown, 'opened', false), undefined);
+  assert.deepEqual(setPropertyVisible(FOLDER_COLLECTION, hidden, 'cover', true), { opened: true });
+  assert.equal(setPropertyVisible(FOLDER_COLLECTION, shown, 'opened', false), undefined);
   // Name is locked: hiding it changes nothing, and a stored `false` for it is ignored.
-  assert.equal(setPropertyVisible(FOLDER_COLLECTION, 'table', undefined, 'name', false), undefined);
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'table', { name: false }).visible.slice(0, 1), ['name']);
+  assert.equal(setPropertyVisible(FOLDER_COLLECTION, undefined, 'name', false), undefined);
+  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, { visibility: { name: false } }).visible.slice(0, 1), ['name']);
   // A property the collection does not offer is ignored.
-  assert.equal(setPropertyVisible({ ...FOLDER_COLLECTION, properties: ['name'] }, 'table', undefined, 'created', true), undefined);
-  assert.deepEqual(resolveProperties({ ...FOLDER_COLLECTION, properties: ['name', 'created'] }, 'table', { updated: true }).visible, ['name']);
-  // Overrides are per layout: the table's choice does not reach the list.
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'list', undefined).visible, ['name']);
+  assert.equal(setPropertyVisible({ ...FOLDER_COLLECTION, properties: ['name'] }, undefined, 'created', true), undefined);
+  assert.deepEqual(resolveProperties({ ...FOLDER_COLLECTION, properties: ['name', 'created'] }, { visibility: { updated: true } }).visible, ['name']);
 });
 
 test('Sort by and the table columns take their order and labels from the registry', () => {
@@ -61,7 +58,7 @@ test('Sort by and the table columns take their order and labels from the registr
   assert.deepEqual(choices.map(choice => sortKeyFromAction(choice.id)), ['name', 'created', 'updated', 'opened', 'manual']);
   assert.deepEqual(noteTableColumns().map(column => column.label), ['Name', 'Created', 'Last edited', 'Last opened', 'Cover image'],
     'no visible set given: every property that has a column, in registry order');
-  const resolved = resolveProperties(FOLDER_COLLECTION, 'table').visible;
+  const resolved = resolveProperties(FOLDER_COLLECTION).visible;
   assert.deepEqual(noteTableColumns(undefined, undefined, resolved).map(column => column.id), ['name', 'updated', 'cover'],
     'Description has no column of its own; hidden properties reserve no grid space');
   const withOpened = noteTableColumns({ key: 'opened', descending: false }, () => {}, ['name', 'opened']);
@@ -77,60 +74,50 @@ test('every property wears the icon of its type, and the Aa icon is in the share
   for (const icon of new Set(PROPERTY_IDS.map(propertyIcon))) assert.match(registry, new RegExp(`\\b${icon}: `), icon + ' is a registered icon');
 });
 
-test('a saved order moves the movable properties, a table keeps Description in place, and a stale or partial order still resolves', () => {
-  const order = ['cover', 'updated', 'name'];
-  // Table: Description is pinned (slot 1); the rest fill the other slots in the saved order, then any the user never placed.
-  const table = resolveProperties(FOLDER_COLLECTION, 'table', undefined, order);
-  assert.deepEqual(table.available, ['cover', 'description', 'updated', 'name', 'created', 'opened']);
-  assert.deepEqual(table.pinned, ['description']);
-  assert.deepEqual(table.visible, ['cover', 'description', 'updated', 'name'], 'what is shown follows the order');
-  // List: nothing is pinned. Name moves like the rest (what is above it is the row's leading slot) and Description is ordinary.
-  const list = resolveProperties(FOLDER_COLLECTION, 'list', undefined, order);
-  assert.deepEqual(list.available, ['cover', 'updated', 'name', 'description', 'created', 'opened']);
-  assert.deepEqual(list.pinned, []);
-  // Unknown ids, duplicates and pinned ids in a saved order are ignored; nothing offered is lost or repeated.
-  const messy = resolveProperties(FOLDER_COLLECTION, 'table', undefined, ['opened', 'size', 'opened', 'description', 'created']);
+test('a saved order moves every property, and a stale or partial order still resolves', () => {
+  const settings = { order: ['cover', 'updated', 'name'] };
+  const view = resolveProperties(FOLDER_COLLECTION, settings);
+  assert.deepEqual(view.available, ['cover', 'updated', 'name', 'description', 'created', 'opened']);
+  assert.deepEqual(view.visible, ['cover', 'updated', 'name', 'description'], 'what is shown follows the order');
+  // Unknown ids and duplicates in a saved order are ignored; nothing offered is lost or repeated.
+  const messy = resolveProperties(FOLDER_COLLECTION, { order: ['opened', 'size', 'opened', 'description', 'created'] });
   assert.deepEqual(messy.available, ['opened', 'description', 'created', 'name', 'updated', 'cover']);
   assert.equal(new Set(messy.available).size, 6);
   // No order is the canonical one, and Sort by does not follow the user's order.
-  assert.deepEqual(resolveProperties(FOLDER_COLLECTION, 'table').available, PROPERTY_IDS);
-  assert.deepEqual(table.sortable, ['name', 'created', 'updated', 'opened']);
+  assert.deepEqual(resolveProperties(FOLDER_COLLECTION).available, PROPERTY_IDS);
+  assert.deepEqual(view.sortable, ['name', 'created', 'updated', 'opened']);
 });
 
-test('setPropertyOrder stores intent only: the canonical order is no choice, pinned ones cannot move', () => {
-  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, 'table', PROPERTY_IDS), undefined, 'the default order is not stored');
-  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, 'table', ['cover', 'name']), ['cover', 'description', 'name', 'created', 'updated', 'opened']);
-  // Dragging Description (pinned) or Name in a list changes nothing.
-  assert.equal(setPropertyOrder(FOLDER_COLLECTION, 'table', ['name', 'created', 'description']), undefined, 'Description cannot move');
-  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, 'list', ['description', 'name', 'created', 'updated', 'opened', 'cover']), ['description', 'name', 'created', 'updated', 'opened', 'cover'], 'in a list Name and Description move like the rest');
-  assert.equal(setPropertyOrder(FOLDER_COLLECTION, 'list', PROPERTY_IDS), undefined);
+test('setPropertyOrder stores intent only: the canonical order is no choice', () => {
+  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, PROPERTY_IDS), undefined, 'the default order is not stored');
+  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, ['cover', 'name']), ['cover', 'name', 'description', 'created', 'updated', 'opened']);
+  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, ['description', 'name', 'created', 'updated', 'opened', 'cover']), ['description', 'name', 'created', 'updated', 'opened', 'cover']);
 });
 
-test('normalizing property settings keeps orders, drops empty ones and repeated ids', () => {
-  assert.equal(normalizePropertySettings({ order: { table: [] } }), undefined);
-  assert.deepEqual(normalizePropertySettings({ table: {}, order: { table: ['cover', 'cover', 'name'] } }), { order: { table: ['cover', 'name'] } });
-  assert.deepEqual(normalizePropertySettings({ list: { created: true }, order: { table: ['cover'] } }), { list: { created: true }, order: { table: ['cover'] } });
+test('normalizing property settings drops empty choices and repeated ids', () => {
+  assert.equal(normalizePropertySettings({ order: [] }), undefined);
+  assert.equal(normalizePropertySettings({ visibility: {}, order: [] }), undefined);
+  assert.deepEqual(normalizePropertySettings({ visibility: {}, order: ['cover', 'cover', 'name'] }), { order: ['cover', 'name'] });
+  assert.deepEqual(normalizePropertySettings({ visibility: { created: true }, order: ['cover'] }), { visibility: { created: true }, order: ['cover'] });
+});
+
+test('choices saved per layout are read as the shared choices of the layout the folder was in', () => {
+  const saved = { table: { opened: true }, list: { created: true }, order: { table: ['cover', 'name'], list: ['updated'] } };
+  assert.deepEqual(upgradePropertySettings(saved, 'list'), { visibility: { created: true }, order: ['updated'] });
+  assert.deepEqual(upgradePropertySettings(saved, null), { visibility: { opened: true }, order: ['cover', 'name'] }, 'no saved layout is the default one, the table');
+  assert.deepEqual(upgradePropertySettings({ card: { cover: false } }, 'list'), undefined, 'the other layouts are dropped');
+  assert.deepEqual(upgradePropertySettings({ card: { cover: false }, order: { card: ['cover'] } }, 'gallery'), { visibility: { cover: false }, order: ['cover'] }, 'the gallery was saved as card'); 
+  assert.deepEqual(upgradePropertySettings({ visibility: { opened: true }, order: ['cover'] }, 'list'), { visibility: { opened: true }, order: ['cover'] }, 'shared settings pass through');
+  assert.equal(upgradePropertySettings(null, 'list'), undefined);
 });
 
 test('the table columns follow the order of the visible properties', () => {
-  const visible = resolveProperties(FOLDER_COLLECTION, 'table', { created: true }, ['updated', 'name', 'created']).visible;
+  const visible = resolveProperties(FOLDER_COLLECTION, { visibility: { created: true }, order: ['updated', 'name', 'created'] }).visible;
   assert.deepEqual(noteTableColumns(undefined, undefined, visible).map(column => column.id), ['updated', 'name', 'created', 'cover']);
 });
 
-test('a folder offers a card layout that stacks Name, Description and the dates in the user order, keeps the cover in one place, and offers every property', () => {
-  assert.deepEqual(FOLDER_COLLECTION.layouts, ['list', 'table', 'card']);
-  assert.equal(FOLDER_COLLECTION.defaultLayout, 'table', 'the card is offered, not the default');
-  const card = resolveProperties(FOLDER_COLLECTION, 'card');
-  assert.deepEqual(card.available, ['name', 'description', 'created', 'updated', 'opened', 'cover'], 'every property is offered on a card');
-  assert.deepEqual(card.visible, ['name', 'cover'], 'the card default: Name and Cover image (Last edited is off until chosen)');
-  assert.deepEqual(card.locked, ['name']);
-  assert.deepEqual(card.pinned, ['cover'], 'only the cover banner has a single place; the header parts can be placed');
-  // The header parts follow the saved order, unplaced ones after them in the registry order; the cover keeps its place.
-  const placed = resolveProperties(FOLDER_COLLECTION, 'card', { opened: true, created: true, updated: true }, ['updated', 'name', 'created']);
-  assert.deepEqual(placed.visible, ['updated', 'name', 'created', 'opened', 'cover']);
-  assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, 'card', ['updated', 'name', 'cover']), ['updated', 'name', 'description', 'created', 'opened', 'cover']);
-  // All three layouts offer the same properties.
-  const offered = layout => resolveProperties(FOLDER_COLLECTION, layout).available.slice().sort().join();
-  assert.equal(offered('table'), offered('card'));
-  assert.equal(offered('list'), offered('card'));
+test('a folder offers the gallery, table and list layouts, and every layout shares one property view', () => {
+  assert.deepEqual(FOLDER_COLLECTION.layouts, ['table', 'gallery', 'list']);
+  assert.equal(FOLDER_COLLECTION.defaultLayout, 'table', 'the gallery is offered, not the default');
+  assert.deepEqual(resolveProperties(FOLDER_COLLECTION).available, ['name', 'description', 'created', 'updated', 'opened', 'cover'], 'every property is offered, Last opened included');
 });

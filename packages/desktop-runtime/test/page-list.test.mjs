@@ -427,3 +427,29 @@ test('the page list carries each note cover with no second read, and drops it wh
     reopened.close();
   }
 });
+
+test('a note status read overtaken by a newer read answers with the newer result instead of failing', async () => {
+  // A move is followed by several status reads; one overtaken by another used to report false, which surfaced as
+  // NOTE_STATUS_UNAVAILABLE after the move was already saved.
+  const replies = [];
+  const client = { execute: command => new Promise(resolve => replies.push({ command, resolve })) };
+  const window = new WindowWorkspace({ client, spaceId: 'space', windowId: 'window', nextId: () => 'id' });
+  const first = window.refreshPageMetadata();
+  const second = window.refreshPageMetadata();
+  const metadata = [{ pageId: 'a', revision: 2, status: 'active' }];
+  replies[1].resolve({ ok: true, value: { metadata } });
+  replies[0].resolve({ ok: true, value: { metadata: [] } });
+  assert.equal(await second, true);
+  assert.equal(await first, true, 'the overtaken read reports the newer read');
+  assert.deepEqual(window.pageMetadata, metadata, 'the newer read is what the window keeps');
+
+  // A read that fails still reports false, and a read discarded on purpose with no newer read does too.
+  const failing = window.refreshPageMetadata();
+  replies[2].resolve({ ok: false, error: { code: 'UNAVAILABLE' } });
+  assert.equal(await failing, false);
+  const discarded = window.refreshPageMetadata();
+  ++window.pageMetadataVersion;
+  replies[3].resolve({ ok: true, value: { metadata: [] } });
+  assert.equal(await discarded, false);
+  assert.deepEqual(window.pageMetadata, metadata, 'a discarded read changes nothing');
+});

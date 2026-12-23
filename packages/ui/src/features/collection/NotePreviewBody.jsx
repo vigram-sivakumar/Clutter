@@ -4,6 +4,8 @@ import { useMediaUrlResolver } from '../../components/image-picker/mediaUrl';
 
 /** The bars of the loading skeleton: two groups of text lines (four, then two), as in main. */
 const SKELETON_GROUPS = [4, 2];
+/** How long the skeleton takes to fade out as the body fades in (the body's reveal, `note-preview-reveal`, takes the same). */
+const CROSSFADE_MS = 200;
 /** The width, in the note's own pixels, it is laid out at before it is scaled to the card. Main's snapshot layout is 420 (`SNAPSHOT_GEOMETRY.layoutWidth`); 480 here makes the text about 12% smaller on the card. */
 const CANVAS_WIDTH = 480;
 
@@ -44,7 +46,8 @@ function useScale(ref) {
  * - `loading`: a skeleton of text lines with a soft moving highlight, while the note is being read.
  * - `static`: the same skeleton held still, for a card that is off screen or whose note could not be read.
  * - `empty`: nothing. A note with no body has no preview, and that is not a loading state.
- * - `ready`: the note's body.
+ * - `ready`: the note's body. When a loading card becomes ready the skeleton stays for `CROSSFADE_MS` and fades out as the body
+ *   fades in (a crossfade), so the card is never briefly empty. A card that is ready from the start has no skeleton to fade.
  *
  * Give it `source` (see `notePreviewSource`), the note's `pageId` and its `head` and it works the state out itself: it reads
  * only while it is on screen or near it, and shows the body once it has it. Give it `state` and it just draws that state (the
@@ -99,11 +102,27 @@ export function NotePreviewBody({ state: forced, pageId, head, source }) {
     : showsBody ? 'ready'
     : near ? 'loading' : 'static');
 
+  // A skeleton that was showing when the body arrived stays, fading out, while the body fades in.
+  const previous = useRef(state);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const was = previous.current;
+    previous.current = state;
+    if (state === 'ready' && (was === 'loading' || was === 'static')) {
+      setLeaving(true);
+      const timer = setTimeout(() => setLeaving(false), CROSSFADE_MS);
+      return () => clearTimeout(timer);
+    }
+    setLeaving(false);
+    return undefined;
+  }, [state]);
+  const skeleton = state === 'loading' || state === 'static' || (state === 'ready' && leaving);
+
   return (
     <div ref={hostRef} className="note-preview" aria-hidden="true" data-preview-state={state}>
       {state === 'ready' && <div ref={canvasRef} className="note-preview__canvas editor-content" />}
-      {(state === 'loading' || state === 'static') && (
-        <div className="note-preview__skeleton">
+      {skeleton && (
+        <div className={['note-preview__skeleton', state === 'ready' && 'note-preview__skeleton--leaving'].filter(Boolean).join(' ')}>
           {SKELETON_GROUPS.map((bars, group) => (
             <div key={group} className="note-preview__skeleton-group">
               {Array.from({ length: bars }, (_, bar) => <span key={bar} />)}
