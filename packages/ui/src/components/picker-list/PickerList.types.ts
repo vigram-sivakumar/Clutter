@@ -94,7 +94,7 @@ export interface PickerListProps {
    * its rows a Show more cap, with no heading above them. Dividers between sections are unaffected.
    */
   showSectionTitles?: boolean;
-  /** Defaults to true. False starts with no active row and requires deliberate keyboard or pointer navigation. */
+  /** Defaults to true: no row is highlighted when the list opens; typing a search highlights the first result (each change of the search text starts over, clearing it leaves none), so Enter chooses it. False never highlights on its own and requires deliberate keyboard or pointer navigation. Only one row is ever painted as active. */
   autoHighlightFirst?: boolean;
   onSelect: (item: PickerListItem) => void;
   onCreate?: (name: string) => void;

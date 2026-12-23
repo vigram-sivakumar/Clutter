@@ -40,6 +40,7 @@ import {
   parseResourceMetadata,
   parsePageMetadata,
   parseCollectionView,
+  pageArea,
 } from '../../core/src/contracts.ts';
 import type {
   Mutation,
@@ -52,6 +53,7 @@ import type {
   SpaceDeletion,
   Folder,
   FolderArea,
+  PageRole,
   ResourceMetadata,
   PageMetadata,
   ResourceRef,
@@ -99,11 +101,6 @@ type Row = {
   payload: Uint8Array;
   sequence: number;
 };
-
-/** The folder area a page lives in: a template in templates, every other note in notes. */
-function pageArea(role: 'note' | 'daily-note' | 'template' | undefined): FolderArea {
-  return role === 'template' ? 'templates' : 'notes';
-}
 
 function regularFile(path: string): void {
   const stat = lstatSync(path);
@@ -621,8 +618,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     return this.writeProfile(() => {
       // A new note from a template goes in an active Notes folder (or the top level).
       const target = command.method === 'page.duplicate' ? command.fromTemplate?.parentFolderId : undefined;
-      if (target && !this.db.prepare("SELECT 1 FROM folders WHERE space_id=? AND area='notes' AND folder_id=? AND trashed_at IS NULL").get(spaceId, target))
-        throw new Fault('FOLDER_PARENT_NOT_FOUND');
+      if (target) this.assertNoteDestination(spaceId, target);
       // Source snapshots and complete membership are guarded before any write.
       const actualMetadata = this.listPageMetadata(spaceId);
       for (const { source } of plan.folders)
@@ -896,9 +892,9 @@ export class SqliteProfile implements ProfileSpaceStore {
     if(this.db.prepare('SELECT 1 FROM page_metadata WHERE space_id=? AND daily_date=? AND trashed_at IS NULL').get(spaceId,day))
       throw new Fault('DAILY_NOTE_EXISTS');
   }
-  pageRole(spaceId:string,pageId:string):'note'|'daily-note'|'template' {
+  pageRole(spaceId:string,pageId:string):PageRole {
     const row=this.db.prepare('SELECT role FROM page_metadata WHERE space_id=? AND page_id=?').get(spaceId,pageId);
-    return (row?.role as 'note'|'daily-note'|'template'|undefined)??'note';
+    return (row?.role as PageRole|undefined)??'note';
   }
   changePageLifecycle(spaceId:string,pageId:string,expectedRevision:number,action:'trash'|'restore',operation:SpaceOperation,timestamp:string):PageMetadata {
     return this.resourceOperation(spaceId,{method:'page.'+action,pageId,expectedRevision},operation,parsePageMetadata,()=>{
@@ -1014,7 +1010,7 @@ export class SqliteProfile implements ProfileSpaceStore {
   }
 
   /** A template lives in the templates area (its own folders and root), every other note in the notes area. */
-  assertNoteDestination(spaceId:string,parentFolderId:string,role:'note'|'daily-note'|'template'='note'):void {this.assertFolderParent(spaceId,pageArea(role),parentFolderId);}
+  assertNoteDestination(spaceId:string,parentFolderId:string,role:PageRole='note'):void {this.assertFolderParent(spaceId,pageArea(role),parentFolderId);}
   private assertFolderParent(spaceId: string, area: FolderArea, parentFolderId: string): void {
     if (!this.db.prepare('SELECT 1 FROM folders WHERE space_id=? AND area=? AND folder_id=?')
         .get(spaceId, area, parentFolderId)) throw new Fault('FOLDER_PARENT_NOT_FOUND');
@@ -1082,8 +1078,8 @@ export class SqliteProfile implements ProfileSpaceStore {
         // Only a Notes folder has one, and only a live template of this Space can be chosen; null clears it.
         if (patch.defaultTemplateId !== null) {
           if (row.area !== 'notes') throw new Fault('FOLDER_HAS_NO_DEFAULT_TEMPLATE');
-          const template = this.db.prepare("SELECT 1 FROM page_metadata WHERE space_id=? AND page_id=? AND role='template' AND trashed_at IS NULL").get(spaceId, patch.defaultTemplateId);
-          if (!template) throw new Fault('NOT_A_TEMPLATE');
+          const template = this.db.prepare("SELECT trashed_at,parent_folder_id FROM page_metadata WHERE space_id=? AND page_id=? AND role='template'").get(spaceId, patch.defaultTemplateId);
+          if (!template || this.pageLifecycle(spaceId, template.trashed_at, template.parent_folder_id).status === 'trashed') throw new Fault('NOT_A_TEMPLATE');
         }
         this.db.prepare('UPDATE folders SET default_template_id=? WHERE folder_id=?').run(patch.defaultTemplateId, folderId);
       }
@@ -1797,7 +1793,7 @@ export class SqliteStore implements SpaceStore {
     if (this.db.prepare('SELECT 1 FROM retired_pages WHERE space_id=? AND page_id=?').get(this.spaceId,pageId))
       throw new Fault('PAGE_DELETED');
   }
-  pageRole(pageId: string): 'note' | 'daily-note' | 'template' {
+  pageRole(pageId: string): PageRole {
     return this.owner.pageRole(this.spaceId, pageId);
   }
   assertWritablePages(pageIds: readonly string[]): void {

@@ -2,9 +2,19 @@
  * and the templates themselves), in this Space. Pure data (no drawing), so it is the same for any host and testable without a DOM.
  * Only an active template is listed; a folder is listed only when it holds one (at any depth), so there is no empty branch to open.
  * A template is a leaf of its folder (or of the top level), titled as it is, with its own emoji. */
+/** A template that is not in Trash: the one rule for the picker, the default template, the Templates count and Favorites. */
+export const isActiveTemplate = metadata => metadata?.role === 'template' && metadata.status !== 'trashed';
+
+/** The active template notes of a Space as `{ page, metadata }`, in page order. */
+export function activeTemplates(pageMetadata = [], pages = []) {
+  const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
+  return pages.filter(page => page.kind === 'note' && isActiveTemplate(saved.get(page.pageId)))
+    .map(page => ({ page, metadata: saved.get(page.pageId) }));
+}
+
 export function templatePickerItems({ folders = [], pageMetadata = [], pages = [], defaultId = null }) {
   const titles = new Map(pages.filter(page => page.kind === 'note').map(page => [page.pageId, page.title]));
-  const templates = pageMetadata.filter(item => item.role === 'template' && item.status !== 'trashed' && titles.has(item.pageId));
+  const templates = pageMetadata.filter(item => isActiveTemplate(item) && titles.has(item.pageId));
   const byId = new Map(folders.filter(folder => folder.status !== 'trashed').map(folder => [folder.folderId, folder]));
   const kept = new Set();
   for (const template of templates)
@@ -36,7 +46,7 @@ export const isTemplateItem = (items, id) => items.some(item => item.id === id &
  * or trashed template reads as none, no other is substituted, and the stored choice is left as it is. */
 export function resolveDefaultTemplate({ defaultTemplateId, pageMetadata = [], pages = [] }) {
   if (!defaultTemplateId) return null;
-  const template = pageMetadata.find(item => item.pageId === defaultTemplateId && item.role === 'template' && item.status !== 'trashed');
+  const template = pageMetadata.find(item => item.pageId === defaultTemplateId && isActiveTemplate(item));
   const page = template && pages.find(item => item.kind === 'note' && item.pageId === defaultTemplateId);
   return page ? { id: defaultTemplateId, name: page.title || 'New note', icon: template.icon ?? null } : null;
 }

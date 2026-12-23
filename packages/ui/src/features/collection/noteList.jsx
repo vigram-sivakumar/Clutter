@@ -2,7 +2,7 @@ import React from 'react';
 import { PROPERTY_IDS } from '@clutter/core';
 import { formatTableDate } from './noteTableData.mjs';
 import { ListText } from '../../components/list/List.jsx';
-import { NoteCover, NoteLeading } from './noteCells.jsx';
+import { NoteCover, NoteLeading } from './NoteCells.jsx';
 import { SelectableLeading } from '../../components/selectable-leading/SelectableLeading.jsx';
 
 /** Notes (from `folderNotes`) as items of the shared `List`. The note-specific part is only which value goes where;

@@ -374,20 +374,7 @@ export function OverflowMenuBody({
     >
       {openPanel && (
         <>
-          <MenuGroupTitle
-            trailing={
-              <Button
-                aria-label="Back"
-                onClick={back}
-                isIconOnly
-                variant="ghost"
-                interaction="subtle"
-                size="small"
-              >
-                <AppIcon icon="dismiss" />
-              </Button>
-            }
-          >
+          <MenuGroupTitle onDismiss={back} dismissLabel="Back">
             {openPanel.title}
           </MenuGroupTitle>
           <div className="menu__divider" role="separator" />

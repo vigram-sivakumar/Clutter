@@ -198,12 +198,15 @@ export class WindowWorkspace {
       this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'notes' }),
       this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'templates' }),
     ]);
-    if (!metadata.ok || !views.ok || !templateViews.ok || version !== this.resourceStateVersion) return;
+    if (!metadata.ok || !views.ok || version !== this.resourceStateVersion) return;
+    // The Templates views are their own read: if only that one failed, the Notes views and metadata still update, and
+    // the Templates views stay as they were until the next refresh.
+    const nextTemplateViews = templateViews.ok ? templateViews.value.views : this.templateViews;
     if (stable(metadata.value.resources) === stable(this.resourceMetadata) && stable(views.value.views) === stable(this.collectionViews)
-      && stable(templateViews.value.views) === stable(this.templateViews)) return;
+      && stable(nextTemplateViews) === stable(this.templateViews)) return;
     this.resourceMetadata = metadata.value.resources;
     this.collectionViews = views.value.views;
-    this.templateViews = templateViews.value.views;
+    this.templateViews = nextTemplateViews;
     this.changed();
   }
   // Reads every note's status. A read overtaken by a newer one (a move is followed by several refreshes) answers with the newer

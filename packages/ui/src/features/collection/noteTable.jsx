@@ -2,7 +2,7 @@ import React from 'react';
 import { TableName } from '../../components/table/Table.jsx';
 import { PROPERTY_IDS } from '@clutter/core';
 import { formatTableDate } from './noteTableData.mjs';
-import { NoteCover, NoteLeading } from './noteCells.jsx';
+import { NoteCover, NoteLeading } from './NoteCells.jsx';
 import { SelectableLeading } from '../../components/selectable-leading/SelectableLeading.jsx';
 
 /** Notes (from `folderNotes`) as rows of the shared `Table`. The note-specific part is only which value fills which

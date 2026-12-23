@@ -17,7 +17,7 @@
 @import './components/button/ButtonGroup.css';
 @import './features/collection/CollectionHeaderActions.css';
 @import './features/collection/CollectionBody.css';
-@import './features/collection/NoteCards.css';
+@import './features/collection/NoteCardGrid.css';
 @import './features/collection/CollectionEmptyState.css';
 @import './components/input/Input.css';
 @import './components/calendar/Calendar.css';

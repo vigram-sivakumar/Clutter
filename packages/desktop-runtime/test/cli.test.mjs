@@ -243,7 +243,7 @@ test('combined and independent folder edits share one guarded patch across insta
   const tools = await client.listTools();
   const patchSchema = tools.tools.find(tool => tool.name === 'clutter_folder_update').inputSchema.properties.patch;
   assert.equal(patchSchema.minProperties, 1);
-  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'favorite', 'description', 'icon', 'cover']);
+  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'favorite', 'defaultTemplateId', 'description', 'icon', 'cover']);
   const description = (await tool({ description: 'Only description' }, 2, 'description')).value;
   assert.equal(description.name, edited.name);
   assert.equal(description.revision, 3);

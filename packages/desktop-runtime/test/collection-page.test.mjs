@@ -42,8 +42,7 @@ test('the folder page top bar menu offers its actions, with Copy link inactive, 
       const target = status => ({ id: 'f', kind: 'folder', status, favorite: false, revision: 1 });
       const labels = menu => menu.items.map(item => item.label + (item.disabled ? '*' : ''));
       globalThis.result = JSON.stringify({
-        active: labels(buildPageMenu(target('active'), { trash() {}, 'move-to'() {}, 'new-subfolder'() {}, duplicate() {},
-          'sort-by': { panel: { title: 'Sort by', items: [{ id: 'sort:name', label: 'Name' }] }, onSelect() {} } })),
+        active: labels(buildPageMenu(target('active'), { trash() {}, 'move-to'() {}, duplicate() {} })),
         activeBare: labels(buildPageMenu(target('active'), {})),
         activeStar: buildPageMenu(target('active'), {}).items.length,
         trashed: labels(buildPageMenu(target('trashed'), { restore() {} })),
@@ -53,8 +52,8 @@ test('the folder page top bar menu offers its actions, with Copy link inactive, 
   const context = {};
   new Function('globalThis', output.outputFiles[0].text)(context);
   const result = JSON.parse(context.result);
-  assert.equal(JSON.stringify(result.active), JSON.stringify(['New subfolder', 'Duplicate', 'Move to…', 'Sort by', 'Copy link*', 'Move to Trash']), 'Copy link has no handler yet, as for notes');
-  assert.equal(JSON.stringify(result.activeBare), JSON.stringify(['New subfolder*', 'Duplicate*', 'Move to…*', 'Copy link*', 'Move to Trash*']), 'Sort by needs its handler');
+  assert.equal(JSON.stringify(result.active), JSON.stringify(['Duplicate', 'Move to…', 'Copy link*', 'Move to Trash']), 'Copy link has no handler yet, as for notes');
+  assert.equal(JSON.stringify(result.activeBare), JSON.stringify(['Duplicate*', 'Move to…*', 'Copy link*', 'Move to Trash*']), 'New subfolder and Sort by are in the title actions');
   assert.equal(JSON.stringify(result.trashed), JSON.stringify(['Restore', 'Delete permanently*']));
 });
 

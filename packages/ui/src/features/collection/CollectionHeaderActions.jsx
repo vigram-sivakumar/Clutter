@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
+import { FOLDER_COLLECTION } from '@clutter/core';
 import { Button } from '../../components/button/Button.jsx';
 import { ButtonGroup, ButtonGroupDivider } from '../../components/button/ButtonGroup.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { OverflowMenuBody } from '../../components/menu/OverflowMenu';
 import { Overlay } from '../../components/overlay/Overlay';
-import { NoteLeading } from './noteCells.jsx';
+import { NoteLeading } from './NoteCells.jsx';
 import { useMenuHandoff } from '../../components/menu/useMenuHandoff';
-import { buildCollectionCreateMenu, buildCollectionPreferencesMenu } from '../resource-actions/buildResourceMenu.ts';
+import { buildCollectionCreateMenu, buildCollectionPreferencesMenu, buildCollectionSelectionMenu } from '../resource-actions/buildResourceMenu.ts';
 import { folderSortMenu, sortKeyFromAction } from '../resource-actions/sortChoices.mjs';
 import { ReorderList } from '../../components/reorder-list/ReorderList.jsx';
 import { propertyItems } from '../resource-actions/propertyChoices.mjs';
@@ -21,7 +22,7 @@ export function CollectionPreferences({ resourceId, view, onSortChange, onProper
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const suppressReturnFocusRef = useRef(false);
-  const layout = view?.layout ?? 'list';
+  const layout = view?.layout ?? FOLDER_COLLECTION.defaultLayout;
   const menu = buildCollectionPreferencesMenu({ id: resourceId, kind: 'folder' }, {
     // Only the layouts the collection offers are available; the others stay unavailable.
     ...(onLayoutChange && Object.fromEntries((view?.layouts ?? []).map(offered => [`layout-${offered}`, () => onLayoutChange(offered)]))),
@@ -41,7 +42,7 @@ export function CollectionPreferences({ resourceId, view, onSortChange, onProper
     <>
       <ButtonGroup aria-label="Preferences">
         <Button ref={anchorRef} isIconOnly size="medium" aria-label={hasChoices ? 'View options, changed from default' : 'View options'}
-          hasIndicator={hasChoices} aria-haspopup="menu" aria-expanded={open}
+          hasIndicator={hasChoices} isActive={open} aria-haspopup="menu" aria-expanded={open}
           onClick={() => setOpen((value) => !value)}>
           <AppIcon icon="settings" />
         </Button>
@@ -80,7 +81,7 @@ export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplat
         </Button>
         <ButtonGroupDivider />
         <Button ref={anchorRef} className="collection-header-actions__caret" isIconOnly size="medium"
-          aria-label="Add options" aria-haspopup="menu" aria-expanded={open || handoff.active}
+          aria-label="Add options" aria-haspopup="menu" isActive={open || handoff.active} aria-expanded={open || handoff.active}
           onClick={() => { suppressReturnFocusRef.current = false; setOpen((value) => !value); }}>
           <AppIcon icon="caretDown" size={12} />
         </Button>
@@ -100,6 +101,10 @@ export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplat
  * handler is left out. `allFavorite` makes the favorite button read Remove from favorites. */
 export function CollectionSelectionActions({ count, total = count, allFavorite = false, onSelectAll, onClear, moveOpen = false, onFavorite, onMove, onTrash }) {
   const moveRef = useRef(null);
+  // The buttons are named by the catalog's own labels, the ones the selection's right-click menu shows.
+  const noop = () => {};
+  const labels = Object.fromEntries(buildCollectionSelectionMenu({ count, total, allFavorite },
+    { 'select-all': noop, 'toggle-favorite': noop, 'move-to': noop, trash: noop }).items.map(item => [item.id, item.label]));
   return (
     <ButtonGroup aria-label="Selection actions" className="collection-header-actions__selection">
       <Button isIconOnly size="medium" role="checkbox" aria-checked={count >= total ? 'true' : 'mixed'} aria-label={count >= total ? 'Deselect all' : 'Select all'}
@@ -107,13 +112,13 @@ export function CollectionSelectionActions({ count, total = count, allFavorite =
         <AppIcon icon={count >= total ? 'checkboxChecked' : 'checkboxIndeterminate'} />
       </Button>
       <span className="collection-header-actions__count" role="status">{count} selected</span>
-      {onFavorite && <Button isIconOnly size="medium" aria-label={allFavorite ? 'Remove from favorites' : 'Add to favorites'} onClick={onFavorite}>
+      {onFavorite && <Button isIconOnly size="medium" aria-label={labels['toggle-favorite']} onClick={onFavorite}>
         <AppIcon icon={allFavorite ? 'favouriteFilled' : 'favouriteOutline'} />
       </Button>}
-      {onMove && <Button ref={moveRef} isIconOnly size="medium" aria-label="Move to…" aria-haspopup="menu" aria-expanded={moveOpen} onClick={() => onMove(moveRef.current)}>
+      {onMove && <Button ref={moveRef} isIconOnly size="medium" aria-label={labels['move-to']} aria-haspopup="menu" aria-expanded={moveOpen} onClick={() => onMove(moveRef.current)}>
         <AppIcon icon="folder" />
       </Button>}
-      {onTrash && <Button isIconOnly size="medium" aria-label="Move to Trash" className="collection-header-actions__trash" onClick={onTrash}>
+      {onTrash && <Button isIconOnly size="medium" aria-label={labels.trash} className="collection-header-actions__trash" onClick={onTrash}>
         <AppIcon icon="trash" />
       </Button>}
     </ButtonGroup>

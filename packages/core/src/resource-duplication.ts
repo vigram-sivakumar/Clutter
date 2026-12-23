@@ -75,7 +75,9 @@ export function planResourceDuplication(store: ProfileSpaceStore, engine: PageEn
   for (const folder of included) {
     const name = selected && folder.folderId === selected.folderId ? 'Copy of ' + folder.name : folder.name;
     // Preserve the normal name length/character contract; never truncate a name.
-    const copy = parseFolder({ ...folder, folderId: folderIds.get(folder.folderId)!, name,
+    // A copy never keeps the original's default template (the store does not save one either).
+    const { defaultTemplateId: _kept, ...original } = folder;
+    const copy = parseFolder({ ...original, folderId: folderIds.get(folder.folderId)!, name,
       parentFolderId: folderIds.get(folder.parentFolderId ?? '') ?? folder.parentFolderId,
       createdAt: timestamp, updatedAt: timestamp, revision: 1, favorite: false });
     plan.folders.push({ source: folder, copy });

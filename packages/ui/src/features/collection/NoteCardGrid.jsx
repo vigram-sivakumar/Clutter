@@ -2,7 +2,7 @@ import React from 'react';
 import { Card } from '../../components/card/Card.jsx';
 import { CardGrid } from '../../components/card-grid/CardGrid.jsx';
 import { formatTableDate } from './noteTableData.mjs';
-import { NoteCoverBanner, NoteLeading } from './noteCells.jsx';
+import { NoteCoverBanner, NoteLeading } from './NoteCells.jsx';
 import { NotePreviewBody } from './NotePreviewBody.jsx';
 
 /** A note card is four fifths as wide as it is tall (as in main). */

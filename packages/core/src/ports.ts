@@ -17,6 +17,7 @@ import type {
   SpaceDeletion,
   Folder,
   FolderArea,
+  PageRole,
   ResourceMetadata,
   PageMetadata,
   ResourceRef,
@@ -129,7 +130,7 @@ export type CommitOptions = {
   timestamp?: string;
   creationFolderId?: string|null;
   /** The stored role of a page being created (Core validates it); a template lives in the templates area. */
-  creationRole?: 'note' | 'daily-note' | 'template';
+  creationRole?: PageRole;
   /** Calendar day of a Daily Note being created; set by Core after validating the request. */
   creationDay?: string;
   /** Current page/owning note IDs whose effective lifecycle must allow a
@@ -156,7 +157,7 @@ export interface SpaceStore {
   assertWritablePages(pageIds: readonly string[]): void;
   assertPageCreationAvailable(pageId: string): void;
   /** The stored role of an existing page; absent pages are plain notes. */
-  pageRole(pageId: string): 'note' | 'daily-note' | 'template';
+  pageRole(pageId: string): PageRole;
   publishAsset(
     command: Mutation & { mime: AssetMeta['mime'] },
     bytes: Uint8Array

@@ -5,11 +5,15 @@ export interface ResourceMenuState {
   readonly favorite?: boolean;
   readonly pinned?: boolean;
   readonly dueDateLabel?: string;
+  /** A multi-selection's menu: how many items are selected, and whether that is every item. */
+  readonly selectionCount?: number;
+  readonly allSelected?: boolean;
 }
 
 type ActionValue<T> = T | ((state: ResourceMenuState) => T);
 
 const groupOrder = [
+  'selection',
   'create',
   'create-extras',
   'default-template',
@@ -66,6 +70,8 @@ const helpDefinitions = [
 
 /** Actions in the same group keep their relative order here. */
 const resourceDefinitions = [
+  // The multi-selection menu's checkbox row: "N selected", half checked until every item is selected (choosing it selects or clears all).
+  { id: 'select-all', label: ({ selectionCount = 0 }) => `${selectionCount} selected`, icon: ({ allSelected }) => (allSelected ? 'checkboxChecked' : 'checkboxIndeterminate'), group: 'selection' },
   { id: 'new-subfolder', label: 'New subfolder', icon: 'plus', group: 'create' },
   // The collection Create menu (a folder page's caret): the page's own wording, as in Markdown main.
   { id: 'add-folder', label: 'New folder', icon: 'folder', group: 'create' },

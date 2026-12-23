@@ -37,7 +37,7 @@ export interface MoveDestinationPickerProps {
   /** The header's Dismiss button; defaults to `onClose`. A picker opened from a menu steps back to it here, as on Escape. */
   onDismiss?: () => void;
   items: PickerListItem[];
-  /** False requires the user to explicitly highlight or choose a destination. Defaults to true. */
+  /** Defaults to true: no row is highlighted on open and a search highlights its first result. False requires the user to explicitly highlight or choose a destination. */
   autoHighlightFirst?: boolean;
   /** `null` when the selected item is the Space root (ROOT_DESTINATION_ID). */
   onSelect: (destinationFolderId: string | null) => void;

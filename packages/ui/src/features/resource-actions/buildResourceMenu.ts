@@ -17,6 +17,7 @@ import {
   templatesCreateMenuProfile,
   collectionItemMenuProfiles,
   collectionPreferencesMenuProfile,
+  collectionSelectionMenuProfile,
   createMenuProfile,
   helpMenuProfile,
   pageHeaderMenuProfile,
@@ -149,6 +150,16 @@ export function buildCollectionPreferencesMenu(
     if (item.id === 'layout-table') item.groupTitle = 'Layout';
   }
   return menu;
+}
+
+/** The right-click menu of a selection of several items: the "N selected" checkbox row (select all or clear), Favorite, Move to and
+ * Trash. `handlers` are keyed by action id; the labels are the single-item menus' own, so the selection group's buttons read the same. */
+export function buildCollectionSelectionMenu(
+  state: { count: number; total: number; allFavorite: boolean },
+  handlers: ResourceActionHandlers
+) {
+  const target: ResourceMenuTarget = { id: 'selection', kind: 'folder', favorite: state.allFavorite, selectionCount: state.count, allSelected: state.count >= state.total };
+  return { ...buildTargetMenu(target, collectionSelectionMenuProfile, handlers), menuLabel: `${state.count} selected` };
 }
 
 /** A collection page's Create menu: New folder, From template, then the Default template group. */

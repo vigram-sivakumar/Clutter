@@ -6,8 +6,8 @@ import { Case } from '../storyHelpers.jsx';
 import { sampleSquare, sampleWide } from '../sampleMedia.mjs';
 import { folderNotes } from '../../../packages/ui/src/features/collection/noteTableData.mjs';
 import { folderSource, subfolderSource } from '../../../packages/ui/src/features/collection/samples/noteTableSamples.mjs';
-import { FolderCardGrid, childFolders } from '../../../packages/ui/src/features/collection/folderCards.jsx';
-import { NoteCardGrid } from '../../../packages/ui/src/features/collection/noteCards.jsx';
+import { FolderCardGrid, childFolders } from '../../../packages/ui/src/features/collection/FolderCardGrid.jsx';
+import { NoteCardGrid } from '../../../packages/ui/src/features/collection/NoteCardGrid.jsx';
 import { createNotePreviewSource } from '../../../packages/ui/src/features/collection/notePreviewSource.mjs';
 
 export default { title: 'Components/CardGrid', component: CardGrid };

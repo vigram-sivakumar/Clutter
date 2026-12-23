@@ -7194,32 +7194,17 @@ test('bundled folder page opens from the sidebar; description and top bar action
 
   // The top bar menu: every action runs through Core.
   topMenu().click();
-  await ui.wait(() => menuItem('New subfolder'));
+  await ui.wait(() => menuItem('Duplicate'));
   assert.deepEqual([...doc.querySelectorAll('[role="menuitem"]')].map(node => node.textContent.trim()),
-    ['New subfolder', 'Duplicate', 'Move to…', 'Sort by', 'Copy link', 'Move to Trash']);
+    ['Duplicate', 'Move to…', 'Copy link', 'Move to Trash'], 'New subfolder and Sort by are in the title actions, not here');
   assert.equal(menuItem('Copy link').getAttribute('aria-disabled'), 'true', 'Copy link semantics stay deferred');
-  menuItem('Sort by').click();
-  await ui.wait(() => [...doc.querySelectorAll('[role="menuitem"]')].some(node => node.textContent.startsWith('Last edited')));
-  [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.startsWith('Last edited')).click();
-  for (let i = 0; i < 100; i++) {
-    const views = (await accepted({ method: 'collection.view.list', area: 'notes' })).views;
-    if (views?.some(view => view.parentFolderId === fruit.folderId && view.sort.key === 'updated')) break;
-    await new Promise(r => setTimeout(r, 20));
-  }
-  const views = (await accepted({ method: 'collection.view.list', area: 'notes' })).views;
-  assert.ok(views.some(view => view.parentFolderId === fruit.folderId && view.sort.key === 'updated'), JSON.stringify(views));
-  // Like the sidebar's Sort by, the menu stays open after a choice; its backdrop closes it.
-  doc.querySelector('body > .overlay .overlay__backdrop').click();
-  await ui.wait(() => ![...doc.querySelectorAll('[role="menuitem"]')].some(node => node.textContent.startsWith('Last edited')));
+  doc.querySelector('.menu').dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await ui.wait(() => !doc.querySelector('.menu'));
 
-  topMenu().click();
-  await ui.wait(() => menuItem('New subfolder')); menuItem('New subfolder').click();
-  const dialog = () => doc.querySelector('[role="dialog"][aria-label="New folder"]');
-  await ui.wait(dialog);
-  const input = dialog().querySelector('input[aria-label="Folder name"]');
-  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, 'Berries');
-  input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
-  dialog().querySelector('button[type="submit"]').click();
+  // A subfolder made through Core opens from its card; Duplicate below acts on it.
+  await accepted({ method: 'folder.create', area: 'notes', parentFolderId: fruit.folderId, name: 'Berries', operationId: 'berries' });
+  await ui.wait(() => [...doc.querySelectorAll('.card__title')].some(node => node.textContent === 'Berries'), 8000);
+  [...doc.querySelectorAll('.card__title')].find(node => node.textContent === 'Berries').closest('.card').click();
   await ui.wait(() => pane('Berries'));
   assert.equal((await folders()).find(item => item.name === 'Berries').parentFolderId, fruit.folderId);
 
@@ -7257,10 +7242,8 @@ test('bundled folder page opens from the sidebar; description and top bar action
   const listed = (await human(['folders', 'list', '--status', 'all'])).folders;
   const cliFruit = listed.find(item => item.folderId === fruit.folderId);
   assert.equal(cliFruit.description, 'Sweet things', 'CLI sees the description written on the page');
-  assert.equal(listed.find(item => item.name === 'Berries').parentFolderId, fruit.folderId, 'and the subfolder made from the top bar');
+  assert.equal(listed.find(item => item.name === 'Berries').parentFolderId, fruit.folderId, 'and the subfolder made through Core');
   assert.equal(listed.find(item => item.name === 'Copy of Berries').status, 'active', 'and the duplicate restored from the banner');
-  const sorts = JSON.stringify(await human(['folders', 'sorts']));
-  assert.ok(sorts.includes(fruit.folderId) && sorts.includes('"updated"'), 'and the sort chosen from the top bar');
   const cleared = await human(['folders', 'description', fruit.folderId, '--clear', '--revision', String(cliFruit.revision)]);
   assert.equal(cleared.description, undefined, 'the CLI clears it through the same folder.update');
   assert.equal((await folders()).find(item => item.folderId === fruit.folderId).description, undefined);

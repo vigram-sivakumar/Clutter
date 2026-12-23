@@ -68,18 +68,22 @@ export const Card = {
   ),
 };
 
-function Move({ initialOpen = true, spaces }) {
+function Move({ initialOpen = true, spaces, ...picker }) {
   const [open, setOpen] = useState(initialOpen);
   const ref = useRef(null);
   return (
     <OverlayStage height={460}>
       <Button ref={ref} onClick={() => setOpen(true)}>Move to…</Button>
       <MoveDestinationPicker open={open} onClose={() => setOpen(false)} anchorRef={ref} items={folders} spaces={spaces}
-        spaceId={spaces?.[0]?.id} onSpaceChange={() => {}} onSelect={() => {}} />
+        spaceId={spaces?.[0]?.id} onSpaceChange={() => {}} onSelect={() => {}} {...picker} />
     </OverlayStage>
   );
 }
 export const MoveDestination = { render: () => <Move /> };
+// The same picker as a template chooser: its own label, search placeholder and title, and a Dismiss that steps back (`onDismiss`).
+export const MoveDestinationAsTemplatePicker = {
+  render: () => <Move label="From template" placeholder="Search templates" title="Templates" onDismiss={() => {}} items={notes} />,
+};
 export const MoveDestinationWithSpaces = {
   render: () => <Move spaces={[{ id: 's1', name: 'Personal' }, { id: 's2', name: 'Recipes', avatar: { type: 'emoji', emoji: '🍐' } }]} />,
 };

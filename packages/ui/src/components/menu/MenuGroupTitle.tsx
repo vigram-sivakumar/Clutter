@@ -2,11 +2,16 @@ import React from 'react';
 import type { ReactNode } from 'react';
 
 import { Entry } from '../entry/Entry.jsx';
+import { RoundIconButton } from '../button/RoundIconButton';
 
 export interface MenuGroupTitleProps {
   readonly children: ReactNode;
   /** Independently-clickable content pinned to the right edge (e.g. a dismiss button) — `Entry`'s own `trailing` slot, reused as-is. */
   readonly trailing?: ReactNode;
+  /** Draws the one dismiss control every menu panel and picker shares (`RoundIconButton`: round, filled, dismiss icon) in the trailing slot. Use this, not a custom button in `trailing`. */
+  readonly onDismiss?: () => void;
+  /** The dismiss button's name; "Dismiss" by default. */
+  readonly dismissLabel?: string;
 }
 
 /**
@@ -23,9 +28,10 @@ export interface MenuGroupTitleProps {
  * component is deliberately a thin wrapper, not a parallel
  * reimplementation of anything `MenuItem` already owns.
  */
-export function MenuGroupTitle({ children, trailing }: MenuGroupTitleProps) {
+export function MenuGroupTitle({ children, trailing, onDismiss, dismissLabel = 'Dismiss' }: MenuGroupTitleProps) {
   return (
-    <Entry className="menu__group-title" trailing={trailing}>
+    <Entry className="menu__group-title"
+      trailing={onDismiss ? <RoundIconButton icon="dismiss" aria-label={dismissLabel} onClick={onDismiss} /> : trailing}>
       {children}
     </Entry>
   );

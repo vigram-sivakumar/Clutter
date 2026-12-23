@@ -50,6 +50,9 @@ export const collectionPreferencesMenuProfile = [
 ] as const satisfies readonly ResourceActionId[];
 
 /** A collection page's Create menu (the caret beside the plus): New folder, From template, Default template. */
+/** The right-click menu of a selection of several items on a collection page, and the labels of the selection group's buttons. */
+export const collectionSelectionMenuProfile = ['select-all', 'toggle-favorite', 'move-to', 'trash'] as const satisfies readonly ResourceActionId[];
+
 export const collectionCreateMenuProfile = [
   'add-folder', 'from-template', 'select-default-template', 'edit-default-template', 'remove-default-template',
 ] as const satisfies readonly ResourceActionId[];
@@ -131,8 +134,8 @@ export const pageMenuProfiles = {
   note: ['duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
   'daily-note': ['create-template', 'copy-path', 'trash'],
   template: ['duplicate', 'move-to', 'new-note-from-template', 'copy-path', 'trash'],
-  // Copy link has no handler yet, as for notes. Rename, Edit, Change icon and Favorite stay with the page and the star.
-  folder: ['new-subfolder', 'duplicate', 'move-to', 'sort-by', 'copy-path', 'trash'],
+  // Copy link has no handler yet, as for notes. New subfolder and Sort by are in the page's title actions (Create and Preferences).
+  folder: ['duplicate', 'move-to', 'copy-path', 'trash'],
 } as const satisfies Partial<Record<keyof typeof resourceMenuProfiles, readonly ResourceActionId[]>>;
 
 export type ResourceKind = keyof typeof resourceMenuProfiles;

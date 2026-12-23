@@ -482,6 +482,10 @@ const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
 export const pageRoles = ['note', 'daily-note', 'template'] as const;
 export type PageRole = (typeof pageRoles)[number];
 const pageRole = union(literal('note'), literal('daily-note'), literal('template'));
+/** The folder area a page of this role lives in: a template in templates, every other note in notes. The one rule for Core, storage and clients. */
+export function pageArea(role: PageRole | undefined): FolderArea {
+  return role === 'template' ? 'templates' : 'notes';
+}
 const dailyDay = text(10, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 /** A real calendar day (no 2026-02-30), not just the right shape. */
 export function isCalendarDay(day: string): boolean {

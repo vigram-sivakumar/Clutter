@@ -5,6 +5,7 @@ import { formatDate } from '../../components/calendar/dates/format';
 import { CountBadge } from '../../components/count-badge/CountBadge.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
+import { activeTemplates } from '../collection/templatePickerItems.mjs';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
 import { DailyNotesView } from './daily-notes/DailyNotesView';
@@ -117,14 +118,15 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     for(const note of notes)if(note.parentFolderId)rows.get(note.parentFolderId)?.children.push(note);
     // A favorite template note is a Favorites row like any note (the Notes tree and Unsorted never list it); a favorite template
     // folder is a plain row that opens its Templates page. Neither is part of the Notes tree.
-    const favoriteTemplates = pages.filter(page => page.kind === 'note' && saved.get(page.pageId)?.role === 'template' && saved.get(page.pageId)?.status !== 'trashed' && saved.get(page.pageId)?.favorite)
-      .map(page => ({ ...metadata.get('page:' + page.pageId), ...saved.get(page.pageId), id: page.pageId, rawTitle: page.title, title: page.title || 'New note', resourceType: 'page', resourceId: page.pageId }));
+    const templates = activeTemplates(pageMetadata, pages);
+    const favoriteTemplates = templates.filter(({ metadata: entry }) => entry.favorite)
+      .map(({ page, metadata: entry }) => ({ ...metadata.get('page:' + page.pageId), ...entry, id: page.pageId, rawTitle: page.title, title: page.title || 'New note', resourceType: 'page', resourceId: page.pageId }));
     const favoriteTemplateFolders = templateFolders.filter(folder => folder.favorite === true && folder.status !== 'trashed').map(folder => ({
       ...metadata.get('folder:' + folder.folderId), id: folder.folderId, title: folder.name, icon: folder.icon, revision: folder.revision,
       favorite: true, resourceType: 'folder', resourceId: folder.folderId, children: [], area: 'templates' }));
     const favoriteNotes=notes.filter(note=>note.favorite).concat(favoriteTemplates);
     // Templates counts the template notes at every depth, never the template folders.
-    const templateCount = pages.filter(page => page.kind === 'note' && saved.get(page.pageId)?.role === 'template' && saved.get(page.pageId)?.status !== 'trashed').length;
+    const templateCount = templates.length;
     return { tree: root, templateCount, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteTemplateFolders, favoriteNotes), { key: 'name', descending: false }) };
   }, [folders, templateFolders, resourceMetadata, pages, pageMetadata]);
   function favoriteFolder(...input) {

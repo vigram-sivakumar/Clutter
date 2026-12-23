@@ -53,7 +53,6 @@ import { folderTrashBanner } from './features/collection/folderBanner.jsx';
 import { NewFolderDialog } from './features/sidebar/notes/NewFolderDialog.jsx';
 import { editFolderLabels } from './features/sidebar/notes/NewFolderContent.jsx';
 import { folderEditUpdate } from './features/sidebar/notes/folderEditUpdate.mjs';
-import { folderSortMenu, sortKeyFromAction } from './features/resource-actions/sortChoices.mjs';
 import { folderPath } from './features/collection/collectionDescriptors.mjs';
 
 /** The note page's divider look: `solid` (line), `wavy` or `dotted`. */
@@ -549,16 +548,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
         <PageMoreActions key={folderId} resource={{ kind: 'folder', id: folderId, favorite: openFolder.favorite, status: openFolder.status, revision: openFolder.revision, icon: openFolder.icon }}
           onMove={model.frozen ? undefined : (id, context) => { setFolderMove({ folder: openFolder, spaceId: model.spaceId, ...context, recentDestinations: {} }); return true; }}
           handlers={model.frozen ? {} : {
-            'new-subfolder': id => { subfolderTrigger.current = ownerDocument.querySelector('.page-topbar__trailing button[aria-label="More actions"]'); newFolderIn(id, subfolderTrigger.current, openFolder?.area ?? 'notes'); },
             'duplicate': id => runResourceMenuChange(toast, () => model.duplicateAndOpenFolder(id, openFolder.revision), 'duplicate'),
-            'sort-by': {
-              panel: { title: 'Sort by', items: folderSortMenu(collectionViews?.find(view => view.parentFolderId === folderId)?.sort) },
-              onSelect: (id, action) => {
-                const key = sortKeyFromAction(action);
-                if (key)
-                  runResourceMenuChange(toast, () => model.setCollectionSort(id, key), 'folder');
-              },
-            },
             'toggle-favorite': id => runResourceMenuChange(toast, () => model.setFolderFavorite(id, openFolder.revision, !openFolder.favorite), 'favouriteOutline'),
             'trash': id => runResourceMenuChange(toast, () => model.trashFolder(id, openFolder.revision), 'trash'),
             'restore': id => runResourceMenuChange(toast, () => model.restoreFolder(id, openFolder.revision), 'restore'),
@@ -706,7 +696,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       {templatePick&&<TemplatePickerDialog trigger={templatePick.handoff.trigger} alignment={templatePick.handoff.alignment} folders={model.templateFolders} pageMetadata={model.pageMetadata} pages={model.pages}
         purpose={templatePick.purpose} defaultId={templatePick.folder?.defaultTemplateId ?? null}
         onChoose={templateId=>{const {parentFolderId,folder,purpose,handoff}=templatePick;handoff.onClose();setTemplatePick(null);
-          if(purpose==='default')runResourceMenuChange(toast,()=>model.setFolderDefaultTemplate(folder.folderId,folder.revision,templateId),'duplicate');
+          if(purpose==='default')runResourceMenuChange(toast,()=>model.setFolderDefaultTemplate(folder.folderId,folder.revision,templateId),'template');
           else runResourceMenuChange(toast,()=>model.createNoteFromTemplate(templateId,parentFolderId),'duplicate');}}
         onCreate={name=>{templatePick.handoff.onClose();setTemplatePick(null);runResourceMenuChange(toast,()=>model.create(null,undefined,'template',name),'note');}}
         onClose={()=>{templatePick.handoff.onClose();setTemplatePick(null);}} onEscape={()=>{templatePick.handoff.onEscape();setTemplatePick(null);}} />}

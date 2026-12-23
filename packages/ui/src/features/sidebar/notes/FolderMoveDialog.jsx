@@ -154,10 +154,12 @@ export function FolderMoveDialog({ area = 'notes', source, spaces, listFolders, 
     setMoveError(null);
     setSpaceId(id);
   }
+  // Escape and Dismiss both step back to the menu that opened the picker (or close it when none did), unless a move is in flight.
+  function stepBack() { if (!pending.current && !retryDestination) (onEscape ?? onClose)(); }
   return <>
     <IdentityImageContext.Provider value={resolveImage}>
       <MoveDestinationPicker anchorRef={anchor} returnFocusRef={returnFocus} open={createName === null}
-        onClose={close} onEscape={() => { if (!pending.current && !retryDestination) (onEscape ?? onClose)(); }}
+        onClose={close} onEscape={stepBack} onDismiss={stepBack}
         side="bottom" alignment={source.alignment ?? 'start'} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
         spaceId={spaceId} onSpaceChange={changeSpace}
         onSelect={id => { if (!retryDestination) void select(id); }} onCreate={ready && !moving && !retryDestination ? setCreateName : undefined}

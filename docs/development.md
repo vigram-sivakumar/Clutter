@@ -253,6 +253,8 @@ clutter pages create --space SPACE_ID
 clutter pages daily --space SPACE_ID
 clutter pages daily 2026-12-22 --space SPACE_ID
 clutter pages create --day 2026-12-22 --space SPACE_ID
+clutter pages create "Meeting notes" --template --space SPACE_ID
+clutter pages create "Agenda" --template --folder TEMPLATES_FOLDER_ID --space SPACE_ID
 clutter pages list --space SPACE_ID
 clutter pages list --space SPACE_ID --limit 20 --after PAGE_ID
 clutter pages read PAGE_ID --space SPACE_ID --json
@@ -280,7 +282,7 @@ day is set only at creation; the title is never what identifies it. `pages daily
 it, and prints `pageId`, `day` and `created`. `pages create --day` is the explicit
 form (no title, folder or content file). One active Daily Note exists per Space and
 day; a second create fails with `DAILY_NOTE_EXISTS`, and Trash frees the day.
-`pages metadata` shows each note's type and day. A Daily Note cannot be renamed,
+`pages metadata` shows each note's type and day. `pages create --template` makes a template: it lives in Templates (the top level, or a folder made with `folders create --area templates`), never in a Notes folder, and a note cannot go in a Templates folder. A Daily Note cannot be renamed,
 moved or duplicated. The named MCP `clutter_page_create` accepts `role` and `day`
 and `clutter_page_metadata_list` returns them.
 
@@ -619,6 +621,7 @@ clutter folders duplicate FOLDER_ID --space SPACE_ID --revision FOLDER_REVISION 
 ```
 
 Named MCP tools are `clutter_page_duplicate` and `clutter_folder_duplicate`.
+A Notes folder can have a default template: `clutter folders default-template FOLDER_ID TEMPLATE_ID|none --space SPACE_ID --revision FOLDER_REVISION` (`folder.update` with `defaultTemplateId`; a live template of the Space, `NOT_A_TEMPLATE` otherwise, `FOLDER_HAS_NO_DEFAULT_TEMPLATE` on a Templates folder). Only the app's plus button makes a note from it; `pages create` stays blank. The stored choice is kept if the template is trashed, and a duplicated folder does not copy it (schema 27).
 A note from a template: `clutter pages from-template TEMPLATE_ID [--folder FOLDER_ID] --space SPACE_ID --head CONTENT_HEAD --revision METADATA_REVISION` (the same `page.duplicate` with `fromTemplate`; the copy is an ordinary note keeping the template's title; a non-template is refused with `NOT_A_TEMPLATE`).
 They take the same IDs, guards and operation ID. Retain the entire request on
 retry; an exact replay returns the same copied identities. Only the selected

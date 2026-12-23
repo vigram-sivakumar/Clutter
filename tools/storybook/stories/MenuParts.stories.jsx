@@ -2,7 +2,6 @@ import React from 'react';
 import { Menu } from '../../../packages/ui/src/components/menu/Menu';
 import { MenuItem } from '../../../packages/ui/src/components/menu/MenuItem';
 import { MenuGroupTitle } from '../../../packages/ui/src/components/menu/MenuGroupTitle';
-import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { Case } from '../storyHelpers.jsx';
 
@@ -41,7 +40,7 @@ export const GroupTitleWithAction = {
   render: () => (
     <div style={{ width: 240 }}>
       <Menu autoFocus={false} aria-label="Titled menu">
-        <MenuGroupTitle trailing={<Button isIconOnly size="xs" aria-label="Close panel"><AppIcon icon="dismiss" /></Button>}>
+        <MenuGroupTitle onDismiss={() => {}} dismissLabel="Close panel">
           Sort by
         </MenuGroupTitle>
         <MenuItem onClick={() => {}}>Name</MenuItem>

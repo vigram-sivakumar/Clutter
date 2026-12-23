@@ -16,17 +16,16 @@ import { folderNotes, noteTableColumns } from './noteTableData.mjs';
 import { resolveDefaultTemplate } from './templatePickerItems.mjs';
 import { noteTableRows } from './noteTable.jsx';
 import { noteListItems } from './noteList.jsx';
-import { NoteCardGrid } from './noteCards.jsx';
+import { NoteCardGrid } from './NoteCardGrid.jsx';
 import { CollectionEmptyState } from './CollectionEmptyState.jsx';
 import { notePreviewSource } from './notePreviewSource.mjs';
-import { FolderCardGrid, childFolders } from './folderCards.jsx';
-import { useCollectionSelection } from './useCollectionSelection.js';
+import { FolderCardGrid, childFolders } from './FolderCardGrid.jsx';
+import { useCollectionSelection } from './useCollectionSelection.mjs';
 import { useCollectionMoveDrag } from './useCollectionMoveDrag.jsx';
 import { useMarqueeSelection } from '../../interaction/useMarqueeSelection';
 import { useContextMenu } from '../../components/context-menu/ContextMenu.jsx';
-import { buildSelectionMenu } from './selectionMenu.js';
 import { hasOpenOverlay } from '../../components/overlay/overlayLayers';
-import { buildCollectionItemMenu } from '../resource-actions/buildResourceMenu.ts';
+import { buildCollectionItemMenu, buildCollectionSelectionMenu } from '../resource-actions/buildResourceMenu.ts';
 
 /** What a dialog an item's menu opened needs: the element it anchors to, and where focus goes when it closes (the same element). */
 const returnFocusTo = (element, alignment) => ({ trigger: element, ...(alignment && { alignment }), onClose: () => element?.focus?.(), onEscape: () => element?.focus?.() });
@@ -71,8 +70,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       {descriptor.description ?? ''}
     </PageDescription>
   );
-  // Create and Preferences, as in Markdown main. New note, New folder and Sort by run through the same Core commands as
-  // the sidebar; Layout, Properties, From template and the default template stay unavailable until Core supports them.
+  // Create and Preferences, as in Markdown main. Every choice runs through the same Core commands as the sidebar and the CLI.
   const writable = editable && folder?.status !== 'trashed';
   const sort = view?.sort;
   // One sort writer for the Preferences menu and the table headers.
@@ -154,12 +152,11 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
     if (targets.length === 0 || targets.some(target => target.saved.status === 'trashed')) return false;
     if (!selection.isChecked(id)) selection.toggle(id);
     const trigger = event.currentTarget;
-    showItemMenu(event, buildSelectionMenu({
-      count: targets.length, total: selection.total, allFavorite: targets.every(target => target.favorite),
-      onSelectAll: selection.selectAll, onClear: selection.clear,
-      onFavorite: () => favoriteTargets(targets), onTrash: () => trashTargets(targets),
-      onMove: () => moveTargets(targets, trigger),
-    }));
+    const count = targets.length, all = count >= selection.total;
+    showItemMenu(event, buildCollectionSelectionMenu(
+      { count, total: selection.total, allFavorite: targets.every(target => target.favorite) },
+      { 'select-all': () => (all ? selection.clear() : selection.selectAll()), 'toggle-favorite': () => favoriteTargets(targets),
+        'move-to': () => moveTargets(targets, trigger), trash: () => trashTargets(targets) }));
     return true;
   };
   // Delete or Backspace trashes the selection, only while selecting and only when the selection owns the keyboard.
